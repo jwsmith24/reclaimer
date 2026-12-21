@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { bagCount } from '../../core/bag';
 import type { AbilityId, Cast, Entity, GameState } from '../../core/types';
 import { ABILITY_ORDER } from '../../core/types';
@@ -62,7 +62,7 @@ export function PlayerFrame() {
       <div className="unit-body">
         <div className="unit-name">
           {p.name}
-          {engaged && <span className="combat-tag">In combat</span>}
+          {engaged ? <span className="combat-tag">In combat</span> : p.sprinting && <span className="sprint-tag">Sprinting</span>}
         </div>
         <Bar value={p.hp} max={p.maxHp} cls="hp" />
         <Bar value={p.energy} max={p.maxEnergy} cls="energy" />
@@ -178,7 +178,21 @@ const ICONS: Record<AbilityId, string> = { strike: '⚔', hamstring: '🦵', hea
 
 // --------------------------------------------------------------------------
 
-const MAT_ICON: Record<string, string> = { wood: '🪵', ore: '⛏', herb: '🌿', plank: '▤', pelt: '🐺', meat: '🍖' };
+/** A lump of rock with copper flecks, matching the ore nodes in the world. */
+function OreIcon() {
+  return (
+    <svg className="ore-icon" viewBox="0 0 24 24" aria-label="Ore">
+      <polygon points="4,17 3,11 7,5 14,3 20,7 21,14 17,20 9,21" fill="#7a7570" stroke="#3a3632" strokeWidth="1" />
+      <polygon points="7,5 14,3 20,7 13,9" fill="#8f8a84" />
+      <polygon points="9,12 12,10 13,13 10,15" fill="#d08a4a" />
+      <polygon points="15,13 18,12 17,16" fill="#e0a05a" />
+      <polygon points="6,14 8,13 8,16" fill="#c47a3a" />
+      <polygon points="12,5 14,6 12,7" fill="#e8b070" />
+    </svg>
+  );
+}
+
+const MAT_ICON: Record<string, ReactNode> = { wood: '🪵', ore: <OreIcon />, herb: '🌿', plank: '▤', pelt: '🐺', meat: '🍖' };
 const MAT_NAME: Record<string, string> = { wood: 'Wood', ore: 'Ore', herb: 'Herb', plank: 'Planks', pelt: 'Wolf Pelt', meat: 'Wolf Meat' };
 export { MAT_ICON, MAT_NAME };
 

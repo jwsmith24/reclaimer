@@ -240,3 +240,44 @@ describe('wolf loot', () => {
     expect(p.bag.every((s) => !s)).toBe(true);
   });
 });
+
+describe('sprint', () => {
+  it('drains energy while moving, stops at zero, and needs a fresh request to restart', () => {
+    let t = 1_000_000;
+    const game = new Game({ clock: () => t, seed: 1 });
+    const p = game.state.entities[game.state.playerId] as PlayerEntity;
+    const pc = game.cfg.player;
+    p.pos = { x: -40, z: 30 };
+    const step = (sprint: boolean) => {
+      t += 100;
+      // Move forward at sprint speed for one tick.
+      const d = pc.runSpeed * pc.sprintMultiplier * 0.1;
+      game.handle({ type: 'move', entityId: p.id, pos: { x: p.pos.x, z: p.pos.z + d }, yaw: 0, sprint });
+      game.tick();
+    };
+    step(true);
+    expect(p.sprinting).toBe(true);
+    expect(game.drainEvents().some((e) => e.type === 'correction')).toBe(false);
+    for (let i = 0; i < 100 && p.sprinting; i++) step(true);
+    expect(p.sprinting).toBe(false);
+    expect(p.energy).toBeLessThan(pc.sprintMinEnergy);
+    // Holding the request while energy regenerates does not restart it.
+    for (let i = 0; i < 20; i++) step(true);
+    expect(p.sprinting).toBe(false);
+    // A fresh double-tap does.
+    step(false);
+    step(true);
+    expect(p.sprinting).toBe(true);
+  });
+
+  it('rejects sprint-speed moves when not sprinting', () => {
+    let t = 1_000_000;
+    const game = new Game({ clock: () => t, seed: 1 });
+    const p = game.state.entities[game.state.playerId] as PlayerEntity;
+    p.pos = { x: -40, z: 30 };
+    p.lastMoveAt = t;
+    t += 1000;
+    game.handle({ type: 'move', entityId: p.id, pos: { x: -40, z: 30 + 7 * 1.6 * 1.5 + 2 }, yaw: 0 });
+    expect(game.drainEvents().some((e) => e.type === 'correction')).toBe(true);
+  });
+});

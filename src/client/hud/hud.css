@@ -821,3 +821,26 @@ button.glow {
   font-size: 11px;
   color: var(--dim);
 }
+
+.sprint-tag {
+  font-size: 11px;
+  color: #f5dc6a;
+  font-weight: normal;
+}
+.ore-icon {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+}
+
+.wo-queue {
+  margin: 6px 0 2px;
+  font-size: 15px;
+}
+.wo-queue strong {
+  color: var(--gold-bright);
+}
+.slot-icon .ore-icon {
+  width: 34px;
+  height: 34px;
+}

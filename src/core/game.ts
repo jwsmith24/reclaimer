@@ -87,7 +87,7 @@ export class Game {
     if (!p) return;
     switch (intent.type) {
       case 'move':
-        return this.move(p, intent.pos, intent.yaw);
+        return this.move(p, intent.pos, intent.yaw, !!intent.sprint);
       case 'target':
         return this.setTarget(p, intent.targetId);
       case 'tabTarget':
@@ -189,6 +189,14 @@ export class Game {
     const pc = this.cfg.player;
     p.auras = p.auras.filter((a) => a.expiresAt > now);
     p.energy = Math.min(p.maxEnergy, p.energy + pc.energyRegenPerSecond * dt);
+    // Sprinting drains energy while actually moving; at zero it stops.
+    if (p.sprinting && now - p.lastMoveAt < 250) {
+      p.energy -= pc.sprintEnergyPerSecond * dt;
+      if (p.energy <= 0) {
+        p.energy = 0;
+        p.sprinting = false;
+      }
+    }
 
     const engaged = this.isEngaged(p);
     if (!engaged && now - p.lastCombatAt >= pc.healthRegenDelaySeconds * 1000 && p.hp < p.maxHp) {
@@ -230,12 +238,19 @@ export class Game {
     }
   }
 
-  private move(p: PlayerEntity, pos: Vec2, yaw: number) {
+  private move(p: PlayerEntity, pos: Vec2, yaw: number, sprint: boolean) {
     if (!Number.isFinite(pos.x) || !Number.isFinite(pos.z) || !Number.isFinite(yaw)) return;
     const now = this.state.now;
     const pc = this.cfg.player;
+    const wasSprinting = p.sprinting;
+    // Sprint starts only on a fresh request (a new double-tap), so running out
+    // of energy doesn't stutter-restart it as soon as a little regenerates.
+    if (!sprint) p.sprinting = false;
+    else if (!p.sprintWanted && p.energy >= pc.sprintMinEnergy) p.sprinting = true;
+    p.sprintWanted = sprint;
     const elapsed = Math.max(0.05, (now - p.lastMoveAt) / 1000);
-    const maxDist = pc.runSpeed * this.slowFactor(p.auras) * elapsed * 1.5 + 0.75;
+    const speedMult = wasSprinting || p.sprinting ? pc.sprintMultiplier : 1;
+    const maxDist = pc.runSpeed * speedMult * this.slowFactor(p.auras) * elapsed * 1.5 + 0.75;
     let target = pos;
     const d = dist(p.pos, pos);
     if (d > maxDist) {
@@ -513,6 +528,7 @@ export class Game {
     p.cast = null;
     p.targetId = null;
     p.auras = [];
+    p.sprinting = false;
     p.deaths++;
     p.lastMoveAt = now;
     this.emit({ type: 'correction', entityId: p.id, pos: { ...p.pos }, yaw: p.yaw });

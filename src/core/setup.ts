@@ -66,6 +66,8 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     swingReadyAt: 0,
     lastCombatAt: 0,
     lastMoveAt: now,
+    sprinting: false,
+    sprintWanted: false,
     bag: Array.from({ length: p.bagSlots }, () => null),
     weapon: 'rusty',
     auras: [],

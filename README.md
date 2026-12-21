@@ -19,6 +19,7 @@ There is no tutorial or quest log. The rumor board in the outpost is the only so
 | Input | Action |
 | --- | --- |
 | W A S D | Move and strafe (arrow keys also turn) |
+| Double-tap W | Sprint while held; drains energy |
 | Right mouse drag | Orbit the camera and turn your character |
 | Left mouse drag | Orbit the camera only |
 | Mouse wheel | Zoom |
@@ -48,7 +49,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | File | Holds |
 | --- | --- |
 | `abilities.json` | Costs, cast times, damage multipliers, GCD |
-| `player.json` | Health, energy, regen, speed, bag size, weapon and auto-attack damage |
+| `player.json` | Health, energy, regen, speed, sprint, bag size, weapon and auto-attack damage |
 | `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, Crushing Blow timing |
 | `nodes.json` | Gather times, yields, respawn times |
 | `buildings.json` | Building costs, work orders, work order speed |

@@ -109,6 +109,38 @@ function RumorBoardPanel() {
   );
 }
 
+/** Lumber Yard: queue count, recipe, and buttons that only enable when the stash has wood. */
+function LumberYardOrders({ queued, max, affordable }: { queued: number; max: number; affordable: number }) {
+  const wo = config.buildings.buildings.lumberYard.workOrder;
+  const stash = useGame((s) => s.stash);
+  const perPlank = wo.input.wood ?? 1;
+  const full = queued >= max;
+  const reason = full ? 'The queue is full.' : affordable < 1 ? `Not enough wood in the stash (needs ${perPlank} per plank).` : null;
+  return (
+    <>
+      <div className="wo-queue">
+        Queued <strong>{queued}</strong> / {max}
+      </div>
+      <div className="row dim">
+        {perPlank} wood → 1 plank · {wo.seconds / config.buildings.workOrderSpeed}s each
+      </div>
+      <div className="row">
+        <span className={stash.wood >= perPlank ? '' : 'short'}>🪵 Wood in stash: {stash.wood}</span>
+        <span>▤ Planks in stash: {stash.plank}</span>
+      </div>
+      <div className="row buttons">
+        <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building: 'lumberYard', count: 1 })}>
+          Queue 1
+        </button>
+        <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building: 'lumberYard', count: max })}>
+          Queue all ({Math.max(0, affordable)})
+        </button>
+      </div>
+      {reason && <p className="hint">{reason}</p>}
+    </>
+  );
+}
+
 function BuildingPanel({ building }: { building: BuildingId }) {
   const bc = config.buildings.buildings[building];
   const bs = useGame((s) => s.buildings[building]);
@@ -142,33 +174,24 @@ function BuildingPanel({ building }: { building: BuildingId }) {
       {bs.built && (
         <div className="work-order">
           <div className="wo-title">Work order: {wo.name}</div>
-          <div className="row">
-            Each: <Cost cost={wo.input} /> · {wo.seconds / config.buildings.workOrderSpeed}s
-          </div>
+          {building === 'lumberYard' ? (
+            <LumberYardOrders queued={queued} max={wo.maxQueued} affordable={affordable} />
+          ) : (
+            <div className="row">
+              Needs: <Cost cost={wo.input} /> · {wo.seconds / config.buildings.workOrderSpeed}s
+            </div>
+          )}
           {queued > 0 && next !== undefined && (
             <>
               <div className="bar wo">
                 <div className="bar-fill" style={{ width: `${Math.max(0, Math.min(1, 1 - (next - now) / dur)) * 100}%` }} />
                 <div className="bar-text">
-                  {queued} queued · next in {Math.max(0, Math.ceil((next - now) / 1000))}s
-                  {queued > 1 && last !== undefined && ` · all in ${Math.ceil((last - now) / 1000)}s`}
+                  Next in {Math.max(0, Math.ceil((next - now) / 1000))}s
+                  {queued > 1 && last !== undefined && ` · all done in ${Math.ceil((last - now) / 1000)}s`}
                 </div>
               </div>
               <p className="hint">Work orders keep running while you are out in the zone.</p>
             </>
-          )}
-          {building === 'lumberYard' && (
-            <div className="row buttons">
-              <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building, count: 1 })}>
-                Queue 1
-              </button>
-              <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building, count: 10 })}>
-                Queue max ({Math.max(0, affordable)})
-              </button>
-              <span className="dim">
-                {queued}/{wo.maxQueued} · planks in stash: {stash.plank}
-              </span>
-            </div>
           )}
           {building === 'forge' && (
             <div className="row buttons">
@@ -418,6 +441,7 @@ export function HelpPanel() {
         <tbody>
           {[
             ['W A S D', 'Move and strafe'],
+            ['Double-tap W', 'Sprint (drains energy)'],
             ['Right-drag', 'Orbit camera and turn'],
             ['Left-drag', 'Orbit camera'],
             ['Wheel', 'Zoom'],

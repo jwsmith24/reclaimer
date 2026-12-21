@@ -61,6 +61,10 @@ export interface PlayerEntity extends BaseEntity {
   swingReadyAt: number;
   lastCombatAt: number;
   lastMoveAt: number;
+  /** Sprinting right now (authoritative). */
+  sprinting: boolean;
+  /** The client's last sprint request, to detect a fresh double-tap. */
+  sprintWanted: boolean;
   bag: (BagSlot | null)[];
   weapon: 'rusty' | 'iron';
   auras: Aura[];
@@ -186,7 +190,7 @@ export interface GameState {
 // Intents: client -> core
 
 export type Intent =
-  | { type: 'move'; entityId: string; pos: Vec2; yaw: number }
+  | { type: 'move'; entityId: string; pos: Vec2; yaw: number; sprint?: boolean }
   | { type: 'target'; entityId: string; targetId: string | null }
   | { type: 'tabTarget'; entityId: string }
   | { type: 'cast'; entityId: string; ability: AbilityId }
