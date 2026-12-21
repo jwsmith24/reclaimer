@@ -99,6 +99,18 @@ src/
 
 Classes, levels, gear beyond weapon damage, followers, more zones, threat tables, party play, save/load, accounts, and multiplayer. State lasts for one browser session; reload to start over.
 
+## Deploying
+
+`.github/workflows/pages.yml` runs the tests, builds, and publishes to GitHub Pages on every push to `main` (or by hand from the Actions tab). The site is served at `https://<owner>.github.io/<repo>/`; the workflow passes that sub-path to Vite as `BASE_PATH`. Pages must be set to deploy from GitHub Actions (Settings → Pages → Source).
+
+To try the production build locally under the same sub-path:
+
+```bash
+BASE_PATH=/reclaimer/ npm run build && BASE_PATH=/reclaimer/ npx vite preview
+```
+
+Then open http://localhost:4173/reclaimer/.
+
 ## Credits
 
 3D models are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Medieval Hexagon Pack and the Adventurers Character Pack. They live in `public/models`.
