@@ -1,0 +1,25 @@
+{
+  "scripted": [
+    {
+      "id": "rumor-miners",
+      "text": "Miners vanished near the eastern rocks. Whatever drove them off still keeps the old ore camp.",
+      "trigger": "gameStart",
+      "pointsTo": "ogre",
+      "clearWhen": { "type": "entityDead", "entityId": "ogre" }
+    },
+    {
+      "id": "rumor-ridge",
+      "text": "Scouts report a path beyond the ridge, past the old ore camp. No one has walked it in a generation.",
+      "trigger": "ogreDefeated",
+      "pointsTo": "hex:ridge",
+      "clearWhen": { "type": "never" }
+    }
+  ],
+  "death": {
+    "templates": [
+      "A traveler saw an abandoned pack near {area}.",
+      "A trapper swears there's a dropped satchel somewhere near {area}.",
+      "Someone glimpsed an unclaimed bag lying near {area}. Might still be there."
+    ]
+  }
+}

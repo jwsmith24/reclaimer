@@ -1,0 +1,185 @@
+import { describe, expect, it } from 'vitest';
+import { Game } from './game';
+import type { EnemyEntity, GameEvent, NodeEntity, PlayerEntity } from './types';
+
+function setup() {
+  let t = 1_000_000;
+  const game = new Game({ clock: () => t, seed: 1 });
+  const advance = (ms: number) => {
+    const end = t + ms;
+    while (t < end) {
+      t = Math.min(end, t + 100);
+      game.tick();
+    }
+  };
+  const p = () => game.state.entities[game.state.playerId] as PlayerEntity;
+  const teleport = (x: number, z: number, yaw = 0) => {
+    p().pos = { x, z };
+    p().yaw = yaw;
+  };
+  return { game, advance, p, teleport, clock: () => t };
+}
+
+const errors = (events: GameEvent[]) => events.filter((e) => e.type === 'error').map((e) => (e as { message: string }).message);
+
+describe('gathering', () => {
+  it('gathers a herb into the bag after the cast and depletes the node', () => {
+    const { game, advance, p, teleport } = setup();
+    const node = game.state.entities['node-herb-25'] as NodeEntity;
+    teleport(node.pos.x, node.pos.z - 1.5);
+    game.handle({ type: 'interact', entityId: p().id, targetId: node.id });
+    expect(p().cast?.kind).toBe('gather');
+    advance(1600);
+    expect(p().bag[0]).toEqual({ item: 'herb', count: 1 });
+    expect(node.readyAt).toBeGreaterThan(0);
+    advance(46000);
+    expect(node.readyAt).toBe(0);
+  });
+
+  it('blocks gathering when the bag is full', () => {
+    const { game, p, teleport } = setup();
+    p().bag = p().bag.map(() => ({ item: 'ore', count: 10 }));
+    const node = game.state.entities['node-herb-25'] as NodeEntity;
+    teleport(node.pos.x, node.pos.z - 1.5);
+    game.handle({ type: 'interact', entityId: p().id, targetId: node.id });
+    expect(p().cast).toBeNull();
+    expect(errors(game.drainEvents())).toContain('Bag full');
+  });
+
+  it('movement cancels a gather', () => {
+    const { game, p, teleport } = setup();
+    const node = game.state.entities['node-herb-25'] as NodeEntity;
+    teleport(node.pos.x, node.pos.z - 1.5);
+    game.handle({ type: 'interact', entityId: p().id, targetId: node.id });
+    game.handle({ type: 'move', entityId: p().id, pos: { x: node.pos.x + 0.5, z: node.pos.z - 1.5 }, yaw: 0 });
+    expect(p().cast).toBeNull();
+  });
+});
+
+describe('combat', () => {
+  it('strike spends energy, triggers the GCD and damages the target', () => {
+    const { game, p, teleport } = setup();
+    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    teleport(wolf.pos.x, wolf.pos.z - 2, 0);
+    game.handle({ type: 'target', entityId: p().id, targetId: wolf.id });
+    game.handle({ type: 'cast', entityId: p().id, ability: 'strike' });
+    expect(p().energy).toBe(60);
+    expect(wolf.hp).toBeLessThan(wolf.maxHp);
+    expect(wolf.state).toBe('chase');
+    game.handle({ type: 'cast', entityId: p().id, ability: 'strike' });
+    expect(errors(game.drainEvents())).toContain('Ability is not ready yet');
+  });
+
+  it('requires facing the target', () => {
+    const { game, p, teleport } = setup();
+    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    teleport(wolf.pos.x, wolf.pos.z - 2, Math.PI);
+    game.handle({ type: 'target', entityId: p().id, targetId: wolf.id });
+    game.handle({ type: 'cast', entityId: p().id, ability: 'strike' });
+    expect(errors(game.drainEvents())).toContain('You are not facing your target');
+  });
+
+  it('wolves aggro, chase, and reset past the leash', () => {
+    const { game, advance, teleport } = setup();
+    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    teleport(wolf.pos.x, wolf.pos.z - 8);
+    advance(200);
+    expect(wolf.state === 'chase' || wolf.state === 'attack').toBe(true);
+    teleport(wolf.spawn.x + 60, wolf.spawn.z + 40);
+    advance(8000);
+    expect(['reset', 'idle']).toContain(wolf.state);
+    expect(wolf.hp).toBe(wolf.maxHp);
+  });
+
+  it('hamstring slows the target', () => {
+    const { game, p, teleport } = setup();
+    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    teleport(wolf.pos.x, wolf.pos.z - 2, 0);
+    game.handle({ type: 'target', entityId: p().id, targetId: wolf.id });
+    game.handle({ type: 'cast', entityId: p().id, ability: 'hamstring' });
+    expect(wolf.auras[0]?.id).toBe('slow');
+  });
+});
+
+describe('death and the dropped bag', () => {
+  it('drops the bag with a rumor and clears it on pickup', () => {
+    const { game, advance, p, teleport } = setup();
+    p().bag[0] = { item: 'wood', count: 7 };
+    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    const deathPos = { x: wolf.pos.x, z: wolf.pos.z - 2 };
+    teleport(deathPos.x, deathPos.z);
+    p().hp = 1;
+    advance(3000);
+    expect(p().deaths).toBe(1);
+    expect(p().bag.every((s) => !s)).toBe(true);
+    expect(p().hp).toBe(p().maxHp);
+    const bag = Object.values(game.state.entities).find((e) => e.type === 'bag')!;
+    expect(bag).toBeDefined();
+    const rumor = game.state.rumors.find((r) => r.pointsTo === bag.id)!;
+    expect(rumor.text).toMatch(/near/);
+
+    advance(20000); // let the wolf go home
+    teleport(bag.pos.x, bag.pos.z);
+    game.handle({ type: 'interact', entityId: p().id, targetId: bag.id });
+    expect(p().bag[0]).toEqual({ item: 'wood', count: 7 });
+    advance(100);
+    expect(game.state.entities[bag.id]).toBeUndefined();
+    expect(game.state.rumors.find((r) => r.pointsTo === bag.id)).toBeUndefined();
+  });
+});
+
+describe('outpost', () => {
+  it('stashes, builds, and runs timestamped work orders', () => {
+    const { game, advance, p, teleport } = setup();
+    const stash = game.state.entities['stash'];
+    teleport(stash.pos.x + 2, stash.pos.z);
+    p().bag[0] = { item: 'wood', count: 10 };
+    p().bag[1] = { item: 'wood', count: 10 };
+    p().bag[2] = { item: 'wood', count: 3 };
+    game.handle({ type: 'deposit', entityId: p().id });
+    expect(game.state.stash.wood).toBe(23);
+
+    const plot = game.state.entities['plot-lumberYard'];
+    teleport(plot.pos.x, plot.pos.z + 3);
+    game.handle({ type: 'build', entityId: p().id, building: 'lumberYard' });
+    expect(game.state.buildings.lumberYard.built).toBe(true);
+    expect(game.state.stash.wood).toBe(3);
+    game.handle({ type: 'workOrder', entityId: p().id, building: 'lumberYard', count: 10 });
+    expect(game.state.buildings.lumberYard.queue.length).toBe(3);
+    advance(61000);
+    expect(game.state.stash.plank).toBe(2);
+    advance(30000);
+    expect(game.state.stash.plank).toBe(3);
+  });
+
+  it('crafts and equips the Iron Blade', () => {
+    const { game, advance, p, teleport } = setup();
+    Object.assign(game.state.stash, { plank: 10, ore: 25 });
+    const plot = game.state.entities['plot-forge'];
+    teleport(plot.pos.x, plot.pos.z + 3);
+    game.handle({ type: 'build', entityId: p().id, building: 'forge' });
+    game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', count: 1 });
+    advance(60100);
+    expect(game.state.buildings.forge.ready).toBe(1);
+    game.handle({ type: 'collect', entityId: p().id, building: 'forge' });
+    expect(p().weapon).toBe('iron');
+  });
+});
+
+describe('the Mine Ogre', () => {
+  it('telegraphs Crushing Blow and reveals the ridge when killed', () => {
+    const { game, advance, p, teleport } = setup();
+    const ogre = game.state.entities['ogre'] as EnemyEntity;
+    teleport(ogre.pos.x, ogre.pos.z - 3.5, 0);
+    p().maxHp = 100000;
+    p().hp = 100000;
+    advance(7000);
+    expect(ogre.cast?.name).toBe('Crushing Blow');
+    game.handle({ type: 'target', entityId: p().id, targetId: ogre.id });
+    game.handle({ type: 'debug', entityId: p().id, action: { kind: 'killTarget' } });
+    advance(200);
+    expect(game.state.flags.ogreDefeated).toBe(true);
+    expect(game.state.map.hexes.find((h) => h.id === 'ridge')!.status).toBe('teaser');
+    expect(game.state.rumors.map((r) => r.id)).toEqual(['rumor-ridge']);
+  });
+});

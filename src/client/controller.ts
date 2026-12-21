@@ -1,0 +1,221 @@
+// Local player controller: WoW-style keyboard and mouse input, client-side
+// movement prediction, and the orbit camera. The core validates every move.
+import { forward } from '../core/world';
+import type { AbilityId, Vec2 } from '../core/types';
+import { config, game, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, world } from './store';
+
+const TURN_SPEED = 2.6; // radians per second for arrow-key turning
+const SEND_INTERVAL = 50;
+
+export const controller = {
+  ready: false,
+  pos: { x: 0, z: 0 } as Vec2,
+  yaw: 0,
+  camYaw: 0,
+  camPitch: 0.42,
+  camDist: 11,
+  moving: false,
+  keys: new Set<string>(),
+  lmb: false,
+  rmb: false,
+  dragDist: 0,
+  lastSentAt: 0,
+  lastSent: { x: 0, z: 0, yaw: 0 },
+  walkPhase: 0,
+
+  update(dt: number) {
+    const s = gameStore.get();
+    const p = localPlayer(s);
+    if (!s || !p) return;
+    if (!this.ready) {
+      this.pos = { ...p.pos };
+      this.yaw = p.yaw;
+      this.camYaw = p.yaw;
+      this.ready = true;
+    }
+    const k = this.keys;
+    const turn = (k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0);
+    if (turn) this.yaw += turn * TURN_SPEED * dt;
+    if (this.rmb) this.yaw = this.camYaw;
+
+    const fwdIn =
+      (k.has('KeyW') || k.has('ArrowUp') || (this.lmb && this.rmb) ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+    const strafeIn = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    this.moving = false;
+    if (fwdIn || strafeIn) {
+      const f = forward(this.yaw);
+      const right = { x: -Math.cos(this.yaw), z: Math.sin(this.yaw) };
+      let vx = f.x * fwdIn + right.x * strafeIn;
+      let vz = f.z * fwdIn + right.z * strafeIn;
+      const len = Math.hypot(vx, vz);
+      vx /= len;
+      vz /= len;
+      const slow = p.auras.reduce((m, a) => (a.id === 'slow' ? m * (1 - a.magnitude) : m), 1);
+      const speed = config.player.runSpeed * slow * (fwdIn < 0 ? config.player.backpedalMultiplier : 1);
+      const dynamic = Object.values(s.entities)
+        .filter((e) => e.type === 'enemy' && e.state !== 'dead')
+        .map((e) => ({ x: e.pos.x, z: e.pos.z, r: e.type === 'enemy' ? config.enemies.types[e.enemyType].radius : 0.5 }));
+      const next = world.resolve(
+        { x: this.pos.x + vx * speed * dt, z: this.pos.z + vz * speed * dt },
+        config.player.radius,
+        dynamic,
+      );
+      this.moving = Math.hypot(next.x - this.pos.x, next.z - this.pos.z) > 0.001;
+      this.pos = next;
+      if (this.moving) this.walkPhase += dt * 10;
+    }
+    // The camera swings back behind the character while running forward.
+    if (!this.lmb && !this.rmb && (fwdIn > 0 || turn)) {
+      let d = this.yaw - this.camYaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.camYaw += d * Math.min(1, dt * (turn ? 8 : 2.5));
+    }
+    this.sendMove();
+  },
+
+  sendMove() {
+    const now = performance.now();
+    const ls = this.lastSent;
+    const changed = Math.hypot(ls.x - this.pos.x, ls.z - this.pos.z) > 0.01 || Math.abs(ls.yaw - this.yaw) > 0.01;
+    if (!changed) return;
+    // Throttle while moving, but always send the final resting position.
+    if (this.moving && now - this.lastSentAt < SEND_INTERVAL) return;
+    this.lastSentAt = now;
+    this.lastSent = { x: this.pos.x, z: this.pos.z, yaw: this.yaw };
+    sendIntent({ type: 'move', pos: { ...this.pos }, yaw: this.yaw });
+  },
+};
+
+onGameEvent((e) => {
+  const s = gameStore.get();
+  if (e.type !== 'correction' || !s || e.entityId !== s.playerId) return;
+  const far = Math.hypot(e.pos.x - controller.pos.x, e.pos.z - controller.pos.z) > 10;
+  controller.pos = { ...e.pos };
+  controller.lastSent = { x: e.pos.x, z: e.pos.z, yaw: e.yaw };
+  if (far) {
+    controller.yaw = e.yaw;
+    controller.camYaw = e.yaw;
+  }
+});
+
+// --------------------------------------------------------------------------
+// Keyboard
+
+const ABILITY_KEYS: Record<string, AbilityId> = {
+  Digit1: 'strike',
+  Digit2: 'hamstring',
+  Digit3: 'heavySwing',
+  Digit4: 'bandage',
+};
+
+const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+
+function isTyping(e: KeyboardEvent) {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+}
+
+export function installKeyboard() {
+  const down = (e: KeyboardEvent) => {
+    if (isTyping(e)) return;
+    if (MOVE_KEYS.has(e.code)) {
+      controller.keys.add(e.code);
+      e.preventDefault();
+      return;
+    }
+    if (e.repeat) return;
+    const ui = uiStore.get();
+    switch (e.code) {
+      case 'Tab':
+        e.preventDefault();
+        sendIntent({ type: 'tabTarget' });
+        return;
+      case 'KeyE':
+        sendIntent({ type: 'interact' });
+        return;
+      case 'Escape':
+        if (ui.panel || ui.mapOpen || ui.debugOpen || ui.helpOpen) {
+          setUi({ panel: null, mapOpen: false, debugOpen: false, helpOpen: false });
+          return;
+        }
+        sendIntent({ type: 'cancel' });
+        sendIntent({ type: 'target', targetId: null });
+        return;
+      case 'KeyM':
+        setUi({ mapOpen: !ui.mapOpen, panel: null });
+        return;
+      case 'KeyB':
+        setUi({ bagOpen: !ui.bagOpen });
+        return;
+      case 'KeyH':
+        setUi({ helpOpen: !ui.helpOpen });
+        return;
+      case 'Backquote':
+        setUi({ debugOpen: !ui.debugOpen });
+        return;
+    }
+    const ability = ABILITY_KEYS[e.code];
+    if (ability) sendIntent({ type: 'cast', ability });
+  };
+  const up = (e: KeyboardEvent) => controller.keys.delete(e.code);
+  const blur = () => {
+    controller.keys.clear();
+    controller.lmb = controller.rmb = false;
+  };
+  window.addEventListener('keydown', down);
+  window.addEventListener('keyup', up);
+  window.addEventListener('blur', blur);
+  return () => {
+    window.removeEventListener('keydown', down);
+    window.removeEventListener('keyup', up);
+    window.removeEventListener('blur', blur);
+  };
+}
+
+// --------------------------------------------------------------------------
+// Mouse: right drag orbits and turns, left drag orbits only, wheel zooms.
+
+export function installMouse(el: HTMLElement) {
+  const down = (e: PointerEvent) => {
+    if (e.button === 0) controller.lmb = true;
+    if (e.button === 2) controller.rmb = true;
+    controller.dragDist = 0;
+  };
+  const move = (e: PointerEvent) => {
+    if (!controller.lmb && !controller.rmb) return;
+    controller.dragDist += Math.abs(e.movementX) + Math.abs(e.movementY);
+    if (controller.dragDist < 4) return;
+    controller.camYaw -= e.movementX * 0.006;
+    controller.camPitch = Math.min(1.35, Math.max(-0.25, controller.camPitch + e.movementY * 0.005));
+  };
+  const up = (e: PointerEvent) => {
+    if (e.button === 0) controller.lmb = false;
+    if (e.button === 2) controller.rmb = false;
+  };
+  const wheel = (e: WheelEvent) => {
+    e.preventDefault();
+    controller.camDist = Math.min(30, Math.max(3, controller.camDist * (1 + Math.sign(e.deltaY) * 0.1)));
+  };
+  const menu = (e: Event) => e.preventDefault();
+  // Move and release are tracked on the window so drags survive leaving the canvas.
+  el.addEventListener('pointerdown', down);
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  el.addEventListener('wheel', wheel, { passive: false });
+  el.addEventListener('contextmenu', menu);
+  return () => {
+    el.removeEventListener('pointerdown', down);
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    el.removeEventListener('wheel', wheel);
+    el.removeEventListener('contextmenu', menu);
+  };
+}
+
+/** True when the last left-button press was a click rather than a camera drag. */
+export const wasClick = () => controller.dragDist < 6;
+
+// Dev-only handle for scripted playtests and console poking.
+if (import.meta.env.DEV) {
+  (window as unknown as Record<string, unknown>).__reclaimer = { controller, store: gameStore, game };
+}

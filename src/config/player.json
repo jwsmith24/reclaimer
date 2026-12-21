@@ -1,0 +1,20 @@
+{
+  "name": "Charter Holder",
+  "maxHealth": 250,
+  "maxEnergy": 100,
+  "energyRegenPerSecond": 10,
+  "healthRegenPercentPerSecond": 0.05,
+  "healthRegenDelaySeconds": 5,
+  "runSpeed": 7,
+  "backpedalMultiplier": 0.6,
+  "radius": 0.5,
+  "bagSlots": 6,
+  "stackSize": 10,
+  "weaponDamage": 10,
+  "weaponDamageVariance": 0.1,
+  "swingIntervalSeconds": 2,
+  "meleeRange": 3.5,
+  "autoAttackMultiplier": 1,
+  "ironBladeBonus": 0.4,
+  "interactRange": 4
+}

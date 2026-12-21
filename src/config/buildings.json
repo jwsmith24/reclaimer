@@ -1,0 +1,31 @@
+{
+  "workOrderSpeed": 1,
+  "buildings": {
+    "lumberYard": {
+      "name": "Lumber Yard",
+      "description": "Turns stored wood into planks over time.",
+      "cost": { "wood": 20 },
+      "workOrder": {
+        "name": "Saw planks",
+        "input": { "wood": 1 },
+        "output": "plank",
+        "seconds": 30,
+        "maxQueued": 10,
+        "autoCollect": true
+      }
+    },
+    "forge": {
+      "name": "Forge",
+      "description": "Crafts weapons from ore.",
+      "cost": { "plank": 10, "ore": 15 },
+      "workOrder": {
+        "name": "Forge the Iron Blade",
+        "input": { "ore": 10 },
+        "output": "ironBlade",
+        "seconds": 60,
+        "maxQueued": 1,
+        "autoCollect": false
+      }
+    }
+  }
+}

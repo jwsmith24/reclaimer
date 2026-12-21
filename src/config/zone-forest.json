@@ -1,0 +1,63 @@
+{
+  "name": "Thornwood",
+  "forest": { "minX": -75, "maxX": 75, "minZ": 0, "maxZ": 150 },
+  "outpost": { "minX": -25, "maxX": 25, "minZ": -45, "maxZ": 0, "gateHalfWidth": 4, "name": "Ruined Outpost" },
+  "respawnPoint": { "x": 0, "z": -24 },
+  "structures": [
+    { "id": "campfire", "structure": "campfire", "x": 0, "z": -28, "name": "Campfire" },
+    { "id": "stash", "structure": "stash", "x": 8, "z": -24, "name": "Outpost Stash" },
+    { "id": "board", "structure": "board", "x": -7, "z": -18, "name": "Rumor Board" },
+    { "id": "plot-lumberYard", "structure": "plot", "plot": "lumberYard", "x": 14, "z": -36, "name": "Building Plot (Lumber Yard)" },
+    { "id": "plot-forge", "structure": "plot", "plot": "forge", "x": -14, "z": -36, "name": "Building Plot (Forge)" }
+  ],
+  "nodes": [
+    { "type": "tree", "x": 30, "z": 15 }, { "type": "tree", "x": 38, "z": 24 }, { "type": "tree", "x": 22, "z": 30 },
+    { "type": "tree", "x": 46, "z": 36 }, { "type": "tree", "x": 18, "z": 16 }, { "type": "tree", "x": 52, "z": 18 },
+    { "type": "tree", "x": 10, "z": 60 }, { "type": "tree", "x": -6, "z": 70 }, { "type": "tree", "x": 18, "z": 78 },
+    { "type": "tree", "x": -14, "z": 64 }, { "type": "tree", "x": 46, "z": 108 }, { "type": "tree", "x": 34, "z": 122 },
+    { "type": "tree", "x": 56, "z": 126 }, { "type": "tree", "x": 30, "z": 136 }, { "type": "tree", "x": 52, "z": 98 },
+    { "type": "rock", "x": -26, "z": 20 }, { "type": "rock", "x": -36, "z": 32 }, { "type": "rock", "x": -46, "z": 50 },
+    { "type": "rock", "x": -56, "z": 64 }, { "type": "rock", "x": -30, "z": 68 }, { "type": "rock", "x": -62, "z": 86 },
+    { "type": "rock", "x": -44, "z": 98 }, { "type": "rock", "x": -24, "z": 106 }, { "type": "rock", "x": -66, "z": 106 },
+    { "type": "rock", "x": -14, "z": 118 },
+    { "type": "herb", "x": 14, "z": 10 }, { "type": "herb", "x": 32, "z": 42 }, { "type": "herb", "x": -10, "z": 30 },
+    { "type": "herb", "x": 4, "z": 72 }, { "type": "herb", "x": -12, "z": 56 }, { "type": "herb", "x": 12, "z": 92 },
+    { "type": "herb", "x": 40, "z": 104 }, { "type": "herb", "x": 24, "z": 128 }, { "type": "herb", "x": -36, "z": 80 },
+    { "type": "herb", "x": -20, "z": 98 },
+    { "type": "richOre", "x": -43, "z": 124 }, { "type": "richOre", "x": -59, "z": 136 }
+  ],
+  "packs": [
+    { "id": "pack-a", "wolves": [{ "x": 10, "z": 50 }, { "x": -3, "z": 56 }] },
+    { "id": "pack-b", "wolves": [{ "x": -8, "z": 78 }, { "x": -20, "z": 82 }, { "x": -14, "z": 93 }] },
+    { "id": "pack-c", "wolves": [{ "x": 28, "z": 84 }, { "x": 16, "z": 90 }, { "x": 26, "z": 97 }] },
+    { "id": "pack-d", "wolves": [{ "x": -34, "z": 88 }, { "x": -44, "z": 84 }] },
+    { "id": "pack-e", "wolves": [{ "x": 44, "z": 114 }, { "x": 34, "z": 112 }] }
+  ],
+  "ogre": { "id": "ogre", "x": -54, "z": 130, "yaw": -3.6 },
+  "camp": { "x": -51, "z": 127, "radius": 16, "name": "the old ore camp" },
+  "ridge": { "x": -68, "z": 146, "message": "The path beyond the ridge is uncharted. That's the end of this slice, for now." },
+  "areas": [
+    { "name": "the outpost gate", "x": 0, "z": 8 },
+    { "name": "the western grove", "x": 36, "z": 26 },
+    { "name": "the eastern rocks", "x": -40, "z": 40 },
+    { "name": "the wolf meadow", "x": 0, "z": 70 },
+    { "name": "the hollow birches", "x": 24, "z": 90 },
+    { "name": "the stony rise", "x": -50, "z": 92 },
+    { "name": "the north woods", "x": 40, "z": 120 },
+    { "name": "the old ore camp", "x": -51, "z": 127 },
+    { "name": "the creek ford", "x": -14, "z": 116 }
+  ],
+  "decor": {
+    "seed": 1337,
+    "treeCount": 160,
+    "treeRadius": 0.7,
+    "borderTreeSpacing": 4,
+    "clearings": [
+      { "x": 0, "z": 4, "r": 9 },
+      { "x": 0, "z": 30, "r": 6 },
+      { "x": -51, "z": 127, "r": 18 },
+      { "x": 0, "z": 70, "r": 8 }
+    ]
+  },
+  "fog": { "cellSize": 10, "revealRadius": 16 }
+}

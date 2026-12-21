@@ -1,0 +1,426 @@
+import { useEffect, type ReactNode } from 'react';
+import type { BuildingId, DebugKey, Material } from '../../core/types';
+import { MATERIALS } from '../../core/types';
+import { dist } from '../../core/world';
+import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
+import { MAT_ICON, MAT_NAME, useFrameNow } from './Frames';
+
+function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  return (
+    <div className={`modal ${wide ? 'wide' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
+      <div className="modal-head">
+        <span>{title}</span>
+        <button className="close" onClick={onClose} aria-label="Close">
+          ×
+        </button>
+      </div>
+      <div className="modal-body">{children}</div>
+    </div>
+  );
+}
+
+const close = () => setUi({ panel: null });
+
+/** Closes a structure panel when the player walks away from it. */
+export function PanelRange() {
+  useEffect(() => {
+    const t = setInterval(() => {
+      const ui = uiStore.get();
+      const s = gameStore.get();
+      const p = localPlayer(s);
+      if (!ui.panel || !s || !p) return;
+      const st = s.entities[ui.panel.structureId];
+      if (!st || dist(st.pos, p.pos) > 9) setUi({ panel: null });
+    }, 250);
+    return () => clearInterval(t);
+  }, []);
+  return null;
+}
+
+function Cost({ cost, times = 1 }: { cost: Partial<Record<Material, number>>; times?: number }) {
+  const stash = useGame((s) => s.stash);
+  return (
+    <span className="cost">
+      {Object.entries(cost).map(([m, n]) => {
+        const need = (n ?? 0) * times;
+        const have = stash[m as Material];
+        return (
+          <span key={m} className={have >= need ? 'ok' : 'short'}>
+            {MAT_ICON[m]} {have}/{need} {MAT_NAME[m]}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+// --------------------------------------------------------------------------
+
+function StashPanel() {
+  const stash = useGame((s) => s.stash);
+  const bag = useGame((s) => localPlayer(s)!.bag);
+  const carrying = bag.reduce((n, s) => n + (s?.count ?? 0), 0);
+  return (
+    <Modal title="Outpost Stash" onClose={close}>
+      <p className="flavor">Anything stored here is safe. It never drops when you fall.</p>
+      <div className="stash-grid">
+        {MATERIALS.map((m) => (
+          <div key={m} className="stash-row">
+            <span className="stash-icon">{MAT_ICON[m]}</span>
+            <span className="stash-name">{MAT_NAME[m]}</span>
+            <span className="stash-count">{stash[m]}</span>
+            {m === 'herb' && (
+              <span className="stash-actions">
+                <button disabled={!stash.herb} onClick={() => sendIntent({ type: 'withdraw', material: 'herb', count: 1 })}>
+                  Take 1
+                </button>
+                <button disabled={!stash.herb} onClick={() => sendIntent({ type: 'withdraw', material: 'herb', count: 5 })}>
+                  Take 5
+                </button>
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+      <button className="primary" disabled={!carrying} onClick={() => sendIntent({ type: 'deposit' })}>
+        Deposit everything ({carrying})
+      </button>
+      <p className="hint">Herbs fuel Bandage (4). Keep a few in your bag.</p>
+    </Modal>
+  );
+}
+
+function RumorBoardPanel() {
+  const rumors = useGame((s) => s.rumors);
+  return (
+    <Modal title="Rumor Board" onClose={close} wide>
+      <p className="flavor">Scraps of news from scouts, trappers, and old survey records. Secondhand, and sometimes wrong.</p>
+      {rumors.length === 0 && <p className="dim">The board is bare. For now.</p>}
+      <div className="rumor-cards">
+        {rumors.map((r) => (
+          <div key={r.id} className={`rumor-card ${r.source}`}>
+            <div className="rumor-text">“{r.text}”</div>
+            <div className="rumor-meta">{r.source === 'death' ? 'Overheard at the campfire' : 'Pinned by the charter office'}</div>
+          </div>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+function BuildingPanel({ building }: { building: BuildingId }) {
+  const bc = config.buildings.buildings[building];
+  const bs = useGame((s) => s.buildings[building]);
+  const stash = useGame((s) => s.stash);
+  const weapon = useGame((s) => localPlayer(s)!.weapon);
+  const now = useFrameNow(bs.queue.length > 0);
+  const wo = bc.workOrder;
+  const canAfford = Object.entries(bc.cost).every(([m, n]) => stash[m as Material] >= (n ?? 0));
+  const queued = bs.queue.length;
+  const next = bs.queue[0];
+  const last = bs.queue[bs.queue.length - 1];
+  const dur = (wo.seconds * 1000) / config.buildings.workOrderSpeed;
+  const affordable = Math.min(
+    wo.maxQueued - queued - bs.ready,
+    ...Object.entries(wo.input).map(([m, n]) => Math.floor(stash[m as Material] / (n ?? 1))),
+  );
+  return (
+    <Modal title={bs.built ? bc.name : `Building Plot: ${bc.name}`} onClose={close}>
+      <p className="flavor">{bc.description}</p>
+      {!bs.built && (
+        <>
+          <div className="row">
+            Cost: <Cost cost={bc.cost} />
+          </div>
+          <p className="hint">Materials come from the stash, not your bag.</p>
+          <button className="primary" disabled={!canAfford} onClick={() => sendIntent({ type: 'build', building })}>
+            Build {bc.name}
+          </button>
+        </>
+      )}
+      {bs.built && (
+        <div className="work-order">
+          <div className="wo-title">Work order: {wo.name}</div>
+          <div className="row">
+            Each: <Cost cost={wo.input} /> · {wo.seconds / config.buildings.workOrderSpeed}s
+          </div>
+          {queued > 0 && next !== undefined && (
+            <>
+              <div className="bar wo">
+                <div className="bar-fill" style={{ width: `${Math.max(0, Math.min(1, 1 - (next - now) / dur)) * 100}%` }} />
+                <div className="bar-text">
+                  {queued} queued · next in {Math.max(0, Math.ceil((next - now) / 1000))}s
+                  {queued > 1 && last !== undefined && ` · all in ${Math.ceil((last - now) / 1000)}s`}
+                </div>
+              </div>
+              <p className="hint">Work orders keep running while you are out in the zone.</p>
+            </>
+          )}
+          {building === 'lumberYard' && (
+            <div className="row buttons">
+              <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building, count: 1 })}>
+                Queue 1
+              </button>
+              <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building, count: 10 })}>
+                Queue max ({Math.max(0, affordable)})
+              </button>
+              <span className="dim">
+                {queued}/{wo.maxQueued} · planks in stash: {stash.plank}
+              </span>
+            </div>
+          )}
+          {building === 'forge' && (
+            <div className="row buttons">
+              {bs.ready > 0 ? (
+                <button className="primary glow" onClick={() => sendIntent({ type: 'collect', building })}>
+                  Collect and equip the Iron Blade
+                </button>
+              ) : weapon === 'iron' ? (
+                <span className="ok">You wield the Iron Blade.</span>
+              ) : (
+                <button disabled={affordable < 1 || queued > 0} onClick={() => sendIntent({ type: 'workOrder', building, count: 1 })}>
+                  {queued > 0 ? 'Forging…' : 'Start forging'}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+export function StructurePanels() {
+  const panel = useUi((u) => u.panel);
+  const plot = useGame((s) => {
+    const st = panel ? s.entities[panel.structureId] : undefined;
+    return st?.type === 'structure' ? st.plot : undefined;
+  });
+  if (!panel) return null;
+  if (panel.kind === 'stash') return <StashPanel />;
+  if (panel.kind === 'board') return <RumorBoardPanel />;
+  if (panel.kind === 'plot' && plot) return <BuildingPanel building={plot} />;
+  return null;
+}
+
+// --------------------------------------------------------------------------
+// Hex map: three overworld hexes; the forest hex shows explored cells.
+
+const HEX = 120;
+const S3 = Math.sqrt(3);
+const hexCenter = (q: number, r: number) => ({ x: HEX * 1.5 * q, y: HEX * S3 * (r + q / 2) });
+const hexPoints = (cx: number, cy: number, size = HEX) =>
+  Array.from({ length: 6 }, (_, i) => {
+    const a = (Math.PI / 3) * i;
+    return `${(cx + size * Math.cos(a)).toFixed(1)},${(cy + size * Math.sin(a)).toFixed(1)}`;
+  }).join(' ');
+
+export function HexMap() {
+  const open = useUi((u) => u.mapOpen);
+  const map = useGame((s) => s.map);
+  const p = useGame((s) => localPlayer(s)!);
+  if (!open) return null;
+  const zone = config.zone;
+  const f = zone.forest;
+  const side = HEX * 1.3;
+  const fc = hexCenter(0, 0);
+  const toForest = (x: number, z: number) => ({
+    x: fc.x + side / 2 - ((x - f.minX) / (f.maxX - f.minX)) * side,
+    y: fc.y + side / 2 - ((z - f.minZ) / (f.maxZ - f.minZ)) * side,
+  });
+  const oc = hexCenter(0, 1);
+  const o = zone.outpost;
+  const oScale = (HEX * 1.1) / (o.maxX - o.minX);
+  const toOutpost = (x: number, z: number) => ({
+    x: oc.x - ((x - (o.minX + o.maxX) / 2) * oScale),
+    y: oc.y - ((z - (o.minZ + o.maxZ) / 2) * oScale),
+  });
+  const me = p.pos.z < 0 ? toOutpost(p.pos.x, p.pos.z) : toForest(p.pos.x, p.pos.z);
+  const cell = side / map.cols;
+  const explored = (x: number, z: number) => {
+    const c = Math.floor((x - f.minX) / map.cellSize);
+    const r = Math.floor((z - f.minZ) / map.cellSize);
+    return map.explored[r * map.cols + c] === 1;
+  };
+  const ridge = map.hexes.find((h) => h.id === 'ridge')!;
+  const rc = hexCenter(ridge.q, ridge.r);
+  return (
+    <Modal title="The Reach: survey map (M)" onClose={() => setUi({ mapOpen: false })} wide>
+      <svg className="hexmap" viewBox="-150 -240 470 570">
+        <defs>
+          <clipPath id="forest-hex">
+            <polygon points={hexPoints(fc.x, fc.y)} />
+          </clipPath>
+          <pattern id="haze" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="8" height="8" fill="#3a3f45" />
+            <line x1="0" y1="0" x2="0" y2="8" stroke="#4a5058" strokeWidth="3" />
+          </pattern>
+        </defs>
+        {/* Ridge hex */}
+        <polygon
+          points={hexPoints(rc.x, rc.y)}
+          className={`hex ${ridge.status}`}
+          fill={ridge.status === 'teaser' ? '#55584a' : 'url(#haze)'}
+        />
+        <text x={rc.x} y={rc.y - 6} className="hex-label">
+          {ridge.status === 'teaser' ? 'The Ridge' : '?'}
+        </text>
+        <text x={rc.x} y={rc.y + 14} className="hex-sub">
+          {ridge.status === 'teaser' ? 'Uncharted. A path leads on.' : 'Unknown'}
+        </text>
+        {/* Outpost hex */}
+        <polygon points={hexPoints(oc.x, oc.y)} className="hex revealed" fill="#6d5c42" />
+        <rect
+          x={toOutpost(o.maxX, 0).x}
+          y={toOutpost(0, o.maxZ).y}
+          width={(o.maxX - o.minX) * oScale}
+          height={(o.maxZ - o.minZ) * oScale}
+          fill="none"
+          stroke="#c9a36a"
+          strokeWidth={2}
+        />
+        <text x={oc.x} y={oc.y + HEX * 0.72} className="hex-label small">
+          {zone.outpost.name}
+        </text>
+        {/* Forest hex with fog of war */}
+        <polygon points={hexPoints(fc.x, fc.y)} className="hex revealed" fill="#3f5a2e" />
+        <g clipPath="url(#forest-hex)">
+          {map.explored.map((v, i) => {
+            if (v) return null;
+            const c = i % map.cols;
+            const r = Math.floor(i / map.cols);
+            const tl = toForest(f.minX + (c + 1) * map.cellSize, f.minZ + (r + 1) * map.cellSize);
+            return <rect key={i} x={tl.x} y={tl.y} width={cell + 0.5} height={cell + 0.5} fill="#8c939a" opacity={0.75} />;
+          })}
+        </g>
+        {zone.areas
+          .filter((a) => explored(a.x, a.z))
+          .map((a) => {
+            const pt = toForest(a.x, a.z);
+            return (
+              <text key={a.name} x={pt.x} y={pt.y} className="area-label">
+                {a.name.replace(/^the /, '')}
+              </text>
+            );
+          })}
+        <text x={fc.x} y={fc.y - HEX * 0.74} className="hex-label small">
+          {zone.name}
+        </text>
+        {ridge.status === 'teaser' && (
+          <line
+            x1={toForest(zone.ridge.x, zone.ridge.z).x}
+            y1={toForest(zone.ridge.x, zone.ridge.z).y}
+            x2={rc.x - 20}
+            y2={rc.y + 30}
+            stroke="#e8d29a"
+            strokeDasharray="6 5"
+            strokeWidth={2}
+          />
+        )}
+        {/* You */}
+        <g transform={`translate(${me.x} ${me.y}) rotate(${(-p.yaw * 180) / Math.PI})`}>
+          <polygon points="0,-9 6,7 0,3 -6,7" fill="#ffe27a" stroke="#000" strokeWidth={1} />
+        </g>
+      </svg>
+      <p className="hint">North is up. Hazy ground is unexplored. Rumors name places, not paths.</p>
+    </Modal>
+  );
+}
+
+// --------------------------------------------------------------------------
+
+const DEBUG_FIELDS: { key: DebugKey; label: string; step: number }[] = [
+  { key: 'energyRegen', label: 'Energy regen / s', step: 1 },
+  { key: 'autoAttackMultiplier', label: 'Auto-attack damage ×', step: 0.1 },
+  { key: 'enemyDamageMultiplier', label: 'Enemy damage ×', step: 0.1 },
+  { key: 'workOrderSpeed', label: 'Work order speed ×', step: 1 },
+];
+
+export function DebugPanel() {
+  const open = useUi((u) => u.debugOpen);
+  const tuning = useGame((s) => s.tuning);
+  const stats = useGame((s) => s.stats);
+  const startedAt = useGame((s) => s.startedAt);
+  const now = useGame((s) => s.now);
+  const deaths = useGame((s) => localPlayer(s)!.deaths);
+  const ogre = useGame((s) => s.flags.ogreDefeated);
+  if (!open) return null;
+  const total = stats.autoAttackDamage + stats.abilityDamage;
+  const share = total ? Math.round((stats.autoAttackDamage / total) * 100) : 0;
+  const mins = Math.floor((now - startedAt) / 60000);
+  const secs = Math.floor(((now - startedAt) % 60000) / 1000);
+  return (
+    <div className="debug-panel" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="panel-title">
+        Debug <span className="dim">(`)</span>
+      </div>
+      {DEBUG_FIELDS.map((f) => (
+        <label key={f.key} className="debug-row">
+          <span>{f.label}</span>
+          <input
+            type="number"
+            step={f.step}
+            min={0}
+            value={tuning[f.key]}
+            onChange={(e) => sendDebug({ kind: 'set', key: f.key, value: Number(e.target.value) })}
+          />
+        </label>
+      ))}
+      <div className="debug-buttons">
+        <button onClick={() => sendDebug({ kind: 'giveMaterials' })}>Give materials</button>
+        <button onClick={() => sendDebug({ kind: 'killTarget' })}>Kill target</button>
+        <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal</button>
+      </div>
+      <div className="debug-stats">
+        <div>
+          Session {mins}:{String(secs).padStart(2, '0')} · Ogre {ogre ? 'cleared' : 'alive'}
+        </div>
+        <div>
+          Auto-attack share of damage: {share}% <span className="dim">(target ~40%)</span>
+        </div>
+        <div>
+          Kills {stats.enemiesKilled} · Deaths {deaths} · Bags recovered {stats.bagsRecovered}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function HelpPanel() {
+  const open = useUi((u) => u.helpOpen);
+  if (!open)
+    return (
+      <button className="help-toggle" onClick={() => setUi({ helpOpen: true })}>
+        Controls (H)
+      </button>
+    );
+  return (
+    <div className="help-panel" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="panel-title">
+        Controls <span className="dim">H to hide</span>
+      </div>
+      <table>
+        <tbody>
+          {[
+            ['W A S D', 'Move and strafe'],
+            ['Right-drag', 'Orbit camera and turn'],
+            ['Left-drag', 'Orbit camera'],
+            ['Wheel', 'Zoom'],
+            ['Tab', 'Target enemies in front'],
+            ['Click', 'Select target or interact'],
+            ['1 – 4', 'Abilities'],
+            ['E', 'Interact with nearest'],
+            ['Esc', 'Clear target, cancel cast'],
+            ['M / B', 'Map / bag'],
+          ].map(([k, v]) => (
+            <tr key={k}>
+              <td className="key">{k}</td>
+              <td>{v}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="hint">The outpost is safe ground. The rumor board is the only source of leads.</p>
+    </div>
+  );
+}

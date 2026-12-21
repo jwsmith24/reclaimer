@@ -1,0 +1,46 @@
+{
+  "damageMultiplier": 1,
+  "types": {
+    "wolf": {
+      "name": "Grey Wolf",
+      "health": 75,
+      "damageMin": 5,
+      "damageMax": 8,
+      "swingIntervalSeconds": 1.6,
+      "speed": 7.5,
+      "radius": 0.6,
+      "attackRange": 1.6,
+      "aggroRadius": 10,
+      "leashDistance": 30,
+      "respawnSeconds": 90,
+      "wanderRadius": 4,
+      "fleeAtHealthPercent": 0.25,
+      "fleeSeconds": 3.5,
+      "fleeSpeedMultiplier": 0.85,
+      "howlRadius": 15
+    },
+    "ogre": {
+      "name": "Mine Ogre",
+      "health": 700,
+      "damageMin": 14,
+      "damageMax": 18,
+      "swingIntervalSeconds": 2.6,
+      "speed": 3.6,
+      "radius": 1.3,
+      "attackRange": 1.8,
+      "aggroRadius": 8,
+      "leashDistance": 30,
+      "respawnSeconds": null,
+      "wanderRadius": 0,
+      "special": {
+        "name": "Crushing Blow",
+        "intervalSeconds": 12,
+        "firstAfterSeconds": 6,
+        "castSeconds": 2.5,
+        "damageMultiplier": 3,
+        "range": 3.2,
+        "coneDegrees": 120
+      }
+    }
+  }
+}
