@@ -1040,3 +1040,21 @@ button.glow {
     scrollbar-color: #6b5636 rgba(0, 0, 0, 0.25);
   }
 }
+
+/* ------------------------------------------------------------- combat start */
+
+.combat-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 140px 30px rgba(210, 30, 20, 0.75);
+  opacity: 0;
+  animation: combat-flash 1.1s ease-out forwards;
+}
+@keyframes combat-flash {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  30% { opacity: 0.45; }
+  45% { opacity: 0.85; }
+  100% { opacity: 0; }
+}

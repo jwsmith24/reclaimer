@@ -72,6 +72,21 @@ export function PlayerFrame() {
   );
 }
 
+/** Flashes a red vignette around the screen edge the moment something aggroes you. */
+export function CombatFlash() {
+  const engaged = useGame((s) =>
+    Object.values(s.entities).some((e) => e.type === 'enemy' && e.targetId === s.playerId && e.state !== 'dead' && e.state !== 'reset'),
+  );
+  const [flashKey, setFlashKey] = useState(0);
+  const was = useRef(engaged);
+  useEffect(() => {
+    if (engaged && !was.current) setFlashKey((k) => k + 1);
+    was.current = engaged;
+  }, [engaged]);
+  // Re-keying remounts the div, which restarts the CSS animation.
+  return flashKey ? <div key={flashKey} className="combat-flash" /> : null;
+}
+
 function describeTarget(t: Entity, s: GameState) {
   if (t.type === 'enemy') return { name: t.name, hostile: true };
   if (t.type === 'node') return { name: t.name, hostile: false };

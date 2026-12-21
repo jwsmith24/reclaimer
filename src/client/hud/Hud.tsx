@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { overlay } from '../overlay';
-import { ActionBar, BagPanel, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, ZoneLabel } from './Frames';
+import { ActionBar, BagPanel, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, ZoneLabel } from './Frames';
 import { CombatLog } from './CombatLog';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
 
@@ -15,6 +15,7 @@ export function Hud() {
   }, []);
   return (
     <div className="hud">
+      <CombatFlash />
       <div className="world-layer" ref={layer}>
         <Nameplates />
       </div>
