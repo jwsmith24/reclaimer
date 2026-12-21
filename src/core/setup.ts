@@ -71,7 +71,7 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     sprinting: false,
     sprintWanted: false,
     bag: Array.from({ length: p.bagSlots }, () => null),
-    equipment: { mainHand: 'woodenSword' },
+    equipment: { mainHand: 'woodenSword', chest: null },
     auras: [],
     deaths: 0,
   };
@@ -132,6 +132,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     buildings: {
       lumberYard: { built: false, queue: [], ready: 0 },
       forge: { built: false, queue: [], ready: 0 },
+      tannery: { built: false, queue: [], ready: 0 },
     },
     rumors: [],
     map: {

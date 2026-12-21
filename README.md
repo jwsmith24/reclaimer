@@ -14,7 +14,7 @@ Then open the URL Vite prints (usually http://localhost:5173). A desktop browser
 
 You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Build the Lumber Yard, saw planks, build the Forge, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
 
-There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
+A short scene-setting card greets you once the world loads; click or press any key to begin. There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
 
 | Input | Action |
 | --- | --- |
@@ -24,8 +24,8 @@ There is no tutorial or quest log. The rumor board in the outpost is the only so
 | Left mouse drag | Orbit the camera only |
 | Mouse wheel | Zoom |
 | Tab | Cycle enemies in front of you |
-| Left click | Select a target, loot a corpse, or interact with a node, bag, or building |
-| Shift-click / Shift+E | Loot every corpse of yours within 10 m in one window |
+| Left click | Select a target, loot nearby corpses, or interact with a node, bag, or building |
+| Shift-click / Shift+E | Take everything from your corpses within 10 m, no window |
 | 1–4 | Strike, Hamstring, Heavy Swing, Bandage |
 | E | Interact with the nearest thing |
 | Esc | Clear target, cancel cast, close panels |
@@ -33,14 +33,17 @@ There is no tutorial or quest log. The rumor board in the outpost is the only so
 | B | Bag and equipment |
 | Click gear | Equip a weapon from your bag, or unequip into the bag |
 | H | Controls card |
-| ` (backtick) | Debug panel |
+| ` (backtick) | Expand or collapse the debug panel (under your character frame) |
 
 Tips:
 
 - Abilities need your target within melee range and roughly in front of you (a 120° cone). Auto-attack runs whenever you are in range and facing your target.
 - Moving cancels casts, channels, and gathering. Taking damage breaks gathering and Bandage.
 - Bandage costs one herb from your bag. The stash can hand herbs back.
-- Wolves can drop herbs, wolf pelts, and wolf meat. A gold sparkle marks a corpse with loot: click it (or press E) to open the loot window, then take single items or Take all. Unlooted items vanish when the wolf respawns. Pelts and meat have no use yet.
+- Wolves can drop herbs, wolf pelts, and wolf meat. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the wolf respawns. Meat has no use yet.
+- When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
+- Only young pines (tier 1) can be chopped. The big old pines of the forest are tier 2: too tough until there are skills.
+- Build the Tannery (10 wood, 5 planks) and stash 5 wolf pelts to stitch a Wolfhide Jerkin. Worn in the chest slot, it cuts damage taken by 15%.
 - You start with a Wooden Sword (10 damage). Unarmed you hit for 4. The Forge's Iron Blade (14 damage) lands in your bag; click it to equip, and the old sword goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake empty-handed. A rumor about it goes up on the board. The pack never expires, and picking it up puts your weapon back in your hand.
 - The campfire whittles a new Wooden Sword for 5 wood from the stash, so a death never leaves you stuck.
@@ -54,11 +57,11 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | --- | --- |
 | `abilities.json` | Costs, cast times, damage multipliers, GCD |
 | `player.json` | Health, energy, regen, speed, sprint, bag size, weapon and auto-attack damage |
-| `items.json` | Gear (weapon damage per item), unarmed damage, campfire recipes |
+| `items.json` | Gear (weapon damage or armor per item), unarmed damage, campfire recipes |
 | `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, Crushing Blow timing |
-| `nodes.json` | Gather times, yields, respawn times |
+| `nodes.json` | Gather times, yields, respawn times, action prompt verbs |
 | `buildings.json` | Building costs, work orders, work order speed |
-| `zone-forest.json` | Outpost, node, pack, camp, and area positions; decor and fog settings |
+| `zone-forest.json` | Intro text; outpost, node, pack, camp, and area positions; decor and fog settings |
 | `rumors.json` | Scripted rumors and the death rumor templates |
 
 The debug panel (backtick) edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, and fully heal you, and it shows the session timer and auto-attack's share of your damage (the spec targets about 40%).
@@ -97,7 +100,7 @@ src/
 
 ## Not in this slice
 
-Classes, levels, gear beyond weapon damage, followers, more zones, threat tables, party play, save/load, accounts, and multiplayer. State lasts for one browser session; reload to start over.
+Classes, levels, skills, gear beyond one weapon and one chest piece, followers, more zones, threat tables, party play, save/load, accounts, and multiplayer. State lasts for one browser session; reload to start over.
 
 ## Deploying
 
@@ -113,4 +116,4 @@ Then open http://localhost:4173/reclaimer/.
 
 ## Credits
 
-3D models are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Medieval Hexagon Pack and the Adventurers Character Pack. They live in `public/models`.
+3D models are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Medieval Hexagon Pack and the Adventurers Character Pack (the Rogue, plus its one-handed sword and axe in `public/models/gear`). They live in `public/models`. The pickaxe is built in code, since neither pack has one.

@@ -16,6 +16,9 @@ export function useEntityIds(type: Entity['type']): string[] {
 
 export const smoothing = (dt: number, rate = 12) => 1 - Math.exp(-dt * rate);
 
+/** When an entity last took a click, so a decor tree behind it in the same click stays quiet. */
+export let entityClickAt = -1e9;
+
 /** Pointer handlers shared by everything clickable in the world. */
 export function clickable(id: string, kind: 'target' | 'interact') {
   return {
@@ -23,9 +26,10 @@ export function clickable(id: string, kind: 'target' | 'interact') {
       e.stopPropagation();
       if (e.button !== 0 || !wasClick()) return;
       const e2 = gameStore.get()?.entities[id];
-      // Corpses are looted rather than targeted; shift-click loots everything nearby.
+      entityClickAt = performance.now();
+      // Corpses are looted rather than targeted (with every corpse nearby); shift-click takes it all.
       if (e2?.type === 'enemy' && e2.state === 'dead') {
-        sendIntent({ type: 'interact', targetId: id, area: e.nativeEvent.shiftKey });
+        sendIntent({ type: 'interact', targetId: id, lootAll: e.nativeEvent.shiftKey });
       } else if (kind === 'target') sendIntent({ type: 'target', targetId: id });
       else sendIntent({ type: 'interact', targetId: id });
     },

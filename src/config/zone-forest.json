@@ -1,5 +1,15 @@
 {
   "name": "Thornwood",
+  "intro": {
+    "title": "The Reach",
+    "paragraphs": [
+      "A generation ago the eastern border gave way, and everyone east of it left in a hurry, or didn\u2019t leave at all. Ask what came over and you\u2019ll hear plague, or bandits, or a sudden change of subject.",
+      "Now the crown grants charters to whoever will reclaim the Reach. \u201cA charter,\u201d said the clerk, without looking up, \u201centitles the bearer to everything between the palisade and the ridge. The wolves were not consulted. Sign here.\u201d",
+      "Your charter comes with a ruined outpost on the edge of Thornwood. Deep in the forest is an old mine, abandoned almost as soon as it was opened. Something has been living in it since the miners left.",
+      "Clear the mine and get it working again. Before that, you will need timber and ore to rebuild the outpost, and a better blade than the one you came with."
+    ],
+    "prompt": "Click or press any key"
+  },
   "forest": { "minX": -75, "maxX": 75, "minZ": 0, "maxZ": 150 },
   "outpost": { "minX": -25, "maxX": 25, "minZ": -45, "maxZ": 0, "gateHalfWidth": 4, "name": "Ruined Outpost" },
   "respawnPoint": { "x": 0, "z": -24 },
@@ -8,7 +18,8 @@
     { "id": "stash", "structure": "stash", "x": 8, "z": -24, "name": "Outpost Stash" },
     { "id": "board", "structure": "board", "x": -7, "z": -18, "name": "Rumor Board" },
     { "id": "plot-lumberYard", "structure": "plot", "plot": "lumberYard", "x": 14, "z": -36, "name": "Building Plot (Lumber Yard)" },
-    { "id": "plot-forge", "structure": "plot", "plot": "forge", "x": -14, "z": -36, "name": "Building Plot (Forge)" }
+    { "id": "plot-forge", "structure": "plot", "plot": "forge", "x": -14, "z": -36, "name": "Building Plot (Forge)" },
+    { "id": "plot-tannery", "structure": "plot", "plot": "tannery", "x": -15, "z": -24, "name": "Building Plot (Tannery)" }
   ],
   "nodes": [
     { "type": "tree", "x": 30, "z": 15 }, { "type": "tree", "x": 38, "z": 24 }, { "type": "tree", "x": 22, "z": 30 },
@@ -48,6 +59,8 @@
     { "name": "the creek ford", "x": -14, "z": 116 }
   ],
   "decor": {
+    "treeName": "Old Thornwood Pine",
+    "treeLockedMessage": "This old pine is too tough to chop. You need more woodcutting skill.",
     "seed": 1337,
     "treeCount": 160,
     "treeRadius": 0.7,

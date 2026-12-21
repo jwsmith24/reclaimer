@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import type { BuildingId, DebugKey, GearId, Material } from '../../core/types';
-import { MATERIALS } from '../../core/types';
+import { isGear, MATERIALS } from '../../core/types';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
 import { controller } from '../controller';
@@ -141,6 +141,13 @@ function LumberYardOrders({ queued, max, affordable }: { queued: number; max: nu
   );
 }
 
+/** Button labels for buildings that make one piece of gear: [start, busy]. */
+const GEAR_VERB: Record<BuildingId, [string, string]> = {
+  lumberYard: ['Start', 'Working…'],
+  forge: ['Start forging', 'Forging…'],
+  tannery: ['Start stitching', 'Stitching…'],
+};
+
 function BuildingPanel({ building }: { building: BuildingId }) {
   const bc = config.buildings.buildings[building];
   const bs = useGame((s) => s.buildings[building]);
@@ -192,18 +199,21 @@ function BuildingPanel({ building }: { building: BuildingId }) {
               <p className="hint">Work orders keep running while you are out in the zone.</p>
             </>
           )}
-          {building === 'forge' && (
+          {isGear(wo.output) && (
             <div className="row buttons">
               {bs.ready > 0 ? (
                 <button className="primary glow" onClick={() => sendIntent({ type: 'collect', building })}>
-                  Collect the Iron Blade
+                  Collect the {config.items.gear[wo.output].name}
                 </button>
               ) : (
                 <button disabled={affordable < 1 || queued > 0} onClick={() => sendIntent({ type: 'workOrder', building, count: 1 })}>
-                  {queued > 0 ? 'Forging…' : 'Start forging'}
+                  {queued > 0 ? GEAR_VERB[building][1] : GEAR_VERB[building][0]}
                 </button>
               )}
             </div>
+          )}
+          {building === 'tannery' && !queued && !bs.ready && affordable < 1 && (
+            <p className="hint">Wolves drop pelts. Stash them here at the outpost.</p>
           )}
         </div>
       )}
@@ -256,7 +266,7 @@ function LootPanel({ sourceIds }: { sourceIds: string[] }) {
         ))}
       </div>
       <div className="loot-actions">
-        <span className="hint">Click an item to take it.</span>
+        <span className="hint">Click an item to take it. Shift-click a corpse to take everything.</span>
         <button onClick={() => rows.forEach(take)}>Take all</button>
       </div>
     </Modal>
@@ -282,9 +292,11 @@ function CampfirePanel() {
                 {gc.damage} weapon damage · <Cost cost={r.cost} />
               </div>
             </div>
-            <button className="primary" disabled={!ok} title={ok ? '' : 'Not enough wood in the stash'} onClick={() => sendIntent({ type: 'craft', item: g })}>
-              Whittle
-            </button>
+            <span data-tip={ok ? undefined : 'Not enough wood\nThe stash needs more wood.'}>
+              <button className="primary" disabled={!ok} onClick={() => sendIntent({ type: 'craft', item: g })}>
+                Whittle
+              </button>
+            </span>
           </div>
         );
       })}
@@ -464,45 +476,48 @@ export function DebugPanel() {
   const now = useGame((s) => s.now);
   const deaths = useGame((s) => localPlayer(s)!.deaths);
   const ogre = useGame((s) => s.flags.ogreDefeated);
-  if (!open) return null;
   const total = stats.autoAttackDamage + stats.abilityDamage;
   const share = total ? Math.round((stats.autoAttackDamage / total) * 100) : 0;
   const mins = Math.floor((now - startedAt) / 60000);
   const secs = Math.floor(((now - startedAt) % 60000) / 1000);
   return (
-    <div className="debug-panel" onPointerDown={(e) => e.stopPropagation()}>
-      <div className="panel-title">
-        Debug <span className="dim">(`)</span>
-      </div>
-      {DEBUG_FIELDS.map((f) => (
-        <label key={f.key} className="debug-row">
-          <span>{f.label}</span>
-          <input
-            type="number"
-            step={f.step}
-            min={0}
-            value={tuning[f.key]}
-            onChange={(e) => sendDebug({ kind: 'set', key: f.key, value: Number(e.target.value) })}
-          />
-        </label>
-      ))}
-      <div className="debug-buttons">
-        <button onClick={() => sendDebug({ kind: 'giveMaterials' })}>Give materials</button>
-        <button onClick={() => sendDebug({ kind: 'killTarget' })}>Kill target</button>
-        <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal</button>
-      </div>
-      <div className="debug-stats">
-        <MouseReadout />
-        <div>
-          Session {mins}:{String(secs).padStart(2, '0')} · Ogre {ogre ? 'cleared' : 'alive'}
-        </div>
-        <div>
-          Auto-attack share of damage: {share}% <span className="dim">(target ~40%)</span>
-        </div>
-        <div>
-          Kills {stats.enemiesKilled} · Deaths {deaths} · Bags recovered {stats.bagsRecovered}
-        </div>
-      </div>
+    <div className={`debug-panel ${open ? '' : 'collapsed'}`} onPointerDown={(e) => e.stopPropagation()}>
+      <button className="debug-head" onClick={() => setUi({ debugOpen: !open })} aria-expanded={open}>
+        <span className="debug-caret">{open ? '▾' : '▸'}</span> Debug <span className="dim">(`)</span>
+      </button>
+      {open && (
+        <>
+          {DEBUG_FIELDS.map((f) => (
+            <label key={f.key} className="debug-row">
+              <span>{f.label}</span>
+              <input
+                type="number"
+                step={f.step}
+                min={0}
+                value={tuning[f.key]}
+                onChange={(e) => sendDebug({ kind: 'set', key: f.key, value: Number(e.target.value) })}
+              />
+            </label>
+          ))}
+          <div className="debug-buttons">
+            <button onClick={() => sendDebug({ kind: 'giveMaterials' })}>Give materials</button>
+            <button onClick={() => sendDebug({ kind: 'killTarget' })}>Kill target</button>
+            <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal</button>
+          </div>
+          <div className="debug-stats">
+            <MouseReadout />
+            <div>
+              Session {mins}:{String(secs).padStart(2, '0')} · Ogre {ogre ? 'cleared' : 'alive'}
+            </div>
+            <div>
+              Auto-attack share of damage: {share}% <span className="dim">(target ~40%)</span>
+            </div>
+            <div>
+              Kills {stats.enemiesKilled} · Deaths {deaths} · Bags recovered {stats.bagsRecovered}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -530,10 +545,10 @@ export function HelpPanel() {
             ['Wheel', 'Zoom'],
             ['Tab', 'Target enemies in front'],
             ['Click', 'Select target, loot, or interact'],
-            ['Shift-click', 'Loot all nearby corpses'],
+            ['Shift-click', 'Take all loot from nearby corpses'],
             ['Click gear', 'Equip or unequip (bag / equipment)'],
             ['1 – 4', 'Abilities'],
-            ['E / Shift+E', 'Interact with nearest / loot all nearby'],
+            ['E / Shift+E', 'Interact with nearest / take all loot'],
             ['Esc', 'Clear target, cancel cast'],
             ['M / B', 'Map / bag and equipment'],
           ].map(([k, v]) => (

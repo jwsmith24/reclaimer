@@ -6,7 +6,7 @@ import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, uiStore, world } from '../store';
 import { clickable, COLORS, smoothing, useEntityIds } from './common';
-import { cloneRigged, Model, useGltf } from './assets';
+import { cloneRigged, cloneStatic, Model, useGltf } from './assets';
 import { TREE_SCALE } from './Environment';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
@@ -39,15 +39,54 @@ function setEmissive(group: THREE.Object3D, color: THREE.ColorRepresentation, in
 // --------------------------------------------------------------------------
 // Player
 
-/** KayKit Knight scale: the model is ~2.4 units tall; this gives a ~1.9 m character. */
-const KNIGHT_SCALE = 0.8;
-/** Props baked into the Knight rig that this game never shows. */
-const KNIGHT_HIDDEN = ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '2H_Sword'];
+/** KayKit Rogue scale: the model is ~2.4 units tall; this gives a ~1.9 m character. */
+const CHAR_SCALE = 0.8;
+/** The Rogue's own kit (knives, crossbows, cape) stays hidden: you arrive with only a sword. */
+const CHAR_HIDDEN = ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable', 'Rogue_Cape'];
+/** Body parts that take the chest armor tint. */
+const TORSO = ['Rogue_Body', 'Rogue_ArmLeft', 'Rogue_ArmRight'];
+const JERKIN_TINT = '#a7abb2';
 const SWORD_TINT: Record<string, string> = { woodenSword: '#c08a52', ironBlade: '#ffffff' };
-const SWINGS = ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop'];
+/** Combat swings play once over the base loop. The chop clip is not one of them: gathering loops it. */
+const SWINGS = ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal'];
+/** Offset inside the right hand slot, as the Adventurers rig carries its one-handed weapons. */
+const IN_HAND = { y: 0.0333, rotY: Math.PI };
+
+/** A low-poly pickaxe in the KayKit style (the packs have none): ash handle, iron head. */
+function makePickaxe(): THREE.Object3D {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: '#8a5a32', flatShading: true });
+  const iron = new THREE.MeshStandardMaterial({ color: '#8d949c', metalness: 0.3, roughness: 0.6, flatShading: true });
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.15, 6), wood);
+  handle.position.y = 0.32;
+  const collar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), iron);
+  collar.position.y = 0.86;
+  g.add(handle, collar);
+  // Two tapered picks curving down from the collar.
+  for (const side of [-1, 1]) {
+    const pick = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.55, 5), iron);
+    pick.position.set(side * 0.3, 0.8, 0);
+    pick.rotation.z = -side * (Math.PI / 2 + 0.35);
+    g.add(pick);
+  }
+  g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+  return g;
+}
+
+type HandItem = 'sword' | 'axe' | 'pickaxe' | null;
+
+/** What the right hand holds this frame: the gathering tool while gathering, else the weapon. */
+function handItem(p: PlayerEntity): HandItem {
+  const c = p.cast;
+  if (c?.kind === 'gather') {
+    const n = c.targetId ? get(c.targetId) : undefined;
+    if (n?.type === 'node') return n.nodeType === 'tree' ? 'axe' : n.nodeType === 'herb' ? null : 'pickaxe';
+  }
+  return p.equipment.mainHand ? 'sword' : null;
+}
 
 /** Picks the looping base animation for this frame. */
-function knightLoop(p: PlayerEntity): string {
+function characterLoop(p: PlayerEntity): string {
   const c = p.cast;
   if (c?.kind === 'gather') return c.name.startsWith('Pick') ? 'Interact' : '1H_Melee_Attack_Chop';
   if (c?.ability === 'bandage') return 'Use_Item';
@@ -62,13 +101,33 @@ function knightLoop(p: PlayerEntity): string {
 
 function PlayerModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
-  const gltf = useGltf('Knight.glb');
+  const gltf = useGltf('Rogue.glb');
+  const swordGltf = useGltf('gear/sword_1handed.gltf');
+  const axeGltf = useGltf('gear/axe_1handed.gltf');
   const rig = useMemo(() => {
     const root = cloneRigged(gltf.scene);
-    let sword: THREE.Mesh | undefined;
+    const torso: THREE.MeshStandardMaterial[] = [];
+    let hand: THREE.Object3D | undefined;
     root.traverse((o) => {
-      if (KNIGHT_HIDDEN.includes(o.name)) o.visible = false;
-      if (o.name === '1H_Sword') sword = o as THREE.Mesh;
+      if (CHAR_HIDDEN.includes(o.name)) o.visible = false;
+      // GLTFLoader drops the dot from node names: handslot.r arrives as handslotr.
+      if (o.name === 'handslotr' || o.name === 'handslot.r') hand = o;
+      if (TORSO.includes(o.name)) torso.push((o as THREE.Mesh).material as THREE.MeshStandardMaterial);
+    });
+    const held: Record<Exclude<HandItem, null>, THREE.Object3D> = {
+      sword: cloneStatic(swordGltf.scene),
+      axe: cloneStatic(axeGltf.scene),
+      pickaxe: makePickaxe(),
+    };
+    for (const o of Object.values(held)) {
+      o.position.set(0, IN_HAND.y, 0);
+      o.rotation.set(0, IN_HAND.rotY, 0);
+      o.visible = false;
+      hand?.add(o);
+    }
+    const swordMats: THREE.MeshStandardMaterial[] = [];
+    held.sword.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) swordMats.push((o as THREE.Mesh).material as THREE.MeshStandardMaterial);
     });
     const mixer = new THREE.AnimationMixer(root);
     const actions = new Map(gltf.animations.map((a) => [a.name, mixer.clipAction(a)]));
@@ -79,8 +138,8 @@ function PlayerModel({ id }: { id: string }) {
         a.clampWhenFinished = true;
       }
     }
-    return { root, sword, mixer, actions };
-  }, [gltf]);
+    return { root, held, swordMats, torso, mixer, actions };
+  }, [gltf, swordGltf, axeGltf]);
   const current = useRef<THREE.AnimationAction | null>(null);
   const swingSeen = useRef(-1e9);
   const swingUntil = useRef(0);
@@ -104,11 +163,13 @@ function PlayerModel({ id }: { id: string }) {
     g.rotation.y = controller.yaw;
     overlay.setPosition(id, x, y, z);
 
+    const tint = p.equipment.chest ? JERKIN_TINT : '#ffffff';
+    for (const m of rig.torso) m.color.set(tint);
+
     const w = p.equipment.mainHand;
-    if (rig.sword) {
-      rig.sword.visible = !!w;
-      if (w) ((rig.sword.material as THREE.MeshStandardMaterial).color as THREE.Color).set(SWORD_TINT[w] ?? '#ffffff');
-    }
+    const item = handItem(p);
+    for (const [k, o] of Object.entries(rig.held)) o.visible = k === item;
+    if (w) for (const m of rig.swordMats) m.color.set(SWORD_TINT[w] ?? '#ffffff');
 
     // Melee swings play once over the base loop; running keeps the legs going.
     const now = performance.now();
@@ -121,7 +182,7 @@ function PlayerModel({ id }: { id: string }) {
       rig.actions.get(name)?.reset();
       play(name, 0.08);
     } else if (now > swingUntil.current) {
-      play(knightLoop(p));
+      play(characterLoop(p));
     }
     const a = current.current;
     if (a) a.timeScale = a.getClip().name === 'Running_A' && controller.sprintingNow ? 1.35 : 1;
@@ -129,7 +190,7 @@ function PlayerModel({ id }: { id: string }) {
   });
   return (
     <group ref={group}>
-      <primitive object={rig.root} scale={KNIGHT_SCALE} />
+      <primitive object={rig.root} scale={CHAR_SCALE} />
     </group>
   );
 }
@@ -386,7 +447,7 @@ function NodeModel({ id }: { id: string }) {
       const from = parent.localToWorld(new THREE.Vector3(c.position.x, 10, c.position.z));
       ray.set(from, new THREE.Vector3(0, -1, 0));
       const hit = ray.intersectObject(r, true)[0];
-      c.position.y = hit ? parent.worldToLocal(hit.point.clone()).y - 0.04 : 0.1;
+      c.position.y = hit ? parent.worldToLocal(hit.point.clone()).y + 0.06 : 0.25;
     }
   }, []);
   useFrame(() => {
@@ -401,14 +462,12 @@ function NodeModel({ id }: { id: string }) {
     <group ref={group} position={[x, y, z]} {...clickable(id, 'interact')}>
       {node.nodeType === 'tree' && (
         <>
+          {/* Young pines (tier 1) are the only trees you can fell: smaller and spikier than the old forest. */}
           <group ref={full} rotation={[0, rot, 0]}>
-            <Model path="env/tree_single_A.gltf" scale={TREE_SCALE * 0.95} />
-            {/* A stack of cut logs marks a tree worth felling. */}
-            <Model path="env/resource_lumber.gltf" scale={3.6} position={[1.5, 0, 1.2]} rotation={[0, 0.7, 0]} />
+            <Model path="env/tree_single_A.gltf" scale={TREE_SCALE * 0.7} />
           </group>
           <group ref={depleted} rotation={[0, rot, 0]}>
-            <Model path="env/tree_single_A_cut.gltf" scale={TREE_SCALE * 0.95} />
-            <Model path="env/resource_lumber.gltf" scale={3.6} position={[1.5, 0, 1.2]} rotation={[0, 0.7, 0]} />
+            <Model path="env/tree_single_A_cut.gltf" scale={TREE_SCALE * 0.7} />
           </group>
         </>
       )}
@@ -420,17 +479,21 @@ function NodeModel({ id }: { id: string }) {
               <Model path="env/rock_single_C.gltf" scale={4.5} position={[0.7, 0, -0.8]} rotation={[0, rot + 1, 0]} />
             </group>
             {/* Ore crystals; their height is snapped onto the rock surface after load. */}
-            {Array.from({ length: node.nodeType === 'richOre' ? 9 : 6 }, (_, i) => (
+            {/* Bright, chunky ore so a deposit reads apart from plain rock at a distance. */}
+            {Array.from({ length: node.nodeType === 'richOre' ? 12 : 9 }, (_, i) => (
               <mesh
                 key={i}
                 name="crystal"
-                position={[Math.sin(i * 2.4 + rot) * (0.35 + (i % 3) * 0.3), 0, Math.cos(i * 2.4 + rot) * (0.35 + (i % 3) * 0.3)]}
-                rotation={[i, i * 0.5, 0]}
+                position={[Math.sin(i * 2.4 + rot) * (0.3 + (i % 3) * 0.32), 0, Math.cos(i * 2.4 + rot) * (0.3 + (i % 3) * 0.32)]}
+                rotation={[i, i * 0.5, 0.4]}
+                scale={[1, 1.6, 1]}
+                castShadow
               >
-                <octahedronGeometry args={[0.2]} />
+                <octahedronGeometry args={[0.3 + (i % 2) * 0.08]} />
                 <meshLambertMaterial
-                  color={node.nodeType === 'richOre' ? '#ffcf4a' : '#d08a4a'}
-                  emissive={node.nodeType === 'richOre' ? '#7a5a10' : '#000000'}
+                  color={node.nodeType === 'richOre' ? '#ffd65a' : '#f0a050'}
+                  emissive={node.nodeType === 'richOre' ? '#a07010' : '#7a3a10'}
+                  emissiveIntensity={0.9}
                   userData={{ fixed: true }}
                 />
               </mesh>

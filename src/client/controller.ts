@@ -162,7 +162,7 @@ export function installKeyboard() {
         sendIntent({ type: 'tabTarget' });
         return;
       case 'KeyE':
-        sendIntent({ type: 'interact', area: e.shiftKey });
+        sendIntent({ type: 'interact', lootAll: e.shiftKey });
         return;
       case 'Escape':
         if (ui.panel || ui.mapOpen || ui.debugOpen || ui.helpOpen) {

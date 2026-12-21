@@ -10,9 +10,10 @@ export interface Vec2 {
 export type Material = 'wood' | 'ore' | 'herb' | 'plank' | 'pelt' | 'meat';
 export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'plank', 'pelt', 'meat'];
 
-export type GearId = 'woodenSword' | 'ironBlade';
-export const GEAR: GearId[] = ['woodenSword', 'ironBlade'];
-export type EquipSlot = 'mainHand';
+export type GearId = 'woodenSword' | 'ironBlade' | 'wolfhideJerkin';
+export const GEAR: GearId[] = ['woodenSword', 'ironBlade', 'wolfhideJerkin'];
+export type EquipSlot = 'mainHand' | 'chest';
+export const EQUIP_SLOTS: EquipSlot[] = ['mainHand', 'chest'];
 /** Anything a bag slot can hold. Gear never stacks. */
 export type ItemId = Material | GearId;
 export const isGear = (item: ItemId): item is GearId => (GEAR as string[]).includes(item);
@@ -27,7 +28,7 @@ export const ABILITY_ORDER: AbilityId[] = ['strike', 'hamstring', 'heavySwing', 
 
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre';
 export type EnemyType = 'wolf' | 'ogre';
-export type BuildingId = 'lumberYard' | 'forge';
+export type BuildingId = 'lumberYard' | 'forge' | 'tannery';
 export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot';
 
 export interface Aura {
@@ -204,7 +205,12 @@ export type Intent =
   | { type: 'target'; entityId: string; targetId: string | null }
   | { type: 'tabTarget'; entityId: string }
   | { type: 'cast'; entityId: string; ability: AbilityId }
-  | { type: 'interact'; entityId: string; targetId?: string; area?: boolean }
+  /**
+   * Interact with a target, or the nearest thing in reach. Looting always gathers
+   * every corpse nearby; `lootAll` takes everything straight into the bag.
+   * `treeIndex` is a decor tree (world.trees), which is too tough to chop for now.
+   */
+  | { type: 'interact'; entityId: string; targetId?: string; lootAll?: boolean; treeIndex?: number }
   | { type: 'takeLoot'; entityId: string; sourceId: string; item: ItemId }
   | { type: 'equip'; entityId: string; bagIndex: number }
   | { type: 'unequip'; entityId: string; slot: EquipSlot }

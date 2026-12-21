@@ -11,7 +11,9 @@ export const modelUrl = (path: string) => `${import.meta.env.BASE_URL}models/${p
 export const useGltf = (path: string): GLTF => useLoader(GLTFLoader, modelUrl(path));
 
 export const ALL_MODELS = [
-  'Knight.glb',
+  'Rogue.glb',
+  'gear/sword_1handed.gltf',
+  'gear/axe_1handed.gltf',
   'env/tree_single_A.gltf',
   'env/tree_single_B.gltf',
   'env/tree_single_A_cut.gltf',
