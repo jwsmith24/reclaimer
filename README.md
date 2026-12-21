@@ -116,4 +116,4 @@ Then open http://localhost:4173/reclaimer/.
 
 ## Credits
 
-3D models are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Medieval Hexagon Pack and the Adventurers Character Pack. They live in `public/models`.
+3D models are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Medieval Hexagon Pack and the Adventurers Character Pack (the Rogue, plus its one-handed sword and axe in `public/models/gear`). They live in `public/models`. The pickaxe is built in code, since neither pack has one.

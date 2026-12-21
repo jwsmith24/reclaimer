@@ -6,7 +6,7 @@ import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, uiStore, world } from '../store';
 import { clickable, COLORS, smoothing, useEntityIds } from './common';
-import { cloneRigged, Model, useGltf } from './assets';
+import { cloneRigged, cloneStatic, Model, useGltf } from './assets';
 import { TREE_SCALE } from './Environment';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
@@ -39,80 +39,54 @@ function setEmissive(group: THREE.Object3D, color: THREE.ColorRepresentation, in
 // --------------------------------------------------------------------------
 // Player
 
-/** KayKit Knight scale: the model is ~2.4 units tall; this gives a ~1.9 m character. */
-const KNIGHT_SCALE = 0.8;
-/** Props baked into the Knight rig that this game never shows. The helmet and cape go too: you start with no armor. */
-const KNIGHT_HIDDEN = [
-  '1H_Sword_Offhand',
-  'Badge_Shield',
-  'Rectangle_Shield',
-  'Round_Shield',
-  'Spike_Shield',
-  '2H_Sword',
-  'Knight_Helmet',
-  'Knight_Cape',
-];
+/** KayKit Rogue scale: the model is ~2.4 units tall; this gives a ~1.9 m character. */
+const CHAR_SCALE = 0.8;
+/** The Rogue's own kit (knives, crossbows, cape) stays hidden: you arrive with only a sword. */
+const CHAR_HIDDEN = ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable', 'Rogue_Cape'];
 /** Body parts that take the chest armor tint. */
-const TORSO = ['Knight_Body', 'Knight_ArmLeft', 'Knight_ArmRight'];
-const JERKIN_TINT = '#9a9ea6';
-
-/**
- * The Knight's texture is a palette of 128x256 colour cells. Plate steel, the red
- * tabard and gold trim are repainted as undyed linen and leather so the
- * character reads as a settler, not a knight. Each cell keeps its own shading.
- */
-const SETTLER_CELLS: { col: number; row: number; to: [number, number, number] }[] = [
-  { col: 3, row: 0, to: [196, 172, 132] }, // steel -> linen
-  { col: 7, row: 0, to: [190, 166, 126] },
-  { col: 2, row: 1, to: [176, 150, 110] },
-  { col: 3, row: 1, to: [176, 150, 110] },
-  { col: 4, row: 0, to: [112, 82, 54] }, // dark steel -> leather
-  { col: 7, row: 1, to: [100, 74, 50] },
-  { col: 0, row: 1, to: [120, 112, 70] }, // red -> moss wool
-  { col: 2, row: 2, to: [120, 112, 70] },
-  { col: 4, row: 1, to: [128, 98, 60] }, // gold trim -> buckles of plain leather
-];
-let settlerTexture: THREE.Texture | null = null;
-function settlerSkin(src: THREE.Texture): THREE.Texture {
-  if (settlerTexture) return settlerTexture;
-  const img = src.image as CanvasImageSource & { width: number; height: number };
-  const canvas = document.createElement('canvas');
-  canvas.width = img.width;
-  canvas.height = img.height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return src;
-  ctx.drawImage(img, 0, 0);
-  const cw = img.width / 8;
-  const ch = img.height / 4;
-  for (const c of SETTLER_CELLS) {
-    const data = ctx.getImageData(c.col * cw, c.row * ch, cw, ch);
-    const px = data.data;
-    let avg = 0;
-    for (let i = 0; i < px.length; i += 4) avg += px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11;
-    avg /= px.length / 4 || 1;
-    for (let i = 0; i < px.length; i += 4) {
-      const lum = px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11;
-      const k = Math.min(1.5, Math.max(0.45, 0.55 + (0.45 * lum) / (avg || 1)));
-      px[i] = Math.min(255, c.to[0] * k);
-      px[i + 1] = Math.min(255, c.to[1] * k);
-      px[i + 2] = Math.min(255, c.to[2] * k);
-    }
-    ctx.putImageData(data, c.col * cw, c.row * ch);
-  }
-  const t = new THREE.CanvasTexture(canvas);
-  t.flipY = src.flipY;
-  t.colorSpace = src.colorSpace;
-  t.magFilter = src.magFilter;
-  t.minFilter = src.minFilter;
-  t.needsUpdate = true;
-  settlerTexture = t;
-  return t;
-}
+const TORSO = ['Rogue_Body', 'Rogue_ArmLeft', 'Rogue_ArmRight'];
+const JERKIN_TINT = '#a7abb2';
 const SWORD_TINT: Record<string, string> = { woodenSword: '#c08a52', ironBlade: '#ffffff' };
-const SWINGS = ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop'];
+/** Combat swings play once over the base loop. The chop clip is not one of them: gathering loops it. */
+const SWINGS = ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal'];
+/** Offset inside the right hand slot, as the Adventurers rig carries its one-handed weapons. */
+const IN_HAND = { y: 0.0333, rotY: Math.PI };
+
+/** A low-poly pickaxe in the KayKit style (the packs have none): ash handle, iron head. */
+function makePickaxe(): THREE.Object3D {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: '#8a5a32', flatShading: true });
+  const iron = new THREE.MeshStandardMaterial({ color: '#8d949c', metalness: 0.3, roughness: 0.6, flatShading: true });
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.15, 6), wood);
+  handle.position.y = 0.32;
+  const collar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), iron);
+  collar.position.y = 0.86;
+  g.add(handle, collar);
+  // Two tapered picks curving down from the collar.
+  for (const side of [-1, 1]) {
+    const pick = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.55, 5), iron);
+    pick.position.set(side * 0.3, 0.8, 0);
+    pick.rotation.z = -side * (Math.PI / 2 + 0.35);
+    g.add(pick);
+  }
+  g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+  return g;
+}
+
+type HandItem = 'sword' | 'axe' | 'pickaxe' | null;
+
+/** What the right hand holds this frame: the gathering tool while gathering, else the weapon. */
+function handItem(p: PlayerEntity): HandItem {
+  const c = p.cast;
+  if (c?.kind === 'gather') {
+    const n = c.targetId ? get(c.targetId) : undefined;
+    if (n?.type === 'node') return n.nodeType === 'tree' ? 'axe' : n.nodeType === 'herb' ? null : 'pickaxe';
+  }
+  return p.equipment.mainHand ? 'sword' : null;
+}
 
 /** Picks the looping base animation for this frame. */
-function knightLoop(p: PlayerEntity): string {
+function characterLoop(p: PlayerEntity): string {
   const c = p.cast;
   if (c?.kind === 'gather') return c.name.startsWith('Pick') ? 'Interact' : '1H_Melee_Attack_Chop';
   if (c?.ability === 'bandage') return 'Use_Item';
@@ -127,18 +101,33 @@ function knightLoop(p: PlayerEntity): string {
 
 function PlayerModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
-  const gltf = useGltf('Knight.glb');
+  const gltf = useGltf('Rogue.glb');
+  const swordGltf = useGltf('gear/sword_1handed.gltf');
+  const axeGltf = useGltf('gear/axe_1handed.gltf');
   const rig = useMemo(() => {
     const root = cloneRigged(gltf.scene);
-    let sword: THREE.Mesh | undefined;
     const torso: THREE.MeshStandardMaterial[] = [];
+    let hand: THREE.Object3D | undefined;
     root.traverse((o) => {
-      if (KNIGHT_HIDDEN.includes(o.name)) o.visible = false;
-      if (o.name === '1H_Sword') sword = o as THREE.Mesh;
-      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-      if (!(o as THREE.Mesh).isMesh || !m || o.name === '1H_Sword') return;
-      if (m.map) m.map = settlerSkin(m.map);
-      if (TORSO.includes(o.name)) torso.push(m);
+      if (CHAR_HIDDEN.includes(o.name)) o.visible = false;
+      // GLTFLoader drops the dot from node names: handslot.r arrives as handslotr.
+      if (o.name === 'handslotr' || o.name === 'handslot.r') hand = o;
+      if (TORSO.includes(o.name)) torso.push((o as THREE.Mesh).material as THREE.MeshStandardMaterial);
+    });
+    const held: Record<Exclude<HandItem, null>, THREE.Object3D> = {
+      sword: cloneStatic(swordGltf.scene),
+      axe: cloneStatic(axeGltf.scene),
+      pickaxe: makePickaxe(),
+    };
+    for (const o of Object.values(held)) {
+      o.position.set(0, IN_HAND.y, 0);
+      o.rotation.set(0, IN_HAND.rotY, 0);
+      o.visible = false;
+      hand?.add(o);
+    }
+    const swordMats: THREE.MeshStandardMaterial[] = [];
+    held.sword.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) swordMats.push((o as THREE.Mesh).material as THREE.MeshStandardMaterial);
     });
     const mixer = new THREE.AnimationMixer(root);
     const actions = new Map(gltf.animations.map((a) => [a.name, mixer.clipAction(a)]));
@@ -149,8 +138,8 @@ function PlayerModel({ id }: { id: string }) {
         a.clampWhenFinished = true;
       }
     }
-    return { root, sword, torso, mixer, actions };
-  }, [gltf]);
+    return { root, held, swordMats, torso, mixer, actions };
+  }, [gltf, swordGltf, axeGltf]);
   const current = useRef<THREE.AnimationAction | null>(null);
   const swingSeen = useRef(-1e9);
   const swingUntil = useRef(0);
@@ -178,10 +167,9 @@ function PlayerModel({ id }: { id: string }) {
     for (const m of rig.torso) m.color.set(tint);
 
     const w = p.equipment.mainHand;
-    if (rig.sword) {
-      rig.sword.visible = !!w;
-      if (w) ((rig.sword.material as THREE.MeshStandardMaterial).color as THREE.Color).set(SWORD_TINT[w] ?? '#ffffff');
-    }
+    const item = handItem(p);
+    for (const [k, o] of Object.entries(rig.held)) o.visible = k === item;
+    if (w) for (const m of rig.swordMats) m.color.set(SWORD_TINT[w] ?? '#ffffff');
 
     // Melee swings play once over the base loop; running keeps the legs going.
     const now = performance.now();
@@ -194,7 +182,7 @@ function PlayerModel({ id }: { id: string }) {
       rig.actions.get(name)?.reset();
       play(name, 0.08);
     } else if (now > swingUntil.current) {
-      play(knightLoop(p));
+      play(characterLoop(p));
     }
     const a = current.current;
     if (a) a.timeScale = a.getClip().name === 'Running_A' && controller.sprintingNow ? 1.35 : 1;
@@ -202,7 +190,7 @@ function PlayerModel({ id }: { id: string }) {
   });
   return (
     <group ref={group}>
-      <primitive object={rig.root} scale={KNIGHT_SCALE} />
+      <primitive object={rig.root} scale={CHAR_SCALE} />
     </group>
   );
 }
