@@ -3,6 +3,7 @@ import type { BuildingId, DebugKey, Material } from '../../core/types';
 import { MATERIALS } from '../../core/types';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
+import { controller } from '../controller';
 import { MAT_ICON, MAT_NAME, useFrameNow } from './Frames';
 
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
@@ -336,6 +337,19 @@ const DEBUG_FIELDS: { key: DebugKey; label: string; step: number }[] = [
   { key: 'workOrderSpeed', label: 'Work order speed ×', step: 1 },
 ];
 
+/** Live mouse button state, to diagnose camera and movement input on real hardware. */
+function MouseReadout() {
+  useFrameNow(true);
+  const c = controller;
+  const on = (v: boolean, label: string) => <span className={v ? 'ok' : 'dim'}>{label}</span>;
+  return (
+    <div>
+      Mouse: {on(c.lmb, 'L')} {on(c.rmb, 'R')} · {c.lmb && c.rmb ? <span className="ok">running</span> : <span className="dim">idle</span>}
+      {c.chord && <span className="dim"> · chord</span>}
+    </div>
+  );
+}
+
 export function DebugPanel() {
   const open = useUi((u) => u.debugOpen);
   const tuning = useGame((s) => s.tuning);
@@ -372,6 +386,7 @@ export function DebugPanel() {
         <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal</button>
       </div>
       <div className="debug-stats">
+        <MouseReadout />
         <div>
           Session {mins}:{String(secs).padStart(2, '0')} · Ogre {ogre ? 'cleared' : 'alive'}
         </div>

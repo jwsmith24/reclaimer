@@ -19,6 +19,8 @@ export const controller = {
   lmb: false,
   rmb: false,
   dragDist: 0,
+  /** A mouse press that started on the 3D view is in progress. Only these drive the camera. */
+  pressing: false,
   /** Both buttons were held at some point during the current press. */
   chord: false,
   lastSentAt: 0,
@@ -162,7 +164,7 @@ export function installKeyboard() {
   const up = (e: KeyboardEvent) => controller.keys.delete(e.code);
   const blur = () => {
     controller.keys.clear();
-    controller.lmb = controller.rmb = false;
+    controller.lmb = controller.rmb = controller.pressing = false;
   };
   window.addEventListener('keydown', down);
   window.addEventListener('keyup', up);
@@ -178,37 +180,36 @@ export function installKeyboard() {
 // Mouse: right drag orbits and turns, left drag orbits only, wheel zooms.
 
 export function installMouse(el: HTMLElement) {
-  // Browsers fire pointerdown/pointerup only for the first button pressed and
-  // the last released; chorded presses arrive as pointermove. So read the full
-  // `buttons` bitmask on every event instead of trusting `button`.
-  const sync = (e: PointerEvent) => {
+  // Button state comes from mouse events, not pointer events: browsers send
+  // pointerdown/pointerup only for the first button pressed and the last one
+  // released, but mousedown/mouseup fire for every button, chords included.
+  // Every event carries the full `buttons` bitmask, so read that each time.
+  const sync = (e: MouseEvent) => {
     controller.lmb = (e.buttons & 1) !== 0;
     controller.rmb = (e.buttons & 2) !== 0;
     if (controller.lmb && controller.rmb) controller.chord = true;
+    if (!e.buttons) controller.pressing = false;
   };
-  // Only presses that start on the 3D view drive the camera, not drags on HUD panels.
-  let pressing = false;
-  const down = (e: PointerEvent) => {
-    // A pointerdown starts a fresh press: no buttons were held before it.
-    pressing = true;
-    controller.dragDist = 0;
-    controller.chord = false;
+  const down = (e: MouseEvent) => {
+    if (!controller.pressing) {
+      // A fresh press: no buttons were held before this one.
+      controller.pressing = true;
+      controller.dragDist = 0;
+      controller.chord = false;
+    }
     sync(e);
   };
-  const move = (e: PointerEvent) => {
-    if (!pressing) return;
+  const move = (e: MouseEvent) => {
+    if (!controller.pressing) return;
     sync(e);
-    if (!e.buttons) pressing = false;
     if (!controller.lmb && !controller.rmb) return;
     controller.dragDist += Math.abs(e.movementX) + Math.abs(e.movementY);
     if (controller.dragDist < 4) return;
     controller.camYaw -= e.movementX * 0.006;
     controller.camPitch = Math.min(1.35, Math.max(-0.25, controller.camPitch + e.movementY * 0.005));
   };
-  const up = (e: PointerEvent) => {
-    if (!pressing) return;
-    sync(e);
-    if (!e.buttons) pressing = false;
+  const up = (e: MouseEvent) => {
+    if (controller.pressing) sync(e);
   };
   const wheel = (e: WheelEvent) => {
     e.preventDefault();
@@ -216,15 +217,15 @@ export function installMouse(el: HTMLElement) {
   };
   const menu = (e: Event) => e.preventDefault();
   // Move and release are tracked on the window so drags survive leaving the canvas.
-  el.addEventListener('pointerdown', down);
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', up);
+  el.addEventListener('mousedown', down);
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', up);
   el.addEventListener('wheel', wheel, { passive: false });
   el.addEventListener('contextmenu', menu);
   return () => {
-    el.removeEventListener('pointerdown', down);
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', up);
+    el.removeEventListener('mousedown', down);
+    window.removeEventListener('mousemove', move);
+    window.removeEventListener('mouseup', up);
     el.removeEventListener('wheel', wheel);
     el.removeEventListener('contextmenu', menu);
   };
