@@ -591,6 +591,8 @@ export function DebugPanel() {
             <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal</button>
             <button onClick={() => sendDebug({ kind: 'equipSet', set: 'wolfhide' })}>Equip wolfhide + Iron Blade</button>
             <button onClick={() => sendDebug({ kind: 'equipSet', set: 'iron' })}>Equip full iron</button>
+            <button onClick={() => sendDebug({ kind: 'teleport', to: 'ogre' })}>Teleport to ogre</button>
+            <button onClick={() => sendDebug({ kind: 'teleport', to: 'base' })}>Teleport to base</button>
           </div>
           <div className="debug-stats">
             <MouseReadout />

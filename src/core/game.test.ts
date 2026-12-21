@@ -219,6 +219,32 @@ describe('tree tiers', () => {
   });
 });
 
+describe('debug teleports', () => {
+  it('land just outside the ogre’s notice, facing him, and get you home without a chase', () => {
+    const { game, advance, p } = setup();
+    const go = (to: 'ogre' | 'base') => game.handle({ type: 'debug', entityId: p().id, action: { kind: 'teleport', to } });
+    const ogre = () => game.state.entities.ogre as EnemyEntity;
+    go('ogre');
+    const gap = Math.hypot(p().pos.x - ogre().pos.x, p().pos.z - ogre().pos.z);
+    expect(gap).toBeGreaterThan(game.cfg.enemies.types.ogre.aggroRadius);
+    expect(gap).toBeLessThan(20);
+    const toOgre = Math.atan2(ogre().pos.x - p().pos.x, ogre().pos.z - p().pos.z);
+    expect(Math.cos(p().yaw - toOgre)).toBeGreaterThan(0.99);
+    advance(5000);
+    expect(ogre().targetId).toBe(null);
+    expect(p().hp).toBe(p().maxHp);
+
+    p().pos = { x: ogre().pos.x, z: ogre().pos.z - 4 };
+    advance(1000);
+    expect(ogre().targetId).toBe(p().id);
+    go('base');
+    expect(p().pos).toEqual(game.cfg.zone.respawnPoint);
+    advance(5000);
+    expect(ogre().targetId).toBe(null);
+    expect(ogre().hp).toBe(ogre().maxHp);
+  });
+});
+
 describe('equipment', () => {
   it('debug gear sets replace everything worn and leave the bag alone', () => {
     const { game, p } = setup();

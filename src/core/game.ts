@@ -709,15 +709,12 @@ export class Game {
     p.bag = p.bag.map(() => null);
     p.hp = p.maxHp;
     p.energy = p.maxEnergy;
-    p.pos = { ...this.cfg.zone.respawnPoint };
-    p.yaw = 0;
     p.cast = null;
     p.targetId = null;
     p.auras = [];
     p.sprinting = false;
     p.deaths++;
-    p.lastMoveAt = now;
-    this.emit({ type: 'correction', entityId: p.id, pos: { ...p.pos }, yaw: p.yaw });
+    this.placePlayer(p, this.cfg.zone.respawnPoint, 0);
     this.emit({
       type: 'notice',
       message: items.length
@@ -725,6 +722,19 @@ export class Game {
         : 'You wake by the campfire.',
       tone: 'warn',
     });
+    this.shakeOffEnemies(p);
+  }
+
+  /** Moves the player somewhere else at once, and tells the client to follow. */
+  private placePlayer(p: PlayerEntity, pos: Vec2, yaw: number) {
+    p.pos = this.world.resolve(pos, this.cfg.player.radius);
+    p.yaw = yaw;
+    p.lastMoveAt = this.state.now;
+    this.emit({ type: 'correction', entityId: p.id, pos: { ...p.pos }, yaw });
+  }
+
+  /** Sends every enemy that is after the player back to its post. */
+  private shakeOffEnemies(p: PlayerEntity) {
     for (const e of Object.values(this.state.entities)) {
       if (e.type === 'enemy' && e.targetId === p.id && e.state !== 'dead') this.resetEnemy(e);
     }
@@ -1256,6 +1266,18 @@ export class Game {
         // Replaces every slot, so the fight is tested in exactly this set. The bag is untouched.
         p.equipment = { ...DEBUG_GEAR_SETS[a.set] };
         return;
+      case 'teleport': {
+        if (p.cast) this.cancelCast(p, null);
+        // Whatever was chasing you goes home, so you arrive to a fresh fight or a quiet camp.
+        this.shakeOffEnemies(p);
+        const base = this.cfg.zone.respawnPoint;
+        if (a.to === 'base') return this.placePlayer(p, base, 0);
+        // In front of the ogre's post on the outpost side, just outside his notice.
+        const post = this.cfg.zone.ogre;
+        const f = (this.cfg.enemies.types.ogre.aggroRadius + 5) / dist(post, base);
+        const at = { x: post.x + (base.x - post.x) * f, z: post.z + (base.z - post.z) * f };
+        return this.placePlayer(p, at, yawTo(at, post));
+      }
     }
   }
 }

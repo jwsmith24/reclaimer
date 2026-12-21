@@ -262,7 +262,8 @@ export type DebugAction =
   | { kind: 'giveMaterials' }
   | { kind: 'killTarget' }
   | { kind: 'fullHeal' }
-  | { kind: 'equipSet'; set: DebugGearSet };
+  | { kind: 'equipSet'; set: DebugGearSet }
+  | { kind: 'teleport'; to: 'ogre' | 'base' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
 export type DebugGearSet = 'wolfhide' | 'iron';
