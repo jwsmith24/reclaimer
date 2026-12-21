@@ -610,7 +610,7 @@ export class Game {
     this.state.flags.ogreDefeated = true;
     const ridge = this.state.map.hexes.find((h) => h.id === 'ridge');
     if (ridge) ridge.status = 'teaser';
-    this.emit({ type: 'notice', message: 'The Mine Ogre falls. The old ore camp is reclaimed.', tone: 'good' });
+    this.emit({ type: 'notice', message: 'The Mine Ogre falls. The mine is yours. With the ogre gone, the old seams can be worked again.', tone: 'good' });
     for (const r of this.cfg.rumors.scripted) if (r.trigger === 'ogreDefeated') this.addScriptedRumor(r.id);
   }
 
