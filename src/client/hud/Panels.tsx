@@ -1,11 +1,11 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, GearId, Material } from '../../core/types';
-import { isGear, MATERIALS } from '../../core/types';
+import { isGear, isUpgrade, MATERIALS } from '../../core/types';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
 import { controller } from '../controller';
-import { gearStat, MAT_ICON, MAT_NAME, useFrameNow } from './Frames';
+import { gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
 
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
@@ -58,6 +58,47 @@ function Cost({ cost, times = 1 }: { cost: Partial<Record<Material, number>>; ti
 
 // --------------------------------------------------------------------------
 
+/** Gear in the bag that can be broken down. Each needs a second click, since there is no undo. */
+function ScrapList() {
+  const bag = useGame((s) => localPlayer(s)!.bag);
+  const [arming, setArming] = useState<string | null>(null);
+  const gear = bag.flatMap((s, bagIndex) => (s && isGear(s.item) ? [{ item: s.item, bagIndex }] : []));
+  if (!gear.length) return <p className="hint">Unwanted gear in your bag can be scrapped here for materials.</p>;
+  return (
+    <div className="scrap-list">
+      <div className="wo-title">Scrap gear from your bag</div>
+      {gear.map(({ item, bagIndex }) => {
+        const key = `${bagIndex}-${item}`;
+        const armed = arming === key;
+        return (
+          <div key={key} className="stash-row">
+            <span className="stash-icon">{MAT_ICON[item]}</span>
+            <span className="stash-name">{MAT_NAME[item]}</span>
+            <span className="hint scrap-yield">
+              {Object.entries(config.items.gear[item].scrap)
+                .map(([m, n]) => `+${n} ${MAT_NAME[m as Material]}`)
+                .join(', ')}
+            </span>
+            <span className="stash-actions">
+              <button
+                className={armed ? 'armed' : ''}
+                onBlur={() => setArming(null)}
+                onPointerLeave={() => setArming(null)}
+                onClick={() => {
+                  if (armed) sendIntent({ type: 'scrap', bagIndex, item });
+                  setArming(armed ? null : key);
+                }}
+              >
+                {armed ? 'Confirm' : 'Scrap'}
+              </button>
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function StashPanel() {
   const stash = useGame((s) => s.stash);
   const bag = useGame((s) => localPlayer(s)!.bag);
@@ -92,6 +133,7 @@ function StashPanel() {
         Deposit all resources ({carrying})
       </button>
       <p className="hint">Herbs fuel Bandage (4). Keep a few in your bag.</p>
+      <ScrapList />
     </Modal>
   );
 }
@@ -149,25 +191,30 @@ function LumberYardOrders({ queued, max, affordable }: { queued: number; max: nu
 const canPay = (stash: Record<Material, number>, cost: Partial<Record<Material, number>>) =>
   Object.entries(cost).every(([m, n]) => stash[m as Material] >= (n ?? 0));
 
-/** One row per piece of gear a building can make: what it does, what it costs, and Make or Collect. */
+/** One row per piece of gear or upgrade a building can make: what it does, what it costs, and Make or Collect. */
 function GearOrders({ building }: { building: BuildingId }) {
   const bc = config.buildings.buildings[building];
   const bs = useGame((s) => s.buildings[building]);
   const stash = useGame((s) => s.stash);
+  const flags = useGame((s) => s.flags);
+  const upgrades = useGame((s) => localPlayer(s)!.upgrades);
+  const known = bc.workOrders.filter((w) => !w.requires || flags[w.requires]);
   const full = bs.queue.length >= bc.maxQueued;
   const row = (wo: WorkOrderConfig) => {
-    const g = wo.output as GearId;
+    const g = wo.output;
     const ready = bs.ready.filter((o) => o === g).length;
     const queued = bs.queue.filter((q) => q.output === g).length;
+    // Upgrades are one of a kind.
+    const owned = isUpgrade(g) && upgrades.includes(g);
     return (
       <div key={g} className="craft-row">
         <span className="loot-icon">{MAT_ICON[g]}</span>
         <div className="craft-info">
           <div className="loot-name">
-            {config.items.gear[g].name}
+            {MAT_NAME[g]}
             {queued > 0 && <span className="dim"> · {queued > 1 ? `${queued} ` : ''}in the works</span>}
           </div>
-          <div className="hint">{gearStat(g)}</div>
+          <div className="hint">{isUpgrade(g) ? upgradeStat(g) : isGear(g) && gearStat(g)}</div>
           <div className="hint">
             <Cost cost={wo.input} /> · {wo.seconds / config.buildings.workOrderSpeed}s
           </div>
@@ -178,10 +225,10 @@ function GearOrders({ building }: { building: BuildingId }) {
           </button>
         ) : (
           <button
-            disabled={full || !canPay(stash, wo.input)}
+            disabled={full || owned || (isUpgrade(g) && queued > 0) || !canPay(stash, wo.input)}
             onClick={() => sendIntent({ type: 'workOrder', building, output: g, count: 1 })}
           >
-            {building === 'tannery' ? 'Stitch' : 'Forge'}
+            {owned ? 'Owned' : building === 'tannery' ? 'Stitch' : 'Forge'}
           </button>
         )}
       </div>
@@ -195,7 +242,8 @@ function GearOrders({ building }: { building: BuildingId }) {
           {bs.queue.length} / {bc.maxQueued} queued
         </span>
       </div>
-      {bc.workOrders.map(row)}
+      {known.map(row)}
+      {known.length < bc.workOrders.length && bc.lockedHint && <p className="hint">{bc.lockedHint}</p>}
     </>
   );
 }
@@ -541,6 +589,10 @@ export function DebugPanel() {
             <button onClick={() => sendDebug({ kind: 'giveMaterials' })}>Give materials</button>
             <button onClick={() => sendDebug({ kind: 'killTarget' })}>Kill target</button>
             <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal</button>
+            <button onClick={() => sendDebug({ kind: 'equipSet', set: 'wolfhide' })}>Equip wolfhide + Iron Blade</button>
+            <button onClick={() => sendDebug({ kind: 'equipSet', set: 'iron' })}>Equip full iron</button>
+            <button onClick={() => sendDebug({ kind: 'teleport', to: 'ogre' })}>Teleport to ogre</button>
+            <button onClick={() => sendDebug({ kind: 'teleport', to: 'base' })}>Teleport to base</button>
           </div>
           <div className="debug-stats">
             <MouseReadout />

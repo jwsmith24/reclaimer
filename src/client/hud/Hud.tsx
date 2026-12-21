@@ -102,6 +102,7 @@ export function Hud() {
   }, []);
   return (
     <div className="hud">
+      <div className="vignette" />
       <CombatFlash />
       <LoadingOverlay />
       <Intro />

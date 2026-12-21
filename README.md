@@ -39,12 +39,13 @@ Tips:
 
 - Abilities need your target within melee range and roughly in front of you (a 120° cone). With nothing selected, an ability picks the nearest enemy in range. Auto-attack runs whenever you are in range and facing your target.
 - Moving cancels casts, channels, and gathering. Taking damage breaks gathering and Bandage.
-- Bandage costs one herb from your bag. The stash hands back any resource: one, half, or all of it. Depositing never takes your gear.
+- Bandage costs one herb from your bag. The stash hands back any resource: one, half, or all of it. Depositing never takes your gear. Gear in your bag can also be scrapped there for about half its materials, which go into the stash.
 - Wolves can drop herbs, wolf pelts, and wolf meat. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the wolf respawns. Meat has no use yet.
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
+- Ore sits in clusters: the eastern rocks, the stony rise, and the creek ford, with two rich veins by the mine in the old ore camp.
 - Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood.
-- Build the Tannery (10 wood, 5 planks) and stash 5 wolf pelts to stitch a Wolfhide Jerkin. Worn in the chest slot, it cuts damage taken by 15%. Three pelts make a Wolfhide Helmet (5%).
-- The Forge also makes an Iron Axe (12 damage, fells old pines), Iron Shield (10% less damage taken), Iron Helmet (10%), and Iron Armor (25%). Armor from every slot adds up. Orders queue and run one at a time.
+- Build the Tannery (10 wood, 5 planks) and stash 5 wolf pelts to stitch a Wolfhide Jerkin. Worn in the chest slot, it cuts damage taken by 15%. Three pelts make a Wolfhide Helmet (5%), and six make a Wolfhide Satchel: 3 more bag slots, kept for good even if you die.
+- At first the Forge knows only the Iron Blade. Beating the Mine Ogre turns up the miners' smithing notes, which add an Iron Axe (12 damage, fells old pines), Iron Shield (10% less damage taken), Iron Helmet (10%), and Iron Armor (25%). Armor from every slot adds up. Orders queue and run one at a time.
 - You start with a Wooden Sword (10 damage). Unarmed you hit for 4. The Forge's Iron Blade (14 damage) lands in your bag; click it to equip, and the old sword goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake empty-handed. A rumor about it goes up on the board. The pack never expires, and picking it up puts your weapon back in your hand.
 - The campfire whittles a new Wooden Sword for 5 wood from the stash, so a death never leaves you stuck.
@@ -66,7 +67,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `zone-forest.json` | Intro text; outpost, node, pack, camp, and area positions; decor and fog settings |
 | `rumors.json` | Scripted rumors and the death rumor templates |
 
-The debug panel (backtick) edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, and fully heal you, and it shows the session timer and auto-attack's share of your damage (the spec targets about 40%).
+The debug panel (backtick) edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), and teleport you to the ogre or back to base. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
 
 ## Architecture
 
@@ -100,6 +101,16 @@ src/
 | `npm run typecheck` | Type-check everything |
 | `npm run build` | Type-check and build to `dist/` |
 
+## Forest art
+
+The trees, stumps, rocks, undergrowth and soil texture are our own, built in Blender by a script: `art/forest.py`. To change them, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv run --python 3.13 --with bpy==5.3.1 --with numpy art/forest.py
+```
+
+It writes to `public/models/forest`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance. `src/client/scene/Forest.tsx` places it all and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`.
+
 ## Not in this slice
 
 Classes, levels, skills, followers, more zones, threat tables, party play, save/load, accounts, and multiplayer. State lasts for one browser session; reload to start over.
@@ -118,4 +129,4 @@ Then open http://localhost:4173/reclaimer/.
 
 ## Credits
 
-3D models are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Medieval Hexagon Pack and the Adventurers Character Pack (the Rogue, plus its one-handed sword and axe in `public/models/gear`). They live in `public/models`. The pickaxe is built in code, since neither pack has one.
+The forest is our own (see Forest art). The buildings, props, hero and gear are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Medieval Hexagon Pack and the Adventurers Character Pack (the Rogue, plus its one-handed sword and axe in `public/models/gear`). They live in `public/models`. The pickaxe is built in code, since neither pack has one.

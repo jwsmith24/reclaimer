@@ -7,8 +7,8 @@ import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, uiStore, world } from '../store';
 import { clickable, COLORS, smoothing, useEntityIds } from './common';
-import { cloneRigged, cloneStatic, Model, repaint, useGltf } from './assets';
-import { TREE_SCALE } from './Environment';
+import { cloneRigged, cloneStatic, repaint, useGltf } from './assets';
+import { ForestModel } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
@@ -576,21 +576,21 @@ function NodeModel({ id }: { id: string }) {
     <group ref={group} position={[x, y, z]} {...clickable(id, 'interact')}>
       {node.nodeType === 'tree' && (
         <>
-          {/* Young pines (tier 1) are the only trees you can fell: smaller and spikier than the old forest. */}
+          {/* Young pines (tier 1) are the only trees you can fell: small, full, and a fresher green than the old forest. */}
           <group ref={full} rotation={[0, rot, 0]}>
-            <Model path="env/tree_single_A.gltf" scale={TREE_SCALE * 0.7} />
+            <ForestModel name="young_pine" sway={0.002} />
           </group>
           <group ref={depleted} rotation={[0, rot, 0]}>
-            <Model path="env/tree_single_A_cut.gltf" scale={TREE_SCALE * 0.7} />
+            <ForestModel name="young_stump" />
           </group>
         </>
       )}
       {(node.nodeType === 'rock' || node.nodeType === 'richOre') && (
         <>
-          <group ref={full} scale={node.nodeType === 'richOre' ? 1.4 : 1}>
+          <group ref={full} scale={(node.nodeType === 'richOre' ? 1.4 : 1) * (0.85 + 0.3 * Math.abs(rot / (Math.PI * 2)))}>
             <group ref={rocks}>
-              <Model path="env/rock_single_E.gltf" scale={6.5} rotation={[0, rot, 0]} />
-              <Model path="env/rock_single_C.gltf" scale={4.5} position={[0.7, 0, -0.8]} rotation={[0, rot + 1, 0]} />
+              <ForestModel name="rock_a" rotation={[0, rot, 0]} />
+              <ForestModel name="rock_b" position={[0.7, 0, -0.8]} rotation={[0, rot + 1, 0]} />
             </group>
             {/* Ore crystals; their height is snapped onto the rock surface after load. */}
             {/* Bright, chunky ore so a deposit reads apart from plain rock at a distance. */}
@@ -603,10 +603,10 @@ function NodeModel({ id }: { id: string }) {
                 scale={[1, 1.6, 1]}
                 castShadow
               >
-                <octahedronGeometry args={[0.3 + (i % 2) * 0.08]} />
+                <octahedronGeometry args={[0.2 + (i % 2) * 0.06]} />
                 <meshLambertMaterial
-                  color={node.nodeType === 'richOre' ? '#ffd65a' : '#f0a050'}
-                  emissive={node.nodeType === 'richOre' ? '#a07010' : '#7a3a10'}
+                  color={node.nodeType === 'richOre' ? '#d9ab3c' : '#b8703a'}
+                  emissive={node.nodeType === 'richOre' ? '#7a5208' : '#6a3210'}
                   emissiveIntensity={0.9}
                   userData={{ fixed: true }}
                 />
@@ -614,7 +614,7 @@ function NodeModel({ id }: { id: string }) {
             ))}
           </group>
           <group ref={depleted}>
-            <Model path="env/rock_single_D.gltf" scale={3.4} rotation={[0, rot, 0]} />
+            <ForestModel name="rock_c" scale={0.7} rotation={[0, rot, 0]} />
           </group>
         </>
       )}

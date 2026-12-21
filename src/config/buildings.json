@@ -43,7 +43,8 @@
           },
           "output": "ironAxe",
           "seconds": 45,
-          "autoCollect": false
+          "autoCollect": false,
+          "requires": "ogreDefeated"
         },
         {
           "input": {
@@ -52,7 +53,8 @@
           },
           "output": "ironShield",
           "seconds": 45,
-          "autoCollect": false
+          "autoCollect": false,
+          "requires": "ogreDefeated"
         },
         {
           "input": {
@@ -60,7 +62,8 @@
           },
           "output": "ironHelmet",
           "seconds": 45,
-          "autoCollect": false
+          "autoCollect": false,
+          "requires": "ogreDefeated"
         },
         {
           "input": {
@@ -68,18 +71,20 @@
           },
           "output": "ironArmor",
           "seconds": 75,
-          "autoCollect": false
+          "autoCollect": false,
+          "requires": "ogreDefeated"
         }
-      ]
+      ],
+      "lockedHint": "The mine's smiths knew more than blades. Whatever they wrote down is still at the old ore camp."
     },
     "tannery": {
       "name": "Tannery",
-      "description": "Cures wolf pelts and stitches them into armor.",
+      "description": "Cures wolf pelts and stitches them into armor and packs.",
       "cost": {
         "wood": 10,
         "plank": 5
       },
-      "maxQueued": 2,
+      "maxQueued": 3,
       "workOrders": [
         {
           "input": {
@@ -95,6 +100,14 @@
           },
           "output": "wolfhideHelmet",
           "seconds": 30,
+          "autoCollect": false
+        },
+        {
+          "input": {
+            "pelt": 6
+          },
+          "output": "wolfhideSatchel",
+          "seconds": 60,
           "autoCollect": false
         }
       ]

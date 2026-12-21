@@ -12,6 +12,7 @@ import type {
   BuildingId,
   Cast,
   DebugAction,
+  DebugGearSet,
   EnemyEntity,
   Entity,
   GameEvent,
@@ -23,7 +24,7 @@ import type {
   Rumor,
   Vec2,
 } from './types';
-import { EQUIP_SLOTS, isGear, MATERIALS, type EquipSlot, type GearId, type ItemId } from './types';
+import { EQUIP_SLOTS, isGear, MATERIALS, type EquipSlot, isUpgrade, type GearId, type ItemId, type WorkOutput } from './types';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
@@ -34,6 +35,12 @@ export interface GameOptions {
   clock?: () => number;
   seed?: number;
 }
+
+const DEBUG_GEAR_SETS: Record<DebugGearSet, PlayerEntity['equipment']> = {
+  // The best you can wear before the ogre falls.
+  wolfhide: { mainHand: 'ironBlade', offHand: null, head: 'wolfhideHelmet', chest: 'wolfhideJerkin' },
+  iron: { mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor' },
+};
 
 const ENGAGED_STATES = new Set(['chase', 'attack', 'flee']);
 
@@ -118,6 +125,8 @@ export class Game {
         return;
       case 'deposit':
         return this.deposit(p);
+      case 'scrap':
+        return this.scrap(p, intent.bagIndex, intent.item);
       case 'withdraw':
         return this.withdraw(p, intent.material, intent.count);
       case 'build':
@@ -645,6 +654,17 @@ export class Game {
     const ridge = this.state.map.hexes.find((h) => h.id === 'ridge');
     if (ridge) ridge.status = 'teaser';
     this.emit({ type: 'notice', message: 'The mine is yours. With the ogre gone, the old seams can be worked again.', tone: 'good' });
+    const learned = Object.values(this.cfg.buildings.buildings)
+      .flatMap((b) => b.workOrders)
+      .filter((w) => w.requires === 'ogreDefeated')
+      .map((w) => this.outputName(w.output));
+    if (learned.length) {
+      this.emit({
+        type: 'notice',
+        message: `Among the ogre's hoard you find the miners' smithing notes. New Forge recipes: ${learned.join(', ')}.`,
+        tone: 'good',
+      });
+    }
     for (const r of this.cfg.rumors.scripted) if (r.trigger === 'ogreDefeated') this.addScriptedRumor(r.id);
   }
 
@@ -689,15 +709,12 @@ export class Game {
     p.bag = p.bag.map(() => null);
     p.hp = p.maxHp;
     p.energy = p.maxEnergy;
-    p.pos = { ...this.cfg.zone.respawnPoint };
-    p.yaw = 0;
     p.cast = null;
     p.targetId = null;
     p.auras = [];
     p.sprinting = false;
     p.deaths++;
-    p.lastMoveAt = now;
-    this.emit({ type: 'correction', entityId: p.id, pos: { ...p.pos }, yaw: p.yaw });
+    this.placePlayer(p, this.cfg.zone.respawnPoint, 0);
     this.emit({
       type: 'notice',
       message: items.length
@@ -705,6 +722,19 @@ export class Game {
         : 'You wake by the campfire.',
       tone: 'warn',
     });
+    this.shakeOffEnemies(p);
+  }
+
+  /** Moves the player somewhere else at once, and tells the client to follow. */
+  private placePlayer(p: PlayerEntity, pos: Vec2, yaw: number) {
+    p.pos = this.world.resolve(pos, this.cfg.player.radius);
+    p.yaw = yaw;
+    p.lastMoveAt = this.state.now;
+    this.emit({ type: 'correction', entityId: p.id, pos: { ...p.pos }, yaw });
+  }
+
+  /** Sends every enemy that is after the player back to its post. */
+  private shakeOffEnemies(p: PlayerEntity) {
     for (const e of Object.values(this.state.entities)) {
       if (e.type === 'enemy' && e.targetId === p.id && e.state !== 'dead') this.resetEnemy(e);
     }
@@ -1008,6 +1038,16 @@ export class Game {
     this.emit({ type: 'notice', message: `Stashed ${n} resources. They are safe now.`, tone: 'good' });
   }
 
+  /** Breaks down a piece of gear from the bag; its materials go straight into the stash. */
+  private scrap(p: PlayerEntity, bagIndex: number, item: GearId) {
+    if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the outpost stash');
+    if (!isGear(item) || p.bag[bagIndex]?.item !== item) return;
+    const gc = this.cfg.items.gear[item];
+    p.bag[bagIndex] = null;
+    for (const [m, n] of Object.entries(gc.scrap)) this.state.stash[m as Material] += n ?? 0;
+    this.emit({ type: 'notice', message: `You break down the ${gc.name}. The scraps are in the stash.`, tone: 'good' });
+  }
+
   private withdraw(p: PlayerEntity, material: Material, count: number) {
     if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the outpost stash');
     if (!MATERIALS.includes(material)) return;
@@ -1038,7 +1078,7 @@ export class Game {
     this.emit({ type: 'notice', message: `${bc.name} built.`, tone: 'good' });
   }
 
-  private workOrder(p: PlayerEntity, id: BuildingId, output: ItemId, count: number) {
+  private workOrder(p: PlayerEntity, id: BuildingId, output: WorkOutput, count: number) {
     const bc = this.cfg.buildings.buildings[id];
     const bs = this.state.buildings[id];
     if (!bc || !bs) return;
@@ -1046,9 +1086,14 @@ export class Game {
     if (!bs.built) return this.error(p, `Build the ${bc.name} first`);
     const wo = bc.workOrders.find((w) => w.output === output);
     if (!wo) return;
+    if (wo.requires && !this.state.flags[wo.requires]) return this.error(p, "You don't know how to make that yet");
     const room = bc.maxQueued - bs.queue.length;
     if (room <= 0) return this.error(p, 'The work order queue is full');
-    let n = Math.min(Math.max(1, Math.floor(count)), room);
+    if (isUpgrade(output)) {
+      const started = bs.ready.includes(output) || bs.queue.some((q) => q.output === output);
+      if (started || p.upgrades.includes(output)) return this.error(p, 'You only need one of those');
+    }
+    let n = Math.min(isUpgrade(output) ? 1 : Math.max(1, Math.floor(count)), room);
     while (n > 0 && !this.hasCost(wo.input, n)) n--;
     if (n <= 0) return this.error(p, 'Not enough materials in the stash');
     this.payCost(wo.input, n);
@@ -1061,12 +1106,21 @@ export class Game {
     }
   }
 
-  private collect(p: PlayerEntity, id: BuildingId, out: ItemId) {
+  private collect(p: PlayerEntity, id: BuildingId, out: WorkOutput) {
     const bs = this.state.buildings[id];
     if (!bs) return;
     if (!this.near(p, `plot-${id}`)) return this.error(p, 'You need to be at the building');
     const i = bs.ready.indexOf(out);
     if (i < 0) return this.error(p, 'Nothing is ready yet');
+    if (isUpgrade(out)) {
+      bs.ready.splice(i, 1);
+      if (p.upgrades.includes(out)) return;
+      const uc = this.cfg.items.upgrades[out];
+      p.upgrades.push(out);
+      for (let k = 0; k < uc.bagSlots; k++) p.bag.push(null);
+      this.emit({ type: 'notice', message: `You fit the ${uc.name}. Your bag holds ${uc.bagSlots} more stacks.`, tone: 'good' });
+      return;
+    }
     if (!isGear(out)) {
       bs.ready.splice(i, 1);
       this.state.stash[out] += 1;
@@ -1085,6 +1139,11 @@ export class Game {
     });
   }
 
+  private outputName(o: WorkOutput): string {
+    if (isGear(o)) return this.cfg.items.gear[o].name;
+    return isUpgrade(o) ? this.cfg.items.upgrades[o].name : o;
+  }
+
   private updateBuildings() {
     const now = this.state.now;
     for (const id of Object.keys(this.state.buildings) as BuildingId[]) {
@@ -1093,10 +1152,10 @@ export class Game {
       while (bs.queue.length && bs.queue[0].endsAt <= now) {
         const out = bs.queue.shift()!.output;
         const wo = bc.workOrders.find((w) => w.output === out);
-        if (wo?.autoCollect && !isGear(out)) this.state.stash[out] += 1;
+        if (wo?.autoCollect && !isGear(out) && !isUpgrade(out)) this.state.stash[out] += 1;
         else bs.ready.push(out);
-        if (isGear(out)) {
-          const name = this.cfg.items.gear[out].name;
+        if (isGear(out) || isUpgrade(out)) {
+          const name = this.outputName(out);
           this.emit({ type: 'notice', message: `The ${name} is ready at the ${bc.name}.`, tone: 'good' });
         } else if (!bs.queue.length) {
           this.emit({ type: 'notice', message: 'Lumber Yard: all planks are sawn and stacked in the stash.', tone: 'info' });
@@ -1203,6 +1262,22 @@ export class Game {
         p.hp = p.maxHp;
         p.energy = p.maxEnergy;
         return;
+      case 'equipSet':
+        // Replaces every slot, so the fight is tested in exactly this set. The bag is untouched.
+        p.equipment = { ...DEBUG_GEAR_SETS[a.set] };
+        return;
+      case 'teleport': {
+        if (p.cast) this.cancelCast(p, null);
+        // Whatever was chasing you goes home, so you arrive to a fresh fight or a quiet camp.
+        this.shakeOffEnemies(p);
+        const base = this.cfg.zone.respawnPoint;
+        if (a.to === 'base') return this.placePlayer(p, base, 0);
+        // In front of the ogre's post on the outpost side, just outside his notice.
+        const post = this.cfg.zone.ogre;
+        const f = (this.cfg.enemies.types.ogre.aggroRadius + 5) / dist(post, base);
+        const at = { x: post.x + (base.x - post.x) * f, z: post.z + (base.z - post.z) * f };
+        return this.placePlayer(p, at, yawTo(at, post));
+      }
     }
   }
 }

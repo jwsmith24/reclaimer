@@ -1,0 +1,306 @@
+// Thornwood itself: our own Blender-built trees, rocks and undergrowth (see art/forest.py),
+// drawn instanced, plus the weather over it.
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame, type ThreeElements, type ThreeEvent } from '@react-three/fiber';
+import * as THREE from 'three';
+import { mulberry32 } from '../../core/world';
+import { controller, wasClick } from '../controller';
+import { config, gameStore, sendIntent, setUi, uiStore, world } from '../store';
+import { entityClickAt } from './common';
+import { bakedParts, useGltf } from './assets';
+
+const h = (x: number, z: number) => world.heightAt(x, z);
+const model = (name: string) => `forest/${name}.glb`;
+
+/** Shared clock for the wind, in seconds. */
+const wind = { value: 0 };
+
+/**
+ * Vertex-colored material for the forest models. Needles are single triangles with normals
+ * that point out of the crown; the usual flip for back faces would turn half of them black.
+ * `sway` bends the model in the wind, more the higher up a vertex is.
+ */
+function forestMaterial(sway = 0): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uWind = wind;
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'),
+    );
+    if (!sway) return;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        float phase = instanceMatrix[3].x * 0.31 + instanceMatrix[3].z * 0.23;
+      #else
+        float phase = modelMatrix[3].x * 0.31 + modelMatrix[3].z * 0.23;
+      #endif
+      float bend = ${sway.toFixed(5)} * position.y * position.y;
+      transformed.x += bend * (sin(uWind * 0.9 + phase) + 0.35 * sin(uWind * 2.3 + phase * 3.0 + position.y));
+      transformed.z += bend * 0.6 * sin(uWind * 0.7 + phase * 1.7);`,
+    );
+  };
+  m.customProgramCacheKey = () => `forest-${sway}`;
+  return m;
+}
+
+const geometryOf = (g: { scene: THREE.Object3D }) => bakedParts(g.scene)[0].geometry;
+
+/** One forest model placed in the world, with its own material so hover glow stays per entity. */
+export function ForestModel({
+  name,
+  scale = 1,
+  sway = 0,
+  ...props
+}: { name: string; scale?: number; sway?: number } & Omit<ThreeElements['mesh'], 'scale'>) {
+  const gltf = useGltf(model(name));
+  const { geometry, material } = useMemo(() => ({ geometry: geometryOf(gltf), material: forestMaterial(sway) }), [gltf, sway]);
+  return <mesh geometry={geometry} material={material} scale={scale} castShadow receiveShadow {...props} />;
+}
+
+// --------------------------------------------------------------------------
+// The old pines
+
+const PINES = ['old_pine_a', 'old_pine_b', 'old_pine_c', 'dead_pine'];
+/** Which pine each tree is: mostly living, about one in seven a dead snag. */
+const PINE_MIX = [0, 1, 2, 0, 1, 2, 3];
+/** Full detail this close to the player; a few hundred triangles beyond. */
+const NEAR = 36;
+/** Where the mist turns solid (meters from the camera). Nothing past it is drawn. */
+export const MIST_END = 90;
+const GHOST_MAX = 32;
+const PINE_SWAY = 0.0006;
+
+/**
+ * Every tree is one instance of its pine's near, far, or see-through ghost mesh. The
+ * ghosts are trees standing between the camera and the player. Felled trees show a stump
+ * until they regrow. The lists are rebuilt whenever any of that changes.
+ */
+export function Forest() {
+  // One hook per model keeps each on its preloaded entry; the list never changes.
+  const near = PINES.map((n) => useGltf(model(n)));
+  const far = PINES.map((n) => useGltf(model(`${n}_far`)));
+  const cut = useGltf(model('old_stump'));
+  const built = useMemo(() => {
+    const rand = mulberry32(5);
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    const variant: number[] = [];
+    const matrices = world.trees.map((t) => {
+      const s = t.scale * (t.border ? 1.2 : 1);
+      variant.push(PINE_MIX[Math.floor(rand() * PINE_MIX.length)]);
+      e.set((rand() - 0.5) * 0.1, rand() * Math.PI * 2, (rand() - 0.5) * 0.1);
+      return new THREE.Matrix4().compose(
+        new THREE.Vector3(t.x, h(t.x, t.z) - 0.05, t.z),
+        q.setFromEuler(e),
+        new THREE.Vector3(s, s * (0.85 + rand() * 0.35), s),
+      );
+    });
+    const solid = forestMaterial(PINE_SWAY);
+    const ghostly = forestMaterial(PINE_SWAY);
+    Object.assign(ghostly, { transparent: true, opacity: 0.16, depthWrite: false });
+    const instanced = (g: THREE.BufferGeometry, m: THREE.Material, max: number, shadow: boolean) => {
+      const mesh = new THREE.InstancedMesh(g, m, max);
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = shadow;
+      mesh.raycast = () => {};
+      return mesh;
+    };
+    const n = world.trees.length;
+    const pines = PINES.map((_, v) => ({
+      near: instanced(geometryOf(near[v]), solid, n, true),
+      far: instanced(geometryOf(far[v]), solid, n, false),
+      ghost: instanced(geometryOf(near[v]), ghostly, GHOST_MAX, false),
+    }));
+    const stumps = instanced(geometryOf(cut), forestMaterial(), config.zone.decor.treeCount, true);
+    // Clicks and hovers test a plain column around each trunk, so you can click past the branches.
+    const hit = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.55, 0.75, 9, 6).translate(0, 4.5, 0), solid, n);
+    matrices.forEach((m, i) => hit.setMatrixAt(i, m));
+    hit.computeBoundingSphere();
+    hit.visible = false;
+    const group = new THREE.Group();
+    group.add(hit, stumps, ...pines.flatMap((p) => [p.near, p.far, p.ghost]));
+    return { group, pines, stumps, matrices, variant };
+  }, [...near, ...far, cut]);
+
+  // Old pines are a tier above the young ones: hovering names them, clicking chops or says why not.
+  const treeAt = (e: ThreeEvent<PointerEvent | MouseEvent>) => {
+    const i = e.instanceId;
+    return i !== undefined && !world.trees[i].border && !gameStore.get()?.felledTrees[i] ? i : null;
+  };
+  const handlers = {
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      const i = treeAt(e);
+      if (i === null || e.button !== 0 || !wasClick()) return;
+      // Something nearer the camera (or behind the tree) may also take this click; let it win.
+      const at = performance.now();
+      setTimeout(() => {
+        if (entityClickAt < at - 1) sendIntent({ type: 'interact', treeIndex: i });
+      }, 0);
+    },
+    onPointerMove: (e: ThreeEvent<PointerEvent>) => {
+      const i = treeAt(e);
+      if (uiStore.get().hoverTree !== i) setUi({ hoverTree: i });
+    },
+    onPointerOut: () => setUi({ hoverTree: null }),
+  };
+
+  const shown = useRef({ x: 1e9, z: 1e9, key: '' });
+  useFrame(({ camera }, dt) => {
+    wind.value += dt;
+    const { x: px, z: pz } = controller.pos;
+    const cx = camera.position.x;
+    const cz = camera.position.z;
+    const dx = px - cx;
+    const dz = pz - cz;
+    const len2 = dx * dx + dz * dz;
+    const felled = gameStore.get()?.felledTrees ?? {};
+    const ghosts = new Set<number>();
+    if (len2 > 0.01) {
+      world.trees.forEach((t, i) => {
+        if (ghosts.size >= GHOST_MAX || felled[i]) return;
+        const u = ((t.x - cx) * dx + (t.z - cz) * dz) / len2;
+        if (u < -0.15 || u > 0.97) return;
+        const d = Math.hypot(cx + dx * u - t.x, cz + dz * u - t.z);
+        if (d < 2 * t.scale + 0.3) ghosts.add(i);
+      });
+    }
+    const last = shown.current;
+    const key = `${[...ghosts].join()}|${Object.keys(felled).join()}`;
+    if (key === last.key && Math.hypot(px - last.x, pz - last.z) < 2) return;
+    shown.current = { x: px, z: pz, key };
+
+    const { pines, stumps, matrices, variant } = built;
+    const all = [stumps, ...pines.flatMap((p) => [p.near, p.far, p.ghost])];
+    for (const m of all) m.count = 0;
+    world.trees.forEach((t, i) => {
+      const d = Math.hypot(t.x - px, t.z - pz);
+      // The camera trails up to 30 m behind the player and can see past it by that much.
+      if (d > MIST_END + 32) return;
+      const p = pines[variant[i]];
+      const m = felled[i] ? stumps : ghosts.has(i) ? p.ghost : d < NEAR ? p.near : p.far;
+      m.setMatrixAt(m.count++, matrices[i]);
+    });
+    for (const m of all) m.instanceMatrix.needsUpdate = true;
+  });
+  return <primitive object={built.group} {...handlers} />;
+}
+
+// --------------------------------------------------------------------------
+// Undergrowth: nothing here blocks movement or takes clicks
+
+const UNDERGROWTH = [
+  { name: 'grass', count: 9000, min: 0.7, max: 1.5, clear: 0.9, sway: 0.09 },
+  { name: 'fern', count: 900, min: 0.7, max: 1.3, clear: 1.6, sway: 0.03 },
+  { name: 'bramble', count: 260, min: 0.7, max: 1.2, clear: 2, sway: 0 },
+  { name: 'deadwood', count: 130, min: 0.7, max: 1.2, clear: 2.2, sway: 0 },
+];
+
+/** True where the ground should stay bare: the road, the ore camp, and around ore. */
+function trodden(x: number, z: number) {
+  const { camp, nodes } = config.zone;
+  if (Math.abs(x + Math.sin(z * 0.08) * 2) < 3.4 && z < 30) return true;
+  if (Math.hypot(x - camp.x, z - camp.z) < camp.radius - 1) return true;
+  return nodes.some((n) => (n.type === 'rock' || n.type === 'richOre') && Math.hypot(n.x - x, n.z - z) < 3.4);
+}
+
+/** Plants are drawn in square patches this wide, and only the patches near the player. */
+const PATCH = 25;
+const UNDERGROWTH_RANGE = 60;
+
+function Scatter({ name, count, min, max, clear, sway, seed }: (typeof UNDERGROWTH)[number] & { seed: number }) {
+  const gltf = useGltf(model(name));
+  const patches = useMemo(() => {
+    const rand = mulberry32(seed);
+    const { forest, nodes } = config.zone;
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const cells = new Map<string, { x: number; z: number; plants: THREE.Matrix4[] }>();
+    let n = 0;
+    for (let tries = 0; n < count && tries < count * 4; tries++) {
+      const x = forest.minX - 6 + rand() * (forest.maxX - forest.minX + 12);
+      const z = 2 + rand() * (forest.maxZ + 6);
+      const s = min + rand() * (max - min);
+      // Growth comes in clumps, with thin ground between them.
+      const clump = Math.sin(x * 0.21 + seed) * Math.cos(z * 0.17 - seed) + Math.sin((x - z) * 0.09);
+      if (rand() > 0.55 + clump * 0.4 || trodden(x, z)) continue;
+      if (nodes.some((o) => Math.hypot(o.x - x, o.z - z) < clear)) continue;
+      const cx = Math.floor(x / PATCH);
+      const cz = Math.floor(z / PATCH);
+      let cell = cells.get(`${cx},${cz}`);
+      if (!cell) cells.set(`${cx},${cz}`, (cell = { x: (cx + 0.5) * PATCH, z: (cz + 0.5) * PATCH, plants: [] }));
+      q.setFromAxisAngle(up, rand() * Math.PI * 2);
+      cell.plants.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h(x, z), z), q, new THREE.Vector3(s, s, s)));
+      n++;
+    }
+    const geometry = geometryOf(gltf);
+    const material = forestMaterial(sway);
+    return [...cells.values()].map((c) => {
+      const mesh = new THREE.InstancedMesh(geometry, material, c.plants.length);
+      c.plants.forEach((m, i) => mesh.setMatrixAt(i, m));
+      mesh.computeBoundingSphere();
+      mesh.receiveShadow = true;
+      mesh.raycast = () => {};
+      return { mesh, x: c.x, z: c.z };
+    });
+  }, [gltf, count, min, max, clear, sway, seed]);
+  useFrame(() => {
+    const { x, z } = controller.pos;
+    for (const p of patches) p.mesh.visible = Math.hypot(p.x - x, p.z - z) < UNDERGROWTH_RANGE;
+  });
+  return patches.map((p, i) => <primitive key={i} object={p.mesh} />);
+}
+
+export function Undergrowth() {
+  return (
+    <>
+      {UNDERGROWTH.map((u, i) => (
+        <Scatter key={u.name} {...u} seed={60 + i} />
+      ))}
+    </>
+  );
+}
+
+// --------------------------------------------------------------------------
+// Drizzle: thin streaks in a box that follows the camera
+
+const DROPS = 700;
+const RAIN_BOX = 26;
+
+export function Drizzle() {
+  const lines = useRef<THREE.LineSegments>(null);
+  const { geometry, drops } = useMemo(() => {
+    const rand = mulberry32(8);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DROPS * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    return { geometry, drops: Array.from({ length: DROPS }, () => ({ x: rand(), y: rand(), z: rand(), v: 11 + rand() * 5 })) };
+  }, []);
+  useLayoutEffect(() => {
+    if (lines.current) lines.current.raycast = () => {};
+  }, []);
+  useFrame(({ camera }, rawDt) => {
+    const dt = Math.min(rawDt, 0.1);
+    const pos = geometry.attributes.position as THREE.BufferAttribute;
+    const c = camera.position;
+    // Drops live in world space and wrap around the camera, so walking moves through the rain.
+    const wrap = (v: number, center: number) => center + ((((v - center) / RAIN_BOX + 0.5) % 1) + 1) % 1 * RAIN_BOX - RAIN_BOX / 2;
+    drops.forEach((d, i) => {
+      d.y -= (d.v * dt) / RAIN_BOX;
+      const x = wrap(d.x * RAIN_BOX, c.x);
+      const y = wrap(d.y * RAIN_BOX, c.y);
+      const z = wrap(d.z * RAIN_BOX, c.z);
+      pos.setXYZ(i * 2, x, y, z);
+      pos.setXYZ(i * 2 + 1, x + 0.03, y + 0.42, z);
+    });
+    pos.needsUpdate = true;
+  });
+  return (
+    <lineSegments ref={lines} geometry={geometry} frustumCulled={false}>
+      <lineBasicMaterial color="#c3cdd6" transparent opacity={0.2} depthWrite={false} />
+    </lineSegments>
+  );
+}

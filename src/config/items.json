@@ -5,50 +5,76 @@
       "name": "Wooden Sword",
       "slot": "mainHand",
       "damage": 10,
-      "description": "Whittled from outpost timber. Cheap to replace."
+      "description": "Whittled from outpost timber. Cheap to replace.",
+      "scrap": {
+        "wood": 2
+      }
     },
     "ironBlade": {
       "name": "Iron Blade",
       "slot": "mainHand",
       "damage": 14,
-      "description": "Forged at the outpost. Bites deep enough for an ogre."
+      "description": "Forged at the outpost. Bites deep enough for an ogre.",
+      "scrap": {
+        "ore": 5
+      }
     },
     "wolfhideJerkin": {
       "name": "Wolfhide Jerkin",
       "slot": "chest",
       "armor": 0.15,
-      "description": "Stitched from Thornwood pelts. Turns a fang or two."
+      "description": "Stitched from Thornwood pelts. Turns a fang or two.",
+      "scrap": {
+        "pelt": 2
+      }
     },
     "ironAxe": {
       "name": "Iron Axe",
       "slot": "mainHand",
       "damage": 12,
       "axeTier": 2,
-      "description": "Fells old pines, from your hand or your bag. A fair weapon, but no Iron Blade."
+      "description": "Fells old pines, from your hand or your bag. A fair weapon, but no Iron Blade.",
+      "scrap": {
+        "ore": 4,
+        "plank": 1
+      }
     },
     "ironShield": {
       "name": "Iron Shield",
       "slot": "offHand",
       "armor": 0.1,
-      "description": "Always up. Just carrying it on your arm turns blows aside."
+      "description": "Always up. Just carrying it on your arm turns blows aside.",
+      "scrap": {
+        "ore": 4,
+        "plank": 2
+      }
     },
     "ironArmor": {
       "name": "Iron Armor",
       "slot": "chest",
       "armor": 0.25,
-      "description": "Heavy plate over old leather. Built for ogres."
+      "description": "Heavy plate over old leather. Built for ogres.",
+      "scrap": {
+        "ore": 8
+      }
     },
     "ironHelmet": {
       "name": "Iron Helmet",
       "slot": "head",
       "armor": 0.1,
-      "description": "Plain, dented, and much better than your skull."
+      "description": "Plain, dented, and much better than your skull.",
+      "scrap": {
+        "ore": 4
+      }
     },
     "wolfhideHelmet": {
       "name": "Wolfhide Helmet",
       "slot": "head",
       "armor": 0.05,
-      "description": "A fur hood with the ears left on."
+      "description": "A fur hood with the ears left on.",
+      "scrap": {
+        "pelt": 1
+      }
     }
   },
   "campfireRecipes": {
@@ -56,6 +82,13 @@
       "cost": {
         "wood": 5
       }
+    }
+  },
+  "upgrades": {
+    "wolfhideSatchel": {
+      "name": "Wolfhide Satchel",
+      "bagSlots": 3,
+      "description": "Sewn onto your pack for good. You keep the extra room even if you fall."
     }
   }
 }

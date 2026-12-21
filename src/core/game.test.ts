@@ -219,7 +219,44 @@ describe('tree tiers', () => {
   });
 });
 
+describe('debug teleports', () => {
+  it('land just outside the ogre’s notice, facing him, and get you home without a chase', () => {
+    const { game, advance, p } = setup();
+    const go = (to: 'ogre' | 'base') => game.handle({ type: 'debug', entityId: p().id, action: { kind: 'teleport', to } });
+    const ogre = () => game.state.entities.ogre as EnemyEntity;
+    go('ogre');
+    const gap = Math.hypot(p().pos.x - ogre().pos.x, p().pos.z - ogre().pos.z);
+    expect(gap).toBeGreaterThan(game.cfg.enemies.types.ogre.aggroRadius);
+    expect(gap).toBeLessThan(20);
+    const toOgre = Math.atan2(ogre().pos.x - p().pos.x, ogre().pos.z - p().pos.z);
+    expect(Math.cos(p().yaw - toOgre)).toBeGreaterThan(0.99);
+    advance(5000);
+    expect(ogre().targetId).toBe(null);
+    expect(p().hp).toBe(p().maxHp);
+
+    p().pos = { x: ogre().pos.x, z: ogre().pos.z - 4 };
+    advance(1000);
+    expect(ogre().targetId).toBe(p().id);
+    go('base');
+    expect(p().pos).toEqual(game.cfg.zone.respawnPoint);
+    advance(5000);
+    expect(ogre().targetId).toBe(null);
+    expect(ogre().hp).toBe(ogre().maxHp);
+  });
+});
+
 describe('equipment', () => {
+  it('debug gear sets replace everything worn and leave the bag alone', () => {
+    const { game, p } = setup();
+    const bag = structuredClone(p().bag);
+    const equip = (set: 'wolfhide' | 'iron') => game.handle({ type: 'debug', entityId: p().id, action: { kind: 'equipSet', set } });
+    equip('iron');
+    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor' });
+    equip('wolfhide');
+    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: null, head: 'wolfhideHelmet', chest: 'wolfhideJerkin' });
+    expect(p().bag).toEqual(bag);
+  });
+
   it('starts with a Wooden Sword and hits harder with the Iron Blade', () => {
     const { game, p } = setup();
     expect(p().equipment.mainHand).toBe('woodenSword');
@@ -459,6 +496,7 @@ describe('forge and tannery work orders', () => {
   it('runs several orders one after another and collects each by name', () => {
     const { game, advance, p, teleport } = setup();
     game.state.buildings.forge.built = true;
+    game.state.flags.ogreDefeated = true;
     Object.assign(game.state.stash, { ore: 100, plank: 20 });
     const plot = game.state.entities['plot-forge'];
     teleport(plot.pos.x, plot.pos.z + 3);
@@ -574,7 +612,7 @@ describe('interrupting the ogre', () => {
     teleport(ogre.pos.x + 8, ogre.pos.z - 14);
     advance(3100);
     const hit = game.drainEvents().find((e) => e.type === 'damageDealt' && e.ability === 'Earthshatter');
-    expect(hit).toMatchObject({ targetId: p().id, amount: 128 });
+    expect(hit).toMatchObject({ targetId: p().id, amount: 108 });
   });
 });
 
@@ -588,5 +626,109 @@ describe('player name', () => {
     expect(p().name).toBe('Ada of the Reach');
     rename('x'.repeat(50));
     expect(p().name).toHaveLength(game.cfg.player.nameMaxLength);
+  });
+});
+
+describe('ore placement', () => {
+  it('groups deposits in clusters with room to walk between them, clear of wolf aggro', () => {
+    const { game } = setup();
+    const { nodes, packs } = game.cfg.zone;
+    const ore = nodes.filter((n) => n.type === 'rock' || n.type === 'richOre');
+    const reach = game.cfg.enemies.types.wolf.aggroRadius;
+    for (const n of ore) {
+      const gaps = ore.filter((o) => o !== n).map((o) => Math.hypot(o.x - n.x, o.z - n.z));
+      expect(Math.min(...gaps)).toBeGreaterThan(3);
+      expect(Math.min(...gaps)).toBeLessThan(5);
+      for (const w of packs.flatMap((p) => p.wolves)) expect(Math.hypot(w.x - n.x, w.z - n.z)).toBeGreaterThan(reach);
+    }
+  });
+});
+
+describe('forge recipes from the ogre', () => {
+  it('only the Iron Blade is known until the ogre falls', () => {
+    const { game, p, teleport } = setup();
+    game.state.buildings.forge.built = true;
+    game.state.stash.ore = 100;
+    game.state.stash.plank = 100;
+    const plot = game.state.entities['plot-forge'];
+    teleport(plot.pos.x, plot.pos.z + 3);
+    const queue = game.state.buildings.forge.queue;
+    const order = (output: 'ironBlade' | 'ironAxe' | 'ironShield' | 'ironHelmet' | 'ironArmor') =>
+      game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output, count: 1 });
+    const locked = ['ironAxe', 'ironShield', 'ironHelmet', 'ironArmor'] as const;
+    locked.forEach(order);
+    expect(queue).toEqual([]);
+    expect(game.state.stash.ore).toBe(100);
+    expect(errors(game.drainEvents())).toContain("You don't know how to make that yet");
+    order('ironBlade');
+    expect(queue.map((q) => q.output)).toEqual(['ironBlade']);
+
+    p().targetId = 'ogre';
+    game.handle({ type: 'debug', entityId: p().id, action: { kind: 'killTarget' } });
+    const notices = game.drainEvents().filter((e) => e.type === 'notice').map((e) => (e as { message: string }).message);
+    expect(notices.some((m) => m.includes('Iron Axe, Iron Shield, Iron Helmet, Iron Armor'))).toBe(true);
+    locked.forEach(order);
+    expect(queue.map((q) => q.output)).toEqual(['ironBlade', ...locked]);
+  });
+});
+
+describe('scrapping gear', () => {
+  it('turns bag gear into stash materials, only at the stash', () => {
+    const { game, p, teleport } = setup();
+    p().bag[0] = { item: 'woodenSword', count: 1 };
+    p().bag[1] = { item: 'ironShield', count: 1 };
+    const scrap = (bagIndex: number, item: 'woodenSword' | 'ironShield') =>
+      game.handle({ type: 'scrap', entityId: p().id, bagIndex, item });
+    teleport(0, 40);
+    scrap(0, 'woodenSword');
+    expect(errors(game.drainEvents())).toContain('You need to be at the outpost stash');
+    expect(p().bag[0]).not.toBeNull();
+    const stash = game.state.entities['stash'];
+    teleport(stash.pos.x + 2, stash.pos.z);
+    scrap(1, 'woodenSword'); // stale click: the slot holds something else
+    expect(p().bag[1]?.item).toBe('ironShield');
+    scrap(0, 'woodenSword');
+    scrap(0, 'woodenSword');
+    scrap(1, 'ironShield');
+    expect(game.state.stash).toMatchObject({ wood: 2, ore: 4, plank: 2 });
+    expect(p().bag.every((s) => !s)).toBe(true);
+    expect(p().equipment.mainHand).toBe('woodenSword');
+  });
+
+  it('never gives back more than the item cost', () => {
+    const { items, buildings } = loadConfig();
+    const costs = [
+      ...Object.values(buildings.buildings).flatMap((b) => b.workOrders.map((w) => [w.output, w.input] as const)),
+      ...Object.entries(items.campfireRecipes).map(([g, r]) => [g, r.cost] as const),
+    ];
+    for (const [out, cost] of costs) {
+      const scrap = items.gear[out as keyof typeof items.gear]?.scrap ?? {};
+      for (const [m, n] of Object.entries(scrap)) expect(n).toBeLessThan(cost[m as keyof typeof cost] ?? 0);
+    }
+  });
+});
+
+describe('Wolfhide Satchel', () => {
+  it('adds three bag slots once, keeps the contents, and survives death', () => {
+    const { game, advance, p, teleport } = setup();
+    game.state.buildings.tannery.built = true;
+    game.state.stash.pelt = 20;
+    p().bag[0] = { item: 'wood', count: 3 };
+    const plot = game.state.entities['plot-tannery'];
+    teleport(plot.pos.x, plot.pos.z + 3);
+    const order = () =>
+      game.handle({ type: 'workOrder', entityId: p().id, building: 'tannery', output: 'wolfhideSatchel', count: 5 });
+    order();
+    order();
+    expect(game.state.stash.pelt).toBe(14);
+    expect(errors(game.drainEvents())).toEqual(['You only need one of those']);
+    advance(60_100);
+    game.handle({ type: 'collect', entityId: p().id, building: 'tannery', output: 'wolfhideSatchel' });
+    expect(p().bag).toHaveLength(9);
+    expect(p().bag[0]).toEqual({ item: 'wood', count: 3 });
+    order();
+    expect(game.state.stash.pelt).toBe(14);
+    (game as unknown as { killPlayer(p: PlayerEntity): void }).killPlayer(p());
+    expect(p().bag).toHaveLength(9);
   });
 });

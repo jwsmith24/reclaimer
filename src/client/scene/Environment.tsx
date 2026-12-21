@@ -1,18 +1,17 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/world';
-import { controller } from '../controller';
-import { config, gameStore, sendIntent, setUi, uiStore, useGame, world } from '../store';
-import { wasClick } from '../controller';
+import { config, useGame, world } from '../store';
 import type { BuildingId } from '../../core/types';
-import { clickable, COLORS, entityClickAt } from './common';
-import { bakedParts, Model, useGltf, useStatic } from './assets';
+import { clickable, COLORS } from './common';
+import { Model, useStatic } from './assets';
+import { Forest, ForestModel, Undergrowth } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 
 // --------------------------------------------------------------------------
-// Decorative forest, instanced
+// Instancing helper
 
 function useInstances(ref: React.RefObject<THREE.InstancedMesh | null>, matrices: THREE.Matrix4[]) {
   useLayoutEffect(() => {
@@ -22,158 +21,6 @@ function useInstances(ref: React.RefObject<THREE.InstancedMesh | null>, matrices
     m.instanceMatrix.needsUpdate = true;
     m.computeBoundingSphere();
   }, [ref, matrices]);
-}
-
-const GHOST_MAX = 32;
-const STUMP_MAX = config.zone.decor.treeCount;
-const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
-/** KayKit trees are about 1.2 units tall; this makes a ~8 m pine. */
-export const TREE_SCALE = 6.5;
-/** Decor uses the rounded pine; choppable trees use the spiky one so they stand out. */
-const DECOR_TREES = ['env/tree_single_B.gltf'];
-
-/**
- * Instanced KayKit trees. Each variant gets one InstancedMesh per mesh part plus a
- * see-through ghost copy; trees between the camera and the player swap into the ghost.
- * Felled trees are hidden and their stump shows instead until they regrow.
- */
-function Forest() {
-  const a = useGltf(DECOR_TREES[0]);
-  const cut = useGltf('env/tree_single_B_cut.gltf');
-  const built = useMemo(() => {
-    const rand = mulberry32(5);
-    const q = new THREE.Quaternion();
-    const up = new THREE.Vector3(0, 1, 0);
-    const variants = [a].map((g) => ({ parts: bakedParts(g.scene), trees: [] as number[] }));
-    const matrices: THREE.Matrix4[] = [];
-    const variantOf: number[] = [];
-    const slotOf: number[] = [];
-    world.trees.forEach((t, i) => {
-      const s = TREE_SCALE * t.scale * (t.border ? 1.25 : 1);
-      q.setFromAxisAngle(up, rand() * Math.PI * 2);
-      matrices.push(new THREE.Matrix4().compose(new THREE.Vector3(t.x, h(t.x, t.z), t.z), q, new THREE.Vector3(s, s * (0.9 + rand() * 0.25), s)));
-      const v = 0;
-      variantOf.push(v);
-      slotOf.push(variants[v].trees.length);
-      variants[v].trees.push(i);
-    });
-    const meshes = variants.map((v) => {
-      const main = v.parts.map((p) => {
-        const m = new THREE.InstancedMesh(p.geometry, p.material, v.trees.length);
-        m.userData.treeIndices = v.trees;
-        v.trees.forEach((ti, k) => m.setMatrixAt(k, matrices[ti]));
-        m.castShadow = true;
-        m.receiveShadow = true;
-        m.computeBoundingSphere();
-        return m;
-      });
-      const ghost = v.parts.map((p) => {
-        const mat = p.material.clone();
-        mat.transparent = true;
-        mat.opacity = 0.22;
-        mat.depthWrite = false;
-        const m = new THREE.InstancedMesh(p.geometry, mat, GHOST_MAX);
-        m.count = 0;
-        m.frustumCulled = false;
-        m.raycast = () => {};
-        return m;
-      });
-      return { main, ghost };
-    });
-    const group = new THREE.Group();
-    for (const m of meshes) group.add(...m.main, ...m.ghost);
-    const stumps = bakedParts(cut.scene).map((p) => {
-      const m = new THREE.InstancedMesh(p.geometry, p.material, STUMP_MAX);
-      m.count = 0;
-      m.frustumCulled = false;
-      m.receiveShadow = true;
-      m.raycast = () => {};
-      return m;
-    });
-    group.add(...stumps);
-    return { group, meshes, stumps, matrices, variantOf, slotOf };
-  }, [a, cut]);
-
-  // Old pines are a tier above the choppable ones: hovering names them, clicking says why not.
-  const treeAt = (e: ThreeEvent<PointerEvent | MouseEvent>) => {
-    const ids = (e.object.userData.treeIndices as number[] | undefined) ?? [];
-    const i = e.instanceId === undefined ? undefined : ids[e.instanceId];
-    return i !== undefined && !world.trees[i].border ? i : null;
-  };
-  const handlers = {
-    onClick: (e: ThreeEvent<MouseEvent>) => {
-      const i = treeAt(e);
-      if (i === null || e.button !== 0 || !wasClick()) return;
-      // Something nearer the camera (or behind the tree) may also take this click; let it win.
-      const at = performance.now();
-      setTimeout(() => {
-        if (entityClickAt < at - 1) sendIntent({ type: 'interact', treeIndex: i });
-      }, 0);
-    },
-    onPointerMove: (e: ThreeEvent<PointerEvent>) => {
-      const i = treeAt(e);
-      if (uiStore.get().hoverTree !== i) setUi({ hoverTree: i });
-    },
-    onPointerOut: () => setUi({ hoverTree: null }),
-  };
-
-  const hidden = useRef<number[]>([]);
-  const felledShown = useRef<number[]>([]);
-  useFrame(({ camera }) => {
-    const { meshes, stumps, matrices, variantOf, slotOf } = built;
-    const felled = gameStore.get()?.felledTrees ?? {};
-    const down = Object.keys(felled).map(Number);
-    if (down.length !== felledShown.current.length || down.some((v, i) => v !== felledShown.current[i])) {
-      for (const i of new Set([...down, ...felledShown.current])) {
-        for (const m of meshes[variantOf[i]].main) {
-          m.setMatrixAt(slotOf[i], felled[i] ? ZERO : matrices[i]);
-          m.instanceMatrix.needsUpdate = true;
-        }
-      }
-      for (const m of stumps) {
-        down.forEach((i, k) => m.setMatrixAt(k, matrices[i]));
-        m.count = down.length;
-        m.instanceMatrix.needsUpdate = true;
-      }
-      felledShown.current = down;
-      hidden.current = hidden.current.filter((i) => !felled[i]);
-    }
-    const { x: px, z: pz } = controller.pos;
-    const cx = camera.position.x;
-    const cz = camera.position.z;
-    const dx = px - cx;
-    const dz = pz - cz;
-    const len2 = dx * dx + dz * dz;
-    const next: number[] = [];
-    if (len2 > 0.01) {
-      world.trees.forEach((t, i) => {
-        if (next.length >= GHOST_MAX || felled[i]) return;
-        const u = ((t.x - cx) * dx + (t.z - cz) * dz) / len2;
-        if (u < -0.15 || u > 1.08) return;
-        const d = Math.hypot(cx + dx * u - t.x, cz + dz * u - t.z);
-        if (d < 2.2 * t.scale * (t.border ? 1.25 : 1) + 0.5) next.push(i);
-      });
-    }
-    const prev = hidden.current;
-    if (prev.length === next.length && prev.every((v, i) => v === next[i])) return;
-    for (const i of prev) for (const m of meshes[variantOf[i]].main) m.setMatrixAt(slotOf[i], matrices[i]);
-    const counts = meshes.map(() => 0);
-    for (const i of next) {
-      const v = variantOf[i];
-      for (const m of meshes[v].main) m.setMatrixAt(slotOf[i], ZERO);
-      for (const m of meshes[v].ghost) m.setMatrixAt(counts[v], matrices[i]);
-      counts[v]++;
-    }
-    meshes.forEach((m, v) => {
-      for (const g of m.ghost) {
-        g.count = counts[v];
-        g.instanceMatrix.needsUpdate = true;
-      }
-      for (const g of m.main) g.instanceMatrix.needsUpdate = true;
-    });
-    hidden.current = next;
-  });
-  return <primitive object={built.group} {...handlers} />;
 }
 
 // --------------------------------------------------------------------------
@@ -538,10 +385,10 @@ function MineCamp() {
       ))}
       {/* Rockfall at the ridge pass */}
       {[[-3, 2], [0, 4], [3, 1], [5, 5], [-1, 7], [2, 8]].map(([dx, dz], i) => (
-        <Model
+        <ForestModel
           key={i}
-          path={i % 2 ? 'env/rock_single_E.gltf' : 'env/rock_single_C.gltf'}
-          scale={10 + (i % 3) * 3}
+          name={i % 2 ? 'rock_a' : 'rock_b'}
+          scale={1.6 + (i % 3) * 0.5}
           position={[r.x + dx, h(r.x + dx, r.z + dz) - 0.2, r.z + dz]}
           rotation={[0, i * 1.3, 0]}
         />
@@ -563,12 +410,42 @@ function MineCamp() {
   );
 }
 
+/** Loose plain stones around the ore, low enough to walk over. */
+function OreRubble() {
+  const stones = useMemo(() => {
+    const rand = mulberry32(23);
+    const ore = config.zone.nodes.filter((n) => n.type === 'rock' || n.type === 'richOre');
+    return ore.flatMap((n) =>
+      Array.from({ length: 5 }, () => {
+        const a = rand() * Math.PI * 2;
+        const r = 1.7 + rand() * 1.8;
+        return { x: n.x + Math.sin(a) * r, z: n.z + Math.cos(a) * r, scale: 1.2 + rand() * 1.8, rot: rand() * 6, flat: rand() < 0.5 };
+      }).filter((s) => ore.every((o) => Math.hypot(o.x - s.x, o.z - s.z) > 1.6)),
+    );
+  }, []);
+  return (
+    <group>
+      {stones.map((s, i) => (
+        <ForestModel
+          key={i}
+          name={s.flat ? 'rock_c' : 'rock_b'}
+          scale={s.scale * 0.2}
+          position={[s.x, h(s.x, s.z) - 0.04, s.z]}
+          rotation={[0, s.rot, 0]}
+        />
+      ))}
+    </group>
+  );
+}
+
 export function Environment() {
   return (
     <group>
       <Forest />
+      <Undergrowth />
       <Outpost />
       <MineCamp />
+      <OreRubble />
     </group>
   );
 }

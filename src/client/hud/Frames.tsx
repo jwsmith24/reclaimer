@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { bagCount } from '../../core/bag';
-import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, GameState, GearId, ItemId } from '../../core/types';
-import { ABILITY_ORDER, GEAR, isGear } from '../../core/types';
+import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, GameState, GearId, UpgradeId, WorkOutput } from '../../core/types';
+import { ABILITY_ORDER, GEAR, isGear, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
 import { autoTarget, canFellOldTrees, nearestInteraction, totalArmor } from '../../core/interact';
 import { controller } from '../controller';
@@ -296,7 +296,7 @@ function WolfHoodIcon() {
   );
 }
 
-const MAT_ICON: Record<ItemId, ReactNode> = {
+const MAT_ICON: Record<WorkOutput, ReactNode> = {
   wood: '🪵',
   ore: <OreIcon />,
   herb: '🌿',
@@ -311,6 +311,7 @@ const MAT_ICON: Record<ItemId, ReactNode> = {
   ironArmor: <PlateIcon />,
   wolfhideHelmet: <WolfHoodIcon />,
   wolfhideJerkin: <JerkinIcon />,
+  wolfhideSatchel: '🎒',
 };
 const MAT_NAME = {
   wood: 'Wood',
@@ -320,7 +321,8 @@ const MAT_NAME = {
   pelt: 'Wolf Pelt',
   meat: 'Wolf Meat',
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
-} as Record<ItemId, string>;
+  ...Object.fromEntries(UPGRADES.map((u) => [u, config.items.upgrades[u].name])),
+} as Record<WorkOutput, string>;
 export { MAT_ICON, MAT_NAME };
 
 export function BagPanel() {
@@ -348,7 +350,7 @@ export function BagPanel() {
               <div
                 key={i}
                 className={`bag-slot ${gear ? 'gear' : ''}`}
-                data-tip={s ? (gear ? gearTip(s.item as GearId, 'Click to equip') : `${MAT_NAME[s.item]} ×${s.count}`) : undefined}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, 'Click to equip\nScrap it at the stash') : `${MAT_NAME[s.item]} ×${s.count}`) : undefined}
                 onClick={gear ? () => sendIntent({ type: 'equip', bagIndex: i }) : undefined}
               >
                 {s && (
@@ -377,6 +379,8 @@ export const gearStat = (g: GearId) => {
   return stats.join(' · ');
 };
 
+export const upgradeStat = (u: UpgradeId) => `+${config.items.upgrades[u].bagSlots} bag slots, yours for good`;
+
 const gearTip = (g: GearId, action: string) => {
   const gc = config.items.gear[g];
   return `${gc.name}\n${gearStat(g)}\n${gc.description}\n${action}`;
@@ -384,9 +388,9 @@ const gearTip = (g: GearId, action: string) => {
 
 const SLOTS: { slot: EquipSlot; label: string; ghost: ReactNode; empty: string }[] = [
   { slot: 'mainHand', label: 'Main hand', ghost: '✊', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
-  { slot: 'offHand', label: 'Off hand', ghost: '', empty: 'Off hand: empty\nThe Forge can make a shield.' },
-  { slot: 'head', label: 'Head', ghost: '', empty: 'Head: empty\nThe Tannery and the Forge both make helmets.' },
-  { slot: 'chest', label: 'Chest', ghost: '', empty: 'Chest: empty\nThe Tannery and the Forge both make chest armor.' },
+  { slot: 'offHand', label: 'Off hand', ghost: '', empty: 'Off hand: empty\nA shield would go here.' },
+  { slot: 'head', label: 'Head', ghost: '', empty: 'Head: empty\nThe Tannery can stitch wolf pelts into a hood.' },
+  { slot: 'chest', label: 'Chest', ghost: '', empty: 'Chest: empty\nThe Tannery can stitch wolf pelts into armor.' },
 ];
 
 function EquipmentPanel() {

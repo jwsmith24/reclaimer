@@ -1,12 +1,17 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import type { ThreeEvent } from '@react-three/fiber';
+import { useLoader, type ThreeEvent } from '@react-three/fiber';
+import { modelUrl } from './assets';
 import { world } from '../store';
 import { sendIntent } from '../store';
 import { wasClick } from '../controller';
 import { mulberry32 } from '../../core/world';
 
 const tmp = new THREE.Color();
+const oreNodes = world.zone.nodes.filter((n) => n.type === 'rock' || n.type === 'richOre');
+const STONY_RADIUS = 4.5;
+const WIDTH = 240;
+const DEPTH = 270;
 
 function colorAt(x: number, z: number, n: number, out: THREE.Color) {
   const zone = world.zone;
@@ -16,18 +21,19 @@ function colorAt(x: number, z: number, n: number, out: THREE.Color) {
   const camp = Math.hypot(x - zone.camp.x, z - zone.camp.z) < zone.camp.radius;
   const f = zone.forest;
   const outside = x < f.minX || x > f.maxX || z > f.maxZ || (z < f.minZ && !inOutpost);
-  if (inOutpost) out.set('#7d6748').lerp(tmp.set('#6a5a3e'), n);
-  else if (road) out.set('#8a7352').lerp(tmp.set('#6f7a45'), Math.min(1, Math.max(0, z / 30)) * 0.8);
-  else if (camp) out.set('#7c705c').lerp(tmp.set('#6b6a58'), n);
-  else if (outside) out.set('#3a4f26').lerp(tmp.set('#4a5a30'), n);
-  else out.set('#5d7a3a').lerp(tmp.set('#4a6a2e'), n);
+  if (inOutpost) out.set('#6b5c47').lerp(tmp.set('#524838'), n);
+  else if (road) out.set('#6e6150').lerp(tmp.set('#575a40'), Math.min(1, Math.max(0, z / 30)) * 0.8);
+  else if (camp) out.set('#675f52').lerp(tmp.set('#55534a'), n);
+  else if (outside) out.set('#3a412e').lerp(tmp.set('#454a36'), n);
+  else out.set('#56603d').lerp(tmp.set('#4a4a34'), n);
+  // Thin, stony soil around ore, so a cluster reads as one outcrop.
+  const ore = Math.min(...oreNodes.map((o) => Math.hypot(x - o.x, z - o.z)));
+  if (ore < STONY_RADIUS) out.lerp(tmp.set('#66645f'), 0.85 * Math.min(1, (STONY_RADIUS - ore) / 2));
 }
 
 export function Terrain() {
   const geometry = useMemo(() => {
-    const w = 240;
-    const d = 270;
-    const g = new THREE.PlaneGeometry(w, d, 160, 180);
+    const g = new THREE.PlaneGeometry(WIDTH, DEPTH, 160, 180);
     g.rotateX(-Math.PI / 2);
     g.translate(0, 0, 52);
     const pos = g.attributes.position as THREE.BufferAttribute;
@@ -46,6 +52,18 @@ export function Terrain() {
     return g;
   }, []);
 
+  const loaded = useLoader(THREE.TextureLoader, modelUrl('forest/ground.png'));
+  const soil = useMemo(() => {
+    const t = loaded.clone();
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    // One tile every 7 m; the plane's UVs run 0 to 1 across the whole map.
+    t.repeat.set(WIDTH / 7, DEPTH / 7);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    t.needsUpdate = true;
+    return t;
+  }, [loaded]);
+
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     // Clicking empty ground clears the target, as in most tab-target games.
     if (e.button === 0 && wasClick()) sendIntent({ type: 'target', targetId: null });
@@ -53,7 +71,7 @@ export function Terrain() {
 
   return (
     <mesh geometry={geometry} receiveShadow onClick={onClick}>
-      <meshLambertMaterial vertexColors />
+      <meshLambertMaterial vertexColors map={soil} />
     </mesh>
   );
 }

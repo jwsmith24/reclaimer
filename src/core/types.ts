@@ -25,7 +25,14 @@ export const EQUIP_SLOTS = ['mainHand', 'offHand', 'head', 'chest'] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 /** Anything a bag slot can hold. Gear never stacks. */
 export type ItemId = Material | GearId;
-export const isGear = (item: ItemId): item is GearId => (GEAR as readonly string[]).includes(item);
+export const isGear = (item: WorkOutput): item is GearId => (GEAR as readonly string[]).includes(item);
+
+/** One-time improvements to the player. They are never carried as items, so they can't be lost. */
+export const UPGRADES = ['wolfhideSatchel'] as const;
+export type UpgradeId = (typeof UPGRADES)[number];
+export const isUpgrade = (o: WorkOutput): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
+/** Anything a work order can make. */
+export type WorkOutput = ItemId | UpgradeId;
 
 export interface BagSlot {
   item: ItemId;
@@ -92,6 +99,7 @@ export interface PlayerEntity extends BaseEntity {
   sprintWanted: boolean;
   bag: (BagSlot | null)[];
   equipment: Record<EquipSlot, GearId | null>;
+  upgrades: UpgradeId[];
   auras: Aura[];
   deaths: number;
 }
@@ -156,9 +164,9 @@ export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | Struc
 export interface BuildingState {
   built: boolean;
   /** Queued work orders and when each finishes, oldest first. They run one at a time. */
-  queue: { output: ItemId; endsAt: number }[];
+  queue: { output: WorkOutput; endsAt: number }[];
   /** Completed outputs waiting to be collected (non-auto-collect orders). */
-  ready: ItemId[];
+  ready: WorkOutput[];
 }
 
 export type RumorClear =
@@ -241,17 +249,24 @@ export type Intent =
   | { type: 'setName'; entityId: string; name: string }
   | { type: 'cancel'; entityId: string }
   | { type: 'deposit'; entityId: string }
+  /** Break down gear in the bag. `item` guards against the slot having changed since the click. */
+  | { type: 'scrap'; entityId: string; bagIndex: number; item: GearId }
   | { type: 'withdraw'; entityId: string; material: Material; count: number }
   | { type: 'build'; entityId: string; building: BuildingId }
-  | { type: 'workOrder'; entityId: string; building: BuildingId; output: ItemId; count: number }
-  | { type: 'collect'; entityId: string; building: BuildingId; output: ItemId }
+  | { type: 'workOrder'; entityId: string; building: BuildingId; output: WorkOutput; count: number }
+  | { type: 'collect'; entityId: string; building: BuildingId; output: WorkOutput }
   | { type: 'debug'; entityId: string; action: DebugAction };
 
 export type DebugAction =
   | { kind: 'set'; key: DebugKey; value: number }
   | { kind: 'giveMaterials' }
   | { kind: 'killTarget' }
-  | { kind: 'fullHeal' };
+  | { kind: 'fullHeal' }
+  | { kind: 'equipSet'; set: DebugGearSet }
+  | { kind: 'teleport'; to: 'ogre' | 'base' };
+
+/** Ready-made outfits for testing fights at a given point of progress. */
+export type DebugGearSet = 'wolfhide' | 'iron';
 
 export type DebugKey =
   | 'energyRegen'
