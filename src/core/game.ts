@@ -12,6 +12,7 @@ import type {
   BuildingId,
   Cast,
   DebugAction,
+  DebugGearSet,
   EnemyEntity,
   Entity,
   GameEvent,
@@ -34,6 +35,12 @@ export interface GameOptions {
   clock?: () => number;
   seed?: number;
 }
+
+const DEBUG_GEAR_SETS: Record<DebugGearSet, PlayerEntity['equipment']> = {
+  // The best you can wear before the ogre falls.
+  wolfhide: { mainHand: 'ironBlade', offHand: null, head: 'wolfhideHelmet', chest: 'wolfhideJerkin' },
+  iron: { mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor' },
+};
 
 const ENGAGED_STATES = new Set(['chase', 'attack', 'flee']);
 
@@ -1244,6 +1251,10 @@ export class Game {
       case 'fullHeal':
         p.hp = p.maxHp;
         p.energy = p.maxEnergy;
+        return;
+      case 'equipSet':
+        // Replaces every slot, so the fight is tested in exactly this set. The bag is untouched.
+        p.equipment = { ...DEBUG_GEAR_SETS[a.set] };
         return;
     }
   }

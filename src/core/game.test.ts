@@ -220,6 +220,17 @@ describe('tree tiers', () => {
 });
 
 describe('equipment', () => {
+  it('debug gear sets replace everything worn and leave the bag alone', () => {
+    const { game, p } = setup();
+    const bag = structuredClone(p().bag);
+    const equip = (set: 'wolfhide' | 'iron') => game.handle({ type: 'debug', entityId: p().id, action: { kind: 'equipSet', set } });
+    equip('iron');
+    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor' });
+    equip('wolfhide');
+    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: null, head: 'wolfhideHelmet', chest: 'wolfhideJerkin' });
+    expect(p().bag).toEqual(bag);
+  });
+
   it('starts with a Wooden Sword and hits harder with the Iron Blade', () => {
     const { game, p } = setup();
     expect(p().equipment.mainHand).toBe('woodenSword');

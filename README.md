@@ -67,7 +67,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `zone-forest.json` | Intro text; outpost, node, pack, camp, and area positions; decor and fog settings |
 | `rumors.json` | Scripted rumors and the death rumor templates |
 
-The debug panel (backtick) edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, and fully heal you, and it shows the session timer and auto-attack's share of your damage (the spec targets about 40%).
+The debug panel (backtick) edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, fully heal you, and equip a full gear set (wolfhide with the Iron Blade, or full iron), and it shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone.
 
 ## Architecture
 

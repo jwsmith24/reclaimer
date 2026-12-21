@@ -261,7 +261,11 @@ export type DebugAction =
   | { kind: 'set'; key: DebugKey; value: number }
   | { kind: 'giveMaterials' }
   | { kind: 'killTarget' }
-  | { kind: 'fullHeal' };
+  | { kind: 'fullHeal' }
+  | { kind: 'equipSet'; set: DebugGearSet };
+
+/** Ready-made outfits for testing fights at a given point of progress. */
+export type DebugGearSet = 'wolfhide' | 'iron';
 
 export type DebugKey =
   | 'energyRegen'
