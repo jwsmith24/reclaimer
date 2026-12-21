@@ -1,12 +1,12 @@
 {
   "name": "Thornwood",
   "intro": {
-    "title": "Thornwood",
+    "title": "The Reach",
     "paragraphs": [
-      "\u201cA charter,\u201d said the clerk, sanding the ink, \u201centitles the bearer to everything between the palisade and the ridge. The wolves were not consulted. Sign here.\u201d",
-      "The last holder lasted one winter. At the gate they still argue over what took him: fever, wolves, or whatever has been squatting in the old ore camp since the miners stopped coming back. On one point they all agree. He owed money.",
-      "So: a leaning palisade, a stash, a campfire someone keeps fed, and a board where folk pin what they\u2019ve heard. Half of it is lies. The other half is worse.",
-      "You have a wooden sword and a paper with a seal on it. Only one of them is any use against a wolf, and it isn\u2019t the paper."
+      "A generation ago the eastern border gave way, and everyone east of it left in a hurry, or didn\u2019t leave at all. Ask what came over and you\u2019ll hear plague, or bandits, or nothing, followed by a pointed look at your empty cup.",
+      "Now the crown grants charters to whoever will reclaim the Reach. \u201cWhat you can hold is yours,\u201d said the clerk, sanding the ink. \u201cWhat you can\u2019t is the crown\u2019s problem again. Sign here.\u201d",
+      "You are among the first. What you get is a ruined outpost on the edge of it, a palisade that mostly stands, a campfire, and a board where scouts and trappers pin what they\u2019ve heard. The maps are a generation out of date. The rumors are worse.",
+      "Past the forest lie the Hollowlands, where whatever emptied this country came from. Nobody has mapped them. Nobody has come back to complain, either."
     ],
     "prompt": "Click or press any key"
   },
