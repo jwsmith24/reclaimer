@@ -844,3 +844,52 @@ button.glow {
   width: 34px;
   height: 34px;
 }
+
+/* --------------------------------------------------------- combat log */
+
+.combat-log {
+  position: absolute;
+  left: 14px;
+  bottom: 18px;
+  width: 360px;
+  background: rgba(16, 14, 12, 0.7);
+  border: 1px solid var(--panel-edge);
+  border-radius: 6px;
+  padding: 6px 8px;
+  pointer-events: auto;
+}
+.combat-log .panel-title {
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+.log-lines {
+  height: 140px;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 1.35;
+  text-shadow: 0 1px 1px #000;
+  scrollbar-width: thin;
+}
+.log-out {
+  color: #f1e8d6;
+}
+.log-in {
+  color: #ff7a6a;
+}
+.log-heal {
+  color: #6aff6a;
+}
+.log-miss {
+  color: #c8d8ff;
+}
+.log-loot {
+  color: #ffd27a;
+}
+.log-death {
+  color: #b8b0a0;
+  font-style: italic;
+}
+.log-warn {
+  color: #ff9a3a;
+  font-weight: bold;
+}

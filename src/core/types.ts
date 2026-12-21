@@ -236,6 +236,7 @@ export type GameEvent =
   | { type: 'notice'; message: string; tone?: 'good' | 'info' | 'warn' }
   | { type: 'died'; entityId: string }
   | { type: 'howl'; entityId: string }
+  | { type: 'castStarted'; entityId: string; name: string }
   | { type: 'openPanel'; entityId: string; panel: PanelId; structureId: string }
   | { type: 'correction'; entityId: string; pos: Vec2; yaw: number }
   | { type: 'rumorAdded'; rumorId: string }

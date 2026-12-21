@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { overlay } from '../overlay';
 import { ActionBar, BagPanel, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, ZoneLabel } from './Frames';
+import { CombatLog } from './CombatLog';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
 
 /** HTML HUD over the canvas. It reads state and sends intents; it never changes game state. */
@@ -27,6 +28,7 @@ export function Hud() {
         <PlayerCastBar />
         <ActionBar />
       </div>
+      <CombatLog />
       <BagPanel />
       <StructurePanels />
       <HexMap />

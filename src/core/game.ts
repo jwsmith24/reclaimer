@@ -664,6 +664,7 @@ export class Game {
         targetId: p.id,
       };
       e.nextSpecialAt = now + sp.intervalSeconds * 1000;
+      this.emit({ type: 'castStarted', entityId: e.id, name: sp.name });
       return;
     }
 
