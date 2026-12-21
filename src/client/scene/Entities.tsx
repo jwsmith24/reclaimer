@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { EnemyEntity, Entity, NodeEntity } from '../../core/types';
@@ -182,14 +182,57 @@ function OgreBody({ arm }: { arm: React.RefObject<THREE.Group | null> }) {
   );
 }
 
+const TELEGRAPH_LIFT = 0.1;
+const tv = new THREE.Vector3();
+
+/**
+ * Crushing Blow's danger area: a cone in front of the ogre with the same
+ * range and angle the core uses for the hit. It is built from rings so it
+ * can drape over the terrain instead of sinking into rises.
+ */
 function Telegraph({ cfgRange, radius }: { cfgRange: number; radius: number }) {
   const sp = config.enemies.types.ogre.special!;
-  const geo = useRef(
-    new THREE.CircleGeometry(cfgRange + radius + 0.5, 32, Math.PI / 2 - (sp.coneDegrees * Math.PI) / 360, (sp.coneDegrees * Math.PI) / 180),
+  const mesh = useRef<THREE.Mesh>(null);
+  const geo = useMemo(
+    () =>
+      // Centered on -Y: laid flat by rotateX(-PI/2), -Y becomes +Z, the way the ogre faces.
+      // Radius matches the hit check: range from the ogre's edge plus the player's radius.
+      new THREE.RingGeometry(
+        0.05,
+        cfgRange + radius + config.player.radius,
+        32,
+        8,
+        -Math.PI / 2 - (sp.coneDegrees * Math.PI) / 360,
+        (sp.coneDegrees * Math.PI) / 180,
+      ),
+    [cfgRange, radius, sp.coneDegrees],
   );
+  useFrame(() => {
+    const m = mesh.current;
+    if (!m || !m.visible) return;
+    // Lift each vertex to the ground under it. Local z is world up after the flat rotation.
+    m.updateWorldMatrix(true, false);
+    const originY = m.matrixWorld.elements[13];
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      tv.set(pos.getX(i), pos.getY(i), 0).applyMatrix4(m.matrixWorld);
+      pos.setZ(i, world.heightAt(tv.x, tv.z) + TELEGRAPH_LIFT - originY);
+    }
+    pos.needsUpdate = true;
+    geo.computeBoundingSphere();
+  });
   return (
-    <mesh geometry={geo.current} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 0]} name="telegraph" visible={false}>
-      <meshBasicMaterial color="#ff3a20" transparent opacity={0.35} depthWrite={false} userData={{ fixed: true }} />
+    <mesh ref={mesh} geometry={geo} rotation={[-Math.PI / 2, 0, 0]} name="telegraph" visible={false} renderOrder={2}>
+      <meshBasicMaterial
+        color="#ff3a20"
+        transparent
+        opacity={0.35}
+        depthWrite={false}
+        side={THREE.DoubleSide}
+        polygonOffset
+        polygonOffsetFactor={-2}
+        userData={{ fixed: true }}
+      />
     </mesh>
   );
 }
