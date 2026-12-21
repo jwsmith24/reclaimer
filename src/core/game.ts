@@ -111,6 +111,8 @@ export class Game {
         return this.unequip(p, intent.slot);
       case 'craft':
         return this.craft(p, intent.item);
+      case 'setName':
+        return this.setName(p, intent.name);
       case 'cancel':
         if (p.cast) this.cancelCast(p, null);
         return;
@@ -331,6 +333,13 @@ export class Game {
       this.emit({ type: 'correction', entityId: p.id, pos: { ...resolved }, yaw });
     }
     if (moved && p.cast) this.cancelCast(p, 'Interrupted');
+  }
+
+  private setName(p: PlayerEntity, raw: string) {
+    // Control and invisible formatting characters go; runs of spaces collapse.
+    const clean = raw.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim();
+    const name = Array.from(clean).slice(0, this.cfg.player.nameMaxLength).join('').trim();
+    if (name) p.name = name;
   }
 
   private setTarget(p: PlayerEntity, targetId: string | null) {

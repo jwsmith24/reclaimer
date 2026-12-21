@@ -62,7 +62,7 @@ export function PlayerFrame() {
       <div className="portrait">{p.equipment.mainHand ? MAT_ICON[p.equipment.mainHand] : '✊'}</div>
       <div className="unit-body">
         <div className="unit-name">
-          {p.name}
+          <span className="player-name">{p.name}</span>
           {engaged ? <span className="combat-tag">In combat</span> : p.sprinting && <span className="sprint-tag">Sprinting</span>}
         </div>
         <Bar value={p.hp} max={p.maxHp} cls="hp" />

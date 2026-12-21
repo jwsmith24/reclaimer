@@ -1,5 +1,6 @@
 {
   "name": "Charter Holder",
+  "nameMaxLength": 20,
   "maxHealth": 250,
   "maxEnergy": 100,
   "energyRegenPerSecond": 10,

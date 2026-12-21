@@ -237,6 +237,8 @@ export type Intent =
   | { type: 'equip'; entityId: string; bagIndex: number }
   | { type: 'unequip'; entityId: string; slot: EquipSlot }
   | { type: 'craft'; entityId: string; item: GearId }
+  /** Blank names are ignored, keeping the current one. */
+  | { type: 'setName'; entityId: string; name: string }
   | { type: 'cancel'; entityId: string }
   | { type: 'deposit'; entityId: string }
   | { type: 'withdraw'; entityId: string; material: Material; count: number }

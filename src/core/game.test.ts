@@ -577,3 +577,16 @@ describe('interrupting the ogre', () => {
     expect(hit).toMatchObject({ targetId: p().id, amount: 128 });
   });
 });
+
+describe('player name', () => {
+  it('takes a cleaned-up name, caps its length, and ignores blanks', () => {
+    const { game, p } = setup();
+    const rename = (name: string) => game.handle({ type: 'setName', entityId: p().id, name });
+    rename('   ');
+    expect(p().name).toBe(game.cfg.player.name);
+    rename('  Ada \n  of the\tReach ');
+    expect(p().name).toBe('Ada of the Reach');
+    rename('x'.repeat(50));
+    expect(p().name).toHaveLength(game.cfg.player.nameMaxLength);
+  });
+});
