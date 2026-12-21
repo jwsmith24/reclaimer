@@ -27,9 +27,9 @@
     },
     "ogre": {
       "name": "Mine Ogre",
-      "health": 700,
-      "damageMin": 14,
-      "damageMax": 18,
+      "health": 600,
+      "damageMin": 12,
+      "damageMax": 15,
       "swingIntervalSeconds": 2.6,
       "speed": 3.6,
       "radius": 1.3,

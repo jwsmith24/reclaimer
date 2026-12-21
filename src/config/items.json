@@ -83,5 +83,12 @@
         "wood": 5
       }
     }
+  },
+  "upgrades": {
+    "wolfhideSatchel": {
+      "name": "Wolfhide Satchel",
+      "bagSlots": 3,
+      "description": "Sewn onto your pack for good. You keep the extra room even if you fall."
+    }
   }
 }

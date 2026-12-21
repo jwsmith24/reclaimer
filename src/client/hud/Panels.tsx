@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, GearId, Material } from '../../core/types';
-import { isGear, MATERIALS } from '../../core/types';
+import { isGear, isUpgrade, MATERIALS } from '../../core/types';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
 import { controller } from '../controller';
-import { gearStat, MAT_ICON, MAT_NAME, useFrameNow } from './Frames';
+import { gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
 
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
@@ -191,27 +191,30 @@ function LumberYardOrders({ queued, max, affordable }: { queued: number; max: nu
 const canPay = (stash: Record<Material, number>, cost: Partial<Record<Material, number>>) =>
   Object.entries(cost).every(([m, n]) => stash[m as Material] >= (n ?? 0));
 
-/** One row per piece of gear a building can make: what it does, what it costs, and Make or Collect. */
+/** One row per piece of gear or upgrade a building can make: what it does, what it costs, and Make or Collect. */
 function GearOrders({ building }: { building: BuildingId }) {
   const bc = config.buildings.buildings[building];
   const bs = useGame((s) => s.buildings[building]);
   const stash = useGame((s) => s.stash);
   const flags = useGame((s) => s.flags);
+  const upgrades = useGame((s) => localPlayer(s)!.upgrades);
   const known = bc.workOrders.filter((w) => !w.requires || flags[w.requires]);
   const full = bs.queue.length >= bc.maxQueued;
   const row = (wo: WorkOrderConfig) => {
-    const g = wo.output as GearId;
+    const g = wo.output;
     const ready = bs.ready.filter((o) => o === g).length;
     const queued = bs.queue.filter((q) => q.output === g).length;
+    // Upgrades are one of a kind.
+    const owned = isUpgrade(g) && upgrades.includes(g);
     return (
       <div key={g} className="craft-row">
         <span className="loot-icon">{MAT_ICON[g]}</span>
         <div className="craft-info">
           <div className="loot-name">
-            {config.items.gear[g].name}
+            {MAT_NAME[g]}
             {queued > 0 && <span className="dim"> · {queued > 1 ? `${queued} ` : ''}in the works</span>}
           </div>
-          <div className="hint">{gearStat(g)}</div>
+          <div className="hint">{isUpgrade(g) ? upgradeStat(g) : isGear(g) && gearStat(g)}</div>
           <div className="hint">
             <Cost cost={wo.input} /> · {wo.seconds / config.buildings.workOrderSpeed}s
           </div>
@@ -222,10 +225,10 @@ function GearOrders({ building }: { building: BuildingId }) {
           </button>
         ) : (
           <button
-            disabled={full || !canPay(stash, wo.input)}
+            disabled={full || owned || (isUpgrade(g) && queued > 0) || !canPay(stash, wo.input)}
             onClick={() => sendIntent({ type: 'workOrder', building, output: g, count: 1 })}
           >
-            {building === 'tannery' ? 'Stitch' : 'Forge'}
+            {owned ? 'Owned' : building === 'tannery' ? 'Stitch' : 'Forge'}
           </button>
         )}
       </div>

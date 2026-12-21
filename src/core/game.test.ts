@@ -575,7 +575,7 @@ describe('interrupting the ogre', () => {
     teleport(ogre.pos.x + 8, ogre.pos.z - 14);
     advance(3100);
     const hit = game.drainEvents().find((e) => e.type === 'damageDealt' && e.ability === 'Earthshatter');
-    expect(hit).toMatchObject({ targetId: p().id, amount: 128 });
+    expect(hit).toMatchObject({ targetId: p().id, amount: 108 });
   });
 });
 
@@ -668,5 +668,30 @@ describe('scrapping gear', () => {
       const scrap = items.gear[out as keyof typeof items.gear]?.scrap ?? {};
       for (const [m, n] of Object.entries(scrap)) expect(n).toBeLessThan(cost[m as keyof typeof cost] ?? 0);
     }
+  });
+});
+
+describe('Wolfhide Satchel', () => {
+  it('adds three bag slots once, keeps the contents, and survives death', () => {
+    const { game, advance, p, teleport } = setup();
+    game.state.buildings.tannery.built = true;
+    game.state.stash.pelt = 20;
+    p().bag[0] = { item: 'wood', count: 3 };
+    const plot = game.state.entities['plot-tannery'];
+    teleport(plot.pos.x, plot.pos.z + 3);
+    const order = () =>
+      game.handle({ type: 'workOrder', entityId: p().id, building: 'tannery', output: 'wolfhideSatchel', count: 5 });
+    order();
+    order();
+    expect(game.state.stash.pelt).toBe(14);
+    expect(errors(game.drainEvents())).toEqual(['You only need one of those']);
+    advance(60_100);
+    game.handle({ type: 'collect', entityId: p().id, building: 'tannery', output: 'wolfhideSatchel' });
+    expect(p().bag).toHaveLength(9);
+    expect(p().bag[0]).toEqual({ item: 'wood', count: 3 });
+    order();
+    expect(game.state.stash.pelt).toBe(14);
+    (game as unknown as { killPlayer(p: PlayerEntity): void }).killPlayer(p());
+    expect(p().bag).toHaveLength(9);
   });
 });

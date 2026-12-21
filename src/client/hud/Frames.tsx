@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { bagCount } from '../../core/bag';
-import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, GameState, GearId, ItemId } from '../../core/types';
-import { ABILITY_ORDER, GEAR, isGear } from '../../core/types';
+import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, GameState, GearId, UpgradeId, WorkOutput } from '../../core/types';
+import { ABILITY_ORDER, GEAR, isGear, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
 import { autoTarget, canFellOldTrees, nearestInteraction, totalArmor } from '../../core/interact';
 import { controller } from '../controller';
@@ -296,7 +296,7 @@ function WolfHoodIcon() {
   );
 }
 
-const MAT_ICON: Record<ItemId, ReactNode> = {
+const MAT_ICON: Record<WorkOutput, ReactNode> = {
   wood: '🪵',
   ore: <OreIcon />,
   herb: '🌿',
@@ -311,6 +311,7 @@ const MAT_ICON: Record<ItemId, ReactNode> = {
   ironArmor: <PlateIcon />,
   wolfhideHelmet: <WolfHoodIcon />,
   wolfhideJerkin: <JerkinIcon />,
+  wolfhideSatchel: '🎒',
 };
 const MAT_NAME = {
   wood: 'Wood',
@@ -320,7 +321,8 @@ const MAT_NAME = {
   pelt: 'Wolf Pelt',
   meat: 'Wolf Meat',
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
-} as Record<ItemId, string>;
+  ...Object.fromEntries(UPGRADES.map((u) => [u, config.items.upgrades[u].name])),
+} as Record<WorkOutput, string>;
 export { MAT_ICON, MAT_NAME };
 
 export function BagPanel() {
@@ -376,6 +378,8 @@ export const gearStat = (g: GearId) => {
   if (gc.axeTier) stats.push(`chops tier ${gc.axeTier} trees`);
   return stats.join(' · ');
 };
+
+export const upgradeStat = (u: UpgradeId) => `+${config.items.upgrades[u].bagSlots} bag slots, yours for good`;
 
 const gearTip = (g: GearId, action: string) => {
   const gc = config.items.gear[g];

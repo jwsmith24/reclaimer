@@ -8,7 +8,7 @@ import buildingsJson from '../config/buildings.json';
 import zoneJson from '../config/zone-forest.json';
 import rumorsJson from '../config/rumors.json';
 import itemsJson from '../config/items.json';
-import type { AbilityId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, GameState, GearId, ItemId, Material, NodeType, StructureKind } from './types';
+import type { AbilityId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, GameState, GearId, Material, NodeType, StructureKind, UpgradeId, WorkOutput } from './types';
 
 export interface GearConfig {
   name: string;
@@ -24,10 +24,18 @@ export interface GearConfig {
   description: string;
 }
 
+export interface UpgradeConfig {
+  name: string;
+  /** Extra bag slots, added for good. */
+  bagSlots: number;
+  description: string;
+}
+
 export interface ItemsConfig {
   /** Weapon damage with nothing in the main hand. */
   unarmedDamage: number;
   gear: Record<GearId, GearConfig>;
+  upgrades: Record<UpgradeId, UpgradeConfig>;
   /** Gear you can make at the campfire, paid from the stash. */
   campfireRecipes: Partial<Record<GearId, { cost: Partial<Record<Material, number>> }>>;
 }
@@ -127,7 +135,7 @@ export interface NodeConfig {
 export interface WorkOrderConfig {
   input: Partial<Record<Material, number>>;
   /** Unique within a building; intents name a work order by its output. */
-  output: ItemId;
+  output: WorkOutput;
   seconds: number;
   /** The recipe stays undiscovered until this flag is set. */
   requires?: keyof GameState['flags'];

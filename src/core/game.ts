@@ -23,7 +23,7 @@ import type {
   Rumor,
   Vec2,
 } from './types';
-import { EQUIP_SLOTS, isGear, MATERIALS, type EquipSlot, type GearId, type ItemId } from './types';
+import { EQUIP_SLOTS, isGear, MATERIALS, type EquipSlot, isUpgrade, type GearId, type ItemId, type WorkOutput } from './types';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
@@ -650,7 +650,7 @@ export class Game {
     const learned = Object.values(this.cfg.buildings.buildings)
       .flatMap((b) => b.workOrders)
       .filter((w) => w.requires === 'ogreDefeated')
-      .map((w) => (isGear(w.output) ? this.cfg.items.gear[w.output].name : w.output));
+      .map((w) => this.outputName(w.output));
     if (learned.length) {
       this.emit({
         type: 'notice',
@@ -1061,7 +1061,7 @@ export class Game {
     this.emit({ type: 'notice', message: `${bc.name} built.`, tone: 'good' });
   }
 
-  private workOrder(p: PlayerEntity, id: BuildingId, output: ItemId, count: number) {
+  private workOrder(p: PlayerEntity, id: BuildingId, output: WorkOutput, count: number) {
     const bc = this.cfg.buildings.buildings[id];
     const bs = this.state.buildings[id];
     if (!bc || !bs) return;
@@ -1072,7 +1072,11 @@ export class Game {
     if (wo.requires && !this.state.flags[wo.requires]) return this.error(p, "You don't know how to make that yet");
     const room = bc.maxQueued - bs.queue.length;
     if (room <= 0) return this.error(p, 'The work order queue is full');
-    let n = Math.min(Math.max(1, Math.floor(count)), room);
+    if (isUpgrade(output)) {
+      const started = bs.ready.includes(output) || bs.queue.some((q) => q.output === output);
+      if (started || p.upgrades.includes(output)) return this.error(p, 'You only need one of those');
+    }
+    let n = Math.min(isUpgrade(output) ? 1 : Math.max(1, Math.floor(count)), room);
     while (n > 0 && !this.hasCost(wo.input, n)) n--;
     if (n <= 0) return this.error(p, 'Not enough materials in the stash');
     this.payCost(wo.input, n);
@@ -1085,12 +1089,21 @@ export class Game {
     }
   }
 
-  private collect(p: PlayerEntity, id: BuildingId, out: ItemId) {
+  private collect(p: PlayerEntity, id: BuildingId, out: WorkOutput) {
     const bs = this.state.buildings[id];
     if (!bs) return;
     if (!this.near(p, `plot-${id}`)) return this.error(p, 'You need to be at the building');
     const i = bs.ready.indexOf(out);
     if (i < 0) return this.error(p, 'Nothing is ready yet');
+    if (isUpgrade(out)) {
+      bs.ready.splice(i, 1);
+      if (p.upgrades.includes(out)) return;
+      const uc = this.cfg.items.upgrades[out];
+      p.upgrades.push(out);
+      for (let k = 0; k < uc.bagSlots; k++) p.bag.push(null);
+      this.emit({ type: 'notice', message: `You fit the ${uc.name}. Your bag holds ${uc.bagSlots} more stacks.`, tone: 'good' });
+      return;
+    }
     if (!isGear(out)) {
       bs.ready.splice(i, 1);
       this.state.stash[out] += 1;
@@ -1109,6 +1122,11 @@ export class Game {
     });
   }
 
+  private outputName(o: WorkOutput): string {
+    if (isGear(o)) return this.cfg.items.gear[o].name;
+    return isUpgrade(o) ? this.cfg.items.upgrades[o].name : o;
+  }
+
   private updateBuildings() {
     const now = this.state.now;
     for (const id of Object.keys(this.state.buildings) as BuildingId[]) {
@@ -1117,10 +1135,10 @@ export class Game {
       while (bs.queue.length && bs.queue[0].endsAt <= now) {
         const out = bs.queue.shift()!.output;
         const wo = bc.workOrders.find((w) => w.output === out);
-        if (wo?.autoCollect && !isGear(out)) this.state.stash[out] += 1;
+        if (wo?.autoCollect && !isGear(out) && !isUpgrade(out)) this.state.stash[out] += 1;
         else bs.ready.push(out);
-        if (isGear(out)) {
-          const name = this.cfg.items.gear[out].name;
+        if (isGear(out) || isUpgrade(out)) {
+          const name = this.outputName(out);
           this.emit({ type: 'notice', message: `The ${name} is ready at the ${bc.name}.`, tone: 'good' });
         } else if (!bs.queue.length) {
           this.emit({ type: 'notice', message: 'Lumber Yard: all planks are sawn and stacked in the stash.', tone: 'info' });
