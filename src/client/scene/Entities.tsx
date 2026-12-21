@@ -587,7 +587,7 @@ function NodeModel({ id }: { id: string }) {
       )}
       {(node.nodeType === 'rock' || node.nodeType === 'richOre') && (
         <>
-          <group ref={full} scale={node.nodeType === 'richOre' ? 1.4 : 1}>
+          <group ref={full} scale={(node.nodeType === 'richOre' ? 1.4 : 1) * (0.85 + 0.3 * Math.abs(rot / (Math.PI * 2)))}>
             <group ref={rocks}>
               <Model path="env/rock_single_E.gltf" scale={6.5} rotation={[0, rot, 0]} />
               <Model path="env/rock_single_C.gltf" scale={4.5} position={[0.7, 0, -0.8]} rotation={[0, rot + 1, 0]} />

@@ -7,6 +7,8 @@ import { wasClick } from '../controller';
 import { mulberry32 } from '../../core/world';
 
 const tmp = new THREE.Color();
+const oreNodes = world.zone.nodes.filter((n) => n.type === 'rock' || n.type === 'richOre');
+const STONY_RADIUS = 4.5;
 
 function colorAt(x: number, z: number, n: number, out: THREE.Color) {
   const zone = world.zone;
@@ -21,6 +23,9 @@ function colorAt(x: number, z: number, n: number, out: THREE.Color) {
   else if (camp) out.set('#7c705c').lerp(tmp.set('#6b6a58'), n);
   else if (outside) out.set('#3a4f26').lerp(tmp.set('#4a5a30'), n);
   else out.set('#5d7a3a').lerp(tmp.set('#4a6a2e'), n);
+  // Thin, stony soil around ore, so a cluster reads as one outcrop.
+  const ore = Math.min(...oreNodes.map((o) => Math.hypot(x - o.x, z - o.z)));
+  if (ore < STONY_RADIUS) out.lerp(tmp.set('#77726a'), 0.85 * Math.min(1, (STONY_RADIUS - ore) / 2));
 }
 
 export function Terrain() {

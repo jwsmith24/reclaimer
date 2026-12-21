@@ -590,3 +590,18 @@ describe('player name', () => {
     expect(p().name).toHaveLength(game.cfg.player.nameMaxLength);
   });
 });
+
+describe('ore placement', () => {
+  it('groups deposits in clusters with room to walk between them, clear of wolf aggro', () => {
+    const { game } = setup();
+    const { nodes, packs } = game.cfg.zone;
+    const ore = nodes.filter((n) => n.type === 'rock' || n.type === 'richOre');
+    const reach = game.cfg.enemies.types.wolf.aggroRadius;
+    for (const n of ore) {
+      const gaps = ore.filter((o) => o !== n).map((o) => Math.hypot(o.x - n.x, o.z - n.z));
+      expect(Math.min(...gaps)).toBeGreaterThan(3);
+      expect(Math.min(...gaps)).toBeLessThan(5);
+      for (const w of packs.flatMap((p) => p.wolves)) expect(Math.hypot(w.x - n.x, w.z - n.z)).toBeGreaterThan(reach);
+    }
+  });
+});

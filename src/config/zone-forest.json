@@ -27,15 +27,14 @@
     { "type": "tree", "x": 10, "z": 60 }, { "type": "tree", "x": -6, "z": 70 }, { "type": "tree", "x": 18, "z": 78 },
     { "type": "tree", "x": -14, "z": 64 }, { "type": "tree", "x": 46, "z": 108 }, { "type": "tree", "x": 34, "z": 122 },
     { "type": "tree", "x": 56, "z": 126 }, { "type": "tree", "x": 30, "z": 136 }, { "type": "tree", "x": 52, "z": 98 },
-    { "type": "rock", "x": -26, "z": 20 }, { "type": "rock", "x": -36, "z": 32 }, { "type": "rock", "x": -46, "z": 50 },
-    { "type": "rock", "x": -56, "z": 64 }, { "type": "rock", "x": -30, "z": 68 }, { "type": "rock", "x": -62, "z": 86 },
-    { "type": "rock", "x": -44, "z": 98 }, { "type": "rock", "x": -24, "z": 106 }, { "type": "rock", "x": -66, "z": 106 },
-    { "type": "rock", "x": -14, "z": 118 },
+    { "type": "rock", "x": -38, "z": 36 }, { "type": "rock", "x": -41.5, "z": 37.5 }, { "type": "rock", "x": -39, "z": 40 }, { "type": "rock", "x": -43, "z": 41.5 },
+    { "type": "rock", "x": -54, "z": 91 }, { "type": "rock", "x": -57.5, "z": 92.5 }, { "type": "rock", "x": -55.5, "z": 95.5 },
+    { "type": "rock", "x": -14, "z": 118 }, { "type": "rock", "x": -17.5, "z": 117 }, { "type": "rock", "x": -15.5, "z": 121 },
     { "type": "herb", "x": 14, "z": 10 }, { "type": "herb", "x": 32, "z": 42 }, { "type": "herb", "x": -10, "z": 30 },
     { "type": "herb", "x": 4, "z": 72 }, { "type": "herb", "x": -12, "z": 56 }, { "type": "herb", "x": 12, "z": 92 },
     { "type": "herb", "x": 40, "z": 104 }, { "type": "herb", "x": 24, "z": 128 }, { "type": "herb", "x": -36, "z": 80 },
     { "type": "herb", "x": -20, "z": 98 },
-    { "type": "richOre", "x": -43, "z": 124 }, { "type": "richOre", "x": -59, "z": 136 }
+    { "type": "richOre", "x": -49, "z": 137 }, { "type": "richOre", "x": -45.5, "z": 135 }
   ],
   "packs": [
     { "id": "pack-a", "wolves": [{ "x": 10, "z": 50 }, { "x": -3, "z": 56 }] },

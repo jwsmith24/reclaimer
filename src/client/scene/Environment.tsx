@@ -563,12 +563,41 @@ function MineCamp() {
   );
 }
 
+/** Loose plain stones around the ore, low enough to walk over. */
+function OreRubble() {
+  const stones = useMemo(() => {
+    const rand = mulberry32(23);
+    const ore = config.zone.nodes.filter((n) => n.type === 'rock' || n.type === 'richOre');
+    return ore.flatMap((n) =>
+      Array.from({ length: 5 }, () => {
+        const a = rand() * Math.PI * 2;
+        const r = 1.7 + rand() * 1.8;
+        return { x: n.x + Math.sin(a) * r, z: n.z + Math.cos(a) * r, scale: 1.2 + rand() * 1.8, rot: rand() * 6, flat: rand() < 0.5 };
+      }).filter((s) => ore.every((o) => Math.hypot(o.x - s.x, o.z - s.z) > 1.6)),
+    );
+  }, []);
+  return (
+    <group>
+      {stones.map((s, i) => (
+        <Model
+          key={i}
+          path={s.flat ? 'env/rock_single_E.gltf' : 'env/rock_single_D.gltf'}
+          scale={s.scale}
+          position={[s.x, h(s.x, s.z) - 0.04, s.z]}
+          rotation={[0, s.rot, 0]}
+        />
+      ))}
+    </group>
+  );
+}
+
 export function Environment() {
   return (
     <group>
       <Forest />
       <Outpost />
       <MineCamp />
+      <OreRubble />
     </group>
   );
 }
