@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { bagCount } from '../../core/bag';
-import type { AbilityId, Cast, Entity, GameState, GearId } from '../../core/types';
+import type { AbilityId, BuildingId, Cast, EquipSlot, Entity, GameState, GearId } from '../../core/types';
 import { ABILITY_ORDER, isGear } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
+import { nearestInteraction } from '../../core/interact';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
-import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, useGame, useUi } from '../store';
+import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, useGame, useUi, world } from '../store';
 
 /** Re-renders every animation frame while `active`. */
 export function useFrameNow(active = true) {
@@ -174,7 +175,7 @@ export function ActionBar() {
             key={id}
             className={`ability ${problem ? `bad-${problem}` : ''}`}
             onClick={() => sendIntent({ type: 'cast', ability: id })}
-            title={`${ab.name}: ${ab.description}`}
+            data-tip={`${ab.name}\n${ab.description}${ab.energyCost ? `\n${ab.energyCost} energy` : ''}`}
           >
             <span className="ability-icon">{ICONS[id]}</span>
             <span className="ability-key">{ab.key}</span>
@@ -218,6 +219,17 @@ function SwordIcon({ blade, edge }: { blade: string; edge: string }) {
   );
 }
 
+/** A sleeveless fur jerkin. */
+function JerkinIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M8 3 L5 5 L4 11 L6 12 L6 21 L18 21 L18 12 L20 11 L19 5 L16 3 L14 6 L10 6 Z" fill="#8a8d92" stroke="#4a4038" strokeWidth="1" />
+      <path d="M10 6 L12 12 L14 6" fill="none" stroke="#5a4a38" strokeWidth="1" />
+      <rect x="6" y="14" width="12" height="1.6" fill="#6b4a2b" />
+    </svg>
+  );
+}
+
 const MAT_ICON: Record<string, ReactNode> = {
   wood: '🪵',
   ore: <OreIcon />,
@@ -227,6 +239,7 @@ const MAT_ICON: Record<string, ReactNode> = {
   meat: '🍖',
   woodenSword: <SwordIcon blade="#b9894f" edge="#6b4a2b" />,
   ironBlade: <SwordIcon blade="#dfe6ef" edge="#7d8896" />,
+  wolfhideJerkin: <JerkinIcon />,
 };
 const MAT_NAME: Record<string, string> = {
   wood: 'Wood',
@@ -237,6 +250,7 @@ const MAT_NAME: Record<string, string> = {
   meat: 'Wolf Meat',
   woodenSword: 'Wooden Sword',
   ironBlade: 'Iron Blade',
+  wolfhideJerkin: 'Wolfhide Jerkin',
 };
 export { MAT_ICON, MAT_NAME };
 
@@ -265,7 +279,7 @@ export function BagPanel() {
               <div
                 key={i}
                 className={`bag-slot ${gear ? 'gear' : ''}`}
-                title={s ? (gear ? gearTip(s.item as GearId, 'Click to equip') : `${MAT_NAME[s.item]} ×${s.count}`) : 'Empty'}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, 'Click to equip') : `${MAT_NAME[s.item]} ×${s.count}`) : undefined}
                 onClick={gear ? () => sendIntent({ type: 'equip', bagIndex: i }) : undefined}
               >
                 {s && (
@@ -286,33 +300,45 @@ export function BagPanel() {
 
 const gearTip = (g: GearId, action: string) => {
   const gc = config.items.gear[g];
-  return `${gc.name}\n${gc.damage} weapon damage\n${gc.description}\n${action}`;
+  const stat = gc.damage !== undefined ? `${gc.damage} weapon damage` : `${Math.round((gc.armor ?? 0) * 100)}% less damage taken`;
+  return `${gc.name}\n${stat}\n${gc.description}\n${action}`;
 };
 
 /** Slots that exist on the paper doll but have no gear in this slice. */
-const FUTURE_SLOTS = ['Head', 'Chest', 'Off hand'];
+const FUTURE_SLOTS = ['Head', 'Off hand'];
+
+const SLOTS: { slot: EquipSlot; label: string; ghost: ReactNode; empty: string }[] = [
+  { slot: 'mainHand', label: 'Main hand', ghost: '✊', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
+  { slot: 'chest', label: 'Chest', ghost: '', empty: 'Chest: empty\nThe Tannery can stitch wolf pelts into armor.' },
+];
 
 function EquipmentPanel() {
-  const mainHand = useGame((s) => localPlayer(s)!.equipment.mainHand);
-  const dmg = mainHand ? config.items.gear[mainHand].damage : config.items.unarmedDamage;
+  const equipment = useGame((s) => localPlayer(s)!.equipment);
+  const mainHand = equipment.mainHand;
+  const dmg = mainHand ? (config.items.gear[mainHand].damage ?? config.items.unarmedDamage) : config.items.unarmedDamage;
   return (
     <div className="equip-panel">
       <div className="panel-title">
         Equipment <span className="dim">{dmg} weapon dmg</span>
       </div>
       <div className="equip-grid">
-        <div className="equip-cell">
-          <div
-            className={`bag-slot gear ${mainHand ? '' : 'empty'}`}
-            title={mainHand ? gearTip(mainHand, 'Click to unequip') : 'Main hand: empty. Click a weapon in your bag to equip it.'}
-            onClick={mainHand ? () => sendIntent({ type: 'unequip', slot: 'mainHand' }) : undefined}
-          >
-            {mainHand ? <span className="slot-icon">{MAT_ICON[mainHand]}</span> : <span className="slot-ghost">✊</span>}
-          </div>
-          <span className="equip-label">Main hand</span>
-        </div>
+        {SLOTS.map(({ slot, label, ghost, empty }) => {
+          const g = equipment[slot];
+          return (
+            <div key={slot} className="equip-cell">
+              <div
+                className={`bag-slot gear ${g ? '' : 'empty'}`}
+                data-tip={g ? gearTip(g, 'Click to unequip') : empty}
+                onClick={g ? () => sendIntent({ type: 'unequip', slot }) : undefined}
+              >
+                {g ? <span className="slot-icon">{MAT_ICON[g]}</span> : <span className="slot-ghost">{ghost}</span>}
+              </div>
+              <span className="equip-label">{label}</span>
+            </div>
+          );
+        })}
         {FUTURE_SLOTS.map((name) => (
-          <div key={name} className="equip-cell locked" title={`${name}: no gear for this slot yet`}>
+          <div key={name} className="equip-cell locked" data-tip={`${name}\nNo gear for this slot yet.`}>
             <div className="bag-slot empty" />
             <span className="equip-label">{name}</span>
           </div>
@@ -438,43 +464,136 @@ export function ZoneLabel() {
   );
 }
 
-/** Hover tooltip that follows the cursor. */
+/** Lines for a hovered world entity or decor tree. */
+function worldTip(e: Entity | undefined, tree: number | null): { title: string; lines: string[] } | null {
+  if (e && e.type !== 'player') {
+    if (e.type === 'enemy') {
+      const mine = e.lootOwnerId === gameStore.get()?.playerId;
+      const hint =
+        e.state !== 'dead'
+          ? 'Click to target'
+          : e.loot.length && mine
+            ? 'Click or E to loot nearby corpses\nShift-click or Shift+E to take everything'
+            : 'Dead';
+      return { title: e.name, lines: hint.split('\n') };
+    }
+    if (e.type === 'node') {
+      const nc = config.nodes[e.nodeType];
+      return {
+        title: e.name,
+        lines: [e.nodeType === 'tree' ? 'Tier 1 tree' : '', e.readyAt ? 'Depleted, regrowing' : `Click or E to ${nc.action.toLowerCase()} for ${MAT_NAME[nc.material].toLowerCase()}`].filter(Boolean),
+      };
+    }
+    if (e.type === 'bag') return { title: e.name, lines: ['Click or E to recover'] };
+    if (e.type === 'structure') return { title: e.name, lines: ['Click or press E'] };
+  }
+  if (tree !== null) return { title: config.zone.decor.treeName, lines: ['Tier 2 tree', 'Too tough to chop. Needs more woodcutting skill.'] };
+  return null;
+}
+
+/**
+ * The one tooltip for the whole game, styled like the HUD. It shows the world
+ * thing under the cursor, or any HUD element carrying a `data-tip` (first line
+ * is the title). The browser's own `title` popups are never used.
+ */
 export function Tooltip() {
   const hoverId = useUi((u) => u.hoverId);
+  const hoverTree = useUi((u) => u.hoverTree);
   const e = useGame((s) => (hoverId ? s.entities[hoverId] : undefined));
   const [pos, setPos] = useState({ x: 0, y: 0 });
+  const [domTip, setDomTip] = useState<string | null>(null);
   useEffect(() => {
-    const move = (ev: PointerEvent) => setPos({ x: ev.clientX, y: ev.clientY });
+    const move = (ev: PointerEvent) => {
+      setPos({ x: ev.clientX, y: ev.clientY });
+      const el = (ev.target as Element | null)?.closest?.('[data-tip]') as HTMLElement | null;
+      setDomTip(el?.dataset.tip || null);
+    };
+    const clear = () => setDomTip(null);
     window.addEventListener('pointermove', move);
-    return () => window.removeEventListener('pointermove', move);
+    window.addEventListener('pointerdown', clear);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerdown', clear);
+    };
   }, []);
-  if (!e || e.type === 'player') return null;
-  let title = '';
-  let hint = '';
-  if (e.type === 'enemy') {
-    title = e.name;
-    const mine = e.lootOwnerId === gameStore.get()?.playerId;
-    hint =
-      e.state !== 'dead'
-        ? 'Click to target'
-        : e.loot.length && mine
-          ? 'Click or E to loot · Shift-click to loot all nearby'
-          : 'Dead';
-  } else if (e.type === 'node') {
-    const nc = config.nodes[e.nodeType];
-    title = e.name;
-    hint = e.readyAt ? 'Depleted, regrowing' : `Click or press E to gather ${MAT_NAME[nc.material].toLowerCase()}`;
-  } else if (e.type === 'bag') {
-    title = e.name;
-    hint = 'Click to recover';
-  } else if (e.type === 'structure') {
-    title = e.name;
-    hint = 'Click or press E';
-  }
+  let tip: { title: string; lines: string[] } | null = null;
+  if (domTip) {
+    const [title, ...lines] = domTip.split('\n');
+    tip = { title, lines };
+  } else tip = worldTip(e, hoverTree);
+  if (!tip) return null;
+  // Keep the box on screen near the right and bottom edges.
+  const flipX = pos.x > window.innerWidth - 280;
+  const flipY = pos.y > window.innerHeight - 120;
   return (
-    <div className="tooltip" style={{ left: pos.x + 16, top: pos.y + 12 }}>
-      <div className="tt-title">{title}</div>
-      <div className="tt-hint">{hint}</div>
+    <div
+      className="tooltip"
+      style={{
+        left: flipX ? undefined : pos.x + 16,
+        right: flipX ? window.innerWidth - pos.x + 12 : undefined,
+        top: flipY ? undefined : pos.y + 14,
+        bottom: flipY ? window.innerHeight - pos.y + 10 : undefined,
+      }}
+    >
+      <div className="tt-title">{tip.title}</div>
+      {tip.lines.map((l, i) => (
+        <div key={i} className="tt-hint">
+          {l}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const STRUCTURE_ACTION: Record<string, { verb: string; icon: string }> = {
+  stash: { verb: 'Stash', icon: '📦' },
+  board: { verb: 'Read', icon: '📜' },
+  campfire: { verb: 'Whittle', icon: '🔥' },
+};
+const BUILDING_ACTION: Record<BuildingId, { verb: string; icon: string }> = {
+  lumberYard: { verb: 'Saw', icon: '🪚' },
+  forge: { verb: 'Forge', icon: '⚒' },
+  tannery: { verb: 'Tan', icon: '🧵' },
+};
+const NODE_ICON: Record<string, string> = { tree: '🪓', rock: '⛏', richOre: '⛏', herb: '🌿' };
+
+function promptFor(s: GameState): { verb: string; icon: string; locked?: boolean } | null {
+  const p = localPlayer(s);
+  if (!p || p.cast) return null;
+  const near = nearestInteraction(s.entities, world, config, p.id, controller.pos);
+  if (!near) return null;
+  if (near.kind === 'tree') return { verb: 'Chop', icon: '🪓', locked: true };
+  const e = near.entity;
+  if (e.type === 'node') return { verb: config.nodes[e.nodeType].action, icon: NODE_ICON[e.nodeType] };
+  if (e.type === 'enemy') return { verb: 'Loot', icon: '💰' };
+  if (e.type === 'bag') return { verb: 'Recover', icon: '🎒' };
+  if (e.type === 'structure') {
+    if (e.structure === 'plot' && e.plot) return s.buildings[e.plot].built ? BUILDING_ACTION[e.plot] : { verb: 'Build', icon: '🔨' };
+    return STRUCTURE_ACTION[e.structure] ?? null;
+  }
+  return null;
+}
+
+/** A small verb badge beside your character whenever E would do something. */
+export function ActionPrompt() {
+  const me = useGame((s) => s.playerId);
+  // Recomputed each frame: reach follows the locally predicted position.
+  useFrameNow(true);
+  const prompt = promptFor(gameStore.get()!);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    overlay.register(me, ref.current, 1.5);
+    return () => overlay.register(me, null, 0);
+  }, [me]);
+  return (
+    <div ref={ref} className="action-anchor">
+      {prompt && (
+        <div className={`action-prompt ${prompt.locked ? 'locked' : ''}`}>
+          <span className="ap-key">E</span>
+          <span className="ap-icon">{prompt.locked ? '🔒' : prompt.icon}</span>
+          <span className="ap-verb">{prompt.verb}</span>
+        </div>
+      )}
     </div>
   );
 }

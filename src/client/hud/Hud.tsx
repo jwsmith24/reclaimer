@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { loadProgress } from '../scene/assets';
 import { overlay } from '../overlay';
-import { ActionBar, BagPanel, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, ZoneLabel } from './Frames';
+import { ActionBar, ActionPrompt, BagPanel, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, ZoneLabel } from './Frames';
 import { CombatLog } from './CombatLog';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
 
@@ -34,9 +34,13 @@ export function Hud() {
       <LoadingOverlay />
       <div className="world-layer" ref={layer}>
         <Nameplates />
+        <ActionPrompt />
       </div>
       <div className="frames">
-        <PlayerFrame />
+        <div className="frame-column">
+          <PlayerFrame />
+          <DebugPanel />
+        </div>
         <TargetFrame />
       </div>
       <ZoneLabel />
@@ -49,7 +53,6 @@ export function Hud() {
       <BagPanel />
       <StructurePanels />
       <HexMap />
-      <DebugPanel />
       <HelpPanel />
       <Tooltip />
       <PanelRange />

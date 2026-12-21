@@ -4,10 +4,14 @@
     "lumberYard": {
       "name": "Lumber Yard",
       "description": "Turns stored wood into planks over time.",
-      "cost": { "wood": 20 },
+      "cost": {
+        "wood": 20
+      },
       "workOrder": {
         "name": "Saw planks",
-        "input": { "wood": 1 },
+        "input": {
+          "wood": 1
+        },
         "output": "plank",
         "seconds": 30,
         "maxQueued": 10,
@@ -17,12 +21,35 @@
     "forge": {
       "name": "Forge",
       "description": "Crafts weapons from ore.",
-      "cost": { "plank": 10, "ore": 15 },
+      "cost": {
+        "plank": 10,
+        "ore": 15
+      },
       "workOrder": {
         "name": "Forge the Iron Blade",
-        "input": { "ore": 10 },
+        "input": {
+          "ore": 10
+        },
         "output": "ironBlade",
         "seconds": 60,
+        "maxQueued": 1,
+        "autoCollect": false
+      }
+    },
+    "tannery": {
+      "name": "Tannery",
+      "description": "Cures wolf pelts and stitches them into armor.",
+      "cost": {
+        "wood": 10,
+        "plank": 5
+      },
+      "workOrder": {
+        "name": "Stitch a Wolfhide Jerkin",
+        "input": {
+          "pelt": 5
+        },
+        "output": "wolfhideJerkin",
+        "seconds": 45,
         "maxQueued": 1,
         "autoCollect": false
       }

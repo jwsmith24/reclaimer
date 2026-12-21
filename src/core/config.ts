@@ -13,7 +13,10 @@ import type { AbilityId, BuildingId, EnemyType, EquipSlot, GearId, Material, Nod
 export interface GearConfig {
   name: string;
   slot: EquipSlot;
-  damage: number;
+  /** Weapon damage (weapons only). */
+  damage?: number;
+  /** Fraction of incoming damage this piece absorbs (armor only). */
+  armor?: number;
   description: string;
 }
 
@@ -96,6 +99,8 @@ export interface NodeConfig {
   yieldMax: number;
   respawnSeconds: number;
   verb: string;
+  /** Short verb for the action prompt, such as "Chop". */
+  action: string;
 }
 
 export interface WorkOrderConfig {
@@ -139,6 +144,9 @@ export interface ZoneConfig {
   ridge: { x: number; z: number; message: string };
   areas: { name: string; x: number; z: number }[];
   decor: {
+    /** Decor trees are a higher tier than the choppable nodes: too tough to fell for now. */
+    treeName: string;
+    treeLockedMessage: string;
     seed: number;
     treeCount: number;
     treeRadius: number;

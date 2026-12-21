@@ -1,10 +1,12 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/world';
 import { controller } from '../controller';
-import { config, useGame, world } from '../store';
-import { clickable, COLORS } from './common';
+import { config, sendIntent, setUi, uiStore, useGame, world } from '../store';
+import { wasClick } from '../controller';
+import type { BuildingId } from '../../core/types';
+import { clickable, COLORS, entityClickAt } from './common';
 import { bakedParts, Model, useGltf, useStatic } from './assets';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
@@ -55,6 +57,7 @@ function Forest() {
     const meshes = variants.map((v) => {
       const main = v.parts.map((p) => {
         const m = new THREE.InstancedMesh(p.geometry, p.material, v.trees.length);
+        m.userData.treeIndices = v.trees;
         v.trees.forEach((ti, k) => m.setMatrixAt(k, matrices[ti]));
         m.castShadow = true;
         m.receiveShadow = true;
@@ -69,6 +72,7 @@ function Forest() {
         const m = new THREE.InstancedMesh(p.geometry, mat, GHOST_MAX);
         m.count = 0;
         m.frustumCulled = false;
+        m.raycast = () => {};
         return m;
       });
       return { main, ghost };
@@ -77,6 +81,29 @@ function Forest() {
     for (const m of meshes) group.add(...m.main, ...m.ghost);
     return { group, meshes, matrices, variantOf, slotOf };
   }, [a]);
+
+  // Old pines are a tier above the choppable ones: hovering names them, clicking says why not.
+  const treeAt = (e: ThreeEvent<PointerEvent | MouseEvent>) => {
+    const ids = (e.object.userData.treeIndices as number[] | undefined) ?? [];
+    const i = e.instanceId === undefined ? undefined : ids[e.instanceId];
+    return i !== undefined && !world.trees[i].border ? i : null;
+  };
+  const handlers = {
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      const i = treeAt(e);
+      if (i === null || e.button !== 0 || !wasClick()) return;
+      // Something nearer the camera (or behind the tree) may also take this click; let it win.
+      const at = performance.now();
+      setTimeout(() => {
+        if (entityClickAt < at - 1) sendIntent({ type: 'interact', treeIndex: i });
+      }, 0);
+    },
+    onPointerMove: (e: ThreeEvent<PointerEvent>) => {
+      const i = treeAt(e);
+      if (uiStore.get().hoverTree !== i) setUi({ hoverTree: i });
+    },
+    onPointerOut: () => setUi({ hoverTree: null }),
+  };
 
   const hidden = useRef<number[]>([]);
   useFrame(({ camera }) => {
@@ -116,7 +143,7 @@ function Forest() {
     });
     hidden.current = next;
   });
-  return <primitive object={built.group} />;
+  return <primitive object={built.group} {...handlers} />;
 }
 
 // --------------------------------------------------------------------------
@@ -306,7 +333,71 @@ function Forge() {
   );
 }
 
-function Plot({ id, building, x, z }: { id: string; building: 'lumberYard' | 'forge'; x: number; z: number }) {
+/** Drying frames with stretched pelts, a soaking tub, and a work bench. */
+function Tannery() {
+  const working = useGame((s) => s.buildings.tannery.queue.length > 0 || s.buildings.tannery.ready > 0);
+  const pelts = useGame((s) => Math.min(4, s.stash.pelt));
+  const frames: [number, number, number][] = [
+    [-2.2, -1.4, 0.15],
+    [1.6, -1.8, -0.2],
+  ];
+  return (
+    <group>
+      {frames.map(([fx, fz, rot], i) => (
+        <group key={i} position={[fx, 0, fz]} rotation={[0, rot, 0]}>
+          {[-1.1, 1.1].map((dx) => (
+            <mesh key={dx} position={[dx, 1.2, 0]} castShadow>
+              <cylinderGeometry args={[0.09, 0.11, 2.4, 6]} />
+              <meshLambertMaterial color="#5a3d22" />
+            </mesh>
+          ))}
+          {[0.35, 2.2].map((y) => (
+            <mesh key={y} position={[0, y, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+              <cylinderGeometry args={[0.06, 0.06, 2.4, 5]} />
+              <meshLambertMaterial color="#6b4a2b" />
+            </mesh>
+          ))}
+          {/* A stretched hide; the second frame fills only while work is under way */}
+          {(i === 0 || working) && (
+            <mesh position={[0, 1.28, 0.02]} castShadow>
+              <boxGeometry args={[1.7, 1.6, 0.05]} />
+              <meshLambertMaterial color={i === 0 ? '#8a8d92' : '#9a8a72'} />
+            </mesh>
+          )}
+        </group>
+      ))}
+      {/* Soaking tub */}
+      <mesh position={[2.4, 0.45, 1.6]} castShadow>
+        <cylinderGeometry args={[0.8, 0.7, 0.9, 12]} />
+        <meshLambertMaterial color="#6e4a26" />
+      </mesh>
+      <mesh position={[2.4, 0.86, 1.6]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.7, 12]} />
+        <meshLambertMaterial color="#5c4a2c" />
+      </mesh>
+      {/* Bench with folded pelts from the stash */}
+      <mesh position={[-1.2, 0.5, 1.8]} castShadow>
+        <boxGeometry args={[2.2, 0.12, 0.8]} />
+        <meshLambertMaterial color="#9a7246" />
+      </mesh>
+      {[-0.9, 0.9].map((dx) => (
+        <mesh key={dx} position={[-1.2 + dx, 0.25, 1.8]}>
+          <boxGeometry args={[0.12, 0.5, 0.7]} />
+          <meshLambertMaterial color="#6b4a2b" />
+        </mesh>
+      ))}
+      {Array.from({ length: pelts }, (_, i) => (
+        <mesh key={i} position={[-1.7 + (i % 2) * 0.9, 0.62 + Math.floor(i / 2) * 0.1, 1.8]} castShadow>
+          <boxGeometry args={[0.8, 0.08, 0.6]} />
+          <meshLambertMaterial color="#8a8d92" />
+        </mesh>
+      ))}
+      <Model path="env/barrel.gltf" scale={4} position={[3.3, 0, -0.6]} />
+    </group>
+  );
+}
+
+function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: number; z: number }) {
   const built = useGame((s) => s.buildings[building].built);
   return (
     <group position={[x, h(x, z), z]} {...clickable(id, 'interact')}>
@@ -336,6 +427,7 @@ function Plot({ id, building, x, z }: { id: string; building: 'lumberYard' | 'fo
       )}
       {built && building === 'lumberYard' && <LumberYard />}
       {built && building === 'forge' && <Forge />}
+      {built && building === 'tannery' && <Tannery />}
     </group>
   );
 }

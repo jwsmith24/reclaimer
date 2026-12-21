@@ -41,8 +41,73 @@ function setEmissive(group: THREE.Object3D, color: THREE.ColorRepresentation, in
 
 /** KayKit Knight scale: the model is ~2.4 units tall; this gives a ~1.9 m character. */
 const KNIGHT_SCALE = 0.8;
-/** Props baked into the Knight rig that this game never shows. */
-const KNIGHT_HIDDEN = ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '2H_Sword'];
+/** Props baked into the Knight rig that this game never shows. The helmet and cape go too: you start with no armor. */
+const KNIGHT_HIDDEN = [
+  '1H_Sword_Offhand',
+  'Badge_Shield',
+  'Rectangle_Shield',
+  'Round_Shield',
+  'Spike_Shield',
+  '2H_Sword',
+  'Knight_Helmet',
+  'Knight_Cape',
+];
+/** Body parts that take the chest armor tint. */
+const TORSO = ['Knight_Body', 'Knight_ArmLeft', 'Knight_ArmRight'];
+const JERKIN_TINT = '#9a9ea6';
+
+/**
+ * The Knight's texture is a palette of 128x256 colour cells. Plate steel, the red
+ * tabard and gold trim are repainted as undyed linen and leather so the
+ * character reads as a settler, not a knight. Each cell keeps its own shading.
+ */
+const SETTLER_CELLS: { col: number; row: number; to: [number, number, number] }[] = [
+  { col: 3, row: 0, to: [196, 172, 132] }, // steel -> linen
+  { col: 7, row: 0, to: [190, 166, 126] },
+  { col: 2, row: 1, to: [176, 150, 110] },
+  { col: 3, row: 1, to: [176, 150, 110] },
+  { col: 4, row: 0, to: [112, 82, 54] }, // dark steel -> leather
+  { col: 7, row: 1, to: [100, 74, 50] },
+  { col: 0, row: 1, to: [120, 112, 70] }, // red -> moss wool
+  { col: 2, row: 2, to: [120, 112, 70] },
+  { col: 4, row: 1, to: [128, 98, 60] }, // gold trim -> buckles of plain leather
+];
+let settlerTexture: THREE.Texture | null = null;
+function settlerSkin(src: THREE.Texture): THREE.Texture {
+  if (settlerTexture) return settlerTexture;
+  const img = src.image as CanvasImageSource & { width: number; height: number };
+  const canvas = document.createElement('canvas');
+  canvas.width = img.width;
+  canvas.height = img.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return src;
+  ctx.drawImage(img, 0, 0);
+  const cw = img.width / 8;
+  const ch = img.height / 4;
+  for (const c of SETTLER_CELLS) {
+    const data = ctx.getImageData(c.col * cw, c.row * ch, cw, ch);
+    const px = data.data;
+    let avg = 0;
+    for (let i = 0; i < px.length; i += 4) avg += px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11;
+    avg /= px.length / 4 || 1;
+    for (let i = 0; i < px.length; i += 4) {
+      const lum = px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11;
+      const k = Math.min(1.5, Math.max(0.45, 0.55 + (0.45 * lum) / (avg || 1)));
+      px[i] = Math.min(255, c.to[0] * k);
+      px[i + 1] = Math.min(255, c.to[1] * k);
+      px[i + 2] = Math.min(255, c.to[2] * k);
+    }
+    ctx.putImageData(data, c.col * cw, c.row * ch);
+  }
+  const t = new THREE.CanvasTexture(canvas);
+  t.flipY = src.flipY;
+  t.colorSpace = src.colorSpace;
+  t.magFilter = src.magFilter;
+  t.minFilter = src.minFilter;
+  t.needsUpdate = true;
+  settlerTexture = t;
+  return t;
+}
 const SWORD_TINT: Record<string, string> = { woodenSword: '#c08a52', ironBlade: '#ffffff' };
 const SWINGS = ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop'];
 
@@ -66,9 +131,14 @@ function PlayerModel({ id }: { id: string }) {
   const rig = useMemo(() => {
     const root = cloneRigged(gltf.scene);
     let sword: THREE.Mesh | undefined;
+    const torso: THREE.MeshStandardMaterial[] = [];
     root.traverse((o) => {
       if (KNIGHT_HIDDEN.includes(o.name)) o.visible = false;
       if (o.name === '1H_Sword') sword = o as THREE.Mesh;
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (!(o as THREE.Mesh).isMesh || !m || o.name === '1H_Sword') return;
+      if (m.map) m.map = settlerSkin(m.map);
+      if (TORSO.includes(o.name)) torso.push(m);
     });
     const mixer = new THREE.AnimationMixer(root);
     const actions = new Map(gltf.animations.map((a) => [a.name, mixer.clipAction(a)]));
@@ -79,7 +149,7 @@ function PlayerModel({ id }: { id: string }) {
         a.clampWhenFinished = true;
       }
     }
-    return { root, sword, mixer, actions };
+    return { root, sword, torso, mixer, actions };
   }, [gltf]);
   const current = useRef<THREE.AnimationAction | null>(null);
   const swingSeen = useRef(-1e9);
@@ -103,6 +173,9 @@ function PlayerModel({ id }: { id: string }) {
     g.position.set(x, y, z);
     g.rotation.y = controller.yaw;
     overlay.setPosition(id, x, y, z);
+
+    const tint = p.equipment.chest ? JERKIN_TINT : '#ffffff';
+    for (const m of rig.torso) m.color.set(tint);
 
     const w = p.equipment.mainHand;
     if (rig.sword) {
@@ -386,7 +459,7 @@ function NodeModel({ id }: { id: string }) {
       const from = parent.localToWorld(new THREE.Vector3(c.position.x, 10, c.position.z));
       ray.set(from, new THREE.Vector3(0, -1, 0));
       const hit = ray.intersectObject(r, true)[0];
-      c.position.y = hit ? parent.worldToLocal(hit.point.clone()).y - 0.04 : 0.1;
+      c.position.y = hit ? parent.worldToLocal(hit.point.clone()).y + 0.06 : 0.25;
     }
   }, []);
   useFrame(() => {
@@ -401,14 +474,12 @@ function NodeModel({ id }: { id: string }) {
     <group ref={group} position={[x, y, z]} {...clickable(id, 'interact')}>
       {node.nodeType === 'tree' && (
         <>
+          {/* Young pines (tier 1) are the only trees you can fell: smaller and spikier than the old forest. */}
           <group ref={full} rotation={[0, rot, 0]}>
-            <Model path="env/tree_single_A.gltf" scale={TREE_SCALE * 0.95} />
-            {/* A stack of cut logs marks a tree worth felling. */}
-            <Model path="env/resource_lumber.gltf" scale={3.6} position={[1.5, 0, 1.2]} rotation={[0, 0.7, 0]} />
+            <Model path="env/tree_single_A.gltf" scale={TREE_SCALE * 0.7} />
           </group>
           <group ref={depleted} rotation={[0, rot, 0]}>
-            <Model path="env/tree_single_A_cut.gltf" scale={TREE_SCALE * 0.95} />
-            <Model path="env/resource_lumber.gltf" scale={3.6} position={[1.5, 0, 1.2]} rotation={[0, 0.7, 0]} />
+            <Model path="env/tree_single_A_cut.gltf" scale={TREE_SCALE * 0.7} />
           </group>
         </>
       )}
@@ -420,17 +491,21 @@ function NodeModel({ id }: { id: string }) {
               <Model path="env/rock_single_C.gltf" scale={4.5} position={[0.7, 0, -0.8]} rotation={[0, rot + 1, 0]} />
             </group>
             {/* Ore crystals; their height is snapped onto the rock surface after load. */}
-            {Array.from({ length: node.nodeType === 'richOre' ? 9 : 6 }, (_, i) => (
+            {/* Bright, chunky ore so a deposit reads apart from plain rock at a distance. */}
+            {Array.from({ length: node.nodeType === 'richOre' ? 12 : 9 }, (_, i) => (
               <mesh
                 key={i}
                 name="crystal"
-                position={[Math.sin(i * 2.4 + rot) * (0.35 + (i % 3) * 0.3), 0, Math.cos(i * 2.4 + rot) * (0.35 + (i % 3) * 0.3)]}
-                rotation={[i, i * 0.5, 0]}
+                position={[Math.sin(i * 2.4 + rot) * (0.3 + (i % 3) * 0.32), 0, Math.cos(i * 2.4 + rot) * (0.3 + (i % 3) * 0.32)]}
+                rotation={[i, i * 0.5, 0.4]}
+                scale={[1, 1.6, 1]}
+                castShadow
               >
-                <octahedronGeometry args={[0.2]} />
+                <octahedronGeometry args={[0.3 + (i % 2) * 0.08]} />
                 <meshLambertMaterial
-                  color={node.nodeType === 'richOre' ? '#ffcf4a' : '#d08a4a'}
-                  emissive={node.nodeType === 'richOre' ? '#7a5a10' : '#000000'}
+                  color={node.nodeType === 'richOre' ? '#ffd65a' : '#f0a050'}
+                  emissive={node.nodeType === 'richOre' ? '#a07010' : '#7a3a10'}
+                  emissiveIntensity={0.9}
                   userData={{ fixed: true }}
                 />
               </mesh>

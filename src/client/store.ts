@@ -74,6 +74,8 @@ export interface UiState {
   debugOpen: boolean;
   helpOpen: boolean;
   hoverId: string | null;
+  /** A decor tree under the cursor (index into world.trees). */
+  hoverTree: number | null;
 }
 
 export const uiStore = createStore<UiState>({
@@ -83,6 +85,7 @@ export const uiStore = createStore<UiState>({
   debugOpen: false,
   helpOpen: true,
   hoverId: null,
+  hoverTree: null,
 });
 
 export function useUi<T>(select: (s: UiState) => T): T {

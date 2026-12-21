@@ -8,7 +8,8 @@
     { "id": "stash", "structure": "stash", "x": 8, "z": -24, "name": "Outpost Stash" },
     { "id": "board", "structure": "board", "x": -7, "z": -18, "name": "Rumor Board" },
     { "id": "plot-lumberYard", "structure": "plot", "plot": "lumberYard", "x": 14, "z": -36, "name": "Building Plot (Lumber Yard)" },
-    { "id": "plot-forge", "structure": "plot", "plot": "forge", "x": -14, "z": -36, "name": "Building Plot (Forge)" }
+    { "id": "plot-forge", "structure": "plot", "plot": "forge", "x": -14, "z": -36, "name": "Building Plot (Forge)" },
+    { "id": "plot-tannery", "structure": "plot", "plot": "tannery", "x": -15, "z": -24, "name": "Building Plot (Tannery)" }
   ],
   "nodes": [
     { "type": "tree", "x": 30, "z": 15 }, { "type": "tree", "x": 38, "z": 24 }, { "type": "tree", "x": 22, "z": 30 },
@@ -48,6 +49,8 @@
     { "name": "the creek ford", "x": -14, "z": 116 }
   ],
   "decor": {
+    "treeName": "Old Thornwood Pine",
+    "treeLockedMessage": "This old pine is too tough to chop. You need more woodcutting skill.",
     "seed": 1337,
     "treeCount": 160,
     "treeRadius": 0.7,

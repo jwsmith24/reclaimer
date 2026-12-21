@@ -4,6 +4,7 @@
 import { bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor } from './bag';
 import { loadConfig, type GameConfig } from './config';
 import { createInitialState } from './setup';
+import { isLootableBy, nearestInteraction, radiusOf } from './interact';
 import type {
   AbilityId,
   BagEntity,
@@ -21,7 +22,7 @@ import type {
   Rumor,
   Vec2,
 } from './types';
-import { isGear, MATERIALS, type EquipSlot, type GearId, type ItemId } from './types';
+import { EQUIP_SLOTS, isGear, MATERIALS, type EquipSlot, type GearId, type ItemId } from './types';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
@@ -95,9 +96,11 @@ export class Game {
       case 'cast':
         return this.castAbility(p, intent.ability);
       case 'interact':
-        return this.interact(p, intent.targetId, !!intent.area);
+        if (intent.treeIndex !== undefined) return this.inspectTree(p, intent.treeIndex);
+        return this.interact(p, intent.targetId, !!intent.lootAll);
       case 'takeLoot':
-        return this.takeLoot(p, intent.sourceId, intent.item);
+        this.takeLoot(p, intent.sourceId, intent.item);
+        return;
       case 'equip':
         return this.equip(p, intent.bagIndex);
       case 'unequip':
@@ -166,11 +169,7 @@ export class Game {
   }
 
   private radiusOf(e: Entity): number {
-    if (e.type === 'player') return this.cfg.player.radius;
-    if (e.type === 'enemy') return this.cfg.enemies.types[e.enemyType].radius;
-    if (e.type === 'node') return e.nodeType === 'richOre' ? 1.2 : e.nodeType === 'herb' ? 0.4 : 0.8;
-    if (e.type === 'structure') return e.structure === 'plot' ? 3 : 1;
-    return 0.5;
+    return radiusOf(e, this.cfg);
   }
 
   /** Edge-to-edge distance between two entities. */
@@ -186,7 +185,17 @@ export class Game {
 
   private weaponDamage(p: PlayerEntity) {
     const w = p.equipment.mainHand;
-    return w ? this.cfg.items.gear[w].damage : this.cfg.items.unarmedDamage;
+    return w ? (this.cfg.items.gear[w].damage ?? this.cfg.items.unarmedDamage) : this.cfg.items.unarmedDamage;
+  }
+
+  /** Fraction of incoming damage absorbed by worn armor, capped well short of immunity. */
+  armorOf(p: PlayerEntity) {
+    let a = 0;
+    for (const slot of EQUIP_SLOTS) {
+      const g = p.equipment[slot];
+      if (g) a += this.cfg.items.gear[g].armor ?? 0;
+    }
+    return Math.min(0.75, a);
   }
 
   // ------------------------------------------------------------------------
@@ -503,7 +512,7 @@ export class Game {
   }
 
   private damagePlayer(src: EnemyEntity, p: PlayerEntity, amount: number, ability: string | null) {
-    amount = Math.max(1, Math.round(amount * this.cfg.enemies.damageMultiplier));
+    amount = Math.max(1, Math.round(amount * this.cfg.enemies.damageMultiplier * (1 - this.armorOf(p))));
     p.hp -= amount;
     p.lastCombatAt = this.state.now;
     this.emit({ type: 'damageDealt', sourceId: src.id, targetId: p.id, amount, ability, auto: !ability });
@@ -537,17 +546,31 @@ export class Game {
   }
 
   private isLootable(e: Entity, p: PlayerEntity): e is EnemyEntity {
-    return e.type === 'enemy' && e.state === 'dead' && e.loot.length > 0 && e.lootOwnerId === p.id;
+    return isLootableBy(e, p.id);
   }
 
-  /** Opens a loot window on one corpse, or with `area`, on every lootable corpse nearby. */
-  private openLoot(p: PlayerEntity, corpse: EnemyEntity, area: boolean) {
-    const sources = area
-      ? Object.values(this.state.entities)
-          .filter((e): e is EnemyEntity => this.isLootable(e, p) && dist(e.pos, p.pos) <= this.cfg.player.areaLootRadius)
-          .sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))
-      : [corpse];
-    if (!sources.some((s) => s.id === corpse.id)) sources.unshift(corpse);
+  /**
+   * Gathers every lootable corpse near the player (the clicked one first). Opens
+   * one loot window over all of them, or with `lootAll`, takes everything at once.
+   */
+  private openLoot(p: PlayerEntity, corpse: EnemyEntity, lootAll: boolean) {
+    const sources = Object.values(this.state.entities)
+      .filter(
+        (e): e is EnemyEntity =>
+          e.id !== corpse.id && this.isLootable(e, p) && dist(e.pos, p.pos) <= this.cfg.player.areaLootRadius,
+      )
+      .sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos));
+    sources.unshift(corpse);
+    if (lootAll) {
+      for (const s of sources) {
+        for (const l of [...s.loot]) {
+          if (!this.takeLoot(p, s.id, l.item, true)) {
+            return this.error(p, 'Bag full');
+          }
+        }
+      }
+      return;
+    }
     this.emit({
       type: 'openPanel',
       entityId: p.id,
@@ -557,19 +580,29 @@ export class Game {
     });
   }
 
-  private takeLoot(p: PlayerEntity, sourceId: string, item: ItemId) {
+  /** Moves one item stack from a corpse into the bag. Returns false if the bag could not take all of it. */
+  private takeLoot(p: PlayerEntity, sourceId: string, item: ItemId, quiet = false): boolean {
     const corpse = this.entity(sourceId);
-    if (!corpse || !this.isLootable(corpse, p)) return this.error(p, 'There is nothing to loot');
+    if (!corpse || !this.isLootable(corpse, p)) {
+      this.error(p, 'There is nothing to loot');
+      return true;
+    }
     const reach = Math.max(this.cfg.player.areaLootRadius, this.cfg.player.interactRange) + 1;
-    if (dist(corpse.pos, p.pos) > reach) return this.error(p, 'Too far away');
+    if (dist(corpse.pos, p.pos) > reach) {
+      this.error(p, 'Too far away');
+      return true;
+    }
     const slot = corpse.loot.find((s) => s.item === item);
-    if (!slot) return;
+    if (!slot) return true;
     const added = bagAdd(p.bag, item, slot.count, this.cfg.player.stackSize);
-    if (!added) return this.error(p, 'Bag full');
-    this.emit({ type: 'itemAdded', entityId: p.id, item, count: added });
+    if (added) this.emit({ type: 'itemAdded', entityId: p.id, item, count: added });
     slot.count -= added;
     corpse.loot = corpse.loot.filter((s) => s.count > 0);
-    if (slot.count > 0) this.error(p, 'Bag full');
+    if (slot.count > 0) {
+      if (!quiet) this.error(p, 'Bag full');
+      return false;
+    }
+    return true;
   }
 
   private onOgreDefeated() {
@@ -588,7 +621,7 @@ export class Game {
 
     // Everything you carry drops, equipped gear included.
     const items = p.bag.filter((s): s is BagSlot => !!s).map((s) => ({ ...s }));
-    for (const slot of Object.keys(p.equipment) as EquipSlot[]) {
+    for (const slot of EQUIP_SLOTS) {
       const g = p.equipment[slot];
       if (g) items.push({ item: g, count: 1 });
       p.equipment[slot] = null;
@@ -805,7 +838,13 @@ export class Game {
   // ------------------------------------------------------------------------
   // Interaction and gathering
 
-  private interact(p: PlayerEntity, targetId?: string, area = false) {
+  private inspectTree(p: PlayerEntity, index: number) {
+    const t = this.world.trees[index];
+    if (!t || t.border) return;
+    this.error(p, this.cfg.zone.decor.treeLockedMessage);
+  }
+
+  private interact(p: PlayerEntity, targetId?: string, lootAll = false) {
     const range = this.cfg.player.interactRange;
     let t: Entity | undefined;
     if (targetId) {
@@ -814,22 +853,15 @@ export class Game {
       if (t.type === 'enemy' && t.state !== 'dead') return this.setTarget(p, t.id);
       if (this.gap(p, t) > range) return this.error(p, 'Too far away');
     } else {
-      t = Object.values(this.state.entities)
-        .filter(
-          (e) =>
-            (e.type === 'node' && !e.readyAt) ||
-            e.type === 'bag' ||
-            e.type === 'structure' ||
-            this.isLootable(e, p),
-        )
-        .filter((e) => this.gap(p, e) <= range)
-        .sort((a, b) => this.gap(p, a) - this.gap(p, b))[0];
-      if (!t) return this.error(p, 'Nothing to interact with nearby');
+      const near = nearestInteraction(this.state.entities, this.world, this.cfg, p.id, p.pos);
+      if (!near) return this.error(p, 'Nothing to interact with nearby');
+      if (near.kind === 'tree') return this.inspectTree(p, near.index);
+      t = near.entity;
     }
 
     if (t.type === 'enemy') {
       if (!this.isLootable(t, p)) return this.error(p, 'There is nothing to loot');
-      return this.openLoot(p, t, area);
+      return this.openLoot(p, t, lootAll);
     }
     if (t.type === 'node') return this.startGather(p, t);
     if (t.type === 'bag') return this.pickUpBag(p, t);
@@ -979,10 +1011,11 @@ export class Game {
       if (!where) return this.error(p, 'Bag full');
       bs.ready--;
       if (out === 'ironBlade') this.state.flags.ironBladeCrafted = true;
-      const name = this.cfg.items.gear[out].name;
+      const gc = this.cfg.items.gear[out];
+      const worn = gc.slot === 'mainHand' ? `You take the ${gc.name} in hand.` : `You put on the ${gc.name}.`;
       this.emit({
         type: 'notice',
-        message: where === 'equipped' ? `You take the ${name} in hand.` : `The ${name} is in your bag. Click it to equip.`,
+        message: where === 'equipped' ? worn : `The ${gc.name} is in your bag. Click it to equip.`,
         tone: 'good',
       });
     } else {
@@ -1004,8 +1037,9 @@ export class Game {
         else bs.ready++;
       }
       if (!finished) continue;
-      if (wo.output === 'ironBlade') {
-        this.emit({ type: 'notice', message: 'The Iron Blade is ready at the Forge.', tone: 'good' });
+      if (isGear(wo.output)) {
+        const name = this.cfg.items.gear[wo.output].name;
+        this.emit({ type: 'notice', message: `The ${name} is ready at the ${this.cfg.buildings.buildings[id].name}.`, tone: 'good' });
       } else if (!bs.queue.length) {
         this.emit({ type: 'notice', message: 'Lumber Yard: all planks are sawn and stacked in the stash.', tone: 'info' });
       }
@@ -1095,6 +1129,7 @@ export class Game {
         this.state.stash.ore += 30;
         this.state.stash.plank += 10;
         this.state.stash.herb += 5;
+        this.state.stash.pelt += 10;
         this.emit({ type: 'notice', message: 'Debug: materials added to the stash.', tone: 'info' });
         return;
       case 'killTarget': {

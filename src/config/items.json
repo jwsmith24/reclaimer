@@ -12,9 +12,19 @@
       "slot": "mainHand",
       "damage": 14,
       "description": "Forged at the outpost. Bites deep enough for an ogre."
+    },
+    "wolfhideJerkin": {
+      "name": "Wolfhide Jerkin",
+      "slot": "chest",
+      "armor": 0.15,
+      "description": "Stitched from Thornwood pelts. Turns a fang or two."
     }
   },
   "campfireRecipes": {
-    "woodenSword": { "cost": { "wood": 5 } }
+    "woodenSword": {
+      "cost": {
+        "wood": 5
+      }
+    }
   }
 }

@@ -173,6 +173,52 @@ describe('outpost', () => {
   });
 });
 
+describe('tannery and armor', () => {
+  it('stitches pelts into a Wolfhide Jerkin that goes straight onto an empty chest', () => {
+    const { game, advance, p, teleport } = setup();
+    Object.assign(game.state.stash, { wood: 10, plank: 5, pelt: 5 });
+    const plot = game.state.entities['plot-tannery'];
+    teleport(plot.pos.x, plot.pos.z + 3);
+    game.handle({ type: 'build', entityId: p().id, building: 'tannery' });
+    expect(game.state.buildings.tannery.built).toBe(true);
+    game.handle({ type: 'workOrder', entityId: p().id, building: 'tannery', count: 1 });
+    expect(game.state.stash.pelt).toBe(0);
+    advance(45100);
+    game.handle({ type: 'collect', entityId: p().id, building: 'tannery' });
+    expect(p().equipment.chest).toBe('wolfhideJerkin');
+  });
+
+  it('armor cuts the damage enemies deal', () => {
+    const { game, p } = setup();
+    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    const hit = (g: Game) => (g as unknown as { damagePlayer(e: EnemyEntity, p: PlayerEntity, n: number, a: null): void });
+    const before = p().hp;
+    hit(game).damagePlayer(wolf, p(), 100, null);
+    const bare = before - p().hp;
+    p().hp = before;
+    p().equipment.chest = 'wolfhideJerkin';
+    hit(game).damagePlayer(wolf, p(), 100, null);
+    expect(before - p().hp).toBe(Math.round(bare * (1 - game.cfg.items.gear.wolfhideJerkin.armor!)));
+  });
+});
+
+describe('tree tiers', () => {
+  it('old forest trees cannot be chopped, by click or by E', () => {
+    const { game, p, teleport } = setup();
+    const i = game.world.trees.findIndex((t) => !t.border);
+    game.handle({ type: 'interact', entityId: p().id, treeIndex: i });
+    expect(errors(game.drainEvents())).toContain(game.cfg.zone.decor.treeLockedMessage);
+    // A tree with nothing else in reach: E reports it as locked instead of "nothing nearby".
+    const lonely = game.world.trees.find(
+      (t) => !t.border && Object.values(game.state.entities).every((e) => Math.hypot(e.pos.x - t.x, e.pos.z - t.z) > 12),
+    )!;
+    teleport(lonely.x + 1.5, lonely.z);
+    game.handle({ type: 'interact', entityId: p().id });
+    expect(errors(game.drainEvents())).toEqual([game.cfg.zone.decor.treeLockedMessage]);
+    expect(p().cast).toBe(null);
+  });
+});
+
 describe('equipment', () => {
   it('starts with a Wooden Sword and hits harder with the Iron Blade', () => {
     const { game, p } = setup();
@@ -301,26 +347,29 @@ describe('wolf loot', () => {
     expect(wolves[0].lootOwnerId).toBe(p.id);
   });
 
-  it('opens a loot window and takes only the chosen item', () => {
-    const { game, p, wolves } = killWolves(1);
+  it('opens one loot window over every lootable corpse in range', () => {
+    const { game, p, wolves } = killWolves(1, ['pack-a-wolf-0', 'pack-a-wolf-1', 'pack-b-wolf-0']);
+    wolves[1].pos = { x: wolves[0].pos.x + 3, z: wolves[0].pos.z };
+    wolves[2].pos = { x: wolves[0].pos.x + 25, z: wolves[0].pos.z };
     game.handle({ type: 'interact', entityId: p.id, targetId: wolves[0].id });
-    const open = game.drainEvents().find((e) => e.type === 'openPanel');
-    expect(open).toMatchObject({ panel: 'loot', structureId: wolves[0].id, sourceIds: [wolves[0].id] });
+    const open = game.drainEvents().find((e) => e.type === 'openPanel') as { structureId: string; sourceIds: string[] };
+    expect(open).toMatchObject({ panel: 'loot', structureId: wolves[0].id });
+    expect(open.sourceIds[0]).toBe(wolves[0].id);
+    expect(open.sourceIds.sort()).toEqual([wolves[0].id, wolves[1].id].sort());
     game.handle({ type: 'takeLoot', entityId: p.id, sourceId: wolves[0].id, item: 'pelt' });
     expect(bagItems(p)).toEqual(['pelt']);
     expect(wolves[0].loot.map((s) => s.item).sort()).toEqual(['herb', 'meat']);
     expect(p.targetId).toBe(null);
   });
 
-  it('area loot lists every lootable corpse in range', () => {
-    const { game, p, wolves } = killWolves(1, ['pack-a-wolf-0', 'pack-a-wolf-1', 'pack-b-wolf-0']);
+  it('loot all takes everything from nearby corpses without a window', () => {
+    const { game, p, wolves } = killWolves(1, ['pack-a-wolf-0', 'pack-a-wolf-1']);
     wolves[1].pos = { x: wolves[0].pos.x + 3, z: wolves[0].pos.z };
-    wolves[2].pos = { x: wolves[0].pos.x + 25, z: wolves[0].pos.z };
-    game.handle({ type: 'interact', entityId: p.id, targetId: wolves[0].id, area: true });
-    const open = game.drainEvents().find((e) => e.type === 'openPanel') as { sourceIds: string[] };
-    expect(open.sourceIds.sort()).toEqual([wolves[0].id, wolves[1].id].sort());
-    game.handle({ type: 'takeLoot', entityId: p.id, sourceId: wolves[1].id, item: 'herb' });
-    expect(bagItems(p)).toEqual(['herb']);
+    game.handle({ type: 'interact', entityId: p.id, lootAll: true });
+    const events = game.drainEvents();
+    expect(events.some((e) => e.type === 'openPanel')).toBe(false);
+    expect(wolves.every((w) => w.loot.length === 0)).toBe(true);
+    expect(bagItems(p)).toEqual(['herb', 'meat', 'pelt']);
   });
 
   it('refuses out-of-range takes and clears loot on respawn', () => {
