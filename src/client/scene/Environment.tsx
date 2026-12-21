@@ -5,6 +5,7 @@ import { mulberry32 } from '../../core/world';
 import { controller } from '../controller';
 import { config, useGame, world } from '../store';
 import { clickable, COLORS } from './common';
+import { bakedParts, useGltf } from './assets';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 
@@ -23,58 +24,63 @@ function useInstances(ref: React.RefObject<THREE.InstancedMesh | null>, matrices
 
 const GHOST_MAX = 32;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+/** KayKit trees are about 1.2 units tall; this makes a ~8 m pine. */
+export const TREE_SCALE = 6.5;
+/** Decor uses the rounded pine; choppable trees use the spiky one so they stand out. */
+const DECOR_TREES = ['env/tree_single_B.gltf'];
 
+/**
+ * Instanced KayKit trees. Each variant gets one InstancedMesh per mesh part plus a
+ * see-through ghost copy; trees between the camera and the player swap into the ghost.
+ */
 function Forest() {
-  const trunk = useRef<THREE.InstancedMesh>(null);
-  const low = useRef<THREE.InstancedMesh>(null);
-  const high = useRef<THREE.InstancedMesh>(null);
-  const { trunks, lows, highs, colors } = useMemo(() => {
-    const trunks: THREE.Matrix4[] = [];
-    const lows: THREE.Matrix4[] = [];
-    const highs: THREE.Matrix4[] = [];
-    const colors: THREE.Color[] = [];
+  const a = useGltf(DECOR_TREES[0]);
+  const built = useMemo(() => {
     const rand = mulberry32(5);
     const q = new THREE.Quaternion();
-    for (const t of world.trees) {
-      const y = h(t.x, t.z);
-      const s = t.scale * (t.border ? 1.25 : 1);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * Math.PI);
-      trunks.push(new THREE.Matrix4().compose(new THREE.Vector3(t.x, y + 1.6 * s, t.z), q, new THREE.Vector3(s, s, s)));
-      lows.push(new THREE.Matrix4().compose(new THREE.Vector3(t.x, y + 4.6 * s, t.z), q, new THREE.Vector3(s, s, s)));
-      highs.push(new THREE.Matrix4().compose(new THREE.Vector3(t.x, y + 6.5 * s, t.z), q, new THREE.Vector3(s, s, s)));
-      colors.push(new THREE.Color(COLORS.pine).lerp(new THREE.Color('#24452a'), rand()));
-    }
-    return { trunks, lows, highs, colors };
-  }, []);
-  useInstances(trunk, trunks);
-  useInstances(low, lows);
-  useInstances(high, highs);
-  useLayoutEffect(() => {
-    colors.forEach((c, i) => {
-      low.current?.setColorAt(i, c);
-      high.current?.setColorAt(i, c);
+    const up = new THREE.Vector3(0, 1, 0);
+    const variants = [a].map((g) => ({ parts: bakedParts(g.scene), trees: [] as number[] }));
+    const matrices: THREE.Matrix4[] = [];
+    const variantOf: number[] = [];
+    const slotOf: number[] = [];
+    world.trees.forEach((t, i) => {
+      const s = TREE_SCALE * t.scale * (t.border ? 1.25 : 1);
+      q.setFromAxisAngle(up, rand() * Math.PI * 2);
+      matrices.push(new THREE.Matrix4().compose(new THREE.Vector3(t.x, h(t.x, t.z), t.z), q, new THREE.Vector3(s, s * (0.9 + rand() * 0.25), s)));
+      const v = 0;
+      variantOf.push(v);
+      slotOf.push(variants[v].trees.length);
+      variants[v].trees.push(i);
     });
-    if (low.current?.instanceColor) low.current.instanceColor.needsUpdate = true;
-    if (high.current?.instanceColor) high.current.instanceColor.needsUpdate = true;
-  }, [colors]);
-  // Canopies between the camera and the player swap into see-through ghosts.
-  const ghostLow = useRef<THREE.InstancedMesh>(null);
-  const ghostHigh = useRef<THREE.InstancedMesh>(null);
-  const ghostTrunk = useRef<THREE.InstancedMesh>(null);
+    const meshes = variants.map((v) => {
+      const main = v.parts.map((p) => {
+        const m = new THREE.InstancedMesh(p.geometry, p.material, v.trees.length);
+        v.trees.forEach((ti, k) => m.setMatrixAt(k, matrices[ti]));
+        m.castShadow = true;
+        m.receiveShadow = true;
+        m.computeBoundingSphere();
+        return m;
+      });
+      const ghost = v.parts.map((p) => {
+        const mat = p.material.clone();
+        mat.transparent = true;
+        mat.opacity = 0.22;
+        mat.depthWrite = false;
+        const m = new THREE.InstancedMesh(p.geometry, mat, GHOST_MAX);
+        m.count = 0;
+        m.frustumCulled = false;
+        return m;
+      });
+      return { main, ghost };
+    });
+    const group = new THREE.Group();
+    for (const m of meshes) group.add(...m.main, ...m.ghost);
+    return { group, meshes, matrices, variantOf, slotOf };
+  }, [a]);
+
   const hidden = useRef<number[]>([]);
-  useLayoutEffect(() => {
-    if (ghostLow.current) ghostLow.current.count = 0;
-    if (ghostHigh.current) ghostHigh.current.count = 0;
-    if (ghostTrunk.current) ghostTrunk.current.count = 0;
-  }, []);
   useFrame(({ camera }) => {
-    const L = low.current;
-    const H = high.current;
-    const gL = ghostLow.current;
-    const gH = ghostHigh.current;
-    const T = trunk.current;
-    const gT = ghostTrunk.current;
-    if (!L || !H || !gL || !gH || !T || !gT) return;
+    const { meshes, matrices, variantOf, slotOf } = built;
     const { x: px, z: pz } = controller.pos;
     const cx = camera.position.x;
     const cz = camera.position.z;
@@ -88,57 +94,29 @@ function Forest() {
         const u = ((t.x - cx) * dx + (t.z - cz) * dz) / len2;
         if (u < -0.15 || u > 1.08) return;
         const d = Math.hypot(cx + dx * u - t.x, cz + dz * u - t.z);
-        if (d < 1.9 * t.scale * (t.border ? 1.25 : 1) + 0.5) next.push(i);
+        if (d < 2.2 * t.scale * (t.border ? 1.25 : 1) + 0.5) next.push(i);
       });
     }
     const prev = hidden.current;
     if (prev.length === next.length && prev.every((v, i) => v === next[i])) return;
-    for (const i of prev) {
-      L.setMatrixAt(i, lows[i]);
-      H.setMatrixAt(i, highs[i]);
-      T.setMatrixAt(i, trunks[i]);
+    for (const i of prev) for (const m of meshes[variantOf[i]].main) m.setMatrixAt(slotOf[i], matrices[i]);
+    const counts = meshes.map(() => 0);
+    for (const i of next) {
+      const v = variantOf[i];
+      for (const m of meshes[v].main) m.setMatrixAt(slotOf[i], ZERO);
+      for (const m of meshes[v].ghost) m.setMatrixAt(counts[v], matrices[i]);
+      counts[v]++;
     }
-    next.forEach((i, k) => {
-      L.setMatrixAt(i, ZERO);
-      H.setMatrixAt(i, ZERO);
-      T.setMatrixAt(i, ZERO);
-      gL.setMatrixAt(k, lows[i]);
-      gH.setMatrixAt(k, highs[i]);
-      gT.setMatrixAt(k, trunks[i]);
+    meshes.forEach((m, v) => {
+      for (const g of m.ghost) {
+        g.count = counts[v];
+        g.instanceMatrix.needsUpdate = true;
+      }
+      for (const g of m.main) g.instanceMatrix.needsUpdate = true;
     });
-    gL.count = gH.count = gT.count = next.length;
-    for (const m of [L, H, T, gL, gH, gT]) m.instanceMatrix.needsUpdate = true;
     hidden.current = next;
   });
-  const n = world.trees.length;
-  return (
-    <group>
-      <instancedMesh ref={ghostLow} args={[undefined, undefined, GHOST_MAX]} frustumCulled={false}>
-        <coneGeometry args={[1.9, 3.6, 7]} />
-        <meshLambertMaterial color={COLORS.pine} transparent opacity={0.22} depthWrite={false} />
-      </instancedMesh>
-      <instancedMesh ref={ghostHigh} args={[undefined, undefined, GHOST_MAX]} frustumCulled={false}>
-        <coneGeometry args={[1.3, 2.8, 7]} />
-        <meshLambertMaterial color={COLORS.pine} transparent opacity={0.22} depthWrite={false} />
-      </instancedMesh>
-      <instancedMesh ref={ghostTrunk} args={[undefined, undefined, GHOST_MAX]} frustumCulled={false}>
-        <cylinderGeometry args={[0.22, 0.35, 3.2, 6]} />
-        <meshLambertMaterial color={COLORS.wood} transparent opacity={0.22} depthWrite={false} />
-      </instancedMesh>
-      <instancedMesh ref={trunk} args={[undefined, undefined, n]} castShadow>
-        <cylinderGeometry args={[0.22, 0.35, 3.2, 6]} />
-        <meshLambertMaterial color={COLORS.wood} />
-      </instancedMesh>
-      <instancedMesh ref={low} args={[undefined, undefined, n]} castShadow>
-        <coneGeometry args={[1.9, 3.6, 7]} />
-        <meshLambertMaterial color="#ffffff" />
-      </instancedMesh>
-      <instancedMesh ref={high} args={[undefined, undefined, n]} castShadow>
-        <coneGeometry args={[1.3, 2.8, 7]} />
-        <meshLambertMaterial color="#ffffff" />
-      </instancedMesh>
-    </group>
-  );
+  return <primitive object={built.group} />;
 }
 
 // --------------------------------------------------------------------------

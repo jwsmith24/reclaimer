@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { EnemyEntity, Entity, NodeEntity } from '../../core/types';
@@ -6,6 +6,8 @@ import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, uiStore, world } from '../store';
 import { clickable, COLORS, smoothing, useEntityIds } from './common';
+import { Model } from './assets';
+import { TREE_SCALE } from './Environment';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
@@ -332,9 +334,26 @@ function NodeModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
   const full = useRef<THREE.Group>(null);
   const depleted = useRef<THREE.Group>(null);
+  const rocks = useRef<THREE.Group>(null);
   const { x, z } = node.pos;
   const y = h(x, z);
+  // Stable per-node variety from the position.
+  const rot = ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) * Math.PI * 2;
   useEffect(() => overlay.setPosition(id, x, y, z), [id, x, y, z]);
+  useLayoutEffect(() => {
+    // Drop each ore crystal straight down onto the rock so none float.
+    const r = rocks.current;
+    const parent = full.current;
+    if (!r || !parent) return;
+    parent.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster();
+    for (const c of parent.children.filter((o) => o.name === 'crystal')) {
+      const from = parent.localToWorld(new THREE.Vector3(c.position.x, 10, c.position.z));
+      ray.set(from, new THREE.Vector3(0, -1, 0));
+      const hit = ray.intersectObject(r, true)[0];
+      c.position.y = hit ? parent.worldToLocal(hit.point.clone()).y - 0.04 : 0.1;
+    }
+  }, []);
   useFrame(() => {
     const n = get(id);
     if (!n || n.type !== 'node') return;
@@ -347,51 +366,33 @@ function NodeModel({ id }: { id: string }) {
     <group ref={group} position={[x, y, z]} {...clickable(id, 'interact')}>
       {node.nodeType === 'tree' && (
         <>
-          <group ref={full}>
-            <mesh position={[0, 1.6, 0]} castShadow>
-              <cylinderGeometry args={[0.3, 0.45, 3.2, 7]} />
-              <meshLambertMaterial color="#7a5030" />
-            </mesh>
-            <mesh position={[0, 4.6, 0]} castShadow>
-              <coneGeometry args={[2.1, 3.6, 8]} />
-              <meshLambertMaterial color={COLORS.pineLight} />
-            </mesh>
-            <mesh position={[0, 6.5, 0]} castShadow>
-              <coneGeometry args={[1.4, 2.8, 8]} />
-              <meshLambertMaterial color={COLORS.pineLight} />
-            </mesh>
-            {/* Axe notch marks a tree worth felling */}
-            <mesh position={[0, 0.9, 0.38]}>
-              <boxGeometry args={[0.4, 0.25, 0.1]} />
-              <meshLambertMaterial color="#e0c08a" />
-            </mesh>
+          <group ref={full} rotation={[0, rot, 0]}>
+            <Model path="env/tree_single_A.gltf" scale={TREE_SCALE * 0.95} />
+            {/* A stack of cut logs marks a tree worth felling. */}
+            <Model path="env/resource_lumber.gltf" scale={3.6} position={[1.5, 0, 1.2]} rotation={[0, 0.7, 0]} />
           </group>
-          <group ref={depleted}>
-            <mesh position={[0, 0.3, 0]} castShadow>
-              <cylinderGeometry args={[0.42, 0.48, 0.6, 7]} />
-              <meshLambertMaterial color="#7a5030" />
-            </mesh>
-            <mesh position={[0, 0.61, 0]}>
-              <cylinderGeometry args={[0.4, 0.4, 0.02, 7]} />
-              <meshLambertMaterial color="#d9b77f" />
-            </mesh>
+          <group ref={depleted} rotation={[0, rot, 0]}>
+            <Model path="env/tree_single_A_cut.gltf" scale={TREE_SCALE * 0.95} />
+            <Model path="env/resource_lumber.gltf" scale={3.6} position={[1.5, 0, 1.2]} rotation={[0, 0.7, 0]} />
           </group>
         </>
       )}
       {(node.nodeType === 'rock' || node.nodeType === 'richOre') && (
         <>
           <group ref={full} scale={node.nodeType === 'richOre' ? 1.4 : 1}>
-            <mesh position={[0, 0.5, 0]} castShadow>
-              <dodecahedronGeometry args={[0.95]} />
-              <meshLambertMaterial color="#6e6a66" flatShading />
-            </mesh>
-            {Array.from({ length: node.nodeType === 'richOre' ? 9 : 5 }, (_, i) => (
+            <group ref={rocks}>
+              <Model path="env/rock_single_E.gltf" scale={6.5} rotation={[0, rot, 0]} />
+              <Model path="env/rock_single_C.gltf" scale={4.5} position={[0.7, 0, -0.8]} rotation={[0, rot + 1, 0]} />
+            </group>
+            {/* Ore crystals; their height is snapped onto the rock surface after load. */}
+            {Array.from({ length: node.nodeType === 'richOre' ? 9 : 6 }, (_, i) => (
               <mesh
                 key={i}
-                position={[Math.sin(i * 2.4) * 0.75, 0.4 + (i % 3) * 0.3, Math.cos(i * 2.4) * 0.75]}
+                name="crystal"
+                position={[Math.sin(i * 2.4 + rot) * (0.35 + (i % 3) * 0.3), 0, Math.cos(i * 2.4 + rot) * (0.35 + (i % 3) * 0.3)]}
                 rotation={[i, i * 0.5, 0]}
               >
-                <octahedronGeometry args={[0.16]} />
+                <octahedronGeometry args={[0.2]} />
                 <meshLambertMaterial
                   color={node.nodeType === 'richOre' ? '#ffcf4a' : '#d08a4a'}
                   emissive={node.nodeType === 'richOre' ? '#7a5a10' : '#000000'}
@@ -401,10 +402,7 @@ function NodeModel({ id }: { id: string }) {
             ))}
           </group>
           <group ref={depleted}>
-            <mesh position={[0, 0.2, 0]} scale={[1, 0.4, 1]}>
-              <dodecahedronGeometry args={[0.8]} />
-              <meshLambertMaterial color="#55524f" flatShading />
-            </mesh>
+            <Model path="env/rock_single_D.gltf" scale={3.4} rotation={[0, rot, 0]} />
           </group>
         </>
       )}

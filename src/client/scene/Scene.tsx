@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { controller } from '../controller';
@@ -7,6 +7,9 @@ import { world } from '../store';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
 import { Terrain } from './Terrain';
+import { preloadModels } from './assets';
+
+preloadModels();
 
 /** Runs input and prediction first, then places the orbit camera. */
 function CameraRig() {
@@ -84,8 +87,10 @@ export function Scene() {
       <Sun />
       <CameraRig />
       <Terrain />
-      <Environment />
-      <Entities />
+      <Suspense fallback={null}>
+        <Environment />
+        <Entities />
+      </Suspense>
       <OverlaySync />
     </>
   );

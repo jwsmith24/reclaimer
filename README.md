@@ -98,3 +98,7 @@ src/
 ## Not in this slice
 
 Classes, levels, gear beyond weapon damage, followers, more zones, threat tables, party play, save/load, accounts, and multiplayer. State lasts for one browser session; reload to start over.
+
+## Credits
+
+3D models are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Medieval Hexagon Pack and the Adventurers Character Pack. They live in `public/models`.

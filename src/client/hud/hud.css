@@ -1010,3 +1010,33 @@ button.glow {
 .craft-info .hint {
   margin: 2px 0 0;
 }
+
+/* ------------------------------------------------------------- scrollbars */
+/* Thin gold-on-dark scrollbars for every HUD scroller (combat log, modals, panels). */
+
+.hud ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.hud ::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 4px;
+}
+.hud ::-webkit-scrollbar-thumb {
+  background: linear-gradient(#6b5636, #4a3a22);
+  border: 1px solid var(--panel-edge);
+  border-radius: 4px;
+}
+.hud ::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(#8a7046, #5e4a2c);
+}
+.hud ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* Firefox has no ::-webkit-scrollbar; give it the closest match. */
+@supports not selector(::-webkit-scrollbar) {
+  .hud * {
+    scrollbar-width: thin;
+    scrollbar-color: #6b5636 rgba(0, 0, 0, 0.25);
+  }
+}
