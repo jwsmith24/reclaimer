@@ -38,15 +38,34 @@
       "leashDistance": 30,
       "respawnSeconds": null,
       "wanderRadius": 0,
-      "special": {
-        "name": "Crushing Blow",
-        "intervalSeconds": 12,
-        "firstAfterSeconds": 6,
-        "castSeconds": 2.5,
-        "damageMultiplier": 3,
-        "range": 3.2,
-        "coneDegrees": 120
-      }
+      "specialGapSeconds": 2.5,
+      "specials": [
+        {
+          "id": "crushingBlow",
+          "name": "Crushing Blow",
+          "interruptible": false,
+          "intervalSeconds": 12,
+          "firstAfterSeconds": 6,
+          "castSeconds": 2.5,
+          "damageMultiplier": 3,
+          "startRange": 3.2,
+          "range": 3.2,
+          "coneDegrees": 120
+        },
+        {
+          "id": "earthshatter",
+          "name": "Earthshatter",
+          "interruptible": true,
+          "staggerSeconds": 2,
+          "intervalSeconds": 24,
+          "firstAfterSeconds": 13,
+          "castSeconds": 3,
+          "damageMultiplier": 8,
+          "startRange": 3.2,
+          "range": 40,
+          "coneDegrees": 360
+        }
+      ]
     }
   }
 }

@@ -44,6 +44,19 @@
       "channel": true,
       "healPercent": 0.4,
       "needsTarget": false
+    },
+    "kick": {
+      "name": "Kick",
+      "key": "5",
+      "description": "Interrupts a cast with a gold bar. Ignores the global cooldown.",
+      "energyCost": 10,
+      "castTime": 0,
+      "cooldown": 8,
+      "offGcd": true,
+      "interrupts": true,
+      "weaponMultiplier": 0.3,
+      "range": 3.5,
+      "needsTarget": true
     }
   }
 }

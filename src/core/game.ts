@@ -2,14 +2,15 @@
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
 import { bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor } from './bag';
-import { loadConfig, type GameConfig } from './config';
+import { loadConfig, type GameConfig, type NodeConfig } from './config';
 import { createInitialState } from './setup';
-import { isLootableBy, nearestInteraction, radiusOf } from './interact';
+import { autoTarget, canFellOldTrees, isLootableBy, nearestInteraction, radiusOf, totalArmor, treeGap } from './interact';
 import type {
   AbilityId,
   BagEntity,
   BagSlot,
   BuildingId,
+  Cast,
   DebugAction,
   EnemyEntity,
   Entity,
@@ -77,6 +78,9 @@ export class Game {
       if (e.type === 'enemy') this.updateEnemy(e, dt);
       else if (e.type === 'node' && e.readyAt && now >= e.readyAt) e.readyAt = 0;
     }
+    for (const [i, readyAt] of Object.entries(this.state.felledTrees)) {
+      if (now >= readyAt) delete this.state.felledTrees[Number(i)];
+    }
     this.updateBuildings();
     this.updateRumors();
   }
@@ -96,7 +100,7 @@ export class Game {
       case 'cast':
         return this.castAbility(p, intent.ability);
       case 'interact':
-        if (intent.treeIndex !== undefined) return this.inspectTree(p, intent.treeIndex);
+        if (intent.treeIndex !== undefined) return this.chopTree(p, intent.treeIndex);
         return this.interact(p, intent.targetId, !!intent.lootAll);
       case 'takeLoot':
         this.takeLoot(p, intent.sourceId, intent.item);
@@ -117,9 +121,9 @@ export class Game {
       case 'build':
         return this.build(p, intent.building);
       case 'workOrder':
-        return this.workOrder(p, intent.building, intent.count);
+        return this.workOrder(p, intent.building, intent.output, intent.count);
       case 'collect':
-        return this.collect(p, intent.building);
+        return this.collect(p, intent.building, intent.output);
       case 'debug':
         return this.debug(p, intent.action);
     }
@@ -186,16 +190,6 @@ export class Game {
   private weaponDamage(p: PlayerEntity) {
     const w = p.equipment.mainHand;
     return w ? (this.cfg.items.gear[w].damage ?? this.cfg.items.unarmedDamage) : this.cfg.items.unarmedDamage;
-  }
-
-  /** Fraction of incoming damage absorbed by worn armor, capped well short of immunity. */
-  armorOf(p: PlayerEntity) {
-    let a = 0;
-    for (const slot of EQUIP_SLOTS) {
-      const g = p.equipment[slot];
-      if (g) a += this.cfg.items.gear[g].armor ?? 0;
-    }
-    return Math.min(0.75, a);
   }
 
   // ------------------------------------------------------------------------
@@ -376,21 +370,31 @@ export class Game {
     const ab = this.cfg.abilities.abilities[id];
     if (!ab) return;
     if (p.cast) return this.error(p, 'Another action is in progress');
-    if (now < p.gcdUntil) return this.error(p, 'Ability is not ready yet');
+    if ((!ab.offGcd && now < p.gcdUntil) || now < (p.cooldowns[id] ?? 0)) return this.error(p, 'Ability is not ready yet');
     if (ab.needsTarget) {
-      const t = this.entity(p.targetId);
-      if (!t) return this.error(p, 'You have no target');
-      if (t.type !== 'enemy' || t.state === 'dead') return this.error(p, 'Invalid target');
+      let t = this.entity(p.targetId);
+      if (!t || t.type !== 'enemy' || t.state === 'dead') {
+        const auto = autoTarget(this.state.entities, this.cfg, p.pos, p.yaw, ab.range ?? this.cfg.player.meleeRange);
+        if (!auto) return this.error(p, 'No target selected');
+        p.targetId = auto.id;
+        t = auto;
+      }
       if (this.gap(p, t) > (ab.range ?? this.cfg.player.meleeRange)) return this.error(p, 'Out of range');
       if (!isFacing(p.pos, p.yaw, t.pos, this.cfg.abilities.facingConeDegrees))
         return this.error(p, 'You are not facing your target');
+      // Refuse up front rather than burn the cooldown on a cast it cannot stop.
+      if (ab.interrupts && t.cast && !t.cast.interruptible)
+        return this.error(p, `${t.cast.name} can't be interrupted. Get clear!`);
     }
     if (p.energy < ab.energyCost) return this.error(p, 'Not enough energy');
     if (ab.herbCost && bagCount(p.bag, 'herb') < ab.herbCost) return this.error(p, 'You need a herb in your bag');
     if (id === 'bandage' && p.hp >= p.maxHp) return this.error(p, 'You are already at full health');
 
-    p.gcdUntil = now + this.cfg.abilities.gcd * 1000;
-    p.gcdStartedAt = now;
+    if (!ab.offGcd) {
+      p.gcdUntil = now + this.cfg.abilities.gcd * 1000;
+      p.gcdStartedAt = now;
+    }
+    if (ab.cooldown) p.cooldowns[id] = now + ab.cooldown * 1000;
 
     if (ab.castTime <= 0) {
       p.energy -= ab.energyCost;
@@ -418,7 +422,27 @@ export class Game {
       t.auras = t.auras.filter((a) => a.id !== 'slow');
       t.auras.push({ id: 'slow', name: 'Slowed', magnitude: ab.slow, expiresAt: this.state.now + ab.slowDuration * 1000 });
     }
+    if (ab.interrupts && t.cast?.interruptible) this.interruptEnemy(p, t);
     if (dmg > 0) this.damageEnemy(p, t, dmg, ab.name, false);
+  }
+
+  /** Breaks an enemy's cast and leaves it reeling for a moment. */
+  private interruptEnemy(p: PlayerEntity, t: EnemyEntity) {
+    const c = t.cast!;
+    const now = this.state.now;
+    const ec = this.cfg.enemies.types[t.enemyType];
+    const sp = ec.specials?.find((s) => s.id === c.ability);
+    t.cast = null;
+    t.staggeredUntil = now + (sp?.staggerSeconds ?? 0) * 1000;
+    this.delaySpecials(t, t.staggeredUntil);
+    this.emit({ type: 'interrupted', sourceId: p.id, targetId: t.id, name: c.name });
+  }
+
+  /** Holds every special back until a breather after `from`, so they never chain. */
+  private delaySpecials(e: EnemyEntity, from: number) {
+    const ec = this.cfg.enemies.types[e.enemyType];
+    const earliest = from + (ec.specialGapSeconds ?? 0) * 1000;
+    for (const s of ec.specials ?? []) e.nextSpecialAt[s.id] = Math.max(e.nextSpecialAt[s.id] ?? 0, earliest);
   }
 
   private updateCast(p: PlayerEntity) {
@@ -427,7 +451,8 @@ export class Game {
     if (c.kind === 'gather') {
       if (now >= c.endsAt) {
         p.cast = null;
-        this.finishGather(p, c.targetId);
+        if (c.treeIndex !== undefined) this.finishChop(p, c.treeIndex);
+        else this.finishGather(p, c.targetId);
       }
       return;
     }
@@ -512,7 +537,7 @@ export class Game {
   }
 
   private damagePlayer(src: EnemyEntity, p: PlayerEntity, amount: number, ability: string | null) {
-    amount = Math.max(1, Math.round(amount * this.cfg.enemies.damageMultiplier * (1 - this.armorOf(p))));
+    amount = Math.max(1, Math.round(amount * this.cfg.enemies.damageMultiplier * (1 - totalArmor(p.equipment, this.cfg))));
     p.hp -= amount;
     p.lastCombatAt = this.state.now;
     this.emit({ type: 'damageDealt', sourceId: src.id, targetId: p.id, amount, ability, auto: !ability });
@@ -686,7 +711,8 @@ export class Game {
     e.targetId = targetId;
     e.wanderTarget = null;
     e.swingReadyAt = now + 600;
-    if (ec.special) e.nextSpecialAt = now + ec.special.firstAfterSeconds * 1000;
+    e.staggeredUntil = 0;
+    for (const s of ec.specials ?? []) e.nextSpecialAt[s.id] = now + s.firstAfterSeconds * 1000;
   }
 
   private resetEnemy(e: EnemyEntity) {
@@ -769,10 +795,14 @@ export class Game {
       }
     }
 
-    const sp = ec.special;
+    if (now < e.staggeredUntil) return;
+
     if (e.cast) {
+      const ability = e.cast.ability;
+      const sp = ec.specials?.find((s) => s.id === ability);
       if (now >= e.cast.endsAt && sp) {
         e.cast = null;
+        this.delaySpecials(e, now);
         const inRange = this.gap(e, p) <= sp.range;
         const inFront = isFacing(e.pos, e.yaw, p.pos, sp.coneDegrees);
         if (inRange && inFront) {
@@ -787,18 +817,23 @@ export class Game {
     }
 
     const gap = this.gap(e, p);
-    if (sp && now >= e.nextSpecialAt && gap <= sp.range) {
+    // Of the specials that are due, the one that has waited longest goes first.
+    const sp = (ec.specials ?? [])
+      .filter((s) => now >= (e.nextSpecialAt[s.id] ?? 0) && gap <= s.startRange)
+      .sort((a, b) => (e.nextSpecialAt[a.id] ?? 0) - (e.nextSpecialAt[b.id] ?? 0))[0];
+    if (sp) {
       e.yaw = yawTo(e.pos, p.pos);
       e.cast = {
         kind: 'cast',
         name: sp.name,
-        ability: 'crushingBlow',
+        ability: sp.id,
+        interruptible: sp.interruptible,
         startedAt: now,
         endsAt: now + sp.castSeconds * 1000,
         targetId: p.id,
       };
-      e.nextSpecialAt = now + sp.intervalSeconds * 1000;
-      this.emit({ type: 'castStarted', entityId: e.id, name: sp.name });
+      e.nextSpecialAt[sp.id] = now + sp.intervalSeconds * 1000;
+      this.emit({ type: 'castStarted', entityId: e.id, name: sp.name, interruptible: sp.interruptible });
       return;
     }
 
@@ -838,10 +873,19 @@ export class Game {
   // ------------------------------------------------------------------------
   // Interaction and gathering
 
-  private inspectTree(p: PlayerEntity, index: number) {
+  /** Fells an old decor tree, given an axe good enough for its tier. */
+  private chopTree(p: PlayerEntity, index: number) {
     const t = this.world.trees[index];
     if (!t || t.border) return;
-    this.error(p, this.cfg.zone.decor.treeLockedMessage);
+    if (!canFellOldTrees(p, this.cfg)) return this.error(p, this.cfg.zone.decor.treeLockedMessage);
+    if (treeGap(this.world, this.cfg, index, p.pos) > this.cfg.player.interactRange) return this.error(p, 'Too far away');
+    if (this.state.felledTrees[index]) return this.error(p, 'There is nothing left to gather here');
+    this.beginGather(p, this.cfg.nodes.oldTree, { targetId: null, treeIndex: index });
+  }
+
+  private finishChop(p: PlayerEntity, index: number) {
+    if (this.state.felledTrees[index]) return;
+    this.state.felledTrees[index] = this.harvest(p, this.cfg.nodes.oldTree);
   }
 
   private interact(p: PlayerEntity, targetId?: string, lootAll = false) {
@@ -853,9 +897,9 @@ export class Game {
       if (t.type === 'enemy' && t.state !== 'dead') return this.setTarget(p, t.id);
       if (this.gap(p, t) > range) return this.error(p, 'Too far away');
     } else {
-      const near = nearestInteraction(this.state.entities, this.world, this.cfg, p.id, p.pos);
+      const near = nearestInteraction(this.state, this.world, this.cfg, p.id, p.pos);
       if (!near) return this.error(p, 'Nothing to interact with nearby');
-      if (near.kind === 'tree') return this.inspectTree(p, near.index);
+      if (near.kind === 'tree') return this.chopTree(p, near.index);
       t = near.entity;
     }
 
@@ -873,28 +917,36 @@ export class Game {
   private startGather(p: PlayerEntity, node: NodeEntity) {
     const nc = this.cfg.nodes[node.nodeType];
     if (node.readyAt) return this.error(p, 'There is nothing left to gather here');
+    this.beginGather(p, nc, { targetId: node.id });
+  }
+
+  private beginGather(p: PlayerEntity, nc: NodeConfig, what: Pick<Cast, 'targetId' | 'treeIndex'>) {
     if (p.cast) return this.error(p, 'Another action is in progress');
     if (bagSpaceFor(p.bag, nc.material, this.cfg.player.stackSize) <= 0) return this.error(p, 'Bag full');
     const now = this.state.now;
     p.cast = {
       kind: 'gather',
-      name: `${nc.verb} ${node.name}`,
+      name: `${nc.verb} ${nc.name}`,
       ability: null,
       startedAt: now,
       endsAt: now + nc.gatherSeconds * 1000,
-      targetId: node.id,
+      ...what,
     };
   }
 
   private finishGather(p: PlayerEntity, nodeId: string | null) {
     const node = this.entity(nodeId);
     if (!node || node.type !== 'node' || node.readyAt) return;
-    const nc = this.cfg.nodes[node.nodeType];
+    node.readyAt = this.harvest(p, this.cfg.nodes[node.nodeType]);
+  }
+
+  /** Rolls a yield into the bag. Returns the time the source is ready again. */
+  private harvest(p: PlayerEntity, nc: NodeConfig): number {
     const count = this.randInt(nc.yieldMin, nc.yieldMax);
     const added = bagAdd(p.bag, nc.material, count, this.cfg.player.stackSize);
-    node.readyAt = this.state.now + nc.respawnSeconds * 1000;
     if (added > 0) this.emit({ type: 'itemAdded', entityId: p.id, item: nc.material, count: added });
     if (added < count) this.error(p, 'Bag full');
+    return this.state.now + nc.respawnSeconds * 1000;
   }
 
   private pickUpBag(p: PlayerEntity, bag: BagEntity) {
@@ -943,8 +995,8 @@ export class Game {
       n += s.count;
       p.bag[i] = null;
     });
-    if (!n) return this.error(p, 'You have no materials to stash');
-    this.emit({ type: 'notice', message: `Stashed ${n} items. They are safe now.`, tone: 'good' });
+    if (!n) return this.error(p, 'You have no resources to stash');
+    this.emit({ type: 'notice', message: `Stashed ${n} resources. They are safe now.`, tone: 'good' });
   }
 
   private withdraw(p: PlayerEntity, material: Material, count: number) {
@@ -954,7 +1006,7 @@ export class Game {
     if (!want) return this.error(p, 'Nothing to withdraw');
     const added = bagAdd(p.bag, material, want, this.cfg.player.stackSize);
     this.state.stash[material] -= added;
-    if (!added) this.error(p, 'Bag full');
+    if (added < want) this.error(p, 'Bag full');
   }
 
   private hasCost(cost: Partial<Record<Material, number>>, times = 1) {
@@ -977,14 +1029,15 @@ export class Game {
     this.emit({ type: 'notice', message: `${bc.name} built.`, tone: 'good' });
   }
 
-  private workOrder(p: PlayerEntity, id: BuildingId, count: number) {
+  private workOrder(p: PlayerEntity, id: BuildingId, output: ItemId, count: number) {
     const bc = this.cfg.buildings.buildings[id];
     const bs = this.state.buildings[id];
     if (!bc || !bs) return;
     if (!this.near(p, `plot-${id}`)) return this.error(p, 'You need to be at the building');
     if (!bs.built) return this.error(p, `Build the ${bc.name} first`);
-    const wo = bc.workOrder;
-    const room = wo.maxQueued - bs.queue.length - bs.ready;
+    const wo = bc.workOrders.find((w) => w.output === output);
+    if (!wo) return;
+    const room = bc.maxQueued - bs.queue.length;
     if (room <= 0) return this.error(p, 'The work order queue is full');
     let n = Math.min(Math.max(1, Math.floor(count)), room);
     while (n > 0 && !this.hasCost(wo.input, n)) n--;
@@ -992,56 +1045,53 @@ export class Game {
     this.payCost(wo.input, n);
     const now = this.state.now;
     const dur = (wo.seconds * 1000) / this.cfg.buildings.workOrderSpeed;
-    let start = Math.max(now, bs.queue[bs.queue.length - 1] ?? now);
+    let start = Math.max(now, bs.queue[bs.queue.length - 1]?.endsAt ?? now);
     for (let i = 0; i < n; i++) {
       start += dur;
-      bs.queue.push(start);
+      bs.queue.push({ output, endsAt: start });
     }
   }
 
-  private collect(p: PlayerEntity, id: BuildingId) {
+  private collect(p: PlayerEntity, id: BuildingId, out: ItemId) {
     const bs = this.state.buildings[id];
-    const bc = this.cfg.buildings.buildings[id];
-    if (!bs || !bc) return;
+    if (!bs) return;
     if (!this.near(p, `plot-${id}`)) return this.error(p, 'You need to be at the building');
-    if (!bs.ready) return this.error(p, 'Nothing is ready yet');
-    const out = bc.workOrder.output;
-    if (isGear(out)) {
-      const where = this.giveGear(p, out);
-      if (!where) return this.error(p, 'Bag full');
-      bs.ready--;
-      if (out === 'ironBlade') this.state.flags.ironBladeCrafted = true;
-      const gc = this.cfg.items.gear[out];
-      const worn = gc.slot === 'mainHand' ? `You take the ${gc.name} in hand.` : `You put on the ${gc.name}.`;
-      this.emit({
-        type: 'notice',
-        message: where === 'equipped' ? worn : `The ${gc.name} is in your bag. Click it to equip.`,
-        tone: 'good',
-      });
-    } else {
-      bs.ready--;
+    const i = bs.ready.indexOf(out);
+    if (i < 0) return this.error(p, 'Nothing is ready yet');
+    if (!isGear(out)) {
+      bs.ready.splice(i, 1);
       this.state.stash[out] += 1;
+      return;
     }
+    const where = this.giveGear(p, out);
+    if (!where) return this.error(p, 'Bag full');
+    bs.ready.splice(i, 1);
+    if (out === 'ironBlade') this.state.flags.ironBladeCrafted = true;
+    const gc = this.cfg.items.gear[out];
+    const worn = gc.slot === 'mainHand' ? `You take the ${gc.name} in hand.` : `You put on the ${gc.name}.`;
+    this.emit({
+      type: 'notice',
+      message: where === 'equipped' ? worn : `The ${gc.name} is in your bag. Click it to equip.`,
+      tone: 'good',
+    });
   }
 
   private updateBuildings() {
     const now = this.state.now;
     for (const id of Object.keys(this.state.buildings) as BuildingId[]) {
       const bs = this.state.buildings[id];
-      const wo = this.cfg.buildings.buildings[id].workOrder;
-      let finished = 0;
-      while (bs.queue.length && bs.queue[0] <= now) {
-        bs.queue.shift();
-        finished++;
-        if (wo.autoCollect && !isGear(wo.output)) this.state.stash[wo.output] += 1;
-        else bs.ready++;
-      }
-      if (!finished) continue;
-      if (isGear(wo.output)) {
-        const name = this.cfg.items.gear[wo.output].name;
-        this.emit({ type: 'notice', message: `The ${name} is ready at the ${this.cfg.buildings.buildings[id].name}.`, tone: 'good' });
-      } else if (!bs.queue.length) {
-        this.emit({ type: 'notice', message: 'Lumber Yard: all planks are sawn and stacked in the stash.', tone: 'info' });
+      const bc = this.cfg.buildings.buildings[id];
+      while (bs.queue.length && bs.queue[0].endsAt <= now) {
+        const out = bs.queue.shift()!.output;
+        const wo = bc.workOrders.find((w) => w.output === out);
+        if (wo?.autoCollect && !isGear(out)) this.state.stash[out] += 1;
+        else bs.ready.push(out);
+        if (isGear(out)) {
+          const name = this.cfg.items.gear[out].name;
+          this.emit({ type: 'notice', message: `The ${name} is ready at the ${bc.name}.`, tone: 'good' });
+        } else if (!bs.queue.length) {
+          this.emit({ type: 'notice', message: 'Lumber Yard: all planks are sawn and stacked in the stash.', tone: 'info' });
+        }
       }
     }
   }
@@ -1117,7 +1167,7 @@ export class Game {
           const old = cfg.buildings.workOrderSpeed;
           const now = this.state.now;
           for (const bs of Object.values(this.state.buildings)) {
-            bs.queue = bs.queue.map((t) => now + ((t - now) * old) / v);
+            bs.queue = bs.queue.map((q) => ({ ...q, endsAt: now + ((q.endsAt - now) * old) / v }));
           }
           cfg.buildings.workOrderSpeed = v;
         }

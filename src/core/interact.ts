@@ -2,8 +2,9 @@
 // (the E key picks this) and the client (the action prompt shows it), so the
 // prompt always names the thing E would use.
 import type { GameConfig } from './config';
-import type { EnemyEntity, Entity, Vec2 } from './types';
-import { dist, type World } from './world';
+import type { EnemyEntity, Entity, GameState, PlayerEntity, Vec2 } from './types';
+import { isGear } from './types';
+import { dist, isFacing, type World } from './world';
 
 /** Collision radius used for edge-to-edge reach checks. */
 export function radiusOf(e: Entity, cfg: GameConfig): number {
@@ -22,6 +23,51 @@ function isInteractable(e: Entity, playerId: string) {
   return (e.type === 'node' && !e.readyAt) || e.type === 'bag' || e.type === 'structure' || isLootableBy(e, playerId);
 }
 
+/** Edge-to-edge distance from a player at `pos` to a decor tree. */
+export function treeGap(world: World, cfg: GameConfig, index: number, pos: Vec2) {
+  const t = world.trees[index];
+  return dist(pos, t) - cfg.zone.decor.treeRadius * t.scale - cfg.player.radius;
+}
+
+/** True when the player's gear, worn or in the bag, can fell the old decor trees. */
+export function canFellOldTrees(p: PlayerEntity, cfg: GameConfig): boolean {
+  const need = cfg.nodes.oldTree.axeTier ?? 1;
+  const carried = [...Object.values(p.equipment), ...p.bag.map((s) => s?.item)];
+  return carried.some((i) => !!i && isGear(i) && (cfg.items.gear[i].axeTier ?? 0) >= need);
+}
+
+/** Fraction of incoming damage absorbed by worn gear, capped well short of immunity. */
+export function totalArmor(equipment: PlayerEntity['equipment'], cfg: GameConfig): number {
+  const sum = Object.values(equipment).reduce((n, g) => n + (g ? (cfg.items.gear[g].armor ?? 0) : 0), 0);
+  return Math.min(0.75, sum);
+}
+
+/**
+ * Who an ability hits when nothing hostile is selected: the nearest living enemy
+ * within `range`, preferring those in front. Shared so the action bar agrees with the core.
+ */
+export function autoTarget(
+  entities: Record<string, Entity>,
+  cfg: GameConfig,
+  pos: Vec2,
+  yaw: number,
+  range: number,
+): EnemyEntity | null {
+  let best: EnemyEntity | null = null;
+  let bestScore = Infinity;
+  for (const e of Object.values(entities)) {
+    if (e.type !== 'enemy' || e.state === 'dead' || e.state === 'reset') continue;
+    const gap = dist(pos, e.pos) - radiusOf(e, cfg) - cfg.player.radius;
+    if (gap > range) continue;
+    const score = gap + (isFacing(pos, yaw, e.pos, cfg.abilities.facingConeDegrees) ? 0 : 1000);
+    if (score < bestScore) {
+      best = e;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
 export type Reachable = { kind: 'entity'; entity: Entity; gap: number } | { kind: 'tree'; index: number; gap: number };
 
 /**
@@ -29,7 +75,7 @@ export type Reachable = { kind: 'entity'; entity: Entity; gap: number } | { kind
  * trees, which only answer when nothing else is in reach.
  */
 export function nearestInteraction(
-  entities: Record<string, Entity>,
+  state: Pick<GameState, 'entities' | 'felledTrees'>,
   world: World,
   cfg: GameConfig,
   playerId: string,
@@ -38,15 +84,15 @@ export function nearestInteraction(
   const range = cfg.player.interactRange;
   const pr = cfg.player.radius;
   let best: Reachable | null = null;
-  for (const e of Object.values(entities)) {
+  for (const e of Object.values(state.entities)) {
     if (!isInteractable(e, playerId)) continue;
     const gap = dist(pos, e.pos) - radiusOf(e, cfg) - pr;
     if (gap <= range && (!best || gap < best.gap)) best = { kind: 'entity', entity: e, gap };
   }
   if (best) return best;
   world.trees.forEach((t, index) => {
-    if (t.border) return;
-    const gap = dist(pos, t) - cfg.zone.decor.treeRadius * t.scale - pr;
+    if (t.border || state.felledTrees[index]) return;
+    const gap = treeGap(world, cfg, index, pos);
     if (gap <= range && (!best || gap < best.gap)) best = { kind: 'tree', index, gap };
   });
   return best;

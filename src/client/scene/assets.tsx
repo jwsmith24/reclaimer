@@ -101,6 +101,49 @@ export function cloneRigged(scene: THREE.Object3D): THREE.Object3D {
   return c;
 }
 
+/**
+ * A copy of a palette texture with some of its colors turned into a gray ramp. Tinting a
+ * material only multiplies, so green cloth can never go gray that way; this repaints it.
+ * `match` picks pixels by hue (degrees), saturation, and value; `dark` and `light` are the
+ * gray ends for the darkest and brightest of them.
+ */
+export function repaint(
+  map: THREE.Texture,
+  match: (h: number, s: number, v: number) => boolean,
+  dark: string,
+  light: string,
+): THREE.Texture {
+  const img = map.image as CanvasImageSource & { width: number; height: number };
+  const canvas = document.createElement('canvas');
+  canvas.width = img.width;
+  canvas.height = img.height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(img, 0, 0);
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const px = data.data;
+  const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const lo = hex(dark);
+  const hi = hex(light);
+  for (let i = 0; i < px.length; i += 4) {
+    const [r, g, b] = [px[i], px[i + 1], px[i + 2]];
+    const max = Math.max(r, g, b);
+    const d = max - Math.min(r, g, b);
+    if (!d) continue;
+    const hue = 60 * (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4);
+    if (!match(hue, d / max, max / 255)) continue;
+    // The palette's cloth and leather run from about 0.2 to 0.8 in value.
+    const t = Math.min(1, Math.max(0, (max / 255 - 0.2) / 0.6));
+    for (let k = 0; k < 3; k++) px[i + k] = lo[k] + (hi[k] - lo[k]) * t;
+  }
+  ctx.putImageData(data, 0, 0);
+  const out = new THREE.CanvasTexture(canvas);
+  out.flipY = map.flipY;
+  out.colorSpace = map.colorSpace;
+  out.wrapS = map.wrapS;
+  out.wrapT = map.wrapT;
+  return out;
+}
+
 export function useStatic(path: string): THREE.Object3D {
   const { scene } = useGltf(path);
   return useMemo(() => cloneStatic(scene), [scene]);

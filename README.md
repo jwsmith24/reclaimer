@@ -26,7 +26,7 @@ A short scene-setting card greets you once the world loads; click or press any k
 | Tab | Cycle enemies in front of you |
 | Left click | Select a target, loot nearby corpses, or interact with a node, bag, or building |
 | Shift-click / Shift+E | Take everything from your corpses within 10 m, no window |
-| 1–4 | Strike, Hamstring, Heavy Swing, Bandage |
+| 1–5 | Strike, Hamstring, Heavy Swing, Bandage, Kick (interrupt) |
 | E | Interact with the nearest thing |
 | Esc | Clear target, cancel cast, close panels |
 | M | Hex map |
@@ -37,17 +37,19 @@ A short scene-setting card greets you once the world loads; click or press any k
 
 Tips:
 
-- Abilities need your target within melee range and roughly in front of you (a 120° cone). Auto-attack runs whenever you are in range and facing your target.
+- Abilities need your target within melee range and roughly in front of you (a 120° cone). With nothing selected, an ability picks the nearest enemy in range. Auto-attack runs whenever you are in range and facing your target.
 - Moving cancels casts, channels, and gathering. Taking damage breaks gathering and Bandage.
-- Bandage costs one herb from your bag. The stash can hand herbs back.
+- Bandage costs one herb from your bag. The stash hands back any resource: one, half, or all of it. Depositing never takes your gear.
 - Wolves can drop herbs, wolf pelts, and wolf meat. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the wolf respawns. Meat has no use yet.
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
-- Only young pines (tier 1) can be chopped. The big old pines of the forest are tier 2: too tough until there are skills.
-- Build the Tannery (10 wood, 5 planks) and stash 5 wolf pelts to stitch a Wolfhide Jerkin. Worn in the chest slot, it cuts damage taken by 15%.
+- Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood.
+- Build the Tannery (10 wood, 5 planks) and stash 5 wolf pelts to stitch a Wolfhide Jerkin. Worn in the chest slot, it cuts damage taken by 15%. Three pelts make a Wolfhide Helmet (5%).
+- The Forge also makes an Iron Axe (12 damage, fells old pines), Iron Shield (10% less damage taken), Iron Helmet (10%), and Iron Armor (25%). Armor from every slot adds up. Orders queue and run one at a time.
 - You start with a Wooden Sword (10 damage). Unarmed you hit for 4. The Forge's Iron Blade (14 damage) lands in your bag; click it to equip, and the old sword goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake empty-handed. A rumor about it goes up on the board. The pack never expires, and picking it up puts your weapon back in your hand.
 - The campfire whittles a new Wooden Sword for 5 wood from the stash, so a death never leaves you stuck.
-- The Mine Ogre winds up Crushing Blow every 12 seconds. Watch its cast bar and the red area in front of it, then step out or around.
+- The Mine Ogre winds up Crushing Blow every 12 seconds. Watch its cast bar and the red area in front of it, then step out or around. Kick can't stop it.
+- Earthshatter is the ogre's bigger attack. It reaches the whole camp, so there is no dodging it: when the ogre glows gold and its cast bar turns gold, Kick (5) it. Kick has an 8 second cooldown and ignores the global one.
 
 ## Tuning
 
@@ -58,7 +60,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `abilities.json` | Costs, cast times, damage multipliers, GCD |
 | `player.json` | Health, energy, regen, speed, sprint, bag size, weapon and auto-attack damage |
 | `items.json` | Gear (weapon damage or armor per item), unarmed damage, campfire recipes |
-| `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, Crushing Blow timing |
+| `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, ogre special attacks |
 | `nodes.json` | Gather times, yields, respawn times, action prompt verbs |
 | `buildings.json` | Building costs, work orders, work order speed |
 | `zone-forest.json` | Intro text; outpost, node, pack, camp, and area positions; decor and fog settings |
@@ -100,7 +102,7 @@ src/
 
 ## Not in this slice
 
-Classes, levels, skills, gear beyond one weapon and one chest piece, followers, more zones, threat tables, party play, save/load, accounts, and multiplayer. State lasts for one browser session; reload to start over.
+Classes, levels, skills, followers, more zones, threat tables, party play, save/load, accounts, and multiplayer. State lasts for one browser session; reload to start over.
 
 ## Deploying
 
