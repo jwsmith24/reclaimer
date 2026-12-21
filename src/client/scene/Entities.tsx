@@ -277,6 +277,16 @@ function EnemyModel({ id }: { id: string }) {
     else if (hover && !dead) setEmissive(g, '#ffffff', 0.18);
     else setEmissive(g, '#000000', 0);
 
+    const sparkle = g.getObjectByName('sparkle');
+    if (sparkle) {
+      const s = gameStore.get();
+      sparkle.visible = dead && e.loot.length > 0 && e.lootOwnerId === s?.playerId;
+      if (sparkle.visible) {
+        sparkle.rotation.y = now / 400;
+        sparkle.position.y = (isOgre ? 2.4 : 1.1) + Math.sin(now / 300) * 0.12;
+      }
+    }
+
     if (isOgre) {
       const tele = g.getObjectByName('telegraph') as THREE.Mesh | undefined;
       const c = e.cast;
@@ -299,6 +309,14 @@ function EnemyModel({ id }: { id: string }) {
   return (
     <group ref={group} {...clickable(id, 'target')}>
       <group ref={inner}>{isOgre ? <OgreBody arm={arm} /> : <WolfBody />}</group>
+      <mesh name="sparkle" visible={false} raycast={() => null}>
+        <octahedronGeometry args={[0.18, 0]} />
+        <meshBasicMaterial color="#ffd54a" toneMapped={false} />
+        <mesh raycast={() => null}>
+          <sphereGeometry args={[0.38, 12, 8]} />
+          <meshBasicMaterial color="#ffcf3a" transparent opacity={0.25} depthWrite={false} toneMapped={false} />
+        </mesh>
+      </mesh>
       {isOgre && <Telegraph cfgRange={config.enemies.types.ogre.special!.range} radius={radius} />}
     </group>
   );

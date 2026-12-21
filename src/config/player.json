@@ -19,5 +19,6 @@
   "meleeRange": 3.5,
   "autoAttackMultiplier": 1,
   "ironBladeBonus": 0.4,
-  "interactRange": 4
+  "interactRange": 4,
+  "areaLootRadius": 10
 }

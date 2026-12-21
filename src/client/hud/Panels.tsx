@@ -214,6 +214,58 @@ function BuildingPanel({ building }: { building: BuildingId }) {
   );
 }
 
+type LootRow = { item: Material; count: number; sourceIds: string[] };
+
+/**
+ * Loot window: one corpse, or every nearby corpse after a shift-click / Shift+E.
+ * Like items from several corpses merge into one row; taking it pulls from each.
+ */
+function LootPanel({ sourceIds }: { sourceIds: string[] }) {
+  // Joined string so the selector result compares by value.
+  const joined = useGame((s) => {
+    const out: string[] = [];
+    for (const id of sourceIds) {
+      const e = s.entities[id];
+      if (e?.type !== 'enemy' || e.state !== 'dead' || e.lootOwnerId !== s.playerId) continue;
+      for (const l of e.loot) out.push(`${id}|${l.item}|${l.count}`);
+    }
+    return out.join(';');
+  });
+  const rows: LootRow[] = [];
+  for (const r of joined ? joined.split(';') : []) {
+    const [sourceId, item, count] = r.split('|');
+    let row = rows.find((x) => x.item === item);
+    if (!row) rows.push((row = { item: item as Material, count: 0, sourceIds: [] }));
+    row.count += Number(count);
+    row.sourceIds.push(sourceId);
+  }
+  const corpses = new Set(rows.flatMap((r) => r.sourceIds)).size;
+  const name = useGame((s) => s.entities[sourceIds[0]]?.name ?? 'Corpse');
+  const empty = rows.length === 0;
+  useEffect(() => {
+    if (empty) close();
+  }, [empty]);
+  if (empty) return null;
+  const take = (r: LootRow) => r.sourceIds.forEach((sourceId) => sendIntent({ type: 'takeLoot', sourceId, item: r.item }));
+  return (
+    <Modal title={corpses > 1 ? `Loot: ${corpses} corpses` : `Loot: ${name}`} onClose={close}>
+      <div className="loot-list">
+        {rows.map((r) => (
+          <button key={r.item} className="loot-row" onClick={() => take(r)}>
+            <span className="loot-icon">{MAT_ICON[r.item]}</span>
+            <span className="loot-name">{MAT_NAME[r.item]}</span>
+            <span className="loot-count">×{r.count}</span>
+          </button>
+        ))}
+      </div>
+      <div className="loot-actions">
+        <span className="hint">Click an item to take it.</span>
+        <button onClick={() => rows.forEach(take)}>Take all</button>
+      </div>
+    </Modal>
+  );
+}
+
 export function StructurePanels() {
   const panel = useUi((u) => u.panel);
   const plot = useGame((s) => {
@@ -221,6 +273,7 @@ export function StructurePanels() {
     return st?.type === 'structure' ? st.plot : undefined;
   });
   if (!panel) return null;
+  if (panel.kind === 'loot') return <LootPanel sourceIds={panel.sourceIds ?? [panel.structureId]} />;
   if (panel.kind === 'stash') return <StashPanel />;
   if (panel.kind === 'board') return <RumorBoardPanel />;
   if (panel.kind === 'plot' && plot) return <BuildingPanel building={plot} />;

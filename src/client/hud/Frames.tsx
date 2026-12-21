@@ -5,7 +5,7 @@ import { ABILITY_ORDER } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
-import { config, localPlayer, onGameEvent, sendIntent, setUi, useGame, useUi } from '../store';
+import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, useGame, useUi } from '../store';
 
 /** Re-renders every animation frame while `active`. */
 export function useFrameNow(active = true) {
@@ -360,7 +360,13 @@ export function Tooltip() {
   let hint = '';
   if (e.type === 'enemy') {
     title = e.name;
-    hint = e.state === 'dead' ? 'Dead' : 'Click to target';
+    const mine = e.lootOwnerId === gameStore.get()?.playerId;
+    hint =
+      e.state !== 'dead'
+        ? 'Click to target'
+        : e.loot.length && mine
+          ? 'Click or E to loot · Shift-click to loot all nearby'
+          : 'Dead';
   } else if (e.type === 'node') {
     const nc = config.nodes[e.nodeType];
     title = e.name;

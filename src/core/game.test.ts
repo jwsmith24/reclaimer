@@ -215,28 +215,67 @@ describe('wolf flee chance', () => {
 });
 
 describe('wolf loot', () => {
-  it('autoloots each drop that rolls into the killer bag', () => {
+  function killWolves(chance: number, ids = ['pack-a-wolf-0']) {
     const config = loadConfig();
-    for (const l of config.enemies.types.wolf.loot!) l.chance = 1;
-    const game = new Game({ config, clock: () => 1_000_000, seed: 5 });
+    for (const l of config.enemies.types.wolf.loot!) l.chance = chance;
+    let t = 1_000_000;
+    const game = new Game({ config, clock: () => t, seed: 5 });
     const p = game.state.entities[game.state.playerId] as PlayerEntity;
-    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
-    p.pos = { x: wolf.pos.x, z: wolf.pos.z - 2 };
-    p.yaw = 0;
-    game.handle({ type: 'target', entityId: p.id, targetId: wolf.id });
-    game.handle({ type: 'debug', entityId: p.id, action: { kind: 'killTarget' } });
-    const items = p.bag.filter(Boolean).map((s) => s!.item).sort();
-    expect(items).toEqual(['herb', 'meat', 'pelt']);
+    const wolves = ids.map((id) => game.state.entities[id] as EnemyEntity);
+    for (const w of wolves) {
+      p.targetId = w.id;
+      game.handle({ type: 'debug', entityId: p.id, action: { kind: 'killTarget' } });
+    }
+    p.pos = { x: wolves[0].pos.x, z: wolves[0].pos.z - 2 };
+    game.drainEvents();
+    return { game, p, wolves, advance: (ms: number) => (t += ms) };
+  }
+  const bagItems = (p: PlayerEntity) => p.bag.filter(Boolean).map((s) => s!.item).sort();
+
+  it('leaves drops on the corpse instead of the bag', () => {
+    const { p, wolves } = killWolves(1);
+    expect(p.bag.every((s) => !s)).toBe(true);
+    expect(wolves[0].loot.map((s) => s.item).sort()).toEqual(['herb', 'meat', 'pelt']);
+    expect(wolves[0].lootOwnerId).toBe(p.id);
+  });
+
+  it('opens a loot window and takes only the chosen item', () => {
+    const { game, p, wolves } = killWolves(1);
+    game.handle({ type: 'interact', entityId: p.id, targetId: wolves[0].id });
+    const open = game.drainEvents().find((e) => e.type === 'openPanel');
+    expect(open).toMatchObject({ panel: 'loot', structureId: wolves[0].id, sourceIds: [wolves[0].id] });
+    game.handle({ type: 'takeLoot', entityId: p.id, sourceId: wolves[0].id, item: 'pelt' });
+    expect(bagItems(p)).toEqual(['pelt']);
+    expect(wolves[0].loot.map((s) => s.item).sort()).toEqual(['herb', 'meat']);
+    expect(p.targetId).toBe(null);
+  });
+
+  it('area loot lists every lootable corpse in range', () => {
+    const { game, p, wolves } = killWolves(1, ['pack-a-wolf-0', 'pack-a-wolf-1', 'pack-b-wolf-0']);
+    wolves[1].pos = { x: wolves[0].pos.x + 3, z: wolves[0].pos.z };
+    wolves[2].pos = { x: wolves[0].pos.x + 25, z: wolves[0].pos.z };
+    game.handle({ type: 'interact', entityId: p.id, targetId: wolves[0].id, area: true });
+    const open = game.drainEvents().find((e) => e.type === 'openPanel') as { sourceIds: string[] };
+    expect(open.sourceIds.sort()).toEqual([wolves[0].id, wolves[1].id].sort());
+    game.handle({ type: 'takeLoot', entityId: p.id, sourceId: wolves[1].id, item: 'herb' });
+    expect(bagItems(p)).toEqual(['herb']);
+  });
+
+  it('refuses out-of-range takes and clears loot on respawn', () => {
+    const { game, p, wolves, advance } = killWolves(1);
+    p.pos = { x: wolves[0].pos.x + 30, z: wolves[0].pos.z };
+    game.handle({ type: 'takeLoot', entityId: p.id, sourceId: wolves[0].id, item: 'pelt' });
+    expect(errors(game.drainEvents())).toContain('Too far away');
+    advance(200_000);
+    game.tick();
+    expect(wolves[0].state).not.toBe('dead');
+    expect(wolves[0].loot).toEqual([]);
   });
 
   it('drops nothing when no roll succeeds', () => {
-    const config = loadConfig();
-    for (const l of config.enemies.types.wolf.loot!) l.chance = 0;
-    const game = new Game({ config, clock: () => 1_000_000, seed: 5 });
-    const p = game.state.entities[game.state.playerId] as PlayerEntity;
-    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
-    p.targetId = wolf.id;
-    game.handle({ type: 'debug', entityId: p.id, action: { kind: 'killTarget' } });
+    const { p, wolves } = killWolves(0);
+    expect(wolves[0].loot).toEqual([]);
+    expect(wolves[0].lootOwnerId).toBe(null);
     expect(p.bag.every((s) => !s)).toBe(true);
   });
 });

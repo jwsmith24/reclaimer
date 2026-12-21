@@ -44,6 +44,8 @@ export function createEnemy(
     wanderTarget: null,
     nextWanderAt: 0,
     moving: false,
+    loot: [],
+    lootOwnerId: null,
   };
 }
 

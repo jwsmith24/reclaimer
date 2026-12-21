@@ -24,7 +24,8 @@ There is no tutorial or quest log. The rumor board in the outpost is the only so
 | Left mouse drag | Orbit the camera only |
 | Mouse wheel | Zoom |
 | Tab | Cycle enemies in front of you |
-| Left click | Select a target, or interact with a node, bag, or building |
+| Left click | Select a target, loot a corpse, or interact with a node, bag, or building |
+| Shift-click / Shift+E | Loot every corpse of yours within 10 m in one window |
 | 1–4 | Strike, Hamstring, Heavy Swing, Bandage |
 | E | Interact with the nearest thing |
 | Esc | Clear target, cancel cast, close panels |
@@ -38,7 +39,7 @@ Tips:
 - Abilities need your target within melee range and roughly in front of you (a 120° cone). Auto-attack runs whenever you are in range and facing your target.
 - Moving cancels casts, channels, and gathering. Taking damage breaks gathering and Bandage.
 - Bandage costs one herb from your bag. The stash can hand herbs back.
-- Wolves can drop herbs, wolf pelts, and wolf meat straight into your bag. Pelts and meat have no use yet.
+- Wolves can drop herbs, wolf pelts, and wolf meat. A gold sparkle marks a corpse with loot: click it (or press E) to open the loot window, then take single items or Take all. Unlooted items vanish when the wolf respawns. Pelts and meat have no use yet.
 - If you die, your bag drops where you fell. A rumor about it goes up on the board. The bag never expires.
 - The Mine Ogre winds up Crushing Blow every 12 seconds. Watch its cast bar and the red area in front of it, then step out or around.
 

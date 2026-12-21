@@ -95,6 +95,9 @@ export interface EnemyEntity extends BaseEntity {
   wanderTarget: Vec2 | null;
   nextWanderAt: number;
   moving: boolean;
+  /** Items left on the corpse; only lootOwnerId may take them. Cleared on respawn. */
+  loot: BagSlot[];
+  lootOwnerId: string | null;
 }
 
 export interface NodeEntity extends BaseEntity {
@@ -194,7 +197,8 @@ export type Intent =
   | { type: 'target'; entityId: string; targetId: string | null }
   | { type: 'tabTarget'; entityId: string }
   | { type: 'cast'; entityId: string; ability: AbilityId }
-  | { type: 'interact'; entityId: string; targetId?: string }
+  | { type: 'interact'; entityId: string; targetId?: string; area?: boolean }
+  | { type: 'takeLoot'; entityId: string; sourceId: string; item: Material }
   | { type: 'cancel'; entityId: string }
   | { type: 'deposit'; entityId: string }
   | { type: 'withdraw'; entityId: string; material: Material; count: number }
@@ -218,7 +222,7 @@ export type DebugKey =
 // ---------------------------------------------------------------------------
 // Events: core -> client
 
-export type PanelId = 'stash' | 'board' | 'plot';
+export type PanelId = 'stash' | 'board' | 'plot' | 'loot';
 
 export type GameEvent =
   | {
@@ -237,7 +241,14 @@ export type GameEvent =
   | { type: 'died'; entityId: string }
   | { type: 'howl'; entityId: string }
   | { type: 'castStarted'; entityId: string; name: string }
-  | { type: 'openPanel'; entityId: string; panel: PanelId; structureId: string }
+  | {
+      type: 'openPanel';
+      entityId: string;
+      panel: PanelId;
+      structureId: string;
+      /** For loot: every corpse whose items the window shows. */
+      sourceIds?: string[];
+    }
   | { type: 'correction'; entityId: string; pos: Vec2; yaw: number }
   | { type: 'rumorAdded'; rumorId: string }
   | { type: 'rumorCleared'; rumorId: string };

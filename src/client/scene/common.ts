@@ -1,5 +1,5 @@
 import type { ThreeEvent } from '@react-three/fiber';
-import { useGame, sendIntent, setUi } from '../store';
+import { useGame, sendIntent, setUi, gameStore } from '../store';
 import { wasClick } from '../controller';
 import type { Entity } from '../../core/types';
 
@@ -22,7 +22,11 @@ export function clickable(id: string, kind: 'target' | 'interact') {
     onClick: (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation();
       if (e.button !== 0 || !wasClick()) return;
-      if (kind === 'target') sendIntent({ type: 'target', targetId: id });
+      const e2 = gameStore.get()?.entities[id];
+      // Corpses are looted rather than targeted; shift-click loots everything nearby.
+      if (e2?.type === 'enemy' && e2.state === 'dead') {
+        sendIntent({ type: 'interact', targetId: id, area: e.nativeEvent.shiftKey });
+      } else if (kind === 'target') sendIntent({ type: 'target', targetId: id });
       else sendIntent({ type: 'interact', targetId: id });
     },
     onPointerOver: (e: ThreeEvent<PointerEvent>) => {
