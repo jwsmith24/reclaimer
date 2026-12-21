@@ -101,15 +101,16 @@ src/
 | `npm run typecheck` | Type-check everything |
 | `npm run build` | Type-check and build to `dist/` |
 
-## Forest art
+## World art
 
-The trees, stumps, rocks, undergrowth and soil texture are our own, built in Blender by a script: `art/forest.py`. To change them, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
+Everything in the world except the characters and their gear is our own, built in Blender by two scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, soil) and `art/outpost.py` (the outpost, its buildings, and the old ore camp). They share `art/kit.py`. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/forest.py
+uv run --python 3.13 --with bpy==5.3.1 --with numpy art/outpost.py
 ```
 
-It writes to `public/models/forest`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance. `src/client/scene/Forest.tsx` places it all and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`.
+They write to `public/models/forest` and `public/models/outpost`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance. `src/client/scene/Outpost.tsx` places the outpost and camp; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`.
 
 ## Not in this slice
 
@@ -129,4 +130,4 @@ Then open http://localhost:4173/reclaimer/.
 
 ## Credits
 
-The forest is our own (see Forest art). The buildings, props, hero and gear are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Medieval Hexagon Pack and the Adventurers Character Pack (the Rogue, plus its one-handed sword and axe in `public/models/gear`). They live in `public/models`. The pickaxe is built in code, since neither pack has one.
+The world is our own (see World art). The hero and gear are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Adventurers Character Pack's Rogue, plus its one-handed sword and axe in `public/models/gear`. The pickaxe is built in code. `public/models/env` holds props from their Medieval Hexagon Pack that the game no longer uses.

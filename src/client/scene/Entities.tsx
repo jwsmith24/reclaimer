@@ -620,25 +620,15 @@ function NodeModel({ id }: { id: string }) {
       )}
       {node.nodeType === 'herb' && (
         <>
-          <group ref={full}>
-            {[0, 1, 2, 3, 4].map((i) => (
-              <mesh key={i} position={[Math.sin(i * 1.3) * 0.2, 0.3, Math.cos(i * 1.3) * 0.2]} rotation={[0.3 * Math.sin(i), i, 0.3]}>
-                <coneGeometry args={[0.12, 0.7, 4]} />
-                <meshLambertMaterial color="#7fae6a" />
-              </mesh>
-            ))}
-            {[0, 1, 2].map((i) => (
-              <mesh key={i} position={[Math.sin(i * 2.1) * 0.18, 0.7, Math.cos(i * 2.1) * 0.18]}>
-                <sphereGeometry args={[0.09, 6, 5]} />
-                <meshLambertMaterial color="#e6e8ff" emissive="#6a70a0" userData={{ fixed: true }} />
-              </mesh>
-            ))}
+          {/* Unseen: a small plant is fiddly to click by its leaves alone. */}
+          <mesh position={[0, 0.45, 0]} visible={false}>
+            <cylinderGeometry args={[0.5, 0.5, 0.9, 8]} />
+          </mesh>
+          <group ref={full} rotation={[0, rot, 0]} scale={0.95 + 0.25 * Math.abs(rot / (Math.PI * 2))}>
+            <ForestModel name="silverleaf" sway={0.05} />
           </group>
-          <group ref={depleted}>
-            <mesh position={[0, 0.08, 0]}>
-              <coneGeometry args={[0.2, 0.18, 5]} />
-              <meshLambertMaterial color="#6a5a3a" />
-            </mesh>
+          <group ref={depleted} rotation={[0, rot, 0]}>
+            <ForestModel name="silverleaf_cut" />
           </group>
         </>
       )}

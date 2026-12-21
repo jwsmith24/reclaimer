@@ -5,3 +5,4 @@ dist
 
 # Screenshots and debug captures; real assets live under public/
 /*.png
+__pycache__

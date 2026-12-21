@@ -1,6 +1,7 @@
-// KayKit models (CC0, Kay Lousberg, www.kaylousberg.com), served from public/models.
-import { useEffect, useMemo } from 'react';
-import { useLoader, type ThreeElements } from '@react-three/fiber';
+// Loads models from public/models: our own (see art/), plus the KayKit hero and gear
+// (CC0, Kay Lousberg, www.kaylousberg.com).
+import { useEffect } from 'react';
+import { useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -15,21 +16,14 @@ export const ALL_MODELS = [
   'gear/sword_1handed.gltf',
   'gear/axe_1handed.gltf',
   ...['old_pine_a', 'old_pine_b', 'old_pine_c', 'dead_pine'].flatMap((n) => [`forest/${n}.glb`, `forest/${n}_far.glb`]),
-  ...['young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
+  ...['silverleaf', 'silverleaf_cut', 'young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
   ...['grass', 'fern', 'bramble', 'deadwood'].map((n) => `forest/${n}.glb`),
-  'env/building_lumbermill_blue.gltf',
-  'env/building_blacksmith_blue.gltf',
-  'env/building_mine_blue.gltf',
-  'env/building_stage_A.gltf',
-  'env/tent.gltf',
-  'env/barrel.gltf',
-  'env/crate_A_big.gltf',
-  'env/crate_open.gltf',
-  'env/resource_lumber.gltf',
-  'env/resource_stone.gltf',
-  'env/wheelbarrow.gltf',
-  'env/weaponrack.gltf',
-  'env/sack.gltf',
+  ...[
+    ...['stake_a', 'stake_b', 'stake_c', 'stake_broken', 'stake_rail', 'gate', 'campfire', 'log_seat', 'chest', 'board'],
+    ...['barrel', 'crate', 'crate_open', 'sacks', 'ruin_a', 'ruin_b', 'wagon', 'tent', 'tent_torn', 'foundation'],
+    ...['lumber_yard', 'saw', 'plank', 'forge', 'weapon_rack', 'tannery', 'tan_frame', 'hide_wolf', 'hide_scraped', 'pelt'],
+    ...['mine', 'mine_cart', 'spoil', 'bones', 'signpost'],
+  ].map((n) => `outpost/${n}.glb`),
 ];
 
 // Download progress for the loading overlay. GLTFLoader reports through the default manager.
@@ -73,7 +67,7 @@ export function preloadModels() {
 
 /**
  * Weathers a KayKit material: mutes its candy colors by `amount` (0 to 1) and darkens it
- * a little, so the pack's buildings and hero sit in the same world as the forest.
+ * a little, so the pack's hero and gear sit in the same world as our own models.
  */
 function weather(m: THREE.Material, amount: number): THREE.Material {
   m.onBeforeCompile = (s) => {
@@ -157,11 +151,6 @@ export function repaint(
   return out;
 }
 
-export function useStatic(path: string): THREE.Object3D {
-  const { scene } = useGltf(path);
-  return useMemo(() => cloneStatic(scene), [scene]);
-}
-
 /** Mesh parts with node transforms baked into the geometry, ready for InstancedMesh. */
 export function bakedParts(scene: THREE.Object3D): { geometry: THREE.BufferGeometry; material: THREE.Material }[] {
   scene.updateMatrixWorld(true);
@@ -172,18 +161,4 @@ export function bakedParts(scene: THREE.Object3D): { geometry: THREE.BufferGeome
     out.push({ geometry: m.geometry.clone().applyMatrix4(m.matrixWorld), material: m.material as THREE.Material });
   });
   return out;
-}
-
-/** A static model placed in the world. */
-export function Model({
-  path,
-  scale = 1,
-  ...props
-}: { path: string; scale?: number } & Omit<ThreeElements['group'], 'scale'>) {
-  const obj = useStatic(path);
-  return (
-    <group {...props}>
-      <primitive object={obj} scale={scale} />
-    </group>
-  );
 }
