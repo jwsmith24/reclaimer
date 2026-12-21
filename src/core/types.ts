@@ -241,6 +241,8 @@ export type Intent =
   | { type: 'setName'; entityId: string; name: string }
   | { type: 'cancel'; entityId: string }
   | { type: 'deposit'; entityId: string }
+  /** Break down gear in the bag. `item` guards against the slot having changed since the click. */
+  | { type: 'scrap'; entityId: string; bagIndex: number; item: GearId }
   | { type: 'withdraw'; entityId: string; material: Material; count: number }
   | { type: 'build'; entityId: string; building: BuildingId }
   | { type: 'workOrder'; entityId: string; building: BuildingId; output: ItemId; count: number }

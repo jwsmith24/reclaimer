@@ -634,3 +634,39 @@ describe('forge recipes from the ogre', () => {
     expect(queue.map((q) => q.output)).toEqual(['ironBlade', ...locked]);
   });
 });
+
+describe('scrapping gear', () => {
+  it('turns bag gear into stash materials, only at the stash', () => {
+    const { game, p, teleport } = setup();
+    p().bag[0] = { item: 'woodenSword', count: 1 };
+    p().bag[1] = { item: 'ironShield', count: 1 };
+    const scrap = (bagIndex: number, item: 'woodenSword' | 'ironShield') =>
+      game.handle({ type: 'scrap', entityId: p().id, bagIndex, item });
+    teleport(0, 40);
+    scrap(0, 'woodenSword');
+    expect(errors(game.drainEvents())).toContain('You need to be at the outpost stash');
+    expect(p().bag[0]).not.toBeNull();
+    const stash = game.state.entities['stash'];
+    teleport(stash.pos.x + 2, stash.pos.z);
+    scrap(1, 'woodenSword'); // stale click: the slot holds something else
+    expect(p().bag[1]?.item).toBe('ironShield');
+    scrap(0, 'woodenSword');
+    scrap(0, 'woodenSword');
+    scrap(1, 'ironShield');
+    expect(game.state.stash).toMatchObject({ wood: 2, ore: 4, plank: 2 });
+    expect(p().bag.every((s) => !s)).toBe(true);
+    expect(p().equipment.mainHand).toBe('woodenSword');
+  });
+
+  it('never gives back more than the item cost', () => {
+    const { items, buildings } = loadConfig();
+    const costs = [
+      ...Object.values(buildings.buildings).flatMap((b) => b.workOrders.map((w) => [w.output, w.input] as const)),
+      ...Object.entries(items.campfireRecipes).map(([g, r]) => [g, r.cost] as const),
+    ];
+    for (const [out, cost] of costs) {
+      const scrap = items.gear[out as keyof typeof items.gear]?.scrap ?? {};
+      for (const [m, n] of Object.entries(scrap)) expect(n).toBeLessThan(cost[m as keyof typeof cost] ?? 0);
+    }
+  });
+});

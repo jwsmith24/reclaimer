@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, GearId, Material } from '../../core/types';
 import { isGear, MATERIALS } from '../../core/types';
@@ -58,6 +58,47 @@ function Cost({ cost, times = 1 }: { cost: Partial<Record<Material, number>>; ti
 
 // --------------------------------------------------------------------------
 
+/** Gear in the bag that can be broken down. Each needs a second click, since there is no undo. */
+function ScrapList() {
+  const bag = useGame((s) => localPlayer(s)!.bag);
+  const [arming, setArming] = useState<string | null>(null);
+  const gear = bag.flatMap((s, bagIndex) => (s && isGear(s.item) ? [{ item: s.item, bagIndex }] : []));
+  if (!gear.length) return <p className="hint">Unwanted gear in your bag can be scrapped here for materials.</p>;
+  return (
+    <div className="scrap-list">
+      <div className="wo-title">Scrap gear from your bag</div>
+      {gear.map(({ item, bagIndex }) => {
+        const key = `${bagIndex}-${item}`;
+        const armed = arming === key;
+        return (
+          <div key={key} className="stash-row">
+            <span className="stash-icon">{MAT_ICON[item]}</span>
+            <span className="stash-name">{MAT_NAME[item]}</span>
+            <span className="hint scrap-yield">
+              {Object.entries(config.items.gear[item].scrap)
+                .map(([m, n]) => `+${n} ${MAT_NAME[m as Material]}`)
+                .join(', ')}
+            </span>
+            <span className="stash-actions">
+              <button
+                className={armed ? 'armed' : ''}
+                onBlur={() => setArming(null)}
+                onPointerLeave={() => setArming(null)}
+                onClick={() => {
+                  if (armed) sendIntent({ type: 'scrap', bagIndex, item });
+                  setArming(armed ? null : key);
+                }}
+              >
+                {armed ? 'Confirm' : 'Scrap'}
+              </button>
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function StashPanel() {
   const stash = useGame((s) => s.stash);
   const bag = useGame((s) => localPlayer(s)!.bag);
@@ -92,6 +133,7 @@ function StashPanel() {
         Deposit all resources ({carrying})
       </button>
       <p className="hint">Herbs fuel Bandage (4). Keep a few in your bag.</p>
+      <ScrapList />
     </Modal>
   );
 }

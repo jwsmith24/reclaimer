@@ -118,6 +118,8 @@ export class Game {
         return;
       case 'deposit':
         return this.deposit(p);
+      case 'scrap':
+        return this.scrap(p, intent.bagIndex, intent.item);
       case 'withdraw':
         return this.withdraw(p, intent.material, intent.count);
       case 'build':
@@ -1017,6 +1019,16 @@ export class Game {
     });
     if (!n) return this.error(p, 'You have no resources to stash');
     this.emit({ type: 'notice', message: `Stashed ${n} resources. They are safe now.`, tone: 'good' });
+  }
+
+  /** Breaks down a piece of gear from the bag; its materials go straight into the stash. */
+  private scrap(p: PlayerEntity, bagIndex: number, item: GearId) {
+    if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the outpost stash');
+    if (!isGear(item) || p.bag[bagIndex]?.item !== item) return;
+    const gc = this.cfg.items.gear[item];
+    p.bag[bagIndex] = null;
+    for (const [m, n] of Object.entries(gc.scrap)) this.state.stash[m as Material] += n ?? 0;
+    this.emit({ type: 'notice', message: `You break down the ${gc.name}. The scraps are in the stash.`, tone: 'good' });
   }
 
   private withdraw(p: PlayerEntity, material: Material, count: number) {

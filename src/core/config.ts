@@ -19,6 +19,8 @@ export interface GearConfig {
   armor?: number;
   /** Highest tree tier this can fell, equipped or carried (axes only). */
   axeTier?: number;
+  /** What scrapping it at the stash gives back, about half its cost. */
+  scrap: Partial<Record<Material, number>>;
   description: string;
 }
 

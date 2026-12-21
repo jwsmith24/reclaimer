@@ -694,6 +694,24 @@ button.glow {
   padding: 2px 6px;
   font-size: 12px;
 }
+.stash-actions button.armed {
+  background: linear-gradient(#8a2d22, #5a1a14);
+  border-color: var(--gold);
+}
+.scrap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--panel-edge);
+}
+.scrap-list .stash-actions button {
+  width: 60px;
+}
+.hint.scrap-yield {
+  margin: 0;
+}
 
 .rumor-cards {
   display: grid;

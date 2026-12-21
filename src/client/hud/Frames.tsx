@@ -348,7 +348,7 @@ export function BagPanel() {
               <div
                 key={i}
                 className={`bag-slot ${gear ? 'gear' : ''}`}
-                data-tip={s ? (gear ? gearTip(s.item as GearId, 'Click to equip') : `${MAT_NAME[s.item]} ×${s.count}`) : undefined}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, 'Click to equip\nScrap it at the stash') : `${MAT_NAME[s.item]} ×${s.count}`) : undefined}
                 onClick={gear ? () => sendIntent({ type: 'equip', bagIndex: i }) : undefined}
               >
                 {s && (
