@@ -19,6 +19,8 @@ export const controller = {
   lmb: false,
   rmb: false,
   dragDist: 0,
+  /** Both buttons were held at some point during the current press. */
+  chord: false,
   lastSentAt: 0,
   lastSent: { x: 0, z: 0, yaw: 0 },
   walkPhase: 0,
@@ -176,12 +178,27 @@ export function installKeyboard() {
 // Mouse: right drag orbits and turns, left drag orbits only, wheel zooms.
 
 export function installMouse(el: HTMLElement) {
+  // Browsers fire pointerdown/pointerup only for the first button pressed and
+  // the last released; chorded presses arrive as pointermove. So read the full
+  // `buttons` bitmask on every event instead of trusting `button`.
+  const sync = (e: PointerEvent) => {
+    controller.lmb = (e.buttons & 1) !== 0;
+    controller.rmb = (e.buttons & 2) !== 0;
+    if (controller.lmb && controller.rmb) controller.chord = true;
+  };
+  // Only presses that start on the 3D view drive the camera, not drags on HUD panels.
+  let pressing = false;
   const down = (e: PointerEvent) => {
-    if (e.button === 0) controller.lmb = true;
-    if (e.button === 2) controller.rmb = true;
+    // A pointerdown starts a fresh press: no buttons were held before it.
+    pressing = true;
     controller.dragDist = 0;
+    controller.chord = false;
+    sync(e);
   };
   const move = (e: PointerEvent) => {
+    if (!pressing) return;
+    sync(e);
+    if (!e.buttons) pressing = false;
     if (!controller.lmb && !controller.rmb) return;
     controller.dragDist += Math.abs(e.movementX) + Math.abs(e.movementY);
     if (controller.dragDist < 4) return;
@@ -189,8 +206,9 @@ export function installMouse(el: HTMLElement) {
     controller.camPitch = Math.min(1.35, Math.max(-0.25, controller.camPitch + e.movementY * 0.005));
   };
   const up = (e: PointerEvent) => {
-    if (e.button === 0) controller.lmb = false;
-    if (e.button === 2) controller.rmb = false;
+    if (!pressing) return;
+    sync(e);
+    if (!e.buttons) pressing = false;
   };
   const wheel = (e: WheelEvent) => {
     e.preventDefault();
@@ -212,8 +230,11 @@ export function installMouse(el: HTMLElement) {
   };
 }
 
-/** True when the last left-button press was a click rather than a camera drag. */
-export const wasClick = () => controller.dragDist < 6;
+/**
+ * True when the last left-button press was a click: not a camera drag, and not
+ * part of a both-buttons press (which runs the character forward).
+ */
+export const wasClick = () => controller.dragDist < 6 && !controller.chord;
 
 // Dev-only handle for scripted playtests and console poking.
 if (import.meta.env.DEV) {
