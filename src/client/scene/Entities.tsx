@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { EnemyEntity, Entity, NodeEntity } from '../../core/types';
+import type { EnemyEntity, Entity, NodeEntity, PlayerEntity } from '../../core/types';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, uiStore, world } from '../store';
 import { clickable, COLORS, smoothing, useEntityIds } from './common';
-import { Model } from './assets';
+import { cloneRigged, Model, useGltf } from './assets';
 import { TREE_SCALE } from './Environment';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
@@ -39,12 +39,62 @@ function setEmissive(group: THREE.Object3D, color: THREE.ColorRepresentation, in
 // --------------------------------------------------------------------------
 // Player
 
+/** KayKit Knight scale: the model is ~2.4 units tall; this gives a ~1.9 m character. */
+const KNIGHT_SCALE = 0.8;
+/** Props baked into the Knight rig that this game never shows. */
+const KNIGHT_HIDDEN = ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '2H_Sword'];
+const SWORD_TINT: Record<string, string> = { woodenSword: '#c08a52', ironBlade: '#ffffff' };
+const SWINGS = ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop'];
+
+/** Picks the looping base animation for this frame. */
+function knightLoop(p: PlayerEntity): string {
+  const c = p.cast;
+  if (c?.kind === 'gather') return c.name.startsWith('Pick') ? 'Interact' : '1H_Melee_Attack_Chop';
+  if (c?.ability === 'bandage') return 'Use_Item';
+  if (c?.ability === 'heavySwing') return 'Block';
+  if (controller.moving) {
+    if (controller.moveFwd < 0) return 'Walking_Backwards';
+    if (!controller.moveFwd && controller.moveStrafe) return controller.moveStrafe > 0 ? 'Running_Strafe_Right' : 'Running_Strafe_Left';
+    return 'Running_A';
+  }
+  return 'Idle';
+}
+
 function PlayerModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
-  const sword = useRef<THREE.Group>(null);
-  const blade = useRef<THREE.MeshLambertMaterial>(null);
-  const body = useRef<THREE.Group>(null);
-  useFrame(() => {
+  const gltf = useGltf('Knight.glb');
+  const rig = useMemo(() => {
+    const root = cloneRigged(gltf.scene);
+    let sword: THREE.Mesh | undefined;
+    root.traverse((o) => {
+      if (KNIGHT_HIDDEN.includes(o.name)) o.visible = false;
+      if (o.name === '1H_Sword') sword = o as THREE.Mesh;
+    });
+    const mixer = new THREE.AnimationMixer(root);
+    const actions = new Map(gltf.animations.map((a) => [a.name, mixer.clipAction(a)]));
+    for (const name of SWINGS) {
+      const a = actions.get(name);
+      if (a) {
+        a.setLoop(THREE.LoopOnce, 1);
+        a.clampWhenFinished = true;
+      }
+    }
+    return { root, sword, mixer, actions };
+  }, [gltf]);
+  const current = useRef<THREE.AnimationAction | null>(null);
+  const swingSeen = useRef(-1e9);
+  const swingUntil = useRef(0);
+  const swingIdx = useRef(0);
+
+  const play = (name: string, fade = 0.18) => {
+    const next = rig.actions.get(name);
+    if (!next || next === current.current) return;
+    next.reset().setEffectiveWeight(1).fadeIn(fade).play();
+    current.current?.fadeOut(fade);
+    current.current = next;
+  };
+
+  useFrame((_, dt) => {
     const g = group.current;
     const p = get(id);
     if (!g || !p || p.type !== 'player') return;
@@ -53,48 +103,33 @@ function PlayerModel({ id }: { id: string }) {
     g.position.set(x, y, z);
     g.rotation.y = controller.yaw;
     overlay.setPosition(id, x, y, z);
-    if (body.current) body.current.position.y = controller.moving ? Math.abs(Math.sin(controller.walkPhase)) * 0.12 : 0;
+
     const w = p.equipment.mainHand;
-    if (blade.current) blade.current.color.set(w === 'ironBlade' ? '#cfd8e6' : '#a87a48');
-    if (sword.current) sword.current.visible = !!w;
-    if (sword.current) {
-      const since = performance.now() - animOf(id).swingAt;
-      const charging = p.cast?.ability === 'heavySwing';
-      const swing = since < 300 ? Math.sin((since / 300) * Math.PI) * 1.6 : 0;
-      sword.current.rotation.x = charging ? -1.9 : -0.5 + swing;
+    if (rig.sword) {
+      rig.sword.visible = !!w;
+      if (w) ((rig.sword.material as THREE.MeshStandardMaterial).color as THREE.Color).set(SWORD_TINT[w] ?? '#ffffff');
     }
+
+    // Melee swings play once over the base loop; running keeps the legs going.
+    const now = performance.now();
+    const swingAt = animOf(id).swingAt;
+    if (swingAt > swingSeen.current) {
+      swingSeen.current = swingAt;
+      const name = SWINGS[swingIdx.current++ % 2];
+      const clip = rig.actions.get(name)?.getClip();
+      swingUntil.current = now + (clip ? clip.duration * 1000 * 0.85 : 600);
+      rig.actions.get(name)?.reset();
+      play(name, 0.08);
+    } else if (now > swingUntil.current) {
+      play(knightLoop(p));
+    }
+    const a = current.current;
+    if (a) a.timeScale = a.getClip().name === 'Running_A' && controller.sprintingNow ? 1.35 : 1;
+    rig.mixer.update(Math.min(dt, 0.1));
   });
   return (
     <group ref={group}>
-      <group ref={body}>
-        <mesh position={[0, 0.95, 0]} castShadow>
-          <capsuleGeometry args={[0.42, 0.95, 4, 10]} />
-          <meshLambertMaterial color={COLORS.player} />
-        </mesh>
-        <mesh position={[0, 1.9, 0]} castShadow>
-          <sphereGeometry args={[0.3, 12, 10]} />
-          <meshLambertMaterial color="#e3c19a" />
-        </mesh>
-        {/* A visor marks which way the character faces. */}
-        <mesh position={[0, 1.92, 0.24]}>
-          <boxGeometry args={[0.34, 0.1, 0.12]} />
-          <meshLambertMaterial color="#20304a" />
-        </mesh>
-        <mesh position={[0, 1.2, 0.36]}>
-          <boxGeometry args={[0.5, 0.35, 0.1]} />
-          <meshLambertMaterial color="#c9a43c" />
-        </mesh>
-        <group ref={sword} position={[-0.55, 1.1, 0.1]}>
-          <mesh position={[0, 0, 0.7]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <boxGeometry args={[0.1, 1.2, 0.04]} />
-            <meshLambertMaterial ref={blade} color="#8a5a3a" />
-          </mesh>
-          <mesh position={[0, 0, 0.1]}>
-            <boxGeometry args={[0.3, 0.08, 0.08]} />
-            <meshLambertMaterial color="#4a3020" />
-          </mesh>
-        </group>
-      </group>
+      <primitive object={rig.root} scale={KNIGHT_SCALE} />
     </group>
   );
 }
@@ -360,7 +395,7 @@ function NodeModel({ id }: { id: string }) {
     const ready = !n.readyAt;
     if (full.current) full.current.visible = ready;
     if (depleted.current) depleted.current.visible = !ready;
-    if (group.current) setEmissive(group.current, '#ffe9a0', uiStore.get().hoverId === id && ready ? 0.25 : 0);
+    if (group.current) setEmissive(group.current, '#ffe9a0', uiStore.get().hoverId === id && ready ? 0.1 : 0);
   });
   return (
     <group ref={group} position={[x, y, z]} {...clickable(id, 'interact')}>

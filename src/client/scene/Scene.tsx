@@ -7,7 +7,7 @@ import { world } from '../store';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
 import { Terrain } from './Terrain';
-import { preloadModels } from './assets';
+import { preloadModels, SceneReady } from './assets';
 
 preloadModels();
 
@@ -90,6 +90,7 @@ export function Scene() {
       <Suspense fallback={null}>
         <Environment />
         <Entities />
+        <SceneReady />
       </Suspense>
       <OverlaySync />
     </>

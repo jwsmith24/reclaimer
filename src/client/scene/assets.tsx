@@ -1,5 +1,5 @@
 // KayKit models (CC0, Kay Lousberg, www.kaylousberg.com), served from public/models.
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useLoader, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -33,6 +33,40 @@ export const ALL_MODELS = [
   'env/weaponrack.gltf',
   'env/sack.gltf',
 ];
+
+// Download progress for the loading overlay. GLTFLoader reports through the default manager.
+type LoadState = { loaded: number; total: number; done: boolean };
+let loadState: LoadState = { loaded: 0, total: ALL_MODELS.length, done: false };
+const loadListeners = new Set<() => void>();
+const setLoad = (next: LoadState) => {
+  loadState = next;
+  loadListeners.forEach((l) => l());
+};
+THREE.DefaultLoadingManager.onProgress = (_url, loaded, total) =>
+  setLoad({ loaded, total: Math.max(total, loadState.total), done: loadState.done });
+let downloaded = false;
+let mounted = false;
+const finish = () => setLoad({ ...loadState, loaded: loadState.total, done: downloaded && mounted });
+THREE.DefaultLoadingManager.onLoad = () => {
+  downloaded = true;
+  finish();
+};
+/** Rendered inside the scene's Suspense: it mounts only once every model is in place. */
+export function SceneReady() {
+  useEffect(() => {
+    mounted = true;
+    downloaded = true;
+    finish();
+  }, []);
+  return null;
+}
+export const loadProgress = {
+  get: () => loadState,
+  subscribe: (l: () => void) => {
+    loadListeners.add(l);
+    return () => loadListeners.delete(l);
+  },
+};
 
 /** Starts every download at once instead of one suspense waterfall per component. */
 export function preloadModels() {

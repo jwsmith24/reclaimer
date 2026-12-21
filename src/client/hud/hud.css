@@ -1058,3 +1058,41 @@ button.glow {
   46% { opacity: 0.8; }
   100% { opacity: 0; }
 }
+
+/* ------------------------------------------------------------- loading */
+
+.loading {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: radial-gradient(ellipse at center, #2a2418 0%, #0e0c09 75%);
+  transition: opacity 0.8s ease;
+  pointer-events: auto;
+}
+.loading.done {
+  opacity: 0;
+  pointer-events: none;
+}
+.loading-title {
+  font-size: 42px;
+  font-weight: bold;
+  letter-spacing: 6px;
+  color: var(--gold-bright);
+  text-transform: uppercase;
+}
+.loading-sub {
+  color: var(--dim);
+  font-style: italic;
+}
+.loading-bar {
+  width: 280px;
+  height: 10px;
+}
+.loading-bar .bar-fill {
+  background: linear-gradient(90deg, #8a6a3a, var(--gold-bright));
+}

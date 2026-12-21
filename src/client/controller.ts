@@ -28,6 +28,10 @@ export const controller = {
   lastSentAt: 0,
   lastSent: { x: 0, z: 0, yaw: 0 },
   walkPhase: 0,
+  /** Movement input this frame (-1..1), for picking run, strafe and backpedal animations. */
+  moveFwd: 0,
+  moveStrafe: 0,
+  sprintingNow: false,
   /** Double-tapped forward and still holding it. The core decides if it actually sprints. */
   sprintRequested: false,
   lastForwardTapAt: 0,
@@ -52,6 +56,9 @@ export const controller = {
       (k.has('KeyW') || k.has('ArrowUp') || (this.lmb && this.rmb) ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
     const strafeIn = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
     this.moving = false;
+    this.moveFwd = fwdIn;
+    this.moveStrafe = strafeIn;
+    this.sprintingNow = false;
     if (fwdIn || strafeIn) {
       const f = forward(this.yaw);
       const right = { x: -Math.cos(this.yaw), z: Math.sin(this.yaw) };
@@ -78,6 +85,7 @@ export const controller = {
       );
       this.moving = Math.hypot(next.x - this.pos.x, next.z - this.pos.z) > 0.001;
       this.pos = next;
+      this.sprintingNow = sprinting && this.moving;
       if (this.moving) this.walkPhase += dt * (sprinting ? 16 : 10);
     }
     // The camera swings back behind the character while running forward.
