@@ -45,7 +45,7 @@ Tips:
 - Ore sits in clusters: the eastern rocks, the stony rise, and the creek ford, with two rich veins by the mine in the old ore camp.
 - Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood.
 - Build the Tannery (10 wood, 5 planks) and stash 5 wolf pelts to stitch a Wolfhide Jerkin. Worn in the chest slot, it cuts damage taken by 15%. Three pelts make a Wolfhide Helmet (5%).
-- The Forge also makes an Iron Axe (12 damage, fells old pines), Iron Shield (10% less damage taken), Iron Helmet (10%), and Iron Armor (25%). Armor from every slot adds up. Orders queue and run one at a time.
+- At first the Forge knows only the Iron Blade. Beating the Mine Ogre turns up the miners' smithing notes, which add an Iron Axe (12 damage, fells old pines), Iron Shield (10% less damage taken), Iron Helmet (10%), and Iron Armor (25%). Armor from every slot adds up. Orders queue and run one at a time.
 - You start with a Wooden Sword (10 damage). Unarmed you hit for 4. The Forge's Iron Blade (14 damage) lands in your bag; click it to equip, and the old sword goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake empty-handed. A rumor about it goes up on the board. The pack never expires, and picking it up puts your weapon back in your hand.
 - The campfire whittles a new Wooden Sword for 5 wood from the stash, so a death never leaves you stuck.

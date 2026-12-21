@@ -459,6 +459,7 @@ describe('forge and tannery work orders', () => {
   it('runs several orders one after another and collects each by name', () => {
     const { game, advance, p, teleport } = setup();
     game.state.buildings.forge.built = true;
+    game.state.flags.ogreDefeated = true;
     Object.assign(game.state.stash, { ore: 100, plank: 20 });
     const plot = game.state.entities['plot-forge'];
     teleport(plot.pos.x, plot.pos.z + 3);
@@ -603,5 +604,33 @@ describe('ore placement', () => {
       expect(Math.min(...gaps)).toBeLessThan(5);
       for (const w of packs.flatMap((p) => p.wolves)) expect(Math.hypot(w.x - n.x, w.z - n.z)).toBeGreaterThan(reach);
     }
+  });
+});
+
+describe('forge recipes from the ogre', () => {
+  it('only the Iron Blade is known until the ogre falls', () => {
+    const { game, p, teleport } = setup();
+    game.state.buildings.forge.built = true;
+    game.state.stash.ore = 100;
+    game.state.stash.plank = 100;
+    const plot = game.state.entities['plot-forge'];
+    teleport(plot.pos.x, plot.pos.z + 3);
+    const queue = game.state.buildings.forge.queue;
+    const order = (output: 'ironBlade' | 'ironAxe' | 'ironShield' | 'ironHelmet' | 'ironArmor') =>
+      game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output, count: 1 });
+    const locked = ['ironAxe', 'ironShield', 'ironHelmet', 'ironArmor'] as const;
+    locked.forEach(order);
+    expect(queue).toEqual([]);
+    expect(game.state.stash.ore).toBe(100);
+    expect(errors(game.drainEvents())).toContain("You don't know how to make that yet");
+    order('ironBlade');
+    expect(queue.map((q) => q.output)).toEqual(['ironBlade']);
+
+    p().targetId = 'ogre';
+    game.handle({ type: 'debug', entityId: p().id, action: { kind: 'killTarget' } });
+    const notices = game.drainEvents().filter((e) => e.type === 'notice').map((e) => (e as { message: string }).message);
+    expect(notices.some((m) => m.includes('Iron Axe, Iron Shield, Iron Helmet, Iron Armor'))).toBe(true);
+    locked.forEach(order);
+    expect(queue.map((q) => q.output)).toEqual(['ironBlade', ...locked]);
   });
 });

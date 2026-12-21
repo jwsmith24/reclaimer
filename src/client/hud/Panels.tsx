@@ -154,6 +154,8 @@ function GearOrders({ building }: { building: BuildingId }) {
   const bc = config.buildings.buildings[building];
   const bs = useGame((s) => s.buildings[building]);
   const stash = useGame((s) => s.stash);
+  const flags = useGame((s) => s.flags);
+  const known = bc.workOrders.filter((w) => !w.requires || flags[w.requires]);
   const full = bs.queue.length >= bc.maxQueued;
   const row = (wo: WorkOrderConfig) => {
     const g = wo.output as GearId;
@@ -195,7 +197,8 @@ function GearOrders({ building }: { building: BuildingId }) {
           {bs.queue.length} / {bc.maxQueued} queued
         </span>
       </div>
-      {bc.workOrders.map(row)}
+      {known.map(row)}
+      {known.length < bc.workOrders.length && bc.lockedHint && <p className="hint">{bc.lockedHint}</p>}
     </>
   );
 }

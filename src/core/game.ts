@@ -645,6 +645,17 @@ export class Game {
     const ridge = this.state.map.hexes.find((h) => h.id === 'ridge');
     if (ridge) ridge.status = 'teaser';
     this.emit({ type: 'notice', message: 'The mine is yours. With the ogre gone, the old seams can be worked again.', tone: 'good' });
+    const learned = Object.values(this.cfg.buildings.buildings)
+      .flatMap((b) => b.workOrders)
+      .filter((w) => w.requires === 'ogreDefeated')
+      .map((w) => (isGear(w.output) ? this.cfg.items.gear[w.output].name : w.output));
+    if (learned.length) {
+      this.emit({
+        type: 'notice',
+        message: `Among the ogre's hoard you find the miners' smithing notes. New Forge recipes: ${learned.join(', ')}.`,
+        tone: 'good',
+      });
+    }
     for (const r of this.cfg.rumors.scripted) if (r.trigger === 'ogreDefeated') this.addScriptedRumor(r.id);
   }
 
@@ -1046,6 +1057,7 @@ export class Game {
     if (!bs.built) return this.error(p, `Build the ${bc.name} first`);
     const wo = bc.workOrders.find((w) => w.output === output);
     if (!wo) return;
+    if (wo.requires && !this.state.flags[wo.requires]) return this.error(p, "You don't know how to make that yet");
     const room = bc.maxQueued - bs.queue.length;
     if (room <= 0) return this.error(p, 'The work order queue is full');
     let n = Math.min(Math.max(1, Math.floor(count)), room);

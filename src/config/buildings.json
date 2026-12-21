@@ -43,7 +43,8 @@
           },
           "output": "ironAxe",
           "seconds": 45,
-          "autoCollect": false
+          "autoCollect": false,
+          "requires": "ogreDefeated"
         },
         {
           "input": {
@@ -52,7 +53,8 @@
           },
           "output": "ironShield",
           "seconds": 45,
-          "autoCollect": false
+          "autoCollect": false,
+          "requires": "ogreDefeated"
         },
         {
           "input": {
@@ -60,7 +62,8 @@
           },
           "output": "ironHelmet",
           "seconds": 45,
-          "autoCollect": false
+          "autoCollect": false,
+          "requires": "ogreDefeated"
         },
         {
           "input": {
@@ -68,9 +71,11 @@
           },
           "output": "ironArmor",
           "seconds": 75,
-          "autoCollect": false
+          "autoCollect": false,
+          "requires": "ogreDefeated"
         }
-      ]
+      ],
+      "lockedHint": "The mine's smiths knew more than blades. Whatever they wrote down is still at the old ore camp."
     },
     "tannery": {
       "name": "Tannery",

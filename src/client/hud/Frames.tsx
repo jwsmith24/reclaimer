@@ -384,9 +384,9 @@ const gearTip = (g: GearId, action: string) => {
 
 const SLOTS: { slot: EquipSlot; label: string; ghost: ReactNode; empty: string }[] = [
   { slot: 'mainHand', label: 'Main hand', ghost: '✊', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
-  { slot: 'offHand', label: 'Off hand', ghost: '', empty: 'Off hand: empty\nThe Forge can make a shield.' },
-  { slot: 'head', label: 'Head', ghost: '', empty: 'Head: empty\nThe Tannery and the Forge both make helmets.' },
-  { slot: 'chest', label: 'Chest', ghost: '', empty: 'Chest: empty\nThe Tannery and the Forge both make chest armor.' },
+  { slot: 'offHand', label: 'Off hand', ghost: '', empty: 'Off hand: empty\nA shield would go here.' },
+  { slot: 'head', label: 'Head', ghost: '', empty: 'Head: empty\nThe Tannery can stitch wolf pelts into a hood.' },
+  { slot: 'chest', label: 'Chest', ghost: '', empty: 'Chest: empty\nThe Tannery can stitch wolf pelts into armor.' },
 ];
 
 function EquipmentPanel() {

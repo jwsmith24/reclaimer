@@ -8,7 +8,7 @@ import buildingsJson from '../config/buildings.json';
 import zoneJson from '../config/zone-forest.json';
 import rumorsJson from '../config/rumors.json';
 import itemsJson from '../config/items.json';
-import type { AbilityId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, GearId, ItemId, Material, NodeType, StructureKind } from './types';
+import type { AbilityId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, GameState, GearId, ItemId, Material, NodeType, StructureKind } from './types';
 
 export interface GearConfig {
   name: string;
@@ -127,6 +127,8 @@ export interface WorkOrderConfig {
   /** Unique within a building; intents name a work order by its output. */
   output: ItemId;
   seconds: number;
+  /** The recipe stays undiscovered until this flag is set. */
+  requires?: keyof GameState['flags'];
   autoCollect: boolean;
 }
 
@@ -136,6 +138,8 @@ export interface BuildingConfig {
   cost: Partial<Record<Material, number>>;
   maxQueued: number;
   workOrders: WorkOrderConfig[];
+  /** Shown while some recipes are still undiscovered. */
+  lockedHint?: string;
 }
 
 export interface BuildingsConfig {
