@@ -14,7 +14,7 @@ Then open the URL Vite prints (usually http://localhost:5173). A desktop browser
 
 You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Build the Lumber Yard, saw planks, build the Forge, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
 
-There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
+A short scene-setting card greets you once the world loads; click or press any key to begin. There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
 
 | Input | Action |
 | --- | --- |
@@ -61,7 +61,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, Crushing Blow timing |
 | `nodes.json` | Gather times, yields, respawn times, action prompt verbs |
 | `buildings.json` | Building costs, work orders, work order speed |
-| `zone-forest.json` | Outpost, node, pack, camp, and area positions; decor and fog settings |
+| `zone-forest.json` | Intro text; outpost, node, pack, camp, and area positions; decor and fog settings |
 | `rumors.json` | Scripted rumors and the death rumor templates |
 
 The debug panel (backtick) edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, and fully heal you, and it shows the session timer and auto-attack's share of your damage (the spec targets about 40%).

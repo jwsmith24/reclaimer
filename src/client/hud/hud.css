@@ -1214,3 +1214,71 @@ button.glow {
 .hud ::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* ------------------------------------------------- intro */
+
+.intro {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  cursor: pointer;
+  background: radial-gradient(ellipse at center, rgba(14, 12, 9, 0.55) 0%, rgba(8, 7, 5, 0.88) 80%);
+  animation: intro-in 1s ease-out;
+  transition: opacity 0.6s ease;
+}
+.intro.leaving {
+  opacity: 0;
+}
+.intro-card {
+  max-width: 560px;
+  padding: 28px 36px 24px;
+  text-align: center;
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #e8dcc4;
+  text-shadow: 0 1px 3px #000;
+}
+.intro-title {
+  font-size: 34px;
+  letter-spacing: 6px;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(201, 163, 106, 0.4);
+}
+.intro-line {
+  font-size: 17px;
+  line-height: 1.55;
+  margin: 0 0 14px;
+  opacity: 0;
+  animation: intro-line 1.2s ease-out forwards;
+}
+.intro-line:last-of-type {
+  font-style: italic;
+  color: var(--gold-bright);
+}
+.intro-prompt {
+  margin-top: 10px;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--dim);
+  opacity: 0;
+  animation: intro-prompt 2.4s ease-in-out forwards infinite;
+}
+@keyframes intro-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes intro-line {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes intro-prompt {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}

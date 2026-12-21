@@ -1,5 +1,15 @@
 {
   "name": "Thornwood",
+  "intro": {
+    "title": "The Reach",
+    "paragraphs": [
+      "The charter office's seal is still wet on your papers. Holder of the Thornwood Outpost, they read, as if there were an outpost left to hold.",
+      "The palisade leans. The forge is a cold foundation. Beyond the north gate the pines crowd close, and the wolves have had the run of them since the last holder walked out and never walked back.",
+      "Miners once worked an ore camp deep in the wood. No one at the board can say for certain what drove them off.",
+      "Whatever you raise here, you raise from what you carry home."
+    ],
+    "prompt": "Click or press any key to begin"
+  },
   "forest": { "minX": -75, "maxX": 75, "minZ": 0, "maxZ": 150 },
   "outpost": { "minX": -25, "maxX": 25, "minZ": -45, "maxZ": 0, "gateHalfWidth": 4, "name": "Ruined Outpost" },
   "respawnPoint": { "x": 0, "z": -24 },

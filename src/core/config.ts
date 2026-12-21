@@ -133,6 +133,8 @@ export interface Rect {
 
 export interface ZoneConfig {
   name: string;
+  /** Scene-setting text shown once the world has loaded. */
+  intro: { title: string; paragraphs: string[]; prompt: string };
   forest: Rect;
   outpost: Rect & { gateHalfWidth: number; name: string };
   respawnPoint: { x: number; z: number };
