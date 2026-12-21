@@ -754,7 +754,7 @@ def bones():
             if rnd.random() < 0.2:
                 continue
             L = 0.62 - abs(i - 4) * 0.07
-            P = [spine[i] + G(0.03 * k, math.sin(k / 5 * 2.4) * L * 0.95, s * (1 - math.cos(k / 5 * 2.4)) * L * 0.42) for k in range(6)]
+            P = [spine[i] + G(0.03 * k, (1 - math.cos(k / 5 * 2.5)) * L * 0.42, s * math.sin(k / 5 * 2.5) * L * 0.5) for k in range(6)]
             b.tube(P, [0.032, 0.03, 0.028, 0.024, 0.018, 0.008], 5, BONE)
     lump(b, G(-1.35, 0.17, 0.25), 0.25, 0.15, 0.15, BONE, rnd, 0.15, 7, 10)
     lump(b, G(-1.62, 0.12, 0.3), 0.18, 0.09, 0.08, BONE, rnd, 0.1, 5, 8)

@@ -35,6 +35,26 @@ def shade(c, q):
     return tuple(x * q for x in c)
 
 
+def attach_skeleton(o, bones, weights):
+    rig = bpy.data.objects.new("rig", bpy.data.armatures.new("rig"))
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    rig.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, parent, head, tail in bones:
+        e = rig.data.edit_bones.new(name)
+        e.head, e.tail = (V((x, -z, y)) for x, y, z in (head, tail))
+        if parent:
+            e.parent = rig.data.edit_bones[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    groups = {b[0]: o.vertex_groups.new(name=b[0]) for b in bones}
+    for i, w in enumerate(weights):
+        for bone, x in w.items():
+            groups[bone].add([i], x, "REPLACE")
+    o.parent = rig
+    o.modifiers.new("rig", "ARMATURE").object = rig
+
+
 class Builder:
     """Collects triangles and quads with a color and a normal per vertex."""
 
@@ -197,7 +217,8 @@ class Builder:
                 open_ += w if hit[0] is None else w * (hit[3] / reach) ** 1.5
             self.c[i] = shade(self.c[i], floor + (1 - floor) * (open_ / total if total else 1))
 
-    def export(self, out, name):
+    def export(self, out, name, skin=None):
+        """Writes a glb. `skin` is (bones, weights): (name, parent, head, tail) in game axes, and a {bone: weight} per vertex."""
         bpy.ops.wm.read_factory_settings(use_empty=True)
         me = bpy.data.meshes.new(name)
         me.from_pydata(self.v, [], self.f)
@@ -218,6 +239,8 @@ class Builder:
         o = bpy.data.objects.new(name, me)
         bpy.context.scene.collection.objects.link(o)
         o.select_set(True)
+        if skin:
+            attach_skeleton(o, *skin)
         path = f"{out}/{name}.glb"
         bpy.ops.export_scene.gltf(filepath=path, use_selection=True)
         me.calc_loop_triangles()

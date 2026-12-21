@@ -373,7 +373,7 @@ export function MineCamp() {
       <Tent name="tent_torn" x={c.x - 10} z={c.z - 4} yaw={0.9} />
       <Tent name="tent" x={c.x - 7} z={c.z + 8} yaw={2.6} />
       <Tent name="tent_torn" x={c.x + 9} z={c.z - 8} yaw={-0.8} />
-      <Placed name="mine_cart" x={c.x + 2} z={c.z - 10} yaw={0.8} />
+      <Placed name="mine_cart" x={c.x - 6.8} z={c.z + 14.5} yaw={0.5} />
       <Placed name="spoil" x={c.x + 5} z={c.z + 17} yaw={0.5} sink={0.1} />
       <Placed name="bones" x={c.x - 6.5} z={c.z - 1.5} yaw={0.6} />
       <Placed name="bones" x={c.x + 1.5} z={c.z + 2} yaw={2.4} scale={0.85} />

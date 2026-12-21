@@ -6,21 +6,23 @@ import type { EnemySpecialConfig } from '../../core/config';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, uiStore, world } from '../store';
-import { clickable, COLORS, smoothing, useEntityIds } from './common';
+import { clickable, smoothing, useEntityIds } from './common';
 import { cloneRigged, cloneStatic, repaint, useGltf } from './assets';
-import { ForestModel } from './Forest';
+import { poseOgre, poseWolf, useRig } from './creatures';
+import { ForestModel, MIST_END } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
 
 /** Timestamps of recent hits and swings per entity, for simple reactive animation. */
-const anim = new Map<string, { hitAt: number; swingAt: number; kicked: boolean }>();
+const anim = new Map<string, { hitAt: number; swingAt: number; howlAt: number; kicked: boolean }>();
 const animOf = (id: string) => {
   let a = anim.get(id);
-  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, kicked: false }));
+  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, howlAt: -1e9, kicked: false }));
   return a;
 };
 onGameEvent((e) => {
+  if (e.type === 'howl') animOf(e.entityId).howlAt = performance.now();
   if (e.type === 'damageDealt') {
     animOf(e.targetId).hitAt = performance.now();
     const src = animOf(e.sourceId);
@@ -53,7 +55,7 @@ const HEAD = 'Rogue_Head';
 const isCloth = (h: number, s: number) => h > 130 && h < 205 && s > 0.6;
 const isLeather = (h: number, s: number, v: number) => h < 30 && s > 0.42 && v < 0.85;
 /** Same grays as the wolves. */
-const FUR = ['#54575c', '#a6aab0'] as const;
+const FUR = ['#36383b', '#7f8286'] as const;
 const STEEL = ['#66717e', '#d3dbe4'] as const;
 const SWORD_TINT: Record<string, string> = { woodenSword: '#c08a52', ironBlade: '#ffffff' };
 /** Combat swings play once over the base loop. The chop clip is not one of them: gathering loops it. */
@@ -297,94 +299,8 @@ function PlayerModel({ id }: { id: string }) {
 // --------------------------------------------------------------------------
 // Enemies
 
-function WolfBody() {
-  return (
-    <group>
-      <mesh position={[0, 0.75, 0]} castShadow>
-        <boxGeometry args={[0.6, 0.6, 1.4]} />
-        <meshLambertMaterial color={COLORS.wolf} />
-      </mesh>
-      <mesh position={[0, 0.95, 0.85]} castShadow>
-        <boxGeometry args={[0.45, 0.42, 0.5]} />
-        <meshLambertMaterial color="#7c7f84" />
-      </mesh>
-      <mesh position={[0, 0.85, 1.2]}>
-        <boxGeometry args={[0.25, 0.2, 0.3]} />
-        <meshLambertMaterial color="#5e6064" />
-      </mesh>
-      {[-0.13, 0.13].map((x) => (
-        <mesh key={x} position={[x, 1.25, 0.8]}>
-          <coneGeometry args={[0.08, 0.22, 4]} />
-          <meshLambertMaterial color="#6a6d72" />
-        </mesh>
-      ))}
-      {[
-        [-0.2, 0.45],
-        [0.2, 0.45],
-        [-0.2, -0.45],
-        [0.2, -0.45],
-      ].map(([x, z]) => (
-        <mesh key={`${x},${z}`} position={[x, 0.25, z]} castShadow>
-          <boxGeometry args={[0.15, 0.5, 0.15]} />
-          <meshLambertMaterial color="#6a6d72" />
-        </mesh>
-      ))}
-      <mesh position={[0, 0.85, -0.85]} rotation={[-0.7, 0, 0]}>
-        <boxGeometry args={[0.14, 0.14, 0.6]} />
-        <meshLambertMaterial color={COLORS.wolf} />
-      </mesh>
-    </group>
-  );
-}
-
-type GroupRef = React.RefObject<THREE.Group | null>;
-
-function OgreBody({ arm, offArm }: { arm: GroupRef; offArm: GroupRef }) {
-  return (
-    <group>
-      <mesh position={[0, 1.9, 0]} castShadow>
-        <capsuleGeometry args={[1.05, 1.5, 4, 12]} />
-        <meshLambertMaterial color={COLORS.ogre} />
-      </mesh>
-      <mesh position={[0, 3.55, 0.25]} castShadow>
-        <sphereGeometry args={[0.55, 12, 10]} />
-        <meshLambertMaterial color="#7b8752" />
-      </mesh>
-      <mesh position={[0, 3.45, 0.72]}>
-        <boxGeometry args={[0.5, 0.18, 0.1]} />
-        <meshLambertMaterial color="#e8e0c0" />
-      </mesh>
-      <mesh position={[0, 1.3, 0.1]}>
-        <cylinderGeometry args={[1.12, 1.12, 0.5, 12]} />
-        <meshLambertMaterial color="#5a4128" />
-      </mesh>
-      {[-0.5, 0.5].map((x) => (
-        <mesh key={x} position={[x, 0.45, 0]} castShadow>
-          <cylinderGeometry args={[0.35, 0.4, 0.9, 8]} />
-          <meshLambertMaterial color="#5f6a3e" />
-        </mesh>
-      ))}
-      {/* Off arm, raised with the club for Earthshatter */}
-      <group ref={offArm} position={[1.25, 2.9, 0]}>
-        <mesh position={[0, -0.5, 0]} castShadow>
-          <capsuleGeometry args={[0.3, 1, 4, 8]} />
-          <meshLambertMaterial color={COLORS.ogre} />
-        </mesh>
-      </group>
-      {/* Club arm, raised during both specials */}
-      <group ref={arm} position={[-1.25, 2.9, 0]}>
-        <mesh position={[0, -0.6, 0]} castShadow>
-          <capsuleGeometry args={[0.3, 1, 4, 8]} />
-          <meshLambertMaterial color={COLORS.ogre} />
-        </mesh>
-        <mesh position={[0, -1.5, 0.7]} rotation={[Math.PI / 2.3, 0, 0]} castShadow>
-          <cylinderGeometry args={[0.32, 0.18, 2, 8]} />
-          <meshLambertMaterial color="#4f3a24" />
-        </mesh>
-      </group>
-    </group>
-  );
-}
+/** Simple unseen shapes that take the clicks: center height, then width, height and depth. */
+const HIT_BOX = { wolf: { y: 0.75, size: [0.7, 1.3, 2.2] }, ogre: { y: 2.05, size: [3, 4.1, 2.2] } } as const;
 
 const TELEGRAPH_LIFT = 0.1;
 const tv = new THREE.Vector3();
@@ -441,23 +357,39 @@ function Telegraph({ sp, radius }: { sp: EnemySpecialConfig; radius: number }) {
   );
 }
 
+const castProgress = (c: { startedAt: number; endsAt: number }) =>
+  Math.min(1, Math.max(0, (Date.now() - c.startedAt) / (c.endsAt - c.startedAt)));
+
 function EnemyModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
-  const arm = useRef<THREE.Group>(null);
-  const offArm = useRef<THREE.Group>(null);
   const initial = get(id) as EnemyEntity;
   const isOgre = initial.enemyType === 'ogre';
   const radius = config.enemies.types[initial.enemyType].radius;
   const pos = useRef(new THREE.Vector3(initial.pos.x, h(initial.pos.x, initial.pos.z), initial.pos.z));
   const yaw = useRef(initial.yaw);
+  const rig = useRig(isOgre ? 'ogre' : 'wolf');
+  // What the pose needs to remember between frames
+  const track = useRef({
+    speed: 0,
+    traveled: 0,
+    offset: Math.abs(initial.pos.x * 7.3 + initial.pos.z * 3.1) % 20,
+    diedAt: initial.state === 'dead' ? -1e9 : null as number | null,
+    cast: null as string | null,
+    slamAt: -1e9,
+    slam: null as string | null,
+  });
   useFrame((_, dt) => {
     const g = group.current;
     const e = get(id);
     if (!g || !e || e.type !== 'enemy') return;
+    const m = track.current;
+    const fromX = pos.current.x;
+    const fromZ = pos.current.z;
     const k = smoothing(dt, e.state === 'dead' ? 30 : 10);
     // Snap after respawns or big jumps instead of sliding across the map.
-    if (Math.hypot(pos.current.x - e.pos.x, pos.current.z - e.pos.z) > 8) pos.current.set(e.pos.x, 0, e.pos.z);
+    const jumped = Math.hypot(pos.current.x - e.pos.x, pos.current.z - e.pos.z) > 8;
+    if (jumped) pos.current.set(e.pos.x, 0, e.pos.z);
     pos.current.x += (e.pos.x - pos.current.x) * k;
     pos.current.z += (e.pos.z - pos.current.z) * k;
     pos.current.y = h(pos.current.x, pos.current.z);
@@ -467,17 +399,45 @@ function EnemyModel({ id }: { id: string }) {
     g.position.copy(pos.current);
     g.rotation.y = yaw.current;
     overlay.setPosition(id, pos.current.x, pos.current.y, pos.current.z);
+    // Lost in the mist: nothing to draw or pose. The camera trails up to 30 m behind the player.
+    g.visible = Math.hypot(pos.current.x - controller.pos.x, pos.current.z - controller.pos.z) < MIST_END + 5;
+    if (!g.visible) return;
 
     const a = animOf(id);
     const now = performance.now();
     const dead = e.state === 'dead';
+    const step = jumped ? 0 : Math.hypot(pos.current.x - fromX, pos.current.z - fromZ);
+    m.traveled += step;
+    if (dt > 0) m.speed += (step / dt - m.speed) * smoothing(dt, 8);
+    if (!dead) m.diedAt = null;
+    else m.diedAt ??= now;
+    const reeling = gameStore.get()!.now < e.staggeredUntil;
+    // A cast that ends without a stagger has landed, whether or not it hit anyone.
+    if (m.cast && !e.cast && !reeling && !dead && (e.state === 'attack' || e.state === 'chase')) {
+      m.slamAt = now;
+      m.slam = m.cast;
+    }
+    m.cast = e.cast?.ability ?? null;
     if (inner.current) {
-      // Interrupted enemies sway while they reel.
-      const reeling = gameStore.get()!.now < e.staggeredUntil;
-      inner.current.rotation.z = dead ? Math.PI / 2 : reeling ? Math.sin(now / 110) * 0.12 : 0;
-      inner.current.position.y = dead ? (isOgre ? 1 : 0.3) : e.moving ? Math.abs(Math.sin(now / 90)) * 0.08 : 0;
-      const lunge = now - a.swingAt < 250 && !dead ? Math.sin(((now - a.swingAt) / 250) * Math.PI) * 0.4 : 0;
-      inner.current.position.z = lunge;
+      (isOgre ? poseOgre : poseWolf)(
+        rig,
+        {
+          time: now / 1000 + m.offset,
+          speed: m.speed,
+          traveled: m.traveled,
+          sinceSwing: now - a.swingAt,
+          sinceHowl: now - a.howlAt,
+          sinceDeath: m.diedAt === null ? null : now - m.diedAt,
+          fighting: e.state === 'chase' || e.state === 'attack',
+          fleeing: e.state === 'flee',
+          reeling,
+          cast: e.cast ? { both: e.cast.ability === 'earthshatter', progress: castProgress(e.cast) } : null,
+          sinceSlam: now - m.slamAt,
+          bothSlammed: m.slam === 'earthshatter',
+        },
+        inner.current,
+      );
+      rig.settle(smoothing(dt, 20));
     }
     const hover = uiStore.get().hoverId === id;
     if (now - a.hitAt < 120 && !dead) setEmissive(g, '#ff2a1a', 0.5);
@@ -498,31 +458,27 @@ function EnemyModel({ id }: { id: string }) {
       const tele = g.getObjectByName('telegraph') as THREE.Mesh | undefined;
       const c = e.cast;
       const quake = c?.ability === 'earthshatter';
-      if (offArm.current) offArm.current.rotation.x = 0;
       if (c && !dead) {
-        const t = Math.min(1, Math.max(0, (Date.now() - c.startedAt) / (c.endsAt - c.startedAt)));
-        if (arm.current) arm.current.rotation.x = -2.6 * t;
-        if (quake) {
-          // Both arms go up and the ogre glows gold, like the cast bar: there is no safe ground, so Kick it.
-          if (offArm.current) offArm.current.rotation.x = -2.6 * t;
-          if (now - a.hitAt >= 120) setEmissive(g, '#ffb020', 0.15 + 0.5 * t + 0.12 * Math.sin(now / 70));
-        }
+        const t = castProgress(c);
+        // Gold, like the cast bar: there is no safe ground, so Kick it.
+        if (quake && now - a.hitAt >= 120) setEmissive(g, '#ffb020', 0.04 + 0.17 * t + 0.05 * Math.sin(now / 70));
         if (tele) {
           tele.visible = !quake;
           (tele.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.45 * t;
         }
       } else {
-        if (arm.current) {
-          const since = now - a.swingAt;
-          arm.current.rotation.x = since < 400 ? -Math.sin((since / 400) * Math.PI) * 1.6 : 0;
-        }
         if (tele) tele.visible = false;
       }
     }
   });
   return (
     <group ref={group} {...clickable(id, 'target')}>
-      <group ref={inner}>{isOgre ? <OgreBody arm={arm} offArm={offArm} /> : <WolfBody />}</group>
+      <group ref={inner}>
+        <primitive object={rig.root} />
+        <mesh position={[0, HIT_BOX[isOgre ? 'ogre' : 'wolf'].y, 0.1]} visible={false}>
+          <boxGeometry args={[...HIT_BOX[isOgre ? 'ogre' : 'wolf'].size]} />
+        </mesh>
+      </group>
       <mesh name="sparkle" visible={false} raycast={() => null}>
         <octahedronGeometry args={[0.18, 0]} />
         <meshBasicMaterial color="#ffd54a" toneMapped={false} />

@@ -15,6 +15,8 @@ export const ALL_MODELS = [
   'Rogue.glb',
   'gear/sword_1handed.gltf',
   'gear/axe_1handed.gltf',
+  'creatures/wolf.glb',
+  'creatures/ogre.glb',
   ...['old_pine_a', 'old_pine_b', 'old_pine_c', 'dead_pine'].flatMap((n) => [`forest/${n}.glb`, `forest/${n}_far.glb`]),
   ...['silverleaf', 'silverleaf_cut', 'young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
   ...['grass', 'fern', 'bramble', 'deadwood'].map((n) => `forest/${n}.glb`),

@@ -103,14 +103,15 @@ src/
 
 ## World art
 
-Everything in the world except the characters and their gear is our own, built in Blender by two scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, soil) and `art/outpost.py` (the outpost, its buildings, and the old ore camp). They share `art/kit.py`. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
+Everything except the hero and gear is our own, built in Blender by three scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, soil), `art/outpost.py` (the outpost, its buildings, and the old ore camp) and `art/creatures.py` (the wolves and the ogre). They share `art/kit.py`. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/forest.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/outpost.py
+uv run --python 3.13 --with bpy==5.3.1 --with numpy art/creatures.py
 ```
 
-They write to `public/models/forest` and `public/models/outpost`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance. `src/client/scene/Outpost.tsx` places the outpost and camp; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`.
+They write to `public/models/forest`, `outpost` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance. The creatures have skeletons but no recorded animations: `src/client/scene/creatures.ts` poses them in code. `src/client/scene/Outpost.tsx` places the outpost and camp; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`.
 
 ## Not in this slice
 
@@ -130,4 +131,4 @@ Then open http://localhost:4173/reclaimer/.
 
 ## Credits
 
-The world is our own (see World art). The hero and gear are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Adventurers Character Pack's Rogue, plus its one-handed sword and axe in `public/models/gear`. The pickaxe is built in code. `public/models/env` holds props from their Medieval Hexagon Pack that the game no longer uses.
+The world and its creatures are our own (see World art). The hero and gear are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Adventurers Character Pack's Rogue, plus its one-handed sword and axe in `public/models/gear`. The pickaxe is built in code. `public/models/env` holds props from their Medieval Hexagon Pack that the game no longer uses.
