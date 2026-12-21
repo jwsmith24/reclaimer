@@ -1,14 +1,14 @@
 {
   "name": "Thornwood",
   "intro": {
-    "title": "The Reach",
+    "title": "Thornwood",
     "paragraphs": [
-      "The charter office's seal is still wet on your papers. Holder of the Thornwood Outpost, they read, as if there were an outpost left to hold.",
-      "The palisade leans. The forge is a cold foundation. Beyond the north gate the pines crowd close, and the wolves have had the run of them since the last holder walked out and never walked back.",
-      "Miners once worked an ore camp deep in the wood. No one at the board can say for certain what drove them off.",
-      "Whatever you raise here, you raise from what you carry home."
+      "\u201cA charter,\u201d said the clerk, sanding the ink, \u201centitles the bearer to everything between the palisade and the ridge. The wolves were not consulted. Sign here.\u201d",
+      "The last holder lasted one winter. At the gate they still argue over what took him: fever, wolves, or whatever has been squatting in the old ore camp since the miners stopped coming back. On one point they all agree. He owed money.",
+      "So: a leaning palisade, a stash, a campfire someone keeps fed, and a board where folk pin what they\u2019ve heard. Half of it is lies. The other half is worse.",
+      "You have a wooden sword and a paper with a seal on it. Only one of them is any use against a wolf, and it isn\u2019t the paper."
     ],
-    "prompt": "Click or press any key to begin"
+    "prompt": "Click or press any key"
   },
   "forest": { "minX": -75, "maxX": 75, "minZ": 0, "maxZ": 150 },
   "outpost": { "minX": -25, "maxX": 25, "minZ": -45, "maxZ": 0, "gateHalfWidth": 4, "name": "Ruined Outpost" },

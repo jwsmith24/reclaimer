@@ -1256,10 +1256,6 @@ button.glow {
   opacity: 0;
   animation: intro-line 1.2s ease-out forwards;
 }
-.intro-line:last-of-type {
-  font-style: italic;
-  color: var(--gold-bright);
-}
 .intro-prompt {
   margin-top: 10px;
   font-family: inherit;
