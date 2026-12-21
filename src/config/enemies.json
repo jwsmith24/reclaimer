@@ -15,6 +15,7 @@
       "respawnSeconds": 90,
       "wanderRadius": 4,
       "fleeAtHealthPercent": 0.25,
+      "fleeChance": 0.3,
       "fleeSeconds": 3.5,
       "fleeSpeedMultiplier": 0.85,
       "howlRadius": 15

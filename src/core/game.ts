@@ -402,10 +402,13 @@ export class Game {
 
     const ec = this.cfg.enemies.types[t.enemyType];
     if (ec.fleeAtHealthPercent && !t.fledOnce && t.hp / t.maxHp < ec.fleeAtHealthPercent) {
+      // Crossing the threshold always howls; only some wolves also bolt.
       t.fledOnce = true;
-      t.state = 'flee';
-      t.cast = null;
-      t.fleeUntil = now + (ec.fleeSeconds ?? 3) * 1000;
+      if (this.rand() < (ec.fleeChance ?? 1)) {
+        t.state = 'flee';
+        t.cast = null;
+        t.fleeUntil = now + (ec.fleeSeconds ?? 3) * 1000;
+      }
       this.emit({ type: 'howl', entityId: t.id });
       // The howl pulls the nearest idle packmate.
       const helper = Object.values(this.state.entities)

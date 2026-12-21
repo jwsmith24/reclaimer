@@ -57,6 +57,8 @@ export interface EnemyConfig {
   respawnSeconds: number | null;
   wanderRadius: number;
   fleeAtHealthPercent?: number;
+  /** Chance (0–1) to run away once below fleeAtHealthPercent. The howl always happens. */
+  fleeChance?: number;
   fleeSeconds?: number;
   fleeSpeedMultiplier?: number;
   howlRadius?: number;

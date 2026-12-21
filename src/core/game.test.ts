@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { loadConfig } from './config';
 import { Game } from './game';
 import type { EnemyEntity, GameEvent, NodeEntity, PlayerEntity } from './types';
 
@@ -181,5 +182,34 @@ describe('the Mine Ogre', () => {
     expect(game.state.flags.ogreDefeated).toBe(true);
     expect(game.state.map.hexes.find((h) => h.id === 'ridge')!.status).toBe('teaser');
     expect(game.state.rumors.map((r) => r.id)).toEqual(['rumor-ridge']);
+  });
+});
+
+describe('wolf flee chance', () => {
+  function hitBelowThreshold(fleeChance: number) {
+    const config = loadConfig();
+    config.enemies.types.wolf.fleeChance = fleeChance;
+    const game = new Game({ config, clock: () => 1_000_000, seed: 3 });
+    const p = game.state.entities[game.state.playerId] as PlayerEntity;
+    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    p.pos = { x: wolf.pos.x, z: wolf.pos.z - 2 };
+    p.yaw = 0;
+    wolf.hp = 20; // below 25% of 75
+    game.handle({ type: 'target', entityId: p.id, targetId: wolf.id });
+    game.handle({ type: 'cast', entityId: p.id, ability: 'hamstring' });
+    const howled = game.drainEvents().some((e) => e.type === 'howl');
+    return { wolf, howled };
+  }
+
+  it('always howls but never flees at 0% chance', () => {
+    const { wolf, howled } = hitBelowThreshold(0);
+    expect(howled).toBe(true);
+    expect(wolf.state).not.toBe('flee');
+  });
+
+  it('flees at 100% chance', () => {
+    const { wolf, howled } = hitBelowThreshold(1);
+    expect(howled).toBe(true);
+    expect(wolf.state).toBe('flee');
   });
 });
