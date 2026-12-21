@@ -44,6 +44,8 @@ export function createEnemy(
     wanderTarget: null,
     nextWanderAt: 0,
     moving: false,
+    loot: [],
+    lootOwnerId: null,
   };
 }
 
@@ -66,8 +68,10 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     swingReadyAt: 0,
     lastCombatAt: 0,
     lastMoveAt: now,
+    sprinting: false,
+    sprintWanted: false,
     bag: Array.from({ length: p.bagSlots }, () => null),
-    weapon: 'rusty',
+    equipment: { mainHand: 'woodenSword' },
     auras: [],
     deaths: 0,
   };
@@ -124,7 +128,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     startedAt: now,
     playerId: player.id,
     entities,
-    stash: { wood: 0, ore: 0, herb: 0, plank: 0 },
+    stash: { wood: 0, ore: 0, herb: 0, plank: 0, pelt: 0, meat: 0 },
     buildings: {
       lumberYard: { built: false, queue: [], ready: 0 },
       forge: { built: false, queue: [], ready: 0 },

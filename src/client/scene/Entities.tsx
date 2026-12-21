@@ -1,11 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { EnemyEntity, Entity, NodeEntity } from '../../core/types';
+import type { EnemyEntity, Entity, NodeEntity, PlayerEntity } from '../../core/types';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, uiStore, world } from '../store';
 import { clickable, COLORS, smoothing, useEntityIds } from './common';
+import { cloneRigged, Model, useGltf } from './assets';
+import { TREE_SCALE } from './Environment';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
@@ -37,12 +39,62 @@ function setEmissive(group: THREE.Object3D, color: THREE.ColorRepresentation, in
 // --------------------------------------------------------------------------
 // Player
 
+/** KayKit Knight scale: the model is ~2.4 units tall; this gives a ~1.9 m character. */
+const KNIGHT_SCALE = 0.8;
+/** Props baked into the Knight rig that this game never shows. */
+const KNIGHT_HIDDEN = ['1H_Sword_Offhand', 'Badge_Shield', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield', '2H_Sword'];
+const SWORD_TINT: Record<string, string> = { woodenSword: '#c08a52', ironBlade: '#ffffff' };
+const SWINGS = ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop'];
+
+/** Picks the looping base animation for this frame. */
+function knightLoop(p: PlayerEntity): string {
+  const c = p.cast;
+  if (c?.kind === 'gather') return c.name.startsWith('Pick') ? 'Interact' : '1H_Melee_Attack_Chop';
+  if (c?.ability === 'bandage') return 'Use_Item';
+  if (c?.ability === 'heavySwing') return 'Block';
+  if (controller.moving) {
+    if (controller.moveFwd < 0) return 'Walking_Backwards';
+    if (!controller.moveFwd && controller.moveStrafe) return controller.moveStrafe > 0 ? 'Running_Strafe_Right' : 'Running_Strafe_Left';
+    return 'Running_A';
+  }
+  return 'Idle';
+}
+
 function PlayerModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
-  const sword = useRef<THREE.Group>(null);
-  const blade = useRef<THREE.MeshLambertMaterial>(null);
-  const body = useRef<THREE.Group>(null);
-  useFrame(() => {
+  const gltf = useGltf('Knight.glb');
+  const rig = useMemo(() => {
+    const root = cloneRigged(gltf.scene);
+    let sword: THREE.Mesh | undefined;
+    root.traverse((o) => {
+      if (KNIGHT_HIDDEN.includes(o.name)) o.visible = false;
+      if (o.name === '1H_Sword') sword = o as THREE.Mesh;
+    });
+    const mixer = new THREE.AnimationMixer(root);
+    const actions = new Map(gltf.animations.map((a) => [a.name, mixer.clipAction(a)]));
+    for (const name of SWINGS) {
+      const a = actions.get(name);
+      if (a) {
+        a.setLoop(THREE.LoopOnce, 1);
+        a.clampWhenFinished = true;
+      }
+    }
+    return { root, sword, mixer, actions };
+  }, [gltf]);
+  const current = useRef<THREE.AnimationAction | null>(null);
+  const swingSeen = useRef(-1e9);
+  const swingUntil = useRef(0);
+  const swingIdx = useRef(0);
+
+  const play = (name: string, fade = 0.18) => {
+    const next = rig.actions.get(name);
+    if (!next || next === current.current) return;
+    next.reset().setEffectiveWeight(1).fadeIn(fade).play();
+    current.current?.fadeOut(fade);
+    current.current = next;
+  };
+
+  useFrame((_, dt) => {
     const g = group.current;
     const p = get(id);
     if (!g || !p || p.type !== 'player') return;
@@ -51,46 +103,33 @@ function PlayerModel({ id }: { id: string }) {
     g.position.set(x, y, z);
     g.rotation.y = controller.yaw;
     overlay.setPosition(id, x, y, z);
-    if (body.current) body.current.position.y = controller.moving ? Math.abs(Math.sin(controller.walkPhase)) * 0.12 : 0;
-    if (blade.current) blade.current.color.set(p.weapon === 'iron' ? '#cfd8e6' : '#8a5a3a');
-    if (sword.current) {
-      const since = performance.now() - animOf(id).swingAt;
-      const charging = p.cast?.ability === 'heavySwing';
-      const swing = since < 300 ? Math.sin((since / 300) * Math.PI) * 1.6 : 0;
-      sword.current.rotation.x = charging ? -1.9 : -0.5 + swing;
+
+    const w = p.equipment.mainHand;
+    if (rig.sword) {
+      rig.sword.visible = !!w;
+      if (w) ((rig.sword.material as THREE.MeshStandardMaterial).color as THREE.Color).set(SWORD_TINT[w] ?? '#ffffff');
     }
+
+    // Melee swings play once over the base loop; running keeps the legs going.
+    const now = performance.now();
+    const swingAt = animOf(id).swingAt;
+    if (swingAt > swingSeen.current) {
+      swingSeen.current = swingAt;
+      const name = SWINGS[swingIdx.current++ % 2];
+      const clip = rig.actions.get(name)?.getClip();
+      swingUntil.current = now + (clip ? clip.duration * 1000 * 0.85 : 600);
+      rig.actions.get(name)?.reset();
+      play(name, 0.08);
+    } else if (now > swingUntil.current) {
+      play(knightLoop(p));
+    }
+    const a = current.current;
+    if (a) a.timeScale = a.getClip().name === 'Running_A' && controller.sprintingNow ? 1.35 : 1;
+    rig.mixer.update(Math.min(dt, 0.1));
   });
   return (
     <group ref={group}>
-      <group ref={body}>
-        <mesh position={[0, 0.95, 0]} castShadow>
-          <capsuleGeometry args={[0.42, 0.95, 4, 10]} />
-          <meshLambertMaterial color={COLORS.player} />
-        </mesh>
-        <mesh position={[0, 1.9, 0]} castShadow>
-          <sphereGeometry args={[0.3, 12, 10]} />
-          <meshLambertMaterial color="#e3c19a" />
-        </mesh>
-        {/* A visor marks which way the character faces. */}
-        <mesh position={[0, 1.92, 0.24]}>
-          <boxGeometry args={[0.34, 0.1, 0.12]} />
-          <meshLambertMaterial color="#20304a" />
-        </mesh>
-        <mesh position={[0, 1.2, 0.36]}>
-          <boxGeometry args={[0.5, 0.35, 0.1]} />
-          <meshLambertMaterial color="#c9a43c" />
-        </mesh>
-        <group ref={sword} position={[-0.55, 1.1, 0.1]}>
-          <mesh position={[0, 0, 0.7]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <boxGeometry args={[0.1, 1.2, 0.04]} />
-            <meshLambertMaterial ref={blade} color="#8a5a3a" />
-          </mesh>
-          <mesh position={[0, 0, 0.1]}>
-            <boxGeometry args={[0.3, 0.08, 0.08]} />
-            <meshLambertMaterial color="#4a3020" />
-          </mesh>
-        </group>
-      </group>
+      <primitive object={rig.root} scale={KNIGHT_SCALE} />
     </group>
   );
 }
@@ -182,14 +221,57 @@ function OgreBody({ arm }: { arm: React.RefObject<THREE.Group | null> }) {
   );
 }
 
+const TELEGRAPH_LIFT = 0.1;
+const tv = new THREE.Vector3();
+
+/**
+ * Crushing Blow's danger area: a cone in front of the ogre with the same
+ * range and angle the core uses for the hit. It is built from rings so it
+ * can drape over the terrain instead of sinking into rises.
+ */
 function Telegraph({ cfgRange, radius }: { cfgRange: number; radius: number }) {
   const sp = config.enemies.types.ogre.special!;
-  const geo = useRef(
-    new THREE.CircleGeometry(cfgRange + radius + 0.5, 32, Math.PI / 2 - (sp.coneDegrees * Math.PI) / 360, (sp.coneDegrees * Math.PI) / 180),
+  const mesh = useRef<THREE.Mesh>(null);
+  const geo = useMemo(
+    () =>
+      // Centered on -Y: laid flat by rotateX(-PI/2), -Y becomes +Z, the way the ogre faces.
+      // Radius matches the hit check: range from the ogre's edge plus the player's radius.
+      new THREE.RingGeometry(
+        0.05,
+        cfgRange + radius + config.player.radius,
+        32,
+        8,
+        -Math.PI / 2 - (sp.coneDegrees * Math.PI) / 360,
+        (sp.coneDegrees * Math.PI) / 180,
+      ),
+    [cfgRange, radius, sp.coneDegrees],
   );
+  useFrame(() => {
+    const m = mesh.current;
+    if (!m || !m.visible) return;
+    // Lift each vertex to the ground under it. Local z is world up after the flat rotation.
+    m.updateWorldMatrix(true, false);
+    const originY = m.matrixWorld.elements[13];
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      tv.set(pos.getX(i), pos.getY(i), 0).applyMatrix4(m.matrixWorld);
+      pos.setZ(i, world.heightAt(tv.x, tv.z) + TELEGRAPH_LIFT - originY);
+    }
+    pos.needsUpdate = true;
+    geo.computeBoundingSphere();
+  });
   return (
-    <mesh geometry={geo.current} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 0]} name="telegraph" visible={false}>
-      <meshBasicMaterial color="#ff3a20" transparent opacity={0.35} depthWrite={false} userData={{ fixed: true }} />
+    <mesh ref={mesh} geometry={geo} rotation={[-Math.PI / 2, 0, 0]} name="telegraph" visible={false} renderOrder={2}>
+      <meshBasicMaterial
+        color="#ff3a20"
+        transparent
+        opacity={0.35}
+        depthWrite={false}
+        side={THREE.DoubleSide}
+        polygonOffset
+        polygonOffsetFactor={-2}
+        userData={{ fixed: true }}
+      />
     </mesh>
   );
 }
@@ -234,6 +316,16 @@ function EnemyModel({ id }: { id: string }) {
     else if (hover && !dead) setEmissive(g, '#ffffff', 0.18);
     else setEmissive(g, '#000000', 0);
 
+    const sparkle = g.getObjectByName('sparkle');
+    if (sparkle) {
+      const s = gameStore.get();
+      sparkle.visible = dead && e.loot.length > 0 && e.lootOwnerId === s?.playerId;
+      if (sparkle.visible) {
+        sparkle.rotation.y = now / 400;
+        sparkle.position.y = (isOgre ? 2.4 : 1.1) + Math.sin(now / 300) * 0.12;
+      }
+    }
+
     if (isOgre) {
       const tele = g.getObjectByName('telegraph') as THREE.Mesh | undefined;
       const c = e.cast;
@@ -256,6 +348,14 @@ function EnemyModel({ id }: { id: string }) {
   return (
     <group ref={group} {...clickable(id, 'target')}>
       <group ref={inner}>{isOgre ? <OgreBody arm={arm} /> : <WolfBody />}</group>
+      <mesh name="sparkle" visible={false} raycast={() => null}>
+        <octahedronGeometry args={[0.18, 0]} />
+        <meshBasicMaterial color="#ffd54a" toneMapped={false} />
+        <mesh raycast={() => null}>
+          <sphereGeometry args={[0.38, 12, 8]} />
+          <meshBasicMaterial color="#ffcf3a" transparent opacity={0.25} depthWrite={false} toneMapped={false} />
+        </mesh>
+      </mesh>
       {isOgre && <Telegraph cfgRange={config.enemies.types.ogre.special!.range} radius={radius} />}
     </group>
   );
@@ -269,66 +369,65 @@ function NodeModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
   const full = useRef<THREE.Group>(null);
   const depleted = useRef<THREE.Group>(null);
+  const rocks = useRef<THREE.Group>(null);
   const { x, z } = node.pos;
   const y = h(x, z);
+  // Stable per-node variety from the position.
+  const rot = ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) * Math.PI * 2;
   useEffect(() => overlay.setPosition(id, x, y, z), [id, x, y, z]);
+  useLayoutEffect(() => {
+    // Drop each ore crystal straight down onto the rock so none float.
+    const r = rocks.current;
+    const parent = full.current;
+    if (!r || !parent) return;
+    parent.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster();
+    for (const c of parent.children.filter((o) => o.name === 'crystal')) {
+      const from = parent.localToWorld(new THREE.Vector3(c.position.x, 10, c.position.z));
+      ray.set(from, new THREE.Vector3(0, -1, 0));
+      const hit = ray.intersectObject(r, true)[0];
+      c.position.y = hit ? parent.worldToLocal(hit.point.clone()).y - 0.04 : 0.1;
+    }
+  }, []);
   useFrame(() => {
     const n = get(id);
     if (!n || n.type !== 'node') return;
     const ready = !n.readyAt;
     if (full.current) full.current.visible = ready;
     if (depleted.current) depleted.current.visible = !ready;
-    if (group.current) setEmissive(group.current, '#ffe9a0', uiStore.get().hoverId === id && ready ? 0.25 : 0);
+    if (group.current) setEmissive(group.current, '#ffe9a0', uiStore.get().hoverId === id && ready ? 0.1 : 0);
   });
   return (
     <group ref={group} position={[x, y, z]} {...clickable(id, 'interact')}>
       {node.nodeType === 'tree' && (
         <>
-          <group ref={full}>
-            <mesh position={[0, 1.6, 0]} castShadow>
-              <cylinderGeometry args={[0.3, 0.45, 3.2, 7]} />
-              <meshLambertMaterial color="#7a5030" />
-            </mesh>
-            <mesh position={[0, 4.6, 0]} castShadow>
-              <coneGeometry args={[2.1, 3.6, 8]} />
-              <meshLambertMaterial color={COLORS.pineLight} />
-            </mesh>
-            <mesh position={[0, 6.5, 0]} castShadow>
-              <coneGeometry args={[1.4, 2.8, 8]} />
-              <meshLambertMaterial color={COLORS.pineLight} />
-            </mesh>
-            {/* Axe notch marks a tree worth felling */}
-            <mesh position={[0, 0.9, 0.38]}>
-              <boxGeometry args={[0.4, 0.25, 0.1]} />
-              <meshLambertMaterial color="#e0c08a" />
-            </mesh>
+          <group ref={full} rotation={[0, rot, 0]}>
+            <Model path="env/tree_single_A.gltf" scale={TREE_SCALE * 0.95} />
+            {/* A stack of cut logs marks a tree worth felling. */}
+            <Model path="env/resource_lumber.gltf" scale={3.6} position={[1.5, 0, 1.2]} rotation={[0, 0.7, 0]} />
           </group>
-          <group ref={depleted}>
-            <mesh position={[0, 0.3, 0]} castShadow>
-              <cylinderGeometry args={[0.42, 0.48, 0.6, 7]} />
-              <meshLambertMaterial color="#7a5030" />
-            </mesh>
-            <mesh position={[0, 0.61, 0]}>
-              <cylinderGeometry args={[0.4, 0.4, 0.02, 7]} />
-              <meshLambertMaterial color="#d9b77f" />
-            </mesh>
+          <group ref={depleted} rotation={[0, rot, 0]}>
+            <Model path="env/tree_single_A_cut.gltf" scale={TREE_SCALE * 0.95} />
+            <Model path="env/resource_lumber.gltf" scale={3.6} position={[1.5, 0, 1.2]} rotation={[0, 0.7, 0]} />
           </group>
         </>
       )}
       {(node.nodeType === 'rock' || node.nodeType === 'richOre') && (
         <>
           <group ref={full} scale={node.nodeType === 'richOre' ? 1.4 : 1}>
-            <mesh position={[0, 0.5, 0]} castShadow>
-              <dodecahedronGeometry args={[0.95]} />
-              <meshLambertMaterial color="#6e6a66" flatShading />
-            </mesh>
-            {Array.from({ length: node.nodeType === 'richOre' ? 9 : 5 }, (_, i) => (
+            <group ref={rocks}>
+              <Model path="env/rock_single_E.gltf" scale={6.5} rotation={[0, rot, 0]} />
+              <Model path="env/rock_single_C.gltf" scale={4.5} position={[0.7, 0, -0.8]} rotation={[0, rot + 1, 0]} />
+            </group>
+            {/* Ore crystals; their height is snapped onto the rock surface after load. */}
+            {Array.from({ length: node.nodeType === 'richOre' ? 9 : 6 }, (_, i) => (
               <mesh
                 key={i}
-                position={[Math.sin(i * 2.4) * 0.75, 0.4 + (i % 3) * 0.3, Math.cos(i * 2.4) * 0.75]}
+                name="crystal"
+                position={[Math.sin(i * 2.4 + rot) * (0.35 + (i % 3) * 0.3), 0, Math.cos(i * 2.4 + rot) * (0.35 + (i % 3) * 0.3)]}
                 rotation={[i, i * 0.5, 0]}
               >
-                <octahedronGeometry args={[0.16]} />
+                <octahedronGeometry args={[0.2]} />
                 <meshLambertMaterial
                   color={node.nodeType === 'richOre' ? '#ffcf4a' : '#d08a4a'}
                   emissive={node.nodeType === 'richOre' ? '#7a5a10' : '#000000'}
@@ -338,10 +437,7 @@ function NodeModel({ id }: { id: string }) {
             ))}
           </group>
           <group ref={depleted}>
-            <mesh position={[0, 0.2, 0]} scale={[1, 0.4, 1]}>
-              <dodecahedronGeometry args={[0.8]} />
-              <meshLambertMaterial color="#55524f" flatShading />
-            </mesh>
+            <Model path="env/rock_single_D.gltf" scale={3.4} rotation={[0, rot, 0]} />
           </group>
         </>
       )}

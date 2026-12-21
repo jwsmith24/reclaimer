@@ -1,0 +1,20 @@
+{
+  "unarmedDamage": 4,
+  "gear": {
+    "woodenSword": {
+      "name": "Wooden Sword",
+      "slot": "mainHand",
+      "damage": 10,
+      "description": "Whittled from outpost timber. Cheap to replace."
+    },
+    "ironBlade": {
+      "name": "Iron Blade",
+      "slot": "mainHand",
+      "damage": 14,
+      "description": "Forged at the outpost. Bites deep enough for an ogre."
+    }
+  },
+  "campfireRecipes": {
+    "woodenSword": { "cost": { "wood": 5 } }
+  }
+}

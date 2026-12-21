@@ -81,7 +81,7 @@ export const overlay = {
   },
 };
 
-const LABEL: Record<string, string> = { wood: 'Wood', ore: 'Ore', herb: 'Herb', plank: 'Plank' };
+const LABEL: Record<string, string> = { wood: 'Wood', ore: 'Ore', herb: 'Herb', plank: 'Plank', pelt: 'Wolf Pelt', meat: 'Wolf Meat' };
 
 // Floating combat text from core events.
 onGameEvent((e) => {

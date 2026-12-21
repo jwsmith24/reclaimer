@@ -5,6 +5,7 @@ import { mulberry32 } from '../../core/world';
 import { controller } from '../controller';
 import { config, useGame, world } from '../store';
 import { clickable, COLORS } from './common';
+import { bakedParts, Model, useGltf, useStatic } from './assets';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 
@@ -23,58 +24,63 @@ function useInstances(ref: React.RefObject<THREE.InstancedMesh | null>, matrices
 
 const GHOST_MAX = 32;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+/** KayKit trees are about 1.2 units tall; this makes a ~8 m pine. */
+export const TREE_SCALE = 6.5;
+/** Decor uses the rounded pine; choppable trees use the spiky one so they stand out. */
+const DECOR_TREES = ['env/tree_single_B.gltf'];
 
+/**
+ * Instanced KayKit trees. Each variant gets one InstancedMesh per mesh part plus a
+ * see-through ghost copy; trees between the camera and the player swap into the ghost.
+ */
 function Forest() {
-  const trunk = useRef<THREE.InstancedMesh>(null);
-  const low = useRef<THREE.InstancedMesh>(null);
-  const high = useRef<THREE.InstancedMesh>(null);
-  const { trunks, lows, highs, colors } = useMemo(() => {
-    const trunks: THREE.Matrix4[] = [];
-    const lows: THREE.Matrix4[] = [];
-    const highs: THREE.Matrix4[] = [];
-    const colors: THREE.Color[] = [];
+  const a = useGltf(DECOR_TREES[0]);
+  const built = useMemo(() => {
     const rand = mulberry32(5);
     const q = new THREE.Quaternion();
-    for (const t of world.trees) {
-      const y = h(t.x, t.z);
-      const s = t.scale * (t.border ? 1.25 : 1);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * Math.PI);
-      trunks.push(new THREE.Matrix4().compose(new THREE.Vector3(t.x, y + 1.6 * s, t.z), q, new THREE.Vector3(s, s, s)));
-      lows.push(new THREE.Matrix4().compose(new THREE.Vector3(t.x, y + 4.6 * s, t.z), q, new THREE.Vector3(s, s, s)));
-      highs.push(new THREE.Matrix4().compose(new THREE.Vector3(t.x, y + 6.5 * s, t.z), q, new THREE.Vector3(s, s, s)));
-      colors.push(new THREE.Color(COLORS.pine).lerp(new THREE.Color('#24452a'), rand()));
-    }
-    return { trunks, lows, highs, colors };
-  }, []);
-  useInstances(trunk, trunks);
-  useInstances(low, lows);
-  useInstances(high, highs);
-  useLayoutEffect(() => {
-    colors.forEach((c, i) => {
-      low.current?.setColorAt(i, c);
-      high.current?.setColorAt(i, c);
+    const up = new THREE.Vector3(0, 1, 0);
+    const variants = [a].map((g) => ({ parts: bakedParts(g.scene), trees: [] as number[] }));
+    const matrices: THREE.Matrix4[] = [];
+    const variantOf: number[] = [];
+    const slotOf: number[] = [];
+    world.trees.forEach((t, i) => {
+      const s = TREE_SCALE * t.scale * (t.border ? 1.25 : 1);
+      q.setFromAxisAngle(up, rand() * Math.PI * 2);
+      matrices.push(new THREE.Matrix4().compose(new THREE.Vector3(t.x, h(t.x, t.z), t.z), q, new THREE.Vector3(s, s * (0.9 + rand() * 0.25), s)));
+      const v = 0;
+      variantOf.push(v);
+      slotOf.push(variants[v].trees.length);
+      variants[v].trees.push(i);
     });
-    if (low.current?.instanceColor) low.current.instanceColor.needsUpdate = true;
-    if (high.current?.instanceColor) high.current.instanceColor.needsUpdate = true;
-  }, [colors]);
-  // Canopies between the camera and the player swap into see-through ghosts.
-  const ghostLow = useRef<THREE.InstancedMesh>(null);
-  const ghostHigh = useRef<THREE.InstancedMesh>(null);
-  const ghostTrunk = useRef<THREE.InstancedMesh>(null);
+    const meshes = variants.map((v) => {
+      const main = v.parts.map((p) => {
+        const m = new THREE.InstancedMesh(p.geometry, p.material, v.trees.length);
+        v.trees.forEach((ti, k) => m.setMatrixAt(k, matrices[ti]));
+        m.castShadow = true;
+        m.receiveShadow = true;
+        m.computeBoundingSphere();
+        return m;
+      });
+      const ghost = v.parts.map((p) => {
+        const mat = p.material.clone();
+        mat.transparent = true;
+        mat.opacity = 0.22;
+        mat.depthWrite = false;
+        const m = new THREE.InstancedMesh(p.geometry, mat, GHOST_MAX);
+        m.count = 0;
+        m.frustumCulled = false;
+        return m;
+      });
+      return { main, ghost };
+    });
+    const group = new THREE.Group();
+    for (const m of meshes) group.add(...m.main, ...m.ghost);
+    return { group, meshes, matrices, variantOf, slotOf };
+  }, [a]);
+
   const hidden = useRef<number[]>([]);
-  useLayoutEffect(() => {
-    if (ghostLow.current) ghostLow.current.count = 0;
-    if (ghostHigh.current) ghostHigh.current.count = 0;
-    if (ghostTrunk.current) ghostTrunk.current.count = 0;
-  }, []);
   useFrame(({ camera }) => {
-    const L = low.current;
-    const H = high.current;
-    const gL = ghostLow.current;
-    const gH = ghostHigh.current;
-    const T = trunk.current;
-    const gT = ghostTrunk.current;
-    if (!L || !H || !gL || !gH || !T || !gT) return;
+    const { meshes, matrices, variantOf, slotOf } = built;
     const { x: px, z: pz } = controller.pos;
     const cx = camera.position.x;
     const cz = camera.position.z;
@@ -88,57 +94,29 @@ function Forest() {
         const u = ((t.x - cx) * dx + (t.z - cz) * dz) / len2;
         if (u < -0.15 || u > 1.08) return;
         const d = Math.hypot(cx + dx * u - t.x, cz + dz * u - t.z);
-        if (d < 1.9 * t.scale * (t.border ? 1.25 : 1) + 0.5) next.push(i);
+        if (d < 2.2 * t.scale * (t.border ? 1.25 : 1) + 0.5) next.push(i);
       });
     }
     const prev = hidden.current;
     if (prev.length === next.length && prev.every((v, i) => v === next[i])) return;
-    for (const i of prev) {
-      L.setMatrixAt(i, lows[i]);
-      H.setMatrixAt(i, highs[i]);
-      T.setMatrixAt(i, trunks[i]);
+    for (const i of prev) for (const m of meshes[variantOf[i]].main) m.setMatrixAt(slotOf[i], matrices[i]);
+    const counts = meshes.map(() => 0);
+    for (const i of next) {
+      const v = variantOf[i];
+      for (const m of meshes[v].main) m.setMatrixAt(slotOf[i], ZERO);
+      for (const m of meshes[v].ghost) m.setMatrixAt(counts[v], matrices[i]);
+      counts[v]++;
     }
-    next.forEach((i, k) => {
-      L.setMatrixAt(i, ZERO);
-      H.setMatrixAt(i, ZERO);
-      T.setMatrixAt(i, ZERO);
-      gL.setMatrixAt(k, lows[i]);
-      gH.setMatrixAt(k, highs[i]);
-      gT.setMatrixAt(k, trunks[i]);
+    meshes.forEach((m, v) => {
+      for (const g of m.ghost) {
+        g.count = counts[v];
+        g.instanceMatrix.needsUpdate = true;
+      }
+      for (const g of m.main) g.instanceMatrix.needsUpdate = true;
     });
-    gL.count = gH.count = gT.count = next.length;
-    for (const m of [L, H, T, gL, gH, gT]) m.instanceMatrix.needsUpdate = true;
     hidden.current = next;
   });
-  const n = world.trees.length;
-  return (
-    <group>
-      <instancedMesh ref={ghostLow} args={[undefined, undefined, GHOST_MAX]} frustumCulled={false}>
-        <coneGeometry args={[1.9, 3.6, 7]} />
-        <meshLambertMaterial color={COLORS.pine} transparent opacity={0.22} depthWrite={false} />
-      </instancedMesh>
-      <instancedMesh ref={ghostHigh} args={[undefined, undefined, GHOST_MAX]} frustumCulled={false}>
-        <coneGeometry args={[1.3, 2.8, 7]} />
-        <meshLambertMaterial color={COLORS.pine} transparent opacity={0.22} depthWrite={false} />
-      </instancedMesh>
-      <instancedMesh ref={ghostTrunk} args={[undefined, undefined, GHOST_MAX]} frustumCulled={false}>
-        <cylinderGeometry args={[0.22, 0.35, 3.2, 6]} />
-        <meshLambertMaterial color={COLORS.wood} transparent opacity={0.22} depthWrite={false} />
-      </instancedMesh>
-      <instancedMesh ref={trunk} args={[undefined, undefined, n]} castShadow>
-        <cylinderGeometry args={[0.22, 0.35, 3.2, 6]} />
-        <meshLambertMaterial color={COLORS.wood} />
-      </instancedMesh>
-      <instancedMesh ref={low} args={[undefined, undefined, n]} castShadow>
-        <coneGeometry args={[1.9, 3.6, 7]} />
-        <meshLambertMaterial color="#ffffff" />
-      </instancedMesh>
-      <instancedMesh ref={high} args={[undefined, undefined, n]} castShadow>
-        <coneGeometry args={[1.3, 2.8, 7]} />
-        <meshLambertMaterial color="#ffffff" />
-      </instancedMesh>
-    </group>
-  );
+  return <primitive object={built.group} />;
 }
 
 // --------------------------------------------------------------------------
@@ -292,41 +270,18 @@ function RumorBoard({ id, x, z }: { id: string; x: number; z: number }) {
 function LumberYard() {
   const planks = useGame((s) => Math.min(10, s.stash.plank));
   const busy = useGame((s) => s.buildings.lumberYard.queue.length > 0);
-  const blade = useRef<THREE.Mesh>(null);
+  const mill = useStatic('env/building_lumbermill_blue.gltf');
+  const saw = useMemo(() => mill.getObjectByName('building_lumbermill_saw_blue'), [mill]);
   useFrame((_, dt) => {
-    if (blade.current && busy) blade.current.rotation.z += dt * 8;
+    if (saw && busy) saw.rotation.x += dt * 6;
   });
   return (
     <group>
-      {[[-2.2, -1.6], [2.2, -1.6], [-2.2, 1.6], [2.2, 1.6]].map(([px, pz]) => (
-        <mesh key={`${px},${pz}`} position={[px, 1.4, pz]} castShadow>
-          <cylinderGeometry args={[0.15, 0.17, 2.8, 6]} />
-          <meshLambertMaterial color="#5a3d22" />
-        </mesh>
-      ))}
-      <mesh position={[0, 3, 0]} rotation={[0.12, 0, 0]} castShadow>
-        <boxGeometry args={[5, 0.2, 4]} />
-        <meshLambertMaterial color="#7a5530" />
-      </mesh>
-      {/* Saw bench */}
-      <mesh position={[0, 0.6, 0]} castShadow>
-        <boxGeometry args={[2.4, 0.3, 0.8]} />
-        <meshLambertMaterial color="#8a6238" />
-      </mesh>
-      <mesh ref={blade} position={[0, 0.95, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.45, 0.45, 0.04, 16]} />
-        <meshLambertMaterial color="#b8b8b8" />
-      </mesh>
-      {/* Log pile */}
-      {[0, 1, 2].map((i) => (
-        <mesh key={i} position={[-3.6, 0.3 + i * 0.5, 0.4 * i - 0.5]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-          <cylinderGeometry args={[0.25, 0.25, 2, 7]} />
-          <meshLambertMaterial color={COLORS.wood} />
-        </mesh>
-      ))}
+      <primitive object={mill} scale={4.6} position={[-0.6, 0, -0.4]} />
+      <Model path="env/resource_lumber.gltf" scale={3.2} position={[-3.2, 0, 2.4]} rotation={[0, 0.3, 0]} />
       {/* Planks stack up as they come off the saw */}
       {Array.from({ length: planks }, (_, i) => (
-        <mesh key={i} position={[3.4, 0.08 + i * 0.12, 0]} castShadow>
+        <mesh key={i} position={[3.4, 0.08 + i * 0.12, 1.2]} castShadow>
           <boxGeometry args={[0.5, 0.1, 2]} />
           <meshLambertMaterial color="#c49a63" />
         </mesh>
@@ -339,32 +294,14 @@ function Forge() {
   const working = useGame((s) => s.buildings.forge.queue.length > 0 || s.buildings.forge.ready > 0);
   const glow = useRef<THREE.PointLight>(null);
   useFrame(({ clock }) => {
-    if (glow.current) glow.current.intensity = working ? 18 + Math.sin(clock.elapsedTime * 9) * 4 : 4;
+    if (glow.current) glow.current.intensity = working ? 18 + Math.sin(clock.elapsedTime * 9) * 4 : 3;
   });
   return (
     <group>
-      <mesh position={[0, 0.6, -0.8]} castShadow receiveShadow>
-        <boxGeometry args={[3, 1.2, 2]} />
-        <meshLambertMaterial color="#6f6a62" />
-      </mesh>
-      <mesh position={[-1, 2.4, -1.3]} castShadow>
-        <boxGeometry args={[0.9, 3.6, 0.9]} />
-        <meshLambertMaterial color="#5f5a53" />
-      </mesh>
-      <mesh position={[0, 1.25, -0.6]}>
-        <boxGeometry args={[1.2, 0.12, 0.9]} />
-        <meshBasicMaterial color={working ? '#ff7a2a' : '#3a2a22'} />
-      </mesh>
-      <pointLight ref={glow} position={[0, 1.8, -0.3]} color="#ff7a30" distance={10} decay={1.6} />
-      {/* Anvil */}
-      <mesh position={[1.6, 0.35, 1.2]} castShadow>
-        <boxGeometry args={[0.5, 0.7, 0.4]} />
-        <meshLambertMaterial color="#3d3d42" />
-      </mesh>
-      <mesh position={[1.6, 0.8, 1.2]} castShadow>
-        <boxGeometry args={[1, 0.25, 0.45]} />
-        <meshLambertMaterial color="#4a4a52" />
-      </mesh>
+      <Model path="env/building_blacksmith_blue.gltf" scale={5.2} rotation={[0, Math.PI, 0]} position={[0, 0, -0.3]} />
+      <Model path="env/weaponrack.gltf" scale={4.5} position={[3.2, 0, 2.2]} rotation={[0, -0.4, 0]} />
+      <Model path="env/barrel.gltf" scale={4} position={[-3.2, 0, 2.4]} />
+      <pointLight ref={glow} position={[0, 1.8, 1.2]} color="#ff7a30" distance={10} decay={1.6} />
     </group>
   );
 }
@@ -393,13 +330,8 @@ function Plot({ id, building, x, z }: { id: string; building: 'lumberYard' | 'fo
             <cylinderGeometry args={[0.06, 0.06, 0.8, 5]} />
             <meshLambertMaterial color="#5a3d22" />
           </mesh>
-          {/* Old foundation stones */}
-          {[-2, -0.5, 1.5, 2.6].map((px, i) => (
-            <mesh key={px} position={[px, 0.2, -1.5 + i * 0.6]}>
-              <boxGeometry args={[0.9, 0.4, 0.6]} />
-              <meshLambertMaterial color={COLORS.stone} />
-            </mesh>
-          ))}
+          {/* An old foundation waiting for a builder */}
+          <Model path="env/building_stage_A.gltf" scale={6} position={[0, 0, -0.6]} />
         </>
       )}
       {built && building === 'lumberYard' && <LumberYard />}
@@ -423,22 +355,11 @@ function OutpostDressing() {
           <meshLambertMaterial color={COLORS.stone} />
         </mesh>
       ))}
-      <group position={[16, 0, -16]} rotation={[0, -0.6, 0]}>
-        <mesh position={[0, 1.2, 0]} castShadow>
-          <coneGeometry args={[2.2, 2.4, 4]} />
-          <meshLambertMaterial color="#b8a67e" />
-        </mesh>
-      </group>
-      {[
-        [-5, -31],
-        [-4.2, -32.2],
-        [5.5, -26],
-      ].map(([x, z], i) => (
-        <mesh key={i} position={[x, h(x, z) + 0.4, z]} rotation={[0, i, 0]} castShadow>
-          <boxGeometry args={[0.8, 0.8, 0.8]} />
-          <meshLambertMaterial color="#8a6a40" />
-        </mesh>
-      ))}
+      <Model path="env/tent.gltf" scale={7} position={[16, h(16, -16), -16]} rotation={[0, -0.6, 0]} />
+      <Model path="env/crate_A_big.gltf" scale={4} position={[-5, h(-5, -31), -31]} rotation={[0, 0.3, 0]} />
+      <Model path="env/crate_open.gltf" scale={4} position={[-4, h(-4, -32.6), -32.6]} rotation={[0, 1.1, 0]} />
+      <Model path="env/barrel.gltf" scale={4} position={[5.5, h(5.5, -26.5), -26.5]} />
+      <Model path="env/sack.gltf" scale={5} position={[6.3, h(6.3, -27.4), -27.4]} rotation={[0, 0.8, 0]} />
     </group>
   );
 }
@@ -474,57 +395,34 @@ function MineCamp() {
   return (
     <group>
       {tents.map(([x, z, rot], i) => (
-        <group key={i} position={[x, h(x, z), z]} rotation={[0, rot, 0.15 * (i - 1)]}>
-          <mesh position={[0, 1, 0]} castShadow>
-            <coneGeometry args={[1.8, 2, 4, 1, true]} />
-            <meshLambertMaterial color="#8f8268" side={THREE.DoubleSide} />
-          </mesh>
-        </group>
+        <Model key={i} path="env/tent.gltf" scale={6.5} position={[x, h(x, z), z]} rotation={[0, rot, 0.12 * (i - 1)]} />
       ))}
-      {/* Mine entrance cut into a cliff on the north edge */}
-      <group position={[c.x - 4, h(c.x - 4, 150), 151]}>
-        {[-5, -2.5, 0, 2.5, 5].map((dx, i) => (
-          <mesh key={dx} position={[dx, 2 + (i % 2), 1]} castShadow>
-            <dodecahedronGeometry args={[2.6 + (i % 3) * 0.5]} />
-            <meshLambertMaterial color="#6d675e" />
-          </mesh>
-        ))}
-        <mesh position={[0, 1.4, -1.2]}>
-          <boxGeometry args={[2.4, 2.8, 0.5]} />
-          <meshBasicMaterial color="#120e0b" />
-        </mesh>
-        {[-1.3, 1.3].map((dx) => (
-          <mesh key={dx} position={[dx, 1.5, -1.5]}>
-            <boxGeometry args={[0.25, 3, 0.25]} />
-            <meshLambertMaterial color="#5a3d22" />
-          </mesh>
-        ))}
-        <mesh position={[0, 3.05, -1.5]}>
-          <boxGeometry args={[3, 0.25, 0.3]} />
-          <meshLambertMaterial color="#5a3d22" />
-        </mesh>
-      </group>
-      {/* Overturned cart and scattered crates */}
-      <mesh position={[c.x + 2, h(c.x + 2, c.z - 10) + 0.5, c.z - 10]} rotation={[0.3, 0.8, 1.2]} castShadow>
-        <boxGeometry args={[1.6, 0.9, 1.1]} />
-        <meshLambertMaterial color="#5c4228" />
-      </mesh>
+      {/* The old mine, dug into the north edge */}
+      <Model path="env/building_mine_blue.gltf" scale={5.5} position={[c.x - 4, h(c.x - 4, 150), 150]} rotation={[0, Math.PI, 0]} />
+      {/* Overturned barrow and scattered crates */}
+      <Model
+        path="env/wheelbarrow.gltf"
+        scale={5}
+        position={[c.x + 2, h(c.x + 2, c.z - 10) + 0.3, c.z - 10]}
+        rotation={[0.2, 0.8, 1.3]}
+      />
+      <Model path="env/resource_stone.gltf" scale={4} position={[c.x + 4, h(c.x + 4, c.z - 7), c.z - 7]} rotation={[0, 0.5, 0]} />
       {[
         [c.x - 2, c.z + 4],
         [c.x + 12, c.z + 2],
         [c.x - 12, c.z + 2],
       ].map(([x, z], i) => (
-        <mesh key={i} position={[x, h(x, z) + 0.35, z]} rotation={[0, i * 0.7, 0]} castShadow>
-          <boxGeometry args={[0.7, 0.7, 0.7]} />
-          <meshLambertMaterial color="#7a5a34" />
-        </mesh>
+        <Model key={i} path={i === 1 ? 'env/crate_open.gltf' : 'env/crate_A_big.gltf'} scale={3.6} position={[x, h(x, z), z]} rotation={[0, i * 0.7, 0]} />
       ))}
       {/* Rockfall at the ridge pass */}
       {[[-3, 2], [0, 4], [3, 1], [5, 5], [-1, 7], [2, 8]].map(([dx, dz], i) => (
-        <mesh key={i} position={[r.x + dx, h(r.x + dx, r.z + dz) + 1, r.z + dz]} castShadow>
-          <dodecahedronGeometry args={[1.6 + (i % 3) * 0.6]} />
-          <meshLambertMaterial color="#77716a" />
-        </mesh>
+        <Model
+          key={i}
+          path={i % 2 ? 'env/rock_single_E.gltf' : 'env/rock_single_C.gltf'}
+          scale={10 + (i % 3) * 3}
+          position={[r.x + dx, h(r.x + dx, r.z + dz) - 0.2, r.z + dz]}
+          rotation={[0, i * 1.3, 0]}
+        />
       ))}
       {ogreDefeated && (
         <group position={[r.x - 4, h(r.x - 4, r.z - 3), r.z - 3]} rotation={[0, -0.7, 0]}>

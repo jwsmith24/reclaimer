@@ -821,3 +821,278 @@ button.glow {
   font-size: 11px;
   color: var(--dim);
 }
+
+.sprint-tag {
+  font-size: 11px;
+  color: #f5dc6a;
+  font-weight: normal;
+}
+.ore-icon {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+}
+
+.wo-queue {
+  margin: 6px 0 2px;
+  font-size: 15px;
+}
+.wo-queue strong {
+  color: var(--gold-bright);
+}
+.slot-icon .ore-icon {
+  width: 34px;
+  height: 34px;
+}
+
+/* --------------------------------------------------------- combat log */
+
+.combat-log {
+  position: absolute;
+  left: 14px;
+  bottom: 18px;
+  width: 360px;
+  background: rgba(16, 14, 12, 0.7);
+  border: 1px solid var(--panel-edge);
+  border-radius: 6px;
+  padding: 6px 8px;
+  pointer-events: auto;
+}
+.combat-log .panel-title {
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+.log-lines {
+  height: 140px;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 1.35;
+  text-shadow: 0 1px 1px #000;
+  scrollbar-width: thin;
+}
+.log-out {
+  color: #f1e8d6;
+}
+.log-in {
+  color: #ff7a6a;
+}
+.log-heal {
+  color: #6aff6a;
+}
+.log-miss {
+  color: #c8d8ff;
+}
+.log-loot {
+  color: #ffd27a;
+}
+.log-death {
+  color: #b8b0a0;
+  font-style: italic;
+}
+.log-warn {
+  color: #ff9a3a;
+  font-weight: bold;
+}
+
+/* ------------------------------------------------------------- loot */
+
+.loot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.loot-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  text-align: left;
+}
+.loot-icon {
+  width: 24px;
+  font-size: 18px;
+  text-align: center;
+}
+.loot-name {
+  flex: 1;
+  color: var(--gold-bright);
+}
+.loot-count {
+  min-width: 28px;
+  text-align: right;
+}
+.loot-actions {
+  margin-top: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.loot-actions .hint {
+  margin: 0;
+}
+
+/* ------------------------------------------------------------- inventory */
+
+.inventory {
+  position: absolute;
+  right: 14px;
+  bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+}
+.inventory .bag-panel {
+  position: static;
+}
+.equip-panel {
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  border-radius: 6px;
+  padding: 8px;
+  width: 196px;
+}
+.equip-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.equip-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.equip-cell .bag-slot {
+  width: 40px;
+  height: 40px;
+}
+.equip-cell .slot-icon {
+  font-size: 18px;
+}
+.equip-cell.locked {
+  opacity: 0.35;
+}
+.equip-label {
+  font-size: 9px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.bag-slot.gear {
+  cursor: pointer;
+  border-color: #6b5a3a;
+}
+.bag-slot.gear:hover {
+  border-color: var(--gold-bright);
+}
+.bag-slot.empty {
+  cursor: default;
+  border-style: dashed;
+}
+.slot-ghost {
+  opacity: 0.3;
+  font-size: 16px;
+}
+.sword-icon {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: middle;
+}
+.craft-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+.craft-info {
+  flex: 1;
+}
+.craft-info .hint {
+  margin: 2px 0 0;
+}
+
+/* ------------------------------------------------------------- scrollbars */
+/* Thin gold-on-dark scrollbars for every HUD scroller (combat log, modals, panels). */
+
+.hud ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.hud ::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 4px;
+}
+.hud ::-webkit-scrollbar-thumb {
+  background: linear-gradient(#6b5636, #4a3a22);
+  border: 1px solid var(--panel-edge);
+  border-radius: 4px;
+}
+.hud ::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(#8a7046, #5e4a2c);
+}
+.hud ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* Firefox has no ::-webkit-scrollbar; give it the closest match. */
+@supports not selector(::-webkit-scrollbar) {
+  .hud * {
+    scrollbar-width: thin;
+    scrollbar-color: #6b5636 rgba(0, 0, 0, 0.25);
+  }
+}
+
+/* ------------------------------------------------------------- combat start */
+
+.combat-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 110px 12px rgba(200, 30, 20, 0.45);
+  opacity: 0;
+  animation: combat-flash 1.1s ease-out forwards;
+}
+@keyframes combat-flash {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  32% { opacity: 0.5; }
+  46% { opacity: 0.8; }
+  100% { opacity: 0; }
+}
+
+/* ------------------------------------------------------------- loading */
+
+.loading {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: radial-gradient(ellipse at center, #2a2418 0%, #0e0c09 75%);
+  transition: opacity 0.8s ease;
+  pointer-events: auto;
+}
+.loading.done {
+  opacity: 0;
+  pointer-events: none;
+}
+.loading-title {
+  font-size: 42px;
+  font-weight: bold;
+  letter-spacing: 6px;
+  color: var(--gold-bright);
+  text-transform: uppercase;
+}
+.loading-sub {
+  color: var(--dim);
+  font-style: italic;
+}
+.loading-bar {
+  width: 280px;
+  height: 10px;
+}
+.loading-bar .bar-fill {
+  background: linear-gradient(90deg, #8a6a3a, var(--gold-bright));
+}

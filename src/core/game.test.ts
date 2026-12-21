@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { loadConfig } from './config';
 import { Game } from './game';
 import type { EnemyEntity, GameEvent, NodeEntity, PlayerEntity } from './types';
 
@@ -162,7 +163,69 @@ describe('outpost', () => {
     advance(60100);
     expect(game.state.buildings.forge.ready).toBe(1);
     game.handle({ type: 'collect', entityId: p().id, building: 'forge' });
-    expect(p().weapon).toBe('iron');
+    // The blade lands in the bag as an item; equipping swaps the Wooden Sword out.
+    const i = p().bag.findIndex((s) => s?.item === 'ironBlade');
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(p().equipment.mainHand).toBe('woodenSword');
+    game.handle({ type: 'equip', entityId: p().id, bagIndex: i });
+    expect(p().equipment.mainHand).toBe('ironBlade');
+    expect(p().bag[i]).toEqual({ item: 'woodenSword', count: 1 });
+  });
+});
+
+describe('equipment', () => {
+  it('starts with a Wooden Sword and hits harder with the Iron Blade', () => {
+    const { game, p } = setup();
+    expect(p().equipment.mainHand).toBe('woodenSword');
+    const dmg = (g: Game) => (g as unknown as { weaponDamage(p: PlayerEntity): number }).weaponDamage(p());
+    expect(dmg(game)).toBe(game.cfg.items.gear.woodenSword.damage);
+    p().equipment.mainHand = 'ironBlade';
+    expect(dmg(game)).toBe(game.cfg.items.gear.ironBlade.damage);
+    p().equipment.mainHand = null;
+    expect(dmg(game)).toBe(game.cfg.items.unarmedDamage);
+  });
+
+  it('unequips into the bag and refuses when the bag is full', () => {
+    const { game, p } = setup();
+    game.handle({ type: 'unequip', entityId: p().id, slot: 'mainHand' });
+    expect(p().equipment.mainHand).toBe(null);
+    expect(p().bag[0]).toEqual({ item: 'woodenSword', count: 1 });
+    game.handle({ type: 'equip', entityId: p().id, bagIndex: 0 });
+    expect(p().equipment.mainHand).toBe('woodenSword');
+    p().bag = p().bag.map(() => ({ item: 'wood', count: 10 }));
+    game.drainEvents();
+    game.handle({ type: 'unequip', entityId: p().id, slot: 'mainHand' });
+    expect(p().equipment.mainHand).toBe('woodenSword');
+    expect(errors(game.drainEvents())).toContain('Bag full');
+  });
+
+  it('drops equipped gear with the pack on death and re-equips it on pickup', () => {
+    const { game, p, teleport } = setup();
+    teleport(0, 40);
+    (game as unknown as { killPlayer(p: PlayerEntity): void }).killPlayer(p());
+    expect(p().equipment.mainHand).toBe(null);
+    const bag = Object.values(game.state.entities).find((e) => e.type === 'bag');
+    expect(bag && bag.type === 'bag' && bag.items).toEqual([{ item: 'woodenSword', count: 1 }]);
+    teleport(bag!.pos.x, bag!.pos.z - 1);
+    game.handle({ type: 'interact', entityId: p().id, targetId: bag!.id });
+    expect(p().equipment.mainHand).toBe('woodenSword');
+    expect(game.state.entities[bag!.id]).toBeUndefined();
+  });
+
+  it('whittles a Wooden Sword at the campfire from stash wood', () => {
+    const { game, p, teleport } = setup();
+    p().equipment.mainHand = null;
+    const fire = game.state.entities['campfire'];
+    teleport(fire.pos.x, fire.pos.z + 2);
+    game.handle({ type: 'craft', entityId: p().id, item: 'woodenSword' });
+    expect(errors(game.drainEvents())).toContain('Not enough materials in the stash');
+    game.state.stash.wood = 7;
+    game.handle({ type: 'craft', entityId: p().id, item: 'woodenSword' });
+    expect(p().equipment.mainHand).toBe('woodenSword');
+    expect(game.state.stash.wood).toBe(2);
+    game.state.stash.wood = 5;
+    game.handle({ type: 'craft', entityId: p().id, item: 'woodenSword' });
+    expect(p().bag[0]).toEqual({ item: 'woodenSword', count: 1 });
   });
 });
 
@@ -181,5 +244,141 @@ describe('the Mine Ogre', () => {
     expect(game.state.flags.ogreDefeated).toBe(true);
     expect(game.state.map.hexes.find((h) => h.id === 'ridge')!.status).toBe('teaser');
     expect(game.state.rumors.map((r) => r.id)).toEqual(['rumor-ridge']);
+  });
+});
+
+describe('wolf flee chance', () => {
+  function hitBelowThreshold(fleeChance: number) {
+    const config = loadConfig();
+    config.enemies.types.wolf.fleeChance = fleeChance;
+    const game = new Game({ config, clock: () => 1_000_000, seed: 3 });
+    const p = game.state.entities[game.state.playerId] as PlayerEntity;
+    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    p.pos = { x: wolf.pos.x, z: wolf.pos.z - 2 };
+    p.yaw = 0;
+    wolf.hp = 20; // below 25% of 75
+    game.handle({ type: 'target', entityId: p.id, targetId: wolf.id });
+    game.handle({ type: 'cast', entityId: p.id, ability: 'hamstring' });
+    const howled = game.drainEvents().some((e) => e.type === 'howl');
+    return { wolf, howled };
+  }
+
+  it('always howls but never flees at 0% chance', () => {
+    const { wolf, howled } = hitBelowThreshold(0);
+    expect(howled).toBe(true);
+    expect(wolf.state).not.toBe('flee');
+  });
+
+  it('flees at 100% chance', () => {
+    const { wolf, howled } = hitBelowThreshold(1);
+    expect(howled).toBe(true);
+    expect(wolf.state).toBe('flee');
+  });
+});
+
+describe('wolf loot', () => {
+  function killWolves(chance: number, ids = ['pack-a-wolf-0']) {
+    const config = loadConfig();
+    for (const l of config.enemies.types.wolf.loot!) l.chance = chance;
+    let t = 1_000_000;
+    const game = new Game({ config, clock: () => t, seed: 5 });
+    const p = game.state.entities[game.state.playerId] as PlayerEntity;
+    const wolves = ids.map((id) => game.state.entities[id] as EnemyEntity);
+    for (const w of wolves) {
+      p.targetId = w.id;
+      game.handle({ type: 'debug', entityId: p.id, action: { kind: 'killTarget' } });
+    }
+    p.pos = { x: wolves[0].pos.x, z: wolves[0].pos.z - 2 };
+    game.drainEvents();
+    return { game, p, wolves, advance: (ms: number) => (t += ms) };
+  }
+  const bagItems = (p: PlayerEntity) => p.bag.filter(Boolean).map((s) => s!.item).sort();
+
+  it('leaves drops on the corpse instead of the bag', () => {
+    const { p, wolves } = killWolves(1);
+    expect(p.bag.every((s) => !s)).toBe(true);
+    expect(wolves[0].loot.map((s) => s.item).sort()).toEqual(['herb', 'meat', 'pelt']);
+    expect(wolves[0].lootOwnerId).toBe(p.id);
+  });
+
+  it('opens a loot window and takes only the chosen item', () => {
+    const { game, p, wolves } = killWolves(1);
+    game.handle({ type: 'interact', entityId: p.id, targetId: wolves[0].id });
+    const open = game.drainEvents().find((e) => e.type === 'openPanel');
+    expect(open).toMatchObject({ panel: 'loot', structureId: wolves[0].id, sourceIds: [wolves[0].id] });
+    game.handle({ type: 'takeLoot', entityId: p.id, sourceId: wolves[0].id, item: 'pelt' });
+    expect(bagItems(p)).toEqual(['pelt']);
+    expect(wolves[0].loot.map((s) => s.item).sort()).toEqual(['herb', 'meat']);
+    expect(p.targetId).toBe(null);
+  });
+
+  it('area loot lists every lootable corpse in range', () => {
+    const { game, p, wolves } = killWolves(1, ['pack-a-wolf-0', 'pack-a-wolf-1', 'pack-b-wolf-0']);
+    wolves[1].pos = { x: wolves[0].pos.x + 3, z: wolves[0].pos.z };
+    wolves[2].pos = { x: wolves[0].pos.x + 25, z: wolves[0].pos.z };
+    game.handle({ type: 'interact', entityId: p.id, targetId: wolves[0].id, area: true });
+    const open = game.drainEvents().find((e) => e.type === 'openPanel') as { sourceIds: string[] };
+    expect(open.sourceIds.sort()).toEqual([wolves[0].id, wolves[1].id].sort());
+    game.handle({ type: 'takeLoot', entityId: p.id, sourceId: wolves[1].id, item: 'herb' });
+    expect(bagItems(p)).toEqual(['herb']);
+  });
+
+  it('refuses out-of-range takes and clears loot on respawn', () => {
+    const { game, p, wolves, advance } = killWolves(1);
+    p.pos = { x: wolves[0].pos.x + 30, z: wolves[0].pos.z };
+    game.handle({ type: 'takeLoot', entityId: p.id, sourceId: wolves[0].id, item: 'pelt' });
+    expect(errors(game.drainEvents())).toContain('Too far away');
+    advance(200_000);
+    game.tick();
+    expect(wolves[0].state).not.toBe('dead');
+    expect(wolves[0].loot).toEqual([]);
+  });
+
+  it('drops nothing when no roll succeeds', () => {
+    const { p, wolves } = killWolves(0);
+    expect(wolves[0].loot).toEqual([]);
+    expect(wolves[0].lootOwnerId).toBe(null);
+    expect(p.bag.every((s) => !s)).toBe(true);
+  });
+});
+
+describe('sprint', () => {
+  it('drains energy while moving, stops at zero, and needs a fresh request to restart', () => {
+    let t = 1_000_000;
+    const game = new Game({ clock: () => t, seed: 1 });
+    const p = game.state.entities[game.state.playerId] as PlayerEntity;
+    const pc = game.cfg.player;
+    p.pos = { x: -40, z: 30 };
+    const step = (sprint: boolean) => {
+      t += 100;
+      // Move forward at sprint speed for one tick.
+      const d = pc.runSpeed * pc.sprintMultiplier * 0.1;
+      game.handle({ type: 'move', entityId: p.id, pos: { x: p.pos.x, z: p.pos.z + d }, yaw: 0, sprint });
+      game.tick();
+    };
+    step(true);
+    expect(p.sprinting).toBe(true);
+    expect(game.drainEvents().some((e) => e.type === 'correction')).toBe(false);
+    for (let i = 0; i < 100 && p.sprinting; i++) step(true);
+    expect(p.sprinting).toBe(false);
+    expect(p.energy).toBeLessThan(pc.sprintMinEnergy);
+    // Holding the request while energy regenerates does not restart it.
+    for (let i = 0; i < 20; i++) step(true);
+    expect(p.sprinting).toBe(false);
+    // A fresh double-tap does.
+    step(false);
+    step(true);
+    expect(p.sprinting).toBe(true);
+  });
+
+  it('rejects sprint-speed moves when not sprinting', () => {
+    let t = 1_000_000;
+    const game = new Game({ clock: () => t, seed: 1 });
+    const p = game.state.entities[game.state.playerId] as PlayerEntity;
+    p.pos = { x: -40, z: 30 };
+    p.lastMoveAt = t;
+    t += 1000;
+    game.handle({ type: 'move', entityId: p.id, pos: { x: -40, z: 30 + 7 * 1.6 * 1.5 + 2 }, yaw: 0 });
+    expect(game.drainEvents().some((e) => e.type === 'correction')).toBe(true);
   });
 });

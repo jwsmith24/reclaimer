@@ -1,8 +1,9 @@
 import { useEffect, type ReactNode } from 'react';
-import type { BuildingId, DebugKey, Material } from '../../core/types';
+import type { BuildingId, DebugKey, GearId, Material } from '../../core/types';
 import { MATERIALS } from '../../core/types';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
+import { controller } from '../controller';
 import { MAT_ICON, MAT_NAME, useFrameNow } from './Frames';
 
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
@@ -108,11 +109,42 @@ function RumorBoardPanel() {
   );
 }
 
+/** Lumber Yard: queue count, recipe, and buttons that only enable when the stash has wood. */
+function LumberYardOrders({ queued, max, affordable }: { queued: number; max: number; affordable: number }) {
+  const wo = config.buildings.buildings.lumberYard.workOrder;
+  const stash = useGame((s) => s.stash);
+  const perPlank = wo.input.wood ?? 1;
+  const full = queued >= max;
+  const reason = full ? 'The queue is full.' : affordable < 1 ? `Not enough wood in the stash (needs ${perPlank} per plank).` : null;
+  return (
+    <>
+      <div className="wo-queue">
+        Queued <strong>{queued}</strong> / {max}
+      </div>
+      <div className="row dim">
+        {perPlank} wood → 1 plank · {wo.seconds / config.buildings.workOrderSpeed}s each
+      </div>
+      <div className="row">
+        <span className={stash.wood >= perPlank ? '' : 'short'}>🪵 Wood in stash: {stash.wood}</span>
+        <span>▤ Planks in stash: {stash.plank}</span>
+      </div>
+      <div className="row buttons">
+        <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building: 'lumberYard', count: 1 })}>
+          Queue 1
+        </button>
+        <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building: 'lumberYard', count: max })}>
+          Queue all ({Math.max(0, affordable)})
+        </button>
+      </div>
+      {reason && <p className="hint">{reason}</p>}
+    </>
+  );
+}
+
 function BuildingPanel({ building }: { building: BuildingId }) {
   const bc = config.buildings.buildings[building];
   const bs = useGame((s) => s.buildings[building]);
   const stash = useGame((s) => s.stash);
-  const weapon = useGame((s) => localPlayer(s)!.weapon);
   const now = useFrameNow(bs.queue.length > 0);
   const wo = bc.workOrder;
   const canAfford = Object.entries(bc.cost).every(([m, n]) => stash[m as Material] >= (n ?? 0));
@@ -141,42 +173,31 @@ function BuildingPanel({ building }: { building: BuildingId }) {
       {bs.built && (
         <div className="work-order">
           <div className="wo-title">Work order: {wo.name}</div>
-          <div className="row">
-            Each: <Cost cost={wo.input} /> · {wo.seconds / config.buildings.workOrderSpeed}s
-          </div>
+          {building === 'lumberYard' ? (
+            <LumberYardOrders queued={queued} max={wo.maxQueued} affordable={affordable} />
+          ) : (
+            <div className="row">
+              Needs: <Cost cost={wo.input} /> · {wo.seconds / config.buildings.workOrderSpeed}s
+            </div>
+          )}
           {queued > 0 && next !== undefined && (
             <>
               <div className="bar wo">
                 <div className="bar-fill" style={{ width: `${Math.max(0, Math.min(1, 1 - (next - now) / dur)) * 100}%` }} />
                 <div className="bar-text">
-                  {queued} queued · next in {Math.max(0, Math.ceil((next - now) / 1000))}s
-                  {queued > 1 && last !== undefined && ` · all in ${Math.ceil((last - now) / 1000)}s`}
+                  Next in {Math.max(0, Math.ceil((next - now) / 1000))}s
+                  {queued > 1 && last !== undefined && ` · all done in ${Math.ceil((last - now) / 1000)}s`}
                 </div>
               </div>
               <p className="hint">Work orders keep running while you are out in the zone.</p>
             </>
           )}
-          {building === 'lumberYard' && (
-            <div className="row buttons">
-              <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building, count: 1 })}>
-                Queue 1
-              </button>
-              <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building, count: 10 })}>
-                Queue max ({Math.max(0, affordable)})
-              </button>
-              <span className="dim">
-                {queued}/{wo.maxQueued} · planks in stash: {stash.plank}
-              </span>
-            </div>
-          )}
           {building === 'forge' && (
             <div className="row buttons">
               {bs.ready > 0 ? (
                 <button className="primary glow" onClick={() => sendIntent({ type: 'collect', building })}>
-                  Collect and equip the Iron Blade
+                  Collect the Iron Blade
                 </button>
-              ) : weapon === 'iron' ? (
-                <span className="ok">You wield the Iron Blade.</span>
               ) : (
                 <button disabled={affordable < 1 || queued > 0} onClick={() => sendIntent({ type: 'workOrder', building, count: 1 })}>
                   {queued > 0 ? 'Forging…' : 'Start forging'}
@@ -190,6 +211,90 @@ function BuildingPanel({ building }: { building: BuildingId }) {
   );
 }
 
+type LootRow = { item: Material; count: number; sourceIds: string[] };
+
+/**
+ * Loot window: one corpse, or every nearby corpse after a shift-click / Shift+E.
+ * Like items from several corpses merge into one row; taking it pulls from each.
+ */
+function LootPanel({ sourceIds }: { sourceIds: string[] }) {
+  // Joined string so the selector result compares by value.
+  const joined = useGame((s) => {
+    const out: string[] = [];
+    for (const id of sourceIds) {
+      const e = s.entities[id];
+      if (e?.type !== 'enemy' || e.state !== 'dead' || e.lootOwnerId !== s.playerId) continue;
+      for (const l of e.loot) out.push(`${id}|${l.item}|${l.count}`);
+    }
+    return out.join(';');
+  });
+  const rows: LootRow[] = [];
+  for (const r of joined ? joined.split(';') : []) {
+    const [sourceId, item, count] = r.split('|');
+    let row = rows.find((x) => x.item === item);
+    if (!row) rows.push((row = { item: item as Material, count: 0, sourceIds: [] }));
+    row.count += Number(count);
+    row.sourceIds.push(sourceId);
+  }
+  const corpses = new Set(rows.flatMap((r) => r.sourceIds)).size;
+  const name = useGame((s) => s.entities[sourceIds[0]]?.name ?? 'Corpse');
+  const empty = rows.length === 0;
+  useEffect(() => {
+    if (empty) close();
+  }, [empty]);
+  if (empty) return null;
+  const take = (r: LootRow) => r.sourceIds.forEach((sourceId) => sendIntent({ type: 'takeLoot', sourceId, item: r.item }));
+  return (
+    <Modal title={corpses > 1 ? `Loot: ${corpses} corpses` : `Loot: ${name}`} onClose={close}>
+      <div className="loot-list">
+        {rows.map((r) => (
+          <button key={r.item} className="loot-row" onClick={() => take(r)}>
+            <span className="loot-icon">{MAT_ICON[r.item]}</span>
+            <span className="loot-name">{MAT_NAME[r.item]}</span>
+            <span className="loot-count">×{r.count}</span>
+          </button>
+        ))}
+      </div>
+      <div className="loot-actions">
+        <span className="hint">Click an item to take it.</span>
+        <button onClick={() => rows.forEach(take)}>Take all</button>
+      </div>
+    </Modal>
+  );
+}
+
+function CampfirePanel() {
+  const stash = useGame((s) => s.stash);
+  const mainHand = useGame((s) => localPlayer(s)!.equipment.mainHand);
+  const recipes = Object.entries(config.items.campfireRecipes) as [GearId, { cost: Partial<Record<Material, number>> }][];
+  return (
+    <Modal title="Campfire" onClose={close}>
+      <p className="flavor">The campfire is warm. This is where you wake if you fall, with nothing in your hands.</p>
+      {recipes.map(([g, r]) => {
+        const gc = config.items.gear[g];
+        const ok = Object.entries(r.cost).every(([m, n]) => stash[m as Material] >= (n ?? 0));
+        return (
+          <div key={g} className="craft-row">
+            <span className="loot-icon">{MAT_ICON[g]}</span>
+            <div className="craft-info">
+              <div className="loot-name">{gc.name}</div>
+              <div className="hint">
+                {gc.damage} weapon damage · <Cost cost={r.cost} />
+              </div>
+            </div>
+            <button className="primary" disabled={!ok} title={ok ? '' : 'Not enough wood in the stash'} onClick={() => sendIntent({ type: 'craft', item: g })}>
+              Whittle
+            </button>
+          </div>
+        );
+      })}
+      <p className="hint">
+        Materials come from the stash. {mainHand ? 'It goes into your bag.' : 'You will take it in hand right away.'}
+      </p>
+    </Modal>
+  );
+}
+
 export function StructurePanels() {
   const panel = useUi((u) => u.panel);
   const plot = useGame((s) => {
@@ -197,7 +302,9 @@ export function StructurePanels() {
     return st?.type === 'structure' ? st.plot : undefined;
   });
   if (!panel) return null;
+  if (panel.kind === 'loot') return <LootPanel sourceIds={panel.sourceIds ?? [panel.structureId]} />;
   if (panel.kind === 'stash') return <StashPanel />;
+  if (panel.kind === 'campfire') return <CampfirePanel />;
   if (panel.kind === 'board') return <RumorBoardPanel />;
   if (panel.kind === 'plot' && plot) return <BuildingPanel building={plot} />;
   return null;
@@ -336,6 +443,19 @@ const DEBUG_FIELDS: { key: DebugKey; label: string; step: number }[] = [
   { key: 'workOrderSpeed', label: 'Work order speed ×', step: 1 },
 ];
 
+/** Live mouse button state, to diagnose camera and movement input on real hardware. */
+function MouseReadout() {
+  useFrameNow(true);
+  const c = controller;
+  const on = (v: boolean, label: string) => <span className={v ? 'ok' : 'dim'}>{label}</span>;
+  return (
+    <div>
+      Mouse: {on(c.lmb, 'L')} {on(c.rmb, 'R')} · {c.lmb && c.rmb ? <span className="ok">running</span> : <span className="dim">idle</span>}
+      {c.chord && <span className="dim"> · chord</span>}
+    </div>
+  );
+}
+
 export function DebugPanel() {
   const open = useUi((u) => u.debugOpen);
   const tuning = useGame((s) => s.tuning);
@@ -372,6 +492,7 @@ export function DebugPanel() {
         <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal</button>
       </div>
       <div className="debug-stats">
+        <MouseReadout />
         <div>
           Session {mins}:{String(secs).padStart(2, '0')} · Ogre {ogre ? 'cleared' : 'alive'}
         </div>
@@ -403,15 +524,18 @@ export function HelpPanel() {
         <tbody>
           {[
             ['W A S D', 'Move and strafe'],
+            ['Double-tap W', 'Sprint (drains energy)'],
             ['Right-drag', 'Orbit camera and turn'],
             ['Left-drag', 'Orbit camera'],
             ['Wheel', 'Zoom'],
             ['Tab', 'Target enemies in front'],
-            ['Click', 'Select target or interact'],
+            ['Click', 'Select target, loot, or interact'],
+            ['Shift-click', 'Loot all nearby corpses'],
+            ['Click gear', 'Equip or unequip (bag / equipment)'],
             ['1 – 4', 'Abilities'],
-            ['E', 'Interact with nearest'],
+            ['E / Shift+E', 'Interact with nearest / loot all nearby'],
             ['Esc', 'Clear target, cancel cast'],
-            ['M / B', 'Map / bag'],
+            ['M / B', 'Map / bag and equipment'],
           ].map(([k, v]) => (
             <tr key={k}>
               <td className="key">{k}</td>

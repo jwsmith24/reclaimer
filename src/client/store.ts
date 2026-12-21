@@ -68,7 +68,7 @@ export function localPlayer(s: GameState | null = gameStore.get()): PlayerEntity
 // UI-only state
 
 export interface UiState {
-  panel: { kind: PanelId; structureId: string } | null;
+  panel: { kind: PanelId; structureId: string; sourceIds?: string[] } | null;
   bagOpen: boolean;
   mapOpen: boolean;
   debugOpen: boolean;
@@ -92,5 +92,5 @@ export function useUi<T>(select: (s: UiState) => T): T {
 export const setUi = (patch: Partial<UiState>) => uiStore.set((s) => ({ ...s, ...patch }));
 
 onGameEvent((e) => {
-  if (e.type === 'openPanel') setUi({ panel: { kind: e.panel, structureId: e.structureId }, mapOpen: false });
+  if (e.type === 'openPanel') setUi({ panel: { kind: e.panel, structureId: e.structureId, sourceIds: e.sourceIds }, mapOpen: false });
 });

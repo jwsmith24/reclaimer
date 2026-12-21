@@ -21,7 +21,7 @@ import type {
   Rumor,
   Vec2,
 } from './types';
-import { MATERIALS } from './types';
+import { isGear, MATERIALS, type EquipSlot, type GearId, type ItemId } from './types';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
@@ -87,7 +87,7 @@ export class Game {
     if (!p) return;
     switch (intent.type) {
       case 'move':
-        return this.move(p, intent.pos, intent.yaw);
+        return this.move(p, intent.pos, intent.yaw, !!intent.sprint);
       case 'target':
         return this.setTarget(p, intent.targetId);
       case 'tabTarget':
@@ -95,7 +95,15 @@ export class Game {
       case 'cast':
         return this.castAbility(p, intent.ability);
       case 'interact':
-        return this.interact(p, intent.targetId);
+        return this.interact(p, intent.targetId, !!intent.area);
+      case 'takeLoot':
+        return this.takeLoot(p, intent.sourceId, intent.item);
+      case 'equip':
+        return this.equip(p, intent.bagIndex);
+      case 'unequip':
+        return this.unequip(p, intent.slot);
+      case 'craft':
+        return this.craft(p, intent.item);
       case 'cancel':
         if (p.cast) this.cancelCast(p, null);
         return;
@@ -177,8 +185,62 @@ export class Game {
   }
 
   private weaponDamage(p: PlayerEntity) {
-    const base = this.cfg.player.weaponDamage;
-    return p.weapon === 'iron' ? base * (1 + this.cfg.player.ironBladeBonus) : base;
+    const w = p.equipment.mainHand;
+    return w ? this.cfg.items.gear[w].damage : this.cfg.items.unarmedDamage;
+  }
+
+  // ------------------------------------------------------------------------
+  // Equipment
+
+  /** Equips the gear in a bag slot, swapping whatever was in that equipment slot into the bag. */
+  private equip(p: PlayerEntity, bagIndex: number) {
+    const s = p.bag[bagIndex];
+    if (!s || !isGear(s.item)) return;
+    if (p.cast) return this.error(p, 'You are busy');
+    const slot = this.cfg.items.gear[s.item].slot;
+    const old = p.equipment[slot];
+    p.equipment[slot] = s.item;
+    p.bag[bagIndex] = old ? { item: old, count: 1 } : null;
+    this.emit({ type: 'equipped', entityId: p.id, slot, item: s.item });
+  }
+
+  private unequip(p: PlayerEntity, slot: EquipSlot) {
+    const g = p.equipment[slot];
+    if (!g) return;
+    if (p.cast) return this.error(p, 'You are busy');
+    if (!bagAdd(p.bag, g, 1, this.cfg.player.stackSize)) return this.error(p, 'Bag full');
+    p.equipment[slot] = null;
+    this.emit({ type: 'equipped', entityId: p.id, slot, item: null });
+  }
+
+  /** Puts new gear in an empty equipment slot, else the bag. False if neither has room. */
+  private giveGear(p: PlayerEntity, g: GearId): 'equipped' | 'bag' | false {
+    const slot = this.cfg.items.gear[g].slot;
+    if (!p.equipment[slot]) {
+      p.equipment[slot] = g;
+      this.emit({ type: 'equipped', entityId: p.id, slot, item: g });
+      return 'equipped';
+    }
+    if (!bagAdd(p.bag, g, 1, this.cfg.player.stackSize)) return false;
+    this.emit({ type: 'itemAdded', entityId: p.id, item: g, count: 1 });
+    return 'bag';
+  }
+
+  private craft(p: PlayerEntity, g: GearId) {
+    const r = this.cfg.items.campfireRecipes[g];
+    if (!r) return;
+    if (!this.near(p, 'campfire')) return this.error(p, 'You need to be at the campfire');
+    if (!this.hasCost(r.cost)) return this.error(p, 'Not enough materials in the stash');
+    const slot = this.cfg.items.gear[g].slot;
+    if (p.equipment[slot] && !bagSpaceFor(p.bag, g, this.cfg.player.stackSize)) return this.error(p, 'Bag full');
+    this.payCost(r.cost);
+    const where = this.giveGear(p, g);
+    const name = this.cfg.items.gear[g].name;
+    this.emit({
+      type: 'notice',
+      message: where === 'equipped' ? `You whittle a ${name} and take it in hand.` : `You whittle a ${name}. It is in your bag.`,
+      tone: 'good',
+    });
   }
 
   // ------------------------------------------------------------------------
@@ -189,6 +251,14 @@ export class Game {
     const pc = this.cfg.player;
     p.auras = p.auras.filter((a) => a.expiresAt > now);
     p.energy = Math.min(p.maxEnergy, p.energy + pc.energyRegenPerSecond * dt);
+    // Sprinting drains energy while actually moving; at zero it stops.
+    if (p.sprinting && now - p.lastMoveAt < 250) {
+      p.energy -= pc.sprintEnergyPerSecond * dt;
+      if (p.energy <= 0) {
+        p.energy = 0;
+        p.sprinting = false;
+      }
+    }
 
     const engaged = this.isEngaged(p);
     if (!engaged && now - p.lastCombatAt >= pc.healthRegenDelaySeconds * 1000 && p.hp < p.maxHp) {
@@ -230,12 +300,19 @@ export class Game {
     }
   }
 
-  private move(p: PlayerEntity, pos: Vec2, yaw: number) {
+  private move(p: PlayerEntity, pos: Vec2, yaw: number, sprint: boolean) {
     if (!Number.isFinite(pos.x) || !Number.isFinite(pos.z) || !Number.isFinite(yaw)) return;
     const now = this.state.now;
     const pc = this.cfg.player;
+    const wasSprinting = p.sprinting;
+    // Sprint starts only on a fresh request (a new double-tap), so running out
+    // of energy doesn't stutter-restart it as soon as a little regenerates.
+    if (!sprint) p.sprinting = false;
+    else if (!p.sprintWanted && p.energy >= pc.sprintMinEnergy) p.sprinting = true;
+    p.sprintWanted = sprint;
     const elapsed = Math.max(0.05, (now - p.lastMoveAt) / 1000);
-    const maxDist = pc.runSpeed * this.slowFactor(p.auras) * elapsed * 1.5 + 0.75;
+    const speedMult = wasSprinting || p.sprinting ? pc.sprintMultiplier : 1;
+    const maxDist = pc.runSpeed * speedMult * this.slowFactor(p.auras) * elapsed * 1.5 + 0.75;
     let target = pos;
     const d = dist(p.pos, pos);
     if (d > maxDist) {
@@ -402,10 +479,13 @@ export class Game {
 
     const ec = this.cfg.enemies.types[t.enemyType];
     if (ec.fleeAtHealthPercent && !t.fledOnce && t.hp / t.maxHp < ec.fleeAtHealthPercent) {
+      // Crossing the threshold always howls; only some wolves also bolt.
       t.fledOnce = true;
-      t.state = 'flee';
-      t.cast = null;
-      t.fleeUntil = now + (ec.fleeSeconds ?? 3) * 1000;
+      if (this.rand() < (ec.fleeChance ?? 1)) {
+        t.state = 'flee';
+        t.cast = null;
+        t.fleeUntil = now + (ec.fleeSeconds ?? 3) * 1000;
+      }
       this.emit({ type: 'howl', entityId: t.id });
       // The howl pulls the nearest idle packmate.
       const helper = Object.values(this.state.entities)
@@ -442,8 +522,54 @@ export class Game {
     t.respawnAt = ec.respawnSeconds === null ? null : this.state.now + ec.respawnSeconds * 1000;
     this.state.stats.enemiesKilled++;
     this.emit({ type: 'died', entityId: t.id });
+    this.dropLoot(t, killer);
     if (killer.targetId === t.id) killer.targetId = null;
     if (t.enemyType === 'ogre') this.onOgreDefeated();
+  }
+
+  /** Rolls each loot entry independently and leaves the drops on the corpse for the killer. */
+  private dropLoot(t: EnemyEntity, killer: PlayerEntity) {
+    t.loot = [];
+    for (const l of this.cfg.enemies.types[t.enemyType].loot ?? []) {
+      if (this.rand() < l.chance) t.loot.push({ item: l.item, count: this.randInt(l.min, l.max) });
+    }
+    t.lootOwnerId = t.loot.length ? killer.id : null;
+  }
+
+  private isLootable(e: Entity, p: PlayerEntity): e is EnemyEntity {
+    return e.type === 'enemy' && e.state === 'dead' && e.loot.length > 0 && e.lootOwnerId === p.id;
+  }
+
+  /** Opens a loot window on one corpse, or with `area`, on every lootable corpse nearby. */
+  private openLoot(p: PlayerEntity, corpse: EnemyEntity, area: boolean) {
+    const sources = area
+      ? Object.values(this.state.entities)
+          .filter((e): e is EnemyEntity => this.isLootable(e, p) && dist(e.pos, p.pos) <= this.cfg.player.areaLootRadius)
+          .sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))
+      : [corpse];
+    if (!sources.some((s) => s.id === corpse.id)) sources.unshift(corpse);
+    this.emit({
+      type: 'openPanel',
+      entityId: p.id,
+      panel: 'loot',
+      structureId: corpse.id,
+      sourceIds: sources.map((s) => s.id),
+    });
+  }
+
+  private takeLoot(p: PlayerEntity, sourceId: string, item: ItemId) {
+    const corpse = this.entity(sourceId);
+    if (!corpse || !this.isLootable(corpse, p)) return this.error(p, 'There is nothing to loot');
+    const reach = Math.max(this.cfg.player.areaLootRadius, this.cfg.player.interactRange) + 1;
+    if (dist(corpse.pos, p.pos) > reach) return this.error(p, 'Too far away');
+    const slot = corpse.loot.find((s) => s.item === item);
+    if (!slot) return;
+    const added = bagAdd(p.bag, item, slot.count, this.cfg.player.stackSize);
+    if (!added) return this.error(p, 'Bag full');
+    this.emit({ type: 'itemAdded', entityId: p.id, item, count: added });
+    slot.count -= added;
+    corpse.loot = corpse.loot.filter((s) => s.count > 0);
+    if (slot.count > 0) this.error(p, 'Bag full');
   }
 
   private onOgreDefeated() {
@@ -460,7 +586,13 @@ export class Game {
     const deathPos = { ...p.pos };
     this.emit({ type: 'died', entityId: p.id });
 
+    // Everything you carry drops, equipped gear included.
     const items = p.bag.filter((s): s is BagSlot => !!s).map((s) => ({ ...s }));
+    for (const slot of Object.keys(p.equipment) as EquipSlot[]) {
+      const g = p.equipment[slot];
+      if (g) items.push({ item: g, count: 1 });
+      p.equipment[slot] = null;
+    }
     if (items.length) {
       const bag: BagEntity = {
         id: `bag-${++this.bagSeq}`,
@@ -495,13 +627,14 @@ export class Game {
     p.cast = null;
     p.targetId = null;
     p.auras = [];
+    p.sprinting = false;
     p.deaths++;
     p.lastMoveAt = now;
     this.emit({ type: 'correction', entityId: p.id, pos: { ...p.pos }, yaw: p.yaw });
     this.emit({
       type: 'notice',
       message: items.length
-        ? 'You wake by the campfire. Your pack lies where you fell. Check the rumor board.'
+        ? 'You wake by the campfire, empty-handed. Your pack and gear lie where you fell. Check the rumor board, or whittle a sword at the campfire.'
         : 'You wake by the campfire.',
       tone: 'warn',
     });
@@ -546,6 +679,8 @@ export class Game {
         e.fledOnce = false;
         e.respawnAt = null;
         e.nextWanderAt = now + 3000;
+        e.loot = [];
+        e.lootOwnerId = null;
       }
       return;
     }
@@ -630,6 +765,7 @@ export class Game {
         targetId: p.id,
       };
       e.nextSpecialAt = now + sp.intervalSeconds * 1000;
+      this.emit({ type: 'castStarted', entityId: e.id, name: sp.name });
       return;
     }
 
@@ -669,32 +805,35 @@ export class Game {
   // ------------------------------------------------------------------------
   // Interaction and gathering
 
-  private interact(p: PlayerEntity, targetId?: string) {
+  private interact(p: PlayerEntity, targetId?: string, area = false) {
     const range = this.cfg.player.interactRange;
     let t: Entity | undefined;
     if (targetId) {
       t = this.entity(targetId);
       if (!t) return;
-      if (t.type === 'enemy') return this.setTarget(p, t.id);
+      if (t.type === 'enemy' && t.state !== 'dead') return this.setTarget(p, t.id);
       if (this.gap(p, t) > range) return this.error(p, 'Too far away');
     } else {
       t = Object.values(this.state.entities)
         .filter(
           (e) =>
-            (e.type === 'node' && !e.readyAt) || e.type === 'bag' || e.type === 'structure',
+            (e.type === 'node' && !e.readyAt) ||
+            e.type === 'bag' ||
+            e.type === 'structure' ||
+            this.isLootable(e, p),
         )
         .filter((e) => this.gap(p, e) <= range)
         .sort((a, b) => this.gap(p, a) - this.gap(p, b))[0];
       if (!t) return this.error(p, 'Nothing to interact with nearby');
     }
 
+    if (t.type === 'enemy') {
+      if (!this.isLootable(t, p)) return this.error(p, 'There is nothing to loot');
+      return this.openLoot(p, t, area);
+    }
     if (t.type === 'node') return this.startGather(p, t);
     if (t.type === 'bag') return this.pickUpBag(p, t);
     if (t.type === 'structure') {
-      if (t.structure === 'campfire') {
-        this.emit({ type: 'notice', message: 'The campfire is warm. This is where you wake if you fall.', tone: 'info' });
-        return;
-      }
       this.emit({ type: 'openPanel', entityId: p.id, panel: t.structure, structureId: t.id });
     }
   }
@@ -730,6 +869,13 @@ export class Game {
     const stack = this.cfg.player.stackSize;
     let any = false;
     for (const s of bag.items) {
+      if (isGear(s.item)) {
+        if (this.giveGear(p, s.item)) {
+          s.count = 0;
+          any = true;
+        }
+        continue;
+      }
       const added = bagAdd(p.bag, s.item, s.count, stack);
       if (added > 0) {
         any = true;
@@ -760,12 +906,12 @@ export class Game {
     if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the outpost stash');
     let n = 0;
     p.bag.forEach((s, i) => {
-      if (!s) return;
+      if (!s || isGear(s.item)) return;
       this.state.stash[s.item] += s.count;
       n += s.count;
       p.bag[i] = null;
     });
-    if (!n) return this.error(p, 'Your bag is empty');
+    if (!n) return this.error(p, 'You have no materials to stash');
     this.emit({ type: 'notice', message: `Stashed ${n} items. They are safe now.`, tone: 'good' });
   }
 
@@ -827,14 +973,21 @@ export class Game {
     if (!bs || !bc) return;
     if (!this.near(p, `plot-${id}`)) return this.error(p, 'You need to be at the building');
     if (!bs.ready) return this.error(p, 'Nothing is ready yet');
-    bs.ready--;
-    if (bc.workOrder.output === 'ironBlade') {
-      p.weapon = 'iron';
-      this.state.flags.ironBladeCrafted = true;
-      const pct = Math.round(this.cfg.player.ironBladeBonus * 100);
-      this.emit({ type: 'notice', message: `You equip the Iron Blade. +${pct}% weapon damage.`, tone: 'good' });
+    const out = bc.workOrder.output;
+    if (isGear(out)) {
+      const where = this.giveGear(p, out);
+      if (!where) return this.error(p, 'Bag full');
+      bs.ready--;
+      if (out === 'ironBlade') this.state.flags.ironBladeCrafted = true;
+      const name = this.cfg.items.gear[out].name;
+      this.emit({
+        type: 'notice',
+        message: where === 'equipped' ? `You take the ${name} in hand.` : `The ${name} is in your bag. Click it to equip.`,
+        tone: 'good',
+      });
     } else {
-      this.state.stash[bc.workOrder.output] += 1;
+      bs.ready--;
+      this.state.stash[out] += 1;
     }
   }
 
@@ -847,7 +1000,7 @@ export class Game {
       while (bs.queue.length && bs.queue[0] <= now) {
         bs.queue.shift();
         finished++;
-        if (wo.autoCollect && wo.output !== 'ironBlade') this.state.stash[wo.output] += 1;
+        if (wo.autoCollect && !isGear(wo.output)) this.state.stash[wo.output] += 1;
         else bs.ready++;
       }
       if (!finished) continue;
