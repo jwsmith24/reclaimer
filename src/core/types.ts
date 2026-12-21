@@ -1,0 +1,247 @@
+// Shared types for the game core and its message channel.
+// Everything here is plain data so it can be serialized to JSON and,
+// later, sent over a WebSocket from a Go server.
+
+export interface Vec2 {
+  x: number;
+  z: number;
+}
+
+export type Material = 'wood' | 'ore' | 'herb' | 'plank';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'plank'];
+
+export interface BagSlot {
+  item: Material;
+  count: number;
+}
+
+export type AbilityId = 'strike' | 'hamstring' | 'heavySwing' | 'bandage';
+export const ABILITY_ORDER: AbilityId[] = ['strike', 'hamstring', 'heavySwing', 'bandage'];
+
+export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre';
+export type EnemyType = 'wolf' | 'ogre';
+export type BuildingId = 'lumberYard' | 'forge';
+export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot';
+
+export interface Aura {
+  id: 'slow';
+  name: string;
+  expiresAt: number;
+  magnitude: number;
+}
+
+export interface Cast {
+  kind: 'cast' | 'channel' | 'gather';
+  name: string;
+  ability: AbilityId | 'crushingBlow' | null;
+  startedAt: number;
+  endsAt: number;
+  targetId: string | null;
+  /** Channels tick periodically (bandage). */
+  nextTickAt?: number;
+}
+
+interface BaseEntity {
+  id: string;
+  pos: Vec2;
+}
+
+export interface PlayerEntity extends BaseEntity {
+  type: 'player';
+  name: string;
+  yaw: number;
+  hp: number;
+  maxHp: number;
+  energy: number;
+  maxEnergy: number;
+  targetId: string | null;
+  cast: Cast | null;
+  gcdUntil: number;
+  gcdStartedAt: number;
+  swingReadyAt: number;
+  lastCombatAt: number;
+  lastMoveAt: number;
+  bag: (BagSlot | null)[];
+  weapon: 'rusty' | 'iron';
+  auras: Aura[];
+  deaths: number;
+}
+
+export type EnemyState = 'idle' | 'chase' | 'attack' | 'flee' | 'reset' | 'dead';
+
+export interface EnemyEntity extends BaseEntity {
+  type: 'enemy';
+  enemyType: EnemyType;
+  name: string;
+  yaw: number;
+  spawn: Vec2;
+  spawnYaw: number;
+  hp: number;
+  maxHp: number;
+  state: EnemyState;
+  targetId: string | null;
+  cast: Cast | null;
+  swingReadyAt: number;
+  nextSpecialAt: number;
+  auras: Aura[];
+  respawnAt: number | null;
+  packId: string | null;
+  fledOnce: boolean;
+  fleeUntil: number;
+  wanderTarget: Vec2 | null;
+  nextWanderAt: number;
+  moving: boolean;
+}
+
+export interface NodeEntity extends BaseEntity {
+  type: 'node';
+  nodeType: NodeType;
+  name: string;
+  /** 0 when ready to gather, otherwise the timestamp it respawns. */
+  readyAt: number;
+}
+
+export interface BagEntity extends BaseEntity {
+  type: 'bag';
+  name: string;
+  items: BagSlot[];
+  droppedAt: number;
+  ownerId: string;
+}
+
+export interface StructureEntity extends BaseEntity {
+  type: 'structure';
+  structure: StructureKind;
+  name: string;
+  plot?: BuildingId;
+}
+
+export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | StructureEntity;
+
+export interface BuildingState {
+  built: boolean;
+  /** Finish timestamps of queued work orders, oldest first. */
+  queue: number[];
+  /** Completed outputs waiting to be collected (non-auto-collect orders). */
+  ready: number;
+}
+
+export type RumorClear =
+  | { type: 'entityDead'; entityId: string }
+  | { type: 'entityRemoved'; entityId: string }
+  | { type: 'never' };
+
+export interface Rumor {
+  id: string;
+  text: string;
+  /** World entity id, or a pseudo-id such as "hex:ridge". */
+  pointsTo: string;
+  clearWhen: RumorClear;
+  source: 'scripted' | 'death';
+  createdAt: number;
+}
+
+export interface HexState {
+  id: 'outpost' | 'forest' | 'ridge';
+  name: string;
+  /** Axial hex coordinates on the overworld map. */
+  q: number;
+  r: number;
+  status: 'revealed' | 'fogged' | 'teaser';
+}
+
+export interface MapState {
+  hexes: HexState[];
+  cellSize: number;
+  cols: number;
+  rows: number;
+  /** One entry per cell of the forest zone, row-major from minZ. 1 = explored. */
+  explored: number[];
+}
+
+export interface Stats {
+  autoAttackDamage: number;
+  abilityDamage: number;
+  enemiesKilled: number;
+  bagsRecovered: number;
+}
+
+export interface GameState {
+  now: number;
+  tick: number;
+  startedAt: number;
+  playerId: string;
+  entities: Record<string, Entity>;
+  stash: Record<Material, number>;
+  buildings: Record<BuildingId, BuildingState>;
+  rumors: Rumor[];
+  map: MapState;
+  flags: { ogreDefeated: boolean; ironBladeCrafted: boolean };
+  stats: Stats;
+  /** Live tuning values the debug panel can edit. */
+  tuning: Record<DebugKey, number>;
+}
+
+// ---------------------------------------------------------------------------
+// Intents: client -> core
+
+export type Intent =
+  | { type: 'move'; entityId: string; pos: Vec2; yaw: number }
+  | { type: 'target'; entityId: string; targetId: string | null }
+  | { type: 'tabTarget'; entityId: string }
+  | { type: 'cast'; entityId: string; ability: AbilityId }
+  | { type: 'interact'; entityId: string; targetId?: string }
+  | { type: 'cancel'; entityId: string }
+  | { type: 'deposit'; entityId: string }
+  | { type: 'withdraw'; entityId: string; material: Material; count: number }
+  | { type: 'build'; entityId: string; building: BuildingId }
+  | { type: 'workOrder'; entityId: string; building: BuildingId; count: number }
+  | { type: 'collect'; entityId: string; building: BuildingId }
+  | { type: 'debug'; entityId: string; action: DebugAction };
+
+export type DebugAction =
+  | { kind: 'set'; key: DebugKey; value: number }
+  | { kind: 'giveMaterials' }
+  | { kind: 'killTarget' }
+  | { kind: 'fullHeal' };
+
+export type DebugKey =
+  | 'energyRegen'
+  | 'autoAttackMultiplier'
+  | 'enemyDamageMultiplier'
+  | 'workOrderSpeed';
+
+// ---------------------------------------------------------------------------
+// Events: core -> client
+
+export type PanelId = 'stash' | 'board' | 'plot';
+
+export type GameEvent =
+  | {
+      type: 'damageDealt';
+      sourceId: string;
+      targetId: string;
+      amount: number;
+      ability: string | null;
+      auto: boolean;
+    }
+  | { type: 'healed'; targetId: string; amount: number }
+  | { type: 'missed'; sourceId: string; targetId: string; text: string }
+  | { type: 'itemAdded'; entityId: string; item: Material; count: number }
+  | { type: 'error'; entityId: string; message: string }
+  | { type: 'notice'; message: string; tone?: 'good' | 'info' | 'warn' }
+  | { type: 'died'; entityId: string }
+  | { type: 'howl'; entityId: string }
+  | { type: 'openPanel'; entityId: string; panel: PanelId; structureId: string }
+  | { type: 'correction'; entityId: string; pos: Vec2; yaw: number }
+  | { type: 'rumorAdded'; rumorId: string }
+  | { type: 'rumorCleared'; rumorId: string };
+
+// ---------------------------------------------------------------------------
+// Channel messages: the shape a WebSocket would carry later.
+
+export type ServerMessage =
+  | { type: 'state'; state: GameState }
+  | { type: 'events'; events: GameEvent[] };
+
+export type ClientMessage = { type: 'intent'; intent: Intent };

@@ -1,0 +1,153 @@
+// Builds the initial game state from the zone layout.
+import type { GameConfig } from './config';
+import type {
+  EnemyEntity,
+  EnemyType,
+  Entity,
+  GameState,
+  NodeEntity,
+  PlayerEntity,
+  StructureEntity,
+  Vec2,
+} from './types';
+
+export function createEnemy(
+  cfg: GameConfig,
+  id: string,
+  enemyType: EnemyType,
+  spawn: Vec2,
+  yaw: number,
+  packId: string | null,
+): EnemyEntity {
+  const ec = cfg.enemies.types[enemyType];
+  return {
+    id,
+    type: 'enemy',
+    enemyType,
+    name: ec.name,
+    pos: { ...spawn },
+    yaw,
+    spawn: { ...spawn },
+    spawnYaw: yaw,
+    hp: ec.health,
+    maxHp: ec.health,
+    state: 'idle',
+    targetId: null,
+    cast: null,
+    swingReadyAt: 0,
+    nextSpecialAt: 0,
+    auras: [],
+    respawnAt: null,
+    packId,
+    fledOnce: false,
+    fleeUntil: 0,
+    wanderTarget: null,
+    nextWanderAt: 0,
+    moving: false,
+  };
+}
+
+export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEntity {
+  const p = cfg.player;
+  return {
+    id,
+    type: 'player',
+    name: p.name,
+    pos: { ...cfg.zone.respawnPoint },
+    yaw: Math.PI,
+    hp: p.maxHealth,
+    maxHp: p.maxHealth,
+    energy: p.maxEnergy,
+    maxEnergy: p.maxEnergy,
+    targetId: null,
+    cast: null,
+    gcdUntil: 0,
+    gcdStartedAt: 0,
+    swingReadyAt: 0,
+    lastCombatAt: 0,
+    lastMoveAt: now,
+    bag: Array.from({ length: p.bagSlots }, () => null),
+    weapon: 'rusty',
+    auras: [],
+    deaths: 0,
+  };
+}
+
+export function createInitialState(cfg: GameConfig, now: number): GameState {
+  const entities: Record<string, Entity> = {};
+  const add = (e: Entity) => (entities[e.id] = e);
+
+  const zone = cfg.zone;
+  // The player faces the gate (north, +z) at spawn.
+  const player = createPlayer(cfg, 'player-1', now);
+  player.yaw = 0;
+  add(player);
+
+  for (const s of zone.structures) {
+    const st: StructureEntity = {
+      id: s.id,
+      type: 'structure',
+      structure: s.structure,
+      name: s.name,
+      pos: { x: s.x, z: s.z },
+      ...(s.plot ? { plot: s.plot } : {}),
+    };
+    add(st);
+  }
+
+  zone.nodes.forEach((n, i) => {
+    const node: NodeEntity = {
+      id: `node-${n.type}-${i}`,
+      type: 'node',
+      nodeType: n.type,
+      name: cfg.nodes[n.type].name,
+      pos: { x: n.x, z: n.z },
+      readyAt: 0,
+    };
+    add(node);
+  });
+
+  for (const pack of zone.packs) {
+    pack.wolves.forEach((w, i) => {
+      add(createEnemy(cfg, `${pack.id}-wolf-${i}`, 'wolf', w, (i * 2.1) % (Math.PI * 2), pack.id));
+    });
+  }
+  add(createEnemy(cfg, zone.ogre.id, 'ogre', zone.ogre, zone.ogre.yaw, null));
+
+  const cellSize = zone.fog.cellSize;
+  const cols = Math.ceil((zone.forest.maxX - zone.forest.minX) / cellSize);
+  const rows = Math.ceil((zone.forest.maxZ - zone.forest.minZ) / cellSize);
+
+  return {
+    now,
+    tick: 0,
+    startedAt: now,
+    playerId: player.id,
+    entities,
+    stash: { wood: 0, ore: 0, herb: 0, plank: 0 },
+    buildings: {
+      lumberYard: { built: false, queue: [], ready: 0 },
+      forge: { built: false, queue: [], ready: 0 },
+    },
+    rumors: [],
+    map: {
+      hexes: [
+        { id: 'outpost', name: zone.outpost.name, q: 0, r: 1, status: 'revealed' },
+        { id: 'forest', name: zone.name, q: 0, r: 0, status: 'revealed' },
+        { id: 'ridge', name: 'The Ridge', q: 1, r: -1, status: 'fogged' },
+      ],
+      cellSize,
+      cols,
+      rows,
+      explored: Array.from({ length: cols * rows }, () => 0),
+    },
+    flags: { ogreDefeated: false, ironBladeCrafted: false },
+    stats: { autoAttackDamage: 0, abilityDamage: 0, enemiesKilled: 0, bagsRecovered: 0 },
+    tuning: {
+      energyRegen: cfg.player.energyRegenPerSecond,
+      autoAttackMultiplier: cfg.player.autoAttackMultiplier,
+      enemyDamageMultiplier: cfg.enemies.damageMultiplier,
+      workOrderSpeed: cfg.buildings.workOrderSpeed,
+    },
+  };
+}

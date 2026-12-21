@@ -1,1 +1,93 @@
-#Reclaimer
+# Reclaimer: first playable slice
+
+Working title. A browser prototype that tests one loop: go out past the palisade, gather under danger, come home, and build something. One outpost, one forest zone, wolves, the Mine Ogre, and a rumor board.
+
+## Run it
+
+```bash
+npm install && npm run dev
+```
+
+Then open the URL Vite prints (usually http://localhost:5173). A desktop browser with a mouse works best.
+
+## How to play
+
+You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Build the Lumber Yard, saw planks, build the Forge, and forge the Iron Blade. With the Iron Blade you can beat the Mine Ogre at the old ore camp.
+
+There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
+
+| Input | Action |
+| --- | --- |
+| W A S D | Move and strafe (arrow keys also turn) |
+| Right mouse drag | Orbit the camera and turn your character |
+| Left mouse drag | Orbit the camera only |
+| Mouse wheel | Zoom |
+| Tab | Cycle enemies in front of you |
+| Left click | Select a target, or interact with a node, bag, or building |
+| 1–4 | Strike, Hamstring, Heavy Swing, Bandage |
+| E | Interact with the nearest thing |
+| Esc | Clear target, cancel cast, close panels |
+| M | Hex map |
+| B | Bag |
+| H | Controls card |
+| ` (backtick) | Debug panel |
+
+Tips:
+
+- Abilities need your target within melee range and roughly in front of you (a 120° cone). Auto-attack runs whenever you are in range and facing your target.
+- Moving cancels casts, channels, and gathering. Taking damage breaks gathering and Bandage.
+- Bandage costs one herb from your bag. The stash can hand herbs back.
+- If you die, your bag drops where you fell. A rumor about it goes up on the board. The bag never expires.
+- The Mine Ogre winds up Crushing Blow every 12 seconds. Watch its cast bar and the red area in front of it, then step out or around.
+
+## Tuning
+
+Every number lives in JSON under `src/config/`, so tuning never needs a code change:
+
+| File | Holds |
+| --- | --- |
+| `abilities.json` | Costs, cast times, damage multipliers, GCD |
+| `player.json` | Health, energy, regen, speed, bag size, weapon and auto-attack damage |
+| `enemies.json` | Health, damage, speed, aggro, leash, flee, Crushing Blow timing |
+| `nodes.json` | Gather times, yields, respawn times |
+| `buildings.json` | Building costs, work orders, work order speed |
+| `zone-forest.json` | Outpost, node, pack, camp, and area positions; decor and fog settings |
+| `rumors.json` | Scripted rumors and the death rumor templates |
+
+The debug panel (backtick) edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, and fully heal you, and it shows the session timer and auto-attack's share of your damage (the spec targets about 40%).
+
+## Architecture
+
+```
+src/
+  core/      Game core. Plain TypeScript, no Three.js or DOM.
+    game.ts      State, intent validation, 10 Hz tick, combat, AI, gathering, buildings, rumors
+    world.ts     Terrain height, colliders, decor layout (shared with the client)
+    channel.ts   The single message boundary: intents in, state and events out
+    types.ts     Entities, intents, events, and channel messages
+  config/    Tuning JSON
+  client/    React app: react-three-fiber scene and HTML HUD in one tree
+    controller.ts  Input, local movement prediction, orbit camera
+    store.ts       Latest snapshot, event bus, UI state
+    scene/         Terrain, forest, outpost, entities
+    hud/           Frames, action bar, bag, nameplates, panels, map, debug
+```
+
+- The core owns all state. The renderer and HUD only read snapshots and send intents.
+- Everything, the player included, is an entity with an id, so a second player is another entity.
+- The client predicts its own movement and streams positions. The core validates speed and collision and sends a correction when it disagrees.
+- Work orders store finish timestamps, so they keep running while you are out in the zone.
+- `channel.ts` is shaped like the WebSocket protocol a server would speak. Porting the core to Go means replacing `createLocalChannel` with a socket; the renderer, HUD, and message shapes stay the same.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the dev server |
+| `npm test` | Run the core tests (Vitest) |
+| `npm run typecheck` | Type-check everything |
+| `npm run build` | Type-check and build to `dist/` |
+
+## Not in this slice
+
+Classes, levels, gear beyond weapon damage, followers, more zones, threat tables, party play, save/load, accounts, and multiplayer. State lasts for one browser session; reload to start over.

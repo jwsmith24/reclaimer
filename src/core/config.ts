@@ -1,0 +1,165 @@
+// Tuning config. Every number lives in src/config/*.json; the core loads a
+// copy at start so the debug panel can edit values live.
+import abilitiesJson from '../config/abilities.json';
+import playerJson from '../config/player.json';
+import enemiesJson from '../config/enemies.json';
+import nodesJson from '../config/nodes.json';
+import buildingsJson from '../config/buildings.json';
+import zoneJson from '../config/zone-forest.json';
+import rumorsJson from '../config/rumors.json';
+import type { AbilityId, BuildingId, EnemyType, Material, NodeType, StructureKind } from './types';
+
+export interface AbilityConfig {
+  name: string;
+  key: string;
+  description: string;
+  energyCost: number;
+  herbCost?: number;
+  castTime: number;
+  channel?: boolean;
+  weaponMultiplier?: number;
+  range?: number;
+  needsTarget: boolean;
+  slow?: number;
+  slowDuration?: number;
+  healPercent?: number;
+}
+
+export interface AbilitiesConfig {
+  gcd: number;
+  facingConeDegrees: number;
+  abilities: Record<AbilityId, AbilityConfig>;
+}
+
+export type PlayerConfig = typeof playerJson;
+
+export interface EnemySpecialConfig {
+  name: string;
+  intervalSeconds: number;
+  firstAfterSeconds: number;
+  castSeconds: number;
+  damageMultiplier: number;
+  range: number;
+  coneDegrees: number;
+}
+
+export interface EnemyConfig {
+  name: string;
+  health: number;
+  damageMin: number;
+  damageMax: number;
+  swingIntervalSeconds: number;
+  speed: number;
+  radius: number;
+  attackRange: number;
+  aggroRadius: number;
+  leashDistance: number;
+  respawnSeconds: number | null;
+  wanderRadius: number;
+  fleeAtHealthPercent?: number;
+  fleeSeconds?: number;
+  fleeSpeedMultiplier?: number;
+  howlRadius?: number;
+  special?: EnemySpecialConfig;
+}
+
+export interface EnemiesConfig {
+  damageMultiplier: number;
+  types: Record<EnemyType, EnemyConfig>;
+}
+
+export interface NodeConfig {
+  name: string;
+  material: Material;
+  gatherSeconds: number;
+  yieldMin: number;
+  yieldMax: number;
+  respawnSeconds: number;
+  verb: string;
+}
+
+export interface WorkOrderConfig {
+  name: string;
+  input: Partial<Record<Material, number>>;
+  output: Material | 'ironBlade';
+  seconds: number;
+  maxQueued: number;
+  autoCollect: boolean;
+}
+
+export interface BuildingConfig {
+  name: string;
+  description: string;
+  cost: Partial<Record<Material, number>>;
+  workOrder: WorkOrderConfig;
+}
+
+export interface BuildingsConfig {
+  workOrderSpeed: number;
+  buildings: Record<BuildingId, BuildingConfig>;
+}
+
+export interface Rect {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface ZoneConfig {
+  name: string;
+  forest: Rect;
+  outpost: Rect & { gateHalfWidth: number; name: string };
+  respawnPoint: { x: number; z: number };
+  structures: { id: string; structure: StructureKind; plot?: BuildingId; x: number; z: number; name: string }[];
+  nodes: { type: NodeType; x: number; z: number }[];
+  packs: { id: string; wolves: { x: number; z: number }[] }[];
+  ogre: { id: string; x: number; z: number; yaw: number };
+  camp: { x: number; z: number; radius: number; name: string };
+  ridge: { x: number; z: number; message: string };
+  areas: { name: string; x: number; z: number }[];
+  decor: {
+    seed: number;
+    treeCount: number;
+    treeRadius: number;
+    borderTreeSpacing: number;
+    clearings: { x: number; z: number; r: number }[];
+  };
+  fog: { cellSize: number; revealRadius: number };
+}
+
+export interface RumorsConfig {
+  scripted: {
+    id: string;
+    text: string;
+    trigger: 'gameStart' | 'ogreDefeated';
+    pointsTo: string;
+    clearWhen: { type: 'entityDead' | 'entityRemoved'; entityId: string } | { type: 'never' };
+  }[];
+  death: { templates: string[] };
+}
+
+export interface GameConfig {
+  abilities: AbilitiesConfig;
+  player: PlayerConfig;
+  enemies: EnemiesConfig;
+  nodes: Record<NodeType, NodeConfig>;
+  buildings: BuildingsConfig;
+  zone: ZoneConfig;
+  rumors: RumorsConfig;
+}
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+/** A fresh, mutable copy of the tuning files. */
+export function loadConfig(): GameConfig {
+  return {
+    abilities: clone(abilitiesJson) as AbilitiesConfig,
+    player: clone(playerJson),
+    enemies: clone(enemiesJson) as EnemiesConfig,
+    nodes: clone(nodesJson) as Record<NodeType, NodeConfig>,
+    buildings: clone(buildingsJson) as BuildingsConfig,
+    zone: clone(zoneJson) as ZoneConfig,
+    rumors: clone(rumorsJson) as RumorsConfig,
+  };
+}

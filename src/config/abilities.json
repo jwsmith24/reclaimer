@@ -1,0 +1,49 @@
+{
+  "gcd": 1.5,
+  "facingConeDegrees": 120,
+  "abilities": {
+    "strike": {
+      "name": "Strike",
+      "key": "1",
+      "description": "A solid weapon hit. Your main damage.",
+      "energyCost": 40,
+      "castTime": 0,
+      "weaponMultiplier": 2.8,
+      "range": 3.5,
+      "needsTarget": true
+    },
+    "hamstring": {
+      "name": "Hamstring",
+      "key": "2",
+      "description": "Slows the target's movement by 50% for 8 seconds.",
+      "energyCost": 15,
+      "castTime": 0,
+      "weaponMultiplier": 0.3,
+      "range": 3.5,
+      "needsTarget": true,
+      "slow": 0.5,
+      "slowDuration": 8
+    },
+    "heavySwing": {
+      "name": "Heavy Swing",
+      "key": "3",
+      "description": "A 2 second wind-up for about 2.5x Strike damage. Moving interrupts it. Energy is spent when the swing lands.",
+      "energyCost": 60,
+      "castTime": 2,
+      "weaponMultiplier": 7,
+      "range": 3.5,
+      "needsTarget": true
+    },
+    "bandage": {
+      "name": "Bandage",
+      "key": "4",
+      "description": "Channel for 6 seconds to heal 40% of your max health. Costs 1 herb. Taking damage or moving breaks it.",
+      "energyCost": 0,
+      "herbCost": 1,
+      "castTime": 6,
+      "channel": true,
+      "healPercent": 0.4,
+      "needsTarget": false
+    }
+  }
+}

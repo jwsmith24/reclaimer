@@ -1,0 +1,964 @@
+// The game core: owns all state, validates intents, runs a fixed 10 Hz tick,
+// and emits events. It has no Three.js or DOM dependencies so it can move to
+// a server later.
+import { bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor } from './bag';
+import { loadConfig, type GameConfig } from './config';
+import { createInitialState } from './setup';
+import type {
+  AbilityId,
+  BagEntity,
+  BagSlot,
+  BuildingId,
+  DebugAction,
+  EnemyEntity,
+  Entity,
+  GameEvent,
+  GameState,
+  Intent,
+  Material,
+  NodeEntity,
+  PlayerEntity,
+  Rumor,
+  Vec2,
+} from './types';
+import { MATERIALS } from './types';
+import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
+
+export const TICK_MS = 100;
+
+export interface GameOptions {
+  config?: GameConfig;
+  /** Clock in milliseconds. Defaults to Date.now so work orders use real time. */
+  clock?: () => number;
+  seed?: number;
+}
+
+const ENGAGED_STATES = new Set(['chase', 'attack', 'flee']);
+
+export class Game {
+  readonly cfg: GameConfig;
+  readonly world: World;
+  state: GameState;
+  private events: GameEvent[] = [];
+  private readonly clock: () => number;
+  private readonly rand: () => number;
+  private bagSeq = 0;
+  private lastRidgeNoticeAt = 0;
+
+  constructor(opts: GameOptions = {}) {
+    this.cfg = opts.config ?? loadConfig();
+    this.clock = opts.clock ?? Date.now;
+    this.rand = mulberry32(opts.seed ?? 42);
+    this.world = new World(this.cfg.zone);
+    this.state = createInitialState(this.cfg, this.clock());
+    for (const r of this.cfg.rumors.scripted) if (r.trigger === 'gameStart') this.addScriptedRumor(r.id);
+    this.exploreAround(this.player(this.state.playerId)!.pos);
+  }
+
+  // ------------------------------------------------------------------------
+  // Public API
+
+  get now() {
+    return this.state.now;
+  }
+
+  /** Run one fixed tick at the current clock time. */
+  tick() {
+    const now = this.clock();
+    const dt = Math.min(0.25, Math.max(0, (now - this.state.now) / 1000)) || TICK_MS / 1000;
+    this.state.now = now;
+    this.state.tick++;
+
+    for (const e of Object.values(this.state.entities)) {
+      if (e.type === 'player') this.updatePlayer(e, dt);
+    }
+    for (const e of Object.values(this.state.entities)) {
+      if (e.type === 'enemy') this.updateEnemy(e, dt);
+      else if (e.type === 'node' && e.readyAt && now >= e.readyAt) e.readyAt = 0;
+    }
+    this.updateBuildings();
+    this.updateRumors();
+  }
+
+  /** Validate and apply one intent from a client. */
+  handle(intent: Intent) {
+    this.state.now = Math.max(this.state.now, this.clock());
+    const p = this.player(intent.entityId);
+    if (!p) return;
+    switch (intent.type) {
+      case 'move':
+        return this.move(p, intent.pos, intent.yaw);
+      case 'target':
+        return this.setTarget(p, intent.targetId);
+      case 'tabTarget':
+        return this.tabTarget(p);
+      case 'cast':
+        return this.castAbility(p, intent.ability);
+      case 'interact':
+        return this.interact(p, intent.targetId);
+      case 'cancel':
+        if (p.cast) this.cancelCast(p, null);
+        return;
+      case 'deposit':
+        return this.deposit(p);
+      case 'withdraw':
+        return this.withdraw(p, intent.material, intent.count);
+      case 'build':
+        return this.build(p, intent.building);
+      case 'workOrder':
+        return this.workOrder(p, intent.building, intent.count);
+      case 'collect':
+        return this.collect(p, intent.building);
+      case 'debug':
+        return this.debug(p, intent.action);
+    }
+  }
+
+  drainEvents(): GameEvent[] {
+    const e = this.events;
+    this.events = [];
+    return e;
+  }
+
+  snapshot(): GameState {
+    return structuredClone(this.state);
+  }
+
+  // ------------------------------------------------------------------------
+  // Helpers
+
+  player(id: string): PlayerEntity | undefined {
+    const e = this.state.entities[id];
+    return e && e.type === 'player' ? e : undefined;
+  }
+
+  private entity(id: string | null): Entity | undefined {
+    return id ? this.state.entities[id] : undefined;
+  }
+
+  private emit(e: GameEvent) {
+    this.events.push(e);
+  }
+
+  private error(p: PlayerEntity, message: string) {
+    this.emit({ type: 'error', entityId: p.id, message });
+  }
+
+  private randInt(min: number, max: number) {
+    return min + Math.floor(this.rand() * (max - min + 1));
+  }
+
+  private variance(v: number) {
+    const k = this.cfg.player.weaponDamageVariance;
+    return v * (1 - k + this.rand() * 2 * k);
+  }
+
+  private slowFactor(auras: { id: string; magnitude: number }[]) {
+    return auras.reduce((f, a) => (a.id === 'slow' ? f * (1 - a.magnitude) : f), 1);
+  }
+
+  private radiusOf(e: Entity): number {
+    if (e.type === 'player') return this.cfg.player.radius;
+    if (e.type === 'enemy') return this.cfg.enemies.types[e.enemyType].radius;
+    if (e.type === 'node') return e.nodeType === 'richOre' ? 1.2 : e.nodeType === 'herb' ? 0.4 : 0.8;
+    if (e.type === 'structure') return e.structure === 'plot' ? 3 : 1;
+    return 0.5;
+  }
+
+  /** Edge-to-edge distance between two entities. */
+  private gap(a: Entity, b: Entity) {
+    return dist(a.pos, b.pos) - this.radiusOf(a) - this.radiusOf(b);
+  }
+
+  isEngaged(p: PlayerEntity): boolean {
+    return Object.values(this.state.entities).some(
+      (e) => e.type === 'enemy' && e.targetId === p.id && ENGAGED_STATES.has(e.state),
+    );
+  }
+
+  private weaponDamage(p: PlayerEntity) {
+    const base = this.cfg.player.weaponDamage;
+    return p.weapon === 'iron' ? base * (1 + this.cfg.player.ironBladeBonus) : base;
+  }
+
+  // ------------------------------------------------------------------------
+  // Player
+
+  private updatePlayer(p: PlayerEntity, dt: number) {
+    const now = this.state.now;
+    const pc = this.cfg.player;
+    p.auras = p.auras.filter((a) => a.expiresAt > now);
+    p.energy = Math.min(p.maxEnergy, p.energy + pc.energyRegenPerSecond * dt);
+
+    const engaged = this.isEngaged(p);
+    if (!engaged && now - p.lastCombatAt >= pc.healthRegenDelaySeconds * 1000 && p.hp < p.maxHp) {
+      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * pc.healthRegenPercentPerSecond * dt);
+    }
+    if (this.world.inOutpost(p.pos) && !engaged) {
+      p.hp = p.maxHp;
+      p.energy = p.maxEnergy;
+    }
+
+    if (p.cast) this.updateCast(p);
+
+    // Auto-attack while in melee range and facing a live hostile target.
+    const t = this.entity(p.targetId);
+    const busy = p.cast && (p.cast.kind === 'gather' || p.cast.kind === 'channel');
+    if (t && t.type === 'enemy' && t.state !== 'dead' && !busy && now >= p.swingReadyAt) {
+      if (
+        this.gap(p, t) <= pc.meleeRange &&
+        isFacing(p.pos, p.yaw, t.pos, this.cfg.abilities.facingConeDegrees)
+      ) {
+        p.swingReadyAt = now + pc.swingIntervalSeconds * 1000;
+        const dmg = Math.round(this.variance(this.weaponDamage(p) * pc.autoAttackMultiplier));
+        this.damageEnemy(p, t, dmg, null, true);
+      }
+    }
+
+    this.exploreAround(p.pos);
+
+    const ridge = this.cfg.zone.ridge;
+    if (dist(p.pos, ridge) < 8 && now - this.lastRidgeNoticeAt > 10000) {
+      this.lastRidgeNoticeAt = now;
+      this.emit({
+        type: 'notice',
+        message: this.state.flags.ogreDefeated
+          ? ridge.message
+          : 'Rockfall chokes the way north-east. Something at the old ore camp keeps anyone from clearing it.',
+        tone: 'info',
+      });
+    }
+  }
+
+  private move(p: PlayerEntity, pos: Vec2, yaw: number) {
+    if (!Number.isFinite(pos.x) || !Number.isFinite(pos.z) || !Number.isFinite(yaw)) return;
+    const now = this.state.now;
+    const pc = this.cfg.player;
+    const elapsed = Math.max(0.05, (now - p.lastMoveAt) / 1000);
+    const maxDist = pc.runSpeed * this.slowFactor(p.auras) * elapsed * 1.5 + 0.75;
+    let target = pos;
+    const d = dist(p.pos, pos);
+    if (d > maxDist) {
+      const f = maxDist / d;
+      target = { x: p.pos.x + (pos.x - p.pos.x) * f, z: p.pos.z + (pos.z - p.pos.z) * f };
+    }
+    const resolved = this.world.resolve(target, pc.radius);
+    const moved = dist(p.pos, resolved) > 0.02;
+    p.pos = resolved;
+    p.yaw = yaw;
+    p.lastMoveAt = now;
+    if (dist(resolved, pos) > 0.3) {
+      this.emit({ type: 'correction', entityId: p.id, pos: { ...resolved }, yaw });
+    }
+    if (moved && p.cast) this.cancelCast(p, 'Interrupted');
+  }
+
+  private setTarget(p: PlayerEntity, targetId: string | null) {
+    if (targetId === null) {
+      p.targetId = null;
+      return;
+    }
+    const t = this.entity(targetId);
+    if (!t || t.id === p.id) return;
+    if (t.type === 'enemy' && t.state === 'dead') return;
+    p.targetId = targetId;
+  }
+
+  private tabTarget(p: PlayerEntity) {
+    const candidates = Object.values(this.state.entities)
+      .filter(
+        (e): e is EnemyEntity =>
+          e.type === 'enemy' &&
+          e.state !== 'dead' &&
+          dist(e.pos, p.pos) <= 40 &&
+          isFacing(p.pos, p.yaw, e.pos, this.cfg.abilities.facingConeDegrees),
+      )
+      .sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos));
+    if (!candidates.length) {
+      this.error(p, 'No enemies in front of you');
+      return;
+    }
+    const i = candidates.findIndex((c) => c.id === p.targetId);
+    p.targetId = candidates[(i + 1) % candidates.length].id;
+  }
+
+  // ------------------------------------------------------------------------
+  // Abilities and casts
+
+  private castAbility(p: PlayerEntity, id: AbilityId) {
+    const now = this.state.now;
+    const ab = this.cfg.abilities.abilities[id];
+    if (!ab) return;
+    if (p.cast) return this.error(p, 'Another action is in progress');
+    if (now < p.gcdUntil) return this.error(p, 'Ability is not ready yet');
+    if (ab.needsTarget) {
+      const t = this.entity(p.targetId);
+      if (!t) return this.error(p, 'You have no target');
+      if (t.type !== 'enemy' || t.state === 'dead') return this.error(p, 'Invalid target');
+      if (this.gap(p, t) > (ab.range ?? this.cfg.player.meleeRange)) return this.error(p, 'Out of range');
+      if (!isFacing(p.pos, p.yaw, t.pos, this.cfg.abilities.facingConeDegrees))
+        return this.error(p, 'You are not facing your target');
+    }
+    if (p.energy < ab.energyCost) return this.error(p, 'Not enough energy');
+    if (ab.herbCost && bagCount(p.bag, 'herb') < ab.herbCost) return this.error(p, 'You need a herb in your bag');
+    if (id === 'bandage' && p.hp >= p.maxHp) return this.error(p, 'You are already at full health');
+
+    p.gcdUntil = now + this.cfg.abilities.gcd * 1000;
+    p.gcdStartedAt = now;
+
+    if (ab.castTime <= 0) {
+      p.energy -= ab.energyCost;
+      this.applyAbility(p, id);
+      return;
+    }
+    if (ab.herbCost) bagRemove(p.bag, 'herb', ab.herbCost);
+    p.cast = {
+      kind: ab.channel ? 'channel' : 'cast',
+      name: ab.name,
+      ability: id,
+      startedAt: now,
+      endsAt: now + ab.castTime * 1000,
+      targetId: ab.needsTarget ? p.targetId : p.id,
+      ...(ab.channel ? { nextTickAt: now + 1000 } : {}),
+    };
+  }
+
+  private applyAbility(p: PlayerEntity, id: AbilityId) {
+    const ab = this.cfg.abilities.abilities[id];
+    const t = this.entity(p.targetId);
+    if (!t || t.type !== 'enemy') return;
+    const dmg = Math.round(this.variance(this.weaponDamage(p) * (ab.weaponMultiplier ?? 0)));
+    if (ab.slow && ab.slowDuration && t.state !== 'reset') {
+      t.auras = t.auras.filter((a) => a.id !== 'slow');
+      t.auras.push({ id: 'slow', name: 'Slowed', magnitude: ab.slow, expiresAt: this.state.now + ab.slowDuration * 1000 });
+    }
+    if (dmg > 0) this.damageEnemy(p, t, dmg, ab.name, false);
+  }
+
+  private updateCast(p: PlayerEntity) {
+    const c = p.cast!;
+    const now = this.state.now;
+    if (c.kind === 'gather') {
+      if (now >= c.endsAt) {
+        p.cast = null;
+        this.finishGather(p, c.targetId);
+      }
+      return;
+    }
+    if (c.ability === 'bandage') {
+      const ab = this.cfg.abilities.abilities.bandage;
+      const ticks = Math.round(ab.castTime);
+      while (c.nextTickAt !== undefined && now >= c.nextTickAt && c.nextTickAt <= c.endsAt) {
+        const amount = Math.round(((ab.healPercent ?? 0) * p.maxHp) / ticks);
+        const healed = Math.min(amount, p.maxHp - p.hp);
+        p.hp += healed;
+        this.emit({ type: 'healed', targetId: p.id, amount: healed });
+        c.nextTickAt += 1000;
+      }
+      if (now >= c.endsAt) p.cast = null;
+      return;
+    }
+    if (now >= c.endsAt && c.ability) {
+      p.cast = null;
+      const id = c.ability as AbilityId;
+      const ab = this.cfg.abilities.abilities[id];
+      const t = this.entity(c.targetId);
+      if (!t || t.type !== 'enemy' || t.state === 'dead') return this.error(p, 'Your target is gone');
+      if (this.gap(p, t) > (ab.range ?? this.cfg.player.meleeRange)) return this.error(p, 'Out of range');
+      if (!isFacing(p.pos, p.yaw, t.pos, this.cfg.abilities.facingConeDegrees))
+        return this.error(p, 'You are not facing your target');
+      if (p.energy < ab.energyCost) return this.error(p, 'Not enough energy');
+      p.energy -= ab.energyCost;
+      p.targetId = t.id;
+      this.applyAbility(p, id);
+    }
+  }
+
+  private cancelCast(p: PlayerEntity, reason: string | null) {
+    const c = p.cast;
+    if (!c) return;
+    p.cast = null;
+    if (reason) this.error(p, c.kind === 'gather' ? `${reason}: gathering stopped` : `${reason}: ${c.name}`);
+  }
+
+  // ------------------------------------------------------------------------
+  // Damage and death
+
+  private damageEnemy(src: PlayerEntity, t: EnemyEntity, amount: number, ability: string | null, auto: boolean) {
+    const now = this.state.now;
+    if (t.state === 'dead') return;
+    if (t.state === 'reset') {
+      this.emit({ type: 'missed', sourceId: src.id, targetId: t.id, text: 'Evade' });
+      return;
+    }
+    amount = Math.min(amount, t.hp);
+    t.hp -= amount;
+    src.lastCombatAt = now;
+    if (auto) this.state.stats.autoAttackDamage += amount;
+    else this.state.stats.abilityDamage += amount;
+    this.emit({ type: 'damageDealt', sourceId: src.id, targetId: t.id, amount, ability, auto });
+    if (t.state === 'idle') this.aggro(t, src.id);
+    if (t.hp <= 0) return this.killEnemy(t, src);
+
+    const ec = this.cfg.enemies.types[t.enemyType];
+    if (ec.fleeAtHealthPercent && !t.fledOnce && t.hp / t.maxHp < ec.fleeAtHealthPercent) {
+      t.fledOnce = true;
+      t.state = 'flee';
+      t.cast = null;
+      t.fleeUntil = now + (ec.fleeSeconds ?? 3) * 1000;
+      this.emit({ type: 'howl', entityId: t.id });
+      // The howl pulls the nearest idle packmate.
+      const helper = Object.values(this.state.entities)
+        .filter(
+          (e): e is EnemyEntity =>
+            e.type === 'enemy' &&
+            e.enemyType === 'wolf' &&
+            e.id !== t.id &&
+            e.state === 'idle' &&
+            dist(e.pos, t.pos) <= (ec.howlRadius ?? 15),
+        )
+        .sort((a, b) => dist(a.pos, t.pos) - dist(b.pos, t.pos))[0];
+      if (helper) this.aggro(helper, src.id);
+    }
+  }
+
+  private damagePlayer(src: EnemyEntity, p: PlayerEntity, amount: number, ability: string | null) {
+    amount = Math.max(1, Math.round(amount * this.cfg.enemies.damageMultiplier));
+    p.hp -= amount;
+    p.lastCombatAt = this.state.now;
+    this.emit({ type: 'damageDealt', sourceId: src.id, targetId: p.id, amount, ability, auto: !ability });
+    if (p.cast && (p.cast.kind === 'gather' || p.cast.kind === 'channel')) this.cancelCast(p, 'Interrupted');
+    if (p.hp <= 0) this.killPlayer(p);
+  }
+
+  private killEnemy(t: EnemyEntity, killer: PlayerEntity) {
+    const ec = this.cfg.enemies.types[t.enemyType];
+    t.hp = 0;
+    t.state = 'dead';
+    t.cast = null;
+    t.auras = [];
+    t.targetId = null;
+    t.moving = false;
+    t.respawnAt = ec.respawnSeconds === null ? null : this.state.now + ec.respawnSeconds * 1000;
+    this.state.stats.enemiesKilled++;
+    this.emit({ type: 'died', entityId: t.id });
+    if (killer.targetId === t.id) killer.targetId = null;
+    if (t.enemyType === 'ogre') this.onOgreDefeated();
+  }
+
+  private onOgreDefeated() {
+    if (this.state.flags.ogreDefeated) return;
+    this.state.flags.ogreDefeated = true;
+    const ridge = this.state.map.hexes.find((h) => h.id === 'ridge');
+    if (ridge) ridge.status = 'teaser';
+    this.emit({ type: 'notice', message: 'The Mine Ogre falls. The old ore camp is reclaimed.', tone: 'good' });
+    for (const r of this.cfg.rumors.scripted) if (r.trigger === 'ogreDefeated') this.addScriptedRumor(r.id);
+  }
+
+  private killPlayer(p: PlayerEntity) {
+    const now = this.state.now;
+    const deathPos = { ...p.pos };
+    this.emit({ type: 'died', entityId: p.id });
+
+    const items = p.bag.filter((s): s is BagSlot => !!s).map((s) => ({ ...s }));
+    if (items.length) {
+      const bag: BagEntity = {
+        id: `bag-${++this.bagSeq}`,
+        type: 'bag',
+        name: 'Your Dropped Pack',
+        pos: deathPos,
+        items,
+        droppedAt: now,
+        ownerId: p.id,
+      };
+      this.state.entities[bag.id] = bag;
+      const templates = this.cfg.rumors.death.templates;
+      const text = templates[this.bagSeq % templates.length].replace(
+        '{area}',
+        this.world.nearestAreaName(deathPos),
+      );
+      this.addRumor({
+        id: `rumor-${bag.id}`,
+        text,
+        pointsTo: bag.id,
+        clearWhen: { type: 'entityRemoved', entityId: bag.id },
+        source: 'death',
+        createdAt: now,
+      });
+    }
+
+    p.bag = p.bag.map(() => null);
+    p.hp = p.maxHp;
+    p.energy = p.maxEnergy;
+    p.pos = { ...this.cfg.zone.respawnPoint };
+    p.yaw = 0;
+    p.cast = null;
+    p.targetId = null;
+    p.auras = [];
+    p.deaths++;
+    p.lastMoveAt = now;
+    this.emit({ type: 'correction', entityId: p.id, pos: { ...p.pos }, yaw: p.yaw });
+    this.emit({
+      type: 'notice',
+      message: items.length
+        ? 'You wake by the campfire. Your pack lies where you fell. Check the rumor board.'
+        : 'You wake by the campfire.',
+      tone: 'warn',
+    });
+    for (const e of Object.values(this.state.entities)) {
+      if (e.type === 'enemy' && e.targetId === p.id && e.state !== 'dead') this.resetEnemy(e);
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Enemy AI: Idle -> Aggro -> Chase -> Attack -> Reset
+
+  private aggro(e: EnemyEntity, targetId: string) {
+    const now = this.state.now;
+    const ec = this.cfg.enemies.types[e.enemyType];
+    e.state = 'chase';
+    e.targetId = targetId;
+    e.wanderTarget = null;
+    e.swingReadyAt = now + 600;
+    if (ec.special) e.nextSpecialAt = now + ec.special.firstAfterSeconds * 1000;
+  }
+
+  private resetEnemy(e: EnemyEntity) {
+    e.state = 'reset';
+    e.targetId = null;
+    e.cast = null;
+    e.auras = [];
+    e.hp = e.maxHp;
+    e.fledOnce = false;
+  }
+
+  private updateEnemy(e: EnemyEntity, dt: number) {
+    const now = this.state.now;
+    const ec = this.cfg.enemies.types[e.enemyType];
+    e.moving = false;
+
+    if (e.state === 'dead') {
+      if (e.respawnAt !== null && now >= e.respawnAt) {
+        e.state = 'idle';
+        e.hp = e.maxHp;
+        e.pos = { ...e.spawn };
+        e.yaw = e.spawnYaw;
+        e.fledOnce = false;
+        e.respawnAt = null;
+        e.nextWanderAt = now + 3000;
+      }
+      return;
+    }
+    e.auras = e.auras.filter((a) => a.expiresAt > now);
+    const speed = ec.speed * this.slowFactor(e.auras);
+
+    if (e.state === 'idle') {
+      for (const p of Object.values(this.state.entities)) {
+        if (p.type !== 'player' || this.world.inOutpost(p.pos)) continue;
+        if (dist(p.pos, e.pos) <= ec.aggroRadius) {
+          this.aggro(e, p.id);
+          return;
+        }
+      }
+      if (ec.wanderRadius > 0) {
+        if (now >= e.nextWanderAt) {
+          const a = this.rand() * Math.PI * 2;
+          const r = this.rand() * ec.wanderRadius;
+          e.wanderTarget = { x: e.spawn.x + Math.sin(a) * r, z: e.spawn.z + Math.cos(a) * r };
+          e.nextWanderAt = now + 4000 + this.rand() * 6000;
+        }
+        if (e.wanderTarget) {
+          if (!this.stepToward(e, e.wanderTarget, speed * 0.25, dt, 0.2)) e.wanderTarget = null;
+        }
+      }
+      return;
+    }
+
+    if (e.state === 'reset') {
+      if (!this.stepToward(e, e.spawn, Math.max(speed, ec.speed) * 1.5, dt, 0.3)) {
+        e.state = 'idle';
+        e.yaw = e.spawnYaw;
+        e.nextWanderAt = now + 2000;
+      }
+      return;
+    }
+
+    // chase / attack / flee need a live target outside the outpost, within leash.
+    const p = this.entity(e.targetId);
+    if (!p || p.type !== 'player' || this.world.inOutpost(p.pos) || dist(e.pos, e.spawn) > ec.leashDistance) {
+      this.resetEnemy(e);
+      return;
+    }
+
+    if (e.state === 'flee') {
+      if (now >= e.fleeUntil) {
+        e.state = 'chase';
+      } else {
+        const away = yawTo(p.pos, e.pos);
+        const f = forward(away);
+        this.stepToward(e, { x: e.pos.x + f.x * 10, z: e.pos.z + f.z * 10 }, speed * (ec.fleeSpeedMultiplier ?? 1), dt, 0);
+        return;
+      }
+    }
+
+    const sp = ec.special;
+    if (e.cast) {
+      if (now >= e.cast.endsAt && sp) {
+        e.cast = null;
+        const inRange = this.gap(e, p) <= sp.range;
+        const inFront = isFacing(e.pos, e.yaw, p.pos, sp.coneDegrees);
+        if (inRange && inFront) {
+          const base = (ec.damageMin + ec.damageMax) / 2;
+          this.damagePlayer(e, p, base * sp.damageMultiplier, sp.name);
+        } else {
+          this.emit({ type: 'missed', sourceId: e.id, targetId: p.id, text: 'Avoided!' });
+        }
+        e.swingReadyAt = Math.max(e.swingReadyAt, now + 800);
+      }
+      return; // stand still and keep facing locked while winding up
+    }
+
+    const gap = this.gap(e, p);
+    if (sp && now >= e.nextSpecialAt && gap <= sp.range) {
+      e.yaw = yawTo(e.pos, p.pos);
+      e.cast = {
+        kind: 'cast',
+        name: sp.name,
+        ability: 'crushingBlow',
+        startedAt: now,
+        endsAt: now + sp.castSeconds * 1000,
+        targetId: p.id,
+      };
+      e.nextSpecialAt = now + sp.intervalSeconds * 1000;
+      return;
+    }
+
+    if (gap > ec.attackRange) {
+      e.state = 'chase';
+      this.stepToward(e, p.pos, speed, dt, this.radiusOf(e) + this.radiusOf(p) + ec.attackRange * 0.7);
+      return;
+    }
+    e.state = 'attack';
+    e.yaw = yawTo(e.pos, p.pos);
+    if (now >= e.swingReadyAt) {
+      e.swingReadyAt = now + ec.swingIntervalSeconds * 1000;
+      this.damagePlayer(e, p, this.randInt(ec.damageMin, ec.damageMax), null);
+    }
+  }
+
+  /** Move toward a point; returns false once within `stopDist`. Enemies never enter the outpost. */
+  private stepToward(e: EnemyEntity, to: Vec2, speed: number, dt: number, stopDist: number): boolean {
+    const d = dist(e.pos, to);
+    if (d <= stopDist) return false;
+    const step = Math.min(speed * dt, d - stopDist);
+    const yaw = yawTo(e.pos, to);
+    const f = forward(yaw);
+    const r = this.radiusOf(e);
+    const others = Object.values(this.state.entities)
+      .filter((o): o is EnemyEntity => o.type === 'enemy' && o.id !== e.id && o.state !== 'dead' && dist(o.pos, e.pos) < 4)
+      .map((o) => ({ x: o.pos.x, z: o.pos.z, r: this.radiusOf(o) }));
+    const next = this.world.resolve({ x: e.pos.x + f.x * step, z: e.pos.z + f.z * step }, r, others);
+    const inGate = next.z < 1.5 && Math.abs(next.x) <= this.cfg.zone.outpost.gateHalfWidth + 0.5;
+    if (this.world.inOutpost(next) || inGate) return false;
+    e.pos = next;
+    e.yaw = yaw;
+    e.moving = true;
+    return true;
+  }
+
+  // ------------------------------------------------------------------------
+  // Interaction and gathering
+
+  private interact(p: PlayerEntity, targetId?: string) {
+    const range = this.cfg.player.interactRange;
+    let t: Entity | undefined;
+    if (targetId) {
+      t = this.entity(targetId);
+      if (!t) return;
+      if (t.type === 'enemy') return this.setTarget(p, t.id);
+      if (this.gap(p, t) > range) return this.error(p, 'Too far away');
+    } else {
+      t = Object.values(this.state.entities)
+        .filter(
+          (e) =>
+            (e.type === 'node' && !e.readyAt) || e.type === 'bag' || e.type === 'structure',
+        )
+        .filter((e) => this.gap(p, e) <= range)
+        .sort((a, b) => this.gap(p, a) - this.gap(p, b))[0];
+      if (!t) return this.error(p, 'Nothing to interact with nearby');
+    }
+
+    if (t.type === 'node') return this.startGather(p, t);
+    if (t.type === 'bag') return this.pickUpBag(p, t);
+    if (t.type === 'structure') {
+      if (t.structure === 'campfire') {
+        this.emit({ type: 'notice', message: 'The campfire is warm. This is where you wake if you fall.', tone: 'info' });
+        return;
+      }
+      this.emit({ type: 'openPanel', entityId: p.id, panel: t.structure, structureId: t.id });
+    }
+  }
+
+  private startGather(p: PlayerEntity, node: NodeEntity) {
+    const nc = this.cfg.nodes[node.nodeType];
+    if (node.readyAt) return this.error(p, 'There is nothing left to gather here');
+    if (p.cast) return this.error(p, 'Another action is in progress');
+    if (bagSpaceFor(p.bag, nc.material, this.cfg.player.stackSize) <= 0) return this.error(p, 'Bag full');
+    const now = this.state.now;
+    p.cast = {
+      kind: 'gather',
+      name: `${nc.verb} ${node.name}`,
+      ability: null,
+      startedAt: now,
+      endsAt: now + nc.gatherSeconds * 1000,
+      targetId: node.id,
+    };
+  }
+
+  private finishGather(p: PlayerEntity, nodeId: string | null) {
+    const node = this.entity(nodeId);
+    if (!node || node.type !== 'node' || node.readyAt) return;
+    const nc = this.cfg.nodes[node.nodeType];
+    const count = this.randInt(nc.yieldMin, nc.yieldMax);
+    const added = bagAdd(p.bag, nc.material, count, this.cfg.player.stackSize);
+    node.readyAt = this.state.now + nc.respawnSeconds * 1000;
+    if (added > 0) this.emit({ type: 'itemAdded', entityId: p.id, item: nc.material, count: added });
+    if (added < count) this.error(p, 'Bag full');
+  }
+
+  private pickUpBag(p: PlayerEntity, bag: BagEntity) {
+    const stack = this.cfg.player.stackSize;
+    let any = false;
+    for (const s of bag.items) {
+      const added = bagAdd(p.bag, s.item, s.count, stack);
+      if (added > 0) {
+        any = true;
+        this.emit({ type: 'itemAdded', entityId: p.id, item: s.item, count: added });
+      }
+      s.count -= added;
+    }
+    bag.items = bag.items.filter((s) => s.count > 0);
+    if (!bag.items.length) {
+      delete this.state.entities[bag.id];
+      this.state.stats.bagsRecovered++;
+      this.emit({ type: 'notice', message: 'You recover your pack.', tone: 'good' });
+      if (p.targetId === bag.id) p.targetId = null;
+    } else {
+      this.error(p, any ? 'Bag full: some items are still in the pack' : 'Bag full');
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Outpost: stash, buildings, work orders
+
+  private near(p: PlayerEntity, structureId: string, range = 8) {
+    const s = this.entity(structureId);
+    return !!s && dist(s.pos, p.pos) <= range;
+  }
+
+  private deposit(p: PlayerEntity) {
+    if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the outpost stash');
+    let n = 0;
+    p.bag.forEach((s, i) => {
+      if (!s) return;
+      this.state.stash[s.item] += s.count;
+      n += s.count;
+      p.bag[i] = null;
+    });
+    if (!n) return this.error(p, 'Your bag is empty');
+    this.emit({ type: 'notice', message: `Stashed ${n} items. They are safe now.`, tone: 'good' });
+  }
+
+  private withdraw(p: PlayerEntity, material: Material, count: number) {
+    if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the outpost stash');
+    if (!MATERIALS.includes(material)) return;
+    const want = Math.min(Math.max(0, Math.floor(count)), this.state.stash[material]);
+    if (!want) return this.error(p, 'Nothing to withdraw');
+    const added = bagAdd(p.bag, material, want, this.cfg.player.stackSize);
+    this.state.stash[material] -= added;
+    if (!added) this.error(p, 'Bag full');
+  }
+
+  private hasCost(cost: Partial<Record<Material, number>>, times = 1) {
+    return Object.entries(cost).every(([m, n]) => this.state.stash[m as Material] >= (n ?? 0) * times);
+  }
+
+  private payCost(cost: Partial<Record<Material, number>>, times = 1) {
+    for (const [m, n] of Object.entries(cost)) this.state.stash[m as Material] -= (n ?? 0) * times;
+  }
+
+  private build(p: PlayerEntity, id: BuildingId) {
+    const bc = this.cfg.buildings.buildings[id];
+    const bs = this.state.buildings[id];
+    if (!bc || !bs) return;
+    if (!this.near(p, `plot-${id}`)) return this.error(p, 'You need to be at the building plot');
+    if (bs.built) return this.error(p, 'Already built');
+    if (!this.hasCost(bc.cost)) return this.error(p, 'Not enough materials in the stash');
+    this.payCost(bc.cost);
+    bs.built = true;
+    this.emit({ type: 'notice', message: `${bc.name} built.`, tone: 'good' });
+  }
+
+  private workOrder(p: PlayerEntity, id: BuildingId, count: number) {
+    const bc = this.cfg.buildings.buildings[id];
+    const bs = this.state.buildings[id];
+    if (!bc || !bs) return;
+    if (!this.near(p, `plot-${id}`)) return this.error(p, 'You need to be at the building');
+    if (!bs.built) return this.error(p, `Build the ${bc.name} first`);
+    const wo = bc.workOrder;
+    const room = wo.maxQueued - bs.queue.length - bs.ready;
+    if (room <= 0) return this.error(p, 'The work order queue is full');
+    let n = Math.min(Math.max(1, Math.floor(count)), room);
+    while (n > 0 && !this.hasCost(wo.input, n)) n--;
+    if (n <= 0) return this.error(p, 'Not enough materials in the stash');
+    this.payCost(wo.input, n);
+    const now = this.state.now;
+    const dur = (wo.seconds * 1000) / this.cfg.buildings.workOrderSpeed;
+    let start = Math.max(now, bs.queue[bs.queue.length - 1] ?? now);
+    for (let i = 0; i < n; i++) {
+      start += dur;
+      bs.queue.push(start);
+    }
+  }
+
+  private collect(p: PlayerEntity, id: BuildingId) {
+    const bs = this.state.buildings[id];
+    const bc = this.cfg.buildings.buildings[id];
+    if (!bs || !bc) return;
+    if (!this.near(p, `plot-${id}`)) return this.error(p, 'You need to be at the building');
+    if (!bs.ready) return this.error(p, 'Nothing is ready yet');
+    bs.ready--;
+    if (bc.workOrder.output === 'ironBlade') {
+      p.weapon = 'iron';
+      this.state.flags.ironBladeCrafted = true;
+      const pct = Math.round(this.cfg.player.ironBladeBonus * 100);
+      this.emit({ type: 'notice', message: `You equip the Iron Blade. +${pct}% weapon damage.`, tone: 'good' });
+    } else {
+      this.state.stash[bc.workOrder.output] += 1;
+    }
+  }
+
+  private updateBuildings() {
+    const now = this.state.now;
+    for (const id of Object.keys(this.state.buildings) as BuildingId[]) {
+      const bs = this.state.buildings[id];
+      const wo = this.cfg.buildings.buildings[id].workOrder;
+      let finished = 0;
+      while (bs.queue.length && bs.queue[0] <= now) {
+        bs.queue.shift();
+        finished++;
+        if (wo.autoCollect && wo.output !== 'ironBlade') this.state.stash[wo.output] += 1;
+        else bs.ready++;
+      }
+      if (!finished) continue;
+      if (wo.output === 'ironBlade') {
+        this.emit({ type: 'notice', message: 'The Iron Blade is ready at the Forge.', tone: 'good' });
+      } else if (!bs.queue.length) {
+        this.emit({ type: 'notice', message: 'Lumber Yard: all planks are sawn and stacked in the stash.', tone: 'info' });
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Rumors and map
+
+  private addScriptedRumor(id: string) {
+    const r = this.cfg.rumors.scripted.find((s) => s.id === id);
+    if (!r || this.state.rumors.some((x) => x.id === id)) return;
+    this.addRumor({
+      id: r.id,
+      text: r.text,
+      pointsTo: r.pointsTo,
+      clearWhen: r.clearWhen,
+      source: 'scripted',
+      createdAt: this.state.now,
+    });
+  }
+
+  private addRumor(r: Rumor) {
+    this.state.rumors.push(r);
+    this.emit({ type: 'rumorAdded', rumorId: r.id });
+  }
+
+  private updateRumors() {
+    const keep: Rumor[] = [];
+    for (const r of this.state.rumors) {
+      const c = r.clearWhen;
+      let clear = false;
+      if (c.type === 'entityRemoved') clear = !this.state.entities[c.entityId];
+      if (c.type === 'entityDead') {
+        const e = this.state.entities[c.entityId];
+        clear = !e || (e.type === 'enemy' && e.state === 'dead');
+      }
+      if (clear) this.emit({ type: 'rumorCleared', rumorId: r.id });
+      else keep.push(r);
+    }
+    this.state.rumors = keep;
+  }
+
+  private exploreAround(pos: Vec2) {
+    const m = this.state.map;
+    const f = this.cfg.zone.forest;
+    const rr = this.cfg.zone.fog.revealRadius;
+    const c0 = Math.floor((pos.x - rr - f.minX) / m.cellSize);
+    const c1 = Math.floor((pos.x + rr - f.minX) / m.cellSize);
+    const r0 = Math.floor((pos.z - rr - f.minZ) / m.cellSize);
+    const r1 = Math.floor((pos.z + rr - f.minZ) / m.cellSize);
+    for (let r = Math.max(0, r0); r <= Math.min(m.rows - 1, r1); r++) {
+      for (let c = Math.max(0, c0); c <= Math.min(m.cols - 1, c1); c++) {
+        const cx = f.minX + (c + 0.5) * m.cellSize;
+        const cz = f.minZ + (r + 0.5) * m.cellSize;
+        if (Math.hypot(cx - pos.x, cz - pos.z) <= rr) m.explored[r * m.cols + c] = 1;
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Debug
+
+  private debug(p: PlayerEntity, a: DebugAction) {
+    const cfg = this.cfg;
+    switch (a.kind) {
+      case 'set': {
+        const v = Math.max(0, a.value);
+        if (!Number.isFinite(v)) return;
+        if (a.key === 'energyRegen') cfg.player.energyRegenPerSecond = v;
+        if (a.key === 'autoAttackMultiplier') cfg.player.autoAttackMultiplier = v;
+        if (a.key === 'enemyDamageMultiplier') cfg.enemies.damageMultiplier = v;
+        if (a.key === 'workOrderSpeed' && v > 0) {
+          // Rescale the remaining time of queued orders so the change is felt now.
+          const old = cfg.buildings.workOrderSpeed;
+          const now = this.state.now;
+          for (const bs of Object.values(this.state.buildings)) {
+            bs.queue = bs.queue.map((t) => now + ((t - now) * old) / v);
+          }
+          cfg.buildings.workOrderSpeed = v;
+        }
+        this.state.tuning[a.key] = v;
+        return;
+      }
+      case 'giveMaterials':
+        this.state.stash.wood += 30;
+        this.state.stash.ore += 30;
+        this.state.stash.plank += 10;
+        this.state.stash.herb += 5;
+        this.emit({ type: 'notice', message: 'Debug: materials added to the stash.', tone: 'info' });
+        return;
+      case 'killTarget': {
+        const t = this.entity(p.targetId);
+        if (t && t.type === 'enemy' && t.state !== 'dead') {
+          if (t.state === 'reset') t.state = 'chase';
+          this.damageEnemy(p, t, t.hp, 'Debug', false);
+        }
+        return;
+      }
+      case 'fullHeal':
+        p.hp = p.maxHp;
+        p.energy = p.maxEnergy;
+        return;
+    }
+  }
+}
+
+/** Exposed for tests and the HUD. */
+export { bagCount, bagIsEmpty };
