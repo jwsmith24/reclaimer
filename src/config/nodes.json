@@ -2,5 +2,6 @@
   "tree": { "name": "Young Pine", "material": "wood", "gatherSeconds": 2, "yieldMin": 2, "yieldMax": 3, "respawnSeconds": 60, "verb": "Chopping", "action": "Chop" },
   "rock": { "name": "Ore Deposit", "material": "ore", "gatherSeconds": 3, "yieldMin": 1, "yieldMax": 2, "respawnSeconds": 90, "verb": "Mining", "action": "Mine" },
   "herb": { "name": "Silverleaf", "material": "herb", "gatherSeconds": 1.5, "yieldMin": 1, "yieldMax": 1, "respawnSeconds": 45, "verb": "Picking", "action": "Harvest" },
-  "richOre": { "name": "Rich Ore Vein", "material": "ore", "gatherSeconds": 3, "yieldMin": 4, "yieldMax": 5, "respawnSeconds": 120, "verb": "Mining", "action": "Mine" }
+  "richOre": { "name": "Rich Ore Vein", "material": "ore", "gatherSeconds": 3, "yieldMin": 4, "yieldMax": 5, "respawnSeconds": 120, "verb": "Mining", "action": "Mine" },
+  "oldTree": { "name": "Old Thornwood Pine", "material": "wood", "gatherSeconds": 3.5, "yieldMin": 5, "yieldMax": 7, "respawnSeconds": 180, "verb": "Chopping", "action": "Chop", "axeTier": 2 }
 }

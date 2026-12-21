@@ -132,6 +132,7 @@ const ABILITY_KEYS: Record<string, AbilityId> = {
   Digit2: 'hamstring',
   Digit3: 'heavySwing',
   Digit4: 'bandage',
+  Digit5: 'kick',
 };
 
 const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);

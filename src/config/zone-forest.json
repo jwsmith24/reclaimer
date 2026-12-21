@@ -8,7 +8,7 @@
       "Your charter comes with a ruined outpost on the edge of Thornwood. Deep in the forest is an old mine, abandoned almost as soon as it was opened. Something has been living in it since the miners left.",
       "Clear the mine and get it working again. Before that, you will need timber and ore to rebuild the outpost, and a better blade than the one you came with."
     ],
-    "prompt": "Click or press any key"
+    "prompt": "Sign the charter"
   },
   "forest": { "minX": -75, "maxX": 75, "minZ": 0, "maxZ": 150 },
   "outpost": { "minX": -25, "maxX": 25, "minZ": -45, "maxZ": 0, "gateHalfWidth": 4, "name": "Ruined Outpost" },
@@ -59,8 +59,7 @@
     { "name": "the creek ford", "x": -14, "z": 116 }
   ],
   "decor": {
-    "treeName": "Old Thornwood Pine",
-    "treeLockedMessage": "This old pine is too tough to chop. You need more woodcutting skill.",
+    "treeLockedMessage": "This old pine is too tough for your axe. You need an Iron Axe.",
     "seed": 1337,
     "treeCount": 160,
     "treeRadius": 0.7,

@@ -2,7 +2,8 @@
 // publishes each entity's rendered world position here every frame, and the
 // overlay projects registered HTML elements onto the canvas.
 import * as THREE from 'three';
-import { gameStore, onGameEvent } from './store';
+import { config, gameStore, onGameEvent } from './store';
+import { isGear } from '../core/types';
 
 interface Anchor {
   el: HTMLElement;
@@ -103,8 +104,11 @@ onGameEvent((e) => {
     case 'missed':
       overlay.spawn(e.targetId, e.text, 'fct-miss');
       return;
+    case 'interrupted':
+      overlay.spawn(e.targetId, 'Interrupted!', 'fct-interrupt big', 3.6);
+      return;
     case 'itemAdded':
-      overlay.spawn(e.entityId, `+${e.count} ${LABEL[e.item] ?? e.item}`, 'fct-loot', 2.5);
+      overlay.spawn(e.entityId, isGear(e.item) ? `+ ${config.items.gear[e.item].name}` : `+${e.count} ${LABEL[e.item] ?? e.item}`, 'fct-loot', 2.5);
       return;
     case 'howl':
       overlay.spawn(e.entityId, 'Howls for help!', 'fct-howl', 1.8);

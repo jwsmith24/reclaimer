@@ -35,7 +35,9 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
       if (e.text === 'Evade') return { text: `${nameOf(e.targetId)} evades your attack.`, kind: 'miss' };
       return { text: `You avoid ${nameOf(e.sourceId)}'s attack.`, kind: 'miss' };
     case 'castStarted':
-      return { text: `${nameOf(e.entityId)} begins casting ${e.name}!`, kind: 'warn' };
+      return { text: `${nameOf(e.entityId)} begins casting ${e.name}!${e.interruptible ? ' Kick it!' : ''}`, kind: 'warn' };
+    case 'interrupted':
+      return { text: `${nameOf(e.sourceId)} interrupt${e.sourceId === me ? '' : 's'} ${nameOf(e.targetId)}'s ${e.name}.`, kind: 'miss' };
     case 'howl':
       return { text: `${nameOf(e.entityId)} howls for help!`, kind: 'warn' };
     case 'died':

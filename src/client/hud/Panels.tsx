@@ -1,10 +1,11 @@
 import { useEffect, type ReactNode } from 'react';
+import type { WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, GearId, Material } from '../../core/types';
 import { isGear, MATERIALS } from '../../core/types';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
 import { controller } from '../controller';
-import { MAT_ICON, MAT_NAME, useFrameNow } from './Frames';
+import { gearStat, MAT_ICON, MAT_NAME, useFrameNow } from './Frames';
 
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
@@ -47,7 +48,7 @@ function Cost({ cost, times = 1 }: { cost: Partial<Record<Material, number>>; ti
         const have = stash[m as Material];
         return (
           <span key={m} className={have >= need ? 'ok' : 'short'}>
-            {MAT_ICON[m]} {have}/{need} {MAT_NAME[m]}
+            {MAT_ICON[m as Material]} {have}/{need} {MAT_NAME[m as Material]}
           </span>
         );
       })}
@@ -60,7 +61,8 @@ function Cost({ cost, times = 1 }: { cost: Partial<Record<Material, number>>; ti
 function StashPanel() {
   const stash = useGame((s) => s.stash);
   const bag = useGame((s) => localPlayer(s)!.bag);
-  const carrying = bag.reduce((n, s) => n + (s?.count ?? 0), 0);
+  // Gear stays with you: only resources go into the stash.
+  const carrying = bag.reduce((n, s) => n + (s && !isGear(s.item) ? s.count : 0), 0);
   return (
     <Modal title="Outpost Stash" onClose={close}>
       <p className="flavor">Anything stored here is safe. It never drops when you fall.</p>
@@ -70,21 +72,24 @@ function StashPanel() {
             <span className="stash-icon">{MAT_ICON[m]}</span>
             <span className="stash-name">{MAT_NAME[m]}</span>
             <span className="stash-count">{stash[m]}</span>
-            {m === 'herb' && (
-              <span className="stash-actions">
-                <button disabled={!stash.herb} onClick={() => sendIntent({ type: 'withdraw', material: 'herb', count: 1 })}>
-                  Take 1
+            <span className="stash-actions">
+              {(
+                [
+                  ['Take 1', 1],
+                  ['Take ½', Math.ceil(stash[m] / 2)],
+                  ['Take all', stash[m]],
+                ] as const
+              ).map(([label, count]) => (
+                <button key={label} disabled={!stash[m]} onClick={() => sendIntent({ type: 'withdraw', material: m, count })}>
+                  {label}
                 </button>
-                <button disabled={!stash.herb} onClick={() => sendIntent({ type: 'withdraw', material: 'herb', count: 5 })}>
-                  Take 5
-                </button>
-              </span>
-            )}
+              ))}
+            </span>
           </div>
         ))}
       </div>
       <button className="primary" disabled={!carrying} onClick={() => sendIntent({ type: 'deposit' })}>
-        Deposit everything ({carrying})
+        Deposit all resources ({carrying})
       </button>
       <p className="hint">Herbs fuel Bandage (4). Keep a few in your bag.</p>
     </Modal>
@@ -111,7 +116,7 @@ function RumorBoardPanel() {
 
 /** Lumber Yard: queue count, recipe, and buttons that only enable when the stash has wood. */
 function LumberYardOrders({ queued, max, affordable }: { queued: number; max: number; affordable: number }) {
-  const wo = config.buildings.buildings.lumberYard.workOrder;
+  const wo = config.buildings.buildings.lumberYard.workOrders[0];
   const stash = useGame((s) => s.stash);
   const perPlank = wo.input.wood ?? 1;
   const full = queued >= max;
@@ -129,10 +134,10 @@ function LumberYardOrders({ queued, max, affordable }: { queued: number; max: nu
         <span>▤ Planks in stash: {stash.plank}</span>
       </div>
       <div className="row buttons">
-        <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building: 'lumberYard', count: 1 })}>
+        <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building: 'lumberYard', output: 'plank', count: 1 })}>
           Queue 1
         </button>
-        <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building: 'lumberYard', count: max })}>
+        <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building: 'lumberYard', output: 'plank', count: max })}>
           Queue all ({Math.max(0, affordable)})
         </button>
       </div>
@@ -141,28 +146,70 @@ function LumberYardOrders({ queued, max, affordable }: { queued: number; max: nu
   );
 }
 
-/** Button labels for buildings that make one piece of gear: [start, busy]. */
-const GEAR_VERB: Record<BuildingId, [string, string]> = {
-  lumberYard: ['Start', 'Working…'],
-  forge: ['Start forging', 'Forging…'],
-  tannery: ['Start stitching', 'Stitching…'],
-};
+const canPay = (stash: Record<Material, number>, cost: Partial<Record<Material, number>>) =>
+  Object.entries(cost).every(([m, n]) => stash[m as Material] >= (n ?? 0));
+
+/** One row per piece of gear a building can make: what it does, what it costs, and Make or Collect. */
+function GearOrders({ building }: { building: BuildingId }) {
+  const bc = config.buildings.buildings[building];
+  const bs = useGame((s) => s.buildings[building]);
+  const stash = useGame((s) => s.stash);
+  const full = bs.queue.length >= bc.maxQueued;
+  const row = (wo: WorkOrderConfig) => {
+    const g = wo.output as GearId;
+    const ready = bs.ready.filter((o) => o === g).length;
+    const queued = bs.queue.filter((q) => q.output === g).length;
+    return (
+      <div key={g} className="craft-row">
+        <span className="loot-icon">{MAT_ICON[g]}</span>
+        <div className="craft-info">
+          <div className="loot-name">
+            {config.items.gear[g].name}
+            {queued > 0 && <span className="dim"> · {queued > 1 ? `${queued} ` : ''}in the works</span>}
+          </div>
+          <div className="hint">{gearStat(g)}</div>
+          <div className="hint">
+            <Cost cost={wo.input} /> · {wo.seconds / config.buildings.workOrderSpeed}s
+          </div>
+        </div>
+        {ready > 0 ? (
+          <button className="primary glow" onClick={() => sendIntent({ type: 'collect', building, output: g })}>
+            Collect{ready > 1 ? ` (${ready})` : ''}
+          </button>
+        ) : (
+          <button
+            disabled={full || !canPay(stash, wo.input)}
+            onClick={() => sendIntent({ type: 'workOrder', building, output: g, count: 1 })}
+          >
+            {building === 'tannery' ? 'Stitch' : 'Forge'}
+          </button>
+        )}
+      </div>
+    );
+  };
+  return (
+    <>
+      <div className="wo-title">
+        Work orders{' '}
+        <span className="dim">
+          {bs.queue.length} / {bc.maxQueued} queued
+        </span>
+      </div>
+      {bc.workOrders.map(row)}
+    </>
+  );
+}
 
 function BuildingPanel({ building }: { building: BuildingId }) {
   const bc = config.buildings.buildings[building];
   const bs = useGame((s) => s.buildings[building]);
   const stash = useGame((s) => s.stash);
   const now = useFrameNow(bs.queue.length > 0);
-  const wo = bc.workOrder;
-  const canAfford = Object.entries(bc.cost).every(([m, n]) => stash[m as Material] >= (n ?? 0));
   const queued = bs.queue.length;
   const next = bs.queue[0];
-  const last = bs.queue[bs.queue.length - 1];
-  const dur = (wo.seconds * 1000) / config.buildings.workOrderSpeed;
-  const affordable = Math.min(
-    wo.maxQueued - queued - bs.ready,
-    ...Object.entries(wo.input).map(([m, n]) => Math.floor(stash[m as Material] / (n ?? 1))),
-  );
+  const last = bs.queue[queued - 1];
+  const nextOrder = next && bc.workOrders.find((w) => w.output === next.output);
+  const dur = ((nextOrder?.seconds ?? 1) * 1000) / config.buildings.workOrderSpeed;
   return (
     <Modal title={bs.built ? bc.name : `Building Plot: ${bc.name}`} onClose={close}>
       <p className="flavor">{bc.description}</p>
@@ -172,47 +219,38 @@ function BuildingPanel({ building }: { building: BuildingId }) {
             Cost: <Cost cost={bc.cost} />
           </div>
           <p className="hint">Materials come from the stash, not your bag.</p>
-          <button className="primary" disabled={!canAfford} onClick={() => sendIntent({ type: 'build', building })}>
+          <button className="primary" disabled={!canPay(stash, bc.cost)} onClick={() => sendIntent({ type: 'build', building })}>
             Build {bc.name}
           </button>
         </>
       )}
       {bs.built && (
         <div className="work-order">
-          <div className="wo-title">Work order: {wo.name}</div>
           {building === 'lumberYard' ? (
-            <LumberYardOrders queued={queued} max={wo.maxQueued} affordable={affordable} />
+            <>
+              <div className="wo-title">Work order: Saw planks</div>
+              <LumberYardOrders
+                queued={queued}
+                max={bc.maxQueued}
+                affordable={Math.min(bc.maxQueued - queued, Math.floor(stash.wood / (bc.workOrders[0].input.wood ?? 1)))}
+              />
+            </>
           ) : (
-            <div className="row">
-              Needs: <Cost cost={wo.input} /> · {wo.seconds / config.buildings.workOrderSpeed}s
-            </div>
+            <GearOrders building={building} />
           )}
-          {queued > 0 && next !== undefined && (
+          {next && last && (
             <>
               <div className="bar wo">
-                <div className="bar-fill" style={{ width: `${Math.max(0, Math.min(1, 1 - (next - now) / dur)) * 100}%` }} />
+                <div className="bar-fill" style={{ width: `${Math.max(0, Math.min(1, 1 - (next.endsAt - now) / dur)) * 100}%` }} />
                 <div className="bar-text">
-                  Next in {Math.max(0, Math.ceil((next - now) / 1000))}s
-                  {queued > 1 && last !== undefined && ` · all done in ${Math.ceil((last - now) / 1000)}s`}
+                  {MAT_NAME[next.output]} in {Math.max(0, Math.ceil((next.endsAt - now) / 1000))}s
+                  {queued > 1 && ` · all done in ${Math.ceil((last.endsAt - now) / 1000)}s`}
                 </div>
               </div>
               <p className="hint">Work orders keep running while you are out in the zone.</p>
             </>
           )}
-          {isGear(wo.output) && (
-            <div className="row buttons">
-              {bs.ready > 0 ? (
-                <button className="primary glow" onClick={() => sendIntent({ type: 'collect', building })}>
-                  Collect the {config.items.gear[wo.output].name}
-                </button>
-              ) : (
-                <button disabled={affordable < 1 || queued > 0} onClick={() => sendIntent({ type: 'workOrder', building, count: 1 })}>
-                  {queued > 0 ? GEAR_VERB[building][1] : GEAR_VERB[building][0]}
-                </button>
-              )}
-            </div>
-          )}
-          {building === 'tannery' && !queued && !bs.ready && affordable < 1 && (
+          {building === 'tannery' && !queued && !bs.ready.length && stash.pelt < 3 && (
             <p className="hint">Wolves drop pelts. Stash them here at the outpost.</p>
           )}
         </div>
@@ -282,7 +320,7 @@ function CampfirePanel() {
       <p className="flavor">The campfire is warm. This is where you wake if you fall, with nothing in your hands.</p>
       {recipes.map(([g, r]) => {
         const gc = config.items.gear[g];
-        const ok = Object.entries(r.cost).every(([m, n]) => stash[m as Material] >= (n ?? 0));
+        const ok = canPay(stash, r.cost);
         return (
           <div key={g} className="craft-row">
             <span className="loot-icon">{MAT_ICON[g]}</span>
@@ -547,7 +585,7 @@ export function HelpPanel() {
             ['Click', 'Select target, loot, or interact'],
             ['Shift-click', 'Take all loot from nearby corpses'],
             ['Click gear', 'Equip or unequip (bag / equipment)'],
-            ['1 – 4', 'Abilities'],
+            ['1 – 5', 'Abilities (5 kicks: stops gold casts)'],
             ['E / Shift+E', 'Interact with nearest / take all loot'],
             ['Esc', 'Clear target, cancel cast'],
             ['M / B', 'Map / bag and equipment'],

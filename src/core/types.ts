@@ -10,23 +10,34 @@ export interface Vec2 {
 export type Material = 'wood' | 'ore' | 'herb' | 'plank' | 'pelt' | 'meat';
 export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'plank', 'pelt', 'meat'];
 
-export type GearId = 'woodenSword' | 'ironBlade' | 'wolfhideJerkin';
-export const GEAR: GearId[] = ['woodenSword', 'ironBlade', 'wolfhideJerkin'];
-export type EquipSlot = 'mainHand' | 'chest';
-export const EQUIP_SLOTS: EquipSlot[] = ['mainHand', 'chest'];
+export const GEAR = [
+  'woodenSword',
+  'ironBlade',
+  'ironAxe',
+  'ironShield',
+  'ironHelmet',
+  'ironArmor',
+  'wolfhideHelmet',
+  'wolfhideJerkin',
+] as const;
+export type GearId = (typeof GEAR)[number];
+export const EQUIP_SLOTS = ['mainHand', 'offHand', 'head', 'chest'] as const;
+export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 /** Anything a bag slot can hold. Gear never stacks. */
 export type ItemId = Material | GearId;
-export const isGear = (item: ItemId): item is GearId => (GEAR as string[]).includes(item);
+export const isGear = (item: ItemId): item is GearId => (GEAR as readonly string[]).includes(item);
 
 export interface BagSlot {
   item: ItemId;
   count: number;
 }
 
-export type AbilityId = 'strike' | 'hamstring' | 'heavySwing' | 'bandage';
-export const ABILITY_ORDER: AbilityId[] = ['strike', 'hamstring', 'heavySwing', 'bandage'];
+export type AbilityId = 'strike' | 'hamstring' | 'heavySwing' | 'bandage' | 'kick';
+export const ABILITY_ORDER: AbilityId[] = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick'];
+export type EnemySpecialId = 'crushingBlow' | 'earthshatter';
 
-export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre';
+/** `oldTree` is the decor forest (world.trees); it never appears as a node entity. */
+export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
 export type EnemyType = 'wolf' | 'ogre';
 export type BuildingId = 'lumberYard' | 'forge' | 'tannery';
 export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot';
@@ -41,10 +52,14 @@ export interface Aura {
 export interface Cast {
   kind: 'cast' | 'channel' | 'gather';
   name: string;
-  ability: AbilityId | 'crushingBlow' | null;
+  ability: AbilityId | EnemySpecialId | null;
   startedAt: number;
   endsAt: number;
   targetId: string | null;
+  /** Enemy casts only: Kick can stop this one. */
+  interruptible?: boolean;
+  /** Gathering a decor tree (world.trees) rather than a node entity. */
+  treeIndex?: number;
   /** Channels tick periodically (bandage). */
   nextTickAt?: number;
 }
@@ -66,6 +81,8 @@ export interface PlayerEntity extends BaseEntity {
   cast: Cast | null;
   gcdUntil: number;
   gcdStartedAt: number;
+  /** When each ability with its own cooldown is ready again. */
+  cooldowns: Partial<Record<AbilityId, number>>;
   swingReadyAt: number;
   lastCombatAt: number;
   lastMoveAt: number;
@@ -94,7 +111,10 @@ export interface EnemyEntity extends BaseEntity {
   targetId: string | null;
   cast: Cast | null;
   swingReadyAt: number;
-  nextSpecialAt: number;
+  /** Earliest time each special may start, by special id. */
+  nextSpecialAt: Partial<Record<EnemySpecialId, number>>;
+  /** Reeling from an interrupt: no moves, swings, or casts until then. */
+  staggeredUntil: number;
   auras: Aura[];
   respawnAt: number | null;
   packId: string | null;
@@ -135,10 +155,10 @@ export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | Struc
 
 export interface BuildingState {
   built: boolean;
-  /** Finish timestamps of queued work orders, oldest first. */
-  queue: number[];
+  /** Queued work orders and when each finishes, oldest first. They run one at a time. */
+  queue: { output: ItemId; endsAt: number }[];
   /** Completed outputs waiting to be collected (non-auto-collect orders). */
-  ready: number;
+  ready: ItemId[];
 }
 
 export type RumorClear =
@@ -189,6 +209,8 @@ export interface GameState {
   entities: Record<string, Entity>;
   stash: Record<Material, number>;
   buildings: Record<BuildingId, BuildingState>;
+  /** Felled decor trees: index into world.trees -> the timestamp it regrows. */
+  felledTrees: Record<number, number>;
   rumors: Rumor[];
   map: MapState;
   flags: { ogreDefeated: boolean; ironBladeCrafted: boolean };
@@ -208,19 +230,21 @@ export type Intent =
   /**
    * Interact with a target, or the nearest thing in reach. Looting always gathers
    * every corpse nearby; `lootAll` takes everything straight into the bag.
-   * `treeIndex` is a decor tree (world.trees), which is too tough to chop for now.
+   * `treeIndex` is a decor tree (world.trees), which takes an Iron Axe to chop.
    */
   | { type: 'interact'; entityId: string; targetId?: string; lootAll?: boolean; treeIndex?: number }
   | { type: 'takeLoot'; entityId: string; sourceId: string; item: ItemId }
   | { type: 'equip'; entityId: string; bagIndex: number }
   | { type: 'unequip'; entityId: string; slot: EquipSlot }
   | { type: 'craft'; entityId: string; item: GearId }
+  /** Blank names are ignored, keeping the current one. */
+  | { type: 'setName'; entityId: string; name: string }
   | { type: 'cancel'; entityId: string }
   | { type: 'deposit'; entityId: string }
   | { type: 'withdraw'; entityId: string; material: Material; count: number }
   | { type: 'build'; entityId: string; building: BuildingId }
-  | { type: 'workOrder'; entityId: string; building: BuildingId; count: number }
-  | { type: 'collect'; entityId: string; building: BuildingId }
+  | { type: 'workOrder'; entityId: string; building: BuildingId; output: ItemId; count: number }
+  | { type: 'collect'; entityId: string; building: BuildingId; output: ItemId }
   | { type: 'debug'; entityId: string; action: DebugAction };
 
 export type DebugAction =
@@ -257,7 +281,8 @@ export type GameEvent =
   | { type: 'notice'; message: string; tone?: 'good' | 'info' | 'warn' }
   | { type: 'died'; entityId: string }
   | { type: 'howl'; entityId: string }
-  | { type: 'castStarted'; entityId: string; name: string }
+  | { type: 'castStarted'; entityId: string; name: string; interruptible: boolean }
+  | { type: 'interrupted'; sourceId: string; targetId: string; name: string }
   | {
       type: 'openPanel';
       entityId: string;

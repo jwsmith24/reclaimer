@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { config } from '../store';
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { config, sendIntent } from '../store';
 import { loadProgress } from '../scene/assets';
 import { overlay } from '../overlay';
 import { ActionBar, ActionPrompt, BagPanel, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, ZoneLabel } from './Frames';
@@ -21,42 +21,45 @@ function LoadingOverlay() {
 }
 
 /**
- * Scene-setting card shown once the models have loaded. It swallows the click
- * or key that dismisses it, so that input never reaches the game.
+ * Scene-setting card shown once the models have loaded. The player signs the
+ * charter with a name to begin; until then no key reaches the game.
  */
 function Intro() {
   const { done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
   const [open, setOpen] = useState(true);
   const [leaving, setLeaving] = useState(false);
+  const [name, setName] = useState('');
+  const input = useRef<HTMLInputElement>(null);
   const intro = config.zone.intro;
   useEffect(() => {
-    if (!done || !open) return;
-    const dismiss = (e: Event) => {
-      if (e instanceof KeyboardEvent && (e.repeat || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key))) return;
+    if (!done || !open || leaving) return;
+    input.current?.focus();
+    const swallow = (e: KeyboardEvent) => {
+      if (e.target === input.current || (e.target as Element | null)?.closest?.('.intro')) return;
       e.stopImmediatePropagation();
-      e.preventDefault();
-      window.removeEventListener('keydown', dismiss, { capture: true });
-      setLeaving(true);
-      setTimeout(() => setOpen(false), 600);
     };
-    // Give the fade-in a moment so a key held through loading doesn't skip it.
-    const t = setTimeout(() => {
-      window.addEventListener('keydown', dismiss, { capture: true });
-    }, 400);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener('keydown', dismiss, { capture: true });
-    };
-  }, [done, open]);
+    window.addEventListener('keydown', swallow, { capture: true });
+    return () => window.removeEventListener('keydown', swallow, { capture: true });
+  }, [done, open, leaving]);
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(() => setOpen(false), 600);
+    return () => clearTimeout(t);
+  }, [leaving]);
   if (!done || !open) return null;
+  const begin = (e: FormEvent) => {
+    e.preventDefault();
+    if (leaving) return;
+    sendIntent({ type: 'setName', name });
+    // Give the keyboard back to the game right away, not after the fade.
+    (document.activeElement as HTMLElement | null)?.blur();
+    setLeaving(true);
+  };
   return (
     <div
       className={`intro ${leaving ? 'leaving' : ''}`}
-      onPointerDown={(e) => {
-        e.stopPropagation();
-        setLeaving(true);
-        setTimeout(() => setOpen(false), 600);
-      }}
+      onKeyDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
     >
       <div className="intro-card">
         <div className="intro-title">{intro.title}</div>
@@ -65,9 +68,24 @@ function Intro() {
             {p}
           </p>
         ))}
-        <div className="intro-prompt" style={{ animationDelay: `${0.5 + intro.paragraphs.length * 0.9 + 0.3}s` }}>
-          {intro.prompt}
-        </div>
+        <form className="intro-sign" onSubmit={begin}>
+          <label htmlFor="player-name">{intro.prompt}</label>
+          <div className="intro-sign-row">
+            <input
+              id="player-name"
+              ref={input}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={config.player.nameMaxLength}
+              placeholder={config.player.name}
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <button type="submit" className="primary">
+              Begin
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

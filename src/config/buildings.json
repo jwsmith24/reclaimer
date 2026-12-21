@@ -7,34 +7,70 @@
       "cost": {
         "wood": 20
       },
-      "workOrder": {
-        "name": "Saw planks",
-        "input": {
-          "wood": 1
-        },
-        "output": "plank",
-        "seconds": 30,
-        "maxQueued": 10,
-        "autoCollect": true
-      }
+      "maxQueued": 10,
+      "workOrders": [
+        {
+          "input": {
+            "wood": 1
+          },
+          "output": "plank",
+          "seconds": 30,
+          "autoCollect": true
+        }
+      ]
     },
     "forge": {
       "name": "Forge",
-      "description": "Crafts weapons from ore.",
+      "description": "Works ore into weapons, tools, and armor.",
       "cost": {
         "plank": 10,
         "ore": 15
       },
-      "workOrder": {
-        "name": "Forge the Iron Blade",
-        "input": {
-          "ore": 10
+      "maxQueued": 5,
+      "workOrders": [
+        {
+          "input": {
+            "ore": 10
+          },
+          "output": "ironBlade",
+          "seconds": 60,
+          "autoCollect": false
         },
-        "output": "ironBlade",
-        "seconds": 60,
-        "maxQueued": 1,
-        "autoCollect": false
-      }
+        {
+          "input": {
+            "ore": 8,
+            "plank": 2
+          },
+          "output": "ironAxe",
+          "seconds": 45,
+          "autoCollect": false
+        },
+        {
+          "input": {
+            "ore": 8,
+            "plank": 4
+          },
+          "output": "ironShield",
+          "seconds": 45,
+          "autoCollect": false
+        },
+        {
+          "input": {
+            "ore": 8
+          },
+          "output": "ironHelmet",
+          "seconds": 45,
+          "autoCollect": false
+        },
+        {
+          "input": {
+            "ore": 16
+          },
+          "output": "ironArmor",
+          "seconds": 75,
+          "autoCollect": false
+        }
+      ]
     },
     "tannery": {
       "name": "Tannery",
@@ -43,16 +79,25 @@
         "wood": 10,
         "plank": 5
       },
-      "workOrder": {
-        "name": "Stitch a Wolfhide Jerkin",
-        "input": {
-          "pelt": 5
+      "maxQueued": 2,
+      "workOrders": [
+        {
+          "input": {
+            "pelt": 5
+          },
+          "output": "wolfhideJerkin",
+          "seconds": 45,
+          "autoCollect": false
         },
-        "output": "wolfhideJerkin",
-        "seconds": 45,
-        "maxQueued": 1,
-        "autoCollect": false
-      }
+        {
+          "input": {
+            "pelt": 3
+          },
+          "output": "wolfhideHelmet",
+          "seconds": 30,
+          "autoCollect": false
+        }
+      ]
     }
   }
 }

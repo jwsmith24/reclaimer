@@ -18,6 +18,37 @@
       "slot": "chest",
       "armor": 0.15,
       "description": "Stitched from Thornwood pelts. Turns a fang or two."
+    },
+    "ironAxe": {
+      "name": "Iron Axe",
+      "slot": "mainHand",
+      "damage": 12,
+      "axeTier": 2,
+      "description": "Fells old pines, from your hand or your bag. A fair weapon, but no Iron Blade."
+    },
+    "ironShield": {
+      "name": "Iron Shield",
+      "slot": "offHand",
+      "armor": 0.1,
+      "description": "Always up. Just carrying it on your arm turns blows aside."
+    },
+    "ironArmor": {
+      "name": "Iron Armor",
+      "slot": "chest",
+      "armor": 0.25,
+      "description": "Heavy plate over old leather. Built for ogres."
+    },
+    "ironHelmet": {
+      "name": "Iron Helmet",
+      "slot": "head",
+      "armor": 0.1,
+      "description": "Plain, dented, and much better than your skull."
+    },
+    "wolfhideHelmet": {
+      "name": "Wolfhide Helmet",
+      "slot": "head",
+      "armor": 0.05,
+      "description": "A fur hood with the ears left on."
     }
   },
   "campfireRecipes": {

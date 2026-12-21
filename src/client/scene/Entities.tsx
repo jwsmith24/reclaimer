@@ -1,28 +1,31 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { EnemyEntity, Entity, NodeEntity, PlayerEntity } from '../../core/types';
+import type { EnemyEntity, Entity, GearId, NodeEntity, PlayerEntity } from '../../core/types';
+import type { EnemySpecialConfig } from '../../core/config';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, uiStore, world } from '../store';
 import { clickable, COLORS, smoothing, useEntityIds } from './common';
-import { cloneRigged, cloneStatic, Model, useGltf } from './assets';
+import { cloneRigged, cloneStatic, Model, repaint, useGltf } from './assets';
 import { TREE_SCALE } from './Environment';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
 
 /** Timestamps of recent hits and swings per entity, for simple reactive animation. */
-const anim = new Map<string, { hitAt: number; swingAt: number }>();
+const anim = new Map<string, { hitAt: number; swingAt: number; kicked: boolean }>();
 const animOf = (id: string) => {
   let a = anim.get(id);
-  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9 }));
+  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, kicked: false }));
   return a;
 };
 onGameEvent((e) => {
   if (e.type === 'damageDealt') {
     animOf(e.targetId).hitAt = performance.now();
-    animOf(e.sourceId).swingAt = performance.now();
+    const src = animOf(e.sourceId);
+    src.swingAt = performance.now();
+    src.kicked = e.ability === config.abilities.abilities.kick.name;
   }
 });
 
@@ -43,11 +46,18 @@ function setEmissive(group: THREE.Object3D, color: THREE.ColorRepresentation, in
 const CHAR_SCALE = 0.8;
 /** The Rogue's own kit (knives, crossbows, cape) stays hidden: you arrive with only a sword. */
 const CHAR_HIDDEN = ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable', 'Rogue_Cape'];
-/** Body parts that take the chest armor tint. */
+/** Body parts that take the chest armor's look. */
 const TORSO = ['Rogue_Body', 'Rogue_ArmLeft', 'Rogue_ArmRight'];
-const JERKIN_TINT = '#a7abb2';
+const HEAD = 'Rogue_Head';
+/** The palette's green cloth, and its brown leather (skin is brighter, so it stays out). */
+const isCloth = (h: number, s: number) => h > 130 && h < 205 && s > 0.6;
+const isLeather = (h: number, s: number, v: number) => h < 30 && s > 0.42 && v < 0.85;
+/** Same grays as the wolves. */
+const FUR = ['#54575c', '#a6aab0'] as const;
+const STEEL = ['#66717e', '#d3dbe4'] as const;
 const SWORD_TINT: Record<string, string> = { woodenSword: '#c08a52', ironBlade: '#ffffff' };
 /** Combat swings play once over the base loop. The chop clip is not one of them: gathering loops it. */
+const KICK = 'Unarmed_Melee_Attack_Kick';
 const SWINGS = ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal'];
 /** Offset inside the right hand slot, as the Adventurers rig carries its one-handed weapons. */
 const IN_HAND = { y: 0.0333, rotY: Math.PI };
@@ -73,16 +83,81 @@ function makePickaxe(): THREE.Object3D {
   return g;
 }
 
+/** A round iron-rimmed shield, built to hang on the left hand slot. */
+function makeShield(): THREE.Object3D {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: '#6b4a2b', flatShading: true });
+  const iron = new THREE.MeshStandardMaterial({ color: '#aab4c0', metalness: 0.3, roughness: 0.5, flatShading: true });
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.08, 16), wood);
+  disc.rotation.x = Math.PI / 2;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 6, 16), iron);
+  const boss = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6), iron);
+  boss.position.z = 0.05;
+  g.add(disc, rim, boss);
+  for (const r of [0, Math.PI / 2]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.09, 0.03), iron);
+    band.position.z = 0.05;
+    band.rotation.z = r;
+    g.add(band);
+  }
+  // Out past the knuckles, so the fist stays behind it.
+  g.position.z = 0.2;
+  g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+  return g;
+}
+
+/** An open-faced iron helmet, sized to sit over the hood on the head bone. */
+function makeHelmet(): THREE.Object3D {
+  const g = new THREE.Group();
+  const iron = new THREE.MeshStandardMaterial({ color: '#b4bec9', metalness: 0.3, roughness: 0.5, flatShading: true, side: THREE.DoubleSide });
+  const trim = new THREE.MeshStandardMaterial({ color: '#7d8896', metalness: 0.3, roughness: 0.6, flatShading: true });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.64, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), iron);
+  // Sides and back only: the face (+z) stays open.
+  const gap = 1.9;
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.6, 0.42, 14, 1, true, gap / 2, Math.PI * 2 - gap), iron);
+  skirt.position.y = -0.2;
+  const brow = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.05, 6, 20), trim);
+  brow.rotation.x = Math.PI / 2;
+  const crest = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.05, 6, 12, Math.PI), trim);
+  crest.rotation.y = Math.PI / 2;
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.3, 0.06), trim);
+  nose.position.set(0, -0.14, 0.64);
+  g.add(dome, skirt, brow, crest, nose);
+  g.position.y = 0.6;
+  g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+  return g;
+}
+
+/** Wolf ears for the fur hood. */
+function makeEars(): THREE.Object3D {
+  const g = new THREE.Group();
+  const fur = new THREE.MeshStandardMaterial({ color: '#8a8d92', flatShading: true });
+  const inner = new THREE.MeshStandardMaterial({ color: '#4e5054', flatShading: true });
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 4), fur);
+    const dark = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 4), inner);
+    dark.position.set(0, -0.03, 0.07);
+    ear.add(dark);
+    ear.position.set(side * 0.33, 0.98, 0.05);
+    ear.rotation.z = -side * 0.3;
+    g.add(ear);
+  }
+  g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+  return g;
+}
+
 type HandItem = 'sword' | 'axe' | 'pickaxe' | null;
 
 /** What the right hand holds this frame: the gathering tool while gathering, else the weapon. */
 function handItem(p: PlayerEntity): HandItem {
   const c = p.cast;
   if (c?.kind === 'gather') {
+    if (c.treeIndex !== undefined) return 'axe';
     const n = c.targetId ? get(c.targetId) : undefined;
     if (n?.type === 'node') return n.nodeType === 'tree' ? 'axe' : n.nodeType === 'herb' ? null : 'pickaxe';
   }
-  return p.equipment.mainHand ? 'sword' : null;
+  const w = p.equipment.mainHand;
+  return !w ? null : config.items.gear[w].axeTier ? 'axe' : 'sword';
 }
 
 /** Picks the looping base animation for this frame. */
@@ -107,11 +182,17 @@ function PlayerModel({ id }: { id: string }) {
   const rig = useMemo(() => {
     const root = cloneRigged(gltf.scene);
     const torso: THREE.MeshStandardMaterial[] = [];
+    const heads: THREE.MeshStandardMaterial[] = [];
     let hand: THREE.Object3D | undefined;
+    let offHand: THREE.Object3D | undefined;
+    let headBone: THREE.Object3D | undefined;
     root.traverse((o) => {
       if (CHAR_HIDDEN.includes(o.name)) o.visible = false;
       // GLTFLoader drops the dot from node names: handslot.r arrives as handslotr.
       if (o.name === 'handslotr' || o.name === 'handslot.r') hand = o;
+      if (o.name === 'handslotl' || o.name === 'handslot.l') offHand = o;
+      if (o.name === 'head') headBone = o;
+      if (o.name === HEAD) heads.push((o as THREE.Mesh).material as THREE.MeshStandardMaterial);
       if (TORSO.includes(o.name)) torso.push((o as THREE.Mesh).material as THREE.MeshStandardMaterial);
     });
     const held: Record<Exclude<HandItem, null>, THREE.Object3D> = {
@@ -125,20 +206,35 @@ function PlayerModel({ id }: { id: string }) {
       o.visible = false;
       hand?.add(o);
     }
+    // Worn pieces, shown while their gear is equipped.
+    const worn: Partial<Record<GearId, THREE.Object3D>> = {
+      ironShield: makeShield(),
+      ironHelmet: makeHelmet(),
+      wolfhideHelmet: makeEars(),
+    };
+    offHand?.add(worn.ironShield!);
+    headBone?.add(worn.ironHelmet!, worn.wolfhideHelmet!);
+    const plain = torso[0].map!;
+    const looks = {
+      plain,
+      fur: repaint(plain, isCloth, ...FUR),
+      steel: repaint(plain, isCloth, ...STEEL),
+      furHood: repaint(plain, isLeather, ...FUR),
+    };
     const swordMats: THREE.MeshStandardMaterial[] = [];
     held.sword.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) swordMats.push((o as THREE.Mesh).material as THREE.MeshStandardMaterial);
     });
     const mixer = new THREE.AnimationMixer(root);
     const actions = new Map(gltf.animations.map((a) => [a.name, mixer.clipAction(a)]));
-    for (const name of SWINGS) {
+    for (const name of [...SWINGS, KICK]) {
       const a = actions.get(name);
       if (a) {
         a.setLoop(THREE.LoopOnce, 1);
         a.clampWhenFinished = true;
       }
     }
-    return { root, held, swordMats, torso, mixer, actions };
+    return { root, held, worn, looks, swordMats, torso, heads, mixer, actions };
   }, [gltf, swordGltf, axeGltf]);
   const current = useRef<THREE.AnimationAction | null>(null);
   const swingSeen = useRef(-1e9);
@@ -163,8 +259,11 @@ function PlayerModel({ id }: { id: string }) {
     g.rotation.y = controller.yaw;
     overlay.setPosition(id, x, y, z);
 
-    const tint = p.equipment.chest ? JERKIN_TINT : '#ffffff';
-    for (const m of rig.torso) m.color.set(tint);
+    const { chest, head } = p.equipment;
+    for (const m of rig.torso) m.map = chest === 'ironArmor' ? rig.looks.steel : chest === 'wolfhideJerkin' ? rig.looks.fur : rig.looks.plain;
+    for (const m of rig.heads) m.map = head === 'wolfhideHelmet' ? rig.looks.furHood : rig.looks.plain;
+    const wearing = Object.values(p.equipment);
+    for (const [g, o] of Object.entries(rig.worn)) o.visible = wearing.includes(g as GearId);
 
     const w = p.equipment.mainHand;
     const item = handItem(p);
@@ -176,7 +275,7 @@ function PlayerModel({ id }: { id: string }) {
     const swingAt = animOf(id).swingAt;
     if (swingAt > swingSeen.current) {
       swingSeen.current = swingAt;
-      const name = SWINGS[swingIdx.current++ % 2];
+      const name = animOf(id).kicked ? KICK : SWINGS[swingIdx.current++ % 2];
       const clip = rig.actions.get(name)?.getClip();
       swingUntil.current = now + (clip ? clip.duration * 1000 * 0.85 : 600);
       rig.actions.get(name)?.reset();
@@ -238,7 +337,9 @@ function WolfBody() {
   );
 }
 
-function OgreBody({ arm }: { arm: React.RefObject<THREE.Group | null> }) {
+type GroupRef = React.RefObject<THREE.Group | null>;
+
+function OgreBody({ arm, offArm }: { arm: GroupRef; offArm: GroupRef }) {
   return (
     <group>
       <mesh position={[0, 1.9, 0]} castShadow>
@@ -263,11 +364,14 @@ function OgreBody({ arm }: { arm: React.RefObject<THREE.Group | null> }) {
           <meshLambertMaterial color="#5f6a3e" />
         </mesh>
       ))}
-      <mesh position={[1.25, 2.4, 0]} castShadow>
-        <capsuleGeometry args={[0.3, 1, 4, 8]} />
-        <meshLambertMaterial color={COLORS.ogre} />
-      </mesh>
-      {/* Club arm, raised during Crushing Blow */}
+      {/* Off arm, raised with the club for Earthshatter */}
+      <group ref={offArm} position={[1.25, 2.9, 0]}>
+        <mesh position={[0, -0.5, 0]} castShadow>
+          <capsuleGeometry args={[0.3, 1, 4, 8]} />
+          <meshLambertMaterial color={COLORS.ogre} />
+        </mesh>
+      </group>
+      {/* Club arm, raised during both specials */}
       <group ref={arm} position={[-1.25, 2.9, 0]}>
         <mesh position={[0, -0.6, 0]} castShadow>
           <capsuleGeometry args={[0.3, 1, 4, 8]} />
@@ -290,8 +394,8 @@ const tv = new THREE.Vector3();
  * range and angle the core uses for the hit. It is built from rings so it
  * can drape over the terrain instead of sinking into rises.
  */
-function Telegraph({ cfgRange, radius }: { cfgRange: number; radius: number }) {
-  const sp = config.enemies.types.ogre.special!;
+function Telegraph({ sp, radius }: { sp: EnemySpecialConfig; radius: number }) {
+  const cfgRange = sp.range;
   const mesh = useRef<THREE.Mesh>(null);
   const geo = useMemo(
     () =>
@@ -341,6 +445,7 @@ function EnemyModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
   const arm = useRef<THREE.Group>(null);
+  const offArm = useRef<THREE.Group>(null);
   const initial = get(id) as EnemyEntity;
   const isOgre = initial.enemyType === 'ogre';
   const radius = config.enemies.types[initial.enemyType].radius;
@@ -367,7 +472,9 @@ function EnemyModel({ id }: { id: string }) {
     const now = performance.now();
     const dead = e.state === 'dead';
     if (inner.current) {
-      inner.current.rotation.z = dead ? Math.PI / 2 : 0;
+      // Interrupted enemies sway while they reel.
+      const reeling = gameStore.get()!.now < e.staggeredUntil;
+      inner.current.rotation.z = dead ? Math.PI / 2 : reeling ? Math.sin(now / 110) * 0.12 : 0;
       inner.current.position.y = dead ? (isOgre ? 1 : 0.3) : e.moving ? Math.abs(Math.sin(now / 90)) * 0.08 : 0;
       const lunge = now - a.swingAt < 250 && !dead ? Math.sin(((now - a.swingAt) / 250) * Math.PI) * 0.4 : 0;
       inner.current.position.z = lunge;
@@ -390,11 +497,18 @@ function EnemyModel({ id }: { id: string }) {
     if (isOgre) {
       const tele = g.getObjectByName('telegraph') as THREE.Mesh | undefined;
       const c = e.cast;
+      const quake = c?.ability === 'earthshatter';
+      if (offArm.current) offArm.current.rotation.x = 0;
       if (c && !dead) {
         const t = Math.min(1, Math.max(0, (Date.now() - c.startedAt) / (c.endsAt - c.startedAt)));
         if (arm.current) arm.current.rotation.x = -2.6 * t;
+        if (quake) {
+          // Both arms go up and the ogre glows gold, like the cast bar: there is no safe ground, so Kick it.
+          if (offArm.current) offArm.current.rotation.x = -2.6 * t;
+          if (now - a.hitAt >= 120) setEmissive(g, '#ffb020', 0.15 + 0.5 * t + 0.12 * Math.sin(now / 70));
+        }
         if (tele) {
-          tele.visible = true;
+          tele.visible = !quake;
           (tele.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.45 * t;
         }
       } else {
@@ -408,7 +522,7 @@ function EnemyModel({ id }: { id: string }) {
   });
   return (
     <group ref={group} {...clickable(id, 'target')}>
-      <group ref={inner}>{isOgre ? <OgreBody arm={arm} /> : <WolfBody />}</group>
+      <group ref={inner}>{isOgre ? <OgreBody arm={arm} offArm={offArm} /> : <WolfBody />}</group>
       <mesh name="sparkle" visible={false} raycast={() => null}>
         <octahedronGeometry args={[0.18, 0]} />
         <meshBasicMaterial color="#ffd54a" toneMapped={false} />
@@ -417,7 +531,7 @@ function EnemyModel({ id }: { id: string }) {
           <meshBasicMaterial color="#ffcf3a" transparent opacity={0.25} depthWrite={false} toneMapped={false} />
         </mesh>
       </mesh>
-      {isOgre && <Telegraph cfgRange={config.enemies.types.ogre.special!.range} radius={radius} />}
+      {isOgre && <Telegraph sp={config.enemies.types.ogre.specials!.find((s) => s.id === 'crushingBlow')!} radius={radius} />}
     </group>
   );
 }

@@ -8,7 +8,7 @@ import buildingsJson from '../config/buildings.json';
 import zoneJson from '../config/zone-forest.json';
 import rumorsJson from '../config/rumors.json';
 import itemsJson from '../config/items.json';
-import type { AbilityId, BuildingId, EnemyType, EquipSlot, GearId, Material, NodeType, StructureKind } from './types';
+import type { AbilityId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, GearId, ItemId, Material, NodeType, StructureKind } from './types';
 
 export interface GearConfig {
   name: string;
@@ -17,6 +17,8 @@ export interface GearConfig {
   damage?: number;
   /** Fraction of incoming damage this piece absorbs (armor only). */
   armor?: number;
+  /** Highest tree tier this can fell, equipped or carried (axes only). */
+  axeTier?: number;
   description: string;
 }
 
@@ -35,6 +37,12 @@ export interface AbilityConfig {
   energyCost: number;
   herbCost?: number;
   castTime: number;
+  /** Seconds before this ability can be used again, on top of the GCD. */
+  cooldown?: number;
+  /** Neither waits for nor triggers the global cooldown. */
+  offGcd?: boolean;
+  /** Stops an interruptible enemy cast. */
+  interrupts?: boolean;
   channel?: boolean;
   weaponMultiplier?: number;
   range?: number;
@@ -53,6 +61,13 @@ export interface AbilitiesConfig {
 export type PlayerConfig = typeof playerJson;
 
 export interface EnemySpecialConfig {
+  id: EnemySpecialId;
+  /** Kick can stop it. */
+  interruptible: boolean;
+  /** How long the enemy reels, unable to act, after being interrupted. */
+  staggerSeconds?: number;
+  /** The enemy only starts the cast with its target this close. */
+  startRange: number;
   name: string;
   intervalSeconds: number;
   firstAfterSeconds: number;
@@ -83,7 +98,9 @@ export interface EnemyConfig {
   fleeSeconds?: number;
   fleeSpeedMultiplier?: number;
   howlRadius?: number;
-  special?: EnemySpecialConfig;
+  specials?: EnemySpecialConfig[];
+  /** Minimum breather between the end of one special and the start of the next. */
+  specialGapSeconds?: number;
 }
 
 export interface EnemiesConfig {
@@ -101,14 +118,15 @@ export interface NodeConfig {
   verb: string;
   /** Short verb for the action prompt, such as "Chop". */
   action: string;
+  /** Trees above tier 1 need an axe of at least this tier. */
+  axeTier?: number;
 }
 
 export interface WorkOrderConfig {
-  name: string;
   input: Partial<Record<Material, number>>;
-  output: Material | GearId;
+  /** Unique within a building; intents name a work order by its output. */
+  output: ItemId;
   seconds: number;
-  maxQueued: number;
   autoCollect: boolean;
 }
 
@@ -116,7 +134,8 @@ export interface BuildingConfig {
   name: string;
   description: string;
   cost: Partial<Record<Material, number>>;
-  workOrder: WorkOrderConfig;
+  maxQueued: number;
+  workOrders: WorkOrderConfig[];
 }
 
 export interface BuildingsConfig {
@@ -146,8 +165,7 @@ export interface ZoneConfig {
   ridge: { x: number; z: number; message: string };
   areas: { name: string; x: number; z: number }[];
   decor: {
-    /** Decor trees are a higher tier than the choppable nodes: too tough to fell for now. */
-    treeName: string;
+    /** Shown when you try to fell a decor tree without a good enough axe. */
     treeLockedMessage: string;
     seed: number;
     treeCount: number;

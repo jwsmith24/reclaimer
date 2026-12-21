@@ -145,7 +145,7 @@ describe('outpost', () => {
     game.handle({ type: 'build', entityId: p().id, building: 'lumberYard' });
     expect(game.state.buildings.lumberYard.built).toBe(true);
     expect(game.state.stash.wood).toBe(3);
-    game.handle({ type: 'workOrder', entityId: p().id, building: 'lumberYard', count: 10 });
+    game.handle({ type: 'workOrder', entityId: p().id, building: 'lumberYard', output: 'plank', count: 10 });
     expect(game.state.buildings.lumberYard.queue.length).toBe(3);
     advance(61000);
     expect(game.state.stash.plank).toBe(2);
@@ -159,10 +159,10 @@ describe('outpost', () => {
     const plot = game.state.entities['plot-forge'];
     teleport(plot.pos.x, plot.pos.z + 3);
     game.handle({ type: 'build', entityId: p().id, building: 'forge' });
-    game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', count: 1 });
+    game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output: 'ironBlade', count: 1 });
     advance(60100);
-    expect(game.state.buildings.forge.ready).toBe(1);
-    game.handle({ type: 'collect', entityId: p().id, building: 'forge' });
+    expect(game.state.buildings.forge.ready).toEqual(['ironBlade']);
+    game.handle({ type: 'collect', entityId: p().id, building: 'forge', output: 'ironBlade' });
     // The blade lands in the bag as an item; equipping swaps the Wooden Sword out.
     const i = p().bag.findIndex((s) => s?.item === 'ironBlade');
     expect(i).toBeGreaterThanOrEqual(0);
@@ -181,10 +181,10 @@ describe('tannery and armor', () => {
     teleport(plot.pos.x, plot.pos.z + 3);
     game.handle({ type: 'build', entityId: p().id, building: 'tannery' });
     expect(game.state.buildings.tannery.built).toBe(true);
-    game.handle({ type: 'workOrder', entityId: p().id, building: 'tannery', count: 1 });
+    game.handle({ type: 'workOrder', entityId: p().id, building: 'tannery', output: 'wolfhideJerkin', count: 1 });
     expect(game.state.stash.pelt).toBe(0);
     advance(45100);
-    game.handle({ type: 'collect', entityId: p().id, building: 'tannery' });
+    game.handle({ type: 'collect', entityId: p().id, building: 'tannery', output: 'wolfhideJerkin' });
     expect(p().equipment.chest).toBe('wolfhideJerkin');
   });
 
@@ -429,5 +429,164 @@ describe('sprint', () => {
     t += 1000;
     game.handle({ type: 'move', entityId: p.id, pos: { x: -40, z: 30 + 7 * 1.6 * 1.5 + 2 }, yaw: 0 });
     expect(game.drainEvents().some((e) => e.type === 'correction')).toBe(true);
+  });
+});
+
+describe('stash', () => {
+  it('deposits resources but keeps gear in the bag, and withdraws any material', () => {
+    const { game, p, teleport } = setup();
+    const stash = game.state.entities['stash'];
+    teleport(stash.pos.x + 2, stash.pos.z);
+    p().bag[0] = { item: 'woodenSword', count: 1 };
+    game.handle({ type: 'deposit', entityId: p().id });
+    expect(errors(game.drainEvents())).toContain('You have no resources to stash');
+    p().bag[1] = { item: 'ore', count: 4 };
+    game.handle({ type: 'deposit', entityId: p().id });
+    expect(p().bag[0]?.item).toBe('woodenSword');
+    expect(game.state.stash.ore).toBe(4);
+    game.handle({ type: 'withdraw', entityId: p().id, material: 'ore', count: 4 });
+    expect(p().bag[1]).toEqual({ item: 'ore', count: 4 });
+    // Asking for more than the bag holds takes what fits and leaves the rest.
+    game.state.stash.wood = 100;
+    game.drainEvents();
+    game.handle({ type: 'withdraw', entityId: p().id, material: 'wood', count: 100 });
+    expect(game.state.stash.wood).toBe(60);
+    expect(errors(game.drainEvents())).toContain('Bag full');
+  });
+});
+
+describe('forge and tannery work orders', () => {
+  it('runs several orders one after another and collects each by name', () => {
+    const { game, advance, p, teleport } = setup();
+    game.state.buildings.forge.built = true;
+    Object.assign(game.state.stash, { ore: 100, plank: 20 });
+    const plot = game.state.entities['plot-forge'];
+    teleport(plot.pos.x, plot.pos.z + 3);
+    for (const output of ['ironShield', 'ironHelmet', 'ironArmor'] as const)
+      game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output, count: 1 });
+    // The tannery's goods can't be ordered here.
+    game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output: 'wolfhideHelmet', count: 1 });
+    expect(game.state.stash).toMatchObject({ ore: 100 - 8 - 8 - 16, plank: 16 });
+    advance(46_000);
+    expect(game.state.buildings.forge.ready).toEqual(['ironShield']);
+    advance(120_000);
+    for (const output of ['ironArmor', 'ironShield', 'ironHelmet'] as const)
+      game.handle({ type: 'collect', entityId: p().id, building: 'forge', output });
+    expect(p().equipment).toEqual({ mainHand: 'woodenSword', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor' });
+    expect(game.state.buildings.forge.ready).toEqual([]);
+    const before = p().hp;
+    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    (game as unknown as { damagePlayer(e: EnemyEntity, p: PlayerEntity, n: number, a: null): void }).damagePlayer(wolf, p(), 100, null);
+    expect(before - p().hp).toBe(55);
+  });
+});
+
+describe('the Iron Axe', () => {
+  it.each(['hand', 'bag'])('fells an old pine with the axe in the %s, and it regrows', (where) => {
+    const { game, advance, p, teleport } = setup();
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') delete game.state.entities[e.id];
+    if (where === 'hand') p().equipment.mainHand = 'ironAxe';
+    else p().bag[0] = { item: 'ironAxe', count: 1 };
+    const i = game.world.trees.findIndex((t) => !t.border);
+    const tree = game.world.trees[i];
+    game.handle({ type: 'interact', entityId: p().id, treeIndex: i });
+    expect(errors(game.drainEvents())).toContain('Too far away');
+    teleport(tree.x + 2, tree.z);
+    game.handle({ type: 'interact', entityId: p().id, treeIndex: i });
+    expect(p().cast?.kind).toBe('gather');
+    advance(3600);
+    const wood = p().bag.find((s) => s?.item === 'wood')!.count;
+    expect(wood).toBeGreaterThanOrEqual(5);
+    expect(game.state.felledTrees[i]).toBeGreaterThan(0);
+    game.handle({ type: 'interact', entityId: p().id, treeIndex: i });
+    expect(p().cast).toBeNull();
+    advance(181_000);
+    expect(game.state.felledTrees[i]).toBeUndefined();
+  });
+});
+
+describe('auto-targeting', () => {
+  it('picks the nearest enemy in range, in front first, and keeps an existing target', () => {
+    const { game, p, teleport } = setup();
+    const [a, b] = ['pack-a-wolf-0', 'pack-a-wolf-1'].map((id) => game.state.entities[id] as EnemyEntity);
+    teleport(a.pos.x, a.pos.z - 3, 0);
+    b.pos = { x: a.pos.x, z: a.pos.z - 5 }; // closer, but behind
+    game.handle({ type: 'cast', entityId: p().id, ability: 'hamstring' });
+    expect(p().targetId).toBe(a.id);
+    expect(a.auras[0]?.id).toBe('slow');
+    p().gcdUntil = 0;
+    p().targetId = b.id;
+    game.handle({ type: 'cast', entityId: p().id, ability: 'hamstring' });
+    expect(p().targetId).toBe(b.id);
+    expect(errors(game.drainEvents())).toEqual(['You are not facing your target']);
+  });
+
+  it('says so when nothing is in range, and spends nothing', () => {
+    const { game, p } = setup();
+    game.handle({ type: 'cast', entityId: p().id, ability: 'strike' });
+    expect(errors(game.drainEvents())).toEqual(['No target selected']);
+    expect(p().energy).toBe(p().maxEnergy);
+    expect(p().gcdUntil).toBe(0);
+  });
+});
+
+describe('interrupting the ogre', () => {
+  function fight() {
+    const s = setup();
+    const ogre = s.game.state.entities['ogre'] as EnemyEntity;
+    s.teleport(ogre.pos.x, ogre.pos.z - 3.5, 0);
+    s.p().maxHp = s.p().hp = 100_000;
+    const until = (ability: string) => {
+      for (let i = 0; i < 400 && ogre.cast?.ability !== ability; i++) s.advance(100);
+      expect(ogre.cast?.ability).toBe(ability);
+      s.game.drainEvents();
+    };
+    const kick = () => s.game.handle({ type: 'cast', entityId: s.p().id, ability: 'kick' });
+    return { ...s, ogre, until, kick };
+  }
+
+  it('Kick stops Earthshatter, even during the global cooldown, then has its own', () => {
+    const { game, advance, p, ogre, until, kick } = fight();
+    until('earthshatter');
+    game.handle({ type: 'cast', entityId: p().id, ability: 'hamstring' });
+    kick();
+    expect(ogre.cast).toBeNull();
+    expect(game.drainEvents().some((e) => e.type === 'interrupted')).toBe(true);
+    const hp = p().hp;
+    advance(1900); // reeling
+    expect(p().hp).toBe(hp);
+    kick();
+    expect(errors(game.drainEvents())).toContain('Ability is not ready yet');
+  });
+
+  it('Kick cannot stop Crushing Blow and keeps its cooldown', () => {
+    const { game, p, ogre, until, kick } = fight();
+    until('crushingBlow');
+    kick();
+    expect(ogre.cast?.ability).toBe('crushingBlow');
+    expect(errors(game.drainEvents())[0]).toMatch(/can't be interrupted/);
+    expect(p().cooldowns.kick).toBeUndefined();
+  });
+
+  it('Earthshatter lands for heavy damage wherever you stand if nobody stops it', () => {
+    const { game, advance, p, teleport, ogre, until } = fight();
+    until('earthshatter');
+    teleport(ogre.pos.x + 8, ogre.pos.z - 14);
+    advance(3100);
+    const hit = game.drainEvents().find((e) => e.type === 'damageDealt' && e.ability === 'Earthshatter');
+    expect(hit).toMatchObject({ targetId: p().id, amount: 128 });
+  });
+});
+
+describe('player name', () => {
+  it('takes a cleaned-up name, caps its length, and ignores blanks', () => {
+    const { game, p } = setup();
+    const rename = (name: string) => game.handle({ type: 'setName', entityId: p().id, name });
+    rename('   ');
+    expect(p().name).toBe(game.cfg.player.name);
+    rename('  Ada \n  of the\tReach ');
+    expect(p().name).toBe('Ada of the Reach');
+    rename('x'.repeat(50));
+    expect(p().name).toHaveLength(game.cfg.player.nameMaxLength);
   });
 });

@@ -3,7 +3,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/world';
 import { controller } from '../controller';
-import { config, sendIntent, setUi, uiStore, useGame, world } from '../store';
+import { config, gameStore, sendIntent, setUi, uiStore, useGame, world } from '../store';
 import { wasClick } from '../controller';
 import type { BuildingId } from '../../core/types';
 import { clickable, COLORS, entityClickAt } from './common';
@@ -25,6 +25,7 @@ function useInstances(ref: React.RefObject<THREE.InstancedMesh | null>, matrices
 }
 
 const GHOST_MAX = 32;
+const STUMP_MAX = config.zone.decor.treeCount;
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 /** KayKit trees are about 1.2 units tall; this makes a ~8 m pine. */
 export const TREE_SCALE = 6.5;
@@ -34,9 +35,11 @@ const DECOR_TREES = ['env/tree_single_B.gltf'];
 /**
  * Instanced KayKit trees. Each variant gets one InstancedMesh per mesh part plus a
  * see-through ghost copy; trees between the camera and the player swap into the ghost.
+ * Felled trees are hidden and their stump shows instead until they regrow.
  */
 function Forest() {
   const a = useGltf(DECOR_TREES[0]);
+  const cut = useGltf('env/tree_single_B_cut.gltf');
   const built = useMemo(() => {
     const rand = mulberry32(5);
     const q = new THREE.Quaternion();
@@ -79,8 +82,17 @@ function Forest() {
     });
     const group = new THREE.Group();
     for (const m of meshes) group.add(...m.main, ...m.ghost);
-    return { group, meshes, matrices, variantOf, slotOf };
-  }, [a]);
+    const stumps = bakedParts(cut.scene).map((p) => {
+      const m = new THREE.InstancedMesh(p.geometry, p.material, STUMP_MAX);
+      m.count = 0;
+      m.frustumCulled = false;
+      m.receiveShadow = true;
+      m.raycast = () => {};
+      return m;
+    });
+    group.add(...stumps);
+    return { group, meshes, stumps, matrices, variantOf, slotOf };
+  }, [a, cut]);
 
   // Old pines are a tier above the choppable ones: hovering names them, clicking says why not.
   const treeAt = (e: ThreeEvent<PointerEvent | MouseEvent>) => {
@@ -106,8 +118,26 @@ function Forest() {
   };
 
   const hidden = useRef<number[]>([]);
+  const felledShown = useRef<number[]>([]);
   useFrame(({ camera }) => {
-    const { meshes, matrices, variantOf, slotOf } = built;
+    const { meshes, stumps, matrices, variantOf, slotOf } = built;
+    const felled = gameStore.get()?.felledTrees ?? {};
+    const down = Object.keys(felled).map(Number);
+    if (down.length !== felledShown.current.length || down.some((v, i) => v !== felledShown.current[i])) {
+      for (const i of new Set([...down, ...felledShown.current])) {
+        for (const m of meshes[variantOf[i]].main) {
+          m.setMatrixAt(slotOf[i], felled[i] ? ZERO : matrices[i]);
+          m.instanceMatrix.needsUpdate = true;
+        }
+      }
+      for (const m of stumps) {
+        down.forEach((i, k) => m.setMatrixAt(k, matrices[i]));
+        m.count = down.length;
+        m.instanceMatrix.needsUpdate = true;
+      }
+      felledShown.current = down;
+      hidden.current = hidden.current.filter((i) => !felled[i]);
+    }
     const { x: px, z: pz } = controller.pos;
     const cx = camera.position.x;
     const cz = camera.position.z;
@@ -117,7 +147,7 @@ function Forest() {
     const next: number[] = [];
     if (len2 > 0.01) {
       world.trees.forEach((t, i) => {
-        if (next.length >= GHOST_MAX) return;
+        if (next.length >= GHOST_MAX || felled[i]) return;
         const u = ((t.x - cx) * dx + (t.z - cz) * dz) / len2;
         if (u < -0.15 || u > 1.08) return;
         const d = Math.hypot(cx + dx * u - t.x, cz + dz * u - t.z);
@@ -318,7 +348,7 @@ function LumberYard() {
 }
 
 function Forge() {
-  const working = useGame((s) => s.buildings.forge.queue.length > 0 || s.buildings.forge.ready > 0);
+  const working = useGame((s) => s.buildings.forge.queue.length > 0 || s.buildings.forge.ready.length > 0);
   const glow = useRef<THREE.PointLight>(null);
   useFrame(({ clock }) => {
     if (glow.current) glow.current.intensity = working ? 18 + Math.sin(clock.elapsedTime * 9) * 4 : 3;
@@ -335,7 +365,7 @@ function Forge() {
 
 /** Drying frames with stretched pelts, a soaking tub, and a work bench. */
 function Tannery() {
-  const working = useGame((s) => s.buildings.tannery.queue.length > 0 || s.buildings.tannery.ready > 0);
+  const working = useGame((s) => s.buildings.tannery.queue.length > 0 || s.buildings.tannery.ready.length > 0);
   const pelts = useGame((s) => Math.min(4, s.stash.pelt));
   const frames: [number, number, number][] = [
     [-2.2, -1.4, 0.15],

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { bagCount } from '../../core/bag';
-import type { AbilityId, BuildingId, Cast, EquipSlot, Entity, GameState, GearId } from '../../core/types';
-import { ABILITY_ORDER, isGear } from '../../core/types';
+import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, GameState, GearId, ItemId } from '../../core/types';
+import { ABILITY_ORDER, GEAR, isGear } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
-import { nearestInteraction } from '../../core/interact';
+import { autoTarget, canFellOldTrees, nearestInteraction, totalArmor } from '../../core/interact';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, useGame, useUi, world } from '../store';
@@ -41,7 +41,7 @@ function CastProgress({ cast, cls = '' }: { cast: Cast; cls?: string }) {
   const fill = cast.kind === 'channel' ? 1 - t : t;
   const left = Math.max(0, (cast.endsAt - now) / 1000);
   return (
-    <div className={`bar cast ${cast.kind} ${cls}`}>
+    <div className={`bar cast ${cast.kind} ${cls} ${cast.interruptible ? 'interruptible' : ''}`}>
       <div className="bar-fill" style={{ width: `${fill * 100}%` }} />
       <div className="bar-text">
         {cast.name} <span className="dim">{left.toFixed(1)}s</span>
@@ -62,7 +62,7 @@ export function PlayerFrame() {
       <div className="portrait">{p.equipment.mainHand ? MAT_ICON[p.equipment.mainHand] : '✊'}</div>
       <div className="unit-body">
         <div className="unit-name">
-          {p.name}
+          <span className="player-name">{p.name}</span>
           {engaged ? <span className="combat-tag">In combat</span> : p.sprinting && <span className="sprint-tag">Sprinting</span>}
         </div>
         <Bar value={p.hp} max={p.maxHp} cls="hp" />
@@ -142,16 +142,26 @@ export function PlayerCastBar() {
 
 // --------------------------------------------------------------------------
 
+/** The enemy an ability would hit right now: the selected one, else the one the core would auto-target. */
+function abilityTarget(s: GameState, id: AbilityId): EnemyEntity | null {
+  const p = localPlayer(s)!;
+  const t = p.targetId ? s.entities[p.targetId] : undefined;
+  if (t?.type === 'enemy' && t.state !== 'dead') return t;
+  const range = config.abilities.abilities[id].range ?? config.player.meleeRange;
+  return autoTarget(s.entities, config, controller.pos, controller.yaw, range);
+}
+
 function abilityProblem(s: GameState, id: AbilityId): string | null {
   const p = localPlayer(s)!;
   const ab = config.abilities.abilities[id];
   if (p.energy < ab.energyCost) return 'energy';
   if (ab.herbCost && bagCount(p.bag, 'herb') < ab.herbCost) return 'herb';
   if (ab.needsTarget) {
-    const t = p.targetId ? s.entities[p.targetId] : undefined;
-    if (!t || t.type !== 'enemy' || t.state === 'dead') return 'target';
+    const range = ab.range ?? config.player.meleeRange;
+    const t = abilityTarget(s, id);
+    if (!t) return 'target';
     const r = config.enemies.types[t.enemyType].radius + config.player.radius;
-    if (dist(controller.pos, t.pos) - r > (ab.range ?? config.player.meleeRange)) return 'range';
+    if (dist(controller.pos, t.pos) - r > range) return 'range';
     if (!isFacing(controller.pos, controller.yaw, t.pos, config.abilities.facingConeDegrees)) return 'facing';
   }
   return null;
@@ -169,19 +179,26 @@ export function ActionBar() {
       {ABILITY_ORDER.map((id) => {
         const ab = config.abilities.abilities[id];
         const problem = abilityProblem(s, id);
-        const sweep = gcdLeft > 0 ? (gcdLeft / gcdTotal) * 360 : 0;
+        // Whichever is longer: the global cooldown or the ability's own.
+        const cdLeft = Math.max(0, (p.cooldowns[id] ?? 0) - now);
+        const gcd = ab.offGcd ? 0 : gcdLeft;
+        const sweep = cdLeft > gcd ? (cdLeft / ((ab.cooldown ?? 1) * 1000)) * 360 : (gcd / gcdTotal) * 360;
+        // Light the button up while there is a cast to stop.
+        const t = abilityTarget(s, id);
+        const ready = !!ab.interrupts && !cdLeft && !!t?.cast?.interruptible;
         return (
           <button
             key={id}
-            className={`ability ${problem ? `bad-${problem}` : ''}`}
+            className={`ability ${problem ? `bad-${problem}` : ''} ${ready ? 'proc' : ''}`}
             onClick={() => sendIntent({ type: 'cast', ability: id })}
-            data-tip={`${ab.name}\n${ab.description}${ab.energyCost ? `\n${ab.energyCost} energy` : ''}`}
+            data-tip={`${ab.name}\n${ab.description}${ab.energyCost ? `\n${ab.energyCost} energy` : ''}${ab.cooldown ? `\n${ab.cooldown}s cooldown` : ''}`}
           >
             <span className="ability-icon">{ICONS[id]}</span>
             <span className="ability-key">{ab.key}</span>
             {ab.energyCost > 0 && <span className="ability-cost">{ab.energyCost}</span>}
             {id === 'bandage' && <span className="ability-count">{herbs}</span>}
             {sweep > 0 && <span className="cooldown" style={{ background: `conic-gradient(rgba(0,0,0,0.65) ${sweep}deg, transparent 0)` }} />}
+            {cdLeft > 0 && <span className="cooldown-text">{Math.ceil(cdLeft / 1000)}</span>}
             <span className="ability-name">{ab.name}</span>
           </button>
         );
@@ -190,7 +207,7 @@ export function ActionBar() {
   );
 }
 
-const ICONS: Record<AbilityId, string> = { strike: '⚔', hamstring: '🦵', heavySwing: '💥', bandage: '✚' };
+const ICONS: Record<AbilityId, string> = { strike: '⚔', hamstring: '🦵', heavySwing: '💥', bandage: '✚', kick: '🥾' };
 
 // --------------------------------------------------------------------------
 
@@ -230,7 +247,56 @@ function JerkinIcon() {
   );
 }
 
-const MAT_ICON: Record<string, ReactNode> = {
+/** Plate cuirass. */
+function PlateIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M7 3 L3 6 L4 11 L6 11 L6 17 L12 21 L18 17 L18 11 L20 11 L21 6 L17 3 L14 5 L10 5 Z" fill="#c3ccd6" stroke="#5d6875" strokeWidth="1" />
+      <path d="M12 5 L12 21 M6 12 Q12 15 18 12" fill="none" stroke="#7d8896" strokeWidth="1" />
+    </svg>
+  );
+}
+
+function ShieldIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <circle cx="12" cy="12" r="9.5" fill="#6b4a2b" stroke="#aab4c0" strokeWidth="2.4" />
+      <path d="M12 3 L12 21 M3 12 L21 12" stroke="#aab4c0" strokeWidth="1.6" />
+      <circle cx="12" cy="12" r="3" fill="#dfe6ef" stroke="#7d8896" strokeWidth="0.8" />
+    </svg>
+  );
+}
+
+function AxeIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <rect x="11" y="2" width="2.4" height="21" rx="1" transform="rotate(35 12 12)" fill="#8a5a32" />
+      <path d="M13 3 L20 7 Q22 13 17 16 Q15 12 10 9 Z" fill="#dfe6ef" stroke="#7d8896" strokeWidth="1" />
+    </svg>
+  );
+}
+
+function HelmetIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M4 14 Q4 4 12 4 Q20 4 20 14 L20 19 L15 19 L15 14 L9 14 L9 19 L4 19 Z" fill="#c3ccd6" stroke="#5d6875" strokeWidth="1" />
+      <rect x="11" y="4" width="2" height="13" fill="#8d98a5" />
+      <rect x="3.5" y="12" width="17" height="2.2" fill="#8d98a5" />
+    </svg>
+  );
+}
+
+/** A fur hood with wolf ears. */
+function WolfHoodIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M4 2 L9 6 L15 6 L20 2 L20 12 Q20 21 12 22 Q4 21 4 12 Z" fill="#8a8d92" stroke="#4a4038" strokeWidth="1" />
+      <path d="M8 12 Q12 8 16 12 L15 18 Q12 20 9 18 Z" fill="#2c2620" />
+    </svg>
+  );
+}
+
+const MAT_ICON: Record<ItemId, ReactNode> = {
   wood: '🪵',
   ore: <OreIcon />,
   herb: '🌿',
@@ -239,19 +305,22 @@ const MAT_ICON: Record<string, ReactNode> = {
   meat: '🍖',
   woodenSword: <SwordIcon blade="#b9894f" edge="#6b4a2b" />,
   ironBlade: <SwordIcon blade="#dfe6ef" edge="#7d8896" />,
+  ironAxe: <AxeIcon />,
+  ironShield: <ShieldIcon />,
+  ironHelmet: <HelmetIcon />,
+  ironArmor: <PlateIcon />,
+  wolfhideHelmet: <WolfHoodIcon />,
   wolfhideJerkin: <JerkinIcon />,
 };
-const MAT_NAME: Record<string, string> = {
+const MAT_NAME = {
   wood: 'Wood',
   ore: 'Ore',
   herb: 'Herb',
   plank: 'Planks',
   pelt: 'Wolf Pelt',
   meat: 'Wolf Meat',
-  woodenSword: 'Wooden Sword',
-  ironBlade: 'Iron Blade',
-  wolfhideJerkin: 'Wolfhide Jerkin',
-};
+  ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
+} as Record<ItemId, string>;
 export { MAT_ICON, MAT_NAME };
 
 export function BagPanel() {
@@ -298,28 +367,40 @@ export function BagPanel() {
   );
 }
 
-const gearTip = (g: GearId, action: string) => {
+/** One line saying what a piece of gear does. */
+export const gearStat = (g: GearId) => {
   const gc = config.items.gear[g];
-  const stat = gc.damage !== undefined ? `${gc.damage} weapon damage` : `${Math.round((gc.armor ?? 0) * 100)}% less damage taken`;
-  return `${gc.name}\n${stat}\n${gc.description}\n${action}`;
+  const stats = [];
+  if (gc.damage !== undefined) stats.push(`${gc.damage} weapon damage`);
+  if (gc.armor) stats.push(`${Math.round(gc.armor * 100)}% less damage taken`);
+  if (gc.axeTier) stats.push(`chops tier ${gc.axeTier} trees`);
+  return stats.join(' · ');
 };
 
-/** Slots that exist on the paper doll but have no gear in this slice. */
-const FUTURE_SLOTS = ['Head', 'Off hand'];
+const gearTip = (g: GearId, action: string) => {
+  const gc = config.items.gear[g];
+  return `${gc.name}\n${gearStat(g)}\n${gc.description}\n${action}`;
+};
 
 const SLOTS: { slot: EquipSlot; label: string; ghost: ReactNode; empty: string }[] = [
   { slot: 'mainHand', label: 'Main hand', ghost: '✊', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
-  { slot: 'chest', label: 'Chest', ghost: '', empty: 'Chest: empty\nThe Tannery can stitch wolf pelts into armor.' },
+  { slot: 'offHand', label: 'Off hand', ghost: '', empty: 'Off hand: empty\nThe Forge can make a shield.' },
+  { slot: 'head', label: 'Head', ghost: '', empty: 'Head: empty\nThe Tannery and the Forge both make helmets.' },
+  { slot: 'chest', label: 'Chest', ghost: '', empty: 'Chest: empty\nThe Tannery and the Forge both make chest armor.' },
 ];
 
 function EquipmentPanel() {
   const equipment = useGame((s) => localPlayer(s)!.equipment);
   const mainHand = equipment.mainHand;
+  const armor = totalArmor(equipment, config);
   const dmg = mainHand ? (config.items.gear[mainHand].damage ?? config.items.unarmedDamage) : config.items.unarmedDamage;
   return (
     <div className="equip-panel">
       <div className="panel-title">
-        Equipment <span className="dim">{dmg} weapon dmg</span>
+        Equipment{' '}
+        <span className="dim">
+          {dmg} dmg · {Math.round(armor * 100)}% armor
+        </span>
       </div>
       <div className="equip-grid">
         {SLOTS.map(({ slot, label, ghost, empty }) => {
@@ -337,12 +418,6 @@ function EquipmentPanel() {
             </div>
           );
         })}
-        {FUTURE_SLOTS.map((name) => (
-          <div key={name} className="equip-cell locked" data-tip={`${name}\nNo gear for this slot yet.`}>
-            <div className="bag-slot empty" />
-            <span className="equip-label">{name}</span>
-          </div>
-        ))}
       </div>
     </div>
   );
@@ -393,7 +468,7 @@ function NameplateCast({ cast }: { cast: Cast }) {
   const now = useFrameNow(true);
   const t = Math.min(1, (now - cast.startedAt) / (cast.endsAt - cast.startedAt));
   return (
-    <div className="np-cast">
+    <div className={`np-cast ${cast.interruptible ? 'interruptible' : ''}`}>
       <div className="np-cast-fill" style={{ width: `${t * 100}%` }} />
       <span>{cast.name}</span>
     </div>
@@ -487,7 +562,11 @@ function worldTip(e: Entity | undefined, tree: number | null): { title: string; 
     if (e.type === 'bag') return { title: e.name, lines: ['Click or E to recover'] };
     if (e.type === 'structure') return { title: e.name, lines: ['Click or press E'] };
   }
-  if (tree !== null) return { title: config.zone.decor.treeName, lines: ['Tier 2 tree', 'Too tough to chop. Needs more woodcutting skill.'] };
+  if (tree !== null) {
+    const p = localPlayer();
+    const able = !!p && canFellOldTrees(p, config);
+    return { title: config.nodes.oldTree.name, lines: ['Tier 2 tree', able ? 'Click or E to chop for wood' : 'Too tough for your axe. Needs an Iron Axe.'] };
+  }
   return null;
 }
 
@@ -560,9 +639,9 @@ const NODE_ICON: Record<string, string> = { tree: '🪓', rock: '⛏', richOre: 
 function promptFor(s: GameState): { verb: string; icon: string; locked?: boolean } | null {
   const p = localPlayer(s);
   if (!p || p.cast) return null;
-  const near = nearestInteraction(s.entities, world, config, p.id, controller.pos);
+  const near = nearestInteraction(s, world, config, p.id, controller.pos);
   if (!near) return null;
-  if (near.kind === 'tree') return { verb: 'Chop', icon: '🪓', locked: true };
+  if (near.kind === 'tree') return { verb: 'Chop', icon: '🪓', locked: !canFellOldTrees(p, config) };
   const e = near.entity;
   if (e.type === 'node') return { verb: config.nodes[e.nodeType].action, icon: NODE_ICON[e.nodeType] };
   if (e.type === 'enemy') return { verb: 'Loot', icon: '💰' };
