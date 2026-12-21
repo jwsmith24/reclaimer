@@ -6,10 +6,13 @@ import { overlay } from '../overlay';
 import { world } from '../store';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
+import { Drizzle, MIST_END } from './Forest';
 import { Terrain } from './Terrain';
 import { preloadModels, SceneReady } from './assets';
 
 preloadModels();
+
+const MIST = '#87919a';
 
 /** Runs input and prediction first, then places the orbit camera. */
 function CameraRig() {
@@ -57,8 +60,8 @@ function Sun() {
   return (
     <directionalLight
       ref={light}
-      intensity={2.2}
-      color="#fff1d6"
+      intensity={2.1}
+      color="#e9e4d8"
       castShadow
       shadow-mapSize={[2048, 2048]}
       shadow-camera-left={-45}
@@ -81,17 +84,19 @@ function OverlaySync() {
 export function Scene() {
   return (
     <>
-      <color attach="background" args={['#9cb6c9']} />
-      <fog attach="fog" args={['#9cb6c9', 55, 150]} />
-      <hemisphereLight args={['#cfe3ff', '#4a5a2a', 1.1]} />
+      {/* Cold overcast: weak pale sun, gray sky light, and mist that eats the treeline */}
+      <color attach="background" args={[MIST]} />
+      <fog attach="fog" args={[MIST, 12, MIST_END]} />
+      <hemisphereLight args={['#b9c6d2', '#4a463a', 2.4]} />
       <Sun />
       <CameraRig />
-      <Terrain />
       <Suspense fallback={null}>
+        <Terrain />
         <Environment />
         <Entities />
         <SceneReady />
       </Suspense>
+      <Drizzle />
       <OverlaySync />
     </>
   );

@@ -101,6 +101,16 @@ src/
 | `npm run typecheck` | Type-check everything |
 | `npm run build` | Type-check and build to `dist/` |
 
+## Forest art
+
+The trees, stumps, rocks, undergrowth and soil texture are our own, built in Blender by a script: `art/forest.py`. To change them, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv run --python 3.13 --with bpy==5.3.1 --with numpy art/forest.py
+```
+
+It writes to `public/models/forest`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance. `src/client/scene/Forest.tsx` places it all and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`.
+
 ## Not in this slice
 
 Classes, levels, skills, followers, more zones, threat tables, party play, save/load, accounts, and multiplayer. State lasts for one browser session; reload to start over.
@@ -119,4 +129,4 @@ Then open http://localhost:4173/reclaimer/.
 
 ## Credits
 
-3D models are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Medieval Hexagon Pack and the Adventurers Character Pack (the Rogue, plus its one-handed sword and axe in `public/models/gear`). They live in `public/models`. The pickaxe is built in code, since neither pack has one.
+The forest is our own (see Forest art). The buildings, props, hero and gear are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Medieval Hexagon Pack and the Adventurers Character Pack (the Rogue, plus its one-handed sword and axe in `public/models/gear`). They live in `public/models`. The pickaxe is built in code, since neither pack has one.

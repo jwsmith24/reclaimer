@@ -1115,6 +1115,12 @@ button.glow {
 
 /* ------------------------------------------------------------- combat start */
 
+/* Dark corners over the 3D view, under everything else in the HUD. */
+.vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 55%, transparent 45%, rgba(10, 11, 13, 0.5) 100%);
+}
 .combat-flash {
   position: absolute;
   inset: 0;

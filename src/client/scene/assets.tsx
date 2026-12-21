@@ -14,13 +14,9 @@ export const ALL_MODELS = [
   'Rogue.glb',
   'gear/sword_1handed.gltf',
   'gear/axe_1handed.gltf',
-  'env/tree_single_A.gltf',
-  'env/tree_single_B.gltf',
-  'env/tree_single_A_cut.gltf',
-  'env/tree_single_B_cut.gltf',
-  'env/rock_single_C.gltf',
-  'env/rock_single_E.gltf',
-  'env/rock_single_D.gltf',
+  ...['old_pine_a', 'old_pine_b', 'old_pine_c', 'dead_pine'].flatMap((n) => [`forest/${n}.glb`, `forest/${n}_far.glb`]),
+  ...['young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
+  ...['grass', 'fern', 'bramble', 'deadwood'].map((n) => `forest/${n}.glb`),
   'env/building_lumbermill_blue.gltf',
   'env/building_blacksmith_blue.gltf',
   'env/building_mine_blue.gltf',
@@ -75,13 +71,30 @@ export function preloadModels() {
   for (const m of ALL_MODELS) useLoader.preload(GLTFLoader, modelUrl(m));
 }
 
+/**
+ * Weathers a KayKit material: mutes its candy colors by `amount` (0 to 1) and darkens it
+ * a little, so the pack's buildings and hero sit in the same world as the forest.
+ */
+function weather(m: THREE.Material, amount: number): THREE.Material {
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      vec3 gray = vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(1.04, 1.0, 0.93);
+      diffuseColor.rgb = mix(diffuseColor.rgb, gray, ${amount.toFixed(2)}) * ${(1 - amount * 0.35).toFixed(2)};`,
+    );
+  };
+  m.customProgramCacheKey = () => `weather-${amount}`;
+  return m;
+}
+
 /** A copy of a static model with its own materials, so hover glow stays per entity. */
 export function cloneStatic(scene: THREE.Object3D): THREE.Object3D {
   const c = scene.clone(true);
   c.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    m.material = (m.material as THREE.Material).clone();
+    m.material = weather((m.material as THREE.Material).clone(), 0.55);
     m.castShadow = true;
     m.receiveShadow = true;
   });
@@ -94,7 +107,7 @@ export function cloneRigged(scene: THREE.Object3D): THREE.Object3D {
   c.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    m.material = (m.material as THREE.Material).clone();
+    m.material = weather((m.material as THREE.Material).clone(), 0.3);
     m.castShadow = true;
     m.frustumCulled = false;
   });
