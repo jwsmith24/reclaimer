@@ -7,7 +7,23 @@ import nodesJson from '../config/nodes.json';
 import buildingsJson from '../config/buildings.json';
 import zoneJson from '../config/zone-forest.json';
 import rumorsJson from '../config/rumors.json';
-import type { AbilityId, BuildingId, EnemyType, Material, NodeType, StructureKind } from './types';
+import itemsJson from '../config/items.json';
+import type { AbilityId, BuildingId, EnemyType, EquipSlot, GearId, Material, NodeType, StructureKind } from './types';
+
+export interface GearConfig {
+  name: string;
+  slot: EquipSlot;
+  damage: number;
+  description: string;
+}
+
+export interface ItemsConfig {
+  /** Weapon damage with nothing in the main hand. */
+  unarmedDamage: number;
+  gear: Record<GearId, GearConfig>;
+  /** Gear you can make at the campfire, paid from the stash. */
+  campfireRecipes: Partial<Record<GearId, { cost: Partial<Record<Material, number>> }>>;
+}
 
 export interface AbilityConfig {
   name: string;
@@ -85,7 +101,7 @@ export interface NodeConfig {
 export interface WorkOrderConfig {
   name: string;
   input: Partial<Record<Material, number>>;
-  output: Material | 'ironBlade';
+  output: Material | GearId;
   seconds: number;
   maxQueued: number;
   autoCollect: boolean;
@@ -146,6 +162,7 @@ export interface RumorsConfig {
 export interface GameConfig {
   abilities: AbilitiesConfig;
   player: PlayerConfig;
+  items: ItemsConfig;
   enemies: EnemiesConfig;
   nodes: Record<NodeType, NodeConfig>;
   buildings: BuildingsConfig;
@@ -160,6 +177,7 @@ export function loadConfig(): GameConfig {
   return {
     abilities: clone(abilitiesJson) as AbilitiesConfig,
     player: clone(playerJson),
+    items: clone(itemsJson) as ItemsConfig,
     enemies: clone(enemiesJson) as EnemiesConfig,
     nodes: clone(nodesJson) as Record<NodeType, NodeConfig>,
     buildings: clone(buildingsJson) as BuildingsConfig,

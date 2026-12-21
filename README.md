@@ -12,7 +12,7 @@ Then open the URL Vite prints (usually http://localhost:5173). A desktop browser
 
 ## How to play
 
-You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Build the Lumber Yard, saw planks, build the Forge, and forge the Iron Blade. With the Iron Blade you can beat the Mine Ogre at the old ore camp.
+You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Build the Lumber Yard, saw planks, build the Forge, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
 
 There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
 
@@ -30,7 +30,8 @@ There is no tutorial or quest log. The rumor board in the outpost is the only so
 | E | Interact with the nearest thing |
 | Esc | Clear target, cancel cast, close panels |
 | M | Hex map |
-| B | Bag |
+| B | Bag and equipment |
+| Click gear | Equip a weapon from your bag, or unequip into the bag |
 | H | Controls card |
 | ` (backtick) | Debug panel |
 
@@ -40,7 +41,9 @@ Tips:
 - Moving cancels casts, channels, and gathering. Taking damage breaks gathering and Bandage.
 - Bandage costs one herb from your bag. The stash can hand herbs back.
 - Wolves can drop herbs, wolf pelts, and wolf meat. A gold sparkle marks a corpse with loot: click it (or press E) to open the loot window, then take single items or Take all. Unlooted items vanish when the wolf respawns. Pelts and meat have no use yet.
-- If you die, your bag drops where you fell. A rumor about it goes up on the board. The bag never expires.
+- You start with a Wooden Sword (10 damage). Unarmed you hit for 4. The Forge's Iron Blade (14 damage) lands in your bag; click it to equip, and the old sword goes back in the bag.
+- If you die, your bag and your equipped gear drop where you fell, and you wake empty-handed. A rumor about it goes up on the board. The pack never expires, and picking it up puts your weapon back in your hand.
+- The campfire whittles a new Wooden Sword for 5 wood from the stash, so a death never leaves you stuck.
 - The Mine Ogre winds up Crushing Blow every 12 seconds. Watch its cast bar and the red area in front of it, then step out or around.
 
 ## Tuning
@@ -51,6 +54,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | --- | --- |
 | `abilities.json` | Costs, cast times, damage multipliers, GCD |
 | `player.json` | Health, energy, regen, speed, sprint, bag size, weapon and auto-attack damage |
+| `items.json` | Gear (weapon damage per item), unarmed damage, campfire recipes |
 | `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, Crushing Blow timing |
 | `nodes.json` | Gather times, yields, respawn times |
 | `buildings.json` | Building costs, work orders, work order speed |

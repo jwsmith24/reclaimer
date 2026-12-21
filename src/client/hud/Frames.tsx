@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { bagCount } from '../../core/bag';
-import type { AbilityId, Cast, Entity, GameState } from '../../core/types';
-import { ABILITY_ORDER } from '../../core/types';
+import type { AbilityId, Cast, Entity, GameState, GearId } from '../../core/types';
+import { ABILITY_ORDER, isGear } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
@@ -58,7 +58,7 @@ export function PlayerFrame() {
   );
   return (
     <div className={`unit-frame player-frame ${engaged ? 'in-combat' : ''}`}>
-      <div className="portrait">{p.weapon === 'iron' ? '⚔' : '🗡'}</div>
+      <div className="portrait">{p.equipment.mainHand ? MAT_ICON[p.equipment.mainHand] : '✊'}</div>
       <div className="unit-body">
         <div className="unit-name">
           {p.name}
@@ -66,7 +66,7 @@ export function PlayerFrame() {
         </div>
         <Bar value={p.hp} max={p.maxHp} cls="hp" />
         <Bar value={p.energy} max={p.maxEnergy} cls="energy" />
-        <div className="weapon-line">{p.weapon === 'iron' ? 'Iron Blade' : 'Rusty Sword'}</div>
+        <div className="weapon-line">{p.equipment.mainHand ? MAT_NAME[p.equipment.mainHand] : 'Unarmed'}</div>
       </div>
     </div>
   );
@@ -192,8 +192,37 @@ function OreIcon() {
   );
 }
 
-const MAT_ICON: Record<string, ReactNode> = { wood: '🪵', ore: <OreIcon />, herb: '🌿', plank: '▤', pelt: '🐺', meat: '🍖' };
-const MAT_NAME: Record<string, string> = { wood: 'Wood', ore: 'Ore', herb: 'Herb', plank: 'Planks', pelt: 'Wolf Pelt', meat: 'Wolf Meat' };
+/** A simple sword glyph tinted per material, so wood and iron read apart at a glance. */
+function SwordIcon({ blade, edge }: { blade: string; edge: string }) {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <polygon points="19,2 22,2 22,5 10,17 7,14" fill={blade} stroke={edge} strokeWidth="0.8" />
+      <rect x="4.5" y="13.5" width="7" height="2.2" rx="0.6" transform="rotate(45 8 14.6)" fill="#6b4a2b" />
+      <rect x="3" y="17" width="2.4" height="5" rx="0.8" transform="rotate(45 4.2 19.5)" fill="#4a3020" />
+    </svg>
+  );
+}
+
+const MAT_ICON: Record<string, ReactNode> = {
+  wood: '🪵',
+  ore: <OreIcon />,
+  herb: '🌿',
+  plank: '▤',
+  pelt: '🐺',
+  meat: '🍖',
+  woodenSword: <SwordIcon blade="#b9894f" edge="#6b4a2b" />,
+  ironBlade: <SwordIcon blade="#dfe6ef" edge="#7d8896" />,
+};
+const MAT_NAME: Record<string, string> = {
+  wood: 'Wood',
+  ore: 'Ore',
+  herb: 'Herb',
+  plank: 'Planks',
+  pelt: 'Wolf Pelt',
+  meat: 'Wolf Meat',
+  woodenSword: 'Wooden Sword',
+  ironBlade: 'Iron Blade',
+};
 export { MAT_ICON, MAT_NAME };
 
 export function BagPanel() {
@@ -208,23 +237,72 @@ export function BagPanel() {
       </button>
     );
   return (
-    <div className={`bag-panel ${full ? 'full' : ''}`}>
-      <div className="panel-title">
-        Bag <span className="dim">{used}/{bag.length} slots · B</span>
+    <div className="inventory">
+      <EquipmentPanel />
+      <div className={`bag-panel ${full ? 'full' : ''}`}>
+        <div className="panel-title">
+          Bag <span className="dim">{used}/{bag.length} slots · B</span>
+        </div>
+        <div className="bag-grid">
+          {bag.map((s, i) => {
+            const gear = s && isGear(s.item);
+            return (
+              <div
+                key={i}
+                className={`bag-slot ${gear ? 'gear' : ''}`}
+                title={s ? (gear ? gearTip(s.item as GearId, 'Click to equip') : `${MAT_NAME[s.item]} ×${s.count}`) : 'Empty'}
+                onClick={gear ? () => sendIntent({ type: 'equip', bagIndex: i }) : undefined}
+              >
+                {s && (
+                  <>
+                    <span className="slot-icon">{MAT_ICON[s.item]}</span>
+                    {!gear && <span className="slot-count">{s.count}</span>}
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {full && <div className="bag-warning">Bag full. Head home to stash.</div>}
       </div>
-      <div className="bag-grid">
-        {bag.map((s, i) => (
-          <div key={i} className="bag-slot" title={s ? `${MAT_NAME[s.item]} ×${s.count}` : 'Empty'}>
-            {s && (
-              <>
-                <span className="slot-icon">{MAT_ICON[s.item]}</span>
-                <span className="slot-count">{s.count}</span>
-              </>
-            )}
+    </div>
+  );
+}
+
+const gearTip = (g: GearId, action: string) => {
+  const gc = config.items.gear[g];
+  return `${gc.name}\n${gc.damage} weapon damage\n${gc.description}\n${action}`;
+};
+
+/** Slots that exist on the paper doll but have no gear in this slice. */
+const FUTURE_SLOTS = ['Head', 'Chest', 'Off hand'];
+
+function EquipmentPanel() {
+  const mainHand = useGame((s) => localPlayer(s)!.equipment.mainHand);
+  const dmg = mainHand ? config.items.gear[mainHand].damage : config.items.unarmedDamage;
+  return (
+    <div className="equip-panel">
+      <div className="panel-title">
+        Equipment <span className="dim">{dmg} weapon dmg</span>
+      </div>
+      <div className="equip-grid">
+        <div className="equip-cell">
+          <div
+            className={`bag-slot gear ${mainHand ? '' : 'empty'}`}
+            title={mainHand ? gearTip(mainHand, 'Click to unequip') : 'Main hand: empty. Click a weapon in your bag to equip it.'}
+            onClick={mainHand ? () => sendIntent({ type: 'unequip', slot: 'mainHand' }) : undefined}
+          >
+            {mainHand ? <span className="slot-icon">{MAT_ICON[mainHand]}</span> : <span className="slot-ghost">✊</span>}
+          </div>
+          <span className="equip-label">Main hand</span>
+        </div>
+        {FUTURE_SLOTS.map((name) => (
+          <div key={name} className="equip-cell locked" title={`${name}: no gear for this slot yet`}>
+            <div className="bag-slot empty" />
+            <span className="equip-label">{name}</span>
           </div>
         ))}
       </div>
-      {full && <div className="bag-warning">Bag full. Head home to stash.</div>}
     </div>
   );
 }

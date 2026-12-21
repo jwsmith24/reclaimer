@@ -930,3 +930,83 @@ button.glow {
 .loot-actions .hint {
   margin: 0;
 }
+
+/* ------------------------------------------------------------- inventory */
+
+.inventory {
+  position: absolute;
+  right: 14px;
+  bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+}
+.inventory .bag-panel {
+  position: static;
+}
+.equip-panel {
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  border-radius: 6px;
+  padding: 8px;
+  width: 196px;
+}
+.equip-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.equip-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.equip-cell .bag-slot {
+  width: 40px;
+  height: 40px;
+}
+.equip-cell .slot-icon {
+  font-size: 18px;
+}
+.equip-cell.locked {
+  opacity: 0.35;
+}
+.equip-label {
+  font-size: 9px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.bag-slot.gear {
+  cursor: pointer;
+  border-color: #6b5a3a;
+}
+.bag-slot.gear:hover {
+  border-color: var(--gold-bright);
+}
+.bag-slot.empty {
+  cursor: default;
+  border-style: dashed;
+}
+.slot-ghost {
+  opacity: 0.3;
+  font-size: 16px;
+}
+.sword-icon {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: middle;
+}
+.craft-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+.craft-info {
+  flex: 1;
+}
+.craft-info .hint {
+  margin: 2px 0 0;
+}

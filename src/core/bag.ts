@@ -1,29 +1,34 @@
-import type { BagSlot, Material } from './types';
+import { isGear, type BagSlot, type ItemId } from './types';
+
+/** Gear never stacks. */
+const cap = (item: ItemId, stackSize: number) => (isGear(item) ? 1 : stackSize);
 
 /** How many of `item` fit in the bag. */
-export function bagSpaceFor(bag: (BagSlot | null)[], item: Material, stackSize: number): number {
+export function bagSpaceFor(bag: (BagSlot | null)[], item: ItemId, stackSize: number): number {
+  const max = cap(item, stackSize);
   let space = 0;
   for (const s of bag) {
-    if (!s) space += stackSize;
-    else if (s.item === item) space += stackSize - s.count;
+    if (!s) space += max;
+    else if (s.item === item) space += max - s.count;
   }
   return space;
 }
 
 /** Adds up to `count`, topping up existing stacks first. Returns the number added. */
-export function bagAdd(bag: (BagSlot | null)[], item: Material, count: number, stackSize: number): number {
+export function bagAdd(bag: (BagSlot | null)[], item: ItemId, count: number, stackSize: number): number {
+  const max = cap(item, stackSize);
   let left = count;
   for (const s of bag) {
     if (left <= 0) break;
-    if (s && s.item === item && s.count < stackSize) {
-      const n = Math.min(stackSize - s.count, left);
+    if (s && s.item === item && s.count < max) {
+      const n = Math.min(max - s.count, left);
       s.count += n;
       left -= n;
     }
   }
   for (let i = 0; i < bag.length && left > 0; i++) {
     if (!bag[i]) {
-      const n = Math.min(stackSize, left);
+      const n = Math.min(max, left);
       bag[i] = { item, count: n };
       left -= n;
     }
@@ -31,12 +36,12 @@ export function bagAdd(bag: (BagSlot | null)[], item: Material, count: number, s
   return count - left;
 }
 
-export function bagCount(bag: (BagSlot | null)[], item: Material): number {
+export function bagCount(bag: (BagSlot | null)[], item: ItemId): number {
   return bag.reduce((n, s) => n + (s && s.item === item ? s.count : 0), 0);
 }
 
 /** Removes up to `count`. Returns the number removed. */
-export function bagRemove(bag: (BagSlot | null)[], item: Material, count: number): number {
+export function bagRemove(bag: (BagSlot | null)[], item: ItemId, count: number): number {
   let left = count;
   for (let i = bag.length - 1; i >= 0 && left > 0; i--) {
     const s = bag[i];

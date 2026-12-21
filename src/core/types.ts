@@ -10,8 +10,15 @@ export interface Vec2 {
 export type Material = 'wood' | 'ore' | 'herb' | 'plank' | 'pelt' | 'meat';
 export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'plank', 'pelt', 'meat'];
 
+export type GearId = 'woodenSword' | 'ironBlade';
+export const GEAR: GearId[] = ['woodenSword', 'ironBlade'];
+export type EquipSlot = 'mainHand';
+/** Anything a bag slot can hold. Gear never stacks. */
+export type ItemId = Material | GearId;
+export const isGear = (item: ItemId): item is GearId => (GEAR as string[]).includes(item);
+
 export interface BagSlot {
-  item: Material;
+  item: ItemId;
   count: number;
 }
 
@@ -66,7 +73,7 @@ export interface PlayerEntity extends BaseEntity {
   /** The client's last sprint request, to detect a fresh double-tap. */
   sprintWanted: boolean;
   bag: (BagSlot | null)[];
-  weapon: 'rusty' | 'iron';
+  equipment: Record<EquipSlot, GearId | null>;
   auras: Aura[];
   deaths: number;
 }
@@ -198,7 +205,10 @@ export type Intent =
   | { type: 'tabTarget'; entityId: string }
   | { type: 'cast'; entityId: string; ability: AbilityId }
   | { type: 'interact'; entityId: string; targetId?: string; area?: boolean }
-  | { type: 'takeLoot'; entityId: string; sourceId: string; item: Material }
+  | { type: 'takeLoot'; entityId: string; sourceId: string; item: ItemId }
+  | { type: 'equip'; entityId: string; bagIndex: number }
+  | { type: 'unequip'; entityId: string; slot: EquipSlot }
+  | { type: 'craft'; entityId: string; item: GearId }
   | { type: 'cancel'; entityId: string }
   | { type: 'deposit'; entityId: string }
   | { type: 'withdraw'; entityId: string; material: Material; count: number }
@@ -222,7 +232,7 @@ export type DebugKey =
 // ---------------------------------------------------------------------------
 // Events: core -> client
 
-export type PanelId = 'stash' | 'board' | 'plot' | 'loot';
+export type PanelId = 'stash' | 'board' | 'plot' | 'loot' | 'campfire';
 
 export type GameEvent =
   | {
@@ -235,7 +245,8 @@ export type GameEvent =
     }
   | { type: 'healed'; targetId: string; amount: number }
   | { type: 'missed'; sourceId: string; targetId: string; text: string }
-  | { type: 'itemAdded'; entityId: string; item: Material; count: number }
+  | { type: 'itemAdded'; entityId: string; item: ItemId; count: number }
+  | { type: 'equipped'; entityId: string; slot: EquipSlot; item: GearId | null }
   | { type: 'error'; entityId: string; message: string }
   | { type: 'notice'; message: string; tone?: 'good' | 'info' | 'warn' }
   | { type: 'died'; entityId: string }

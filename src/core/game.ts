@@ -21,7 +21,7 @@ import type {
   Rumor,
   Vec2,
 } from './types';
-import { MATERIALS } from './types';
+import { isGear, MATERIALS, type EquipSlot, type GearId, type ItemId } from './types';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
@@ -98,6 +98,12 @@ export class Game {
         return this.interact(p, intent.targetId, !!intent.area);
       case 'takeLoot':
         return this.takeLoot(p, intent.sourceId, intent.item);
+      case 'equip':
+        return this.equip(p, intent.bagIndex);
+      case 'unequip':
+        return this.unequip(p, intent.slot);
+      case 'craft':
+        return this.craft(p, intent.item);
       case 'cancel':
         if (p.cast) this.cancelCast(p, null);
         return;
@@ -179,8 +185,62 @@ export class Game {
   }
 
   private weaponDamage(p: PlayerEntity) {
-    const base = this.cfg.player.weaponDamage;
-    return p.weapon === 'iron' ? base * (1 + this.cfg.player.ironBladeBonus) : base;
+    const w = p.equipment.mainHand;
+    return w ? this.cfg.items.gear[w].damage : this.cfg.items.unarmedDamage;
+  }
+
+  // ------------------------------------------------------------------------
+  // Equipment
+
+  /** Equips the gear in a bag slot, swapping whatever was in that equipment slot into the bag. */
+  private equip(p: PlayerEntity, bagIndex: number) {
+    const s = p.bag[bagIndex];
+    if (!s || !isGear(s.item)) return;
+    if (p.cast) return this.error(p, 'You are busy');
+    const slot = this.cfg.items.gear[s.item].slot;
+    const old = p.equipment[slot];
+    p.equipment[slot] = s.item;
+    p.bag[bagIndex] = old ? { item: old, count: 1 } : null;
+    this.emit({ type: 'equipped', entityId: p.id, slot, item: s.item });
+  }
+
+  private unequip(p: PlayerEntity, slot: EquipSlot) {
+    const g = p.equipment[slot];
+    if (!g) return;
+    if (p.cast) return this.error(p, 'You are busy');
+    if (!bagAdd(p.bag, g, 1, this.cfg.player.stackSize)) return this.error(p, 'Bag full');
+    p.equipment[slot] = null;
+    this.emit({ type: 'equipped', entityId: p.id, slot, item: null });
+  }
+
+  /** Puts new gear in an empty equipment slot, else the bag. False if neither has room. */
+  private giveGear(p: PlayerEntity, g: GearId): 'equipped' | 'bag' | false {
+    const slot = this.cfg.items.gear[g].slot;
+    if (!p.equipment[slot]) {
+      p.equipment[slot] = g;
+      this.emit({ type: 'equipped', entityId: p.id, slot, item: g });
+      return 'equipped';
+    }
+    if (!bagAdd(p.bag, g, 1, this.cfg.player.stackSize)) return false;
+    this.emit({ type: 'itemAdded', entityId: p.id, item: g, count: 1 });
+    return 'bag';
+  }
+
+  private craft(p: PlayerEntity, g: GearId) {
+    const r = this.cfg.items.campfireRecipes[g];
+    if (!r) return;
+    if (!this.near(p, 'campfire')) return this.error(p, 'You need to be at the campfire');
+    if (!this.hasCost(r.cost)) return this.error(p, 'Not enough materials in the stash');
+    const slot = this.cfg.items.gear[g].slot;
+    if (p.equipment[slot] && !bagSpaceFor(p.bag, g, this.cfg.player.stackSize)) return this.error(p, 'Bag full');
+    this.payCost(r.cost);
+    const where = this.giveGear(p, g);
+    const name = this.cfg.items.gear[g].name;
+    this.emit({
+      type: 'notice',
+      message: where === 'equipped' ? `You whittle a ${name} and take it in hand.` : `You whittle a ${name}. It is in your bag.`,
+      tone: 'good',
+    });
   }
 
   // ------------------------------------------------------------------------
@@ -497,7 +557,7 @@ export class Game {
     });
   }
 
-  private takeLoot(p: PlayerEntity, sourceId: string, item: Material) {
+  private takeLoot(p: PlayerEntity, sourceId: string, item: ItemId) {
     const corpse = this.entity(sourceId);
     if (!corpse || !this.isLootable(corpse, p)) return this.error(p, 'There is nothing to loot');
     const reach = Math.max(this.cfg.player.areaLootRadius, this.cfg.player.interactRange) + 1;
@@ -526,7 +586,13 @@ export class Game {
     const deathPos = { ...p.pos };
     this.emit({ type: 'died', entityId: p.id });
 
+    // Everything you carry drops, equipped gear included.
     const items = p.bag.filter((s): s is BagSlot => !!s).map((s) => ({ ...s }));
+    for (const slot of Object.keys(p.equipment) as EquipSlot[]) {
+      const g = p.equipment[slot];
+      if (g) items.push({ item: g, count: 1 });
+      p.equipment[slot] = null;
+    }
     if (items.length) {
       const bag: BagEntity = {
         id: `bag-${++this.bagSeq}`,
@@ -568,7 +634,7 @@ export class Game {
     this.emit({
       type: 'notice',
       message: items.length
-        ? 'You wake by the campfire. Your pack lies where you fell. Check the rumor board.'
+        ? 'You wake by the campfire, empty-handed. Your pack and gear lie where you fell. Check the rumor board, or whittle a sword at the campfire.'
         : 'You wake by the campfire.',
       tone: 'warn',
     });
@@ -768,10 +834,6 @@ export class Game {
     if (t.type === 'node') return this.startGather(p, t);
     if (t.type === 'bag') return this.pickUpBag(p, t);
     if (t.type === 'structure') {
-      if (t.structure === 'campfire') {
-        this.emit({ type: 'notice', message: 'The campfire is warm. This is where you wake if you fall.', tone: 'info' });
-        return;
-      }
       this.emit({ type: 'openPanel', entityId: p.id, panel: t.structure, structureId: t.id });
     }
   }
@@ -807,6 +869,13 @@ export class Game {
     const stack = this.cfg.player.stackSize;
     let any = false;
     for (const s of bag.items) {
+      if (isGear(s.item)) {
+        if (this.giveGear(p, s.item)) {
+          s.count = 0;
+          any = true;
+        }
+        continue;
+      }
       const added = bagAdd(p.bag, s.item, s.count, stack);
       if (added > 0) {
         any = true;
@@ -837,12 +906,12 @@ export class Game {
     if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the outpost stash');
     let n = 0;
     p.bag.forEach((s, i) => {
-      if (!s) return;
+      if (!s || isGear(s.item)) return;
       this.state.stash[s.item] += s.count;
       n += s.count;
       p.bag[i] = null;
     });
-    if (!n) return this.error(p, 'Your bag is empty');
+    if (!n) return this.error(p, 'You have no materials to stash');
     this.emit({ type: 'notice', message: `Stashed ${n} items. They are safe now.`, tone: 'good' });
   }
 
@@ -904,14 +973,21 @@ export class Game {
     if (!bs || !bc) return;
     if (!this.near(p, `plot-${id}`)) return this.error(p, 'You need to be at the building');
     if (!bs.ready) return this.error(p, 'Nothing is ready yet');
-    bs.ready--;
-    if (bc.workOrder.output === 'ironBlade') {
-      p.weapon = 'iron';
-      this.state.flags.ironBladeCrafted = true;
-      const pct = Math.round(this.cfg.player.ironBladeBonus * 100);
-      this.emit({ type: 'notice', message: `You equip the Iron Blade. +${pct}% weapon damage.`, tone: 'good' });
+    const out = bc.workOrder.output;
+    if (isGear(out)) {
+      const where = this.giveGear(p, out);
+      if (!where) return this.error(p, 'Bag full');
+      bs.ready--;
+      if (out === 'ironBlade') this.state.flags.ironBladeCrafted = true;
+      const name = this.cfg.items.gear[out].name;
+      this.emit({
+        type: 'notice',
+        message: where === 'equipped' ? `You take the ${name} in hand.` : `The ${name} is in your bag. Click it to equip.`,
+        tone: 'good',
+      });
     } else {
-      this.state.stash[bc.workOrder.output] += 1;
+      bs.ready--;
+      this.state.stash[out] += 1;
     }
   }
 
@@ -924,7 +1000,7 @@ export class Game {
       while (bs.queue.length && bs.queue[0] <= now) {
         bs.queue.shift();
         finished++;
-        if (wo.autoCollect && wo.output !== 'ironBlade') this.state.stash[wo.output] += 1;
+        if (wo.autoCollect && !isGear(wo.output)) this.state.stash[wo.output] += 1;
         else bs.ready++;
       }
       if (!finished) continue;

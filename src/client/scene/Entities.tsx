@@ -52,7 +52,9 @@ function PlayerModel({ id }: { id: string }) {
     g.rotation.y = controller.yaw;
     overlay.setPosition(id, x, y, z);
     if (body.current) body.current.position.y = controller.moving ? Math.abs(Math.sin(controller.walkPhase)) * 0.12 : 0;
-    if (blade.current) blade.current.color.set(p.weapon === 'iron' ? '#cfd8e6' : '#8a5a3a');
+    const w = p.equipment.mainHand;
+    if (blade.current) blade.current.color.set(w === 'ironBlade' ? '#cfd8e6' : '#a87a48');
+    if (sword.current) sword.current.visible = !!w;
     if (sword.current) {
       const since = performance.now() - animOf(id).swingAt;
       const charging = p.cast?.ability === 'heavySwing';

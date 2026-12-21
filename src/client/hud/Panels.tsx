@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import type { BuildingId, DebugKey, Material } from '../../core/types';
+import type { BuildingId, DebugKey, GearId, Material } from '../../core/types';
 import { MATERIALS } from '../../core/types';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
@@ -145,7 +145,6 @@ function BuildingPanel({ building }: { building: BuildingId }) {
   const bc = config.buildings.buildings[building];
   const bs = useGame((s) => s.buildings[building]);
   const stash = useGame((s) => s.stash);
-  const weapon = useGame((s) => localPlayer(s)!.weapon);
   const now = useFrameNow(bs.queue.length > 0);
   const wo = bc.workOrder;
   const canAfford = Object.entries(bc.cost).every(([m, n]) => stash[m as Material] >= (n ?? 0));
@@ -197,10 +196,8 @@ function BuildingPanel({ building }: { building: BuildingId }) {
             <div className="row buttons">
               {bs.ready > 0 ? (
                 <button className="primary glow" onClick={() => sendIntent({ type: 'collect', building })}>
-                  Collect and equip the Iron Blade
+                  Collect the Iron Blade
                 </button>
-              ) : weapon === 'iron' ? (
-                <span className="ok">You wield the Iron Blade.</span>
               ) : (
                 <button disabled={affordable < 1 || queued > 0} onClick={() => sendIntent({ type: 'workOrder', building, count: 1 })}>
                   {queued > 0 ? 'Forging…' : 'Start forging'}
@@ -266,6 +263,38 @@ function LootPanel({ sourceIds }: { sourceIds: string[] }) {
   );
 }
 
+function CampfirePanel() {
+  const stash = useGame((s) => s.stash);
+  const mainHand = useGame((s) => localPlayer(s)!.equipment.mainHand);
+  const recipes = Object.entries(config.items.campfireRecipes) as [GearId, { cost: Partial<Record<Material, number>> }][];
+  return (
+    <Modal title="Campfire" onClose={close}>
+      <p className="flavor">The campfire is warm. This is where you wake if you fall, with nothing in your hands.</p>
+      {recipes.map(([g, r]) => {
+        const gc = config.items.gear[g];
+        const ok = Object.entries(r.cost).every(([m, n]) => stash[m as Material] >= (n ?? 0));
+        return (
+          <div key={g} className="craft-row">
+            <span className="loot-icon">{MAT_ICON[g]}</span>
+            <div className="craft-info">
+              <div className="loot-name">{gc.name}</div>
+              <div className="hint">
+                {gc.damage} weapon damage · <Cost cost={r.cost} />
+              </div>
+            </div>
+            <button className="primary" disabled={!ok} title={ok ? '' : 'Not enough wood in the stash'} onClick={() => sendIntent({ type: 'craft', item: g })}>
+              Whittle
+            </button>
+          </div>
+        );
+      })}
+      <p className="hint">
+        Materials come from the stash. {mainHand ? 'It goes into your bag.' : 'You will take it in hand right away.'}
+      </p>
+    </Modal>
+  );
+}
+
 export function StructurePanels() {
   const panel = useUi((u) => u.panel);
   const plot = useGame((s) => {
@@ -275,6 +304,7 @@ export function StructurePanels() {
   if (!panel) return null;
   if (panel.kind === 'loot') return <LootPanel sourceIds={panel.sourceIds ?? [panel.structureId]} />;
   if (panel.kind === 'stash') return <StashPanel />;
+  if (panel.kind === 'campfire') return <CampfirePanel />;
   if (panel.kind === 'board') return <RumorBoardPanel />;
   if (panel.kind === 'plot' && plot) return <BuildingPanel building={plot} />;
   return null;
@@ -499,11 +529,13 @@ export function HelpPanel() {
             ['Left-drag', 'Orbit camera'],
             ['Wheel', 'Zoom'],
             ['Tab', 'Target enemies in front'],
-            ['Click', 'Select target or interact'],
+            ['Click', 'Select target, loot, or interact'],
+            ['Shift-click', 'Loot all nearby corpses'],
+            ['Click gear', 'Equip or unequip (bag / equipment)'],
             ['1 – 4', 'Abilities'],
-            ['E', 'Interact with nearest'],
+            ['E / Shift+E', 'Interact with nearest / loot all nearby'],
             ['Esc', 'Clear target, cancel cast'],
-            ['M / B', 'Map / bag'],
+            ['M / B', 'Map / bag and equipment'],
           ].map(([k, v]) => (
             <tr key={k}>
               <td className="key">{k}</td>
