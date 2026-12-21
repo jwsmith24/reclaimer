@@ -213,3 +213,30 @@ describe('wolf flee chance', () => {
     expect(wolf.state).toBe('flee');
   });
 });
+
+describe('wolf loot', () => {
+  it('autoloots each drop that rolls into the killer bag', () => {
+    const config = loadConfig();
+    for (const l of config.enemies.types.wolf.loot!) l.chance = 1;
+    const game = new Game({ config, clock: () => 1_000_000, seed: 5 });
+    const p = game.state.entities[game.state.playerId] as PlayerEntity;
+    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    p.pos = { x: wolf.pos.x, z: wolf.pos.z - 2 };
+    p.yaw = 0;
+    game.handle({ type: 'target', entityId: p.id, targetId: wolf.id });
+    game.handle({ type: 'debug', entityId: p.id, action: { kind: 'killTarget' } });
+    const items = p.bag.filter(Boolean).map((s) => s!.item).sort();
+    expect(items).toEqual(['herb', 'meat', 'pelt']);
+  });
+
+  it('drops nothing when no roll succeeds', () => {
+    const config = loadConfig();
+    for (const l of config.enemies.types.wolf.loot!) l.chance = 0;
+    const game = new Game({ config, clock: () => 1_000_000, seed: 5 });
+    const p = game.state.entities[game.state.playerId] as PlayerEntity;
+    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    p.targetId = wolf.id;
+    game.handle({ type: 'debug', entityId: p.id, action: { kind: 'killTarget' } });
+    expect(p.bag.every((s) => !s)).toBe(true);
+  });
+});

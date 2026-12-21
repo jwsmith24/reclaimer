@@ -37,6 +37,7 @@ Tips:
 - Abilities need your target within melee range and roughly in front of you (a 120° cone). Auto-attack runs whenever you are in range and facing your target.
 - Moving cancels casts, channels, and gathering. Taking damage breaks gathering and Bandage.
 - Bandage costs one herb from your bag. The stash can hand herbs back.
+- Wolves can drop herbs, wolf pelts, and wolf meat straight into your bag. Pelts and meat have no use yet.
 - If you die, your bag drops where you fell. A rumor about it goes up on the board. The bag never expires.
 - The Mine Ogre winds up Crushing Blow every 12 seconds. Watch its cast bar and the red area in front of it, then step out or around.
 
@@ -48,7 +49,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | --- | --- |
 | `abilities.json` | Costs, cast times, damage multipliers, GCD |
 | `player.json` | Health, energy, regen, speed, bag size, weapon and auto-attack damage |
-| `enemies.json` | Health, damage, speed, aggro, leash, flee, Crushing Blow timing |
+| `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, Crushing Blow timing |
 | `nodes.json` | Gather times, yields, respawn times |
 | `buildings.json` | Building costs, work orders, work order speed |
 | `zone-forest.json` | Outpost, node, pack, camp, and area positions; decor and fog settings |

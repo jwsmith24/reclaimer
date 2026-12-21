@@ -7,8 +7,8 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'plank';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'plank'];
+export type Material = 'wood' | 'ore' | 'herb' | 'plank' | 'pelt' | 'meat';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'plank', 'pelt', 'meat'];
 
 export interface BagSlot {
   item: Material;

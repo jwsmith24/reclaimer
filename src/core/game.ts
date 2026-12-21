@@ -445,8 +445,23 @@ export class Game {
     t.respawnAt = ec.respawnSeconds === null ? null : this.state.now + ec.respawnSeconds * 1000;
     this.state.stats.enemiesKilled++;
     this.emit({ type: 'died', entityId: t.id });
+    this.dropLoot(t, killer);
     if (killer.targetId === t.id) killer.targetId = null;
     if (t.enemyType === 'ogre') this.onOgreDefeated();
+  }
+
+  /** Rolls each loot entry independently and autoloots into the killer's bag. */
+  private dropLoot(t: EnemyEntity, killer: PlayerEntity) {
+    const loot = this.cfg.enemies.types[t.enemyType].loot ?? [];
+    let full = false;
+    for (const l of loot) {
+      if (this.rand() >= l.chance) continue;
+      const count = this.randInt(l.min, l.max);
+      const added = bagAdd(killer.bag, l.item, count, this.cfg.player.stackSize);
+      if (added > 0) this.emit({ type: 'itemAdded', entityId: killer.id, item: l.item, count: added });
+      if (added < count) full = true;
+    }
+    if (full) this.error(killer, 'Bag full: some loot was left behind');
   }
 
   private onOgreDefeated() {

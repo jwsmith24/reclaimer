@@ -18,7 +18,12 @@
       "fleeChance": 0.3,
       "fleeSeconds": 3.5,
       "fleeSpeedMultiplier": 0.85,
-      "howlRadius": 15
+      "howlRadius": 15,
+      "loot": [
+        { "item": "herb", "chance": 0.35, "min": 1, "max": 1 },
+        { "item": "pelt", "chance": 0.5, "min": 1, "max": 1 },
+        { "item": "meat", "chance": 0.4, "min": 1, "max": 2 }
+      ]
     },
     "ogre": {
       "name": "Mine Ogre",

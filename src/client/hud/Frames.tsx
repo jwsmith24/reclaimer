@@ -174,12 +174,12 @@ export function ActionBar() {
   );
 }
 
-const ICONS: Record<AbilityId, string> = { strike: '⚔', hamstring: '🦵', heavySwing: '🪓', bandage: '✚' };
+const ICONS: Record<AbilityId, string> = { strike: '⚔', hamstring: '🦵', heavySwing: '💥', bandage: '✚' };
 
 // --------------------------------------------------------------------------
 
-const MAT_ICON: Record<string, string> = { wood: '🪵', ore: '⛏', herb: '🌿', plank: '▤' };
-const MAT_NAME: Record<string, string> = { wood: 'Wood', ore: 'Ore', herb: 'Herb', plank: 'Planks' };
+const MAT_ICON: Record<string, string> = { wood: '🪵', ore: '⛏', herb: '🌿', plank: '▤', pelt: '🐺', meat: '🍖' };
+const MAT_NAME: Record<string, string> = { wood: 'Wood', ore: 'Ore', herb: 'Herb', plank: 'Planks', pelt: 'Wolf Pelt', meat: 'Wolf Meat' };
 export { MAT_ICON, MAT_NAME };
 
 export function BagPanel() {

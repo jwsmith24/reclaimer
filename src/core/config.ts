@@ -57,6 +57,8 @@ export interface EnemyConfig {
   respawnSeconds: number | null;
   wanderRadius: number;
   fleeAtHealthPercent?: number;
+  /** Each entry rolls independently on death; drops go into the killer's bag. */
+  loot?: { item: Material; chance: number; min: number; max: number }[];
   /** Chance (0–1) to run away once below fleeAtHealthPercent. The howl always happens. */
   fleeChance?: number;
   fleeSeconds?: number;
