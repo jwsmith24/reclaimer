@@ -122,6 +122,9 @@ it('counts earlier progress, never undoes a step, and says nothing of what was o
   expect(currentStep(quest('mine'))).toBe(3);
   game.state.flags.recipesFound = true;
   tick();
+  expect(currentStep(quest('mine'))).toBe(4);
+  game.state.flags.notesRead = true;
+  tick();
   at(ridge);
   expect(news()).toEqual([]);
   expect(quest('mine')).toBeUndefined();
@@ -139,26 +142,23 @@ it('says nothing, on opening an older save, of a charter that is long since done
   expect(quest('charter')).toBeUndefined();
 });
 
-it('counts clues, and moves on past the ones that were skipped', () => {
+it('moves on past steps that were skipped', () => {
   const { game, p, tick, quest } = setup();
   game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
   const { pos } = game.state.entities.anna;
   Object.assign(p.pos, { x: pos.x + 1, z: pos.z + 1 });
-  for (let i = 0; i < 2; i++) game.handle({ type: 'interact', entityId: p.id, targetId: 'anna' });
-  expect(quest('crypt').status).toBe('active');
-  game.state.cluesFound.push('clue-spoils');
-  tick();
-  expect(currentStep(quest('crypt'))).toBe(3);
-  game.state.cluesFound.push('clue-hesk');
-  tick();
-  expect(quest('crypt').steps[4]).toMatchObject({ have: 1, need: 2 });
+  for (let i = 0; i < 2; i++) game.handle({ type: 'chat', entityId: p.id, targetId: 'anna' });
+  expect(quest('escort').status).toBe('active');
+  expect(currentStep(quest('escort'))).toBe(0);
   game.state.flags.amuletFound = true;
   tick();
-  expect(quest('crypt').status).toBe('active');
-  expect(quest('crypt').steps[currentStep(quest('crypt'))].text).toContain('Anna');
-  game.state.told.push('anna-maud');
+  expect(currentStep(quest('escort'))).toBe(3);
+  game.state.told.push('anna-back');
   tick();
-  expect(quest('crypt').status).toBe('done');
+  expect(quest('escort').status).toBe('active');
+  game.state.buildings.study.built = true;
+  tick();
+  expect(quest('escort').status).toBe('done');
 });
 
 it('opens a quest for a dropped pack and closes it when the pack is recovered', () => {

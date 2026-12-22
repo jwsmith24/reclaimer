@@ -6,7 +6,7 @@ import { describeSave, play, savedWhen, saveStatus, storedSave } from '../save';
 import type { Save } from '../../core/save';
 import { fromCode, type CodeProblem } from '../../core/saveCode';
 import { overlay } from '../overlay';
-import { ActionBar, ActionPrompt, BagPanel, BuildBars, CombatFlash, Messages, Nameplates, PersonPlates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
+import { ActionBar, ActionPrompt, BagPanel, BuildBars, Goods, CombatFlash, Messages, Nameplates, PersonPlates, CompanionFrame, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
 import { Compass } from './Compass';
 import { CombatLog } from './CombatLog';
 import { QuestBanner, QuestLog, QuestTracker } from './Quests';
@@ -14,6 +14,7 @@ import { CogIcon } from './icons';
 import { Menu } from './Menu';
 import { StanceBar } from './StanceBar';
 import { MoveButtons, Stick, TouchMenu, UseButton } from './Touch';
+import { HeldStack } from './Slots';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
 
 /** Covers the world until the models have downloaded. */
@@ -244,11 +245,13 @@ export function Hud() {
         <Nameplates />
         <PersonPlates />
         <BuildBars />
+        <Goods />
         {!touch && <ActionPrompt />}
       </div>
       <div className="frames">
         <div className="frame-column">
           <PlayerFrame />
+          <CompanionFrame />
           {debugging && <DebugPanel />}
           <QuestTracker />
         </div>
@@ -282,6 +285,7 @@ export function Hud() {
       )}
       <BagPanel />
       <StructurePanels />
+      <HeldStack />
       <HexMap />
       <QuestLog />
       <HelpPanel />

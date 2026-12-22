@@ -12,6 +12,8 @@ interface Banner {
   heading: string;
   name: string;
   step?: string;
+  /** Has been on the screen, if only for a moment. */
+  shown?: boolean;
 }
 
 /** Across the middle of the screen when a quest starts or is done, one at a time, once whoever is talking has finished. */
@@ -29,9 +31,14 @@ export function QuestBanner() {
       }),
     [],
   );
+  // Cut short by opening something, it has still been seen, and doesn't come back.
+  useEffect(() => {
+    if (busy) setWaiting((w) => w.filter((b) => !b.shown));
+  }, [busy]);
   const banner = busy ? undefined : waiting[0];
   useEffect(() => {
     if (!banner) return;
+    banner.shown = true;
     const t = setTimeout(() => setWaiting((w) => w.slice(1)), BANNER_MS);
     return () => clearTimeout(t);
   }, [banner]);
@@ -110,7 +117,7 @@ function QuestEntry({ q }: { q: Quest }) {
           );
         })}
       </ul>
-      {q.id === 'crypt' && <FoundClues />}
+      <FoundClues quest={q.id} />
     </section>
   );
 }
@@ -128,7 +135,9 @@ export function QuestLog() {
         <QuestEntry key={q.id} q={q} />
       ))}
       {/* Found before anybody asked */}
-      {quests.some((q) => q.id === 'crypt' && q.status === 'offered') && <FoundClues />}
+      {quests.filter((q) => q.status === 'offered').map((q) => (
+        <FoundClues key={q.id} quest={q.id} />
+      ))}
       {done.length > 0 && <div className="quest-divider">Completed</div>}
       {done.map((q) => (
         <QuestEntry key={q.id} q={q} />

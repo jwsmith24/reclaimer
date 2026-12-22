@@ -1,9 +1,8 @@
-// The Morvane crypt: the house in the woods with its goblins' litter, the trail of the three who
-// went before, and the rooms below (art/crypt.py). Where everything stands is in crypt.json.
+// The Morvane crypt: the house in the woods with its goblins' litter, and the rooms
+// below (art/crypt.py). Where everything stands is in crypt.json.
 import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { ClueConfig } from '../../core/config';
 import { config, gameStore, useGame, world } from '../store';
 import { clickable, smoothing } from './common';
 import { ForestModel, OwnModel } from './Forest';
@@ -22,22 +21,6 @@ const Prop = ({ name, ...props }: { name: string; scale?: number } & Omit<ThreeE
 const Placed = ({ x, z, yaw = 0, sink = 0, ...props }: { name: string; x: number; z: number; yaw?: number; scale?: number; sink?: number }) => (
   <Prop position={[x, h(x, z) - sink, z]} rotation={[0, yaw, 0]} {...props} />
 );
-
-/** Which way each scene faces. */
-const CLUE_YAW: Record<ClueConfig['look'], number> = { camp: 2.6, corin: Math.PI + 0.35, spoils: 2.5, hesk: Math.PI / 2, maud: Math.PI };
-
-function Clue({ clue: { id, look, x, z } }: { clue: ClueConfig }) {
-  return (
-    <group position={[x, h(x, z), z]} rotation={[0, CLUE_YAW[look], 0]} {...clickable(id, 'interact')}>
-      <Prop name={look} />
-      <mesh position={[0, 0.4, 0]} visible={false}>
-        <boxGeometry args={[1.3, 0.8, 1.3]} />
-      </mesh>
-    </group>
-  );
-}
-
-const clues = (below: boolean) => crypt.clues.filter((c) => !!world.below(c) === below).map((c) => <Clue key={c.id} clue={c} />);
 
 const ROCKS = [
   [71.4, 61, 1.3, 0.4], [70.6, 58.8, 0.9, 2.1], [73.4, 60.4, 1.7, 3.3], [71.2, 71.2, 1.1, 1.2],
@@ -86,7 +69,6 @@ export function CryptGrounds() {
       <Placed name="headstone_c" x={66.4} z={57.4} yaw={-1.1} />
       <Placed name="totem" x={66.4} z={63.4} yaw={-1.7} />
       <Placed name="totem" x={60.6} z={69.5} yaw={-1.2} scale={0.85} />
-      {clues(false)}
     </group>
   );
 }
@@ -130,7 +112,7 @@ function Tomb() {
   useFrame(({ clock }, dt) => {
     slid.current += ((open ? 1 : opening ? 0.4 : 0) - slid.current) * smoothing(dt, open ? 4 : 0.8);
     const t = slid.current;
-    // It starts a hand's width ajar: that is as far as Maud got it.
+    // It starts a hand's width ajar: that is as far as anybody ever got it.
     lid.current?.position.set(-0.1 - 0.75 * t, 0.985, 0.04 * t);
     lid.current?.rotation.set(0, 0.04 + 0.2 * t, 0);
     if (light.current) light.current.intensity = (open ? 0 : 5 + 7 * t) * (1 + 0.15 * Math.sin(clock.elapsedTime * 1.7));
@@ -253,7 +235,6 @@ export function CryptInterior() {
       <Tomb />
       <WayOut />
       <Lantern />
-      {clues(true)}
     </group>
   );
 }

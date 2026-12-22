@@ -88,7 +88,7 @@
       "slot": "ranged",
       "damage": 12,
       "grants": "shoot",
-      "description": "Yew, strung with spider silk, as old Ferrow always wanted. It pulls true."
+      "description": "Yew, strung with spider silk. It pulls true."
     }
   },
   "relics": {

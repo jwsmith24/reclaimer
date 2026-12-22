@@ -11,6 +11,7 @@ import { Environment } from './Environment';
 import { MIST_END, view } from './common';
 import { Drizzle } from './Forest';
 import { Folk } from './Folk';
+import { SmithsCart } from './SmithsCart';
 import { MineDoor, MineInterior, OldHunter } from './Mine';
 import { Terrain } from './Terrain';
 import { loadProgress, preloadModels, SceneReady } from './assets';
@@ -193,9 +194,11 @@ export function Scene() {
           <Environment />
           <CryptGrounds />
           <OldHunter />
-          <Folk />
+          <SmithsCart />
           <MineDoor />
         </group>
+        {/* One of them can be taken underground. */}
+        <Folk />
         <Underground below={below} />
         <group name="entities">
           <Entities />

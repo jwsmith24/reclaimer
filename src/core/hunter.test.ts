@@ -6,6 +6,8 @@ import { nearestInteraction } from './interact';
 import type { EnemyEntity, GameEvent, ItemId, PlayerEntity } from './types';
 import { direction, dist, World, yawTo } from './world';
 
+const isPerson = (g: Game, id: string) => g.cfg.people.some((who) => who.id === id);
+
 function setup() {
   let t = 1_000_000;
   const game = new Game({ clock: () => t, seed: 1 });
@@ -21,7 +23,7 @@ function setup() {
     p.pos = { x, z };
     p.yaw = yaw;
   };
-  const use = (targetId: string) => game.handle({ type: 'interact', entityId: p.id, targetId });
+  const use = (targetId: string) => game.handle({ type: isPerson(game, targetId) ? 'chat' : 'interact', entityId: p.id, targetId });
   const enemy = (id: string) => game.state.entities[id] as EnemyEntity;
   const findHunter = () => {
     const { hunter } = game.cfg.zone;
@@ -139,27 +141,24 @@ describe('the old hunter', () => {
     expect(game.state.stash).toMatchObject({ wood: 2, ore: 1 });
   });
 
-  it('runs the whole quest from the story Bess tells to the finished bow', () => {
+  it('runs the whole quest from the body in the woods to the finished bow', () => {
     const { game, findHunter, advance, stand, use, p } = setup();
     const quest = () => game.state.quests.find((q) => q.id === 'hunter')!;
     const have = () => quest().steps.map((s) => s.have);
     game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
-    const { bess, edda } = game.state.entities;
-    const see = (who: typeof bess) => {
+    const { edda } = game.state.entities;
+    const see = (who: typeof edda) => {
       stand(who.pos.x + 1, who.pos.z + 1);
       use(who.id);
       advance(100);
     };
-    see(bess); // who says who she is first
     expect(quest().status).toBe('offered');
-    see(bess);
-    expect(quest().status).toBe('active');
     findHunter();
     advance(100);
-    expect(have()).toEqual([1, 0, 0, 0, 0, 0]);
+    expect(have()).toEqual([1, 0, 0, 0, 0]);
     game.state.told.push('edda-intro', 'edda-hello');
     see(edda);
-    expect(have()).toEqual([1, 1, 0, 0, 0, 0]);
+    expect(have()).toEqual([1, 1, 0, 0, 0]);
     game.state.flags.ogreDefeated = true;
     const { door } = game.cfg.zone.mine;
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') e.state = 'dead';
@@ -168,12 +167,11 @@ describe('the old hunter', () => {
     advance(1500);
     p.bag[0] = { item: 'silk', count: 3 };
     advance(100);
-    expect(have()).toEqual([1, 1, 1, 3, 0, 0]);
+    expect(have()).toEqual([1, 1, 1, 3, 0]);
     p.bag[0].count = 4;
     advance(100);
-    see(edda);
     expect(quest().status).toBe('active');
-    see(bess);
+    see(edda);
     expect(quest().status).toBe('done');
   });
 });

@@ -1,11 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WorkOrderConfig } from '../../core/config';
-import type { BuildingId, DebugKey, Material } from '../../core/types';
+import type { BagSlot, BuildingId, DebugKey, Material, StackPlace } from '../../core/types';
 import { isFood, isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
-import { hasWorker, holds, knownRecipes, livesHere, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
+import { escortOf, hasWorker, holds, knownRecipes, livesHere, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
+import { charted, FINDS, isExplored, PLACES } from '../chart';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
+import { amountOf, slotProps, type Amount } from './Slots';
 import { buildProgress, foodStat, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
 
 export function Modal({ title, onClose, children, wide, low }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; low?: boolean }) {
@@ -105,80 +107,114 @@ function ScrapList() {
   );
 }
 
+const AMOUNTS: { amount: Amount; label: string }[] = [
+  { amount: 'stack', label: 'Stack' },
+  { amount: 'half', label: 'Half' },
+  { amount: 'one', label: 'One' },
+];
+
+/** What is stored over what is carried. A tap sends some of a stack across, and dragging puts it where you want it. */
 function StashPanel() {
   const stash = useGame((s) => s.stash);
   const bag = useGame((s) => localPlayer(s)!.bag);
+  const touch = useUi((u) => u.touch);
+  const [amount, setAmount] = useState<Amount>('stack');
   const bringing = useGame((s) => config.supplies.filter((x) => holds(x.when, s)).map((x) => x.id).join());
   const supplies = config.supplies.filter((x) => bringing.split(',').includes(x.id));
   // Gear stays with you: only resources go into the stash.
   const carrying = bag.reduce((n, s) => n + (s && isMaterial(s.item) ? s.count : 0), 0);
+  const across = (from: StackPlace, stack: BagSlot, some: Amount) => {
+    const count = amountOf(stack, some);
+    if (typeof from === 'string') sendIntent({ type: 'withdraw', material: from, count });
+    else if (isMaterial(stack.item)) sendIntent({ type: 'moveStack', from, to: stack.item, count });
+  };
   return (
     <Modal title="Outpost Stash" onClose={close}>
       <p className="flavor">Anything stored here is safe. It never drops when you fall.</p>
-      {supplies.map((s) => (
-        <p key={s.id} className="hint">
-          {s.note.replace('{upTo}', String(s.upTo))}
-        </p>
-      ))}
-      {/* First, so it is in sight without scrolling on a phone. */}
-      <ScrapList />
-      <div className="stash-grid">
-        {MATERIALS.map((m) => (
-          <div key={m} className="stash-row">
-            <span className="stash-icon">{MAT_ICON[m]}</span>
-            <span className="stash-name">{MAT_NAME[m]}</span>
-            <span className="stash-count">{stash[m]}</span>
-            <span className="stash-actions">
-              {(
-                [
-                  ['Take 1', 1],
-                  ['Take ½', Math.ceil(stash[m] / 2)],
-                  ['Take all', stash[m]],
-                ] as const
-              ).map(([label, count]) => (
-                <button key={label} disabled={!stash[m]} onClick={() => sendIntent({ type: 'withdraw', material: m, count })}>
-                  {label}
-                </button>
-              ))}
-            </span>
-          </div>
+      <div className="chest">
+        {MATERIALS.map((m) => {
+          const stack = stash[m] ? { item: m, count: stash[m] } : null;
+          return (
+            <div key={m} className="chest-cell">
+              <button
+                className={`bag-slot ${stack ? 'gear' : 'empty'}`}
+                aria-label={`${MAT_NAME[m]} in the stash`}
+                {...slotProps(m, stack, { amount, onRightClick: () => stack && across(m, stack, 'half') })}
+                onClick={() => stack && across(m, stack, amount)}
+              >
+                <span className={stack ? 'slot-icon' : 'slot-ghost'}>{MAT_ICON[m]}</span>
+                {stack && <span className="slot-count">{stack.count}</span>}
+              </button>
+              <span className="equip-label">{MAT_NAME[m]}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="chest-bar">
+        <span className="wo-title">Your bag</span>
+        <span className="amounts" role="group" aria-label="How much to move">
+          {AMOUNTS.map((a) => (
+            <button key={a.amount} className={a.amount === amount ? 'on' : ''} aria-pressed={a.amount === amount} onClick={() => setAmount(a.amount)}>
+              {a.label}
+            </button>
+          ))}
+        </span>
+      </div>
+      <div className="chest">
+        {bag.map((s, i) => (
+          <button
+            key={i}
+            className={`bag-slot ${s ? 'gear' : 'empty'}`}
+            aria-label={s ? `${MAT_NAME[s.item]} in the bag` : 'Empty'}
+            {...slotProps(i, s, { amount, onRightClick: () => s && across(i, s, 'half') })}
+            onClick={() => s && across(i, s, amount)}
+          >
+            {s && <span className="slot-icon">{MAT_ICON[s.item]}</span>}
+            {s && s.count > 1 && <span className="slot-count">{s.count}</span>}
+          </button>
         ))}
       </div>
       <button className="primary" disabled={!carrying} onClick={() => sendIntent({ type: 'deposit' })}>
         Deposit all resources ({carrying})
       </button>
-      <p className="hint">Herbs fuel Bandage (4). Keep a few in your bag. Unwanted gear and grave goods in your bag can be scrapped here for materials.</p>
+      <p className="hint">{touch ? 'Tap a stack to send it across, or drag it to a slot.' : 'Click a stack to send it across, or drag it to a slot. The right button takes half.'}</p>
+      <ScrapList />
+      {supplies.map((s) => (
+        <p key={s.id} className="hint">
+          {s.note.replace('{upTo}', String(s.upTo))}
+        </p>
+      ))}
     </Modal>
   );
 }
 
-/** What one of the missing adventurers left behind. */
+const { clues } = config.zone.cart;
+
+/** What somebody left behind. */
 function CluePanel({ id }: { id: string }) {
-  const clue = config.zone.crypt.clues.find((c) => c.id === id);
+  const clue = clues.find((c) => c.id === id);
   if (!clue) return null;
   return (
     <Modal title={clue.name} onClose={close}>
       <p className="clue-text">{clue.text}</p>
-      {clue.quote && (
-        <div className="rumor-card clue-note">
-          <div className="rumor-text">“{clue.quote}”</div>
-          <div className="rumor-meta">{clue.by}</div>
-        </div>
-      )}
     </Modal>
   );
 }
 
-/** The old hunter, and what can be learned from the things beside him. */
+/** The dead ranger, and what can be learned from the things beside him. */
 function HunterPanel() {
-  const { name, text, quote, by } = config.zone.hunter;
+  const { name, text } = config.zone.hunter;
   const learned = config.items.campfireRecipes.filter((r) => r.requires === 'hunterFound');
   return (
     <Modal title={name} onClose={close}>
       <p className="clue-text">{text}</p>
-      <div className="rumor-card clue-note">
-        <div className="rumor-text">“{quote}”</div>
-        <div className="rumor-meta">{by}</div>
+      <div className="wo-title">You take</div>
+      <div className="craft-row">
+        <span className="loot-icon">{MAT_ICON.huntersBow}</span>
+        <div className="craft-info">
+          <div className="loot-name">Weathered Bow</div>
+          <div className="hint">The string is gone. Somebody who works wood might know what to do with it.</div>
+        </div>
       </div>
       <div className="wo-title">You can now make at the campfire</div>
       {learned.map((r) => (
@@ -199,16 +235,78 @@ function HunterPanel() {
   );
 }
 
+/** What to press for what somebody does, and where it leads. While their workshop is in ruins, it is that which wants seeing to. */
+function useTrade(id: string) {
+  const { trade } = config.people.find((p) => p.id === id)!;
+  const ruin = useGame((s) => {
+    const at = trade && s.entities[trade.at];
+    return at?.type === 'structure' && at.plot && !s.buildings[at.plot].built ? at.plot : null;
+  });
+  const lives = useGame((s) => livesHere(id, s));
+  const unready = useGame((s) => !!ruin && !hasWorker(config.buildings.buildings[ruin], s));
+  if (!trade || !lives || unready) return null;
+  return {
+    greeting: trade.greeting,
+    ask: ruin ? `Repair the ${config.buildings.buildings[ruin].name}` : trade.ask,
+    open: () => setUi({ panel: { kind: trade.at === 'campfire' ? 'campfire' : 'plot', structureId: trade.at } }),
+  };
+}
+
+/** Somebody with a trade, asking what you came for. */
+function TradePanel({ id }: { id: string }) {
+  const who = config.people.find((p) => p.id === id)!;
+  const trade = useTrade(id);
+  const news = useGame((s) => !!nextTalk(who, s));
+  const { escort } = config.zone.crypt;
+  // Asked to be taken somewhere, and not back from it yet
+  const setting = useGame((s) => id === escort.who && !s.flags.amuletFound && s.quests.some((q) => q.id === escort.quest && q.status === 'active'));
+  const out = useGame((s) => (id === escort.who ? escortOf(s, config)?.escort : undefined));
+  if (setting || out) {
+    const ask = (come: boolean) => () => {
+      sendIntent({ type: 'escort', who: id, come });
+      close();
+    };
+    return (
+      <Modal title={who.name} onClose={close} low>
+        <p className="speech">{out ? escort.waiting : escort.ready}</p>
+        <div className="row buttons">
+          <button className="primary" onClick={ask(!out?.following)}>
+            {out?.following ? 'Wait here' : out ? 'Come along' : 'Set out for the crypt'}
+          </button>
+          <button onClick={() => sendIntent({ type: 'chat', targetId: id })}>Talk</button>
+          <button onClick={close}>Leave</button>
+        </div>
+      </Modal>
+    );
+  }
+  if (!trade) return null;
+  return (
+    <Modal title={who.name} onClose={close} low>
+      <p className="speech">{trade.greeting}</p>
+      <div className="row buttons">
+        <button className={news ? '' : 'primary'} onClick={trade.open}>
+          {trade.ask}
+        </button>
+        <button className={news ? 'primary' : ''} onClick={() => sendIntent({ type: 'chat', targetId: id })}>
+          {news ? 'Talk (something new)' : 'Talk'}
+        </button>
+        <button onClick={close}>Leave</button>
+      </div>
+    </Modal>
+  );
+}
+
 /** Somebody at the outpost, saying one thing at a time. */
 function PersonPanel({ id, talk }: { id: string; talk: string }) {
   const who = config.people.find((p) => p.id === id)!;
   const said = who.talks.find((t) => t.id === talk);
   // As it was on opening: somebody may arrive meanwhile, and the button must not change under a finger.
   const [more] = useState(() => !!said && !!nextTalk(who, gameStore.get()!));
+  const trade = useTrade(id);
   const [line, setLine] = useState(0);
   const text = said?.text ?? [talk === 'met' ? who.met!.text : who.smallTalk[Number(talk)].text];
   const last = line === text.length - 1;
-  const goOn = !last ? () => setLine(line + 1) : more ? () => sendIntent({ type: 'interact', targetId: id }) : close;
+  const goOn = !last ? () => setLine(line + 1) : more ? () => sendIntent({ type: 'chat', targetId: id }) : close;
   // E goes on as well, rather than starting to talk afresh.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -226,31 +324,30 @@ function PersonPanel({ id, talk }: { id: string; talk: string }) {
         <button className={!last || more || said?.close ? 'primary' : ''} onClick={goOn}>
           {!last ? 'Go on' : more ? (said?.reply ?? 'Go on') : (said?.close ?? 'Leave')}
         </button>
+        {last && !more && trade && <button onClick={trade.open}>{trade.ask}</button>}
       </div>
     </Modal>
   );
 }
 
-/** Clues already found, under the lead they belong to. */
-export function FoundClues() {
-  const found = useGame((s) => s.cluesFound);
-  const { clues } = config.zone.crypt;
-  if (!found.length) return null;
+/** Clues already found, under the quest they belong to. */
+export function FoundClues({ quest }: { quest: string }) {
+  const all = useGame((s) => s.cluesFound);
+  const found = clues.filter((c) => all.includes(c.id));
+  if (quest !== 'charter' || !found.length) return null;
   return (
     <div className="found-clues">
       <div className="wo-title">
-        The missing three{' '}
+        The ruts by the road{' '}
         <span className="dim">
           {found.length} of {clues.length} clues
         </span>
       </div>
-      {clues
-        .filter((c) => found.includes(c.id))
-        .map((c) => (
-          <p key={c.id} className="hint">
-            <strong>{c.name}.</strong> {c.quote ? `“${c.quote}”` : c.text}
-          </p>
-        ))}
+      {found.map((c) => (
+        <p key={c.id} className="hint">
+          <strong>{c.name}.</strong> {c.text}
+        </p>
+      ))}
     </div>
   );
 }
@@ -364,7 +461,7 @@ function GearOrders({ building }: { building: BuildingId }) {
             disabled={full || owned || (isUpgrade(g) && queued > 0) || !canPay(stash, wo.input)}
             onClick={() => sendIntent({ type: 'workOrder', building, output: g, count: 1 })}
           >
-            {owned ? 'Owned' : { lumberYard: 'Make', tannery: 'Stitch', forge: 'Forge' }[building]}
+            {owned ? 'Owned' : building !== 'forge' ? 'Make' : wo.input.ore ? 'Forge' : 'Stitch'}
           </button>
         )}
       </div>
@@ -379,8 +476,37 @@ function GearOrders({ building }: { building: BuildingId }) {
         </span>
       </div>
       {known.map(row)}
-      {known.length < orders.length && bc.lockedHint && <p className="hint">{bc.lockedHint}</p>}
+      {[...new Set(orders.flatMap((w) => (w.requires && !flags[w.requires] ? [w.requires] : [])))].map((f) => bc.lockedHints?.[f] && (
+        <p key={f} className="hint">
+          {bc.lockedHints[f]}
+        </p>
+      ))}
     </>
+  );
+}
+
+/** What is on the map so far, and what is not. */
+function Survey() {
+  const map = useGame((s) => s.map);
+  const known = PLACES.filter((p) => isExplored(map, p.x, p.z));
+  return (
+    <div className="survey">
+      <div className="bar wo">
+        <div className="bar-fill" style={{ width: `${charted(map) * 100}%` }} />
+        <div className="bar-text">{Math.floor(charted(map) * 100)}% of the Thornwood drawn</div>
+      </div>
+      <div className="wo-title">
+        Places{' '}
+        <span className="dim">
+          {known.length} of {PLACES.length}
+        </span>
+      </div>
+      <p>{known.map((p) => p.name.replace(/^the /, '')).join(' · ')}</p>
+      {known.length < PLACES.length && <p className="hint">“There are {PLACES.length - known.length} more I've read about and can't place. You'll have to go and stand in them.”</p>}
+      <button className="primary" onClick={() => setUi({ panel: null, mapOpen: true })}>
+        Open the map
+      </button>
+    </div>
   );
 }
 
@@ -398,8 +524,8 @@ function BuildingPanel({ building }: { building: BuildingId }) {
   const nextOrder = next && bc.workOrders.find((w) => w.output === next.output);
   const dur = ((nextOrder?.seconds ?? 1) * 1000) / config.buildings.workOrderSpeed;
   return (
-    <Modal title={bs.built ? bc.name : `Building Plot: ${bc.name}`} onClose={close}>
-      <p className="flavor">{bc.description}</p>
+    <Modal title={bs.built ? bc.name : `${bc.name}, in ruins`} onClose={close}>
+      <p className="flavor">{bs.built ? bc.description : bc.ruin}</p>
       {work && (
         <>
           <div className="bar wo">
@@ -413,16 +539,18 @@ function BuildingPanel({ building }: { building: BuildingId }) {
       {!bs.built && !work && !wanting && !builder && <p className="clue-text">{config.buildings.builderHint}</p>}
       {!bs.built && !work && !wanting && builder && (
         <>
+          <p>{bc.description}</p>
           <div className="row">
             Cost: <Cost cost={bc.cost} />
           </div>
-          <p className="hint">Materials come from the stash, not your bag. Building takes {bc.buildSeconds} seconds.</p>
+          <p className="hint">Materials come from the stash, not your bag. Repairs take {bc.buildSeconds} seconds.</p>
           <button className="primary" disabled={!canPay(stash, bc.cost)} onClick={() => sendIntent({ type: 'build', building })}>
-            Build {bc.name}
+            Repair {bc.name}
           </button>
         </>
       )}
-      {bs.built && (
+      {bs.built && building === 'study' && <Survey />}
+      {bs.built && building !== 'study' && (
         <div className="work-order">
           {wanting ? null : building === 'lumberYard' ? (
             <>
@@ -446,9 +574,6 @@ function BuildingPanel({ building }: { building: BuildingId }) {
               </div>
               <p className="hint">Work orders keep running while you are out in the zone.</p>
             </>
-          )}
-          {building === 'tannery' && !queued && !bs.ready.length && stash.pelt < 3 && (
-            <p className="hint">Wolves drop pelts. Stash them here at the outpost.</p>
           )}
         </div>
       )}
@@ -556,6 +681,7 @@ export function StructurePanels() {
   if (panel.kind === 'campfire') return <CampfirePanel />;
   if (panel.kind === 'clue') return <CluePanel id={panel.structureId} />;
   if (panel.kind === 'hunter') return <HunterPanel />;
+  if (panel.kind === 'person' && !panel.talk) return <TradePanel id={panel.structureId} />;
   if (panel.kind === 'person') return <PersonPanel key={panel.talk} id={panel.structureId} talk={panel.talk!} />;
   if (panel.kind === 'board') return <RumorBoardPanel />;
   if (panel.kind === 'plot' && plot) return <BuildingPanel building={plot} />;
@@ -574,11 +700,19 @@ const hexPoints = (cx: number, cy: number, size = HEX) =>
     return `${(cx + size * Math.cos(a)).toFixed(1)},${(cy + size * Math.sin(a)).toFixed(1)}`;
   }).join(' ');
 
+/** Drawn about the middle. */
+const FIND_MARK = {
+  ore: <polygon points="0,-3.6 3.4,0.4 2,3 -2,3 -3.4,0.4" />,
+  herb: <path d="M0 3.6 C-4 1 -3 -3 0 -3.8 C3 -3 4 1 0 3.6 Z" />,
+  wolf: <polygon points="-3.8,-3.6 -1.4,-1.8 1.4,-1.8 3.8,-3.6 3,1 0,4 -3,1" />,
+};
+
 export function HexMap() {
   const open = useUi((u) => u.mapOpen);
   const map = useGame((s) => s.map);
   const p = useGame((s) => localPlayer(s)!);
   const found = useGame((s) => s.cluesFound);
+  const station = useGame((s) => s.buildings.study.built);
   if (!open) return null;
   const zone = config.zone;
   const f = zone.forest;
@@ -600,15 +734,10 @@ export function HexMap() {
   const at = below ? zone[below].door : p.pos;
   const me = at.z < 0 ? toOutpost(at.x, at.z) : toForest(at.x, at.z);
   const cell = side / map.cols;
-  const explored = (x: number, z: number) => {
-    const c = Math.floor((x - f.minX) / map.cellSize);
-    const r = Math.floor((z - f.minZ) / map.cellSize);
-    return map.explored[r * map.cols + c] === 1;
-  };
   const ridge = map.hexes.find((h) => h.id === 'ridge')!;
   const rc = hexCenter(ridge.q, ridge.r);
   return (
-    <Modal title="The Reach: survey map (M)" onClose={() => setUi({ mapOpen: false })} wide>
+    <Modal title={station ? 'The Reach, by A. Tiller (M)' : 'The Reach: a rough sketch (M)'} onClose={() => setUi({ mapOpen: false })} wide>
       <svg className="hexmap" viewBox="-150 -240 470 570">
         <defs>
           <clipPath id="forest-hex">
@@ -653,8 +782,18 @@ export function HexMap() {
             return <rect key={i} x={tl.x} y={tl.y} width={cell + 0.5} height={cell + 0.5} fill="#8c939a" opacity={0.75} />;
           })}
         </g>
-        {[...zone.areas, { ...zone.crypt.door, name: zone.crypt.name }]
-          .filter((a) => explored(a.x, a.z))
+        {station &&
+          FINDS.map(({ kind, color, at }) => (
+            <g key={kind} fill={color} stroke="#1c1a14" strokeWidth={0.8}>
+              {at
+                .filter((n) => isExplored(map, n.x, n.z))
+                .map((n, i) => {
+                  const pt = toForest(n.x, n.z);
+                  return <g key={i} transform={`translate(${pt.x} ${pt.y})`}>{FIND_MARK[kind]}</g>;
+                })}
+            </g>
+          ))}
+        {station && PLACES.filter((a) => isExplored(map, a.x, a.z))
           .map((a) => {
             const pt = toForest(a.x, a.z);
             return (
@@ -663,8 +802,8 @@ export function HexMap() {
               </text>
             );
           })}
-        {zone.crypt.clues
-          .filter((c) => found.includes(c.id) && !world.below(c))
+        {clues
+          .filter((c) => found.includes(c.id))
           .map((c) => {
             const pt = toForest(c.x, c.z);
             return <path key={c.id} d={`M${pt.x - 3.5} ${pt.y + 2.5} l7 7 m0 -7 l-7 7`} stroke="#d8503a" strokeWidth={2} />;
@@ -707,7 +846,21 @@ export function HexMap() {
           <polygon points="0,-9 6,7 0,3 -6,7" fill="#ffe27a" stroke="#000" strokeWidth={1} />
         </g>
       </svg>
-      <p className="hint">North is up. Hazy ground is unexplored. Red crosses mark clues you have found.</p>
+      {station && (
+        <div className="map-key">
+          {FINDS.map(({ kind, label, color }) => (
+            <span key={kind}>
+              <svg viewBox="-5 -5 10 10" fill={color} stroke="#1c1a14" strokeWidth={0.8}>
+                {FIND_MARK[kind]}
+              </svg>
+              {label}
+            </span>
+          ))}
+        </div>
+      )}
+      <p className="hint">
+        North is up. Hazy ground is unexplored. {station ? 'Anna adds what you find as you walk.' : 'You have no hand for drawing: somebody who knew how could put names on this.'}
+      </p>
     </Modal>
   );
 }

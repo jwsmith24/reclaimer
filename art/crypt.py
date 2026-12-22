@@ -1,4 +1,4 @@
-"""Builds the Morvane crypt, above and below ground, and what its visitors left behind. Run from the repo root:
+"""Builds the Morvane crypt, above and below ground. Run from the repo root:
 
     uv run --python 3.13 --with bpy==5.3.1 --with numpy art/crypt.py
 
@@ -24,11 +24,7 @@ WOOD, DARK_WOOD = (0.150, 0.112, 0.078), (0.080, 0.058, 0.040)
 IRON, RUST = (0.060, 0.056, 0.052), (0.130, 0.058, 0.030)
 BONE = (0.400, 0.360, 0.270)
 LEATHER = (0.090, 0.058, 0.036)
-CANVAS = (0.200, 0.172, 0.122)
-PAPER = (0.520, 0.470, 0.350)
 WINE = (0.110, 0.030, 0.030)
-GREEN = (0.045, 0.062, 0.038)
-BLUE = (0.040, 0.055, 0.085)
 CHAR = (0.016, 0.015, 0.014)
 GOLD = (0.420, 0.260, 0.070)
 DIRT = (0.046, 0.041, 0.035)
@@ -983,67 +979,6 @@ def tomb():
     save(b, "tomb_lid", floor=0.4, ground=False)
 
 
-# --------------------------------------------------------------------------
-# The three who came for the amulet
-
-
-def pack(b, rnd, at, yaw=0.0, color=LEATHER):
-    q = lambda x, y, z: at + G(x * math.cos(yaw) + z * math.sin(yaw), y, z * math.cos(yaw) - x * math.sin(yaw))
-    lump(b, q(0, 0.20, 0), 0.22, 0.24, 0.17, color, rnd, 0.25, 7, 11)
-    lump(b, q(0, 0.40, 0.01), 0.20, 0.07, 0.16, shade(color, 0.75), rnd, 0.25)
-    b.log(q(-0.24, 0.47, 0), q(0.24, 0.47, 0), 0.075, 0.075, CANVAS, 9, 0.08, 2, shade(CANVAS, 0.6))
-    for x in (-0.12, 0.12):
-        b.tube([q(x, 0.55, 0), q(x, 0.44, 0.17), q(x, 0.10, 0.20)], [0.014] * 3, 4, shade(color, 0.6))
-
-
-def journal(b, at, yaw=0.0, k=1.0):
-    X, Z = G(math.cos(yaw), 0, -math.sin(yaw)), G(math.sin(yaw), 0, math.cos(yaw))
-    for s in (-1, 1):
-        b.box(at + X * s * 0.005 * k, at + X * s * 0.15 * k + UP * 0.004, 0.22 * k, 0.012, LEATHER, 1)
-        fn = lambda u, v: at + X * s * (0.006 + u * 0.135) * k + Z * (v - 0.5) * 0.20 * k + UP * (0.012 + 0.022 * math.sin(u * 2.6)) * k
-        b.sheet(fn, 5, 2, lambda u, v: PAPER, 0.15)
-        for j in range(6):
-            z = (-0.075 + j * 0.028) * k
-            p = lambda u: at + X * s * (0.02 + u * 0.10) * k + Z * z + UP * (0.015 + 0.022 * math.sin((0.1 + u * 0.75) * 2.6)) * k
-            b.tube([p(0), p(0.5), p(1)], [0.0022 * k] * 3, 3, shade(PAPER, 0.25))
-
-
-def sword(b, p, d, up, steel=(0.16, 0.16, 0.165)):
-    side = d.cross(up).normalized()
-    b.tube([p - d * 0.13, p], [0.014, 0.014], 6, LEATHER)
-    b.tube([p - side * 0.09, p + side * 0.09], [0.011, 0.011], 5, IRON)
-    lump(b, p - d * 0.145, 0.018, 0.018, 0.018, IRON, random.Random(1), 0)
-    for s in (-1, 1):
-        A = [p + side * 0.022, p + d * 0.70 + side * 0.016, p + d * 0.80, p + d * 0.70 - side * 0.016, p - side * 0.022]
-        b.add([q + up * s * 0.004 for q in A], [steel, shade(steel, 0.8), steel, shade(steel, 0.7), steel], [up * s] * 5, [(0, 1, 2, 3, 4)])
-
-
-def camp():
-    b = Builder()
-    rnd = random.Random(6)
-    for k in range(9):
-        a = k / 9 * math.tau
-        p = G(math.cos(a) * 0.46, 0.05, math.sin(a) * 0.46)
-        b.block(p, (0.22, 0.18, 0.17), STONE, rnd, a, 0.2, 0.3)
-    lump(b, G(0, 0.0, 0), 0.36, 0.06, 0.36, (0.060, 0.058, 0.056), rnd, 0.3)
-    for k in range(4):
-        a = k * 0.8 + 0.3
-        b.log(G(-math.cos(a) * 0.3, 0.06 + k * 0.02, -math.sin(a) * 0.3), G(math.cos(a) * 0.26, 0.08 + k * 0.02, math.sin(a) * 0.26), 0.04, 0.032, CHAR, 6, 0.3, 2, CHAR)
-    for (x, z, yaw), col in (((-1.5, 0.5, 0.3), GREEN), ((-0.4, 1.7, 1.5), BLUE), ((1.5, 0.9, 2.7), WINE)):
-        d = G(math.sin(yaw), 0, math.cos(yaw))
-        n = G(math.cos(yaw), 0, -math.sin(yaw))
-        c = G(x, 0.05, z)
-        strip(b, [c - d * 0.9, c - d * 0.3 + UP * 0.03, c + d * 0.3 + UP * 0.02, c + d * 0.9], 0.68, shade(CANVAS, 0.7), n, 0.03, 0.05)
-        strip(b, [c - d * 0.25 + UP * 0.05, c + d * 0.3 + UP * 0.09, c + d * 0.95 + UP * 0.03], 0.74, shade(col, 1.3), n, 0.08, 0.12)
-        b.log(c - d * 0.82 - n * 0.24 + UP * 0.07, c - d * 0.82 + n * 0.24 + UP * 0.07, 0.085, 0.085, shade(col, 1.6), 8, 0.1, 2, shade(col, 0.8))
-    pack(b, rnd, G(1.15, 0, -0.55), 0.5)
-    journal(b, G(0.62, 0.14, -0.72), 0.25, 1.35)
-    b.log(G(0.35, 0.05, -0.75), G(0.95, 0.05, -0.65), 0.07, 0.07, WOOD, 7, 0.2, 2)
-    # A pot on its side
-    b.tube([G(-0.72, 0.13, -0.60), G(-0.70, 0.13, -0.60), G(-0.52, 0.13, -0.66), G(-0.46, 0.13, -0.68)], [0.03, 0.13, 0.14, 0.12], 11, IRON)
-    save(b, "camp")
-
-
 def remains(b, at, coat, boots=LEATHER, tilt=0.35, slump=0.0, head=(0.0, 0.0), reach=None):
     """Someone who sat down and has been here since autumn: bones and clothes, facing +front."""
     rnd = random.Random(17)
@@ -1076,81 +1011,6 @@ def remains(b, at, coat, boots=LEATHER, tilt=0.35, slump=0.0, head=(0.0, 0.0), r
     return neck
 
 
-def arrow(b, p, d, L=0.5):
-    b.tube([p, p + d * L], [0.0075, 0.0075], 4, (0.020, 0.018, 0.017))
-    side = d.cross(UP).normalized()
-    for n in (side, side.cross(d)):
-        for s in (-1, 1):
-            e = p + d * L
-            b.add([e, e - d * 0.11, e - d * 0.10 + n * s * 0.035, e - d * 0.01 + n * s * 0.035], [(0.045, 0.042, 0.04)] * 4, [n.cross(d)] * 4, [(0, 1, 2, 3)])
-
-
-def corin():
-    """Against a rock, with the arrows that did it and the lantern he borrowed."""
-    b = Builder()
-    rnd = random.Random(7)
-    boulder(b, 3, 0.85, 0.55, 0.95, 9, at=G(0.05, 0, -0.75))
-    neck = remains(b, G(0, 0, 0), shade(GREEN, 1.5), slump=0.06, head=(0.45, 0.45))
-    for off, d in (((0.04, -0.16, 0.12), (0.35, 0.35, 1)), ((-0.08, -0.26, 0.12), (-0.3, 0.55, 1)), ((0.02, -0.40, 0.13), (-0.65, 0.25, 0.9))):
-        arrow(b, neck + G(*off), G(*d).normalized())
-    # The good lantern, smashed
-    c = G(-0.62, 0.09, 0.45)
-    b.tube([c, c + G(0.05, 0.0, 0.03)], [0.085, 0.085], 8, IRON)
-    b.tube([c + G(0.20, 0.03, 0.10), c + G(0.24, 0.05, 0.12)], [0.080, 0.05], 8, IRON)
-    for k in range(4):
-        a = k / 4 * math.tau
-        b.tube([c + G(0.05, math.sin(a) * 0.07, math.cos(a) * 0.07), c + G(0.20, 0.02 + math.sin(a) * 0.07, 0.09 + math.cos(a) * 0.06)], [0.007, 0.007], 4, RUST)
-    for k in range(9):
-        p = c + G(rnd.uniform(-0.15, 0.4), -0.075, rnd.uniform(-0.2, 0.3))
-        b.add([p, p + G(0.05, 0.004, 0.01), p + G(0.02, 0.012, 0.05)], [(0.30, 0.36, 0.38)] * 3, [UP] * 3, [(0, 1, 2)])
-    journal(b, G(0.52, 0.03, 0.42), -0.5, 1.0)
-    save(b, "corin")
-
-
-def spoils():
-    """Other people's luggage, sorted by a goblin."""
-    b = Builder()
-    rnd = random.Random(9)
-    pack(b, rnd, G(-0.5, 0, 0.1), 0.6)
-    pack(b, rnd, G(0.05, -0.05, -0.38), -0.7, shade(CANVAS, 0.7))
-    for k in range(14):
-        a = rnd.uniform(0, 6.3)
-        r = rnd.uniform(0.3, 1.0)
-        p = G(math.cos(a) * r, 0.03, math.sin(a) * r * 0.8)
-        bone(b, p, p + G(rnd.uniform(-0.2, 0.2), 0.02, rnd.uniform(-0.2, 0.2)), 0.012)
-    b.tube([G(0.30, 0.35, -0.45), G(0.16, 0.32, 0.0), G(0.30, 0.24, 0.42), G(0.52, 0.14, 0.72), G(0.72, 0.06, 0.85)], [0.007, 0.016, 0.019, 0.015, 0.006], 6, (0.17, 0.10, 0.052))  # Maud's bow
-    strip(b, [G(0.75, 0.05, -0.3), G(0.60, 0.10, 0.1), G(0.75, 0.04, 0.5)], 0.6, shade(BLUE, 1.5), G(1, 0, 0.2).normalized(), 0.05, 0.15)
-    lump(b, G(-0.10, 0.10, 0.62), 0.11, 0.09, 0.11, IRON, rnd, 0.1)
-    # The tally: two tall figures going in, one small one crossed out
-    b.log(G(-0.85, -0.1, -0.35), G(-0.78, 1.15, -0.42), 0.045, 0.04, WOOD, 6, 0.2, 2)
-    b.box(G(-1.22, 0.92, -0.32), G(-0.36, 0.86, -0.34), 0.05, 0.44, shade(WOOD, 1.3), 4, 0.012)
-    ink = CHAR
-    fig = lambda x, k: [((x, 0.98), (x, 0.98 - 0.13 * k)), ((x, 0.98 - 0.13 * k), (x - 0.045 * k, 0.98 - 0.24 * k)), ((x, 0.98 - 0.13 * k), (x + 0.045 * k, 0.98 - 0.24 * k)), ((x - 0.05 * k, 0.98 - 0.05 * k), (x + 0.05 * k, 0.98 - 0.05 * k)), ((x - 0.018, 1.012), (x + 0.018, 1.012))]
-    marks = fig(-1.08, 1.0) + fig(-0.92, 1.0) + fig(-0.62, 0.62) + [((-0.72, 1.03), (-0.50, 0.77)), ((-0.72, 0.77), (-0.50, 1.03))]
-    for (x0, y0), (x1, y1) in marks:
-        b.tube([G(x0, y0 - 0.03, -0.302), G(x1, y1 - 0.03, -0.302)], [0.011, 0.011], 4, ink)
-    save(b, "spoils")
-
-
-def hesk():
-    b = Builder()
-    remains(b, G(0, 0, 0), shade(LEATHER, 1.2), slump=-0.05, head=(-0.35, 0.35))
-    sword(b, G(-0.36, 0.30, 0.36), G(1, 0.02, 0.05).normalized(), G(0, 1, 0.1))
-    journal(b, G(0.42, 0.02, 0.55), 0.6, 0.9)
-    b.tube([G(-0.5, 0.012, 0.65), G(-0.46, 0.012, 0.80)], [0.006, 0.004], 4, (0.3, 0.3, 0.28))
-    save(b, "hesk")
-
-
-def maud():
-    """Kneeling where she stopped. The tomb is to her left (+x), one hand on its lid."""
-    b = Builder()
-    remains(b, G(0, 0, 0), shade(BLUE, 1.7), slump=0.12, head=(0.9, 0.2), reach=G(0.62, 0.98, 0.10))
-    b.add([G(-0.28, 0.17, 0.30), G(-0.12, 0.16, 0.36), G(-0.16, 0.19, 0.52), G(-0.32, 0.20, 0.46)], [PAPER] * 4, [UP] * 4, [(0, 1, 2, 3)])
-    pack(b, random.Random(2), G(-0.65, 0, -0.25), 0.4)
-    save(b, "maud")
-
-
-noise.seed_set(1)
 if __name__ == "__main__":  # mine.py borrows from here
-    for make in (crypt, paving, headstones, fallen_rocks, totem, interior, arches, pillar, pillar_broken, brazier, tomb, camp, corin, spoils, hesk, maud):
+    for make in (crypt, paving, headstones, fallen_rocks, totem, interior, arches, pillar, pillar_broken, brazier, tomb):
         make()

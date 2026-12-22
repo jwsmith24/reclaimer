@@ -28,6 +28,10 @@ const has = (item: string) => p().bag.some((s) => s?.item === item);
 const talkTo = (id: string) => {
   game.handle({ type: 'interact', entityId: p().id, targetId: id });
   run(0.1);
+  // One with a trade asks what you came for first.
+  const asked = events.at(-1);
+  if (asked?.type === 'openPanel' && !asked.talk) game.handle({ type: 'chat', entityId: p().id, targetId: id });
+  run(0.1);
   const last = events.filter((e) => e.type === 'openPanel').at(-1);
   return last?.type === 'openPanel' ? last.talk : undefined;
 };
@@ -62,18 +66,44 @@ describe('people of the outpost', () => {
     expect(talkTo('edda')).toBe('edda-hello');
   });
 
-  it('shows no plot before there is somebody to use it', () => {
-    const shown = () => Object.values(game.state.entities).flatMap((e) => (e.type === 'structure' && e.plot && !e.spent ? [e.plot] : []));
-    outAndBack();
-    expect(game.state.entities.bess).toBeUndefined();
-    expect(shown()).toEqual(['lumberYard']);
+  it('leaves a building in ruins before there is somebody to use it, but lets you look', () => {
+    const { pos } = game.state.entities['plot-forge'];
+    Object.assign(game.state.stash, { plank: 10, ore: 15 });
+    go(pos.x, pos.z + 3);
+    game.drainEvents();
+    game.handle({ type: 'interact', entityId: p().id, targetId: 'plot-forge' });
+    expect(game.drainEvents()).toContainEqual(expect.objectContaining({ type: 'openPanel', panel: 'plot' }));
+    game.handle({ type: 'build', entityId: p().id, building: 'forge' });
+    expect(game.drainEvents()).toContainEqual(expect.objectContaining({ message: 'There is nobody here to work it' }));
+    expect(game.state.buildings.forge.construction).toBeNull();
+  });
+
+  it('makes a workshop and the one who works it a single thing to use, which asks what you came for', () => {
     game.state.told.push('joss-saved');
     go(0, 70);
     run(1.5);
-    expect(shown()).toEqual(['lumberYard', 'forge']);
+    const forge = game.state.entities['plot-forge'].pos;
+    for (const [dx, dz] of [[0, 3], [-3, 2], [4.2, 2.9]]) {
+      go(forge.x + dx, forge.z + dz);
+      events = [];
+      game.handle({ type: 'interact', entityId: p().id });
+      run(0.1);
+      const [opened] = events.filter((e) => e.type === 'openPanel');
+      expect(opened).toMatchObject({ panel: 'person', structureId: 'joss' });
+      expect(opened).not.toHaveProperty('talk');
+    }
+    // Asking is not hearing him out.
+    expect(game.state.told).toEqual(['joss-saved']);
+    // What he makes can be had from wherever he is standing.
+    game.state.buildings.forge.built = true;
+    game.state.stash.ore = 10;
+    const { pos } = game.state.entities.joss;
+    go(pos.x + 1, pos.z + 1);
+    game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output: 'ironBlade', count: 1 });
+    expect(game.state.buildings.forge.queue).toHaveLength(1);
   });
 
-  it('builds nothing without the carpenter', () => {
+  it('repairs nothing without the carpenter', () => {
     delete game.cfg.people.find((w) => w.id === 'edda')!.arrives;
     game.cfg.people.find((w) => w.id === 'edda')!.leaves = {};
     game.state.told.push('joss-saved');
@@ -83,7 +113,7 @@ describe('people of the outpost', () => {
     Object.assign(game.state.stash, { plank: 10, ore: 15 });
     go(pos.x, pos.z + 3);
     game.handle({ type: 'build', entityId: p().id, building: 'forge' });
-    expect(game.drainEvents()).toContainEqual(expect.objectContaining({ message: 'There is nobody here to build it' }));
+    expect(game.drainEvents()).toContainEqual(expect.objectContaining({ message: 'There is nobody here to repair it' }));
     expect(game.state.buildings.forge.construction).toBeNull();
   });
 
@@ -114,39 +144,66 @@ describe('people of the outpost', () => {
     expect(has('meat')).toBe(false);
   });
 
-  it('tells Bess about Ferrow, once she has said who she is', () => {
-    game.state.flags.hunterFound = true;
+  it('brings Bess by the smell of cooking, and nothing else', () => {
     outAndBack();
     // Only the smell of cooking brings her.
     expect(game.state.entities.bess).toBeUndefined();
     game.state.flags.roasted = true;
     outAndBack();
-    game.state.flags.bowMended = true;
     expect(talkTo('bess')).toBe('bess-hello');
-    expect(talkTo('bess')).toBe('bess-ferrow');
     expect(talkTo('bess')).toMatch(/^\d$/);
   });
 
-  it('brings Anna once there is a roof to see, to ask after her sister', () => {
-    const crypt = () => game.state.quests.find((q) => q.id === 'crypt')?.status;
+  it('brings Anna once there is a roof to see, to ask for company', () => {
+    const quest = () => game.state.quests.find((q) => q.id === 'escort')?.status;
     outAndBack();
     expect(game.state.entities.anna).toBeUndefined();
     game.state.buildings.lumberYard.built = true;
     outAndBack();
     go(-4.4, -8.6);
-    expect(talkTo('anna')).toBe('anna-hello');
-    expect(crypt()).toBe('offered');
-    expect(talkTo('anna')).toBe('anna-ask');
-    expect(crypt()).toBe('active');
+    expect(talkTo('anna')).toBe('anna-intro');
+    expect(quest()).toBe('offered');
+    expect(talkTo('anna')).toBe('anna-crypt');
+    expect(quest()).toBe('active');
     expect(talkTo('anna')).toMatch(/^\d$/);
-    game.state.cluesFound.push('clue-maud');
+    // The station has to wait until she has seen the amulet.
+    Object.assign(game.state.stash, { wood: 50, plank: 50 });
+    game.handle({ type: 'build', entityId: p().id, building: 'study' });
+    expect(game.state.buildings.study.construction).toBeNull();
     game.state.flags.amuletFound = true;
-    expect(talkTo('anna')).toBe('anna-news');
-    expect(game.state.quests.find((q) => q.id === 'crypt')?.status).toBe('active');
-    expect(talkTo('anna')).toBe('anna-maud');
-    expect(game.state.quests.find((q) => q.id === 'crypt')?.status).toBe('done');
+    expect(talkTo('anna')).toBe('anna-back');
+    game.handle({ type: 'build', entityId: p().id, building: 'study' });
+    run(31);
+    expect(quest()).toBe('done');
+    expect(game.state.entities.anna.pos).toEqual({ x: -11.9, z: -12.62 });
+    go(-11.9, -10.5);
+    expect(talkTo('anna')).toBe('anna-station');
     const small = [talkTo('anna'), talkTo('anna'), talkTo('anna'), talkTo('anna')];
     expect(new Set(small).size).toBeGreaterThan(1);
+  });
+
+  it('has Joss make the first jerkin of five pelts, and more leather after that', () => {
+    settle();
+    game.state.told.push('joss-saved');
+    const { pos } = game.state.entities.joss;
+    go(pos.x + 1, pos.z + 1);
+    game.state.buildings.forge.built = true;
+    const order = () => game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output: 'wolfhideHelmet', count: 1 });
+    expect(talkTo('joss')).toBe('joss-forge');
+    expect(talkTo('joss')).toBe('joss-pelts');
+    expect(game.state.quests.find((q) => q.id === 'pelts')?.status).toBe('active');
+    game.state.stash.pelt = 4;
+    expect(talkTo('joss')).not.toBe('joss-jerkin');
+    order();
+    expect(game.state.buildings.forge.queue).toHaveLength(0);
+    p().bag[0] = { item: 'pelt', count: 4 };
+    while (talkTo('joss') !== 'joss-jerkin');
+    run(0.1);
+    expect(p().equipment.chest).toBe('wolfhideJerkin');
+    expect(game.state.stash.pelt).toBe(3);
+    expect(game.state.quests.find((q) => q.id === 'pelts')?.status).toBe('done');
+    order();
+    expect(game.state.buildings.forge.queue).toHaveLength(1);
   });
 
   it('builds and makes nothing without the one who works there', () => {
@@ -176,7 +233,7 @@ describe('people of the outpost', () => {
     if (typeof save === 'string') throw new Error(save);
     const next = new Game();
     next.load(save);
-    expect(next.state.told).toEqual(['anna-hello']);
+    expect(next.state.told).toEqual(['anna-intro']);
     expect(next.state.entities.anna).toBeDefined();
     expect(next.world.people).toHaveLength(next.cfg.people.length);
   });
@@ -190,14 +247,29 @@ describe('people of the outpost', () => {
     expect(readSave({ ...old, told: ['x', 3], people: ['wolf', 'bess'] }, game.cfg)).toMatchObject({ told: [], people: ['bess'] });
   });
 
-  it('keeps the crypt quest of those who took it up when it was a notice on the board', () => {
+  it('reads saves from when Anna had lost a sister, and a tannery', () => {
+    settle();
     const old = JSON.parse(JSON.stringify(game.save()));
     old.quests = [{ id: 'crypt', status: 'active', have: [1, 1, 0, 0, 0, 0, 0] }];
+    old.told = ['anna-hello', 'anna-ask'];
+    old.cluesFound = ['clue-camp'];
+    delete old.flags.leatherwork;
+    delete old.escorting;
+    delete old.buildings.study;
+    old.buildings.tannery = { built: true, construction: null, queue: [{ output: 'wolfhideHelmet', endsAt: now }], ready: ['wolfhideJerkin'] };
     const save = readSave(old, game.cfg);
     if (typeof save === 'string') throw new Error(save);
     game.load(save);
-    expect(game.state.quests.find((q) => q.id === 'crypt')).toMatchObject({ status: 'active', steps: [{ have: 1 }, { have: 1 }, {}, {}, {}, {}, {}] });
-    expect(game.state.rumors).toEqual([]);
+    run(0.2);
+    expect(game.state.flags.leatherwork).toBe(true);
+    expect(game.state.buildings.study.built).toBe(false);
+    expect(game.state.buildings.forge.ready).toEqual(['wolfhideJerkin', 'wolfhideHelmet']);
+    expect(game.state.cluesFound).toEqual([]);
+    go(-4.4, -8.6);
+    expect(talkTo('anna')).toBe('anna-intro');
+    talkTo('anna');
+    game.handle({ type: 'escort', entityId: p().id, who: 'anna', come: true });
+    expect(game.state.entities.anna).toMatchObject({ escort: { following: true } });
   });
 
   it('has somebody there when you wake at the outpost, too', () => {
@@ -241,6 +313,26 @@ describe('the smith and his cart', () => {
     run(0.1);
   };
   const strike = (g: EnemyEntity, n: number) => (game as unknown as { damageEnemy(p: PlayerEntity, e: EnemyEntity, n: number, a: null, auto: boolean): void }).damageEnemy(p(), g, n, null, true);
+
+  it('leaves a trail from the road to the cart, with things to find in easy reach of it', () => {
+    const { cart } = game.cfg.zone;
+    const way = cart.ruts.map(([x, z]) => ({ x, z }));
+    expect(dist(way[0], { x: 0, z: 8 })).toBeLessThan(10);
+    expect(dist(way.at(-1)!, cart)).toBeLessThan(4);
+    for (let i = 1; i < way.length; i++)
+      for (let k = 0; k <= 1; k += 0.05) {
+        const at = { x: way[i - 1].x + (way[i].x - way[i - 1].x) * k, z: way[i - 1].z + (way[i].z - way[i - 1].z) * k };
+        expect(game.world.trees.every((t) => dist(t, at) > 1.6)).toBe(true);
+      }
+    cart.clues.forEach((c, i) => {
+      expect(game.world.toRuts(c)).toBeLessThan(2.2);
+      go(c.x + 1, c.z);
+      game.handle({ type: 'interact', entityId: p().id, targetId: c.id });
+      expect(game.drainEvents()).toContainEqual(expect.objectContaining({ message: `Clue found (${i + 1} of 3).` }));
+    });
+    const save = readSave(JSON.parse(JSON.stringify(game.save())), game.cfg);
+    expect(typeof save === 'object' && save.cluesFound).toEqual(cart.clues.map((c) => c.id));
+  });
 
   it('comes under attack as you get near, and takes some of it on himself', () => {
     ambush();

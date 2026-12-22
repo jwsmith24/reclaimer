@@ -376,6 +376,26 @@ export function poseGoblin(r: Rig, m: Motion, body: THREE.Object3D) {
     r.turn('chest', 0.2 * k);
     r.turn('jaw', 0.35 * k);
   }
+  // A brute heaves its club up over its head, and brings it down with everything it has.
+  if (m.cast) {
+    const t = smooth(m.cast.progress, 0, 0.75);
+    const shake = m.cast.progress > 0.6 ? Math.sin(m.time * 45) * 0.03 : 0;
+    r.turn('spine', -0.15 * t);
+    r.turn('chest', -0.3 * t + shake);
+    r.turn('head', 0.3 * t);
+    r.turn('jaw', 0.5 * t);
+    r.turn('ua_r', -2.6 * t, 0, 0.15 * t);
+    r.turn('fa_r', -0.5 * t);
+    r.turn('ua_l', -2.3 * t, 0, -0.3 * t);
+    r.turn('fa_l', -0.6 * t);
+  }
+  const slam = through(m.sinceSlam / 700, [[0, 1], [0.35, 1], [1, 0]]);
+  if (slam > 0 && !m.cast) {
+    r.turn('spine', 0.35 * slam);
+    r.turn('chest', 0.45 * slam);
+    r.turn('head', -0.5 * slam);
+    for (const side of ['l', 'r']) r.turn(`ua_${side}`, -0.9 * slam);
+  }
   const k = through(m.sinceHowl / 1100, [[0, 0], [0.2, 1], [0.75, 1], [1, 0]]);
   if (k > 0) {
     r.turn('head', -0.55 * k);

@@ -34,13 +34,72 @@ function colorAt(x: number, z: number, n: number, out: THREE.Color) {
   const { door } = zone.crypt;
   const yard = Math.hypot(x - door.x + 4, z - door.z);
   if (yard < 9) out.lerp(tmp.set('#5d5240'), 0.8 * Math.min(1, (9 - yard) / 4));
+  // Where the smith's cart was dragged through.
+  if (x < 0 && x > -54 && z > 8 && z < 32) {
+    const ruts = world.toRuts({ x, z });
+    if (ruts < 2.2) out.lerp(tmp.set('#4f4231'), 0.75 * Math.min(1, 2.2 - ruts));
+  }
   // And round the old mill, where it is all bark and sawdust.
   const { mill } = zone;
+  const water = world.toStream({ x, z });
   const mud = Math.hypot(x - mill.x, z - mill.z);
   if (mud < 11) out.lerp(tmp.set('#5f5140'), 0.85 * Math.min(1, (11 - mud) / 5));
+  // Wet banks, and gravel under the water
+  if (water) out.lerp(tmp.set(water.gap < 1.5 ? '#4b4a40' : '#463f2e'), 0.85 * Math.min(1, (3.6 - water.gap) / 1.4));
   // Thin, stony soil around ore, so a cluster reads as one outcrop.
   const ore = Math.min(...oreNodes.map((o) => Math.hypot(x - o.x, z - o.z)));
   if (ore < STONY_RADIUS) out.lerp(tmp.set('#66645f'), 0.85 * Math.min(1, (STONY_RADIUS - ore) / 2));
+}
+
+/** Each square of the ground is cut into this many by this many near the stream, whose banks are steeper than the rest can show. */
+const CUTS = 5;
+
+/** The same ground, with small squares in place of large ones along the stream. */
+function finer(g: THREE.BufferGeometry) {
+  const pos = g.attributes.position;
+  const uvs = g.attributes.uv;
+  const old = g.index!.array;
+  const index: number[] = [];
+  const at = Array.from(pos.array);
+  const color = Array.from(g.attributes.color.array);
+  const normal = Array.from(g.attributes.normal.array);
+  const uv = Array.from(uvs.array);
+  const c = new THREE.Color();
+  const n = new THREE.Vector3();
+  const rand = mulberry32(98);
+  // Two triangles to a square: a, b, d and b, c, d, with a and c across from each other
+  for (let i = 0; i < old.length; i += 6) {
+    const [a, b] = [old[i], old[i + 1]];
+    const over = old[i + 4];
+    const x = pos.getX(a);
+    const z = pos.getZ(a);
+    const dx = pos.getX(over) - x;
+    const dz = pos.getZ(over) - z;
+    if (!world.toStream({ x: x + dx / 2, z: z + dz / 2 }) && !world.toStream({ x, z }) && !world.toStream({ x: x + dx, z: z + dz }) && !world.toStream({ x: pos.getX(b), z: pos.getZ(b) }) && !world.toStream({ x: x + dx, z })) {
+      for (let k = 0; k < 6; k++) index.push(old[i + k]);
+      continue;
+    }
+    const first = at.length / 3;
+    for (let r = 0; r <= CUTS; r++) {
+      for (let s = 0; s <= CUTS; s++) {
+        const px = x + (dx * s) / CUTS;
+        const pz = z + (dz * r) / CUTS;
+        at.push(px, world.heightAt(px, pz), pz);
+        n.set(world.heightAt(px - 0.2, pz) - world.heightAt(px + 0.2, pz), 0.4, world.heightAt(px, pz - 0.2) - world.heightAt(px, pz + 0.2)).normalize();
+        normal.push(n.x, n.y, n.z);
+        colorAt(px, pz, rand() * 0.6, c);
+        color.push(c.r, c.g, c.b);
+        uv.push(uvs.getX(a) + ((uvs.getX(over) - uvs.getX(a)) * s) / CUTS, uvs.getY(a) + ((uvs.getY(over) - uvs.getY(a)) * r) / CUTS);
+        if (!r || !s) continue;
+        const e = first + r * (CUTS + 1) + s;
+        index.push(e - CUTS - 2, e - 1, e - CUTS - 1, e - 1, e, e - CUTS - 1);
+      }
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  for (const [name, list, size] of [['position', at, 3], ['normal', normal, 3], ['color', color, 3], ['uv', uv, 2]] as const) out.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  out.setIndex(index);
+  return out;
 }
 
 export function Terrain() {
@@ -61,7 +120,7 @@ export function Terrain() {
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     g.computeVertexNormals();
-    return g;
+    return finer(g);
   }, []);
 
   const loaded = useLoader(THREE.TextureLoader, modelUrl('forest/ground.png'));

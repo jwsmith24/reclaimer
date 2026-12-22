@@ -7,7 +7,7 @@ import { MAT_NAME } from './Frames';
 interface Line {
   id: number;
   text: string;
-  kind: 'out' | 'in' | 'heal' | 'miss' | 'loot' | 'death' | 'warn' | 'info';
+  kind: 'out' | 'in' | 'heal' | 'miss' | 'loot' | 'death' | 'warn' | 'info' | 'say';
 }
 
 const MAX_LINES = 100;
@@ -15,7 +15,7 @@ const MAX_LINES = 100;
 /** Who an entity is, from the reader's point of view. */
 const isGoblin = (id: string) => {
   const e = gameStore.get()?.entities[id];
-  return e?.type === 'enemy' && e.enemyType === 'goblin';
+  return e?.type === 'enemy' && (e.enemyType === 'goblin' || e.enemyType === 'brute');
 };
 
 function nameOf(id: string): string {
@@ -54,6 +54,8 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
       return { text: `${nameOf(e.entityId)} ${isGoblin(e.entityId) ? 'shrieks' : 'howls'} for help!`, kind: 'warn' };
     case 'died':
       return e.entityId === me ? { text: 'You die.', kind: 'death' } : { text: `${nameOf(e.entityId)} dies.`, kind: 'death' };
+    case 'said':
+      return { text: `${nameOf(e.entityId)}: “${e.text.replace(/[“”]/g, "'")}”`, kind: 'say' };
     case 'itemAdded':
       return e.entityId === me ? { text: `You receive ${e.count} ${MAT_NAME[e.item] ?? e.item}.`, kind: 'loot' } : null;
     default:

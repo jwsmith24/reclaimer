@@ -7,9 +7,9 @@
     "steps": [
       {"text": "Go out through the gate and chop some wood for the carpenter", "doneWhen": {"type": "carrying", "item": "wood", "count": 8}},
       {"text": "Show Edda the wood", "doneWhen": {"type": "told", "talk": "edda-hello"}},
-      {"text": "Put 20 wood in the stash, and have Edda raise the lumber yard", "doneWhen": {"type": "built", "building": "lumberYard"}},
-      {"text": "Find the smith who went round by the eastern rocks. Edda says east of the gate, on this side of them", "doneWhen": {"type": "told", "talk": "joss-saved"}},
-      {"text": "Have the forge raised, with 10 planks and 15 iron ore", "doneWhen": {"type": "built", "building": "forge"}},
+      {"text": "Put 20 wood in the stash, and have Edda repair the lumber yard", "doneWhen": {"type": "built", "building": "lumberYard"}},
+      {"text": "Follow the ruts that leave the road outside the gate, and find out whose cart it was", "doneWhen": {"type": "told", "talk": "joss-saved"}},
+      {"text": "Have the forge repaired, with 10 planks and 15 iron ore", "doneWhen": {"type": "built", "building": "forge"}},
       {"text": "Have Joss forge you an Iron Blade", "doneWhen": {"type": "flag", "flag": "ironBladeCrafted"}}
     ]
   },
@@ -21,7 +21,8 @@
       {"text": "Find the old ore camp, far to the north-east of the gate", "doneWhen": {"type": "near", "place": "camp", "range": 18}},
       {"text": "Defeat the Mine Ogre", "doneWhen": {"type": "flag", "flag": "ogreDefeated"}},
       {"text": "Loot the key from the ogre's body", "doneWhen": {"type": "carrying", "item": "mineKey"}},
-      {"text": "Unlock the miners' strongbox in the camp", "doneWhen": {"type": "flag", "flag": "recipesFound"}}
+      {"text": "Unlock the miners' strongbox in the camp", "doneWhen": {"type": "flag", "flag": "recipesFound"}},
+      {"text": "Take the miners' smithing notes to Joss, the smith. If you haven't met him, follow the ruts that leave the road outside the gate", "doneWhen": {"type": "flag", "flag": "notesRead"}}
     ]
   },
   {
@@ -30,7 +31,7 @@
     "lead": "Pell will send for miners once the mine is fit to stand in: fire for the nests, timber for the roof, and the ore cart back on its wheels.",
     "steps": [
       {"text": "Burn the spider nests in the near galleries of the mine", "doneWhen": {"type": "jobs", "ids": ["nest-hall", "nest-side", "nest-seam"]}},
-      {"text": "Shore up the cracked props in the mine. Each takes 4 planks, carried in your bag", "doneWhen": {"type": "jobs", "ids": ["prop-tunnel", "prop-hall", "prop-seam"]}},
+      {"text": "Shore up the cracked timbers that hold the mine's roof. Each takes 4 planks, carried in your bag", "doneWhen": {"type": "jobs", "ids": ["prop-tunnel", "prop-hall", "prop-seam"]}},
       {"text": "Mend the ore cart outside the mine, with 4 planks and 8 iron ore", "doneWhen": {"type": "jobs", "ids": ["ore-cart"]}},
       {"text": "Tell Pell at the outpost that the mine is ready", "doneWhen": {"type": "told", "talk": "pell-done"}}
     ]
@@ -40,38 +41,44 @@
     "name": "The Old Mill",
     "lead": "Edda's father used to talk about a mill in the woods. Put it right, and she knows two people who would run it.",
     "steps": [
-      {"text": "Burn the goblins' totem at the old mill, north-east of the gate beyond the eastern rocks", "doneWhen": {"type": "jobs", "ids": ["mill-totem"]}},
-      {"text": "Chop up the pines that have come down across the way to the mill", "doneWhen": {"type": "jobs", "ids": ["trunk-near", "trunk-bend", "trunk-road"]}},
+      {"text": "Set fire to the goblins' totem at the old mill, north-east of the gate beyond the eastern rocks", "doneWhen": {"type": "jobs", "ids": ["mill-totem"]}},
+      {"text": "Chop up the pines that have come down across the way to the mill", "doneWhen": {"type": "jobs", "ids": ["trunk-bend", "trunk-road"]}},
       {"text": "Patch the mill roof, with 8 planks carried in your bag", "doneWhen": {"type": "jobs", "ids": ["mill-roof"]}},
       {"text": "Mend the mill saw, with 4 planks and 8 iron ore", "doneWhen": {"type": "jobs", "ids": ["mill-saw"]}},
       {"text": "Tell Edda at the outpost that the mill is ready", "doneWhen": {"type": "told", "talk": "edda-milldone"}}
     ]
   },
   {
-    "id": "crypt",
-    "name": "The Morvane Amulet",
-    "lead": "Anna Tiller's sister Maud went looking for an amulet last autumn, with two men called Hesk and Corin. Anna found their camp in the western grove, north-west of the gate, and nobody in it.",
+    "id": "pelts",
+    "name": "Something to Wear",
+    "lead": "Joss won't hear of anybody going up to the old mine in a shirt. He can work leather, if somebody brings him the wolves.",
     "steps": [
-      {"text": "Find where the missing three last camped, in the western grove", "doneWhen": {"type": "clues", "ids": ["clue-camp"]}},
-      {"text": "Follow their trail north from the camp", "doneWhen": {"type": "clues", "ids": ["clue-corin"]}},
-      {"text": "Follow the goblin tracks north-west", "doneWhen": {"type": "clues", "ids": ["clue-spoils"]}},
-      {"text": "Get past the goblins and into the crypt", "doneWhen": {"type": "inside", "place": "crypt"}},
-      {"text": "Learn what became of the other two", "doneWhen": {"type": "clues", "ids": ["clue-hesk", "clue-maud"]}},
-      {"text": "Take the amulet from the tomb", "doneWhen": {"type": "flag", "flag": "amuletFound"}},
-      {"text": "Tell Anna Tiller what became of her sister", "doneWhen": {"type": "told", "talk": "anna-maud"}}
+      {"text": "Get 5 wolf pelts from the wolves of the Thornwood. The nearest are in the meadow, north of the gate", "doneWhen": {"type": "carrying", "item": "pelt", "count": 5}},
+      {"text": "Take the pelts to Joss, the smith", "doneWhen": {"type": "told", "talk": "joss-jerkin"}}
+    ]
+  },
+  {
+    "id": "escort",
+    "name": "The Morvane Crypt",
+    "lead": "Anna Tiller has read everything that was ever written about the Morvanes, and wants to read what they wrote themselves. It is on the walls of their crypt. Something has been getting up in there.",
+    "steps": [
+      {"text": "Set out with Anna for the Morvane crypt, north-west of the gate", "doneWhen": {"type": "escorted", "who": "anna", "to": "door"}},
+      {"text": "Clear the goblins from the door, and take Anna inside", "doneWhen": {"type": "escorted", "who": "anna", "to": "inside"}},
+      {"text": "Keep the dead off Anna, and open the tomb at the far end together", "doneWhen": {"type": "flag", "flag": "amuletFound"}},
+      {"text": "See Anna safely back to the outpost, and hear what she makes of the amulet", "doneWhen": {"type": "told", "talk": "anna-back"}},
+      {"text": "Have Edda repair the old paper store for Anna's research station, with 10 wood and 5 planks", "doneWhen": {"type": "built", "building": "study"}}
     ]
   },
   {
     "id": "hunter",
-    "name": "Ferrow's Bow",
-    "lead": "Old Ferrow went out after deer in the first snow, in Bess's gran's day, and said he would be back by dark.",
+    "name": "The Weathered Bow",
+    "lead": "A dead ranger in the woods north-east of the gate had a good yew bow across their knees, and nothing to say who they were. The bow wants a string.",
     "steps": [
-      {"text": "Find old Ferrow in the woods north-east of the gate, before the rocks", "doneWhen": {"type": "flag", "flag": "hunterFound"}},
+      {"text": "Take the bow from the dead ranger", "doneWhen": {"type": "flag", "flag": "hunterFound"}},
       {"text": "Show the bow to Edda, the carpenter", "doneWhen": {"type": "told", "talk": "edda-bow"}},
       {"text": "Get into the old mine, past whatever guards the ore camp", "doneWhen": {"type": "inside", "place": "mine"}},
       {"text": "Cut silk from the spiders in the mine", "doneWhen": {"type": "carrying", "item": "silk", "count": 4}},
-      {"text": "Bring the silk to Edda, to string the bow", "doneWhen": {"type": "flag", "flag": "bowMended"}},
-      {"text": "Tell Bess about Ferrow. If she isn't here yet, roast some meat and let the smell travel", "doneWhen": {"type": "told", "talk": "bess-ferrow"}}
+      {"text": "Bring the silk to Edda, to string the bow", "doneWhen": {"type": "flag", "flag": "bowMended"}}
     ]
   },
   {

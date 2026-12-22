@@ -3,11 +3,12 @@ import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, UpgradeId, WorkOutput } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
-import { autoTarget, canFellOldTrees, canPay, costText, hasAbility, hasStrongboxKey, nearestInteraction, nextTalk, totalArmor } from '../../core/interact';
-import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, HideIcon, JerkinIcon, KeyIcon, LanternIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { autoTarget, canFellOldTrees, canPay, costText, escortOf, hasAbility, hasStrongboxKey, hasWorker, nearestInteraction, nextTalk, totalArmor } from '../../core/interact';
+import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
+import { slotProps } from './Slots';
 import { press } from './Touch';
 
 /** Re-renders every animation frame while `active`. */
@@ -59,7 +60,7 @@ function CastProgress({ cast, cls = '' }: { cast: Cast; cls?: string }) {
 
 /** Something is after the player. */
 export const inCombat = (s: GameState) =>
-  Object.values(s.entities).some((e) => e.type === 'enemy' && e.targetId === s.playerId && e.state !== 'dead' && e.state !== 'reset');
+  Object.values(s.entities).some((e) => e.type === 'enemy' && (e.targetId === s.playerId || e.targetId === config.zone.crypt.escort.who) && e.state !== 'dead' && e.state !== 'reset');
 
 export function PlayerFrame() {
   const p = useGame((s) => localPlayer(s)!);
@@ -84,6 +85,29 @@ export function PlayerFrame() {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Whoever is out with you, and how they are bearing up. */
+export function CompanionFrame() {
+  const who = useGame((s) => escortOf(s, config));
+  if (!who) return null;
+  const { hp, maxHp, down, following } = who.escort;
+  return (
+    <div className={`unit-frame companion-frame ${down ? 'down' : ''}`}>
+      <div className="unit-body">
+        <div className="unit-name">
+          <span className="player-name">{who.name}</span>
+          <span className="dim">{down ? 'Down!' : following ? '' : 'Waiting'}</span>
+        </div>
+        <Bar value={hp} max={maxHp} cls="hp" />
+      </div>
+      {!down && following && (
+        <button onClick={() => sendIntent({ type: 'escort', who: who.id, come: false })} data-tip="They stay where they are until you come back for them.">
+          Wait here
+        </button>
+      )}
     </div>
   );
 }
@@ -306,9 +330,10 @@ export function BagPanel() {
             return (
               <div
                 key={i}
+                {...slotProps(i, s)}
                 className={`bag-slot ${gear || s?.item === 'arrow' || (s && isFood(s.item)) ? 'gear' : ''}`}
                 aria-label={s ? MAT_NAME[s.item] : 'Empty'}
-                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}\nBreak it down at the stash` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\nDrag to move it${s.count > 1 ? ', with the right button for half' : ''}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}\nBreak it down at the stash` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
                 onClick={gear || s?.item === 'arrow' ? () => sendIntent({ type: 'equip', bagIndex: i }) : s && isFood(s.item) ? () => sendIntent({ type: 'eat', bagIndex: i }) : undefined}
               >
                 {s && (
@@ -358,11 +383,11 @@ const gearTip = (g: GearId, action: string) => {
 
 /** Where each piece sits on the figure behind them: the head on top, a hand either side of the chest, and what is slung on the back above the shoulders. */
 const SLOTS: { slot: EquipSlot; label: string; ghost: GearId; empty: string }[] = [
-  { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nThe Tannery can stitch wolf pelts into a hood.' },
-  { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nThere was a hunter at the outpost once.' },
+  { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nA smith who works leather could make a hood of wolf pelts.' },
+  { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nSomebody must have hunted these woods once.' },
   { slot: 'neck', label: 'Neck', ghost: 'morvaneAmulet', empty: 'Neck: empty\nNothing you can make goes here. Someone was buried with something, though.' },
   { slot: 'mainHand', label: 'Main hand', ghost: 'ironBlade', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
-  { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nThe Tannery can stitch wolf pelts into armor.' },
+  { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nA smith who works leather could make armor of wolf pelts.' },
   { slot: 'offHand', label: 'Off hand', ghost: 'ironShield', empty: 'Off hand: empty\nA shield would go here.' },
 ];
 const QUIVER_HOLDS = stackCap('arrow', config.player.stackSize);
@@ -381,7 +406,7 @@ function EquipmentPanel() {
   const armor = totalArmor(equipment, config);
   const dmg = mainHand ? (config.items.gear[mainHand].damage ?? config.items.unarmedDamage) : config.items.unarmedDamage;
   return (
-    <div className="equip-panel">
+    <div className="equip-panel" data-slot="worn">
       <div className="panel-title">
         Equipment{' '}
         <span className="dim">
@@ -427,7 +452,7 @@ function EquipmentPanel() {
 const waiting = (e: EnemyEntity) => e.state === 'idle' && !!config.enemies.types[e.enemyType].riseSeconds;
 
 /** Height of the name over each creature. */
-const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, zombie: 2.25, spider: 1.75 };
+const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, brute: 2.6, zombie: 2.25, spider: 1.75 };
 
 export function Nameplates() {
   const plates = useGame((s) => {
@@ -465,12 +490,20 @@ export function PersonPlates() {
 
 function PersonPlate({ id, news }: { id: string; news: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  useEffect(() => onGameEvent((e) => e.type === 'said' && e.entityId === id && setSaid(e.text)), [id]);
+  useEffect(() => {
+    if (!said) return;
+    const t = setTimeout(() => setSaid(null), 2500 + said.length * 55);
+    return () => clearTimeout(t);
+  }, [said]);
   useEffect(() => {
     overlay.register(id, ref.current, 1.95);
     return () => overlay.register(id, null, 0);
   }, [id]);
   return (
     <div ref={ref} className="nameplate person-plate">
+      {said && <div className="said">{said}</div>}
       {news && <TalkIcon />}
       <div className="np-name">{config.people.find((who) => who.id === id)!.name}</div>
     </div>
@@ -482,7 +515,7 @@ export function buildProgress({ startedAt, endsAt }: { startedAt: number; endsAt
   return { done: Math.max(0, Math.min(1, (now - startedAt) / (endsAt - startedAt))), left: Math.max(0, Math.ceil((endsAt - now) / 1000)) };
 }
 
-/** Over the hammer of each building that is going up. */
+/** Over the hammer of each building being repaired. */
 export function BuildBars() {
   const going = useGame((s) => {
     const p = localPlayer(s)!;
@@ -494,6 +527,49 @@ export function BuildBars() {
         <BuildBar key={b} building={b} />
       ))}
     </>
+  );
+}
+
+/** What is ready, over each workshop's table, to be taken from there. */
+export function Goods() {
+  const out = useGame((s) => {
+    const p = localPlayer(s)!;
+    return (Object.keys(s.buildings) as BuildingId[]).filter((b) => s.buildings[b].ready.length && dist(s.entities[`goods-${b}`].pos, p.pos) < 40).join(',');
+  });
+  return (out ? (out.split(',') as BuildingId[]) : []).map((b) => <GoodsTable key={b} building={b} />);
+}
+
+function GoodsTable({ building }: { building: BuildingId }) {
+  const ready = useGame((s) => s.buildings[building].ready);
+  const touch = useUi((u) => u.touch);
+  const id = `goods-${building}`;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const { x, z } = gameStore.get()!.entities[id].pos;
+    overlay.setPosition(id, x, world.heightAt(x, z), z);
+    overlay.register(id, ref.current, 1.25);
+    return () => overlay.register(id, null, 0);
+  }, [id]);
+  return (
+    <div ref={ref} className="goods">
+      {[...new Set(ready)].map((output) => {
+        const { count = 1 } = config.buildings.buildings[building].workOrders.find((w) => w.output === output)!;
+        const n = count * ready.filter((o) => o === output).length;
+        return (
+          <button
+            key={output}
+            className="goods-item"
+            aria-label={`Take ${MAT_NAME[output]}`}
+            data-tip={`${MAT_NAME[output]}\nReady to take`}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => (touch ? controller.goTo({ id, act: 'interact' }) : sendIntent({ type: 'collect', building, output }))}
+          >
+            <span className="slot-icon">{MAT_ICON[output]}</span>
+            {n > 1 && <span className="slot-count">{n}</span>}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -779,11 +855,12 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   person: { verb: 'Talk', icon: <TalkIcon /> },
   mineDoor: { verb: 'Enter', icon: <PickaxeIcon /> },
   mineExit: { verb: 'Leave', icon: <DoorIcon /> },
+  goods: { verb: 'Take', icon: <PurseIcon /> },
 };
 const BUILDING_ACTION: Record<BuildingId, { verb: string; icon: ReactNode }> = {
   lumberYard: { verb: 'Saw', icon: <SawIcon /> },
   forge: { verb: 'Forge', icon: <AnvilIcon /> },
-  tannery: { verb: 'Tan', icon: <HideIcon /> },
+  study: { verb: 'Map', icon: <MapIcon /> },
 };
 const NODE_ICON: Record<string, ReactNode> = { tree: <AxeIcon />, rock: <PickaxeIcon />, richOre: <PickaxeIcon />, herb: <HerbIcon /> };
 
@@ -799,12 +876,16 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   if (e.type === 'enemy') return { verb: 'Loot', icon: <PurseIcon /> };
   if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };
   if (e.type === 'structure') {
-    if (e.structure === 'plot' && e.plot) return s.buildings[e.plot].built ? BUILDING_ACTION[e.plot] : { verb: s.buildings[e.plot].construction ? 'Check' : 'Build', icon: <HammerIcon /> };
+    if (e.escort?.down) return { verb: 'Help up', icon: <BandageIcon /> };
+    if (e.structure === 'plot' && e.plot) {
+      if (s.buildings[e.plot].built) return BUILDING_ACTION[e.plot];
+      return { verb: !s.buildings[e.plot].construction && hasWorker(config.buildings.buildings[e.plot], s) ? 'Repair' : 'Look', icon: <HammerIcon /> };
+    }
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
     if (e.structure === 'job') {
       const { verb, look, cost } = config.jobs.find((x) => x.id === e.id)!;
-      return { verb, icon: look === 'nest' ? <FlameIcon /> : <HammerIcon />, locked: !canPay(p, cost) };
+      return { verb, icon: look === 'nest' || look === 'totem' ? <FlameIcon /> : <HammerIcon />, locked: !canPay(p, cost) };
     }
     return STRUCTURE_ACTION[e.structure] ?? null;
   }

@@ -50,6 +50,12 @@ export function goalProgress(g: QuestGoal, state: GameState, p: PlayerEntity, cf
       return +(dist(p.pos, cfg.zone[g.place]) <= g.range);
     case 'inside':
       return +(world.below(p.pos) === g.place);
+    case 'escorted': {
+      const e = state.entities[g.who];
+      const { door } = cfg.zone.crypt;
+      const there = (at: { x: number; z: number }) => (g.to === 'inside' ? world.below(at) === 'crypt' : world.below(at) === 'crypt' || dist(at, door) < 16);
+      return +(e?.type === 'structure' && !!e.escort && there(e.pos) && there(p.pos));
+    }
     case 'told':
       return +state.told.includes(g.talk);
     case 'jobs':

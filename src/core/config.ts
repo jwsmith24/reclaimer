@@ -190,22 +190,26 @@ export interface WorkOrderConfig {
 export interface BuildingConfig {
   name: string;
   description: string;
+  /** What there is to see before it is repaired. */
+  ruin: string;
   cost: Partial<Record<Material, number>>;
   /** From paying for it until it stands. */
   buildSeconds: number;
   maxQueued: number;
-  /** Who does the work, by their id in people.json. The plot is not there until they are, and nothing is made without them. */
+  /** Who does the work, by their id in people.json. It stays in ruins until they come, and nothing is made without them. */
   worker?: string;
-  /** Shown while they are not here, as in a save from before they were needed. */
+  /** What has to have happened before they want it. */
+  after?: keyof GameState['flags'];
+  /** Shown while they are not here, or not ready for it. */
   wantedHint?: string;
   workOrders: WorkOrderConfig[];
-  /** Shown while some recipes are still undiscovered. */
-  lockedHint?: string;
+  /** Said of recipes that are still undiscovered, by the flag they wait for. */
+  lockedHints?: Partial<Record<keyof GameState['flags'], string>>;
 }
 
 export interface BuildingsConfig {
   workOrderSpeed: number;
-  /** Who puts the buildings up, and what is said of a plot while they are not here. */
+  /** Who puts the buildings right, and what is said at one while they are not here. */
   builder: string;
   builderHint: string;
   buildings: Record<BuildingId, BuildingConfig>;
@@ -221,15 +225,13 @@ export interface Rect {
 export interface ClueConfig {
   id: string;
   /** Which scene to draw for it. */
-  look: 'camp' | 'corin' | 'spoils' | 'hesk' | 'maud';
+  look: 'roadCamp' | 'tongs' | 'anvilBlock';
   x: number;
   z: number;
+  yaw?: number;
   name: string;
   verb: string;
   text: string;
-  /** Something the missing adventurers wrote, and who wrote it. */
-  quote?: string;
-  by?: string;
   /** The clue its words point to, and the way they say it lies. */
   leadsTo?: string;
   heading?: string;
@@ -244,7 +246,7 @@ export interface CryptConfig {
   door: { x: number; z: number; name: string; openSeconds: number };
   /** Decor trees are left out here, without disturbing the rest of the forest. */
   clearings: { x: number; z: number; r: number }[];
-  goblins: { id: string; pack: string; x: number; z: number; yaw: number }[];
+  goblins: { id: string; pack: string; /** A plain goblin otherwise. */ type?: EnemyType; x: number; z: number; yaw: number }[];
   interior: {
     /** Where feet can go; the walls stand just outside. Rooms that touch are open to each other. */
     rooms: Rect[];
@@ -258,7 +260,26 @@ export interface CryptConfig {
     braziers: { x: number; z: number; side: number }[];
     zombies: { x: number; z: number; yaw: number }[];
   };
-  clues: ClueConfig[];
+  escort: EscortConfig;
+}
+
+/** Somebody who asks to be taken there and back. */
+export interface EscortConfig {
+  /** Their id in people.json, and the quest that is about it. */
+  who: string;
+  quest: string;
+  health: number;
+  healthPerSecond: number;
+  helpUpSeconds: number;
+  /** Said when you come up to them, before setting out and on the way. */
+  ready: string;
+  waiting: string;
+  /** Said of the tomb when they are not there to read it. */
+  unread: string;
+  down: string;
+  wentHome: string;
+  /** What they say on coming near a place, once. */
+  remarks: { x: number; z: number; r: number; text: string; /** Only once the amulet is found. */ after?: boolean }[];
 }
 
 /** The mine beyond the ore camp. Like the crypt's, its tunnels sit far off the forest's own map. */
@@ -290,8 +311,6 @@ export interface HunterConfig {
   clear: number;
   name: string;
   text: string;
-  quote: string;
-  by: string;
 }
 
 export interface ZoneConfig {
@@ -309,7 +328,7 @@ export interface ZoneConfig {
     breaches: { wall: number; from: number; to: number }[];
   };
   respawnPoint: { x: number; z: number };
-  structures: { id: string; structure: StructureKind; plot?: BuildingId; x: number; z: number; name: string }[];
+  structures: { id: string; structure: StructureKind; plot?: BuildingId; x: number; z: number; name: string; /** The table where what is finished is laid out. */ goods?: { x: number; z: number; yaw: number } }[];
   nodes: { type: NodeType; x: number; z: number }[];
   packs: { id: string; wolves: { x: number; z: number }[] }[];
   ogre: { id: string; x: number; z: number; yaw: number };
@@ -320,6 +339,9 @@ export interface ZoneConfig {
   /** A broken cart. Coming within `near` of it brings the goblins out of the trees at `from`; they gather at `to`. */
   cart: { x: number; z: number; yaw: number; clear: number; near: number; shout: string; /** `atSmith`: those that go for the smith until the player hits them. */
     goblins: { id: string; from: Vec2; to: Vec2; atSmith?: boolean }[];
+    /** The way it was dragged, from the road to where it is, and what there is to find along it. */
+    ruts: [number, number][];
+    clues: ClueConfig[];
     /** How he fights back. He never takes a goblin below the share of its health in `leaves`. */
     smith: { reach: number; swingSeconds: number; damageMin: number; damageMax: number; leaves: number };
   };
@@ -330,6 +352,8 @@ export interface ZoneConfig {
     yaw: number;
     /** The job that sends the goblins away for good. */
     totem: string;
+    /** The middle of its water wheel. */
+    wheel: { x: number; z: number };
     shed: Vec2;
     clearings: { x: number; z: number; r: number }[];
     goblins: { id: string; x: number; z: number; yaw: number }[];
@@ -343,6 +367,8 @@ export interface ZoneConfig {
   mine: MineConfig;
   ridge: { x: number; z: number; message: string };
   /** `clear: false` where the trees are left out some other way. */
+  /** The way a stream runs, from where it comes up. It is shallow enough to wade. */
+  stream: [number, number][];
   areas: { name: string; x: number; z: number; clear?: boolean }[];
   decor: {
     /** Shown when you try to fell a decor tree without a good enough axe. */
@@ -380,6 +406,8 @@ export interface PersonConfig {
   met?: { x: number; z: number; yaw: number; text: string };
   /** Where they stand once their building is up. */
   work?: { building: BuildingId; x: number; z: number; yaw: number };
+  /** What they do for you: at which structure, the button that asks for it, and what they say when you come up to them. */
+  trade?: { at: string; ask: string; greeting: string };
   /** They turn up once this holds, while nobody is looking. Without it they are there from the start. */
   arrives?: When;
   /** And are gone again once this does. */

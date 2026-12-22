@@ -9,15 +9,14 @@
   "clearings": [
     { "x": 64, "z": 66, "r": 8.5 },
     { "x": 72, "z": 66, "r": 7 },
-    { "x": 42, "z": 29, "r": 5 },
-    { "x": 45, "z": 50, "r": 3.5 },
     { "x": 57, "z": 58, "r": 3 }
   ],
   "goblins": [
     { "id": "goblin-scout", "pack": "goblin-scout", "x": 57, "z": 58, "yaw": -2.4 },
     { "id": "goblin-0", "pack": "goblins", "x": 64, "z": 62.5, "yaw": -1.9 },
     { "id": "goblin-1", "pack": "goblins", "x": 65, "z": 70, "yaw": -1.2 },
-    { "id": "goblin-2", "pack": "goblins", "x": 67.5, "z": 66, "yaw": -1.6 }
+    { "id": "goblin-2", "pack": "goblins", "x": 67.5, "z": 64.6, "yaw": -1.6 },
+    { "id": "goblin-brute", "pack": "goblins", "type": "brute", "x": 67.2, "z": 67.4, "yaw": -1.6 }
   ],
   "interior": {
     "rooms": [
@@ -57,36 +56,21 @@
       { "x": 297, "z": 50, "yaw": 2.4 }
     ]
   },
-  "clues": [
-    {
-      "id": "clue-camp", "look": "camp", "x": 42, "z": 29, "name": "Abandoned Camp", "verb": "Search",
-      "text": "Three bedrolls, one cold fire, nobody home. The rain has been at the journal, but the last page is dry.",
-      "quote": "Hesk says we split the amulet three ways. I said you cannot split an amulet. He said then we sell it. Corin has gone ahead to find the crypt, due north of here. He took the good lantern and my bow.",
-      "by": "Maud Tiller",
-      "leadsTo": "clue-corin", "heading": "north"
-    },
-    {
-      "id": "clue-corin", "look": "corin", "x": 45, "z": 50, "name": "What Is Left of Corin", "verb": "Search",
-      "text": "The good lantern is smashed beside him. Three short black arrows, badly made, and a great many small footprints heading north-west. Goblins. There is a sketch in his coat: a stone house, half under the hill.",
-      "quote": "Door faces east. Not empty.",
-      "by": "Corin's map",
-      "leadsTo": "clue-spoils", "heading": "north-west"
-    },
-    {
-      "id": "clue-spoils", "look": "spoils", "x": 68, "z": 60.6, "name": "Goblin Spoils", "verb": "Search",
-      "text": "The goblins have been living off other people's luggage. Maud's bow is here, unstrung and chewed. Someone has scratched a tally into a plank: two tall figures going into the crypt, none coming out. Below that, one small figure going in, crossed out hard. They have not tried again."
-    },
-    {
-      "id": "clue-hesk", "look": "hesk", "x": 288.1, "z": 16.5, "name": "Hesk, Sellsword", "verb": "Search",
-      "text": "He sat down against the wall with his sword across his knees, and did not get up. He got as far as writing it down.",
-      "quote": "They kneel there like it is a chapel till you are close, then up they get. Slow, but they hit like a door. Take them one at a time. Maud went on to the tomb. I told her I would catch up.",
-      "by": "Hesk"
-    },
-    {
-      "id": "clue-maud", "look": "maud", "x": 301.5, "z": 46.2, "name": "Maud Tiller", "verb": "Search",
-      "text": "She got further than anyone. Her coat is blue, and well made, with deep pockets. One hand is still on the lid of the tomb. In the other is a page torn from the parish records.",
-      "quote": "Isaude, healer of the house, laid to rest wearing her amulet. It turns any blow aside, but only for a few breaths, and only twice in an hour. Those who asked it for more were buried beside her.",
-      "by": "Parish records"
-    }
-  ]
+  "escort": {
+    "who": "anna", "quest": "escort", "health": 100, "healthPerSecond": 5, "helpUpSeconds": 2.5,
+    "ready": "“I'm packed. I've been packed since Tuesday. Shall we go and be frightened of something?”",
+    "waiting": "“I've been drawing that tree. It isn't a good tree. Are we going on?”",
+    "unread": "There is writing cut all round the lid, and the lid will not shift. You can't read a word of it. Anna might.",
+    "down": "Anna is down. See off whatever did it, and then help her up.",
+    "wentHome": "Anna has made her own way back to the outpost.",
+    "remarks": [
+      { "x": 36, "z": 34, "r": 16, "text": "Don't mind me. I walk slowly when I'm looking at things, and I'm always looking at things." },
+      { "x": 56, "z": 56, "r": 9, "text": "There's smoke ahead, and something that thinks it's singing. I'll stay behind you." },
+      { "x": 70.4, "z": 66, "r": 6, "text": "Look at the stag over the door. Two hundred years, and somebody still took the trouble to hate it with a chisel." },
+      { "x": 300, "z": 5, "r": 3.5, "text": "“Here the Morvanes rest.” It says rest. I only mention it because that one is moving." },
+      { "x": 300, "z": 22, "r": 4, "text": "They're all facing the tomb. You don't bury people like that. You post them like that." },
+      { "x": 300, "z": 43, "r": 5.5, "text": "That's her. Isaude. Give me a moment with the lid, and keep them off me while I have it." },
+      { "x": 300, "z": 9, "r": 5, "after": true, "text": "I'd like to be outside now. I've had all the history I want for one day." }
+    ]
+  }
 }

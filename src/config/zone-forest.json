@@ -21,9 +21,9 @@
     { "id": "campfire", "structure": "campfire", "x": 0, "z": -15, "name": "Campfire" },
     { "id": "stash", "structure": "stash", "x": 5.5, "z": -12.5, "name": "Outpost Stash" },
     { "id": "board", "structure": "board", "x": -6.3, "z": -1.9, "name": "Rumor Board" },
-    { "id": "plot-lumberYard", "structure": "plot", "plot": "lumberYard", "x": 10, "z": -21.5, "name": "Building Plot (Lumber Yard)" },
-    { "id": "plot-forge", "structure": "plot", "plot": "forge", "x": -10, "z": -22.5, "name": "Building Plot (Forge)" },
-    { "id": "plot-tannery", "structure": "plot", "plot": "tannery", "x": -11, "z": -12, "name": "Building Plot (Tannery)" }
+    { "id": "plot-lumberYard", "structure": "plot", "plot": "lumberYard", "x": 10, "z": -21.5, "name": "Lumber Yard", "goods": { "x": 4.1, "z": -20.6, "yaw": 0.3 } },
+    { "id": "plot-forge", "structure": "plot", "plot": "forge", "x": -10, "z": -22.5, "name": "Forge", "goods": { "x": -4.9, "z": -23.4, "yaw": 0.2 } },
+    { "id": "plot-study", "structure": "plot", "plot": "study", "x": -11, "z": -12, "name": "Research Station" }
   ],
   "nodes": [
     { "type": "tree", "x": 30, "z": 15 }, { "type": "tree", "x": 38, "z": 24 }, { "type": "tree", "x": 22, "z": 30 },
@@ -59,7 +59,23 @@
     "yaw": -1.07,
     "clear": 10,
     "near": 11,
-    "shout": "“You there! Mind the trees!” The man by the cart has picked up a hammer.",
+    "shout": "“They're coming back! Mind the trees!” The man by the cart has picked up a hammer.",
+    "ruts": [[-5.6, 14.2], [-9, 15.6], [-14, 15.2], [-21, 16.4], [-28, 14.5], [-35, 14.6], [-41.5, 19], [-49.5, 26.6]],
+    "clues": [
+      {
+        "id": "cart-camp", "look": "roadCamp", "x": -4.6, "z": 12.4, "yaw": 0.4, "name": "A Camp by the Road", "verb": "Search",
+        "text": "Somebody stopped here for the night, close enough to see your gate. The fire is cold. A blanket has been thrown back, and there is a pan of supper with one mouthful gone. Two deep ruts start beside it and go off into the trees, to the east. There are no hoofprints in front of them, only a great many small feet.",
+        "leadsTo": "cart-tongs", "heading": "east"
+      },
+      {
+        "id": "cart-tongs", "look": "tongs", "x": -20.6, "z": 17.7, "yaw": 1.1, "name": "Things Shaken Loose", "verb": "Search",
+        "text": "Smith's tongs, two horseshoes and a scatter of nails, all good work. The ruts go from side to side here, as if whoever was pulling could not agree which way was forward. On top of the small footprints is one pair of large boots, going the same way, and running."
+      },
+      {
+        "id": "cart-block", "look": "anvilBlock", "x": -38.6, "z": 15.5, "yaw": 0.7, "name": "An Oak Block", "verb": "Search",
+        "text": "The block that an anvil stands on. It must have taken two men to get it on to the cart. It got off by itself. The ruts go on without it, much deeper on one side than the other. One of the wheels is not going to last."
+      }
+    ],
     "goblins": [
       { "id": "cart-goblin-0", "from": { "x": -63.0, "z": 14.4 }, "to": { "x": -56.5, "z": 25.9 }, "atSmith": true },
       { "id": "cart-goblin-1", "from": { "x": -68.0, "z": 18.4 }, "to": { "x": -57.0, "z": 28.9 }, "atSmith": true },
@@ -68,14 +84,13 @@
     "smith": { "reach": 2.4, "swingSeconds": 1.9, "damageMin": 2, "damageMax": 4, "leaves": 0.35 }
   },
   "hunter": {
-    "x": -27, "z": 21, "yaw": 0.5, "clear": 4.2, "name": "Old Hunter",
-    "text": "He sat down against this log a long time ago and did not get up. Whoever he was, he looked after his things: there is still oil on the knife, and the boots were patched more than once. The bow across his knees is good yew, gone grey, with a stub of string at each end. A bundle of arrows lies beside him, every one of them snapped. The way they were made is plain enough to copy, and a line is scratched on the inside of the quiver.",
-    "quote": "Gut frays and flax rots. Silk holds. The webs in the old mine would string a hundred bows, if a man were fool enough to go and ask for it.",
-    "by": "Ferrow, hunter to the outpost"
+    "x": -27, "z": 21, "yaw": 0.5, "clear": 4.2, "name": "Dead Ranger",
+    "text": "A ranger, by the cloak, sat down against this log a long time ago and did not get up. There is nothing on them to say who they were. The knife has been oiled, and the boots patched more than once. Across their knees is a bow of good yew, weathered grey, with a stub of string at each end. The arrows beside it are all snapped, but the way they were made is plain enough to copy."
   },
   "mill": {
     "x": -60.34, "z": 62.32, "yaw": 2.4,
     "totem": "mill-totem",
+    "wheel": {"x": -65.5, "z": 68.84},
     "shed": {"x": -62.7, "z": 64.9},
     "clearings": [
       {"x": -60.34, "z": 62.32, "r": 11.5},
@@ -104,6 +119,7 @@
       {"x": -64.69, "z": 63.08, "r": 0.6}
     ]
   },
+  "stream": [[-52.5, 82.5], [-55.2, 79.9], [-57.2, 76.9], [-60.2, 74.9], [-63.73, 71.95], [-69.63, 66.55], [-72.2, 63.2], [-74, 60.4], [-77.5, 58.8], [-82, 58.6], [-88, 57]],
   "ridge": { "x": -68, "z": 146, "message": "The path beyond the ridge is uncharted. That's the end for now." },
   "areas": [
     { "name": "the outpost gate", "x": 0, "z": 8 },

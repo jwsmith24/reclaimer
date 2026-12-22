@@ -12,10 +12,12 @@ const LANDS = 0.15;
 
 const entity = (id: string | null): Entity | undefined => (id ? gameStore.get()?.entities[id] : undefined);
 
-const VOICE: Record<EnemyType, number> = { wolf: 0.7, goblin: 0.6, zombie: 0.65, spider: 0.6, ogre: 1 };
+const VOICE: Record<EnemyType, number> = { wolf: 0.7, goblin: 0.6, brute: 0.85, zombie: 0.65, spider: 0.6, ogre: 1 };
 function voice(e: Entity | undefined, says: 'Growl' | 'Bite' | 'Hurt' | 'Die', delay = 0) {
   if (e?.type !== 'enemy') return;
-  play(`${e.enemyType}${says}` as EffectId, { at: e.pos, volume: VOICE[e.enemyType], delay });
+  // A brute has a goblin's voice, from further down.
+  const brute = e.enemyType === 'brute';
+  play(`${brute ? 'goblin' : e.enemyType}${says}` as EffectId, { at: e.pos, volume: VOICE[e.enemyType], pitch: brute ? 0.72 : 1, delay });
 }
 
 const METAL = /iron|Axe|Blade|Shield/;
@@ -143,7 +145,7 @@ function watch() {
     const { construction, queue } = s.buildings[id];
     const at = s.entities[`plot-${id}`]?.pos;
     if (!at || (!construction && !queue.length) || s.now < (nextBlowAt[id] ?? 0)) continue;
-    play(construction ? 'hammer' : id === 'forge' ? 'smith' : id === 'tannery' ? 'sew' : 'chop', { at, volume: construction ? 0.5 : 0.3 });
+    play(construction ? 'hammer' : id !== 'forge' ? 'chop' : queue[0].output.startsWith('wolfhide') ? 'sew' : 'smith', { at, volume: construction ? 0.5 : 0.3 });
     // Two or three quick ones, then a pause to look for the next nail.
     nextBlowAt[id] = s.now + (Math.random() < 0.7 ? 420 : 1500) * (construction ? 1 : 2.2);
   }

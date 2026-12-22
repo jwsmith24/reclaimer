@@ -105,6 +105,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       ...(s.plot ? { plot: s.plot } : {}),
     };
     add(st);
+    if (s.plot && s.goods) add({ id: `goods-${s.plot}`, type: 'structure', structure: 'goods', plot: s.plot, name: `Ready at the ${s.name}`, pos: { x: s.goods.x, z: s.goods.z }, spent: true });
   }
 
   const { crypt, mine } = zone;
@@ -119,7 +120,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   place('crypt-tomb', 'tomb', crypt.interior.tomb);
   for (const { id, name, met } of cfg.people) if (met) add({ id, type: 'structure', structure: 'person', name, pos: { x: met.x, z: met.z }, yaw: met.yaw, spent: true });
   for (const j of cfg.jobs) add({ id: j.id, type: 'structure', structure: 'job', name: j.name, pos: { x: j.x, z: j.z }, spent: true });
-  for (const c of crypt.clues) place(c.id, 'clue', c);
+  for (const c of zone.cart.clues) place(c.id, 'clue', c);
 
   [...zone.nodes, ...mine.interior.nodes].forEach((n, i) => {
     const node: NodeEntity = {
@@ -140,7 +141,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   }
   add(createEnemy(cfg, zone.ogre.id, 'ogre', zone.ogre, zone.ogre.yaw, null));
 
-  for (const g of crypt.goblins) add(createEnemy(cfg, g.id, 'goblin', { x: g.x, z: g.z }, g.yaw, g.pack));
+  for (const g of crypt.goblins) add(createEnemy(cfg, g.id, g.type ?? 'goblin', { x: g.x, z: g.z }, g.yaw, g.pack));
   for (const g of zone.mill.goblins) add(createEnemy(cfg, g.id, 'goblin', { x: g.x, z: g.z }, g.yaw, 'mill'));
   crypt.interior.zombies.forEach((z, i) => add(createEnemy(cfg, `zombie-${i}`, 'zombie', { x: z.x, z: z.z }, z.yaw, null)));
   mine.interior.spiders.forEach((s, i) => add(createEnemy(cfg, `spider-${i}`, 'spider', { x: s.x, z: s.z }, s.yaw, null)));
@@ -159,7 +160,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     buildings: {
       lumberYard: { built: false, construction: null, queue: [], ready: [] },
       forge: { built: false, construction: null, queue: [], ready: [] },
-      tannery: { built: false, construction: null, queue: [], ready: [] },
+      study: { built: false, construction: null, queue: [], ready: [] },
     },
     felledTrees: {},
     rumors: [],
@@ -175,7 +176,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, recipesFound: false, ironBladeCrafted: false, amuletFound: false, hunterFound: false, bowMended: false, roasted: false, cartAmbushed: false, smithSaved: false },
+    flags: { ogreDefeated: false, recipesFound: false, notesRead: false, ironBladeCrafted: false, amuletFound: false, hunterFound: false, bowMended: false, roasted: false, cartAmbushed: false, smithSaved: false, leatherwork: false },
     cluesFound: [],
     told: [],
     jobs: [],

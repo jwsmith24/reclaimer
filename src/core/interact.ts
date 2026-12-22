@@ -3,7 +3,7 @@
 // prompt always names the thing E would use.
 import type { BuildingConfig, GameConfig, PersonConfig, RecipeConfig } from './config';
 import { bagCount } from './bag';
-import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, Vec2, When } from './types';
+import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, StructureEntity, Vec2, When } from './types';
 import { isGear, isRelic } from './types';
 import { dist, isFacing, type World } from './world';
 
@@ -69,11 +69,32 @@ export const livesHere = (id: string, s: Pick<GameState, 'entities'>) => {
   return e?.type === 'structure' && !!e.settled;
 };
 
-/** Whether a building has the one who works it, if it takes somebody in particular. */
-export const hasWorker = (b: BuildingConfig, s: Pick<GameState, 'entities'>) => !b.worker || livesHere(b.worker, s);
+/** Whether a building has the one who works it, if it takes somebody in particular, and they are ready to. */
+export const hasWorker = (b: BuildingConfig, s: Pick<GameState, 'entities' | 'flags'>) => (!b.worker || livesHere(b.worker, s)) && (!b.after || s.flags[b.after]);
+
+/** Whoever is out with the player, if anybody is. */
+export const escortOf = (s: Pick<GameState, 'entities'>, cfg: GameConfig) => {
+  const e = s.entities[cfg.zone.crypt.escort.who];
+  return e?.type === 'structure' && e.escort ? (e as StructureEntity & { escort: NonNullable<StructureEntity['escort']> }) : undefined;
+};
+
+/** How far somebody can be from their work and still be the one to ask about it. */
+const TENDS = 8;
+
+/** Whoever is there to be asked about a structure, in place of using it yourself. */
+export const tenderOf = (structure: Entity, s: Pick<GameState, 'entities'>, cfg: GameConfig) => {
+  const who = cfg.people.find((x) => x.trade?.at === structure.id && livesHere(x.id, s));
+  const e = who && s.entities[who.id];
+  return e && dist(e.pos, structure.pos) <= TENDS ? e : undefined;
+};
 
 /** What a campfire recipe takes. With a cook about, some take less. */
 export const recipeCost = (r: RecipeConfig, entities: GameState['entities']) => (r.cooked && livesHere(r.cooked.by, { entities }) ? r.cooked.cost : r.cost);
+
+const out = (id: string, s: Pick<GameState, 'entities'>) => {
+  const e = s.entities[id];
+  return e?.type === 'structure' && !!e.escort;
+};
 
 type Story = Pick<GameState, 'flags' | 'cluesFound' | 'told' | 'quests' | 'buildings' | 'entities' | 'jobs' | 'stash' | 'playerId'>;
 
@@ -94,7 +115,8 @@ export const holds = (when: When | undefined, s: Story): boolean =>
     (!when.any || when.any.some((w) => holds(w, s))));
 
 /** What somebody has to say that they haven't yet. */
-export const nextTalk = (who: PersonConfig, s: Story) => who.talks.find((t) => !s.told.includes(t.id) && holds(t.when, s));
+/** Out on the road there are other things to talk about. */
+export const nextTalk = (who: PersonConfig, s: Story) => out(who.id, s) ? undefined : who.talks.find((t) => !s.told.includes(t.id) && holds(t.when, s));
 
 /** True when the key to the miners' strongbox is in the bag. */
 export const hasStrongboxKey = (p: PlayerEntity) => p.bag.some((s) => s?.item === 'mineKey');
@@ -154,11 +176,16 @@ export function nearestInteraction(
   let best: Reachable | null = null;
   for (const e of Object.values(state.entities)) {
     if (!isInteractable(e, playerId)) continue;
+    // Somebody at your heels would be in the way of everything else.
+    if (e.type === 'structure' && e.escort?.following && !e.escort.down) continue;
     let gap = dist(pos, e.pos) - radiusOf(e, cfg) - pr;
     // Right beside somebody, it is them you mean and not what they are working at.
     if (e.type === 'structure' && e.structure === 'person' && dist(pos, e.pos) < BESIDE) gap -= 10;
     if (gap <= range && (!best || gap < best.gap)) best = { kind: 'entity', entity: e, gap };
   }
+  // A workshop and the one who works it are the same thing to use, whichever is closer.
+  const tender = best?.kind === 'entity' && tenderOf(best.entity, state, cfg);
+  if (best && tender) return { ...best, entity: tender };
   if (best) return best;
   world.trees.forEach((t, index) => {
     if (t.border || state.felledTrees[index]) return;

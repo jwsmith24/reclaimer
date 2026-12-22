@@ -1,18 +1,19 @@
 // The outpost and the old ore camp: our own Blender-built models (see art/outpost.py),
 // placed where the zone config puts them.
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
-import { livesHere } from '../../core/interact';
+import { hasWorker, livesHere } from '../../core/interact';
 import { mulberry32 } from '../../core/world';
-import type { BuildingId } from '../../core/types';
+import type { BuildingId, GameState } from '../../core/types';
+import { isExplored } from '../chart';
 import { config, gameStore, uiStore, useGame, world } from '../store';
 import { useGltf } from './assets';
 import { controller } from '../controller';
 import { clickable, smoothing } from './common';
 import { Flames } from './Fire';
 import { Jobs } from './Jobs';
-import { forestMaterial, ForestModel, geometryOf, OwnModel } from './Forest';
+import { forestMaterial, ForestModel, geometryOf, HeroInView, OwnModel, Windowed } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const model = (name: string) => `outpost/${name}.glb`;
@@ -27,19 +28,16 @@ const Placed = ({ x, z, yaw = 0, sink = 0, ...props }: { name: string; x: number
   <Prop position={[x, h(x, z) - sink, z]} rotation={[0, yaw, 0]} {...props} />
 );
 
-/** How solid something looks while it stands between the camera and the player. */
-const GHOST = 0.14;
-
 /**
- * Fades its models while they block the view of the player, and lets clicks through. The size is the box to test:
- * width and depth around the middle, and height from the ground.
+ * Its models open up around the hero where they block the view, and let clicks through meanwhile. The size is the box
+ * to test for clicks: width and depth around the middle, and height from the ground.
  */
 export function SeeThrough({ size: [w, height, d], children, ...props }: { size: [number, number, number] } & ThreeElements['group']) {
   const group = useRef<THREE.Group>(null);
-  const opacity = useRef(1);
+  const wasBlocked = useRef(false);
   const tmp = useMemo(() => ({ ray: new THREE.Ray(), to: new THREE.Vector3(), hit: new THREE.Vector3() }), []);
   const box = useMemo(() => new THREE.Box3(new THREE.Vector3(-w / 2, 0, -d / 2), new THREE.Vector3(w / 2, height, d / 2)), [w, height, d]);
-  useFrame(({ camera }, dt) => {
+  useFrame(({ camera }) => {
     const g = group.current;
     if (!g) return;
     const { ray, to, hit } = tmp;
@@ -49,28 +47,20 @@ export function SeeThrough({ size: [w, height, d], children, ...props }: { size:
     const far = ray.origin.distanceTo(to);
     ray.direction.copy(to).sub(ray.origin).normalize();
     const blocked = box.containsPoint(ray.origin) || (!!ray.intersectBox(box, hit) && hit.distanceTo(ray.origin) < far);
-    const goal = blocked ? GHOST : 1;
-    if (opacity.current === goal) return;
-    opacity.current += (goal - opacity.current) * smoothing(dt, 10);
-    if (Math.abs(goal - opacity.current) < 0.01) opacity.current = goal;
-    const solid = opacity.current === 1;
+    if (blocked === wasBlocked.current) return;
+    wasBlocked.current = blocked;
     g.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.raycast = blocked ? () => {} : THREE.Mesh.prototype.raycast;
-      const m = (o as THREE.Mesh).material;
-      if (!(m instanceof THREE.MeshLambertMaterial)) return;
-      m.transparent = !solid;
-      m.depthWrite = solid;
-      m.opacity = opacity.current;
     });
   });
   return (
     <group ref={group} {...props}>
-      {children}
+      <Windowed.Provider value={true}>{children}</Windowed.Provider>
     </group>
   );
 }
 
-/** A tent, which fades when it's in the way. */
+/** A tent, which can be seen through when it's in the way. */
 const Tent = ({ name, x, z, yaw }: { name: 'tent' | 'tent_torn'; x: number; z: number; yaw: number }) => (
   <SeeThrough size={[3.4, 2.4, 4.6]} position={[x, h(x, z), z]} rotation={[0, yaw, 0]}>
     <Prop name={name} />
@@ -254,6 +244,7 @@ function LumberYard() {
 
 function Forge() {
   const working = useGame((s) => s.buildings.forge.queue.length > 0 || s.buildings.forge.ready.length > 0);
+  const leather = useGame((s) => s.flags.leatherwork);
   const coals = useRef<THREE.MeshBasicMaterial>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
@@ -265,6 +256,12 @@ function Forge() {
       <Prop name="forge" />
       <Prop name="weapon_rack" position={[3.4, 0, 2.5]} rotation={[0, -0.4, 0]} />
       <Prop name="barrel" position={[-3.2, 0, 2.4]} />
+      {leather && (
+        <group position={[-3.6, 0, 0.6]} rotation={[0, 0.9, 0]}>
+          <Prop name="tan_frame" />
+          <Prop name={working ? 'hide_scraped' : 'hide_wolf'} position={[0, 1.29, 0]} />
+        </group>
+      )}
       {/* Embers between the coals in the hearth */}
       <mesh position={[-1.2, 0.975, -1.58]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[1.35, 0.95]} />
@@ -275,7 +272,7 @@ function Forge() {
 }
 
 /**
- * The light of its hearth. It is there, dark, before the forge is: every shader depends on how many
+ * The light of its hearth. It is there, dark, before the forge is repaired: every shader depends on how many
  * lights there are, so adding one mid-game would stall while they are all rebuilt.
  */
 function ForgeGlow() {
@@ -288,27 +285,66 @@ function ForgeGlow() {
   return <pointLight ref={light} position={[-1.2, 1.5, -0.7]} color="#ff7a30" intensity={0} distance={10} decay={1.6} />;
 }
 
-/** Drying frames with stretched pelts, a soaking tub, and a work bench. */
-function Tannery() {
-  const working = useGame((s) => s.buildings.tannery.queue.length > 0 || s.buildings.tannery.ready.length > 0);
-  const pelts = useGame((s) => Math.min(4, s.stash.pelt));
+/** What Anna has inked in so far, drawn as it lies on her table: north to the back. */
+function chartTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return { canvas, texture };
+}
+
+function drawChart(canvas: HTMLCanvasElement, map: GameState['map']) {
+  const g = canvas.getContext('2d')!;
+  const { forest: f, areas, nodes } = config.zone;
+  const pad = 14;
+  const size = canvas.width - 2 * pad;
+  const at = (x: number, z: number) => [pad + (1 - (x - f.minX) / (f.maxX - f.minX)) * size, pad + (1 - (z - f.minZ) / (f.maxZ - f.minZ)) * size] as const;
+  const known = (p: { x: number; z: number }) => isExplored(map, p.x, p.z);
+  g.fillStyle = '#cdb988';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.strokeStyle = '#8b7448';
+  g.lineWidth = 2;
+  g.strokeRect(pad - 5, pad - 5, size + 10, size + 10);
+  const [w, d] = [size / map.cols, size / map.rows];
+  map.explored.forEach((v, i) => {
+    if (!v) return;
+    const c = map.cols - 1 - (i % map.cols);
+    const r = map.rows - 1 - Math.floor(i / map.cols);
+    g.fillStyle = (c + r) % 2 ? '#8f9a5e' : '#96a165';
+    g.fillRect(pad + c * w, pad + r * d, w + 0.5, d + 0.5);
+  });
+  g.fillStyle = '#3d4a22';
+  for (const t of world.trees) if (!t.border && known(t)) g.fillRect(at(t.x, t.z)[0] - 1, at(t.x, t.z)[1] - 1, 2, 2);
+  g.fillStyle = '#5b5148';
+  for (const n of nodes) if (n.type !== 'tree' && n.type !== 'herb' && known(n)) g.fillRect(at(n.x, n.z)[0] - 1.5, at(n.x, n.z)[1] - 1.5, 3, 3);
+  g.strokeStyle = '#8d2b1f';
+  g.lineWidth = 2.5;
+  for (const a of areas.filter(known)) {
+    const [x, y] = at(a.x, a.z);
+    g.beginPath();
+    g.arc(x, y, 4, 0, Math.PI * 2);
+    g.stroke();
+  }
+}
+
+/** Books, instruments, and the map of the Reach, which grows as you walk it. */
+function Study() {
+  const known = useGame((s) => s.map.explored.reduce((n, v) => n + v, 0));
+  const { canvas, texture } = useMemo(chartTexture, []);
+  useEffect(() => () => texture.dispose(), [texture]);
+  useEffect(() => {
+    drawChart(canvas, gameStore.get()!.map);
+    texture.needsUpdate = true;
+    // A new `map` comes with every tick, but only this changes it.
+  }, [canvas, texture, known]);
   return (
     <group>
-      <Prop name="tannery" />
-      <group position={[-2.2, 0, -1.2]} rotation={[0, 0.15, 0]}>
-        <Prop name="tan_frame" />
-        <Prop name="hide_wolf" position={[0, 1.29, 0]} />
-      </group>
-      {/* The second frame fills only while work is under way */}
-      <group position={[1.7, 0, -1.4]} rotation={[0, -0.2, 0]}>
-        <Prop name="tan_frame" />
-        {working && <Prop name="hide_scraped" position={[0, 1.29, 0]} />}
-      </group>
-      {/* Folded pelts from the stash, on the bench */}
-      {Array.from({ length: pelts }, (_, i) => (
-        <Prop key={i} name="pelt" position={[-1.7 + (i % 2) * 0.95, 0.66 + Math.floor(i / 2) * 0.13, 1.84]} rotation={[0, i * 0.35, 0]} />
-      ))}
-      <Prop name="barrel" position={[3.5, 0, 0.3]} />
+      <Prop name="study" />
+      <mesh position={[-0.9, 0.902, 0.55]} rotation={[-Math.PI / 2, 0, 0.03]} receiveShadow>
+        <planeGeometry args={[1.75, 1.4]} />
+        <meshLambertMaterial map={texture} />
+      </mesh>
     </group>
   );
 }
@@ -318,7 +354,7 @@ const smooth = (t: number) => THREE.MathUtils.smoothstep(t, 0, 1);
 /** Bright enough to read as gold under a gray sky. */
 const goldMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#b8791c', emissiveIntensity: 0.42 });
 
-/** Marks a plot that can be built on: a golden hammer bobbing over the middle, always broadside to the camera. It strikes while the building goes up. */
+/** Marks a building that can be repaired: a golden hammer bobbing over the middle, always broadside to the camera. It strikes while the work goes on. */
 function BuildMarker({ x, z, working }: { x: number; z: number; working: boolean }) {
   const ref = useRef<THREE.Mesh>(null);
   const gltf = useGltf(model('hammer'));
@@ -335,32 +371,55 @@ function BuildMarker({ x, z, working }: { x: number; z: number; working: boolean
   return <mesh ref={ref} geometry={geometry} material={goldMaterial} rotation={[0, 0, -0.45, 'YXZ']} castShadow />;
 }
 
+const RUIN: Record<BuildingId, { model: string; growth: [name: string, x: number, z: number, scale: number, yaw: number][] }> = {
+  lumberYard: { model: 'lumber_yard_ruin', growth: [['bramble', 2.6, -2.4, 1.1, 0.4], ['fern', 0.9, 1.6, 1, 1], ['fern', -3.7, -0.7, 1.1, 2]] },
+  forge: { model: 'forge_ruin', growth: [['bramble', 1.7, -2.3, 1, 1.4], ['fern', -2.6, -0.4, 1.1, 0.3], ['fern', 2.3, 0.2, 0.9, 2.2]] },
+  study: { model: 'study_ruin', growth: [['bramble', 3.4, -0.4, 1, 0.8], ['fern', 1.6, -0.8, 1.1, 2], ['fern', -0.4, -1.9, 1, 0.5]] },
+};
+
+/** A building as it was found. */
+function Ruin({ building, x, z }: { building: BuildingId; x: number; z: number }) {
+  const { model, growth } = RUIN[building];
+  return (
+    <>
+      <Prop name={model} />
+      {growth.map(([name, dx, dz, scale, yaw], i) => (
+        <ForestModel key={i} name={name} scale={scale} position={[dx, h(x + dx, z + dz) - h(x, z) - 0.05, dz]} rotation={[0, yaw, 0]} />
+      ))}
+    </>
+  );
+}
+
 function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: number; z: number }) {
   const built = useGame((s) => s.buildings[building].built);
   const working = useGame((s) => !!s.buildings[building].construction);
-  // Nothing to see until somebody is here who could use it.
-  const there = useGame((s) => {
-    const e = s.entities[id];
-    return e?.type === 'structure' && !e.spent;
-  });
-  const builder = useGame((s) => livesHere(config.buildings.builder, s));
-  if (!there) return building === 'forge' ? <group position={[x, h(x, z), z]}><ForgeGlow /></group> : null;
+  // Somebody to mend it, and somebody to use it
+  const wanted = useGame((s) => livesHere(config.buildings.builder, s) && hasWorker(config.buildings.buildings[building], s));
   return (
     <group position={[x, h(x, z), z]} {...clickable(id, 'interact')}>
-      {/* Unseen, but it makes the whole plot clickable */}
+      {/* Unseen, but it makes the whole place clickable */}
       <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
         <planeGeometry args={[8, 7]} />
       </mesh>
       {building === 'forge' && <ForgeGlow />}
-      {!built && <Prop name="foundation" />}
-      {!built && builder && <BuildMarker x={x} z={z} working={working} />}
-      {built && (
-        <SeeThrough key={building} size={[8, 4.2, 7]}>
-          {building === 'lumberYard' && <LumberYard />}
-          {building === 'forge' && <Forge />}
-          {building === 'tannery' && <Tannery />}
-        </SeeThrough>
-      )}
+      {!built && (wanted || working) && <BuildMarker x={x} z={z} working={working} />}
+      <SeeThrough key={String(built)} size={[8, 4.2, 7]}>
+        {!built && <Ruin building={building} x={x} z={z} />}
+        {built && building === 'lumberYard' && <LumberYard />}
+        {built && building === 'forge' && <Forge />}
+        {built && building === 'study' && <Study />}
+      </SeeThrough>
+    </group>
+  );
+}
+
+/** Where a workshop lays out what is finished. */
+function GoodsStand({ building, x, z, yaw }: { building: BuildingId; x: number; z: number; yaw: number }) {
+  const built = useGame((s) => s.buildings[building].built);
+  if (!built) return null;
+  return (
+    <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...clickable(`goods-${building}`, 'interact')}>
+      <Prop name="goods_table" />
     </group>
   );
 }
@@ -372,8 +431,6 @@ function OutpostDressing() {
   );
   return (
     <group>
-      <Placed name="ruin_a" x={0.8} z={-25.8} yaw={0.1} />
-      <Placed name="ruin_b" x={14.4} z={-11.6} yaw={Math.PI / 2 + 0.12} />
       <Tent name="tent_torn" x={10.6} z={-10.4} yaw={-0.7} />
       <Placed name="wagon" x={9} z={-4.6} yaw={0.45} />
       <Placed name="log_seat" x={-2.6} z={-16.6} yaw={0.95} />
@@ -404,8 +461,10 @@ function OutpostDressing() {
 export function Outpost() {
   return (
     <group>
+      <HeroInView />
       <Palisade />
       <OutpostDressing />
+      {config.zone.structures.map((s) => s.plot && s.goods && <GoodsStand key={s.id} building={s.plot} {...s.goods} />)}
       {config.zone.structures.map((s) => {
         if (s.structure === 'campfire') return <Campfire key={s.id} id={s.id} x={s.x} z={s.z} />;
         if (s.structure === 'stash') return <Stash key={s.id} id={s.id} x={s.x} z={s.z} />;

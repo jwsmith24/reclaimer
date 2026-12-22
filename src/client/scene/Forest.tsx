@@ -1,6 +1,6 @@
 // Thornwood itself: our own Blender-built trees, rocks and undergrowth (see art/forest.py),
 // drawn instanced, plus the weather over it.
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/world';
@@ -15,12 +15,41 @@ const model = (name: string) => `forest/${name}.glb`;
 /** Shared clock for the wind, in seconds. */
 const wind = { value: 0 };
 
+/** Where the hero is, as the camera sees it, and how high the ground is there. */
+const hero = { at: { value: new THREE.Vector3(0, 0, -1) }, ground: { value: 0 } };
+
+/** Keeps track of the hero for everything with a window in it. */
+export function HeroInView() {
+  useFrame(({ camera }) => {
+    const { x, z } = controller.pos;
+    hero.ground.value = world.heightAt(x, z);
+    hero.at.value.set(x, hero.ground.value + 1, z).applyMatrix4(camera.matrixWorldInverse);
+  });
+  return null;
+}
+
+/** Models in here stay solid, and open up around the hero wherever they come between them and the camera. */
+export const Windowed = createContext(false);
+
+/**
+ * What a shader needs to open such a window: `grain` softens its edge. Things below the knee stay, as they hide nothing.
+ */
+const WINDOW = `
+  vec3 seenAt = -vViewPosition;
+  float along = dot(seenAt, uHero) / dot(uHero, uHero);
+  float gap = distance(seenAt, uHero * along);
+  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float above = cameraPosition.y + dot(seenAt, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) - uGround;
+  if (along < 0.93 && above > 0.7 && gap < 0.9 + 0.7 * grain) discard;
+  // Whatever the camera is right up against
+  if (length(seenAt) < 0.5 + 0.7 * grain) discard;`;
+
 /**
  * Vertex-colored material for the forest models. Needles are single triangles with normals
  * that point out of the crown; the usual flip for back faces would turn half of them black.
  * `sway` bends the model in the wind, more the higher up a vertex is.
  */
-export function forestMaterial(sway = 0): THREE.MeshLambertMaterial {
+export function forestMaterial(sway = 0, windowed = false): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     s.uniforms.uWind = wind;
@@ -28,6 +57,13 @@ export function forestMaterial(sway = 0): THREE.MeshLambertMaterial {
       '#include <normal_fragment_begin>',
       THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'),
     );
+    if (windowed) {
+      s.uniforms.uHero = hero.at;
+      s.uniforms.uGround = hero.ground;
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uHero;\nuniform float uGround;')
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${WINDOW}`);
+    }
     if (!sway) return;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace(
       '#include <begin_vertex>',
@@ -42,7 +78,7 @@ export function forestMaterial(sway = 0): THREE.MeshLambertMaterial {
       transformed.z += bend * 0.6 * sin(uWind * 0.7 + phase * 1.7);`,
     );
   };
-  m.customProgramCacheKey = () => `forest-${sway}`;
+  m.customProgramCacheKey = () => `forest-${sway}-${windowed}`;
   return m;
 }
 
@@ -60,7 +96,8 @@ type OwnModelProps = { name: string; scale?: number; sway?: number } & Omit<Thre
 /** One of our own models placed in the world, with its own material so hover glow stays per entity. */
 export function OwnModel({ path, scale = 1, sway = 0, ...props }: Omit<OwnModelProps, 'name'> & { path: string }) {
   const gltf = useGltf(path);
-  const { geometry, material } = useMemo(() => ({ geometry: geometryOf(gltf), material: forestMaterial(sway) }), [gltf, sway]);
+  const windowed = useContext(Windowed);
+  const { geometry, material } = useMemo(() => ({ geometry: geometryOf(gltf), material: forestMaterial(sway, windowed) }), [gltf, sway, windowed]);
   return <mesh geometry={geometry} material={material} scale={scale} castShadow receiveShadow {...props} />;
 }
 
@@ -230,11 +267,12 @@ const UNDERGROWTH = [
 /** True where the ground should stay bare: the road, the ore camp, around ore and around what is worth finding. */
 function trodden(x: number, z: number) {
   const { camp, cart, nodes, crypt, hunter, mill } = config.zone;
+  if ((world.toStream({ x, z })?.gap ?? 9) < 2) return true;
   if (mill.clearings.some((c, i) => Math.hypot(x - c.x, z - c.z) < (i ? 2 : 9))) return true;
   // Brush grows over the back of the crypt, but not up through its floor.
   if ((Math.hypot(x - crypt.building.x, z - crypt.building.z) < 5 && x < crypt.building.x + 1.5) || Math.hypot(x - crypt.door.x + 5, z - crypt.door.z) < 4.5) return true;
-  if (crypt.clues.some((c) => c.look === 'camp' && Math.hypot(x - c.x, z - c.z) < 2.6)) return true;
-  if (Math.hypot(x - cart.x, z - cart.z) < 2.2) return true;
+  if (Math.hypot(x - cart.x, z - cart.z) < 2.2 || world.toRuts({ x, z }) < 1.1) return true;
+  if (cart.clues.some((c) => Math.hypot(x - c.x, z - c.z) < 1.5)) return true;
   if (Math.hypot(x - hunter.x, z - hunter.z) < 2) return true;
   if (Math.abs(x + Math.sin(z * 0.08) * 2) < 3.4 && z < 30) return true;
   if (Math.hypot(x - camp.x, z - camp.z) < camp.radius - 1) return true;

@@ -343,7 +343,7 @@ def joss():
 
 
 def anna():
-    """Maud's sister: thirty-odd, a miller's plain wool, a shawl for the road, and one long braid."""
+    """The scholar: thirty-odd, plain wool, a shawl for the road, one long braid, a satchel full of paper and a notebook that is never shut."""
     who = Looks(skin=(0.355, 0.215, 0.150), flush=(0.320, 0.120, 0.090), stubble=None, hair=(0.092, 0.036, 0.016), iris=(0.050, 0.085, 0.060), scar=False, seed=6,
                 neck=0.90, jaw=0.91, brow=0.25, nose=0.74, slim=0.80, lips=1.25, chin=0.75, hollows=0.4, cheeks=0.20, lids=0.5, mouth=0.80, brows=64)
     dress, shift, shawl = (0.074, 0.082, 0.050), (0.225, 0.205, 0.170), (0.120, 0.062, 0.036)
@@ -382,6 +382,23 @@ def anna():
     c.lump((0.150, 1.015, 0.070), (0.034, 0.048, 0.026), (0.110, 0.070, 0.042), "hips", 7, 12)
     strand(c, [(0.135, 1.095, 0.076), (0.150, 1.055, 0.080)], [0.005, 0.007], (0.06, 0.036, 0.022))
     c.tie("hips")
+    # A satchel on the other side, with more paper in it than it was made for
+    hide, flap = (0.105, 0.055, 0.028), (0.080, 0.040, 0.020)
+    c.b.box(G(-0.215, 0.800, 0.010), G(-0.200, 1.010, 0.010), 0.075, 0.250, hide, 3, 0.004)
+    c.b.box(G(-0.256, 0.880, 0.010), G(-0.238, 1.022, 0.010), 0.012, 0.262, flap, 3, 0.003)
+    c.b.box(G(-0.252, 1.020, 0.010), G(-0.165, 1.022, 0.010), 0.012, 0.262, flap, 2, 0.002)
+    c.b.box(G(-0.264, 0.868, 0.010), G(-0.260, 0.905, 0.010), 0.008, 0.030, BRASS, 1)
+    for z, r, up in ((0.090, 0.022, 0.150), (0.045, 0.019, 0.115), (-0.050, 0.023, 0.135)):
+        c.b.tube([G(-0.205, 0.95, z), G(-0.200 - 0.02 * r, 1.02 + up, z - 0.35 * up)], [r, r], 9, (0.360, 0.315, 0.225))
+    strand(c, [(-0.190, 1.015, 0.120), (-0.120, 1.110, 0.125), (-0.030, 1.200, 0.140)], [0.013, 0.013, 0.013], flap)
+    strand(c, [(-0.190, 1.015, -0.100), (-0.110, 1.110, -0.115), (-0.020, 1.200, -0.125)], [0.013, 0.013, 0.013], flap)
+    c.tie("hips")
+    # The notebook, held against her
+    o = G(0.332, 0.865, 0.045)
+    c.b.box(o + G(-0.030, 0, -0.085), o + G(-0.030, 0, 0.085), 0.020, 0.115, (0.360, 0.320, 0.240), 2)
+    for s in (-1, 1):
+        c.b.box(o + G(-0.030 + s * 0.013, 0, -0.092), o + G(-0.030 + s * 0.013, 0, 0.092), 0.006, 0.124, (0.050, 0.070, 0.095), 2)
+    c.tie("hand_l")
 
     # Shawl: round the shoulders, pinned on the chest, its point down the back
     around = [Lump("chest", (0, 1.370, -0.006), (0.150, 0.150, 0.100))] + torso(0.006) + arms(0.006)
