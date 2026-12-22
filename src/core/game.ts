@@ -385,14 +385,14 @@ export class Game {
     // The new health comes full, but eating again is not a way to heal.
     p.hp = Math.min(p.maxHp, hp + Math.max(0, p.maxHp - before));
     this.emit({ type: 'ate', entityId: p.id, item });
-    this.emit({ type: 'notice', message: `You eat the ${name}. +${health} health and +${energyPerSecond} energy a second for ${Math.round(seconds / 60)} minutes.`, tone: 'good' });
+    this.emit({ type: 'notice', message: `You eat the ${name}. +${health} health and +${energyPerSecond} energy a second and quicker recovery for ${Math.round(seconds / 60)} minutes.`, tone: 'good' });
   }
 
   private startMeal(p: PlayerEntity, item: FoodId, ms: number) {
-    const { health, energyPerSecond } = this.cfg.items.food[item];
+    const { health, energyPerSecond, restMultiplier } = this.cfg.items.food[item];
     this.endMeal(p);
     p.maxHp += health;
-    p.auras.push({ id: 'fed', name: 'Well Fed', magnitude: 0, meal: { item, health, energyPerSecond }, expiresAt: this.state.now + ms });
+    p.auras.push({ id: 'fed', name: 'Well Fed', magnitude: 0, meal: { item, health, energyPerSecond, restMultiplier }, expiresAt: this.state.now + ms });
   }
 
   private endMeal(p: PlayerEntity) {
@@ -440,7 +440,12 @@ export class Game {
       this.emit({ type: 'notice', message: 'Your meal has worn off.', tone: 'info' });
     }
     p.auras = p.auras.filter((a) => a.expiresAt > now);
-    const energyRegen = pc.energyRegenPerSecond + (p.auras.find((a) => a.id === 'fed')?.meal?.energyPerSecond ?? 0);
+    // In a fight energy comes back quickly, to keep blows coming. Between fights you take your time, unless you have eaten.
+    const engaged = this.isEngaged(p);
+    const resting = !engaged && now - p.lastCombatAt >= pc.healthRegenDelaySeconds * 1000;
+    const meal = p.auras.find((a) => a.id === 'fed')?.meal;
+    const recovery = meal?.restMultiplier ?? 1;
+    const energyRegen = (resting ? pc.restingEnergyRegenPerSecond * recovery : pc.energyRegenPerSecond) + (meal?.energyPerSecond ?? 0);
     p.energy = Math.min(p.maxEnergy, p.energy + energyRegen * dt);
     // Sprinting drains energy while actually moving; at zero it stops.
     if (p.sprinting && now - p.lastMoveAt < 250) {
@@ -451,9 +456,8 @@ export class Game {
       }
     }
 
-    const engaged = this.isEngaged(p);
-    if (!engaged && now - p.lastCombatAt >= pc.healthRegenDelaySeconds * 1000 && p.hp < p.maxHp) {
-      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * pc.healthRegenPercentPerSecond * dt);
+    if (resting && p.hp < p.maxHp) {
+      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * pc.healthRegenPercentPerSecond * recovery * dt);
     }
     if (this.world.inOutpost(p.pos) && !engaged) {
       p.hp = p.maxHp;

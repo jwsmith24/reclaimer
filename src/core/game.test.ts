@@ -906,7 +906,7 @@ describe('Roast Wolf', () => {
     const g = setup();
     const { game, advance, p, teleport } = g;
     const food = game.cfg.items.food.roastMeat;
-    const { maxHealth, energyRegenPerSecond } = game.cfg.player;
+    const { maxHealth, restingEnergyRegenPerSecond } = game.cfg.player;
     game.state.stash.meat = 4;
     const fire = Object.values(game.state.entities).find((e) => e.type === 'structure' && e.structure === 'campfire')!;
     teleport(fire.pos.x, fire.pos.z + 2);
@@ -919,7 +919,7 @@ describe('Roast Wolf', () => {
     expect([p().hp, p().maxHp]).toEqual([maxHealth + food.health, maxHealth + food.health]);
     p().energy = 0;
     advance(1000);
-    expect(p().energy).toBeCloseTo(energyRegenPerSecond + food.energyPerSecond, 0);
+    expect(p().energy).toBeCloseTo(restingEnergyRegenPerSecond * food.restMultiplier + food.energyPerSecond, 0);
     // A second helping starts the clock again, and neither stacks nor heals.
     advance(300_000);
     p().hp = 100;
@@ -944,5 +944,36 @@ describe('Roast Wolf', () => {
     expect(errors(game.drainEvents())).toContain("You can't eat in the middle of a fight");
     (game as unknown as { killPlayer(x: PlayerEntity): void }).killPlayer(p());
     expect([p().hp, p().maxHp]).toEqual([game.cfg.player.maxHealth, game.cfg.player.maxHealth]);
+  });
+});
+
+describe('recovery between fights', () => {
+  /** What a second of rest gives back, `sinceFight` seconds after the last blow. */
+  function rest(sinceFight: number, fed: boolean) {
+    const { game, p: hero, advance, teleport } = setup();
+    teleport(0, 40);
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') e.state = 'dead';
+    if (fed) {
+      hero().bag[0] = { item: 'roastMeat', count: 1 };
+      game.handle({ type: 'eat', entityId: hero().id, bagIndex: 0 });
+    }
+    const p = hero();
+    p.hp = 50;
+    p.energy = 0;
+    p.lastCombatAt = game.state.now - sinceFight * 1000;
+    advance(1000);
+    return { hp: p.hp - 50, energy: p.energy };
+  }
+
+  it('is slow, and quicker on a full stomach', () => {
+    expect(rest(60, true).hp).toBeGreaterThan(rest(60, false).hp * 1.4);
+    expect(rest(60, true).energy).toBeGreaterThan(rest(60, false).energy * 1.4);
+  });
+
+  it('leaves energy in a fight as it was', () => {
+    const { player } = setup().game.cfg;
+    expect(rest(0, false).hp).toBe(0);
+    expect(rest(0, false).energy).toBeCloseTo(player.energyRegenPerSecond, 0);
+    expect(rest(60, false).energy).toBeLessThan(player.energyRegenPerSecond);
   });
 });
