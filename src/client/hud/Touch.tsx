@@ -1,6 +1,7 @@
-import type { MouseEvent, PointerEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { controller } from '../controller';
 import { gameStore, localPlayer, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
+import { stickView } from '../touch';
 import { promptFor, useFrameNow } from './Frames';
 
 /**
@@ -19,10 +20,32 @@ export const press = (act: () => void) => ({
   },
 });
 
-/** How to get about, until you have. */
-export function TouchHint() {
-  const steered = useUi((u) => u.steered);
-  return steered ? null : <div className="touch-hint">Tap to go somewhere, or hold and drag to run. Two fingers look around.</div>;
+/** Where the thumb is steering, or a hint of where to put it. */
+export function Stick() {
+  const base = useRef<HTMLDivElement>(null);
+  const knob = useRef<HTMLDivElement>(null);
+  const [used, setUsed] = useState(false);
+  useEffect(() => {
+    stickView.show = (at) => {
+      if (!base.current || !knob.current) return;
+      if (at) setUsed(true);
+      base.current.classList.toggle('held', !!at);
+      base.current.style.left = at ? `${at.x}px` : '';
+      base.current.style.top = at ? `${at.y}px` : '';
+      knob.current.style.transform = at ? `translate(${at.dx}px, ${at.dy}px)` : '';
+    };
+    return () => {
+      stickView.show = () => {};
+    };
+  }, []);
+  return (
+    <>
+      <div className="stick" ref={base}>
+        <div className="stick-knob" ref={knob} />
+      </div>
+      {!used && <div className="stick-hint">Drag here to move, on the right to look. Tap the ground to go there.</div>}
+    </>
+  );
 }
 
 /** What E does, as a button under the thumb. */

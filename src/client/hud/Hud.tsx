@@ -9,7 +9,7 @@ import { CombatLog } from './CombatLog';
 import { QuestLog, QuestTracker } from './Quests';
 import { SoundControls } from './SoundControls';
 import { StanceBar } from './StanceBar';
-import { MoveButtons, TouchHint, TouchMenu, UseButton } from './Touch';
+import { MoveButtons, Stick, TouchMenu, UseButton } from './Touch';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
 
 /** Covers the world until the models have downloaded. */
@@ -110,7 +110,7 @@ export function Hud() {
   }, []);
   return (
     <div className={`hud ${touch ? 'touch' : ''}`} onContextMenu={(e) => touch && e.preventDefault()}>
-      {touch && <TouchHint />}
+      {touch && <Stick />}
       <div className="vignette" />
       <CombatFlash />
       <TravelFade />

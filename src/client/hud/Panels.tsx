@@ -752,9 +752,10 @@ export function DebugPanel() {
 }
 
 const TOUCH_CONTROLS = [
+  ['Drag left', 'Move'],
+  ['Drag right', 'Look around'],
+  ['Pinch right', 'Zoom'],
   ['Tap ground', 'Go there'],
-  ['Hold and drag', 'Run toward your finger'],
-  ['Two fingers', 'Drag to look around, pinch to zoom'],
   ['Tap a thing', 'Go and use it, or loot it'],
   ['Tap an enemy', 'Select it; tap again to close in'],
   ['Abilities', 'Turn you to face the enemy'],

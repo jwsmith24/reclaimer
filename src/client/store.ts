@@ -78,8 +78,6 @@ export interface UiState {
   helpOpen: boolean;
   /** Played with fingers rather than a mouse. */
   touch: boolean;
-  /** Has moved by touch, so needs no telling how. */
-  steered: boolean;
   /** Moving at a walk rather than a run. Sprinting overrides it. */
   walking: boolean;
   /** Weapon in hand, or on its way there. The hero's model decides; this is for the HUD. */
@@ -101,7 +99,6 @@ export const uiStore = createStore<UiState>({
   debugOpen: false,
   helpOpen: !touchFirst,
   touch: touchFirst,
-  steered: false,
   walking: false,
   drawn: false,
   hoverId: null,
