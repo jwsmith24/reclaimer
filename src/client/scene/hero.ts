@@ -243,7 +243,7 @@ export const backingUp = (heading: number) => Math.abs(heading) > Math.PI * 0.6;
  * not the eased one: the speed changes at once, and an old stride length would make the legs whirl.
  */
 export const heroStrides = (meters: number, pace: number, heading: number, walk: number) =>
-  backingUp(heading) ? -meters / mix(2.4, 1.2, walk) : meters / mix(mix(3.7, 5.8, clamp(pace - 1, 0, 1)), WALK_STRIDE, walk);
+  backingUp(heading) ? -meters / mix(2.4, 1.2, walk) : meters / mix(mix(3.7, 4.8, clamp(pace - 1, 0, 1)), WALK_STRIDE, walk);
 
 /** Both arms and the body for a two-handed blow: 0 is raised over the right shoulder, 1 has landed. */
 function chop(r: Rig, t: number, low: number, k = 1) {
@@ -335,7 +335,7 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   let rise = 0;
   if (run * strafe > 0.01) {
     const k = run * strafe;
-    rise += strafe * play(r, STRAFE_CLIP, m.stride, k, { reach: mix(1.2, 1.45, sprint), arms: { l: left && m.shield ? 0.4 : 1, r: 1 }, mirrored: left });
+    rise += strafe * play(r, STRAFE_CLIP, m.stride, k, { reach: mix(1.2, 1.32, sprint), arms: { l: left && m.shield ? 0.4 : 1, r: 1 }, mirrored: left });
     // Square the chest up a little, and fully for a blow, so it lands ahead.
     const square = (left ? -1 : 1) * mix(0.55, 1.15, m.sinceSwing < 700 ? 1 : 0) * k;
     r.turn('spine', 0, square * 0.5);
@@ -347,8 +347,8 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
     const ready = m.armed ? smooth(m.draw, 0.5, 0.9) : 0;
     const gaits = [
       [RUN_CLIP, (1 - ready) * (1 - sprint), 1.2],
-      [SPRINT_CLIP, (1 - ready) * sprint, 1.12],
-      [ARMED_RUN_CLIP, ready, mix(1.05, 1.2, sprint)],
+      [SPRINT_CLIP, (1 - ready) * sprint, 1.05],
+      [ARMED_RUN_CLIP, ready, mix(1.05, 1.12, sprint)],
     ] as const;
     for (const [clip, share, reach] of gaits) if (share > 0.01) rise += (1 - strafe) * share * play(r, clip, m.stride, k * share, { reach });
     r.turn('hips', 0.06 * sprint * ready * k, heading * k);
