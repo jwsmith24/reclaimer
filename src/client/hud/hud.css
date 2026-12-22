@@ -374,23 +374,24 @@ button.glow {
   right: 58px;
   top: 14px;
 }
-.sound {
+.menu {
   position: absolute;
   top: 14px;
   right: 14px;
   z-index: 5;
   pointer-events: auto;
 }
-.sound-toggle {
+.menu-toggle {
   width: 38px;
   padding-left: 0;
   padding-right: 0;
 }
-.sound-panel {
+.menu-panel {
   position: absolute;
   top: 42px;
   right: 0;
-  width: 210px;
+  box-sizing: border-box;
+  width: 204px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -400,18 +401,32 @@ button.glow {
   border-radius: 6px;
   font-size: 12px;
 }
-.sound-panel label {
+.menu-panel label {
   display: grid;
   grid-template-columns: 46px 1fr 24px;
   align-items: center;
   gap: 6px;
 }
-.sound-panel input {
+.menu-panel .hint {
+  margin: 0;
+}
+.menu-panel textarea {
+  height: 70px;
+  font: 11px monospace;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.menu-panel input {
   width: 100%;
   accent-color: var(--gold-bright);
 }
-.sound-panel .panel-title {
+.menu-panel .panel-title {
   margin-bottom: 0;
+}
+.menu-panel button + .panel-title {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--panel-edge);
 }
 .panel-title {
   font-weight: bold;
@@ -1532,6 +1547,67 @@ button.glow {
   margin: 0;
   padding: 5px 18px;
 }
+/* Until you begin there is only the card, with nothing showing through it. */
+.hud:has(> .intro:not(.leaving)) > :not(.intro, .loading, .vignette) {
+  opacity: 0;
+  visibility: hidden;
+}
+.intro-note {
+  margin: 12px auto 0;
+  max-width: 440px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+.intro-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+.intro-choices button {
+  margin: 0;
+  padding: 9px 26px;
+  font-size: 16px;
+}
+.intro-code {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 110px;
+  margin-top: 12px;
+  padding: 8px;
+  /* Any smaller and an iPhone zooms in on it. */
+  font: 16px monospace;
+  color: #e8dcc4;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.intro-link {
+  padding: 0;
+  color: var(--gold-bright);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+}
+.save-trouble {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 40;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 92vw;
+  padding: 5px 14px;
+  font-size: 13px;
+  color: #ffd9c4;
+  background: #5a2114;
+  border-radius: 0 0 6px 6px;
+}
 @keyframes intro-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -1806,7 +1882,7 @@ body {
   z-index: 5;
 }
 .touch-menu button,
-.touch .sound-toggle {
+.touch .menu-toggle {
   width: 40px;
   height: 40px;
   padding: 0;
@@ -1816,7 +1892,7 @@ body {
 .touch-menu button.on {
   border-color: var(--gold-bright);
 }
-.touch .sound {
+.touch .menu {
   top: var(--top);
   right: var(--right);
 }
@@ -2097,4 +2173,19 @@ body {
   color: #ffe3b0;
   background: #5c3a18;
   border-color: #c98a3c;
+}
+
+/* Drawn icons fill their buttons more than letters would. */
+.ability-icon .sword-icon {
+  width: 34px;
+  height: 34px;
+}
+.bag-slot:not(.equip-cell *) .slot-icon .sword-icon {
+  width: 34px;
+  height: 34px;
+}
+.touch-menu .sword-icon,
+.menu-toggle .sword-icon {
+  width: 24px;
+  height: 24px;
 }

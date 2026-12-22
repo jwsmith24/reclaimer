@@ -44,8 +44,8 @@ export interface ItemsConfig {
   gear: Record<GearId, GearConfig>;
   /** Grave goods, and what one gives when broken down at the stash. */
   relics: Record<RelicId, { name: string; description: string; scrap: Partial<Record<Material, number>> }>;
-  /** Meals: what one adds to health and to energy every second, and for how long. Another only starts the time again. */
-  food: Record<FoodId, { name: string; description: string; health: number; energyPerSecond: number; seconds: number }>;
+  /** Meals: what one adds to health and to energy every second, how many times as fast you recover between fights, and for how long. Another only starts the time again. */
+  food: Record<FoodId, { name: string; description: string; health: number; energyPerSecond: number; restMultiplier: number; seconds: number }>;
   keys: Record<KeyId, { name: string; description: string }>;
   ammo: Record<AmmoId, { name: string; description: string }>;
   upgrades: Record<UpgradeId, UpgradeConfig>;

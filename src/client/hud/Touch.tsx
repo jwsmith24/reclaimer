@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 
 import { controller } from '../controller';
 import { gameStore, localPlayer, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
 import { stickView } from '../touch';
+import { LockIcon, MapIcon, SatchelIcon, ScrollIcon, SprintIcon, TargetIcon } from './icons';
 import { promptFor, useFrameNow } from './Frames';
 
 /**
@@ -55,7 +56,7 @@ export function UseButton() {
   if (!prompt) return null;
   return (
     <button className={`use-button ${prompt.locked ? 'locked' : ''}`} {...press(() => sendIntent({ type: 'interact' }))}>
-      <span>{prompt.locked ? '🔒' : prompt.icon}</span> {prompt.verb}
+      <span>{prompt.locked ? <LockIcon /> : prompt.icon}</span> {prompt.verb}
     </button>
   );
 }
@@ -66,11 +67,11 @@ export function MoveButtons() {
   return (
     <div className="stance-bar">
       <button className={`stance ${sprinting ? 'on' : ''}`} aria-pressed={sprinting} {...press(() => controller.toggleSprint())}>
-        <span className="stance-icon">💨</span>
+        <span className="stance-icon"><SprintIcon /></span>
         <span className="stance-name">Sprint</span>
       </button>
       <button className="stance" {...press(() => sendIntent({ type: 'tabTarget' }))}>
-        <span className="stance-icon">🎯</span>
+        <span className="stance-icon"><TargetIcon /></span>
         <span className="stance-name">Target</span>
       </button>
     </div>
@@ -82,9 +83,9 @@ export function TouchMenu() {
   const { bagOpen, questsOpen, mapOpen, helpOpen } = useUi((u) => u);
   const shut = { bagOpen: false, questsOpen: false, mapOpen: false, helpOpen: false, panel: null };
   const items = [
-    ['Bag', '🎒', bagOpen, { bagOpen: !bagOpen }],
-    ['Quests', '📜', questsOpen, { questsOpen: !questsOpen }],
-    ['Map', '🗺', mapOpen, { mapOpen: !mapOpen }],
+    ['Bag', <SatchelIcon />, bagOpen, { bagOpen: !bagOpen }],
+    ['Quests', <ScrollIcon />, questsOpen, { questsOpen: !questsOpen }],
+    ['Map', <MapIcon />, mapOpen, { mapOpen: !mapOpen }],
     ['Controls', '?', helpOpen, { helpOpen: !helpOpen }],
   ] as const;
   return (

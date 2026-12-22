@@ -70,8 +70,8 @@ export interface Aura {
   expiresAt: number;
   /** How much slower, or the chance to block, from 0 to 1. */
   magnitude: number;
-  /** What a meal adds while it lasts: most health, and energy every second. */
-  meal?: { health: number; energyPerSecond: number };
+  /** What a meal adds while it lasts: most health, energy every second, and faster recovery between fights. */
+  meal?: { item: FoodId; health: number; energyPerSecond: number; restMultiplier: number };
 }
 
 export interface Cast {

@@ -59,8 +59,20 @@ export class Play {
 
   async start(name = '') {
     await this.page.goto('/');
+    await this.begin(name);
+  }
+
+  /** Signs the charter, from the opening screen. */
+  async begin(name = '') {
     await this.page.locator('#player-name').fill(name);
-    await this.press(this.page.locator('.intro button'));
+    await this.press(this.page.locator('.intro-sign button'));
+    await expect(this.page.locator('.intro')).toHaveCount(0);
+  }
+
+  /** Closes the game and opens it again, then goes on from what was saved. */
+  async comeBack() {
+    await this.page.reload();
+    await this.press(this.page.getByRole('button', { name: 'Continue' }));
     await expect(this.page.locator('.intro')).toHaveCount(0);
   }
 

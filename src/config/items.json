@@ -109,6 +109,7 @@
       "description": "Tough, smoky, and better than going without.",
       "health": 50,
       "energyPerSecond": 2,
+      "restMultiplier": 1.5,
       "seconds": 600
     }
   },

@@ -4,6 +4,7 @@ import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, FoodI
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, totalArmor } from '../../core/interact';
+import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, HideIcon, JerkinIcon, KeyIcon, LanternIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, StringIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -66,7 +67,7 @@ export function PlayerFrame() {
   const now = useGame((s) => s.now);
   return (
     <div className={`unit-frame player-frame ${engaged ? 'in-combat' : ''}`}>
-      <div className="portrait">{p.equipment.mainHand ? MAT_ICON[p.equipment.mainHand] : '✊'}</div>
+      <div className="portrait">{p.equipment.mainHand ? MAT_ICON[p.equipment.mainHand] : <FistIcon />}</div>
       <div className="unit-body">
         <div className="unit-name">
           <span className="player-name">{p.name}</span>
@@ -230,180 +231,24 @@ export function ActionBar() {
   );
 }
 
-const ICONS: Record<AbilityId, ReactNode> = { strike: '⚔', hamstring: '🦵', heavySwing: '💥', bandage: '✚', kick: '🥾', mercy: <AmuletIcon />, shoot: <BowIcon /> };
+const ICONS: Record<AbilityId, ReactNode> = { strike: <StrikeIcon />, hamstring: <HamstringIcon />, heavySwing: <HeavySwingIcon />, bandage: <BandageIcon />, kick: <BootIcon />, mercy: <AmuletIcon />, shoot: <BowIcon /> };
 
 // --------------------------------------------------------------------------
 
-/** A lump of rock with copper flecks, matching the ore nodes in the world. */
-function OreIcon() {
-  return (
-    <svg className="ore-icon" viewBox="0 0 24 24" aria-label="Iron ore">
-      <polygon points="4,17 3,11 7,5 14,3 20,7 21,14 17,20 9,21" fill="#7a7570" stroke="#3a3632" strokeWidth="1" />
-      <polygon points="7,5 14,3 20,7 13,9" fill="#8f8a84" />
-      <polygon points="9,12 12,10 13,13 10,15" fill="#4a5058" />
-      <polygon points="15,13 18,12 17,16" fill="#c3ccd6" />
-      <polygon points="6,14 8,13 8,16" fill="#7a4a34" />
-      <polygon points="12,5 14,6 12,7" fill="#aab4bf" />
-    </svg>
-  );
-}
-
-/** A gold disc with a green stone, on its chain. */
-function AmuletIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M4 2 Q6 10 12 11.5 Q18 10 20 2" fill="none" stroke="#c79a45" strokeWidth="1.4" />
-      <circle cx="12" cy="16" r="6.2" fill="#c79a45" stroke="#6b4c1a" strokeWidth="1" />
-      <ellipse cx="12" cy="16" rx="3" ry="3.7" fill="#3fd69a" stroke="#1c5a42" strokeWidth="0.8" />
-      <ellipse cx="11" cy="14.6" rx="0.9" ry="1.2" fill="#d6fff0" />
-    </svg>
-  );
-}
-
-/** A strung bow with an arrow across it. */
-function BowIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M5 2 Q21 3 22 19" fill="none" stroke="#8a5a32" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M5 2 L22 19" stroke="#ded8c4" strokeWidth="0.9" />
-      <path d="M5 19 L17.5 6.5" stroke="#c9a36a" strokeWidth="1.5" />
-      <polygon points="20,4 18.6,8.2 15.8,5.4" fill="#c3ccd6" />
-      <path d="M4 17 L4 20 L7 20" fill="none" stroke="#e8e2d0" strokeWidth="1.4" />
-    </svg>
-  );
-}
-
-function ArrowIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M4 20 L18 6" stroke="#b98f5a" strokeWidth="1.8" />
-      <polygon points="22,2 20,8.4 15.6,4" fill="#c3ccd6" stroke="#5d6875" strokeWidth="0.7" />
-      <path d="M2.5 17 L6 13.5 M5 19 L8.5 15.5 M7 21.5 L10.5 18" stroke="#e8e2d0" strokeWidth="1.6" />
-    </svg>
-  );
-}
-
-/** A coil of line. */
-function StringIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <g fill="none" stroke="#e4decb" strokeWidth="1.3">
-        <ellipse cx="11" cy="11" rx="8" ry="6.4" />
-        <ellipse cx="11.6" cy="11.8" rx="6.2" ry="4.8" />
-        <ellipse cx="11" cy="11.2" rx="7.2" ry="5.4" />
-        <path d="M18 14 Q21 17 18.5 21" strokeLinecap="round" />
-      </g>
-      <rect x="9.6" y="3.6" width="2.6" height="5" rx="1" fill="#8a7347" />
-    </svg>
-  );
-}
-
-/** A simple sword glyph tinted per material, so wood and iron read apart at a glance. */
-function SwordIcon({ blade, edge }: { blade: string; edge: string }) {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <polygon points="19,2 22,2 22,5 10,17 7,14" fill={blade} stroke={edge} strokeWidth="0.8" />
-      <rect x="4.5" y="13.5" width="7" height="2.2" rx="0.6" transform="rotate(45 8 14.6)" fill="#6b4a2b" />
-      <rect x="3" y="17" width="2.4" height="5" rx="0.8" transform="rotate(45 4.2 19.5)" fill="#4a3020" />
-    </svg>
-  );
-}
-
-/** A sleeveless fur jerkin. */
-function JerkinIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M8 3 L5 5 L4 11 L6 12 L6 21 L18 21 L18 12 L20 11 L19 5 L16 3 L14 6 L10 6 Z" fill="#8a8d92" stroke="#4a4038" strokeWidth="1" />
-      <path d="M10 6 L12 12 L14 6" fill="none" stroke="#5a4a38" strokeWidth="1" />
-      <rect x="6" y="14" width="12" height="1.6" fill="#6b4a2b" />
-    </svg>
-  );
-}
-
-/** Plate cuirass. */
-function PlateIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M7 3 L3 6 L4 11 L6 11 L6 17 L12 21 L18 17 L18 11 L20 11 L21 6 L17 3 L14 5 L10 5 Z" fill="#c3ccd6" stroke="#5d6875" strokeWidth="1" />
-      <path d="M12 5 L12 21 M6 12 Q12 15 18 12" fill="none" stroke="#7d8896" strokeWidth="1" />
-    </svg>
-  );
-}
-
-function ShieldIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <circle cx="12" cy="12" r="9.5" fill="#6b4a2b" stroke="#aab4c0" strokeWidth="2.4" />
-      <path d="M12 3 L12 21 M3 12 L21 12" stroke="#aab4c0" strokeWidth="1.6" />
-      <circle cx="12" cy="12" r="3" fill="#dfe6ef" stroke="#7d8896" strokeWidth="0.8" />
-    </svg>
-  );
-}
-
-function AxeIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <rect x="11" y="2" width="2.4" height="21" rx="1" transform="rotate(35 12 12)" fill="#8a5a32" />
-      <path d="M13 3 L20 7 Q22 13 17 16 Q15 12 10 9 Z" fill="#dfe6ef" stroke="#7d8896" strokeWidth="1" />
-    </svg>
-  );
-}
-
-function HelmetIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M4 14 Q4 4 12 4 Q20 4 20 14 L20 19 L15 19 L15 14 L9 14 L9 19 L4 19 Z" fill="#c3ccd6" stroke="#5d6875" strokeWidth="1" />
-      <rect x="11" y="4" width="2" height="13" fill="#8d98a5" />
-      <rect x="3.5" y="12" width="17" height="2.2" fill="#8d98a5" />
-    </svg>
-  );
-}
-
-/** A fur hood with wolf ears. */
-function WolfHoodIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M4 2 L9 6 L15 6 L20 2 L20 12 Q20 21 12 22 Q4 21 4 12 Z" fill="#8a8d92" stroke="#4a4038" strokeWidth="1" />
-      <path d="M8 12 Q12 8 16 12 L15 18 Q12 20 9 18 Z" fill="#2c2620" />
-    </svg>
-  );
-}
-
-/** A bent belt buckle, green and brown with age. */
-function BuckleIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M5 6 L18 4.5 L20 17.5 L6.5 19.5 Z" fill="none" stroke="#8a5a3c" strokeWidth="3.4" strokeLinejoin="round" />
-      <path d="M5 6 L18 4.5 M20 17.5 L13 18.5" stroke="#6f8a6c" strokeWidth="1.5" />
-      <path d="M5.8 13 L20.5 10.5" stroke="#a9764e" strokeWidth="2.2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function KeyIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="sword-icon">
-      <g fill="none" stroke="#a9834a" strokeWidth="2.6" strokeLinecap="round">
-        <circle cx="7.5" cy="7.5" r="4" />
-        <path d="M10.5 10.5 L20 20 M16.5 16.5 L19 14 M19.5 19.5 L22 17" />
-      </g>
-    </svg>
-  );
-}
-
 /** What a meal does while it lasts. */
-const mealStat = (m: { health: number; energyPerSecond: number }) => `+${m.health} health, +${m.energyPerSecond} energy a second`;
+const mealStat = (m: { health: number; energyPerSecond: number; restMultiplier: number }) =>
+  `+${m.health} health, +${m.energyPerSecond} energy a second, ${Math.round((m.restMultiplier - 1) * 100)}% faster recovery between fights`;
 export const foodStat = (f: FoodId) => `${mealStat(config.items.food[f])} for ${Math.round(config.items.food[f].seconds / 60)} minutes`;
 
 const MAT_ICON: Record<ItemId | WorkOutput, ReactNode> = {
-  wood: '🪵',
+  wood: <WoodIcon />,
   ore: <OreIcon />,
-  herb: '🌿',
-  plank: '▤',
-  pelt: '🐺',
-  meat: '🥩',
-  roastMeat: '🍖',
-  silk: '🕸',
+  herb: <HerbIcon />,
+  plank: <PlankIcon />,
+  pelt: <PeltIcon />,
+  meat: <MeatIcon />,
+  roastMeat: <RoastIcon />,
+  silk: <SilkIcon />,
   bowstring: <StringIcon />,
   arrow: <ArrowIcon />,
   huntersBow: <BowIcon />,
@@ -415,7 +260,7 @@ const MAT_ICON: Record<ItemId | WorkOutput, ReactNode> = {
   ironArmor: <PlateIcon />,
   wolfhideHelmet: <WolfHoodIcon />,
   wolfhideJerkin: <JerkinIcon />,
-  wolfhideSatchel: '🎒',
+  wolfhideSatchel: <SatchelIcon />,
   morvaneAmulet: <AmuletIcon />,
   burialBuckle: <BuckleIcon />,
   burialSword: <SwordIcon blade="#8d5a40" edge="#4a2c1f" />,
@@ -464,6 +309,7 @@ export function BagPanel() {
               <div
                 key={i}
                 className={`bag-slot ${gear || s?.item === 'arrow' || (s && isFood(s.item)) ? 'gear' : ''}`}
+                aria-label={s ? MAT_NAME[s.item] : 'Empty'}
                 data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}\nBreak it down at the stash` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
                 onClick={gear || s?.item === 'arrow' ? () => sendIntent({ type: 'equip', bagIndex: i }) : s && isFood(s.item) ? () => sendIntent({ type: 'eat', bagIndex: i }) : undefined}
               >
@@ -681,19 +527,17 @@ function NameplateCast({ cast }: { cast: Cast }) {
 
 // --------------------------------------------------------------------------
 
+/** Long enough to read, and brisker when more are waiting. */
+const readingMs = (text: string, waiting: number) => Math.min(6500, Math.max(2500, 1200 + text.length * 50)) * (waiting > 2 ? 0.7 : 1);
+
+/** News, one piece at a time in the order it came, and below it why the last thing you tried didn't work. */
 export function Messages() {
-  const touch = useUi((u) => u.touch);
-  const [errors, setErrors] = useState<{ id: number; text: string }[]>([]);
+  const [error, setError] = useState<{ id: number; text: string } | null>(null);
   const [notices, setNotices] = useState<{ id: number; text: string; tone: string }[]>([]);
   useEffect(() => {
     let seq = 0;
-    let lastGoes = 0;
     return onGameEvent((e) => {
-      if (e.type === 'error') {
-        const id = ++seq;
-        setErrors((l) => [...l.filter((x) => x.text !== e.message).slice(-2), { id, text: e.message }]);
-        setTimeout(() => setErrors((l) => l.filter((x) => x.id !== id)), 2000);
-      }
+      if (e.type === 'error') setError({ id: ++seq, text: e.message });
       const notice =
         e.type === 'notice'
           ? { text: e.message, tone: e.tone ?? 'info' }
@@ -701,33 +545,39 @@ export function Messages() {
             ? { text: 'A new rumor is pinned to the board at the outpost.', tone: 'info' }
             : e.type === 'questStarted' || e.type === 'questCompleted'
               ? { text: `Quest ${e.type === 'questStarted' ? 'started' : 'complete'}: ${e.name}`, tone: 'good' }
-            : null;
-      if (notice) {
-        const id = ++seq;
-        // A small screen has room for two at once, so there the rest wait their turn.
-        const touch = uiStore.get().touch;
-        const now = performance.now();
-        lastGoes = touch ? Math.max(now + 4000, lastGoes + 2000) : now + 5500;
-        setNotices((l) => [...(touch ? l : l.slice(-3)), { id, ...notice }]);
-        setTimeout(() => setNotices((l) => l.filter((x) => x.id !== id)), lastGoes - now);
-      }
+              : null;
+      const id = ++seq;
+      // Said once is enough while it is still to be read.
+      if (notice) setNotices((l) => (l.some((x) => x.text === notice.text) ? l : [...l, { id, ...notice }]));
     });
   }, []);
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(() => setError(null), 2000);
+    return () => clearTimeout(t);
+  }, [error]);
+  const notice = notices[0];
+  const crowded = notices.length > 3;
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotices((l) => l.slice(1)), readingMs(notice.text, notices.length - 1));
+    return () => clearTimeout(t);
+  }, [notice?.id, crowded]);
   return (
     <>
       <div className="errors">
-        {errors.map((e) => (
-          <div key={e.id} className="error-text">
-            {e.text}
+        {error && (
+          <div key={error.id} className="error-text">
+            {error.text}
           </div>
-        ))}
+        )}
       </div>
       <div className="notices">
-        {(touch ? notices.slice(0, 2) : notices).map((n) => (
-          <div key={n.id} className={`notice ${n.tone}`}>
-            {n.text}
+        {notice && (
+          <div key={notice.id} className={`notice ${notice.tone}`}>
+            {notice.text}
           </div>
-        ))}
+        )}
       </div>
     </>
   );
@@ -881,38 +731,38 @@ export function Tooltip() {
   );
 }
 
-const STRUCTURE_ACTION: Record<string, { verb: string; icon: string }> = {
-  stash: { verb: 'Stash', icon: '📦' },
-  board: { verb: 'Read', icon: '📜' },
-  campfire: { verb: 'Craft', icon: '🔥' },
-  cryptDoor: { verb: 'Enter', icon: '🚪' },
-  cryptExit: { verb: 'Leave', icon: '🚪' },
-  tomb: { verb: 'Open', icon: '⚰' },
-  clue: { verb: 'Search', icon: '🔍' },
-  hunter: { verb: 'Search', icon: '🔍' },
-  mineDoor: { verb: 'Enter', icon: '⛏' },
-  mineExit: { verb: 'Leave', icon: '🚪' },
+const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
+  stash: { verb: 'Stash', icon: <ChestIcon /> },
+  board: { verb: 'Read', icon: <ScrollIcon /> },
+  campfire: { verb: 'Craft', icon: <FlameIcon /> },
+  cryptDoor: { verb: 'Enter', icon: <DoorIcon /> },
+  cryptExit: { verb: 'Leave', icon: <DoorIcon /> },
+  tomb: { verb: 'Open', icon: <TombIcon /> },
+  clue: { verb: 'Search', icon: <LanternIcon /> },
+  hunter: { verb: 'Search', icon: <LanternIcon /> },
+  mineDoor: { verb: 'Enter', icon: <PickaxeIcon /> },
+  mineExit: { verb: 'Leave', icon: <DoorIcon /> },
 };
-const BUILDING_ACTION: Record<BuildingId, { verb: string; icon: string }> = {
-  lumberYard: { verb: 'Saw', icon: '🪚' },
-  forge: { verb: 'Forge', icon: '⚒' },
-  tannery: { verb: 'Tan', icon: '🧵' },
+const BUILDING_ACTION: Record<BuildingId, { verb: string; icon: ReactNode }> = {
+  lumberYard: { verb: 'Saw', icon: <SawIcon /> },
+  forge: { verb: 'Forge', icon: <AnvilIcon /> },
+  tannery: { verb: 'Tan', icon: <HideIcon /> },
 };
-const NODE_ICON: Record<string, string> = { tree: '🪓', rock: '⛏', richOre: '⛏', herb: '🌿' };
+const NODE_ICON: Record<string, ReactNode> = { tree: <AxeIcon />, rock: <PickaxeIcon />, richOre: <PickaxeIcon />, herb: <HerbIcon /> };
 
-export function promptFor(s: GameState): { verb: string; icon: string; locked?: boolean } | null {
+export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked?: boolean } | null {
   const p = localPlayer(s);
   if (!p || p.cast) return null;
   const near = nearestInteraction(s, world, config, p.id, controller.pos);
   if (!near) return null;
-  if (near.kind === 'tree') return { verb: 'Chop', icon: '🪓', locked: !canFellOldTrees(p, config) };
+  if (near.kind === 'tree') return { verb: 'Chop', icon: <AxeIcon />, locked: !canFellOldTrees(p, config) };
   const e = near.entity;
   if (e.type === 'node') return { verb: config.nodes[e.nodeType].action, icon: NODE_ICON[e.nodeType] };
-  if (e.type === 'enemy') return { verb: 'Loot', icon: '💰' };
-  if (e.type === 'bag') return { verb: 'Recover', icon: '🎒' };
+  if (e.type === 'enemy') return { verb: 'Loot', icon: <PurseIcon /> };
+  if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };
   if (e.type === 'structure') {
-    if (e.structure === 'plot' && e.plot) return s.buildings[e.plot].built ? BUILDING_ACTION[e.plot] : { verb: s.buildings[e.plot].construction ? 'Check' : 'Build', icon: '🔨' };
-    if (e.structure === 'strongbox') return { verb: 'Unlock', icon: '🗝', locked: !hasStrongboxKey(p) };
+    if (e.structure === 'plot' && e.plot) return s.buildings[e.plot].built ? BUILDING_ACTION[e.plot] : { verb: s.buildings[e.plot].construction ? 'Check' : 'Build', icon: <HammerIcon /> };
+    if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
     return STRUCTURE_ACTION[e.structure] ?? null;
   }
@@ -935,7 +785,7 @@ export function ActionPrompt() {
       {prompt && (
         <div className={`action-prompt ${prompt.locked ? 'locked' : ''}`}>
           <span className="ap-key">E</span>
-          <span className="ap-icon">{prompt.locked ? '🔒' : prompt.icon}</span>
+          <span className="ap-icon">{prompt.locked ? <LockIcon /> : prompt.icon}</span>
           <span className="ap-verb">{prompt.verb}</span>
         </div>
       )}

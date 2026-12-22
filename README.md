@@ -14,7 +14,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Build the Lumber Yard, saw planks, build the Forge, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
 
-A short scene-setting card greets you once the world loads; sign the charter with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
+A short scene-setting card greets you once the world loads; sign the charter with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. If you have played before in this browser, it offers to continue instead. There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
 
 | Input | Action |
 | --- | --- |
@@ -73,16 +73,28 @@ Tips:
 - At first the Forge knows only the Iron Blade. The rest are in the miners' smithing notes, locked in a strongbox at the old ore camp. Loot its key from the Mine Ogre, then open it to learn an Iron Axe (12 damage, fells old pines), Iron Shield (10% less damage taken), Iron Helmet (10%), and Iron Armor (25%). Armor from every slot adds up. Orders queue and run one at a time.
 - You start with a Wooden Sword (10 damage). Unarmed you hit for 4. The Forge's Iron Blade (14 damage) lands in your bag; click it to equip, and the old sword goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake empty-handed. A rumor about it goes up on the board. The pack never expires, and picking it up puts your weapon back in your hand.
-- The campfire makes a new Wooden Sword for 5 wood, so a death never leaves you stuck. It also roasts 2 wolf meat into a meal: click it in your bag, outside a fight, for more health and faster energy for 10 minutes. Eating again starts the time over, and dying ends it. Once you have found the hunter it also makes 10 arrows (2 wood, 1 ore), a bowstring (4 spider silk), and the Hunter's Bow (1 bowstring, once). It uses what is in your bag first, then the stash.
+- The campfire makes a new Wooden Sword for 5 wood, so a death never leaves you stuck. It also roasts 2 wolf meat into a meal: click it in your bag, outside a fight, for more health and faster energy for 10 minutes. Between fights you recover slowly, and half as fast again on a full stomach (`restingEnergyRegenPerSecond` and `healthRegenPercentPerSecond` in `player.json`, `restMultiplier` in `items.json`). Eating again starts the time over, and dying ends it. Once you have found the hunter it also makes 10 arrows (2 wood, 1 ore), a bowstring (4 spider silk), and the Hunter's Bow (1 bowstring, once). It uses what is in your bag first, then the stash.
 - Shoot takes 1.2 seconds, and moving spoils it. New arrows go in your quiver, which holds 30, then in your bag. They are used up, though each one that hits has a 20% chance to be found whole on the body. With a bow on your back, your blade hangs at your hip. The bow has a slot of its own, so your blade stays ready: the first blow in reach puts the bow away.
 - Mine spiders hang from the roof until you walk under them. Each usually leaves one or two silk.
 - An enemy that gives up the chase can't be hurt until it is back at its post. Then it can be fought again, at full health.
 - The Mine Ogre winds up Crushing Blow every 12 seconds. Watch its cast bar and the red area in front of it, then step out or around. Kick can't stop it.
 - Earthshatter is the ogre's bigger attack. It hits everything within 9 meters, on every side. When the ogre glows gold and a gold circle fills the ground around it, Kick (5) it, which also leaves it reeling, or run out of the circle before it is full. Kick has an 8 second cooldown and ignores the global one.
 
+## Saving
+
+Progress is kept in the browser by itself: a moment after anything worth keeping, every five seconds, and when you leave the page. There is one save per browser, and only the last tab opened writes to it.
+
+You come back where you left off, or at the way in if you were underground. Buildings, work orders and cooldowns go on while you are away, but a meal waits for you. Enemies are back at their posts, though anything dead or gathered stays that way until its usual time.
+
+To play on somewhere else, copy a save code from the menu in the corner and load it on the opening screen there. It is a copy, not a link: each device goes its own way from then on.
+
+- `src/core/save.ts` says what a save holds and checks one before it is used. It keeps what the player did, never stats or prices, so tuning reaches old saves. When its shape changes, raise `SAVE_VERSION` and add a step to `UPGRADE`.
+- `src/core/saveCode.ts` turns a save into text and back: JSON, compressed, with a checksum. Anyone can read or edit one.
+- `src/client/save.ts` decides when to save, and where.
+
 ## Sound
 
-The speaker in the top right corner has volumes for music and effects, kept for your next visit. Nothing plays until you sign the charter, because browsers don't allow it before a click or a key press.
+The menu in the top right corner has volumes for music and effects, kept for your next visit. Nothing plays until you sign the charter, because browsers don't allow it before a click or a key press.
 
 - `src/client/audio/music.ts` picks the music: a piece for each of the outpost, the forest, the crypt and the mine, one each for fights in the open, in the crypt and in the mine that last more than a few seconds, and one for the ogre. Rain falls outdoors, and the campfire crackles.
 - `src/client/audio/effects.ts` says which sound goes with what.
@@ -190,7 +202,7 @@ Keep the FBX files out of the repo: Mixamo lets a game ship its animations, but 
 
 ## Not in this slice
 
-Classes, levels, skills, followers, more zones, threat tables, party play, save/load, accounts, and multiplayer. State lasts for one browser session; reload to start over.
+Classes, levels, skills, followers, more zones, threat tables, party play, accounts, and multiplayer.
 
 ## Deploying
 
