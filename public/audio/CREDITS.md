@@ -9,9 +9,11 @@ None of them asks for credit. They have it anyway, with thanks. All were cut, le
 | --- | --- | --- |
 | `outpost.mp3` | [Medieval: The Bard's Tale](https://opengameart.org/content/medieval-the-bards-tale) | RandomMind |
 | `forest.mp3` | [Cathedral in the Forest (ambient loop)](https://opengameart.org/content/cathedral-in-the-forest-ambient-loop) | congusbongus |
-| `crypt.mp3` | [Loopable Dungeon Ambience](https://opengameart.org/content/loopable-dungeon-ambience) | JaggedStone |
+| `crypt.mp3` | [Forgoten tomb ambience](https://opengameart.org/content/forgoten-tomb-ambience) | kindland |
 | `mine.mp3` | [Dungeon Ambience](https://opengameart.org/content/dungeon-ambience) | yd |
 | `battle.mp3` | [Medieval: Battle](https://opengameart.org/content/medieval-battle) | RandomMind |
+| `cryptBattle.mp3` | [Fantasy Battlegrounds](https://opengameart.org/content/fantasy-battlegrounds) | Doge |
+| `mineBattle.mp3` | [Determined Pursuit (epic orchestra loop)](https://opengameart.org/content/determined-pursuit-epic-orchestra-loop) | Emma_MA |
 | `ogre.mp3` | [Boss Battle Music](https://opengameart.org/content/boss-battle-music) (Epic Boss Battle) | Juhani Junkala / SubspaceAudio |
 
 ## Ambience

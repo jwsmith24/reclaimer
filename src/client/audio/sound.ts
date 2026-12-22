@@ -22,7 +22,7 @@ export interface SoundSettings {
 }
 
 const KEY = 'reclaimer-sound';
-const DEFAULTS: SoundSettings = { music: 0.6, effects: 0.8, muted: false };
+const DEFAULTS: SoundSettings = { music: 0.5, effects: 0.5, muted: false };
 
 function stored(): SoundSettings {
   try {

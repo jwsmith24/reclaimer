@@ -111,9 +111,11 @@ EFFECTS = {
 MUSIC = {
     'outpost': 'The_Bards_Tale.mp3',
     'forest': 'forest_2_0.ogg',
-    'crypt': 'dungeon_ambient_1_0.ogg',
+    'crypt': 'x_music/tomb.mp3',
     'mine': 'dungeon002_0.ogg',
     'battle': 'battle_8.mp3',
+    'cryptBattle': 'x_music/battlegrounds.mp3',
+    'mineBattle': 'x_music/pursuit.wav',
     'ogre': 'Juhani%20Junkala%20-%20Epic%20Boss%20Battle%20%5BSeamlessly%20Looping%5D.wav',
 }
 LOOPS = {'rain': ('x_rain/3.ogg', 30), 'fire': ('fire.wav', 20)}
@@ -214,9 +216,14 @@ def loop(name, file, seconds):
 
 
 def music(name, file):
-    # The battle ends on a long silence, which would leave a hole each time round.
-    trim = 'areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,' if name == 'battle' else ''
-    ffmpeg('-i', os.path.join(SRC, file), '-map', '0:a', '-map_metadata', '-1', '-af', trim + 'loudnorm=I=-20:TP=-2:LRA=11', '-ar', str(RATE), '-ac', '2', '-b:a', '96k', f'{OUT}/{name}.mp3')
+    first = ''
+    if name in ('battle', 'cryptBattle'):
+        # They end on a silence, which would leave a hole each time round.
+        first = 'areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,'
+    elif name == 'crypt':
+        # Nearly all of it is deeper than small speakers reach.
+        first = 'highpass=f=45,bass=g=-14:f=130:w=0.7,'
+    ffmpeg('-i', os.path.join(SRC, file), '-map', '0:a', '-map_metadata', '-1', '-af', first + 'loudnorm=I=-20:TP=-2:LRA=11', '-ar', str(RATE), '-ac', '2', '-b:a', '96k', f'{OUT}/{name}.mp3')
 
 
 os.makedirs(OUT, exist_ok=True)

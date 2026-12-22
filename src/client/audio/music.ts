@@ -1,13 +1,14 @@
 // Music and ambience. Each place has a piece, which plays through, rests a while
-// and comes back. A fight that lasts takes over, and the ogre has music of his own.
+// and comes back. A fight that lasts takes over, with a
+// piece for the open, the crypt and the mine, and one for the ogre alone.
 import type { EnemyEntity } from '../../core/types';
 import { controller } from '../controller';
 import { config, gameStore, localPlayer, world } from '../store';
 import { audioUrl, getMixer, heardFrom, playLoop, startAudio } from './sound';
 
-type Piece = 'outpost' | 'forest' | 'crypt' | 'mine' | 'battle' | 'ogre';
-const VOLUME: Record<Piece, number> = { outpost: 0.55, forest: 0.6, crypt: 0.7, mine: 0.75, battle: 0.7, ogre: 0.75 };
-const FIGHTS: Piece[] = ['battle', 'ogre'];
+type Piece = 'outpost' | 'forest' | 'crypt' | 'mine' | 'battle' | 'cryptBattle' | 'mineBattle' | 'ogre';
+const VOLUME: Record<Piece, number> = { outpost: 0.55, forest: 0.6, crypt: 0.7, mine: 0.75, battle: 0.7, cryptBattle: 0.7, mineBattle: 0.7, ogre: 0.75 };
+const FIGHTS: Piece[] = ['battle', 'cryptBattle', 'mineBattle', 'ogre'];
 
 /** A quick kill isn't worth a song, and one that breaks off may start again (ms). */
 const FIGHT_LASTS = 2500;
@@ -45,8 +46,9 @@ function wanted(now: number): Piece {
     withOgre = false;
   }
   if (withOgre) return 'ogre';
-  if (fightSince !== null && fightSeen - fightSince > FIGHT_LASTS) return 'battle';
-  return world.below(controller.pos) ?? (world.inOutpost(controller.pos) ? 'outpost' : 'forest');
+  const below = world.below(controller.pos);
+  if (fightSince !== null && fightSeen - fightSince > FIGHT_LASTS) return below ? `${below}Battle` : 'battle';
+  return below ?? (world.inOutpost(controller.pos) ? 'outpost' : 'forest');
 }
 
 function stop(p: Playing, seconds: number) {

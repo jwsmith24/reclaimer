@@ -72,7 +72,7 @@ Tips:
 
 The speaker in the top right corner has volumes for music and effects, kept for your next visit. Nothing plays until you sign the charter, because browsers don't allow it before a click or a key press.
 
-- `src/client/audio/music.ts` picks the music: a piece for each of the outpost, the forest, the crypt and the mine, one for any fight that lasts more than a few seconds, and one for the ogre. Rain falls outdoors, and the campfire crackles.
+- `src/client/audio/music.ts` picks the music: a piece for each of the outpost, the forest, the crypt and the mine, one each for fights in the open, in the crypt and in the mine that last more than a few seconds, and one for the ogre. Rain falls outdoors, and the campfire crackles.
 - `src/client/audio/effects.ts` says which sound goes with what.
 - `art/sounds.py` cuts, levels and packs the recordings. All the short effects are in one file, `effects.mp3`.
 
