@@ -815,7 +815,7 @@ export class Game {
     t.auras = [];
     t.targetId = null;
     t.moving = false;
-    t.respawnAt = ec.respawnSeconds === null || t.packId === 'cart' || this.nestBurnt(t) ? null : this.state.now + ec.respawnSeconds * 1000;
+    t.respawnAt = ec.respawnSeconds === null || t.packId === 'cart' || this.sentAway(t) ? null : this.state.now + ec.respawnSeconds * 1000;
     this.state.stats.enemiesKilled++;
     this.emit({ type: 'died', entityId: t.id });
     this.dropLoot(t, killer);
@@ -1391,11 +1391,12 @@ export class Game {
     s.spent = true;
     this.state.jobs.push(j.id);
     this.emit({ type: 'jobDone', jobId: j.id });
-    for (const e of Object.values(this.state.entities)) if (e.type === 'enemy' && e.state === 'dead' && this.nestBurnt(e)) e.respawnAt = null;
+    for (const e of Object.values(this.state.entities)) if (e.type === 'enemy' && e.state === 'dead' && this.sentAway(e)) e.respawnAt = null;
   }
 
-  /** Nothing takes the place of a spider whose nest is gone. */
-  private nestBurnt(e: EnemyEntity) {
+  /** Nothing takes the place of a spider whose nest is gone, or of a goblin whose totem is. */
+  private sentAway(e: EnemyEntity) {
+    if (e.packId === 'mill') return this.state.jobs.includes(this.cfg.zone.mill.totem);
     if (e.enemyType !== 'spider') return false;
     const { nest } = this.cfg.zone.mine.interior.spiders[Number(e.id.slice('spider-'.length))];
     return !!nest && this.state.jobs.includes(nest);

@@ -151,3 +151,81 @@ describe('reopening the mine', () => {
     expect(later.state.quests.find((q) => q.id === 'reopen')).toMatchObject({ status: 'active', steps: [{ have: 1 }, {}, {}, {}] });
   });
 });
+
+describe('the old mill', () => {
+  const MILL = ['mill-totem', 'trunk-near', 'trunk-bend', 'trunk-road', 'mill-roof', 'mill-saw'];
+  const goblin = () => game.state.entities['mill-goblin-0'] as EnemyEntity;
+  /** Edda has two roofs up, and says where there is more wood. */
+  const hearEdda = () => {
+    p().bag[0] = { item: 'wood', count: 8 };
+    go(0, 60);
+    run(1.5);
+    use('edda');
+    game.state.buildings.lumberYard.built = game.state.buildings.forge.built = true;
+    run(1.5);
+    use('edda');
+  };
+
+  it('is asked for once the lumber yard and the forge stand', () => {
+    p().bag[0] = { item: 'wood', count: 8 };
+    go(0, 60);
+    run(1.5);
+    use('edda');
+    use('edda');
+    expect(game.state.told).toEqual(['edda-hello']);
+    expect(thing('mill-roof').spent).toBe(true);
+    game.state.buildings.lumberYard.built = game.state.buildings.forge.built = true;
+    use('edda');
+    run(0.2);
+    expect(game.state.told).toContain('edda-mill');
+    expect(game.state.quests.find((q) => q.id === 'mill')?.status).toBe('active');
+    expect(thing('mill-roof').spent).toBe(false);
+  });
+
+  it('has goblins until their totem burns', () => {
+    hearEdda();
+    goblin().respawnAt = now + 1000;
+    run(2);
+    expect(goblin().state).not.toBe('dead');
+    Object.assign(goblin(), { state: 'dead', respawnAt: now + 9000 });
+    use('mill-totem');
+    run(10);
+    expect(game.state.jobs).toEqual(['mill-totem']);
+    expect(goblin().state).toBe('dead');
+  });
+
+  it('is run by the Holts once it is mended, and they send wood', () => {
+    hearEdda();
+    p().bag.fill(null);
+    p().bag[0] = { item: 'plank', count: 12 };
+    p().bag[1] = { item: 'ore', count: 8 };
+    for (const id of MILL) {
+      use(id);
+      run(4.2);
+    }
+    expect(game.state.jobs).toEqual(MILL);
+    expect(p().bag.every((s) => !s)).toBe(true);
+    go(0, -8);
+    run(0.2);
+    use('edda');
+    run(1.5);
+    expect(game.state.quests.find((q) => q.id === 'mill')?.status).toBe('done');
+    expect(game.state.entities.garrick).toBeDefined();
+    expect(game.state.entities.nessa).toBeDefined();
+    const { wood } = game.state.stash;
+    run(31);
+    expect(game.state.stash.wood).toBe(wood + 1);
+  });
+
+  it('can be reached from the gate, and everything in it', () => {
+    // Nothing that has to be used stands where it cannot be walked up to.
+    for (const id of MILL) {
+      const { pos } = thing(id);
+      const free = Array.from({ length: 24 }, (_, i) => ({ x: pos.x + Math.sin(i / 3.82) * 1.9, z: pos.z + Math.cos(i / 3.82) * 1.9 })).filter((q) => {
+        const at = game.world.resolve(q, 0.4);
+        return Math.hypot(at.x - q.x, at.z - q.z) < 0.05;
+      });
+      expect(free.length, id).toBeGreaterThan(3);
+    }
+  });
+});

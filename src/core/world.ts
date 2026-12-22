@@ -133,7 +133,12 @@ export class World {
     const mine = zone.mine.interior;
     for (const p of mine.props) this.circles.push({ x: p.x, z: p.z, r: 0.35 });
     for (const c of mine.cocoons) this.circles.push({ x: c.x, z: c.z, r: c.r });
-    for (const j of jobs) this.circles.push({ x: j.x, z: j.z, r: j.look === 'prop' ? 0.5 : 0.85 });
+    this.circles.push(...zone.mill.solid, ...zone.mill.trees);
+    for (const j of jobs) {
+      const r = j.look === 'prop' ? 0.5 : j.look === 'roof' ? 0.45 : 0.85;
+      // A trunk lies across the way, and is stacked where it lay.
+      for (const d of j.look === 'trunk' ? [-1.5, 0, 1.5] : [0]) this.circles.push({ x: j.x + Math.cos(j.yaw ?? 0) * d, z: j.z - Math.sin(j.yaw ?? 0) * d, r });
+    }
     // Gatherable trees and rocks block movement; herbs do not.
     for (const n of [...zone.nodes, ...mine.nodes]) {
       if (n.type === 'tree') this.circles.push({ x: n.x, z: n.z, r: 0.6 });
@@ -150,12 +155,12 @@ export class World {
       ...decor.clearings,
       ...this.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: 4 })),
       ...this.zone.packs.flatMap((p) => p.wolves.map((w) => ({ x: w.x, z: w.z, r: 5 }))),
-      ...this.zone.areas.map((a) => ({ x: a.x, z: a.z, r: 3 })),
+      ...this.zone.areas.filter((a) => a.clear !== false).map((a) => ({ x: a.x, z: a.z, r: 3 })),
       { x: this.zone.ridge.x, z: this.zone.ridge.z, r: 8 },
     ];
     const { hunter } = this.zone;
     const { cart } = this.zone;
-    const cleared = [...this.zone.crypt.clearings, { x: cart.x, z: cart.z, r: cart.clear }, { x: hunter.x, z: hunter.z, r: hunter.clear }];
+    const cleared = [...this.zone.crypt.clearings, ...this.zone.mill.clearings, { x: cart.x, z: cart.z, r: cart.clear }, { x: hunter.x, z: hunter.z, r: hunter.clear }];
     const spots: Vec2[] = [];
     let attempts = 0;
     let placed = 0;

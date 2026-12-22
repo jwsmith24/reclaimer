@@ -58,6 +58,21 @@
         "type": "told",
         "talk": "pell-done"
       }
+    },
+    {
+      "id": "rumor-mill",
+      "text": "There is a mill in the woods north-east of the gate, on past the eastern rocks. My father bought his ash there. It has goblins in it now, half a roof, and three pines down across the way to it. Put it right and I know two people who would run it, and we need never carry a log again. Bring planks. Bring more than you think.",
+      "by": "Edda Rusk, carpenter",
+      "when": {
+        "told": [
+          "edda-mill"
+        ]
+      },
+      "pointsTo": "mill-saw",
+      "clearWhen": {
+        "type": "told",
+        "talk": "edda-milldone"
+      }
     }
   ],
   "death": {

@@ -75,6 +75,44 @@
           "She has the string twisted before you have finished telling her about the spiders. She bends the bow, loops it, and lets it hum.",
           "“Well. It was Ferrow. Father would have been sick.” She hands it to you. “Call it paid for. Bring me planks and silk, and I can make you another to the same pattern. And let me do your arrows. I've seen yours.”"
         ]
+      },
+      {
+        "id": "edda-mill",
+        "starts": "mill",
+        "when": {
+          "told": [
+            "edda-hello"
+          ],
+          "built": [
+            "lumberYard",
+            "forge"
+          ]
+        },
+        "text": [
+          "“Two roofs up, and you've carried every stick of it here on your back. I've been watching. It hurts to watch.”",
+          "“There was a mill out past the eastern rocks. Father used to tell us about the saw, twice as tall as he was. I walked out to see it. The saw's in bits, the roof's half gone, and some goblins have put up a pole with skulls on it, to say it's theirs.” She thinks about it. “It's quite a well made pole.”",
+          "“Burn that and they'll go, they won't stay where their luck's been burnt. Then clear the way in, and mend what wants mending. I know a brother and sister who'd run it. They'd send you more wood than you could carry.”"
+        ]
+      },
+      {
+        "id": "edda-milldone",
+        "when": {
+          "told": [
+            "edda-mill"
+          ],
+          "jobs": [
+            "mill-totem",
+            "trunk-near",
+            "trunk-bend",
+            "trunk-road",
+            "mill-roof",
+            "mill-saw"
+          ]
+        },
+        "text": [
+          "“You mended the saw? You?” She makes you tell her how, and only winces once. “That'll hold. That'll probably hold.”",
+          "“I'll get word to the Holts. Garrick and Nessa. They've argued in every wood from here to the coast, so they'll be glad of a new one. Look for the wood in the stash.”"
+        ]
       }
     ],
     "smallTalk": [
@@ -112,6 +150,14 @@
           ]
         },
         "text": "“Keep it dry, keep it unstrung, and don't lend it to anybody called Ferrow.”"
+      },
+      {
+        "when": {
+          "here": [
+            "garrick"
+          ]
+        },
+        "text": "“The Holts are good. I had them for one winter. I've never known two people disagree so much about which way is down.”"
       }
     ]
   },
@@ -508,6 +554,64 @@
       },
       {
         "text": "“That's a good cart, now. Pulls left. I pull right. We manage.”"
+      }
+    ]
+  },
+  {
+    "id": "garrick",
+    "name": "Garrick Holt",
+    "x": -64.08,
+    "z": 55.16,
+    "yaw": -1.67,
+    "arrives": {
+      "told": [
+        "edda-milldone"
+      ]
+    },
+    "arrival": "There is an axe going at the old mill, and another one trying to go faster.",
+    "talks": [
+      {
+        "id": "garrick-hello",
+        "text": [
+          "“Edda says you mended the saw.” He looks at the saw, and then at you, for about as long. “It goes up and down. That's most of it.”",
+          "“Garrick Holt. That's my sister. We've not been out this far before, nobody has. Our gran had a song about these woods. It was a warning, I think, but it had a good tune. Your share's on its way to the stash.”"
+        ]
+      }
+    ],
+    "smallTalk": [
+      {
+        "text": "“Nessa says she's felled more than me. She counts the small ones.”"
+      },
+      {
+        "text": "“I always say sorry to the tree. Not out loud. She'd never let me forget it.”"
+      },
+      {
+        "text": "“Something watched me eat my dinner yesterday. I moved round so it could see better.”"
+      }
+    ]
+  },
+  {
+    "id": "nessa",
+    "name": "Nessa Holt",
+    "x": -54.91,
+    "z": 66.85,
+    "yaw": 0.11,
+    "arrives": {
+      "told": [
+        "edda-milldone"
+      ]
+    },
+    "arrival": "There is an axe going at the old mill, and another one trying to go faster.",
+    "talks": [],
+    "smallTalk": [
+      {
+        "text": "“Did he say he's felled more than me? He counts the ones that fell on their own.”"
+      },
+      {
+        "text": "“Stand there and you'll be fine. No. There. No, he's right, stand over there.”"
+      },
+      {
+        "text": "“The goblins left a stew. Garrick had some before I could ask what was in it. He says he'd rather not know now.”"
       }
     ]
   }

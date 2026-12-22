@@ -198,3 +198,46 @@ test('Pell wants the mine put right, and the miners then keep the stash in ore',
   await play.use('stash', 'Stash');
   await expect(play.modal).toContainText('The miners send down ore');
 });
+
+test('Edda wants the old mill put right, and the Holts then keep the stash in wood', async ({ play, page }) => {
+  await play.start();
+  await page.evaluate(() => {
+    const { state } = window.__reclaimer.game;
+    state.stash.wood = 8;
+    state.told.push('edda-hello');
+    state.buildings.lumberYard.built = state.buildings.forge.built = true;
+    window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'base' } });
+  });
+  await expect.poll(() => page.evaluate(() => 'edda' in window.__reclaimer.game.state.entities)).toBe(true);
+  await play.give([{ item: 'plank', count: 8 }]);
+  await play.use('edda', 'Talk');
+  await expect(play.modal).toContainText('It hurts to watch');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+  await page.evaluate(() => {
+    for (const e of Object.values(window.__reclaimer.game.state.entities)) if (e.type === 'enemy' && e.packId === 'mill') Object.assign(e, { state: 'dead', respawnAt: null });
+  });
+  const done = () => page.evaluate(() => window.__reclaimer.game.state.jobs);
+  await play.use('mill-totem', 'Burn');
+  await expect.poll(done).toEqual(['mill-totem']);
+  await play.use('mill-roof', 'Patch');
+  await expect.poll(done).toEqual(['mill-totem', 'mill-roof']);
+  expect((await play.state()).bag).toEqual([]);
+
+  await page.evaluate(() => {
+    const { state, cfg } = window.__reclaimer.game;
+    state.jobs = cfg.jobs.map((j) => j.id);
+  });
+  await play.use('edda', 'Talk');
+  await expect(play.modal).toContainText('You mended the saw?');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+  await expect.poll(() => page.evaluate(() => 'garrick' in window.__reclaimer.game.state.entities)).toBe(true);
+  await play.use('garrick', 'Talk');
+  await expect(play.modal).toContainText('It goes up and down');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+  await play.use('stash', 'Stash');
+  await expect(play.modal).toContainText('The mill sends down wood');
+});

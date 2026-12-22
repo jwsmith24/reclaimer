@@ -440,7 +440,7 @@ function Strongbox() {
   );
 }
 
-function MinersFire({ x, z }: { x: number; z: number }) {
+function CampFire({ x, z }: { x: number; z: number }) {
   return (
     <group>
       <group position={[x, h(x, z), z]}>
@@ -454,6 +454,33 @@ function MinersFire({ x, z }: { x: number; z: number }) {
       <Placed name="log_seat" x={x - 1.6} z={z - 1.6} yaw={0.8} />
       <Placed name="barrel" x={x + 3.4} z={z + 1.6} />
       <Placed name="sacks" x={x + 3.9} z={z + 0.4} yaw={0.4} />
+    </group>
+  );
+}
+
+/** The old mill. The goblins leave their mess, and those who come after them a camp of their own. */
+export function Mill() {
+  const { shed, yaw, trees } = config.zone.mill;
+  const worked = useGame((s) => livesHere('garrick', s));
+  // From the middle of the shed: to its right as you face out of it, and out in front
+  const at = (right: number, out: number) => ({ x: shed.x + Math.cos(yaw) * right + Math.sin(yaw) * out, z: shed.z - Math.sin(yaw) * right + Math.cos(yaw) * out });
+  return (
+    <group>
+      {trees.map(({ x, z }, i) => (
+        <ForestModel key={i} name={i ? 'old_pine_b' : 'old_pine_a'} position={[x, h(x, z) - 0.1, z]} rotation={[0, i * 2, 0]} />
+      ))}
+      <Placed name="crate_open" {...at(-5.6, 0.6)} yaw={yaw + 0.4} />
+      {worked ? (
+        <>
+          <CampFire {...at(-0.6, 8.4)} />
+          <Tent name="tent" {...at(-6.8, 9)} yaw={yaw + 1.1} />
+        </>
+      ) : (
+        <>
+          <Placed name="bones" {...at(-1, 6)} yaw={1} />
+          <Placed name="bones" {...at(2.4, 9.4)} yaw={3.4} scale={0.8} />
+        </>
+      )}
     </group>
   );
 }
@@ -475,7 +502,7 @@ export function MineCamp() {
       <Jobs place="forest" />
       <Placed name="spoil" x={c.x + 5} z={c.z + 17} yaw={0.5} sink={0.1} />
       {worked ? (
-        <MinersFire x={c.x + 1.5} z={c.z + 2} />
+        <CampFire x={c.x + 1.5} z={c.z + 2} />
       ) : (
         <>
           <Placed name="bones" x={c.x - 6.5} z={c.z - 1.5} yaw={0.6} />

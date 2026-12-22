@@ -167,4 +167,6 @@ export const heavyStep = (at: { x: number; z: number }) => play('slam', { at, vo
 
 export const minersBlow = (at: { x: number; z: number }) => play('mine', { at, volume: 0.4, pitch: 0.95 });
 
+export const axeBlow = (at: { x: number; z: number }) => play('chop', { at, volume: 0.4, pitch: 0.95 });
+
 export const anvilBlow = (at: { x: number; z: number }) => play('mine', { at, volume: 0.35, pitch: 1.35 });

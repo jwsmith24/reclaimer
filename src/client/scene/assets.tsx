@@ -21,6 +21,8 @@ export const ALL_MODELS = [
   'folk/joss.glb',
   'folk/edda.glb',
   'folk/pell.glb',
+  'folk/garrick.glb',
+  'folk/nessa.glb',
   'folk/tam.glb',
   'folk/hob.glb',
   'creatures/wolf.glb',
@@ -35,7 +37,7 @@ export const ALL_MODELS = [
     ...['stake_a', 'stake_b', 'stake_c', 'stake_broken', 'stake_rail', 'ivy', 'gate', 'campfire', 'log_seat', 'chest', 'board'],
     ...['barrel', 'crate', 'crate_open', 'sacks', 'ruin_a', 'ruin_b', 'wagon', 'tent', 'tent_torn', 'foundation'],
     ...['lumber_yard', 'saw', 'plank', 'forge', 'weapon_rack', 'tannery', 'tan_frame', 'hide_wolf', 'hide_scraped', 'pelt'],
-    ...['mine', 'mine_boards', 'mine_cart', 'mine_cart_mended', 'spoil', 'bones', 'signpost', 'hammer', 'strongbox', 'strongbox_lid'],
+    ...['mine', 'mine_boards', 'mine_cart', 'mine_cart_mended', 'mill_holed', 'mill_sound', 'mill_saw_broken', 'mill_saw', 'windfall', 'windfall_cut', 'totem', 'totem_burnt', 'spoil', 'bones', 'signpost', 'hammer', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
   ...[
     ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],

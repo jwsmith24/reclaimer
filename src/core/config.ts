@@ -323,12 +323,27 @@ export interface ZoneConfig {
     /** How he fights back. He never takes a goblin below the share of its health in `leaves`. */
     smith: { reach: number; swingSeconds: number; damageMin: number; damageMax: number; leaves: number };
   };
+  /** The old mill. What can be mended there is in jobs.json; `solid` is what else cannot be walked through. */
+  mill: {
+    x: number;
+    z: number;
+    yaw: number;
+    /** The job that sends the goblins away for good. */
+    totem: string;
+    shed: Vec2;
+    clearings: { x: number; z: number; r: number }[];
+    goblins: { id: string; x: number; z: number; yaw: number }[];
+    /** Two old pines, for the two who will be at work on them. */
+    trees: { x: number; z: number; r: number }[];
+    solid: { x: number; z: number; r: number }[];
+  };
   /** From crypt.json. */
   crypt: CryptConfig;
   /** From mine.json. */
   mine: MineConfig;
   ridge: { x: number; z: number; message: string };
-  areas: { name: string; x: number; z: number }[];
+  /** `clear: false` where the trees are left out some other way. */
+  areas: { name: string; x: number; z: number; clear?: boolean }[];
   decor: {
     /** Shown when you try to fell a decor tree without a good enough axe. */
     treeLockedMessage: string;
@@ -387,7 +402,7 @@ export interface PersonConfig {
 export interface JobConfig {
   id: string;
   place: 'forest' | 'mine';
-  look: 'nest' | 'prop' | 'cart';
+  look: 'nest' | 'prop' | 'cart' | 'totem' | 'trunk' | 'roof' | 'saw';
   x: number;
   z: number;
   yaw?: number;

@@ -34,6 +34,10 @@ function colorAt(x: number, z: number, n: number, out: THREE.Color) {
   const { door } = zone.crypt;
   const yard = Math.hypot(x - door.x + 4, z - door.z);
   if (yard < 9) out.lerp(tmp.set('#5d5240'), 0.8 * Math.min(1, (9 - yard) / 4));
+  // And round the old mill, where it is all bark and sawdust.
+  const { mill } = zone;
+  const mud = Math.hypot(x - mill.x, z - mill.z);
+  if (mud < 11) out.lerp(tmp.set('#5f5140'), 0.85 * Math.min(1, (11 - mud) / 5));
   // Thin, stony soil around ore, so a cluster reads as one outcrop.
   const ore = Math.min(...oreNodes.map((o) => Math.hypot(x - o.x, z - o.z)));
   if (ore < STONY_RADIUS) out.lerp(tmp.set('#66645f'), 0.85 * Math.min(1, (STONY_RADIUS - ore) / 2));

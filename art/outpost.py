@@ -833,6 +833,158 @@ def ore_cart(name, a):
     save(b, name)
 
 
+def mill():
+    """The mill in the woods, as found and as mended: its roof, the saw under it, the trunks across the
+    road to it, and what the goblins put up in front."""
+    # Built round the foot of the ladder, which is where it is mended from.
+    for name, mended in (("mill_holed", False), ("mill_sound", True)):
+        b, rnd = Builder(), random.Random(61)
+        for x in (-3.9, 0, 3.9):
+            post(b, x, -2.5, 3.0, 0.16)
+            if x:
+                post(b, x, 2.5, 4.1, 0.17)
+            rail(b, G(x, 2.9, -2.9), G(x, 4.25, 3.0), 0.1)
+        rail(b, G(-4.2, 2.95, -2.5), G(4.2, 2.95, -2.5), 0.12)
+        rail(b, G(-4.2, 4.05, 2.5), G(4.2, 4.05, 2.5), 0.15)
+        for s in (-1, 1):
+            rail(b, G(s * 3.9, 2.9, 2.5), G(s * 2.9, 3.95, 2.5), 0.08, DARK)
+        for k in range(9):
+            y = 0.2 + k * 0.30
+            if not mended and k in (4, 7):
+                continue
+            b.box(G(-4.05, y, -2.68), G((4.05 if mended or k % 3 else 1.6) - rnd.uniform(0, 0.12), y + (0 if mended else rnd.uniform(-0.03, 0.03)), -2.68), 0.05, 0.28, SAWN if mended and k in (4, 7) else WOOD, 6, 0.015)
+        lo, hi = (3.0, -3.1), (4.4, 3.3)
+        boards(b, rnd, -4.4, 4.4, lo, hi, 9, WOOD, 0.36, 0.42)
+        if mended:  # new boards over all of the holes
+            up = (G(0, *hi) - G(0, *lo)).normalized()
+            nrm = V((0, up.z, -up.y)) if up.y < 0 else V((0, -up.z, up.y))
+            nrm = nrm if nrm.z > 0 else -nrm
+            for r in range(9):
+                for k in range(21):
+                    p = G(-4.4 + 8.8 * (k + 0.5) / 21, *lo) + up * (r * 0.728) + nrm * 0.055
+                    b.box(p, p + up * 0.88 - nrm * 0.05, 0.40, 0.035, shade(SAWN, rnd.uniform(0.7, 1.05)), 1, 0.01)
+        else:
+            rail(b, G(1.7, 4.0, 2.2), G(2.3, 0.1, 0.9), 0.09, DARK)
+            for k in range(9):
+                x, z, a = rnd.uniform(-3, 3), rnd.uniform(0.9, 2.4), rnd.uniform(0, 3.1)
+                d = G(math.cos(a), 0, math.sin(a)) * 0.4
+                b.box(G(x, 0.05, z) - d, G(x, 0.08, z) + d, 0.36, 0.04, WOOD, 1, 0.012)
+        # The ladder, and the new boards beside it once there are any left over
+        for x in (2.32, 2.88):
+            b.log(G(x, 0, 3.75), G(x, 4.75, 3.0), 0.045, 0.04, SAWN, 6, 0.05, 3)
+        for k in range(11):
+            y = 0.35 + k * 0.4
+            z = 3.75 - 0.75 * y / 4.75
+            b.log(G(2.28, y, z), G(2.92, y, z), 0.026, 0.026, SAWN, 5, 0.05, 1)
+        for i in range(len(b.v)):
+            b.v[i] = b.v[i] - G(2.6, 0, 3.1)
+        save(b, name)
+
+    # A frame saw taller than a man, on a bed to carry the log
+    for name, mended in (("mill_saw_broken", False), ("mill_saw", True)):
+        b, rnd = Builder(), random.Random(62)
+        for s in (-1, 1):
+            b.box(G(-3.2, 0.62, s * 0.38), G(3.2 if mended or s > 0 else 0.5, 0.62, s * 0.38), 0.13, 0.2, DARK, 5, 0.01)
+        for x in (-2.9, -1.2, 1.2, 2.9):
+            if not mended and x == 2.9:
+                b.box(G(x - 0.7, 0.08, -0.5), G(x + 0.5, 0.1, 0.4), 0.13, 0.13, DARK, 2, 0.01)
+                continue
+            for s in (-1, 1):
+                b.box(G(x, 0, s * 0.5), G(x, 0.6, s * 0.36), 0.13, 0.13, DARK, 2, 0.01)
+            b.box(G(x, 0.3, -0.46), G(x, 0.3, 0.46), 0.09, 0.1, DARK, 2)
+        for s in (-1, 1):
+            b.box(G(0, 0, s * 0.72), G(0, 2.75, s * 0.72), 0.2, 0.18, WOOD, 5, 0.012)
+            b.box(G(-0.8, 0.05, s * 0.72), G(0, 1.2, s * 0.72), 0.12, 0.12, DARK, 2)
+            b.box(G(0.8, 0.05, s * 0.72), G(0, 1.2, s * 0.72), 0.12, 0.12, DARK, 2)
+        b.box(G(0, 2.72, -0.95), G(0, 2.72, 0.95), 0.2, 0.2, WOOD, 3, 0.012)
+        lean = 0 if mended else 0.42
+        F = lambda y, z: G(0.06 * lean, 1.45 + (y - 1.45) * math.cos(lean) - z * math.sin(lean) - 0.3 * lean, z * math.cos(lean) + (y - 1.45) * math.sin(lean) * 0.6)
+        wood = SAWN if mended else WOOD
+        for s in (-1, 1):
+            b.box(F(0.75, s * 0.52), F(2.3, s * 0.52), 0.09, 0.09, wood, 3, 0.01)
+        for y in (0.78, 2.27):
+            b.box(F(y, -0.6), F(y, 0.6), 0.1, 0.12, wood, 3, 0.01)
+        for s in (-0.17, 0.17):
+            if mended:
+                b.box(F(0.8, s), F(2.25, s), 0.16, 0.014, STEEL, 2)
+            elif s > 0:
+                b.box(F(1.65, s), F(2.25, s), 0.16, 0.014, RUST, 2)
+        # The crank and its wheel
+        hub = G(0.0, 1.0, 1.12)
+        wheel(b, hub, G(0, 0, 1), 0.72)
+        b.log(G(0, 1.0, 0.72), G(0, 1.0, 1.3), 0.05, 0.05, IRON, 7, 0, 1, IRON)
+        if mended:
+            b.box(G(0.0, 1.0, 1.27), G(0.38, 1.22, 1.27), 0.07, 0.06, IRON, 1)
+            b.log(G(0.38, 1.22, 1.27), G(0.38, 1.22, 1.62), 0.03, 0.03, SAWN, 6, 0, 1)
+            b.log(G(-3.0, 1.0, 0), G(-0.05, 1.0, 0), 0.30, 0.29, BARK, 10, 0.2, 4)
+            for z, y in ((-0.19, 0.95), (0.0, 0.98), (0.19, 0.95)):
+                b.box(G(0.05, y, z), G(2.7, y - 0.02, z), 0.16, 0.46 - abs(z), SAWN, 4, 0.006)
+            lump(b, G(0.2, 0, 0), 0.9, 0.5, 0.30, (0.27, 0.20, 0.115), rnd, 0.4)
+            for k in range(4):
+                b.box(G(-3.3, 0.06 + k * 0.09, -1.75 + rnd.uniform(-0.05, 0.05)), G(-0.4, 0.06 + k * 0.09, -1.75), 0.75, 0.07, SAWN, 4, 0.008)
+        else:
+            b.log(G(-2.2, 0.98, 0.02), G(0.0, 0.95, 0), 0.30, 0.29, mix(BARK, MOSS, 0.5), 10, 0.25, 4, moss_to=1.0)
+            b.log(G(0.9, 0.95, -0.1), G(3.0, 0.25, -0.55), 0.29, 0.27, mix(BARK, MOSS, 0.5), 10, 0.25, 4, moss_to=1.0)
+        save(b, name)
+
+    # A pine blown across the road; and the same pine cut up and stacked
+    b, rnd = Builder(), random.Random(63)
+    b.log(G(-2.6, 0.34, 0.0), G(2.7, 0.30, 0.15), 0.34, 0.23, BARK, 11, 0.22, 8, moss_to=0.8)
+    for k in range(13):
+        x = rnd.uniform(-1.7, 2.6)
+        a = rnd.uniform(-1.5, 1.5)
+        l = rnd.uniform(0.35, 1.25)
+        p = G(x, 0.32 + 0.2 * math.cos(a), 0.05 + 0.2 * math.sin(a))
+        b.log(p, p + G(rnd.uniform(0.15, 0.5) * l, math.cos(a) * l * 0.9, math.sin(a) * l), 0.055, 0.02, BARK, 5, 0.2, 3)
+    for k in range(9):  # roots, torn up
+        a = k * 0.7
+        p = G(-2.6, 0.36, 0)
+        q = p + G(rnd.uniform(-0.5, -0.15), math.cos(a) * rnd.uniform(0.35, 0.8), math.sin(a) * rnd.uniform(0.4, 0.85))
+        q.z = max(q.z, 0.03)
+        b.log(p, q, 0.12, 0.03, shade(BARK, 0.8), 5, 0.3, 3)
+    save(b, "windfall")
+    b, rnd = Builder(), random.Random(64)
+    for row, n in enumerate((4, 3, 2)):
+        for k in range(n):
+            z = (k - (n - 1) / 2) * 0.54
+            j = rnd.uniform(-0.12, 0.12)
+            b.log(G(-1.1 + j, 0.26 + row * 0.46, z), G(1.1 + j, 0.26 + row * 0.46, z), rnd.uniform(0.24, 0.28), rnd.uniform(0.22, 0.26), BARK, 10, 0.15, 3)
+    for s in (-1, 1):
+        for x in (-0.8, 0.8):
+            b.log(G(x, 0, s * 1.12), G(x, 0.85, s * 1.06), 0.05, 0.04, DARK, 5, 0.1, 2)
+    save(b, "windfall_cut")
+
+    # A pole of skulls, to say whose mill it is
+    for name, burnt in (("totem", False), ("totem_burnt", True)):
+        b, rnd = Builder(), random.Random(65)
+        wood = CHAR if burnt else DARK
+        b.log(G(0, -0.1, 0), G(0.05, 0.75 if burnt else 2.9, 0.02), 0.13, 0.06 if burnt else 0.10, wood, 8, 0.3, 5, wood)
+        for k in range(9):
+            a = k * 0.7
+            b.block(G(math.cos(a) * 0.42, 0.10, math.sin(a) * 0.42), (0.3, 0.24, 0.24), mix(STONE, CHAR, 0.7 if burnt else 0), rnd, a, 0.2)
+        if burnt:
+            for k in range(6):
+                a = rnd.uniform(0, 6.28)
+                b.log(G(math.cos(a) * 0.2, 0.06, math.sin(a) * 0.2), G(math.cos(a) * 0.9, 0.05, math.sin(a) * 0.9), 0.05, 0.03, CHAR, 5, 0.3, 2, CHAR)
+            lump(b, G(0, 0, 0), 0.55, 0.55, 0.12, (0.05, 0.048, 0.045), rnd, 0.5)
+        else:
+            b.log(G(-0.75, 2.25, 0.06), G(0.75, 2.38, 0.06), 0.05, 0.045, wood, 6, 0.2, 3)
+            for x, y, s in ((0.03, 2.95, 1.35), (-0.62, 2.12, 0.8), (0.60, 2.22, 0.8), (0.02, 1.62, 1.0)):
+                z = 0.02 if y > 2.9 else 0.14
+                lump(b, G(x, y, z), 0.12 * s, 0.14 * s, 0.13 * s, BONE, rnd, 0.06, 8, 11)
+                b.box(G(x, y - 0.10 * s, z + 0.05 * s), G(x, y - 0.12 * s, z + 0.19 * s), 0.12 * s, 0.09 * s, shade(BONE, 0.9), 2, 0.01, 0.7)
+                for e in (-1, 1):
+                    lump(b, G(x + e * 0.045 * s, y + 0.01 * s, z + 0.115 * s), 0.028 * s, 0.022 * s, 0.03 * s, CHAR, rnd, 0.0, 4, 7)
+            for s in (-1, 1):
+                b.tube([G(s * 0.10, 3.05, 0), G(s * 0.34, 3.22, -0.03), G(s * 0.42, 3.52, 0.02)], [0.035, 0.028, 0.006], 6, shade(BONE, 0.6))
+                b.tube([G(s * 0.34, 3.22, -0.03), G(s * 0.55, 3.34, 0.05)], [0.022, 0.005], 5, shade(BONE, 0.6))
+                x0 = s * 0.42
+                b.sheet(lambda u, v: G(x0 + (u - 0.5) * 0.24 * (1 - 0.3 * v), 2.28 - 0.85 * v, 0.13 + 0.03 * math.sin(v * 7 + u * 4)), 4, 7, RED, 0.6)
+                b.sheet(lambda u, v: G(x0 - (u - 0.5) * 0.24 * (1 - 0.3 * v), 2.28 - 0.85 * v, 0.12 + 0.03 * math.sin(v * 7 + (1 - u) * 4)), 4, 7, RED, 0.6)
+            wrap(b, G(0.03, 2.3, 0.04), UP, 0.11, 3)
+        save(b, name)
+
+
 def spoil():
     b, rnd = Builder(), random.Random(22)
     lump(b, G(0, -0.1, 0), 1.9, 1.5, 0.95, mix(STONE, SOIL, 0.55), rnd, 0.35, 8, 16)
@@ -945,7 +1097,7 @@ def strongbox():
     save(b, "strongbox_lid", floor=0.6, ground=False)
 
 
-ALL = (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, smith_cart, tents, foundation, lumber_yard, forge, tannery, mine, mine_cart, spoil, bones, signpost, hammer, strongbox, ivy)
+ALL = (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, smith_cart, tents, foundation, lumber_yard, forge, tannery, mine, mine_cart, mill, spoil, bones, signpost, hammer, strongbox, ivy)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

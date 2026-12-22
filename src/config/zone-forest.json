@@ -73,6 +73,37 @@
     "quote": "Gut frays and flax rots. Silk holds. The webs in the old mine would string a hundred bows, if a man were fool enough to go and ask for it.",
     "by": "Ferrow, hunter to the outpost"
   },
+  "mill": {
+    "x": -60.34, "z": 62.32, "yaw": 2.4,
+    "totem": "mill-totem",
+    "shed": {"x": -62.7, "z": 64.9},
+    "clearings": [
+      {"x": -60.34, "z": 62.32, "r": 11.5},
+      {"x": -53.55, "z": 55.65, "r": 4.5},
+      {"x": -51.13, "z": 51.09, "r": 4.5},
+      {"x": -46.43, "z": 48.62, "r": 4.5}
+    ],
+    "goblins": [
+      {"x": -56.51, "z": 60.81, "id": "mill-goblin-0", "yaw": 1.8},
+      {"x": -58.21, "z": 57.63, "id": "mill-goblin-1", "yaw": 2.9},
+      {"x": -55.37, "z": 64.3, "id": "mill-goblin-2", "yaw": 3.6}
+    ],
+    "trees": [
+      {"x": -65.33, "z": 55.04, "r": 0.6},
+      {"x": -54.77, "z": 68.09, "r": 0.6}
+    ],
+    "solid": [
+      {"x": -61.51, "z": 69.38, "r": 0.3},
+      {"x": -58.14, "z": 65.69, "r": 0.3},
+      {"x": -67.26, "z": 64.11, "r": 0.3},
+      {"x": -63.89, "z": 60.42, "r": 0.3},
+      {"x": -64.39, "z": 66.74, "r": 0.3},
+      {"x": -60.71, "z": 66.72, "r": 0.6},
+      {"x": -61.59, "z": 65.91, "r": 0.6},
+      {"x": -63.81, "z": 63.89, "r": 0.6},
+      {"x": -64.69, "z": 63.08, "r": 0.6}
+    ]
+  },
   "ridge": { "x": -68, "z": 146, "message": "The path beyond the ridge is uncharted. That's the end for now." },
   "areas": [
     { "name": "the outpost gate", "x": 0, "z": 8 },
@@ -83,7 +114,8 @@
     { "name": "the stony rise", "x": -50, "z": 92 },
     { "name": "the north woods", "x": 40, "z": 120 },
     { "name": "the old ore camp", "x": -51, "z": 127 },
-    { "name": "the creek ford", "x": -14, "z": 116 }
+    { "name": "the creek ford", "x": -14, "z": 116 },
+    { "name": "the old mill", "x": -60.34, "z": 62.32, "clear": false }
   ],
   "decor": {
     "treeLockedMessage": "This old pine is too tough for your axe. You need an Iron Axe.",

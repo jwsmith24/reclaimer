@@ -105,7 +105,7 @@ describe('the old hunter', () => {
     const { game, advance, stand, p } = setup();
     game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
     game.state.buildings.lumberYard.built = true;
-    delete game.state.entities.tam; // who would bring ore
+    game.cfg.supplies = []; // nobody brings any more in
     Object.assign(game.state.stash, { plank: 4, silk: 4, wood: 2, ore: 1 });
     const { pos } = game.state.entities['plot-lumberYard'];
     stand(pos.x, pos.z + 3);

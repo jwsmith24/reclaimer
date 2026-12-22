@@ -10,8 +10,13 @@ const LOOKS: Record<JobConfig['look'], [before: string, after: string]> = {
   nest: ['mine/nest.glb', 'mine/nest_burnt.glb'],
   prop: ['mine/prop_cracked.glb', 'mine/prop_new.glb'],
   cart: ['outpost/mine_cart.glb', 'outpost/mine_cart_mended.glb'],
+  totem: ['outpost/totem.glb', 'outpost/totem_burnt.glb'],
+  trunk: ['outpost/windfall.glb', 'outpost/windfall_cut.glb'],
+  roof: ['outpost/mill_holed.glb', 'outpost/mill_sound.glb'],
+  saw: ['outpost/mill_saw_broken.glb', 'outpost/mill_saw.glb'],
 };
-/** How long a nest burns once it is alight. */
+/** What is put right by burning it, and for how long it burns. */
+const BURNT: JobConfig['look'][] = ['nest', 'totem'];
 const BURNS_MS = 9000;
 
 function Job({ job }: { job: JobConfig }) {
@@ -25,7 +30,7 @@ function Job({ job }: { job: JobConfig }) {
   useEffect(() => {
     let timer = 0;
     const stop = onGameEvent((e) => {
-      if (e.type !== 'jobDone' || e.jobId !== id || look !== 'nest') return;
+      if (e.type !== 'jobDone' || e.jobId !== id || !BURNT.includes(look)) return;
       setAlight(true);
       timer = window.setTimeout(() => setAlight(false), BURNS_MS);
     });
@@ -34,7 +39,7 @@ function Job({ job }: { job: JobConfig }) {
       clearTimeout(timer);
     };
   }, [id, look]);
-  const fire = look === 'nest' && (alight || doing);
+  const fire = BURNT.includes(look) && (alight || doing);
   return (
     <group position={[x, world.heightAt(x, z), z]} rotation={[0, yaw, 0]} {...clickable(id, 'interact')}>
       <OwnModel path={LOOKS[look][+done]} />
