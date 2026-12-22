@@ -205,8 +205,11 @@ function Stash({ id, x, z }: { id: string; x: number; z: number }) {
 
 function RumorBoard({ id, x, z }: { id: string; x: number; z: number }) {
   const count = useGame((s) => s.rumors.length);
+  // Its back to the palisade, and its face, the model's -z, to the campfire
+  const fire = config.zone.structures.find((s) => s.structure === 'campfire')!;
+  const yaw = Math.atan2(x - fire.x, z - fire.z);
   return (
-    <group position={[x, h(x, z), z]} rotation={[0, Math.PI + 0.4, 0]} {...clickable(id, 'interact')}>
+    <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...clickable(id, 'interact')}>
       <Prop name="board" />
       {Array.from({ length: Math.min(count, 6) }, (_, i) => (
         <mesh key={i} position={[-0.65 + (i % 3) * 0.65, 1.8 - Math.floor(i / 3) * 0.5, -0.07]} rotation={[0, Math.PI, i % 2 ? 0.08 : -0.06]}>
