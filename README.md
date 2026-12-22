@@ -137,8 +137,15 @@ src/
 | --- | --- |
 | `npm run dev` | Start the dev server |
 | `npm test` | Run the core tests (Vitest) |
+| `npm run test:e2e` | Play the game in a browser (Playwright), as described below |
 | `npm run typecheck` | Type-check everything |
 | `npm run build` | Type-check and build to `dist/` |
+
+## Browser tests
+
+The tests in `e2e/` run twice: on a desktop with mouse and keys, and on a phone-sized screen with touch. Anything a player can see or press should be checked both ways. Write each test once with the helpers in `e2e/play.ts`, where `play.press()` is a click or a tap. The phone is Chromium at an iPhone's size, so what only Safari does still needs a real one. They take about a minute and a half without a graphics card.
+
+Once per machine, run `npx playwright install chromium`.
 
 ## World art
 
