@@ -124,7 +124,7 @@ uv run --python 3.13 --with bpy==5.3.1 --with numpy art/hero.py
 
 They write to `public/models/forest`, `outpost`, `crypt` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance. The hero and creatures have skeletons, mostly posed in code by `src/client/scene/hero.ts` and `creatures.ts`. `src/client/scene/Outpost.tsx` places the outpost and camp; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`. `Crypt.tsx` places the crypt.
 
-The hero's idle, runs, sprint, armed strafe and door-opening, and the way the crypt's dead stand, are [Mixamo](https://www.mixamo.com) clips, baked onto our skeleton as JSON in `src/client/scene/clips`. To add or replace one, download it as FBX and run:
+The hero's idle, walk, runs, sprint, armed strafe and door-opening, and the way the crypt's dead stand and walk, are [Mixamo](https://www.mixamo.com) clips, baked onto our skeleton as JSON in `src/client/scene/clips`. To add or replace one, download it as FBX and run:
 
 ```bash
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/mixamo.py path/to/clip.fbx run

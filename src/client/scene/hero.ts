@@ -8,6 +8,9 @@ import openClip from './clips/open.json';
 import runClip from './clips/run.json';
 import sprintClip from './clips/sprint.json';
 import strafeClip from './clips/strafe.json';
+import walkClip from './clips/walk.json';
+import walkStartClip from './clips/walkStart.json';
+import walkStopClip from './clips/walkStop.json';
 import type { EquipSlot, GearId, UpgradeId } from '../../core/types';
 import type { Angles, Rig } from './creatures';
 
@@ -75,6 +78,11 @@ export interface HeroMotion {
   bandaging: boolean;
   /** Progress of a Heavy Swing wind-up from 0 to 1. */
   windUp: number | null;
+  /** Taking the first step of a walk. */
+  settingOff: boolean;
+  /** Since a walk ended, and which foot was in front when it did. */
+  sinceStop: number;
+  leftAhead: boolean;
   /** Pushing at a door or a lid: where in that clip, or null. */
   opening: number | null;
   swing: 'down' | 'across' | 'heavy' | 'kick' | null;
@@ -112,6 +120,28 @@ const ARMED_RUN_CLIP = loadClip(armedRunClip);
 const SPRINT_CLIP = loadClip(sprintClip);
 const OPEN_CLIP = loadClip(openClip);
 const IDLE_CLIP = loadClip(idleClip);
+const WALK_CLIP = loadClip(walkClip);
+const WALK_START_CLIP = loadClip(walkStartClip);
+/** From the last step to standing. It is the right foot that is ahead when it begins. */
+const WALK_STOP_CLIP = loadClip(walkStopClip);
+
+/** Ground covered by one stride of the walk. */
+const WALK_STRIDE = 1.85;
+const setOff = WALK_START_CLIP.travel!;
+/** Frames of the setting-off clip: the first foot leaving the ground, and the left one landing in step with the walk. */
+const [LIFTS, LANDS] = [10, 28];
+/** Where a walk's stride starts counting from, so that it reaches 0 as that left foot lands. */
+export const WALK_LEAD = -(setOff[LANDS] - setOff[LIFTS]) / WALK_STRIDE;
+/** The moment of the setting-off clip that has covered as much ground as we have. */
+function setOffAt(stride: number) {
+  const gone = setOff[LANDS] + stride * WALK_STRIDE;
+  const i = Math.max(1, setOff.findIndex((d) => d >= gone));
+  return (i - 1 + clamp((gone - setOff[i - 1]) / (setOff[i] - setOff[i - 1]), 0, 1)) / (setOff.length - 1);
+}
+
+/** How long bringing the feet together takes, and the part of the stopping clip that does it. */
+const STOP_MS = 1050;
+const STOP_SPAN = [0.38, 0.86] as const;
 
 /**
  * Where in the idle clip to be. It spends half its four seconds searching the woods to either side,
@@ -169,14 +199,14 @@ function legAngles(pelvis: Angles, toward: number, swing: number, splay: number)
   return [euler.x, euler.y, euler.z];
 }
 
-const backingUp = (heading: number) => Math.abs(heading) > Math.PI * 0.6;
+export const backingUp = (heading: number) => Math.abs(heading) > Math.PI * 0.6;
 
 /**
  * Strides taken over some meters of ground: negative when backing up. Takes the gait being moved to,
  * not the eased one: the speed changes at once, and an old stride length would make the legs whirl.
  */
 export const heroStrides = (meters: number, pace: number, heading: number, walk: number) =>
-  backingUp(heading) ? -meters / mix(2.4, 1.2, walk) : meters / mix(mix(3.7, 5.8, clamp(pace - 1, 0, 1)), 1.65, walk);
+  backingUp(heading) ? -meters / mix(2.4, 1.2, walk) : meters / mix(mix(3.7, 5.8, clamp(pace - 1, 0, 1)), WALK_STRIDE, walk);
 
 /** Both arms and the body for a two-handed blow: 0 is raised over the right shoulder, 1 has landed. */
 function chop(r: Rig, t: number, low: number, k = 1) {
@@ -209,11 +239,12 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   const pace = clamp(m.pace, 0, 1);
   const sprint = clamp(m.pace - 1, 0, 1);
   const still = 1 - pace;
-  // Running forward plays the clip. Everything below it is for walking and backing up.
+  // Going forward plays clips. What is worked out here is for backing up.
   const back = backingUp(m.heading);
   const run = back ? 0 : pace * (1 - m.walk);
-  const moving = pace - run;
-  const walk = back ? m.walk : 1;
+  const stroll = back ? 0 : pace * m.walk;
+  const moving = back ? pace : 0;
+  const { walk } = m;
   // How much of the run's lean and pumping is left at a walk.
   const drive = mix(1, 0.25, walk);
   const breath = Math.sin(m.time * 1.7);
@@ -267,7 +298,7 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   let rise = 0;
   if (run * strafe > 0.01) {
     const k = run * strafe;
-    rise += strafe * play(r, STRAFE_CLIP, m.stride, k, mix(1.2, 1.45, sprint), { l: left && m.shield ? 0.4 : 1, r: 1 }, left);
+    rise += strafe * play(r, STRAFE_CLIP, m.stride, k, { reach: mix(1.2, 1.45, sprint), arms: { l: left && m.shield ? 0.4 : 1, r: 1 }, mirrored: left });
     // Square the chest up a little, and fully for a blow, so it lands ahead.
     const square = (left ? -1 : 1) * mix(0.55, 1.15, m.sinceSwing < 700 ? 1 : 0) * k;
     r.turn('spine', 0, square * 0.5);
@@ -282,19 +313,33 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
       [SPRINT_CLIP, (1 - ready) * sprint, 1.12],
       [ARMED_RUN_CLIP, ready, mix(1.05, 1.2, sprint)],
     ] as const;
-    for (const [clip, share, reach] of gaits) if (share > 0.01) rise += (1 - strafe) * share * play(r, clip, m.stride, k * share, reach);
+    for (const [clip, share, reach] of gaits) if (share > 0.01) rise += (1 - strafe) * share * play(r, clip, m.stride, k * share, { reach });
     r.turn('hips', 0.06 * sprint * ready * k, heading * k);
     r.turn('spine', 0, -heading * 0.5 * k);
     r.turn('chest', 0, -heading * 0.5 * k);
   }
   if (run > 0.01) float = mix(-0.2, rise, run);
+  if (stroll > 0.01) {
+    const arms = { l: m.shield ? 0.4 : 1, r: mix(1, 0.35, guard) };
+    // The first step from standing leads into the walk without the feet slipping.
+    const first = m.settingOff ? 1 - smooth(m.stride, -0.08, 0.08) : 0;
+    if (first > 0) play(r, WALK_START_CLIP, setOffAt(m.stride), stroll * first, { arms });
+    if (first < 1) play(r, WALK_CLIP, m.stride, stroll * (1 - first), { arms });
+    r.turn('hips', 0, heading * stroll);
+    r.turn('spine', 0, -heading * 0.5 * stroll);
+    r.turn('chest', 0, -heading * 0.5 * stroll);
+    r.turn('fa_r', -0.8 * guard * stroll);
+  }
 
   const busy = m.gather || m.bandaging || m.windUp !== null || m.opening !== null;
   // Standing around with nothing in hand is a clip as well, turned so the hero mostly looks ahead.
   const rest = guard || busy ? 0 : still;
   if (rest > 0.01) {
-    play(r, IDLE_CLIP, idleAt(m.time), rest);
-    r.turn('hips', 0, 0.4 * rest);
+    // Coming to a stop, the foot left behind is brought in first.
+    const stopping = 1 - smooth(m.sinceStop, STOP_MS * 0.65, STOP_MS);
+    if (stopping > 0) play(r, WALK_STOP_CLIP, mix(...STOP_SPAN, smooth(m.sinceStop / STOP_MS, 0, 1) * 0.4 + clamp(m.sinceStop / STOP_MS, 0, 1) * 0.6), rest * stopping, { mirrored: m.leftAhead });
+    play(r, IDLE_CLIP, idleAt(m.time), rest * (1 - stopping));
+    r.turn('hips', 0, 0.4 * rest * (1 - stopping));
   }
   if (m.opening !== null) play(r, OPEN_CLIP, m.opening, 1);
   /** How much of the standing pose is left to us. */
@@ -319,7 +364,7 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   r.turn('head', -breath * 0.01);
 
   if (guard && !busy) {
-    r.turn('hand_r', -0.4 * moving);
+    r.turn('hand_r', -0.4 * (moving + stroll));
     if (still > 0) {
       stance(r, still);
       r.turn('ua_r', -0.5 * still, 0, -0.1 * still);

@@ -2,6 +2,7 @@
 // rather than from recorded clips, so wind-ups can follow the cast bar exactly.
 import { loadClip, play } from './clips';
 import zombieIdleClip from './clips/zombieIdle.json';
+import zombieWalkClip from './clips/zombieWalk.json';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -17,7 +18,7 @@ export type Angles = [x: number, y: number, z: number];
 export class Rig {
   readonly root: THREE.Object3D;
   readonly meshes: THREE.SkinnedMesh[] = [];
-  private bones = new Map<string, { bone: THREE.Object3D; rest: THREE.Quaternion; world: THREE.Quaternion; unbind: THREE.Matrix4; now: Angles; goal: Angles }>();
+  private bones = new Map<string, { bone: THREE.Object3D; rest: THREE.Quaternion; world: THREE.Quaternion; unbind: THREE.Matrix4; now: Angles; goal: Angles; base: THREE.Quaternion; mix: THREE.Vector4; share: number }>();
   private e = new THREE.Euler();
   private q = new THREE.Quaternion();
   private inv = new THREE.Quaternion();
@@ -36,6 +37,9 @@ export class Rig {
           unbind: o.matrixWorld.clone().invert(),
           now: [0, 0, 0],
           goal: [0, 0, 0],
+          base: new THREE.Quaternion(),
+          mix: new THREE.Vector4(0, 0, 0, 0),
+          share: 0,
         });
       }
       const m = o as THREE.SkinnedMesh;
@@ -58,10 +62,21 @@ export class Rig {
     g[2] += z;
   }
 
+  /** Mixes a recorded pose into a bone for this frame. What `turn` adds goes on top. */
+  blend(name: string, q: THREE.Quaternion, weight: number) {
+    const b = this.bones.get(name)!;
+    const { x, y, z, w } = b.mix;
+    const k = x * q.x + y * q.y + z * q.z + w * q.w < 0 ? -weight : weight;
+    b.mix.set(x + q.x * k, y + q.y * k, z + q.z * k, w + q.w * k);
+    b.share += weight;
+  }
+
   /** Moves a bone's pose for this frame toward fixed angles, whatever else has turned it. */
   aim(name: string, to: Angles, weight: number) {
-    const g = this.bones.get(name)!.goal;
-    for (let i = 0; i < 3; i++) g[i] += (to[i] - g[i]) * weight;
+    const b = this.bones.get(name)!;
+    for (let i = 0; i < 3; i++) b.goal[i] += (to[i] - b.goal[i]) * weight;
+    b.mix.multiplyScalar(1 - weight);
+    b.share *= 1 - weight;
   }
 
   /** Height of the lowest of some points, given where they sit on their bones at rest. */
@@ -84,7 +99,14 @@ export class Rig {
         b.now[i] += (b.goal[i] - b.now[i]) * k;
         b.goal[i] = 0;
       }
-      this.q.setFromEuler(this.e.set(b.now[0], b.now[1], b.now[2]));
+      // Whatever share no recording has claimed stays at rest.
+      const spare = Math.max(0, 1 - b.share);
+      const { x, y, z, w } = b.mix;
+      this.q.set(x, y, z, w + (w < 0 ? -spare : spare)).normalize();
+      b.base.slerp(this.q, k);
+      b.mix.set(0, 0, 0, 0);
+      b.share = 0;
+      this.q.setFromEuler(this.e.set(b.now[0], b.now[1], b.now[2])).multiply(b.base);
       b.bone.quaternion.copy(b.rest).multiply(this.inv.copy(b.world).invert()).multiply(this.q).multiply(b.world);
     }
   }
@@ -297,7 +319,7 @@ export function poseOgre(r: Rig, m: Motion, body: THREE.Object3D) {
 }
 
 export const GOBLIN_STRIDE = 1.75;
-export const ZOMBIE_STRIDE = 1.15;
+export const ZOMBIE_STRIDE = 1.9;
 
 /** Two legs through a stride: `reach` is how far a thigh swings, `lift` how far a knee folds. */
 function legs(r: Rig, phase: number, reach: number, lift: number, drag = 0) {
@@ -383,6 +405,7 @@ export function poseGoblin(r: Rig, m: Motion, body: THREE.Object3D) {
 }
 
 const ZOMBIE_IDLE = loadClip(zombieIdleClip);
+const ZOMBIE_WALK = loadClip(zombieWalkClip);
 
 /** Poses the crypt's dead: on their knees, or swaying where they stand, until disturbed, then a dragging, lolling walk. */
 export function poseZombie(r: Rig, m: Motion, body: THREE.Object3D) {
@@ -408,34 +431,30 @@ export function poseZombie(r: Rig, m: Motion, body: THREE.Object3D) {
     return;
   }
   const walk = clamp(m.speed / 1, 0, 1) * up;
-  const phase = m.stride * Math.PI * 2;
-  const step = Math.sin(phase);
-  // On its feet and going nowhere is a clip; the rest of the way up and every step are ours.
+  // On its feet it plays clips; only the way up is ours.
   const idle = up * (1 - walk);
-  const own = 1 - idle;
-  const rise = play(r, ZOMBIE_IDLE, m.time / 4.23, idle) * idle;
-  legs(r, phase, 0.42 * walk, 0.6 * walk, 0.55);
+  const own = down;
+  const rise = play(r, ZOMBIE_IDLE, m.time / 4.23, idle) * idle + play(r, ZOMBIE_WALK, m.stride, walk, { reach: 1.2 }) * walk;
   for (const [side, s] of [['l', 1], ['r', -1]] as const) {
     // Kneeling: shins folded back along the floor. Rising, the left foot plants first.
     const fold = side === 'l' ? 1 - smooth(up, 0, 0.75) : down;
     r.turn(`th_${side}`, -0.22 * fold - (side === 'l' ? 0.9 * pulse(up, 1) : 0) - 0.06 * own, 0, s * 0.06 * own);
     r.turn(`sh_${side}`, 1.62 * fold + (side === 'l' ? 0.75 * pulse(up, 1) : 0) + 0.12 * own);
     r.turn(`ft_${side}`, 0.35 * fold);
-    r.turn(`ua_${side}`, -0.55 * down - 0.1 * own, 0, s * (0.04 * own + 0.1 * walk));
+    r.turn(`ua_${side}`, -0.55 * down - 0.1 * own, 0, s * 0.04 * own);
     r.turn(`fa_${side}`, -1.1 * down - 0.25 * own);
   }
   const sway = Math.sin(m.time * 1.1);
-  r.turn('hips', 0, step * 0.12 * walk, Math.cos(phase) * 0.09 * walk);
   r.turn('spine', 0.18 * own + 0.06 * idle + 0.3 * down, 0, sway * 0.03);
-  r.turn('chest', 0.14 * own + 0.05 * idle + 0.3 * down, -step * 0.12 * walk, -0.06 * own);
-  r.turn('neck', -0.1 + 0.3 * down);
-  r.turn('head', -0.12 + 0.45 * down + (t > 0 && t < 1 ? Math.sin(m.time * 23) * 0.06 : 0), Math.sin(m.time * 0.7) * 0.12 * up, (0.28 + sway * 0.06) * up);
+  r.turn('chest', 0.14 * own + 0.05 * idle + 0.3 * down, 0, -0.06 * own);
+  r.turn('neck', -0.1 * (1 - walk) + 0.3 * down);
+  r.turn('head', -0.12 * (1 - walk) + 0.45 * down + (t > 0 && t < 1 ? Math.sin(m.time * 23) * 0.06 : 0), Math.sin(m.time * 0.7) * 0.12 * up, (0.28 + sway * 0.06) * idle);
   r.turn('jaw', 0.08 + 0.3 * up * (0.6 + 0.4 * Math.sin(m.time * 2.1)));
   if (m.fighting) {
     // Reaching
-    r.turn('ua_l', (-1.05 + sway * 0.08) * up, 0, -0.08 * up);
-    r.turn('ua_r', (-0.75 - sway * 0.08) * up, 0, 0.05 * up);
-    r.turn('hand_l', 0.35 * up);
+    r.turn('ua_l', (-1.05 + sway * 0.08) * idle, 0, -0.08 * idle);
+    r.turn('ua_r', (-0.75 - sway * 0.08) * idle, 0, 0.05 * idle);
+    r.turn('hand_l', 0.35 * idle);
   }
   if (m.sinceSwing < 620) {
     // Both hands up, then all its weight comes down on you.
@@ -452,5 +471,5 @@ export function poseZombie(r: Rig, m: Motion, body: THREE.Object3D) {
     r.turn('jaw', 0.4);
   }
   body.rotation.set(0, 0, m.reeling ? Math.sin(m.time * 7) * 0.12 : 0);
-  body.position.set(0, -0.46 * down - 0.01 * own + rise + Math.abs(Math.cos(phase)) * 0.03 * walk, pulse(m.sinceSwing, 420) * 0.25);
+  body.position.set(0, -0.46 * down - 0.01 * own + rise, pulse(m.sinceSwing, 420) * 0.25);
 }

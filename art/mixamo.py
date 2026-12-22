@@ -38,7 +38,7 @@ bpy.ops.import_scene.fbx(filepath=source)
 rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
 prefix = next(b.name for b in rig.data.bones if b.name.endswith("Hips"))[: -len("Hips")]
 first, last = (round(f) for f in rig.animation_data.action.frame_range)
-frames = range(first, last)  # the last frame repeats the first
+frames = range(first, last + 1)
 
 
 def turned(m):
@@ -56,12 +56,14 @@ for b, _, _ in BONES:
 
 tall = (rig.matrix_world @ rig.data.bones[prefix + "Hips"].head_local).z
 out = {b: [] for b, _, _ in BONES}
+seam = {}
 rise, travel = [], []
 for f in frames:
     bpy.context.scene.frame_set(f)
     world = {b: turned(rig.matrix_world @ rig.pose.bones[prefix + m].matrix) @ rest[b].transposed() @ fix[b] for b, m, _ in BONES}
     for b, _, parent in BONES:
         r = (world[parent].transposed() @ world[b]) if parent else world[b]
+        seam.setdefault(b, [r.to_quaternion()] * 2)[1:] = [r.to_quaternion()]
         # three.js reads these as Euler XYZ
         a = [math.atan2(-r[1][2], r[2][2]), math.asin(max(-1, min(1, r[0][2]))), math.atan2(-r[0][1], r[0][0])]
         if out[b]:  # never jump a whole turn between frames
@@ -71,21 +73,29 @@ for f in frames:
     rise.append((at.z / tall - 1) * HIPS)
     travel.append((at.x, -at.y))
 
+# A loop ends where it began, and that last frame would only repeat the first.
+loops = max(a.rotation_difference(z).angle % math.tau for a, z in seam.values()) < 0.15
+if loops:
+    for a in (rise, travel, *out.values()):
+        a.pop()
+
 # A gait starts as the left foot lands, as our own strides do: the thigh well forward and the knee at its straightest.
-n = len(frames)
+n = len(rise)
 forward = min(a[0] for a in out["th_l"])
 going = math.dist(travel[0], travel[-1]) > 0.5
-start = 0 if not going else min((i for i in range(n) if out["th_l"][i][0] < forward * 0.6), key=lambda i: out["sh_l"][i][0])
+start = 0 if not (going and loops) else min((i for i in range(n) if out["th_l"][i][0] < forward * 0.6), key=lambda i: out["sh_l"][i][0])
 spin = lambda a: (a[start:] + a[:start])[::STEP]
 clip = {
+    # How far forward a clip that plays once has gone, frame by frame
+    **({} if loops else {"travel": [round(y - travel[0][1], 3) for _, y in travel][::STEP]}),
     "rise": [round(x, 4) for x in spin(rise)],
     "bones": {b: [[round(x, 3) for x in a] for a in spin(v)] for b, v in out.items()},
 }
 path = os.path.join(ROOT, "src/client/scene/clips", f"{name}.json")
 os.makedirs(os.path.dirname(path), exist_ok=True)
 with open(path, "w") as f:
-    f.write('{\n  "rise": ' + json.dumps(clip["rise"]) + ',\n  "bones": {\n')
+    f.write("{\n" + "".join(f'  "{k}": {json.dumps(clip[k])},\n' for k in clip if k != "bones") + '  "bones": {\n')
     f.write(",\n".join(f'    "{b}": {json.dumps(v)}' for b, v in clip["bones"].items()))
     f.write("\n  }\n}\n")
 fps = bpy.context.scene.render.fps
-print(f"CLIP {name}: {n} frames, {n / fps:.2f} s, moving {(travel[-1][0] - travel[0][0]) * n / (n - 1):.2f} m to its left and {(travel[-1][1] - travel[0][1]) * n / (n - 1):.2f} m forward")
+print(f"CLIP {name}: {"loop" if loops else "once"}, {n} frames, {n / fps:.2f} s, moving {(travel[-1][0] - travel[0][0]) * n / (n - 1):.2f} m to its left and {(travel[-1][1] - travel[0][1]) * n / (n - 1):.2f} m forward")

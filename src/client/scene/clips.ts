@@ -1,4 +1,5 @@
-// Mixamo clips, baked onto our bones by art/mixamo.py. Clips that travel start as the left foot lands.
+// Mixamo clips, baked onto our bones by art/mixamo.py. Gaits start as the left foot lands.
+import * as THREE from 'three';
 import type { Rig } from './creatures';
 
 /** A smooth value from a looping curve. */
@@ -12,31 +13,49 @@ export function cycle(c: number[], t: number) {
 }
 
 export interface Clip {
+  /** How far the hips ride above their rest, frame by frame. */
   rise: number[];
-  tracks: { bone: string; curves: number[][]; mean: number }[];
+  /** Only on clips that play once: how far forward they have gone. */
+  travel?: number[];
+  tracks: { bone: string; keys: THREE.Quaternion[]; swing: number[]; mean: number }[];
 }
 
-export const loadClip = ({ rise, bones }: { rise: number[]; bones: Record<string, number[][]> }): Clip => ({
-  rise,
-  tracks: Object.entries(bones).map(([bone, keys]) => {
-    const curves = [0, 1, 2].map((axis) => keys.map((k) => k[axis]));
-    return { bone, curves, mean: curves[0].reduce((a, b) => a + b) / keys.length };
-  }),
-});
-const otherSide = (bone: string) => (bone.endsWith('_l') ? bone.slice(0, -1) + 'r' : bone.endsWith('_r') ? bone.slice(0, -1) + 'l' : bone);
+export function loadClip({ rise, travel, bones }: { rise: number[]; travel?: number[]; bones: Record<string, number[][]> }): Clip {
+  const tracks = Object.entries(bones).map(([bone, angles]) => {
+    const keys = angles.map(([x, y, z]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)));
+    const swing = angles.map((a) => a[0]);
+    return { bone, keys, swing, mean: swing.reduce((a, b) => a + b) / swing.length };
+  });
+  return { rise, travel, tracks };
+}
 
-/**
- * Plays a clip at a weight, `stride` counting times through it. We cover more ground than the clips do, so `reach` opens
- * the thighs further around their middle. Returns how far the hips ride above their rest.
- */
-export function play(r: Rig, clip: Clip, stride: number, weight: number, reach = 1, arms = { l: 1, r: 1 }, mirrored = false) {
-  const t = mirrored ? stride + 0.5 : stride;
-  const flip = mirrored ? -1 : 1;
-  for (const { bone: from, curves, mean } of clip.tracks) {
+const otherSide = (bone: string) => (bone.endsWith('_l') ? bone.slice(0, -1) + 'r' : bone.endsWith('_r') ? bone.slice(0, -1) + 'l' : bone);
+const pose = new THREE.Quaternion();
+
+interface Playing {
+  /** We cover more ground than the clips do: opens the thighs further around their middle. */
+  reach?: number;
+  /** How much of each arm follows the clip. */
+  arms?: { l: number; r: number };
+  mirrored?: boolean;
+}
+
+/** Plays a clip at a weight, `t` counting times through it. Returns how far the hips ride above their rest. */
+export function play(r: Rig, clip: Clip, t: number, weight: number, { reach = 1, arms = { l: 1, r: 1 }, mirrored = false }: Playing = {}) {
+  const n = clip.rise.length;
+  // Looping clips wrap around, half a stride later in the mirror. The others stop at their last frame.
+  const once = !!clip.travel;
+  const at = once ? THREE.MathUtils.clamp(t, 0, 1) * (n - 1) : THREE.MathUtils.euclideanModulo(mirrored ? t + 0.5 : t, 1) * n;
+  const i = Math.floor(at) % n;
+  const j = once ? Math.min(n - 1, i + 1) : (i + 1) % n;
+  const u = at - Math.floor(at);
+  for (const { bone: from, keys, swing, mean } of clip.tracks) {
     const bone = mirrored ? otherSide(from) : from;
-    const [x, y, z] = curves.map((c) => cycle(c, t));
+    pose.slerpQuaternions(keys[i], keys[j], u);
+    if (mirrored) pose.set(pose.x, -pose.y, -pose.z, pose.w);
     const k = weight * (/^(ua|fa|hand)_/.test(bone) ? arms[bone.endsWith('l') ? 'l' : 'r'] : 1);
-    r.turn(bone, (bone.startsWith('th_') ? mean + (x - mean) * reach : x) * k, y * k * flip, z * k * flip);
+    r.blend(bone, pose, k);
+    if (reach !== 1 && bone.startsWith('th_')) r.turn(bone, (THREE.MathUtils.lerp(swing[i], swing[j], u) - mean) * (reach - 1) * k);
   }
-  return cycle(clip.rise, t);
+  return THREE.MathUtils.lerp(clip.rise[i], clip.rise[j], u);
 }

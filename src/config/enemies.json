@@ -56,7 +56,7 @@
       "damageMin": 12,
       "damageMax": 17,
       "swingIntervalSeconds": 2.3,
-      "speed": 2.9,
+      "speed": 1.6,
       "radius": 0.5,
       "attackRange": 1.6,
       "aggroRadius": 6,

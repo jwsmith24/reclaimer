@@ -9,7 +9,7 @@ import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store'
 import { clickable, smoothing, useEntityIds } from './common';
 import { GOBLIN_STRIDE, OGRE_STRIDE, poseGoblin, poseOgre, poseWolf, poseZombie, useRig, wolfStride, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
 import { ForestModel, MIST_END } from './Forest';
-import { dressHero, groundHero, heroStrides, poseHero, type HeroMotion } from './hero';
+import { backingUp, dressHero, groundHero, heroStrides, poseHero, WALK_LEAD, type HeroMotion } from './hero';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
@@ -97,7 +97,7 @@ function PlayerModel({ id }: { id: string }) {
   const rig = useRig('hero.glb');
   const shadow = useMemo(contactShadow, []);
   const glow = useRef<THREE.Mesh>(null);
-  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, byHand: false, facing: false, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, byHand: false, facing: false, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -127,6 +127,19 @@ function PlayerModel({ id }: { id: string }) {
     // Backing up and being slowed still use full strides, only fewer of them.
     const pace = !walking ? 0 : controller.sprintingNow ? 2 : 1;
     const atWalk = uiStore.get().walking && !controller.sprintingNow ? 1 : 0;
+    if (walking && !m.going) {
+      const course = Math.atan2(dx, dz) - controller.yaw;
+      m.settingOff = !!atWalk && m.pace < 0.2 && !backingUp(Math.atan2(Math.sin(course), Math.cos(course)));
+      if (m.settingOff) m.stride = WALK_LEAD;
+      m.setOffStride = m.stride;
+    } else if (!walking && m.going) {
+      // A step or more of walking ends by bringing the feet together.
+      const walked = m.walk > 0.5 && !backingUp(m.heading) && m.stride - m.setOffStride > 0.25;
+      m.stoppedAt = walked ? now : -1e9;
+      m.leftAhead = THREE.MathUtils.euclideanModulo(m.stride + 0.1, 1) < 0.5;
+    }
+    m.going = walking;
+    if (!atWalk || m.stride > 0.1) m.settingOff = false;
     if (walking) {
       m.stride += heroStrides(step, pace, m.heading, atWalk);
       // Turn the legs smoothly when the direction changes.
@@ -204,6 +217,9 @@ function PlayerModel({ id }: { id: string }) {
         gather,
         bandaging,
         opening: push,
+        settingOff: m.settingOff,
+        sinceStop: now - m.stoppedAt,
+        leftAhead: m.leftAhead,
         windUp: windingUp ? castProgress(p.cast!) : null,
         swing: m.swing,
         sinceSwing: now - m.swingAt,
