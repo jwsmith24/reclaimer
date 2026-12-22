@@ -6,7 +6,7 @@ import { ActionBar, ActionPrompt, BagPanel, CombatFlash, Messages, Nameplates, P
 import { CombatLog } from './CombatLog';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
 
-/** Covers the world until the KayKit models have downloaded. */
+/** Covers the world until the models have downloaded. */
 function LoadingOverlay() {
   const { loaded, total, done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
   return (

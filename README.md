@@ -133,4 +133,4 @@ Then open http://localhost:4173/reclaimer/.
 
 ## Credits
 
-All the models the game loads are our own (see World art). `public/models/Rogue.glb`, `gear` and `env` are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0. The game no longer uses them.
+All the models are our own (see World art).
