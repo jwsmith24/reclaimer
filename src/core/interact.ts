@@ -42,6 +42,9 @@ export function hasAbility(equipment: PlayerEntity['equipment'], id: AbilityId, 
   return Object.values(equipment).some((g) => g && cfg.items.gear[g].grants === id);
 }
 
+/** True when the key to the miners' strongbox is in the bag. */
+export const hasStrongboxKey = (p: PlayerEntity) => p.bag.some((s) => s?.item === 'mineKey');
+
 /** Fraction of incoming damage absorbed by worn gear, capped well short of immunity. */
 export function totalArmor(equipment: PlayerEntity['equipment'], cfg: GameConfig): number {
   const sum = Object.values(equipment).reduce((n, g) => n + (g ? (cfg.items.gear[g].armor ?? 0) : 0), 0);

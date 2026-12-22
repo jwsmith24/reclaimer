@@ -24,16 +24,19 @@ export const GEAR = [
 export type GearId = (typeof GEAR)[number];
 export const EQUIP_SLOTS = ['mainHand', 'offHand', 'head', 'chest', 'neck'] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
-/** Anything a bag slot can hold. Gear never stacks. */
-export type ItemId = Material | GearId;
-export const isGear = (item: WorkOutput): item is GearId => (GEAR as readonly string[]).includes(item);
+/** Things that open other things. They can't be stashed, worn, or scrapped. */
+export type KeyId = 'mineKey';
+/** Anything a bag slot can hold. Only materials stack. */
+export type ItemId = Material | GearId | KeyId;
+export const isGear = (item: ItemId | UpgradeId): item is GearId => (GEAR as readonly string[]).includes(item);
+export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
 export const UPGRADES = ['wolfhideSatchel'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: WorkOutput): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
 /** Anything a work order can make. */
-export type WorkOutput = ItemId | UpgradeId;
+export type WorkOutput = Material | GearId | UpgradeId;
 
 export interface BagSlot {
   item: ItemId;
@@ -48,7 +51,7 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter';
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'zombie';
 export type BuildingId = 'lumberYard' | 'forge' | 'tannery';
-export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb';
+export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox';
 
 export interface Aura {
   id: 'slow';
@@ -158,7 +161,7 @@ export interface StructureEntity extends BaseEntity {
   structure: StructureKind;
   name: string;
   plot?: BuildingId;
-  /** Nothing more to do here: an opened tomb. */
+  /** Nothing more to do here: an opened tomb or strongbox. */
   spent?: boolean;
 }
 
@@ -187,6 +190,34 @@ export interface Rumor {
   clearWhen: RumorClear;
   source: 'scripted' | 'death';
   createdAt: number;
+}
+
+/** What finishes a quest step. */
+export type QuestGoal =
+  | { type: 'flag'; flag: keyof GameState['flags'] }
+  | { type: 'clues'; ids: string[] }
+  | { type: 'carrying'; item: ItemId }
+  | { type: 'near'; place: 'camp' | 'ridge'; range: number }
+  | { type: 'inCrypt' }
+  | { type: 'recovered'; entityId: string };
+
+export interface QuestStep {
+  text: string;
+  goal: QuestGoal;
+  /** Progress so far. It never goes down. */
+  have: number;
+  need: number;
+}
+
+export interface Quest {
+  id: string;
+  name: string;
+  /** The rumor that opened it, and its words, which outlast the card on the board. */
+  leadId: string;
+  lead: string;
+  /** Offered until the lead is read or the player stumbles into it. */
+  status: 'offered' | 'active' | 'done';
+  steps: QuestStep[];
 }
 
 export interface HexState {
@@ -225,8 +256,9 @@ export interface GameState {
   /** Felled decor trees: index into world.trees -> the timestamp it regrows. */
   felledTrees: Record<number, number>;
   rumors: Rumor[];
+  quests: Quest[];
   map: MapState;
-  flags: { ogreDefeated: boolean; ironBladeCrafted: boolean; amuletFound: boolean };
+  flags: { ogreDefeated: boolean; recipesFound: boolean; ironBladeCrafted: boolean; amuletFound: boolean };
   /** Ids of the clues read so far, in the order they were found. */
   cluesFound: string[];
   stats: Stats;
@@ -317,7 +349,8 @@ export type GameEvent =
     }
   | { type: 'correction'; entityId: string; pos: Vec2; yaw: number }
   | { type: 'rumorAdded'; rumorId: string }
-  | { type: 'rumorCleared'; rumorId: string };
+  | { type: 'rumorCleared'; rumorId: string }
+  | { type: 'questStarted' | 'questCompleted'; questId: string; name: string };
 
 // ---------------------------------------------------------------------------
 // Channel messages: the shape a WebSocket would carry later.

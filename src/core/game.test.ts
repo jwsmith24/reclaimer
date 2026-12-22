@@ -496,7 +496,7 @@ describe('forge and tannery work orders', () => {
   it('runs several orders one after another and collects each by name', () => {
     const { game, advance, p, teleport } = setup();
     game.state.buildings.forge.built = true;
-    game.state.flags.ogreDefeated = true;
+    game.state.flags.recipesFound = true;
     Object.assign(game.state.stash, { ore: 100, plank: 20 });
     const plot = game.state.entities['plot-forge'];
     teleport(plot.pos.x, plot.pos.z + 3);
@@ -645,8 +645,8 @@ describe('ore placement', () => {
 });
 
 describe('forge recipes from the ogre', () => {
-  it('only the Iron Blade is known until the ogre falls', () => {
-    const { game, p, teleport } = setup();
+  it('only the Iron Blade is known until the ogre\'s key opens the strongbox', () => {
+    const { game, advance, p, teleport } = setup();
     game.state.buildings.forge.built = true;
     game.state.stash.ore = 100;
     game.state.stash.plank = 100;
@@ -665,8 +665,39 @@ describe('forge recipes from the ogre', () => {
 
     p().targetId = 'ogre';
     game.handle({ type: 'debug', entityId: p().id, action: { kind: 'killTarget' } });
+    locked.forEach(order);
+    expect(queue).toHaveLength(1);
+
+    // The box stays shut without the key
+    const { strongbox } = game.cfg.zone;
+    const open = () => {
+      teleport(strongbox.x + 1.8, strongbox.z);
+      game.handle({ type: 'interact', entityId: p().id, targetId: 'strongbox' });
+      advance(strongbox.openSeconds * 1000 + 200);
+    };
+    game.drainEvents();
+    open();
+    expect(errors(game.drainEvents())).toContain(strongbox.lockedMessage);
+    expect(game.state.flags.recipesFound).toBe(false);
+
+    const ogre = game.state.entities['ogre'] as EnemyEntity;
+    teleport(ogre.pos.x, ogre.pos.z - 2);
+    game.handle({ type: 'interact', entityId: p().id, targetId: 'ogre', lootAll: true });
+    expect(p().bag.filter((s) => s?.item === 'mineKey')).toHaveLength(1);
+
+    // Emptying the bag at the stash leaves the key where it is
+    const stash = game.state.entities['stash'];
+    teleport(stash.pos.x + 2, stash.pos.z);
+    game.handle({ type: 'deposit', entityId: p().id });
+    expect(p().bag.some((s) => s?.item === 'mineKey')).toBe(true);
+
+    game.drainEvents();
+    open();
     const notices = game.drainEvents().filter((e) => e.type === 'notice').map((e) => (e as { message: string }).message);
     expect(notices.some((m) => m.includes('Iron Axe, Iron Shield, Iron Helmet, Iron Armor'))).toBe(true);
+    expect(p().bag.some((s) => s?.item === 'mineKey')).toBe(false);
+
+    teleport(plot.pos.x, plot.pos.z + 3);
     locked.forEach(order);
     expect(queue.map((q) => q.output)).toEqual(['ironBlade', ...locked]);
   });

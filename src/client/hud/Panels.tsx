@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, GearId, Material } from '../../core/types';
-import { isGear, isUpgrade, MATERIALS } from '../../core/types';
+import { isGear, isMaterial, isUpgrade, MATERIALS } from '../../core/types';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
 import { gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
 
-function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
     <div className={`modal ${wide ? 'wide' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
       <div className="modal-head">
@@ -103,7 +103,7 @@ function StashPanel() {
   const stash = useGame((s) => s.stash);
   const bag = useGame((s) => localPlayer(s)!.bag);
   // Gear stays with you: only resources go into the stash.
-  const carrying = bag.reduce((n, s) => n + (s && !isGear(s.item) ? s.count : 0), 0);
+  const carrying = bag.reduce((n, s) => n + (s && isMaterial(s.item) ? s.count : 0), 0);
   return (
     <Modal title="Outpost Stash" onClose={close}>
       <p className="flavor">Anything stored here is safe. It never drops when you fall.</p>
@@ -156,7 +156,7 @@ function CluePanel({ id }: { id: string }) {
 }
 
 /** Clues already found, under the lead they belong to. */
-function FoundClues() {
+export function FoundClues() {
   const found = useGame((s) => s.cluesFound);
   const { clues } = config.zone.crypt;
   if (!found.length) return null;
@@ -183,7 +183,7 @@ function RumorBoardPanel() {
   const rumors = useGame((s) => s.rumors);
   return (
     <Modal title="Rumor Board" onClose={close} wide>
-      <p className="flavor">Scraps of news from scouts, trappers, and old survey records. Secondhand, and sometimes wrong.</p>
+      <p className="flavor">Scraps of news from scouts, trappers, and old survey records. Secondhand, and sometimes wrong. Every lead here is in your quest log (J).</p>
       {rumors.length === 0 && <p className="dim">The board is bare. For now.</p>}
       <div className="rumor-cards">
         {rumors.map((r) => (
@@ -716,7 +716,7 @@ export function HelpPanel() {
             ['6', 'Amulet power, once you wear one'],
             ['E / Shift+E', 'Interact with nearest / take all loot'],
             ['Esc', 'Clear target, cancel cast'],
-            ['M / B', 'Map / bag and equipment'],
+            ['J / M / B', 'Quest log / map / bag and equipment'],
           ].map(([k, v]) => (
             <tr key={k}>
               <td className="key">{k}</td>

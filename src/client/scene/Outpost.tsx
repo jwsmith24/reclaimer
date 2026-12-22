@@ -380,6 +380,26 @@ export function Outpost() {
 // --------------------------------------------------------------------------
 // The abandoned mine camp and the ridge beyond it
 
+/** The miners' strongbox. The lid stands open once the ogre's key has turned in it. */
+function Strongbox() {
+  const { x, z, yaw } = config.zone.strongbox;
+  const lid = useRef<THREE.Group>(null);
+  const open = useGame((s) => s.flags.recipesFound);
+  const swing = useRef(open ? 1 : 0);
+  useFrame((_, dt) => {
+    swing.current += ((open ? 1 : 0) - swing.current) * smoothing(dt, 4);
+    lid.current?.rotation.set(-1.85 * swing.current, 0, 0);
+  });
+  return (
+    <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...clickable('strongbox', 'interact')}>
+      <Prop name="strongbox" />
+      <group ref={lid} position={[0, 0.72, -0.46]}>
+        <Prop name="strongbox_lid" />
+      </group>
+    </group>
+  );
+}
+
 export function MineCamp() {
   const c = config.zone.camp;
   const r = config.zone.ridge;
@@ -399,6 +419,7 @@ export function MineCamp() {
       <Placed name="crate_open" x={c.x + 12} z={c.z + 2} yaw={0.7} />
       <Placed name="crate_open" x={c.x - 12} z={c.z + 2} yaw={1.4} />
       <Placed name="barrel" x={c.x + 11} z={c.z + 3.2} />
+      <Strongbox />
       {/* Rockfall at the ridge pass */}
       {[[-3, 2], [0, 4], [3, 1], [5, 5], [-1, 7], [2, 8]].map(([dx, dz], i) => (
         <ForestModel

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { bagCount } from '../../core/bag';
-import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, GameState, GearId, UpgradeId, WorkOutput } from '../../core/types';
-import { ABILITY_ORDER, GEAR, isGear, UPGRADES } from '../../core/types';
+import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, GameState, GearId, ItemId, KeyId, UpgradeId, WorkOutput } from '../../core/types';
+import { ABILITY_ORDER, GEAR, isGear, isMaterial, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
-import { autoTarget, canFellOldTrees, hasAbility, nearestInteraction, totalArmor } from '../../core/interact';
+import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, totalArmor } from '../../core/interact';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, useGame, useUi, world } from '../store';
@@ -318,7 +318,18 @@ function WolfHoodIcon() {
   );
 }
 
-const MAT_ICON: Record<WorkOutput, ReactNode> = {
+function KeyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="sword-icon">
+      <g fill="none" stroke="#a9834a" strokeWidth="2.6" strokeLinecap="round">
+        <circle cx="7.5" cy="7.5" r="4" />
+        <path d="M10.5 10.5 L20 20 M16.5 16.5 L19 14 M19.5 19.5 L22 17" />
+      </g>
+    </svg>
+  );
+}
+
+const MAT_ICON: Record<ItemId | WorkOutput, ReactNode> = {
   wood: '🪵',
   ore: <OreIcon />,
   herb: '🌿',
@@ -335,6 +346,7 @@ const MAT_ICON: Record<WorkOutput, ReactNode> = {
   wolfhideJerkin: <JerkinIcon />,
   wolfhideSatchel: '🎒',
   morvaneAmulet: <AmuletIcon />,
+  mineKey: <KeyIcon />,
 };
 const MAT_NAME = {
   wood: 'Wood',
@@ -345,7 +357,8 @@ const MAT_NAME = {
   meat: 'Wolf Meat',
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
   ...Object.fromEntries(UPGRADES.map((u) => [u, config.items.upgrades[u].name])),
-} as Record<WorkOutput, string>;
+  mineKey: config.items.keys.mineKey.name,
+} as Record<ItemId | WorkOutput, string>;
 export { MAT_ICON, MAT_NAME };
 
 export function BagPanel() {
@@ -373,13 +386,13 @@ export function BagPanel() {
               <div
                 key={i}
                 className={`bag-slot ${gear ? 'gear' : ''}`}
-                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : `${MAT_NAME[s.item]} ×${s.count}`) : undefined}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
                 onClick={gear ? () => sendIntent({ type: 'equip', bagIndex: i }) : undefined}
               >
                 {s && (
                   <>
                     <span className="slot-icon">{MAT_ICON[s.item]}</span>
-                    {!gear && <span className="slot-count">{s.count}</span>}
+                    {isMaterial(s.item) && <span className="slot-count">{s.count}</span>}
                   </>
                 )}
               </div>
@@ -531,6 +544,8 @@ export function Messages() {
           ? { text: e.message, tone: e.tone ?? 'info' }
           : e.type === 'rumorAdded'
             ? { text: 'A new rumor is pinned to the board at the outpost.', tone: 'info' }
+            : e.type === 'questStarted' || e.type === 'questCompleted'
+              ? { text: `Quest ${e.type === 'questStarted' ? 'started' : 'complete'}: ${e.name}`, tone: 'good' }
             : null;
       if (notice) {
         const id = ++seq;
@@ -602,6 +617,10 @@ function worldTip(e: Entity | undefined, tree: number | null): { title: string; 
       };
     }
     if (e.type === 'bag') return { title: e.name, lines: ['Click or E to recover'] };
+    if (e.type === 'structure' && e.structure === 'strongbox') {
+      const p = localPlayer();
+      return { title: e.name, lines: [e.spent ? 'Empty' : p && hasStrongboxKey(p) ? 'Click or press E to unlock' : 'Locked. Needs a key.'] };
+    }
     if (e.type === 'structure') return { title: e.name, lines: ['Click or press E'] };
   }
   if (tree !== null) {
@@ -694,6 +713,7 @@ function promptFor(s: GameState): { verb: string; icon: string; locked?: boolean
   if (e.type === 'bag') return { verb: 'Recover', icon: '🎒' };
   if (e.type === 'structure') {
     if (e.structure === 'plot' && e.plot) return s.buildings[e.plot].built ? BUILDING_ACTION[e.plot] : { verb: 'Build', icon: '🔨' };
+    if (e.structure === 'strongbox') return { verb: 'Unlock', icon: '🗝', locked: !hasStrongboxKey(p) };
     return STRUCTURE_ACTION[e.structure] ?? null;
   }
   return null;

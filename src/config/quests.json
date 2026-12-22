@@ -1,0 +1,34 @@
+[
+  {
+    "id": "mine",
+    "lead": "rumor-miners",
+    "name": "The Old Mine",
+    "steps": [
+      { "text": "Find the old ore camp, far to the north-east of the gate", "doneWhen": { "type": "near", "place": "camp", "range": 18 } },
+      { "text": "Defeat the Mine Ogre", "doneWhen": { "type": "flag", "flag": "ogreDefeated" } },
+      { "text": "Loot the key from the ogre's body", "doneWhen": { "type": "carrying", "item": "mineKey" } },
+      { "text": "Unlock the miners' strongbox in the camp", "doneWhen": { "type": "flag", "flag": "recipesFound" } }
+    ]
+  },
+  {
+    "id": "crypt",
+    "lead": "rumor-crypt",
+    "name": "The Morvane Amulet",
+    "steps": [
+      { "text": "Find where the missing three last camped, in the western grove", "doneWhen": { "type": "clues", "ids": ["clue-camp"] } },
+      { "text": "Follow their trail north from the camp", "doneWhen": { "type": "clues", "ids": ["clue-corin"] } },
+      { "text": "Follow the goblin tracks north-west", "doneWhen": { "type": "clues", "ids": ["clue-spoils"] } },
+      { "text": "Get past the goblins and into the crypt", "doneWhen": { "type": "inCrypt" } },
+      { "text": "Learn what became of the other two", "doneWhen": { "type": "clues", "ids": ["clue-hesk", "clue-maud"] } },
+      { "text": "Take the amulet from the tomb", "doneWhen": { "type": "flag", "flag": "amuletFound" } }
+    ]
+  },
+  {
+    "id": "ridge",
+    "lead": "rumor-ridge",
+    "name": "Beyond the Ridge",
+    "steps": [
+      { "text": "Walk to the pass past the old ore camp", "doneWhen": { "type": "near", "place": "ridge", "range": 8 } }
+    ]
+  }
+]

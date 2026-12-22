@@ -791,6 +791,53 @@ def hammer():
     save(b, "hammer", floor=0.7, ground=False)
 
 
+def strongbox():
+    """The miners' locked chest: more iron than wood. The lid is a separate model, hinged on its own origin."""
+    b = Builder()
+    for y in (0.13, 0.36, 0.59):
+        for s in (-1, 1):
+            b.box(G(-0.68, y, s * 0.42), G(0.68, y, s * 0.42), 0.08, 0.235, DARK, 4, 0.01)
+            b.box(G(s * 0.65, y, -0.4), G(s * 0.65, y, 0.4), 0.08, 0.235, DARK, 3, 0.01)
+    b.box(G(-0.62, 0.2, 0), G(0.62, 0.2, 0), 0.8, 0.05, DARK, 2)
+    for x in (-0.66, -0.24, 0.24, 0.66):  # straps
+        for s in (-1, 1):
+            b.box(G(x, 0.02, s * 0.465), G(x, 0.72, s * 0.465), 0.1, 0.03, IRON, 2)
+    for s in (-1, 1):
+        for y in (0.06, 0.68):
+            b.box(G(-0.71, y, s * 0.47), G(0.71, y, s * 0.47), 0.045, 0.09, IRON, 3)
+            b.box(G(s * 0.7, y, -0.46), G(s * 0.7, y, 0.46), 0.045, 0.09, IRON, 3)
+        b.box(G(s * 0.73, 0.42, -0.14), G(s * 0.73, 0.42, 0.14), 0.05, 0.05, RUST, 2)  # handles
+    b.box(G(0, 0.36, 0.49), G(0, 0.66, 0.49), 0.26, 0.05, RUST, 1)
+    b.box(G(0, 0.44, 0.518), G(0, 0.54, 0.518), 0.035, 0.01, DARK, 1)
+    # The notes: a stack of sheets and two rolls
+    paper = (0.42, 0.35, 0.24)
+    for i, (x, turn) in enumerate(((-0.24, 0.05), (-0.21, -0.04), (-0.25, 0.02))):
+        y = 0.42 + i * 0.03
+        b.box(G(x - 0.2, y, -0.02 + turn), G(x + 0.2, y, -0.02 - turn), 0.5, 0.02, shade(paper, 0.85 + 0.1 * i), 1)
+    for z, y in ((-0.16, 0.44), (0.02, 0.44), (-0.07, 0.56)):
+        b.log(G(0.1, y, z), G(0.54, y, z + 0.05), 0.065, 0.065, paper, 9, 0.02, 2, shade(paper, 0.6))
+    save(b, "strongbox", floor=0.6)
+
+    b = Builder()
+    arc = [(0.46 + math.cos(i / 6 * math.pi) * 0.49, math.sin(i / 6 * math.pi) * 0.26) for i in range(7)]
+    for (z0, y0), (z1, y1) in zip(arc, arc[1:]):
+        n = G(0, (y0 + y1) / 2 + 0.05, (z0 + z1) / 2 - 0.46)
+        c = shade(DARK, 1.1)
+        quad = [G(-0.71, y0, z0), G(0.71, y0, z0), G(0.71, y1, z1), G(-0.71, y1, z1)]
+        b.add(quad, [c, shade(c, 1.2), c, shade(c, 0.8)], [n] * 4, [(0, 1, 2, 3)])
+        b.add(quad, [shade(c, 0.6)] * 4, [-n] * 4, [(3, 2, 1, 0)])
+        for x in (-0.7, 0.7):
+            ends = [G(x, 0, 0.46), G(x, y0, z0), G(x, y1, z1)]
+            b.add(ends, [DARK] * 3, [G(x, 0, 0)] * 3, [(0, 1, 2)])
+            b.add(ends, [DARK] * 3, [G(-x, 0, 0)] * 3, [(2, 1, 0)])
+        for x in (-0.66, -0.24, 0.24, 0.66):
+            f = 1.045
+            b.add([G(x + dx, y * f, 0.46 + (z - 0.46) * f) for dx, y, z in ((-0.055, y0, z0), (0.055, y0, z0), (0.055, y1, z1), (-0.055, y1, z1))], [IRON] * 4, [n] * 4, [(0, 1, 2, 3)])
+    b.box(G(-0.72, 0.03, 0.95), G(0.72, 0.03, 0.95), 0.04, 0.07, IRON, 3)
+    b.box(G(0, -0.12, 0.99), G(0, 0.08, 0.99), 0.14, 0.03, RUST, 1)  # hasp
+    save(b, "strongbox_lid", floor=0.6, ground=False)
+
+
 noise.seed_set(1)
-for make in (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, tents, foundation, lumber_yard, forge, tannery, mine, mine_cart, spoil, bones, signpost, hammer):
+for make in (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, tents, foundation, lumber_yard, forge, tannery, mine, mine_cart, spoil, bones, signpost, hammer, strongbox):
     make()

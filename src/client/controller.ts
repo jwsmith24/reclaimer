@@ -169,8 +169,8 @@ export function installKeyboard() {
         sendIntent({ type: 'interact', lootAll: e.shiftKey });
         return;
       case 'Escape':
-        if (ui.panel || ui.mapOpen || ui.debugOpen || ui.helpOpen) {
-          setUi({ panel: null, mapOpen: false, debugOpen: false, helpOpen: false });
+        if (ui.panel || ui.mapOpen || ui.questsOpen || ui.debugOpen || ui.helpOpen) {
+          setUi({ panel: null, mapOpen: false, questsOpen: false, debugOpen: false, helpOpen: false });
           return;
         }
         sendIntent({ type: 'cancel' });
@@ -183,7 +183,10 @@ export function installKeyboard() {
         setUi({ walking: !ui.walking });
         return;
       case 'KeyM':
-        setUi({ mapOpen: !ui.mapOpen, panel: null });
+        setUi({ mapOpen: !ui.mapOpen, panel: null, questsOpen: false });
+        return;
+      case 'KeyJ':
+        setUi({ questsOpen: !ui.questsOpen, panel: null, mapOpen: false });
         return;
       case 'KeyB':
         setUi({ bagOpen: !ui.bagOpen });

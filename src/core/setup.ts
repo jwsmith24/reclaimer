@@ -106,6 +106,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   const { crypt } = zone;
   const place = (id: string, structure: StructureKind, at: { x: number; z: number; name: string }) =>
     add({ id, type: 'structure', structure, name: at.name, pos: { x: at.x, z: at.z } });
+  place('strongbox', 'strongbox', zone.strongbox);
   place('crypt-door', 'cryptDoor', crypt.door);
   place('crypt-exit', 'cryptExit', crypt.interior.exit);
   place('crypt-tomb', 'tomb', crypt.interior.tomb);
@@ -151,6 +152,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     },
     felledTrees: {},
     rumors: [],
+    quests: [],
     map: {
       hexes: [
         { id: 'outpost', name: zone.outpost.name, q: 0, r: 1, status: 'revealed' },
@@ -162,7 +164,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, ironBladeCrafted: false, amuletFound: false },
+    flags: { ogreDefeated: false, recipesFound: false, ironBladeCrafted: false, amuletFound: false },
     cluesFound: [],
     stats: { autoAttackDamage: 0, abilityDamage: 0, enemiesKilled: 0, bagsRecovered: 0 },
     tuning: {

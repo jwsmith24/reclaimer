@@ -4,7 +4,7 @@
 import { bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor } from './bag';
 import { loadConfig, type GameConfig, type NodeConfig } from './config';
 import { createInitialState } from './setup';
-import { autoTarget, canFellOldTrees, hasAbility, isLootableBy, nearestInteraction, radiusOf, totalArmor, treeGap } from './interact';
+import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, isLootableBy, nearestInteraction, radiusOf, totalArmor, treeGap } from './interact';
 import type {
   AbilityId,
   BagEntity,
@@ -25,7 +25,8 @@ import type {
   StructureEntity,
   Vec2,
 } from './types';
-import { EQUIP_SLOTS, isGear, MATERIALS, type EquipSlot, isUpgrade, type GearId, type ItemId, type WorkOutput } from './types';
+import { goalProgress, questFor, stepDone } from './quests';
+import { type Quest, EQUIP_SLOTS, isGear, isMaterial, MATERIALS, type EquipSlot, isUpgrade, type GearId, type ItemId, type WorkOutput } from './types';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
@@ -91,6 +92,7 @@ export class Game {
     }
     this.updateBuildings();
     this.updateRumors();
+    this.updateQuests();
   }
 
   /** Validate and apply one intent from a client. */
@@ -479,7 +481,7 @@ export class Game {
         p.cast = null;
         const s = this.entity(c.targetId);
         if (c.treeIndex !== undefined) this.finishChop(p, c.treeIndex);
-        else if (s?.type === 'structure') s.structure === 'cryptDoor' ? this.enterCrypt(p) : this.openTomb(p, s);
+        else if (s?.type === 'structure') this.finishOpening(p, s);
         else this.finishGather(p, c.targetId);
       }
       return;
@@ -661,17 +663,7 @@ export class Game {
     const ridge = this.state.map.hexes.find((h) => h.id === 'ridge');
     if (ridge) ridge.status = 'teaser';
     this.emit({ type: 'notice', message: 'The mine is yours. With the ogre gone, the old seams can be worked again.', tone: 'good' });
-    const learned = Object.values(this.cfg.buildings.buildings)
-      .flatMap((b) => b.workOrders)
-      .filter((w) => w.requires === 'ogreDefeated')
-      .map((w) => this.outputName(w.output));
-    if (learned.length) {
-      this.emit({
-        type: 'notice',
-        message: `Among the ogre's hoard you find the miners' smithing notes. New Forge recipes: ${learned.join(', ')}.`,
-        tone: 'good',
-      });
-    }
+    this.emit({ type: 'notice', message: 'An iron key hangs from the ogre\'s belt. Something in this camp was worth locking up.', tone: 'info' });
     for (const r of this.cfg.rumors.scripted) if (r.trigger === 'ogreDefeated') this.addScriptedRumor(r.id);
   }
 
@@ -967,9 +959,46 @@ export class Game {
     if (t.type === 'structure') {
       const { structure } = t;
       if (structure === 'cryptDoor' || structure === 'cryptExit' || structure === 'tomb') return this.useCrypt(p, t);
+      if (structure === 'strongbox') return this.tryStrongbox(p, t);
+      if (structure === 'board') this.state.quests.forEach((q) => this.startQuest(q));
       if (structure === 'clue') this.findClue(t.id);
       this.emit({ type: 'openPanel', entityId: p.id, panel: structure, structureId: t.id });
     }
+  }
+
+  private finishOpening(p: PlayerEntity, s: StructureEntity) {
+    if (s.structure === 'cryptDoor') this.enterCrypt(p);
+    else if (s.structure === 'tomb') this.openTomb(p, s);
+    else if (s.structure === 'strongbox') this.openStrongbox(p, s);
+  }
+
+  // ------------------------------------------------------------------------
+  // The miners' strongbox
+
+  private tryStrongbox(p: PlayerEntity, box: StructureEntity) {
+    const { lockedMessage, openSeconds } = this.cfg.zone.strongbox;
+    if (box.spent) return this.error(p, 'The strongbox is empty');
+    if (!hasStrongboxKey(p)) return this.error(p, lockedMessage);
+    if (this.isEngaged(p)) return this.error(p, 'Not while something is trying to kill you');
+    if (p.cast) return this.error(p, 'Another action is in progress');
+    const now = this.state.now;
+    p.cast = { kind: 'gather', name: 'Turning the key', ability: null, startedAt: now, endsAt: now + openSeconds * 1000, targetId: box.id };
+  }
+
+  /** Uses up the key and teaches every recipe written down inside. */
+  private openStrongbox(p: PlayerEntity, box: StructureEntity) {
+    if (box.spent || !bagRemove(p.bag, 'mineKey', 1)) return;
+    box.spent = true;
+    this.state.flags.recipesFound = true;
+    const learned = Object.values(this.cfg.buildings.buildings)
+      .flatMap((b) => b.workOrders)
+      .filter((w) => w.requires === 'recipesFound')
+      .map((w) => this.outputName(w.output));
+    this.emit({
+      type: 'notice',
+      message: `Inside are the miners' smithing notes. New Forge recipes: ${learned.join(', ')}.`,
+      tone: 'good',
+    });
   }
 
   // ------------------------------------------------------------------------
@@ -1096,7 +1125,7 @@ export class Game {
     if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the outpost stash');
     let n = 0;
     p.bag.forEach((s, i) => {
-      if (!s || isGear(s.item)) return;
+      if (!s || !isMaterial(s.item)) return;
       this.state.stash[s.item] += s.count;
       n += s.count;
       p.bag[i] = null;
@@ -1251,6 +1280,37 @@ export class Game {
   private addRumor(r: Rumor) {
     this.state.rumors.push(r);
     this.emit({ type: 'rumorAdded', rumorId: r.id });
+    const quest = questFor(r, this.cfg);
+    if (quest) this.state.quests.push(quest);
+  }
+
+  private startQuest(q: Quest) {
+    if (q.status !== 'offered') return;
+    q.status = 'active';
+    this.emit({ type: 'questStarted', questId: q.id, name: q.name });
+  }
+
+  private updateQuests() {
+    const { state } = this;
+    const p = this.player(state.playerId);
+    if (!p) return;
+    for (const q of state.quests) {
+      if (q.status === 'done') continue;
+      let moved = false;
+      for (const s of q.steps) {
+        if (stepDone(s)) continue;
+        const have = goalProgress(s.goal, state, p, this.cfg, this.world);
+        if (have <= s.have) continue;
+        s.have = have;
+        moved = true;
+      }
+      if (stepDone(q.steps[q.steps.length - 1])) {
+        q.status = 'done';
+        this.emit({ type: 'questCompleted', questId: q.id, name: q.name });
+      } else if (moved) this.startQuest(q);
+    }
+    // Recovered packs would only pile up in the log.
+    state.quests = state.quests.filter((q) => q.status !== 'done' || q.steps[0].goal.type !== 'recovered');
   }
 
   private updateRumors() {

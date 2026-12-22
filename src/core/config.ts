@@ -7,9 +7,10 @@ import nodesJson from '../config/nodes.json';
 import buildingsJson from '../config/buildings.json';
 import zoneJson from '../config/zone-forest.json';
 import rumorsJson from '../config/rumors.json';
+import questsJson from '../config/quests.json';
 import itemsJson from '../config/items.json';
 import cryptJson from '../config/crypt.json';
-import type { AbilityId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, GameState, GearId, Material, NodeType, StructureKind, UpgradeId, WorkOutput } from './types';
+import type { AbilityId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, GameState, GearId, ItemId, KeyId, Material, NodeType, QuestGoal, StructureKind, UpgradeId, WorkOutput } from './types';
 
 export interface GearConfig {
   name: string;
@@ -38,6 +39,7 @@ export interface ItemsConfig {
   /** Weapon damage with nothing in the main hand. */
   unarmedDamage: number;
   gear: Record<GearId, GearConfig>;
+  keys: Record<KeyId, { name: string; description: string }>;
   upgrades: Record<UpgradeId, UpgradeConfig>;
   /** Gear you can make at the campfire, paid from the stash. */
   campfireRecipes: Partial<Record<GearId, { cost: Partial<Record<Material, number>> }>>;
@@ -104,8 +106,8 @@ export interface EnemyConfig {
   respawnSeconds: number | null;
   wanderRadius: number;
   fleeAtHealthPercent?: number;
-  /** Each entry rolls independently on death; drops go into the killer's bag. */
-  loot?: { item: Material; chance: number; min: number; max: number }[];
+  /** Each entry rolls independently on death; drops stay on the corpse for the killer to loot. */
+  loot?: { item: ItemId; chance: number; min: number; max: number }[];
   /** Chance (0–1) to run away once below fleeAtHealthPercent. The howl always happens. */
   fleeChance?: number;
   fleeSeconds?: number;
@@ -226,6 +228,8 @@ export interface ZoneConfig {
   packs: { id: string; wolves: { x: number; z: number }[] }[];
   ogre: { id: string; x: number; z: number; yaw: number };
   camp: { x: number; z: number; radius: number; name: string };
+  /** Holds the miners' smithing notes. The ogre carries its key. */
+  strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string };
   /** From crypt.json. */
   crypt: CryptConfig;
   ridge: { x: number; z: number; message: string };
@@ -253,6 +257,14 @@ export interface RumorsConfig {
   death: { templates: string[] };
 }
 
+export interface QuestConfig {
+  id: string;
+  /** The scripted rumor that opens it. */
+  lead: string;
+  name: string;
+  steps: { text: string; doneWhen: QuestGoal }[];
+}
+
 export interface GameConfig {
   abilities: AbilitiesConfig;
   player: PlayerConfig;
@@ -262,6 +274,7 @@ export interface GameConfig {
   buildings: BuildingsConfig;
   zone: ZoneConfig;
   rumors: RumorsConfig;
+  quests: QuestConfig[];
 }
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -277,5 +290,6 @@ export function loadConfig(): GameConfig {
     buildings: clone(buildingsJson) as BuildingsConfig,
     zone: clone({ ...zoneJson, crypt: cryptJson }) as ZoneConfig,
     rumors: clone(rumorsJson) as RumorsConfig,
+    quests: clone(questsJson) as QuestConfig[],
   };
 }

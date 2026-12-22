@@ -109,6 +109,7 @@ export class World {
     }
     const { bank, interior } = zone.crypt;
     this.boxes.push(...bank);
+    this.circles.push({ x: zone.strongbox.x, z: zone.strongbox.z, r: 0.8 });
     for (const p of interior.pillars) this.circles.push({ x: p.x, z: p.z, r: 0.6 });
     // The foot of a slide is shallow enough to walk on.
     for (const p of interior.rubble) this.circles.push({ x: p.x, z: p.z, r: p.look === 'slide' ? p.r * 0.7 : p.r });

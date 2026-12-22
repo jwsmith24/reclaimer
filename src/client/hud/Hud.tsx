@@ -5,6 +5,7 @@ import { overlay } from '../overlay';
 import { ActionBar, ActionPrompt, BagPanel, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
 import { Compass } from './Compass';
 import { CombatLog } from './CombatLog';
+import { QuestLog, QuestTracker } from './Quests';
 import { StanceBar } from './StanceBar';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
 
@@ -117,6 +118,7 @@ export function Hud() {
         <div className="frame-column">
           <PlayerFrame />
           <DebugPanel />
+          <QuestTracker />
         </div>
         <TargetFrame />
       </div>
@@ -132,6 +134,7 @@ export function Hud() {
       <BagPanel />
       <StructurePanels />
       <HexMap />
+      <QuestLog />
       <HelpPanel />
       <Tooltip />
       <PanelRange />

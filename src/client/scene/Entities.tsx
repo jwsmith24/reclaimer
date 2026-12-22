@@ -73,7 +73,7 @@ function pickSwing(ability: string, last: Swing | undefined): Swing | undefined 
 }
 
 /** How much of the opening clip each thing gets: a push for the door, a long heave for the tomb's lid. */
-const OPENING: Partial<Record<StructureKind, [number, number]>> = { cryptDoor: [0.05, 0.42], tomb: [0.05, 0.68] };
+const OPENING: Partial<Record<StructureKind, [number, number]>> = { cryptDoor: [0.05, 0.42], tomb: [0.05, 0.68], strongbox: [0.05, 0.42] };
 function opening(p: PlayerEntity): number | null {
   const s = p.cast?.kind === 'gather' && p.cast.targetId ? get(p.cast.targetId) : undefined;
   const span = s?.type === 'structure' ? OPENING[s.structure] : undefined;

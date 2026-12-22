@@ -71,6 +71,9 @@ export interface UiState {
   panel: { kind: PanelId; structureId: string; sourceIds?: string[] } | null;
   bagOpen: boolean;
   mapOpen: boolean;
+  questsOpen: boolean;
+  /** Quests kept off the tracker. New ones are tracked. */
+  untracked: string[];
   debugOpen: boolean;
   helpOpen: boolean;
   /** Moving at a walk rather than a run. Sprinting overrides it. */
@@ -86,6 +89,8 @@ export const uiStore = createStore<UiState>({
   panel: null,
   bagOpen: true,
   mapOpen: false,
+  questsOpen: false,
+  untracked: [],
   debugOpen: false,
   helpOpen: true,
   walking: false,
@@ -101,5 +106,5 @@ export function useUi<T>(select: (s: UiState) => T): T {
 export const setUi = (patch: Partial<UiState>) => uiStore.set((s) => ({ ...s, ...patch }));
 
 onGameEvent((e) => {
-  if (e.type === 'openPanel') setUi({ panel: { kind: e.panel, structureId: e.structureId, sourceIds: e.sourceIds }, mapOpen: false });
+  if (e.type === 'openPanel') setUi({ panel: { kind: e.panel, structureId: e.structureId, sourceIds: e.sourceIds }, mapOpen: false, questsOpen: false });
 });

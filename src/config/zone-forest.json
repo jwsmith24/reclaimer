@@ -45,6 +45,10 @@
   ],
   "ogre": { "id": "ogre", "x": -54, "z": 130, "yaw": -3.6 },
   "camp": { "x": -51, "z": 127, "radius": 16, "name": "the old ore camp" },
+  "strongbox": {
+    "x": -59.5, "z": 131, "yaw": 1.75, "name": "Miners' Strongbox", "openSeconds": 2,
+    "lockedMessage": "Locked, and too stout to break. Whoever holds the camp will have the key."
+  },
   "ridge": { "x": -68, "z": 146, "message": "The path beyond the ridge is uncharted. That's the end for now." },
   "areas": [
     { "name": "the outpost gate", "x": 0, "z": 8 },
