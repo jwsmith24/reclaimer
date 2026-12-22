@@ -61,6 +61,14 @@ export class Rig {
     });
   }
 
+  /** Whether to draw it, and its shadow. */
+  show(body: boolean, shadow: boolean) {
+    for (const m of this.meshes) {
+      m.visible = body;
+      m.castShadow = shadow;
+    }
+  }
+
   /** A value that drifts toward a target, so changes of mood have no edges. */
   ease(name: string, target: number, rate: number, dt: number) {
     const was = this.eased.get(name) ?? target;

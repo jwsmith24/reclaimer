@@ -1,16 +1,18 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { Below } from '../../core/types';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { world } from '../store';
 import { CryptGrounds, CryptInterior } from './Crypt';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
-import { Drizzle, MIST_END } from './Forest';
+import { MIST_END, view } from './common';
+import { Drizzle } from './Forest';
 import { MineDoor, MineInterior, OldHunter } from './Mine';
 import { Terrain } from './Terrain';
-import { preloadModels, SceneReady } from './assets';
+import { loadProgress, preloadModels, SceneReady } from './assets';
 
 preloadModels();
 
@@ -54,6 +56,7 @@ function CameraRig() {
     cam.y = Math.max(cam.y, world.heightAt(cam.x, cam.z) + 0.6);
     camera.position.copy(cam);
     camera.lookAt(target.current);
+    view.update(camera);
   });
   return null;
 }
@@ -75,6 +78,7 @@ function Sun({ visible }: { visible: boolean }) {
   return (
     <directionalLight
       ref={light}
+      name="sun"
       visible={visible}
       intensity={2.1}
       color="#e9e4d8"
@@ -98,6 +102,48 @@ function OverlaySync() {
   return null;
 }
 
+/** The scene's groups, by name, for `Prepare`. */
+const ABOVE = ['sun', 'above', 'rain'];
+
+/**
+ * Compiles what a place under the ground needs, lit as it will be there. Shaders depend on how many
+ * lights there are, so without this the first step inside would stall while they are built.
+ */
+function Prepare({ place }: { place: Below }) {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    const named = (n: string) => scene.getObjectByName(n)!;
+    const parts = [...ABOVE, 'crypt', 'mine'].map(named);
+    const was = parts.map((o) => o.visible);
+    for (const o of parts) o.visible = o.name === place;
+    for (const o of [named(place), named('entities')]) {
+      // Its lights are counted with the rest of the scene's; compile() would count them twice.
+      gl.compile(Object.create(o, { traverseVisible: { value: () => {} } }), camera, scene);
+    }
+    parts.forEach((o, i) => (o.visible = was[i]));
+  }, [gl, scene, camera, place]);
+  return null;
+}
+
+/** The rooms under the ground load once everything else has, since getting to them takes a while. */
+function Underground({ below }: { below: Below | null }) {
+  const { done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
+  return PLACES.map(([place, Rooms]) => (
+    <group key={place} name={place} visible={below === place}>
+      {done && (
+        <Suspense fallback={null}>
+          <Rooms />
+          <Prepare place={place} />
+        </Suspense>
+      )}
+    </group>
+  ));
+}
+const PLACES = [
+  ['crypt', CryptInterior],
+  ['mine', MineInterior],
+] as const;
+
 export function Scene() {
   const below = useBelow();
   return (
@@ -109,23 +155,20 @@ export function Scene() {
       <Sun visible={!below} />
       <CameraRig />
       <Suspense fallback={null}>
-        <group visible={!below}>
+        <group name="above" visible={!below}>
           <Terrain />
           <Environment />
           <CryptGrounds />
           <OldHunter />
           <MineDoor />
         </group>
-        <group visible={below === 'crypt'}>
-          <CryptInterior />
+        <Underground below={below} />
+        <group name="entities">
+          <Entities />
         </group>
-        <group visible={below === 'mine'}>
-          <MineInterior />
-        </group>
-        <Entities />
         <SceneReady />
       </Suspense>
-      <group visible={!below}>
+      <group name="rain" visible={!below}>
         <Drizzle />
       </group>
       <OverlaySync />
