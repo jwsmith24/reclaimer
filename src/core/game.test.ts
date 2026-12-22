@@ -667,13 +667,32 @@ describe('interrupting the ogre', () => {
     expect(p().cooldowns.kick).toBeUndefined();
   });
 
-  it('Earthshatter lands for heavy damage wherever you stand if nobody stops it', () => {
-    const { game, advance, p, teleport, ogre, until } = fight();
-    until('earthshatter');
-    teleport(ogre.pos.x + 8, ogre.pos.z - 14);
-    advance(3100);
-    const hit = game.drainEvents().find((e) => e.type === 'damageDealt' && e.ability === 'Earthshatter');
-    expect(hit).toMatchObject({ targetId: p().id, amount: 108 });
+  it('Earthshatter hits hard all around him, and misses whoever got clear', () => {
+    const lands = (away: number) => {
+      const { game, advance, p, teleport, ogre, until } = fight();
+      until('earthshatter');
+      teleport(ogre.pos.x, ogre.pos.z - away); // behind him counts too
+      ogre.yaw = 0;
+      advance(3100);
+      const events = game.drainEvents();
+      const hit = events.find((e) => e.type === 'damageDealt' && e.ability === 'Earthshatter');
+      if (hit) expect(hit).toMatchObject({ targetId: p().id, amount: 108 });
+      else expect(events.some((e) => e.type === 'missed' && e.text === 'Avoided!')).toBe(true);
+      return !!hit;
+    };
+    const { cfg } = setup().game;
+    const ogre = cfg.enemies.types.ogre;
+    const reach = ogre.specials!.find((s) => s.id === 'earthshatter')!.range + ogre.radius + cfg.player.radius;
+    expect(lands(3.5)).toBe(true);
+    expect(lands(reach - 0.3)).toBe(true);
+    expect(lands(reach + 0.3)).toBe(false);
+  });
+
+  it('Earthshatter can be outrun from his feet, with time to notice it', () => {
+    const { cfg } = setup().game;
+    const ogre = cfg.enemies.types.ogre;
+    const sp = ogre.specials!.find((s) => s.id === 'earthshatter')!;
+    expect(sp.castSeconds - sp.range / cfg.player.runSpeed).toBeGreaterThan(1);
   });
 });
 

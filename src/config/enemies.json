@@ -126,7 +126,7 @@
           "castSeconds": 3,
           "damageMultiplier": 8,
           "startRange": 3.2,
-          "range": 40,
+          "range": 9,
           "coneDegrees": 360
         }
       ]

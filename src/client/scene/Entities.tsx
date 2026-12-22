@@ -370,14 +370,15 @@ const CREATURES: Record<EnemyType, Creature> = {
 };
 
 const TELEGRAPH_LIFT = 0.1;
+const ogreSpecial = (id: EnemySpecialConfig['id']) => config.enemies.types.ogre.specials!.find((s) => s.id === id)!;
 const tv = new THREE.Vector3();
 
 /**
- * Crushing Blow's danger area: a cone in front of the ogre with the same
- * range and angle the core uses for the hit. It is built from rings so it
+ * A special's danger area: a cone in front of the ogre, or a circle around him,
+ * with the same range and angle the core uses for the hit. It is built from rings so it
  * can drape over the terrain instead of sinking into rises.
  */
-function Telegraph({ sp, radius }: { sp: EnemySpecialConfig; radius: number }) {
+function Telegraph({ sp, radius, name, color = '#ff3a20' }: { sp: EnemySpecialConfig; radius: number; name: string; color?: string }) {
   const cfgRange = sp.range;
   const mesh = useRef<THREE.Mesh>(null);
   const geo = useMemo(
@@ -387,8 +388,9 @@ function Telegraph({ sp, radius }: { sp: EnemySpecialConfig; radius: number }) {
       new THREE.RingGeometry(
         0.05,
         cfgRange + radius + config.player.radius,
-        32,
-        8,
+        // Fine enough to follow the ground, however big it is
+        Math.max(32, Math.round(sp.coneDegrees / 5)),
+        Math.max(8, Math.round(cfgRange * 1.5)),
         -Math.PI / 2 - (sp.coneDegrees * Math.PI) / 360,
         (sp.coneDegrees * Math.PI) / 180,
       ),
@@ -409,9 +411,9 @@ function Telegraph({ sp, radius }: { sp: EnemySpecialConfig; radius: number }) {
     geo.computeBoundingSphere();
   });
   return (
-    <mesh ref={mesh} geometry={geo} rotation={[-Math.PI / 2, 0, 0]} name="telegraph" visible={false} renderOrder={2}>
+    <mesh ref={mesh} geometry={geo} rotation={[-Math.PI / 2, 0, 0]} name={name} visible={false} renderOrder={2}>
       <meshBasicMaterial
-        color="#ff3a20"
+        color={color}
         transparent
         opacity={0.35}
         depthWrite={false}
@@ -588,20 +590,21 @@ function EnemyModel({ id }: { id: string }) {
     }
 
     if (isOgre) {
-      const tele = g.getObjectByName('telegraph') as THREE.Mesh | undefined;
-      const c = e.cast;
+      const c = dead ? null : e.cast;
+      const t = c ? castProgress(c) : 0;
       const quake = c?.ability === 'earthshatter';
-      if (c && !dead) {
-        const t = castProgress(c);
-        // Gold, like the cast bar: there is no safe ground, so Kick it.
-        if (quake) setEmissive(g, '#ffb020', 0.04 + 0.17 * t + 0.05 * Math.sin(now / 70));
-        if (tele) {
-          tele.visible = !quake;
-          (tele.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.45 * t;
-        }
-      } else {
-        if (tele) tele.visible = false;
-      }
+      const show = (name: string, visible: boolean, opacity: number, size = 1) => {
+        const m = g.getObjectByName(name) as THREE.Mesh | undefined;
+        if (!m) return;
+        m.visible = visible;
+        m.scale.set(size, size, 1);
+        (m.material as THREE.MeshBasicMaterial).opacity = opacity;
+      };
+      show('cone', !!c && !quake, 0.15 + 0.45 * t);
+      // Gold, like the cast bar and his glow: this one can be kicked. It lands when the inner circle fills the outer.
+      show('circle', quake, 0.26);
+      show('circle-fill', quake, 0.3, Math.max(0.02, t));
+      if (quake) setEmissive(g, '#ffb020', 0.04 + 0.17 * t + 0.05 * Math.sin(now / 70));
     }
   });
   return (
@@ -626,7 +629,13 @@ function EnemyModel({ id }: { id: string }) {
           <meshBasicMaterial color="#ffcf3a" transparent opacity={0.25} depthWrite={false} toneMapped={false} />
         </mesh>
       </mesh>
-      {isOgre && <Telegraph sp={config.enemies.types.ogre.specials!.find((s) => s.id === 'crushingBlow')!} radius={radius} />}
+      {isOgre && (
+        <>
+          <Telegraph name="cone" sp={ogreSpecial('crushingBlow')} radius={radius} />
+          <Telegraph name="circle" sp={ogreSpecial('earthshatter')} radius={radius} color="#ff9a20" />
+          <Telegraph name="circle-fill" sp={ogreSpecial('earthshatter')} radius={radius} color="#ff9a20" />
+        </>
+      )}
     </group>
   );
 }
