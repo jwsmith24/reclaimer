@@ -148,6 +148,8 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
   const stats = obj(s.stats);
   const stash = obj(s.stash);
 
+  // Anna's notice used to hang on the board from the start. Whoever took it up then has been asked.
+  const askedAlready = arr(s.quests).some((q) => obj(q).id === 'crypt' && obj(q).status !== 'offered');
   return {
     version: SAVE_VERSION,
     savedAt: num(s.savedAt),
@@ -202,7 +204,7 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       smithSaved: flags.smithSaved === true,
     },
     cluesFound: cfg.zone.crypt.clues.map((c) => c.id).filter((id) => arr(s.cluesFound).includes(id)).sort((a, b) => arr(s.cluesFound).indexOf(a) - arr(s.cluesFound).indexOf(b)),
-    told: cfg.people.flatMap((x) => x.talks.map((t) => t.id)).filter((id) => arr(s.told).includes(id)),
+    told: cfg.people.flatMap((x) => x.talks.map((t) => t.id)).filter((id) => arr(s.told).includes(id) || (id === 'anna-ask' && askedAlready)),
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
     supplies: Object.fromEntries(Object.entries(times(s.supplies)).filter(([id]) => cfg.supplies.some((x) => x.id === id))),
     people: cfg.people.map((x) => x.id).filter((id) => arr(s.people).includes(id)),

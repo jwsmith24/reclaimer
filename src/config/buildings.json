@@ -116,7 +116,7 @@
       },
       "buildSeconds": 30,
       "worker": "anna",
-      "wantedHint": "Nobody here can work leather. Anna Tiller used to make coats, and she has a notice on the rumor board that nobody has answered.",
+      "wantedHint": "Nobody here can work leather. More people may come, now that word is getting about.",
       "maxQueued": 3,
       "workOrders": [
         {

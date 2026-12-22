@@ -393,7 +393,7 @@ describe('the Mine Ogre', () => {
     advance(200);
     expect(game.state.flags.ogreDefeated).toBe(true);
     expect(game.state.map.hexes.find((h) => h.id === 'ridge')!.status).toBe('teaser');
-    expect(game.state.rumors.map((r) => r.id)).toEqual(['rumor-miners', 'rumor-crypt', 'rumor-hunter', 'rumor-ridge']);
+    expect(game.state.rumors.map((r) => r.id)).toEqual(['rumor-miners', 'rumor-hunter', 'rumor-ridge']);
   });
 });
 

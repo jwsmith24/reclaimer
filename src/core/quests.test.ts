@@ -46,7 +46,7 @@ it('starts a quest only when it is accepted at the board', () => {
   accept('mine');
   accept('mine');
   expect(news()).toEqual(['questStarted mine']);
-  expect(quest('crypt').status).toBe('offered');
+  expect(quest('hunter').status).toBe('offered');
 });
 
 it('counts earlier progress on accepting, keeps the lead pinned until then, and never undoes a step', () => {
@@ -75,12 +75,16 @@ it('counts earlier progress on accepting, keeps the lead pinned until then, and 
   at(ridge);
   expect(news()).toEqual([]);
   expect(quest('ridge')).toBeUndefined();
-  expect(pinned()).toEqual(['rumor-crypt', 'rumor-hunter']);
+  expect(pinned()).toEqual(['rumor-hunter']);
 });
 
 it('counts clues, and moves on past the ones that were skipped', () => {
-  const { game, tick, accept, quest } = setup();
-  accept('crypt');
+  const { game, p, tick, quest } = setup();
+  game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
+  const { pos } = game.state.entities.anna;
+  Object.assign(p.pos, { x: pos.x + 1, z: pos.z + 1 });
+  for (let i = 0; i < 2; i++) game.handle({ type: 'interact', entityId: p.id, targetId: 'anna' });
+  expect(quest('crypt').status).toBe('active');
   game.state.cluesFound.push('clue-spoils');
   tick();
   expect(currentStep(quest('crypt'))).toBe(3);

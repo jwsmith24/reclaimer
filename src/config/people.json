@@ -247,24 +247,51 @@
     "arrives": {
       "any": [
         {
-          "quests": [
-            "crypt"
+          "built": [
+            "lumberYard"
+          ]
+        },
+        {
+          "clues": [
+            "clue-camp"
           ]
         },
         {
           "clues": [
             "clue-maud"
           ]
+        },
+        {
+          "told": [
+            "anna-ask"
+          ]
         }
       ]
     },
-    "arrival": "A woman is waiting inside the gate, with your notice in her hand.",
+    "arrival": "A woman is standing just inside the gate, muddy to the knees, looking at your fire.",
     "talks": [
       {
         "id": "anna-hello",
         "text": [
-          "“Somebody took my notice down. I came to see who.” She looks you over. “Well. You've a sword, at least.”",
-          "“Anna Tiller. Maud's my sister. I can't sit at the mill waiting to be told, so I'll wait here, and I'd sooner have something in my hands. I used to make coats. Bring me hides and I'll work them.”"
+          "“I saw your fire through the trees.” She is wet through, and has been for some days. “I thought it might be my sister's. It isn't, is it?” It isn't. She nods, and comes and stands by it anyway.",
+          "“Anna Tiller. My sister's Maud. She wrote to me last autumn to say where they'd be camping, and that she'd be home before the snow. When the snow had been and gone, I came to look.”"
+        ]
+      },
+      {
+        "id": "anna-ask",
+        "starts": "crypt",
+        "when": {
+          "told": [
+            "anna-hello"
+          ],
+          "unless": [
+            "amuletFound"
+          ]
+        },
+        "text": [
+          "“I found the camp. It's in the western grove, north-west of your gate. The fire was out and the beds were still made. I left it all as it was, in case she comes back for it.” She holds her hands out to the fire. “There were three of them. They meant to open the Morvane crypt, for an amulet. I told her not to.”",
+          "“Their trail goes on north. I followed it until I heard goblins, and then I'm afraid I came back. You've a sword. I make coats.” She looks at yours. “I made hers. It's blue, and the pockets are too deep, because she asked for that. If you find it, I'd want to know. You can keep the amulet.”",
+          "“I'm not going home without hearing. I'll pin up a notice, in case anybody else comes by, and I'll wait. Bring me hides while I'm at it. I'd sooner have something in my hands.”"
         ]
       },
       {
@@ -295,7 +322,7 @@
         "text": [
           "You tell her. She wants to know how far Maud got, so you tell her that too: past the others, all the way to the tomb, with one hand on the lid.",
           "“She'd have been pleased with that,” says Anna. “She'd have been unbearable.”",
-          "She looks at the amulet, and then stops looking at it. “Keep it. I said so, and I put it in writing. And I'll stay on, if it's all the same to you. The mill has managed without better.”"
+          "She looks at the amulet, and then stops looking at it. “Keep it. I said so, and I put it in writing. And I'll stay on, if it's all the same to you. They have coats enough at home.”"
         ]
       }
     ],
@@ -426,7 +453,7 @@
       {
         "id": "pell-hello",
         "text": [
-          "“Is it dead? The notice said one thing, and big. I should like to write down that it is dead.” It is dead. He writes it down, and underlines it.",
+          "“Is it dead? My father's notice said one thing, and big. I should like to write down that it is dead.” It is dead. He writes it down, and underlines it.",
           "“J. Pell. I answer letters for the Thornwood Mining Company, as my father did, and since every letter about this mine has been the same letter, they sent me to look at it. I had only ever seen the map. They would like it open again.”"
         ],
         "reply": "Ask what it needs"

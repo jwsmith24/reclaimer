@@ -64,9 +64,9 @@ describe('directions', () => {
 });
 
 describe('the way to the crypt', () => {
-  it('starts on the board and counts each clue once', () => {
+  it('can be found without being told of it, and counts each clue once', () => {
     const { game, p, teleport, use } = setup();
-    expect(game.state.rumors.some((r) => r.id === 'rumor-crypt')).toBe(true);
+    expect(game.state.rumors.some((r) => r.id === 'rumor-crypt')).toBe(false);
     game.drainEvents();
     const camp = game.cfg.zone.crypt.clues[0];
     teleport(camp.x, camp.z - 2);
@@ -162,7 +162,12 @@ describe('inside the crypt', () => {
   });
 
   it('the tomb gives up its amulet once, and the lead is settled', () => {
-    const { game, p, use, takeAmulet, advance } = setup();
+    const { game, p, teleport, use, takeAmulet, advance } = setup();
+    game.handle({ type: 'debug', entityId: p().id, action: { kind: 'settle' } });
+    const { pos } = game.state.entities.anna;
+    teleport(pos.x + 1, pos.z + 1);
+    use('anna');
+    use('anna');
     takeAmulet();
     const have = () => p().bag.filter((s) => s?.item === 'morvaneAmulet').length;
     expect(have()).toBe(1);

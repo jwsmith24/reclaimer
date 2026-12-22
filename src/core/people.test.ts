@@ -120,13 +120,18 @@ describe('people of the outpost', () => {
     expect(talkTo('bess')).toMatch(/^\d$/);
   });
 
-  it('brings Anna when her notice is answered, to hear about her sister later', () => {
-    const board = game.state.entities.board.pos;
-    go(board.x, board.z - 1.8);
-    game.handle({ type: 'acceptQuest', entityId: p().id, questId: 'crypt' });
+  it('brings Anna once there is a roof to see, to ask after her sister and pin up a notice', () => {
+    const pinned = () => game.state.rumors.some((r) => r.id === 'rumor-crypt');
+    outAndBack();
+    expect(game.state.entities.anna).toBeUndefined();
+    game.state.buildings.lumberYard.built = true;
     outAndBack();
     go(-4.4, -8.6);
     expect(talkTo('anna')).toBe('anna-hello');
+    expect(pinned()).toBe(false);
+    expect(talkTo('anna')).toBe('anna-ask');
+    expect(pinned()).toBe(true);
+    expect(game.state.quests.find((q) => q.id === 'crypt')?.status).toBe('active');
     expect(talkTo('anna')).toMatch(/^\d$/);
     game.state.cluesFound.push('clue-maud');
     game.state.flags.amuletFound = true;
@@ -177,6 +182,18 @@ describe('people of the outpost', () => {
     delete old.flags.roasted;
     expect(readSave(old, game.cfg)).toMatchObject({ told: [], people: [], flags: { roasted: false } });
     expect(readSave({ ...old, told: ['x', 3], people: ['wolf', 'bess'] }, game.cfg)).toMatchObject({ told: [], people: ['bess'] });
+  });
+
+  it('keeps the crypt quest of those who took it up when the notice was there from the start', () => {
+    const old = JSON.parse(JSON.stringify(game.save()));
+    old.quests = [{ id: 'crypt', status: 'active', have: [1, 1, 0, 0, 0, 0, 0] }];
+    const save = readSave(old, game.cfg);
+    if (typeof save === 'string') throw new Error(save);
+    game.load(save);
+    expect(game.state.quests.find((q) => q.id === 'crypt')).toMatchObject({ status: 'active', steps: [{ have: 1 }, { have: 1 }, {}, {}, {}, {}, {}] });
+    expect(game.state.rumors.some((r) => r.id === 'rumor-crypt')).toBe(true);
+    outAndBack();
+    expect(game.state.entities.anna).toBeDefined();
   });
 
   it('has somebody there when you wake at the outpost, too', () => {

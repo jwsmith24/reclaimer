@@ -103,9 +103,9 @@ test('people at the outpost have something to say, and one thing leads to anothe
   const mark = page.locator('.person-plate', { hasText: 'Anna Tiller' }).locator('svg');
   await expect(mark).toHaveCount(1);
   await play.use('anna', 'Talk');
-  await expect(play.modal).toContainText('Somebody took my notice down');
+  await expect(play.modal).toContainText('I saw your fire');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
-  await expect(play.modal).toContainText('used to make coats');
+  await expect(play.modal).toContainText('home before the snow');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Tell her about Maud' }));
   await expect(play.modal).toContainText('one hand on the lid');

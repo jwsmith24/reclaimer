@@ -2,8 +2,8 @@
   "scripted": [
     {
       "id": "rumor-miners",
-      "text": "Strong arm wanted, to look in at the old ore camp, far to the north-east of the gate. In my father's time our men cleared out of it in one night and left their wages behind, which miners do not do. The two who would talk about it said it was one thing, not several, and that it was big. The company makes no claim on the iron. It would only like to know it can stop paying for candles.",
-      "by": "J. Pell, for the Thornwood Mining Company",
+      "text": "Strong arm wanted, to look in at the old ore camp, far to the north-east of the gate. Our men cleared out of it in one night and left their wages behind, which miners do not do. The two who would talk about it said it was one thing, not several, and that it was big. The company makes no claim on the iron. It would only like to know it can stop paying for candles.",
+      "by": "H. Pell, for the Thornwood Mining Company. The ink has gone brown.",
       "pointsTo": "ogre",
       "clearWhen": {
         "type": "entityDead",
@@ -12,12 +12,17 @@
     },
     {
       "id": "rumor-crypt",
-      "text": "Missing since last autumn: my sister Maud Tiller, and two men called Hesk and Corin. They meant to open the Morvane crypt for an amulet that is supposed to be buried there. I told her not to. A trapper saw their camp in the western grove, north-west of the gate, with the fire out and the beds still made. I don't expect her back. Whoever goes can keep the amulet.",
-      "by": "Anna Tiller, at the mill",
+      "text": "Missing since last autumn: my sister Maud Tiller, and two men called Hesk and Corin. They meant to open the Morvane crypt for an amulet that is supposed to be buried there. I found their camp in the western grove, north-west of the gate, with the fire out and the beds still made. The trail goes on from there, and I could not. I don't expect her back. Whoever goes can keep the amulet.",
+      "by": "Anna Tiller. I am at the outpost.",
+      "when": {
+        "told": [
+          "anna-ask"
+        ]
+      },
       "pointsTo": "crypt-tomb",
       "clearWhen": {
-        "type": "flag",
-        "flag": "amuletFound"
+        "type": "told",
+        "talk": "anna-maud"
       }
     },
     {
