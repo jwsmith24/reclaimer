@@ -53,6 +53,8 @@ export function sendIntent(intent: LocalIntent) {
   channel.send({ type: 'intent', intent: { ...intent, entityId: s.playerId } as Intent });
 }
 
+/** The debug panel is only there for those who ask for it, with ?debug on the end of the address. */
+export const debugging = new URLSearchParams(location.search).has('debug');
 export const sendDebug = (action: DebugAction) => sendIntent({ type: 'debug', action });
 
 export function useGame<T>(select: (s: GameState) => T): T {

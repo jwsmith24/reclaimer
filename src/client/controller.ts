@@ -3,7 +3,7 @@
 import { autoTarget, radiusOf, treeGap } from '../core/interact';
 import { angleDiff, dist, forward, yawTo } from '../core/world';
 import type { AbilityId, EnemyEntity, GameState, PlayerEntity, Vec2 } from '../core/types';
-import { config, game, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, world } from './store';
+import { debugging, config, game, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, world } from './store';
 
 const TURN_SPEED = 2.6; // radians per second for arrow-key turning
 const SEND_INTERVAL = 50;
@@ -332,7 +332,7 @@ export function installKeyboard() {
         setUi({ helpOpen: !ui.helpOpen });
         return;
       case 'Backquote':
-        setUi({ debugOpen: !ui.debugOpen });
+        if (debugging) setUi({ debugOpen: !ui.debugOpen });
         return;
     }
     const ability = ABILITY_KEYS[e.code];
