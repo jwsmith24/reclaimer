@@ -167,8 +167,19 @@ describe('outpost', () => {
     const plot = game.state.entities['plot-lumberYard'];
     teleport(plot.pos.x, plot.pos.z + 3);
     game.handle({ type: 'build', entityId: p().id, building: 'lumberYard' });
-    expect(game.state.buildings.lumberYard.built).toBe(true);
     expect(game.state.stash.wood).toBe(3);
+    // It goes up over time, wherever you are, and is paid for only once.
+    advance(29_900);
+    expect(game.state.buildings.lumberYard.built).toBe(false);
+    game.state.stash.wood += 20;
+    game.drainEvents();
+    game.handle({ type: 'build', entityId: p().id, building: 'lumberYard' });
+    game.handle({ type: 'workOrder', entityId: p().id, building: 'lumberYard', output: 'plank', count: 1 });
+    expect(errors(game.drainEvents())).toEqual(['Already being built', 'Build the Lumber Yard first']);
+    expect(game.state.stash.wood).toBe(23);
+    game.state.stash.wood -= 20;
+    advance(100);
+    expect(game.state.buildings.lumberYard).toMatchObject({ built: true, construction: null });
     game.handle({ type: 'workOrder', entityId: p().id, building: 'lumberYard', output: 'plank', count: 10 });
     expect(game.state.buildings.lumberYard.queue.length).toBe(3);
     advance(61000);
@@ -183,6 +194,7 @@ describe('outpost', () => {
     const plot = game.state.entities['plot-forge'];
     teleport(plot.pos.x, plot.pos.z + 3);
     game.handle({ type: 'build', entityId: p().id, building: 'forge' });
+    advance(30_000);
     game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output: 'ironBlade', count: 1 });
     advance(60100);
     expect(game.state.buildings.forge.ready).toEqual(['ironBlade']);
@@ -204,6 +216,7 @@ describe('tannery and armor', () => {
     const plot = game.state.entities['plot-tannery'];
     teleport(plot.pos.x, plot.pos.z + 3);
     game.handle({ type: 'build', entityId: p().id, building: 'tannery' });
+    advance(30_000);
     expect(game.state.buildings.tannery.built).toBe(true);
     game.handle({ type: 'workOrder', entityId: p().id, building: 'tannery', output: 'wolfhideJerkin', count: 1 });
     expect(game.state.stash.pelt).toBe(0);

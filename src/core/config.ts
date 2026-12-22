@@ -174,6 +174,8 @@ export interface BuildingConfig {
   name: string;
   description: string;
   cost: Partial<Record<Material, number>>;
+  /** From paying for it until it stands. */
+  buildSeconds: number;
   maxQueued: number;
   workOrders: WorkOrderConfig[];
   /** Shown while some recipes are still undiscovered. */

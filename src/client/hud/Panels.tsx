@@ -6,7 +6,7 @@ import { knownRecipes, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
-import { gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
+import { buildProgress, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
@@ -342,7 +342,8 @@ function BuildingPanel({ building }: { building: BuildingId }) {
   const bc = config.buildings.buildings[building];
   const bs = useGame((s) => s.buildings[building]);
   const stash = useGame((s) => s.stash);
-  const now = useFrameNow(bs.queue.length > 0);
+  const now = useFrameNow(bs.queue.length > 0 || !!bs.construction);
+  const work = bs.construction && buildProgress(bs.construction, now);
   const queued = bs.queue.length;
   const next = bs.queue[0];
   const last = bs.queue[queued - 1];
@@ -351,12 +352,21 @@ function BuildingPanel({ building }: { building: BuildingId }) {
   return (
     <Modal title={bs.built ? bc.name : `Building Plot: ${bc.name}`} onClose={close}>
       <p className="flavor">{bc.description}</p>
-      {!bs.built && (
+      {work && (
+        <>
+          <div className="bar wo">
+            <div className="bar-fill" style={{ width: `${work.done * 100}%` }} />
+            <div className="bar-text">Finished in {work.left}s</div>
+          </div>
+          <p className="hint">The work goes on while you are out in the zone.</p>
+        </>
+      )}
+      {!bs.built && !work && (
         <>
           <div className="row">
             Cost: <Cost cost={bc.cost} />
           </div>
-          <p className="hint">Materials come from the stash, not your bag.</p>
+          <p className="hint">Materials come from the stash, not your bag. Building takes {bc.buildSeconds} seconds.</p>
           <button className="primary" disabled={!canPay(stash, bc.cost)} onClick={() => sendIntent({ type: 'build', building })}>
             Build {bc.name}
           </button>

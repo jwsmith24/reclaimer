@@ -1252,10 +1252,11 @@ export class Game {
     if (!bc || !bs) return;
     if (!this.near(p, `plot-${id}`)) return this.error(p, 'You need to be at the building plot');
     if (bs.built) return this.error(p, 'Already built');
+    if (bs.construction) return this.error(p, 'Already being built');
     if (!this.hasCost(bc.cost)) return this.error(p, 'Not enough materials in the stash');
     this.payCost(bc.cost);
-    bs.built = true;
-    this.emit({ type: 'notice', message: `${bc.name} built.`, tone: 'good' });
+    const { now } = this.state;
+    bs.construction = { startedAt: now, endsAt: now + bc.buildSeconds * 1000 };
   }
 
   private workOrder(p: PlayerEntity, id: BuildingId, output: WorkOutput, count: number) {
@@ -1329,6 +1330,11 @@ export class Game {
     for (const id of Object.keys(this.state.buildings) as BuildingId[]) {
       const bs = this.state.buildings[id];
       const bc = this.cfg.buildings.buildings[id];
+      if (bs.construction && now >= bs.construction.endsAt) {
+        bs.construction = null;
+        bs.built = true;
+        this.emit({ type: 'notice', message: `${bc.name} built.`, tone: 'good' });
+      }
       while (bs.queue.length && bs.queue[0].endsAt <= now) {
         const out = bs.queue.shift()!.output;
         const wo = bc.workOrders.find((w) => w.output === out);

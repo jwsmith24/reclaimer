@@ -543,6 +543,50 @@ export function Nameplates() {
   );
 }
 
+/** How far along a building is, from 0 to 1, and the seconds left. */
+export function buildProgress({ startedAt, endsAt }: { startedAt: number; endsAt: number }, now: number) {
+  return { done: Math.max(0, Math.min(1, (now - startedAt) / (endsAt - startedAt))), left: Math.max(0, Math.ceil((endsAt - now) / 1000)) };
+}
+
+/** Over the hammer of each building that is going up. */
+export function BuildBars() {
+  const going = useGame((s) => {
+    const p = localPlayer(s)!;
+    return (Object.keys(s.buildings) as BuildingId[]).filter((b) => s.buildings[b].construction && dist(s.entities[`plot-${b}`].pos, p.pos) < 50).join(',');
+  });
+  return (
+    <>
+      {(going ? (going.split(',') as BuildingId[]) : []).map((b) => (
+        <BuildBar key={b} building={b} />
+      ))}
+    </>
+  );
+}
+
+function BuildBar({ building }: { building: BuildingId }) {
+  const work = useGame((s) => s.buildings[building].construction);
+  const now = useFrameNow(true);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const id = `build-${building}`;
+    const { x, z } = gameStore.get()!.entities[`plot-${building}`].pos;
+    overlay.setPosition(id, x, world.heightAt(x, z), z);
+    overlay.register(id, ref.current, 3.65);
+    return () => overlay.register(id, null, 0);
+  }, [building]);
+  const { done, left } = work ? buildProgress(work, now) : { done: 1, left: 0 };
+  return (
+    <div ref={ref} className="nameplate build-plate">
+      <div className="np-name">
+        {config.buildings.buildings[building].name} <span className="dim">{left}s</span>
+      </div>
+      <div className="np-bar">
+        <div className="np-fill" style={{ width: `${done * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
 function Nameplate({ id }: { id: string }) {
   const e = useGame((s) => s.entities[id]);
   const targeted = useGame((s) => localPlayer(s)?.targetId === id);
@@ -767,7 +811,7 @@ function promptFor(s: GameState): { verb: string; icon: string; locked?: boolean
   if (e.type === 'enemy') return { verb: 'Loot', icon: '💰' };
   if (e.type === 'bag') return { verb: 'Recover', icon: '🎒' };
   if (e.type === 'structure') {
-    if (e.structure === 'plot' && e.plot) return s.buildings[e.plot].built ? BUILDING_ACTION[e.plot] : { verb: 'Build', icon: '🔨' };
+    if (e.structure === 'plot' && e.plot) return s.buildings[e.plot].built ? BUILDING_ACTION[e.plot] : { verb: s.buildings[e.plot].construction ? 'Check' : 'Build', icon: '🔨' };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: '🗝', locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
     return STRUCTURE_ACTION[e.structure] ?? null;

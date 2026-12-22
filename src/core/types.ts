@@ -174,6 +174,8 @@ export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | Struc
 
 export interface BuildingState {
   built: boolean;
+  /** While it is going up: when work began and when it will be done. */
+  construction: { startedAt: number; endsAt: number } | null;
   /** Queued work orders and when each finishes, oldest first. They run one at a time. */
   queue: { output: WorkOutput; endsAt: number }[];
   /** Completed outputs waiting to be collected (non-auto-collect orders). */

@@ -529,6 +529,16 @@ button.glow {
   background: var(--enemy);
   transition: width 0.12s linear;
 }
+.build-plate {
+  width: 130px;
+}
+.build-plate .np-name {
+  color: #f5d26a;
+}
+.build-plate .np-fill {
+  background: linear-gradient(#f5d26a, #d49a2a);
+  transition: none;
+}
 .np-cast {
   position: relative;
   height: 12px;

@@ -7,6 +7,7 @@
       "cost": {
         "wood": 20
       },
+      "buildSeconds": 30,
       "maxQueued": 10,
       "workOrders": [
         {
@@ -26,6 +27,7 @@
         "plank": 10,
         "ore": 15
       },
+      "buildSeconds": 30,
       "maxQueued": 5,
       "workOrders": [
         {
@@ -84,6 +86,7 @@
         "wood": 10,
         "plank": 5
       },
+      "buildSeconds": 30,
       "maxQueued": 3,
       "workOrders": [
         {

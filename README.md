@@ -56,6 +56,7 @@ Tips:
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
 - Ore sits in clusters: the eastern rocks, the stony rise, and the creek ford, with two rich veins by the mine in the old ore camp.
 - Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood.
+- A building takes 30 seconds to go up once paid for, with a bar over its hammer. The work goes on while you are away.
 - Build the Tannery (10 wood, 5 planks) and stash 5 wolf pelts to stitch a Wolfhide Jerkin. Worn in the chest slot, it cuts damage taken by 15%. Three pelts make a Wolfhide Helmet (5%), and six make a Wolfhide Satchel: 3 more bag slots, kept for good even if you die.
 - At first the Forge knows only the Iron Blade. The rest are in the miners' smithing notes, locked in a strongbox at the old ore camp. Loot its key from the Mine Ogre, then open it to learn an Iron Axe (12 damage, fells old pines), Iron Shield (10% less damage taken), Iron Helmet (10%), and Iron Armor (25%). Armor from every slot adds up. Orders queue and run one at a time.
 - You start with a Wooden Sword (10 damage). Unarmed you hit for 4. The Forge's Iron Blade (14 damage) lands in your bag; click it to equip, and the old sword goes back in the bag.
@@ -78,7 +79,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `items.json` | Gear (weapon damage or armor per item), unarmed damage, campfire recipes |
 | `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, ogre special attacks |
 | `nodes.json` | Gather times, yields, respawn times, action prompt verbs |
-| `buildings.json` | Building costs, work orders, work order speed |
+| `buildings.json` | Building costs and build times, work orders, work order speed |
 | `zone-forest.json` | Intro text; outpost, node, pack, camp, and area positions; decor and fog settings |
 | `crypt.json` | The Morvane crypt: clues, goblins, rooms, zombies, tomb, and where it all stands |
 | `mine.json` | The old mine: rooms, timbers, fungus, cocoons, ore, and spiders |
