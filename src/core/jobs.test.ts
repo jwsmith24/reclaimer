@@ -171,7 +171,7 @@ describe('reopening the mine', () => {
 });
 
 describe('the old mill', () => {
-  const MILL = ['mill-totem', 'trunk-near', 'trunk-bend', 'trunk-road', 'mill-roof', 'mill-saw'];
+  const MILL = ['mill-totem', 'trunk-bend', 'trunk-road', 'mill-roof', 'mill-saw'];
   const goblin = () => game.state.entities['mill-goblin-0'] as EnemyEntity;
   /** Edda has two roofs up, and says where there is more wood. */
   const hearEdda = () => {
@@ -203,8 +203,11 @@ describe('the old mill', () => {
     run(2);
     expect(goblin().state).not.toBe('dead');
     Object.assign(goblin(), { state: 'dead', respawnAt: now + 9000 });
+    // Nothing else there is to be done first, or to be mistaken for it.
+    expect(thing('trunk-bend').spent).toBe(true);
     use('mill-totem');
     run(10);
+    expect(thing('trunk-bend').spent).toBe(false);
     expect(game.state.jobs).toEqual(['mill-totem']);
     expect(goblin().state).toBe('dead');
   });

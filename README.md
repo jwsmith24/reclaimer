@@ -66,7 +66,7 @@ Most things can only be made by somebody who knows how. The outpost's three old 
 - **J. Pell** was sent ahead by the mining company to look over its old mine, and met the ogre. He comes to the outpost once the Forge stands, and asks you to deal with it. After that he has a list: burn the spider nests in the near galleries, shore up three cracked roof timbers (4 planks each) and mend the ore cart (4 planks, 8 ore). Planks and ore for these come out of your bag.
 - **Tam Brock and Old Hob**, the miners, come to the mine once Pell hears it is ready. They send 1 ore to the stash every 30 seconds, also while the game is closed, until there are 60. No more spiders hatch in the near galleries, but the deep one still has them, and their silk.
 
-- **Garrick and Nessa Holt**, the woodcutters, come to the old mill, north-east of the gate beyond the eastern rocks. Edda asks for it once the Lumber Yard and the Forge stand: burn the goblins' totem (no more goblins come after that), chop up three fallen pines, patch the roof (8 planks) and mend the saw (4 planks, 8 ore). They send 1 wood to the stash every 30 seconds until there are 60.
+- **Garrick and Nessa Holt**, the woodcutters, come to the old mill, north-east of the gate beyond the eastern rocks. Edda asks for it once the Lumber Yard and the Forge stand: burn the goblins' totem (no more goblins come after that), chop up two fallen pines on the way there, patch the roof (8 planks) and mend the saw (4 planks, 8 ore). They send 1 wood to the stash every 30 seconds until there are 60.
 
 Walk up and press Talk. A speech mark over somebody's head means they have something new to say, and the crypt and hunter quests end by telling Anna and Bess what you found. With nobody's help you can still use the campfire.
 

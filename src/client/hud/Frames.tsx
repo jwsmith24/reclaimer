@@ -807,7 +807,7 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
     if (e.structure === 'job') {
       const { verb, look, cost } = config.jobs.find((x) => x.id === e.id)!;
-      return { verb, icon: look === 'nest' ? <FlameIcon /> : <HammerIcon />, locked: !canPay(p, cost) };
+      return { verb, icon: look === 'nest' || look === 'totem' ? <FlameIcon /> : <HammerIcon />, locked: !canPay(p, cost) };
     }
     return STRUCTURE_ACTION[e.structure] ?? null;
   }

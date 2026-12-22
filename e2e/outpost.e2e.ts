@@ -252,7 +252,7 @@ test('Edda wants the old mill put right, and the Holts then keep the stash in wo
     for (const e of Object.values(window.__reclaimer.game.state.entities)) if (e.type === 'enemy' && e.packId === 'mill') Object.assign(e, { state: 'dead', respawnAt: null });
   });
   const done = () => page.evaluate(() => window.__reclaimer.game.state.jobs);
-  await play.use('mill-totem', 'Burn');
+  await play.use('mill-totem', 'Set on fire');
   await expect.poll(done).toEqual(['mill-totem']);
   await play.use('mill-roof', 'Patch');
   await expect.poll(done).toEqual(['mill-totem', 'mill-roof']);

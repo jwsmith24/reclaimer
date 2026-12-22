@@ -40,8 +40,8 @@
     "name": "The Old Mill",
     "lead": "Edda's father used to talk about a mill in the woods. Put it right, and she knows two people who would run it.",
     "steps": [
-      {"text": "Burn the goblins' totem at the old mill, north-east of the gate beyond the eastern rocks", "doneWhen": {"type": "jobs", "ids": ["mill-totem"]}},
-      {"text": "Chop up the pines that have come down across the way to the mill", "doneWhen": {"type": "jobs", "ids": ["trunk-near", "trunk-bend", "trunk-road"]}},
+      {"text": "Set fire to the goblins' totem at the old mill, north-east of the gate beyond the eastern rocks", "doneWhen": {"type": "jobs", "ids": ["mill-totem"]}},
+      {"text": "Chop up the pines that have come down across the way to the mill", "doneWhen": {"type": "jobs", "ids": ["trunk-bend", "trunk-road"]}},
       {"text": "Patch the mill roof, with 8 planks carried in your bag", "doneWhen": {"type": "jobs", "ids": ["mill-roof"]}},
       {"text": "Mend the mill saw, with 4 planks and 8 iron ore", "doneWhen": {"type": "jobs", "ids": ["mill-saw"]}},
       {"text": "Tell Edda at the outpost that the mill is ready", "doneWhen": {"type": "told", "talk": "edda-milldone"}}

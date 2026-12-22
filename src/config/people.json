@@ -168,7 +168,6 @@
           ],
           "jobs": [
             "mill-totem",
-            "trunk-near",
             "trunk-bend",
             "trunk-road",
             "mill-roof",
