@@ -1,5 +1,5 @@
-// Music and ambience. Each place has a piece, which plays through, rests a while
-// and comes back. A fight that lasts takes over, with a
+// Music and ambience. Each place has a piece, which goes round for as long
+// as you are there. A fight that lasts takes over, with a
 // piece for the open, the crypt and the mine, and one for the ogre alone.
 import type { EnemyEntity } from '../../core/types';
 import { controller } from '../controller';
@@ -13,8 +13,6 @@ const FIGHTS: Piece[] = ['battle', 'cryptBattle', 'mineBattle', 'ogre'];
 /** A quick kill isn't worth a song, and one that breaks off may start again (ms). */
 const FIGHT_LASTS = 2500;
 const FIGHT_LINGERS = 4000;
-/** Between one playing of a place's piece and the next (ms). */
-const REST = [25_000, 60_000];
 const TICK = 250;
 
 interface Playing {
@@ -25,9 +23,6 @@ interface Playing {
 let playing: Playing | null = null;
 /** Where each place's piece was broken off, to carry on from there. */
 const leftAt: Partial<Record<Piece, number>> = {};
-let restUntil = 0;
-/** The place whose piece has finished: somewhere else needn't wait for it. */
-let resting: Piece | null = null;
 let fightSince: number | null = null;
 let fightSeen = -1e9;
 let withOgre = false;
@@ -55,7 +50,7 @@ function stop(p: Playing, seconds: number) {
   const { ctx } = getMixer()!;
   p.gain.gain.cancelScheduledValues(ctx.currentTime);
   p.gain.gain.setTargetAtTime(0, ctx.currentTime, seconds / 4);
-  leftAt[p.piece] = p.el.ended || FIGHTS.includes(p.piece) ? 0 : p.el.currentTime;
+  leftAt[p.piece] = FIGHTS.includes(p.piece) ? 0 : p.el.currentTime;
   setTimeout(() => {
     p.el.pause();
     p.el.removeAttribute('src');
@@ -67,7 +62,7 @@ function stop(p: Playing, seconds: number) {
 function begin(piece: Piece, fadeIn: number) {
   const { ctx, music } = getMixer()!;
   const el = new Audio(audioUrl(piece));
-  el.loop = FIGHTS.includes(piece);
+  el.loop = true;
   el.currentTime = leftAt[piece] ?? 0;
   const gain = ctx.createGain();
   gain.gain.value = 0;
@@ -79,20 +74,10 @@ function begin(piece: Piece, fadeIn: number) {
 
 function conduct(now: number) {
   const piece = wanted(now);
-  if (playing && playing.piece !== piece) {
-    const sudden = FIGHTS.includes(piece);
-    stop(playing, sudden ? 1.2 : 4);
-    playing = null;
-    restUntil = 0;
-    begin(piece, sudden ? 0.6 : 4);
-  } else if (playing?.el.ended) {
-    stop(playing, 0);
-    playing = null;
-    restUntil = now + REST[0] + Math.random() * (REST[1] - REST[0]);
-    resting = piece;
-  } else if (!playing && (now > restUntil || resting !== piece)) {
-    begin(piece, 4);
-  }
+  if (playing?.piece === piece) return;
+  const sudden = FIGHTS.includes(piece);
+  if (playing) stop(playing, sudden ? 1.2 : 4);
+  begin(piece, sudden ? 0.6 : 4);
 }
 
 /** How long each round is, as cut by art/sounds.py (seconds). */

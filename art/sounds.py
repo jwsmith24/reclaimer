@@ -107,7 +107,7 @@ EFFECTS = {
     'ogreDie': [c(RSP + 'NPC/giant/giant2.wav', pitch=0.6, slow=1.2, echo=True)],
 }
 
-# Pieces of music play through, then rest. Loops are for what never stops.
+# Music is streamed, and goes round with a small gap. Loops are fetched whole, and join without one.
 MUSIC = {
     'outpost': 'The_Bards_Tale.mp3',
     'forest': 'forest_2_0.ogg',
