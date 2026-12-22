@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { config, sendIntent, useUi } from '../store';
+import { debugging, config, sendIntent, useUi } from '../store';
 import { loadProgress } from '../scene/assets';
 import { startSound } from '../audio/music';
 import { describeSave, play, savedWhen, saveStatus, storedSave } from '../save';
@@ -249,7 +249,7 @@ export function Hud() {
       <div className="frames">
         <div className="frame-column">
           <PlayerFrame />
-          <DebugPanel />
+          {debugging && <DebugPanel />}
           <QuestTracker />
         </div>
         <TargetFrame />

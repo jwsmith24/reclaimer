@@ -37,7 +37,7 @@ A short scene-setting card greets you once the world loads; sign the charter wit
 | B | Bag and equipment |
 | Click gear | Equip a weapon from your bag, or unequip into the bag |
 | H | Controls card |
-| ` (backtick) | Expand or collapse the debug panel (under your character frame) |
+| ` (backtick) | Expand or collapse the debug panel (under your character frame), with `?debug` in the address |
 
 On a phone or tablet the controls switch to touch, upright or sideways:
 
@@ -130,9 +130,9 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `mine.json` | The old mine: rooms, timbers, fungus, cocoons, ore, and spiders |
 | `jobs.json` | Things to put right, such as the nests and props in the mine: where, what each costs and how long it takes. Also what the miners bring, how fast, and when they stop |
 | `people.json` | Who comes to live at the outpost: where they stand, what brings them, everything they say and in what order. Which building needs whom is `worker` in `buildings.json`, who puts them up is `builder` there, and the fight at the cart is `cart` in `zone-forest.json` |
-| `rumors.json` | Scripted rumors and the death rumor templates |
+| `rumors.json` | What the board says of a pack you dropped |
 
-The debug panel (backtick) edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you the bow with arrows, and teleport you to the ogre, the crypt, the old hunter, the mine, or back to base. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
+The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you the bow with arrows, and teleport you to the ogre, the crypt, the old hunter, the mine, or back to base. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
 
 ## Architecture
 
