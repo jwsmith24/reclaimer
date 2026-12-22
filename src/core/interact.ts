@@ -2,7 +2,8 @@
 // (the E key picks this) and the client (the action prompt shows it), so the
 // prompt always names the thing E would use.
 import type { GameConfig } from './config';
-import type { AbilityId, EnemyEntity, Entity, GameState, PlayerEntity, Vec2 } from './types';
+import { bagCount } from './bag';
+import type { AbilityId, EnemyEntity, Entity, GameState, Material, PlayerEntity, Vec2 } from './types';
 import { isGear } from './types';
 import { dist, isFacing, type World } from './world';
 
@@ -42,6 +43,13 @@ export function hasAbility(equipment: PlayerEntity['equipment'], id: AbilityId, 
   return Object.values(equipment).some((g) => g && cfg.items.gear[g].grants === id);
 }
 
+/** How much of a material there is to craft with: the stash and the bag together. */
+export const stockOf = (state: Pick<GameState, 'stash'>, p: PlayerEntity, m: Material) => state.stash[m] + bagCount(p.bag, m);
+
+/** The campfire recipes that are known, and not already used up. */
+export const knownRecipes = (flags: GameState['flags'], cfg: GameConfig) =>
+  cfg.items.campfireRecipes.filter((r) => (!r.requires || flags[r.requires]) && !(r.once && flags[r.once]));
+
 /** True when the key to the miners' strongbox is in the bag. */
 export const hasStrongboxKey = (p: PlayerEntity) => p.bag.some((s) => s?.item === 'mineKey');
 
@@ -67,6 +75,8 @@ export function autoTarget(
   for (const e of Object.values(entities)) {
     if (e.type !== 'enemy' || e.state === 'dead' || e.state === 'reset') continue;
     const gap = dist(pos, e.pos) - radiusOf(e, cfg) - cfg.player.radius;
+    // Whatever is still hiding is not given away.
+    if (e.state === 'idle' && cfg.enemies.types[e.enemyType].riseSeconds && gap > cfg.player.meleeRange) continue;
     if (gap > range) continue;
     const score = gap + (isFacing(pos, yaw, e.pos, cfg.abilities.facingConeDegrees) ? 0 : 1000);
     if (score < bestScore) {

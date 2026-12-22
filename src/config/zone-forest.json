@@ -49,6 +49,12 @@
     "x": -59.5, "z": 131, "yaw": 1.75, "name": "Miners' Strongbox", "openSeconds": 2,
     "lockedMessage": "Locked, and too stout to break. Whoever holds the camp will have the key."
   },
+  "hunter": {
+    "x": -27, "z": 21, "yaw": 0.5, "clear": 4.2, "name": "Old Hunter",
+    "text": "He sat down against this log some winters ago and did not get up. Whoever he was, he looked after his things: the knife is oiled, the boots are patched. The bow across his knees is good yew, gone grey, with a stub of string at each end. A bundle of arrows lies beside him, every one of them snapped. The way they were made is plain enough to copy, and a line is scratched on the inside of the quiver.",
+    "quote": "Gut frays and flax rots. Silk holds. The webs in the old mine would string a hundred bows, if a man were fool enough to go and ask for it.",
+    "by": "Ferrow, hunter to the outpost"
+  },
   "ridge": { "x": -68, "z": 146, "message": "The path beyond the ridge is uncharted. That's the end for now." },
   "areas": [
     { "name": "the outpost gate", "x": 0, "z": 8 },

@@ -15,6 +15,7 @@ export const ALL_MODELS = [
   'creatures/ogre.glb',
   'creatures/goblin.glb',
   'creatures/zombie.glb',
+  'creatures/spider.glb',
   ...['old_pine_a', 'old_pine_b', 'old_pine_c', 'dead_pine'].flatMap((n) => [`forest/${n}.glb`, `forest/${n}_far.glb`]),
   ...['silverleaf', 'silverleaf_cut', 'young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
   ...['grass', 'fern', 'bramble', 'deadwood'].map((n) => `forest/${n}.glb`),
@@ -28,6 +29,7 @@ export const ALL_MODELS = [
     ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'interior', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
     ...['tomb', 'tomb_lid', 'camp', 'corin', 'spoils', 'hesk', 'maud'],
   ].map((n) => `crypt/${n}.glb`),
+  ...['interior', 'glowcap', 'hunter', 'weathered_bow', 'arrow'].map((n) => `mine/${n}.glb`),
 ];
 
 // Download progress for the loading overlay. GLTFLoader reports through the default manager.

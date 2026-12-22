@@ -8,6 +8,7 @@ import { CryptGrounds, CryptInterior } from './Crypt';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
 import { Drizzle, MIST_END } from './Forest';
+import { MineDoor, MineInterior, OldHunter } from './Mine';
 import { Terrain } from './Terrain';
 import { preloadModels, SceneReady } from './assets';
 
@@ -16,13 +17,13 @@ preloadModels();
 const MIST = '#87919a';
 const DARKNESS = '#07080a';
 /** Below ground the camera stays this close, or the far walls would be lost in the dark. */
-const CRYPT_CAM_DIST = 13;
+const BELOW_CAM_DIST = 13;
 
-/** Whether the player is under the crypt. */
+/** Which place under the ground the player is in, if any. */
 function useBelow() {
-  const [below, setBelow] = useState(false);
+  const [below, setBelow] = useState(() => world.below(controller.pos));
   useFrame(() => {
-    const now = world.inCrypt(controller.pos);
+    const now = world.below(controller.pos);
     if (now !== below) setBelow(now);
   });
   return below;
@@ -42,7 +43,7 @@ function CameraRig() {
     const sp = Math.sin(controller.camPitch);
     const fx = Math.sin(controller.camYaw);
     const fz = Math.cos(controller.camYaw);
-    let dist = world.inCrypt(controller.pos) ? Math.min(CRYPT_CAM_DIST, controller.camDist) : controller.camDist;
+    let dist = world.below(controller.pos) ? Math.min(BELOW_CAM_DIST, controller.camDist) : controller.camDist;
     const cam = new THREE.Vector3();
     // Pull the camera in if terrain would block it.
     for (let i = 0; i < 6; i++) {
@@ -104,7 +105,7 @@ export function Scene() {
       {/* Cold overcast: weak pale sun, gray sky light, and mist that eats the treeline. Below, only firelight. */}
       <color attach="background" args={[below ? DARKNESS : MIST]} />
       <fog attach="fog" args={below ? [DARKNESS, 14, 38] : [MIST, 12, MIST_END]} />
-      <hemisphereLight args={['#b9c6d2', '#4a463a', 2.4]} intensity={below ? 0.55 : 2.4} />
+      <hemisphereLight args={['#b9c6d2', '#4a463a', 2.4]} intensity={below === 'mine' ? 1.25 : below ? 0.55 : 2.4} />
       <Sun visible={!below} />
       <CameraRig />
       <Suspense fallback={null}>
@@ -112,9 +113,14 @@ export function Scene() {
           <Terrain />
           <Environment />
           <CryptGrounds />
+          <OldHunter />
+          <MineDoor />
         </group>
-        <group visible={below}>
+        <group visible={below === 'crypt'}>
           <CryptInterior />
+        </group>
+        <group visible={below === 'mine'}>
+          <MineInterior />
         </group>
         <Entities />
         <SceneReady />

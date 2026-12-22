@@ -75,7 +75,7 @@ it('counts earlier progress on accepting, keeps the lead pinned until then, and 
   at(ridge);
   expect(news()).toEqual([]);
   expect(quest('ridge')).toBeUndefined();
-  expect(pinned()).toEqual(['rumor-crypt']);
+  expect(pinned()).toEqual(['rumor-crypt', 'rumor-hunter']);
 });
 
 it('counts clues, and moves on past the ones that were skipped', () => {

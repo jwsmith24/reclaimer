@@ -82,7 +82,7 @@ export const overlay = {
   },
 };
 
-const LABEL: Record<string, string> = { wood: 'Wood', ore: 'Ore', herb: 'Herb', plank: 'Plank', pelt: 'Wolf Pelt', meat: 'Wolf Meat' };
+const LABEL: Record<string, string> = { wood: 'Wood', ore: 'Ore', herb: 'Herb', plank: 'Plank', pelt: 'Wolf Pelt', meat: 'Wolf Meat', silk: 'Spider Silk', bowstring: 'Bowstring' };
 
 /**
  * Health regenerates in fractions, so a killing blow or a heal to full can be worth a fraction too.
@@ -114,7 +114,7 @@ onGameEvent((e) => {
       overlay.spawn(e.targetId, 'Interrupted!', 'fct-interrupt big', 3.6);
       return;
     case 'itemAdded':
-      overlay.spawn(e.entityId, isMaterial(e.item) ? `+${e.count} ${LABEL[e.item] ?? e.item}` : `+ ${isGear(e.item) ? config.items.gear[e.item].name : config.items.keys[e.item].name}`, 'fct-loot', 2.5);
+      overlay.spawn(e.entityId, e.item === 'arrow' ? `+${e.count} Arrows` : isMaterial(e.item) ? `+${e.count} ${LABEL[e.item] ?? e.item}` : `+ ${isGear(e.item) ? config.items.gear[e.item].name : config.items.keys[e.item].name}`, 'fct-loot', 2.5);
       return;
     case 'howl': {
       const who = s.entities[e.entityId];

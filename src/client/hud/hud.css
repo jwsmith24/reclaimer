@@ -323,11 +323,13 @@ button.glow {
   }
 }
 .ability.bad-energy,
-.ability.bad-herb {
+.ability.bad-herb,
+.ability.bad-arrow {
   filter: saturate(0.3);
 }
 .ability.bad-energy::after,
-.ability.bad-herb::after {
+.ability.bad-herb::after,
+.ability.bad-arrow::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -526,6 +528,16 @@ button.glow {
   height: 100%;
   background: var(--enemy);
   transition: width 0.12s linear;
+}
+.build-plate {
+  width: 130px;
+}
+.build-plate .np-name {
+  color: #f5d26a;
+}
+.build-plate .np-fill {
+  background: linear-gradient(#f5d26a, #d49a2a);
+  transition: none;
 }
 .np-cast {
   position: relative;
@@ -1095,8 +1107,8 @@ button.glow {
 }
 .equip-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 2px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px 2px;
 }
 .equip-cell {
   display: flex;

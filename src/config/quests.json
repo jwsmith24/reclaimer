@@ -18,9 +18,21 @@
       { "text": "Find where the missing three last camped, in the western grove", "doneWhen": { "type": "clues", "ids": ["clue-camp"] } },
       { "text": "Follow their trail north from the camp", "doneWhen": { "type": "clues", "ids": ["clue-corin"] } },
       { "text": "Follow the goblin tracks north-west", "doneWhen": { "type": "clues", "ids": ["clue-spoils"] } },
-      { "text": "Get past the goblins and into the crypt", "doneWhen": { "type": "inCrypt" } },
+      { "text": "Get past the goblins and into the crypt", "doneWhen": { "type": "inside", "place": "crypt" } },
       { "text": "Learn what became of the other two", "doneWhen": { "type": "clues", "ids": ["clue-hesk", "clue-maud"] } },
       { "text": "Take the amulet from the tomb", "doneWhen": { "type": "flag", "flag": "amuletFound" } }
+    ]
+  },
+  {
+    "id": "hunter",
+    "lead": "rumor-hunter",
+    "name": "Ferrow's Bow",
+    "steps": [
+      { "text": "Find old Ferrow in the woods north-east of the gate, before the rocks", "doneWhen": { "type": "flag", "flag": "hunterFound" } },
+      { "text": "Get into the old mine, past whatever guards the ore camp", "doneWhen": { "type": "inside", "place": "mine" } },
+      { "text": "Cut silk from the spiders in the mine", "doneWhen": { "type": "carrying", "item": "silk", "count": 4 } },
+      { "text": "Twist the silk into a bowstring at the campfire", "doneWhen": { "type": "carrying", "item": "bowstring" } },
+      { "text": "Restring the bow at the campfire", "doneWhen": { "type": "flag", "flag": "bowMended" } }
     ]
   },
   {

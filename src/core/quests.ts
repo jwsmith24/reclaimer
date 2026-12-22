@@ -1,10 +1,12 @@
 // Quests grow out of leads: each lead on the rumor board has one. Steps only ever
 // move forward, so losing the key again does not undo having found it.
 import type { GameConfig } from './config';
+import { bagCount } from './bag';
+import { isMaterial } from './types';
 import type { GameState, PlayerEntity, Quest, QuestGoal, QuestStep, Rumor } from './types';
 import { dist, type World } from './world';
 
-export const stepNeeds = (g: QuestGoal) => (g.type === 'clues' ? g.ids.length : 1);
+export const stepNeeds = (g: QuestGoal) => (g.type === 'clues' ? g.ids.length : g.type === 'carrying' ? (g.count ?? 1) : 1);
 export const stepDone = (s: QuestStep) => s.have >= s.need;
 
 /** The step to work on now: the first unfinished one after everything already done, so skipped steps stay skipped. */
@@ -36,11 +38,11 @@ export function goalProgress(g: QuestGoal, state: GameState, p: PlayerEntity, cf
     case 'clues':
       return g.ids.filter((id) => state.cluesFound.includes(id)).length;
     case 'carrying':
-      return +p.bag.some((s) => s?.item === g.item);
+      return Math.min(stepNeeds(g), bagCount(p.bag, g.item) + (isMaterial(g.item) ? state.stash[g.item] : 0));
     case 'near':
       return +(dist(p.pos, cfg.zone[g.place]) <= g.range);
-    case 'inCrypt':
-      return +world.inCrypt(p.pos);
+    case 'inside':
+      return +(world.below(p.pos) === g.place);
     case 'recovered':
       return +!state.entities[g.entityId];
   }

@@ -112,12 +112,12 @@ describe('the way to the crypt', () => {
     }
     use('crypt-door');
     // It takes a push first.
-    expect(game.world.inCrypt(p().pos)).toBe(false);
+    expect(game.world.below(p().pos)).toBe(null);
     advance(door.openSeconds * 1000 + 100);
-    expect(game.world.inCrypt(p().pos)).toBe(true);
+    expect(game.world.below(p().pos)).toBe('crypt');
     expect(game.drainEvents().some((e) => e.type === 'travelled')).toBe(true);
     use('crypt-exit');
-    expect(game.world.inCrypt(p().pos)).toBe(false);
+    expect(game.world.below(p().pos)).toBe(null);
     expect(Math.hypot(p().pos.x - door.x, p().pos.z - door.z)).toBeLessThan(2.5);
   });
 });
@@ -155,7 +155,7 @@ describe('inside the crypt', () => {
     advance(4000);
     expect(p().deaths).toBe(1);
     const bag = Object.values(game.state.entities).find((e) => e.type === 'bag')!;
-    expect(game.world.inCrypt(bag.pos)).toBe(true);
+    expect(game.world.below(bag.pos)).toBe('crypt');
     expect(game.state.rumors.some((r) => r.source === 'death' && r.text.includes('the Morvane crypt'))).toBe(true);
     expect(z.state).not.toBe('dead');
     expect(z.targetId).toBeNull();

@@ -271,18 +271,23 @@ function Tannery() {
   );
 }
 
+const smooth = (t: number) => THREE.MathUtils.smoothstep(t, 0, 1);
+
 /** Bright enough to read as gold under a gray sky. */
 const goldMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#b8791c', emissiveIntensity: 0.42 });
 
-/** Marks a plot that can be built on: a golden hammer bobbing over the middle, always broadside to the camera. */
-function BuildMarker({ x, z }: { x: number; z: number }) {
+/** Marks a plot that can be built on: a golden hammer bobbing over the middle, always broadside to the camera. It strikes while the building goes up. */
+function BuildMarker({ x, z, working }: { x: number; z: number; working: boolean }) {
   const ref = useRef<THREE.Mesh>(null);
   const gltf = useGltf(model('hammer'));
   const geometry = useMemo(() => geometryOf(gltf), [gltf]);
   useFrame(({ clock, camera }) => {
     const m = ref.current;
     if (!m) return;
-    m.position.y = 2.5 + Math.abs(Math.sin(clock.elapsedTime * 2.2)) * 0.22;
+    m.position.y = 2.5 + (working ? 0 : Math.abs(Math.sin(clock.elapsedTime * 2.2)) * 0.22);
+    // Raised slowly, down fast
+    const t = (clock.elapsedTime * 1.1) % 1;
+    m.rotation.z = -0.45 - (working ? (t < 0.7 ? -0.55 * smooth(t / 0.7) : 0.75 * Math.sin(((t - 0.7) / 0.3) * Math.PI) - 0.55 * (1 - smooth((t - 0.7) / 0.15))) : 0);
     m.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
   });
   return <mesh ref={ref} geometry={geometry} material={goldMaterial} rotation={[0, 0, -0.45, 'YXZ']} castShadow />;
@@ -290,6 +295,7 @@ function BuildMarker({ x, z }: { x: number; z: number }) {
 
 function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: number; z: number }) {
   const built = useGame((s) => s.buildings[building].built);
+  const working = useGame((s) => !!s.buildings[building].construction);
   return (
     <group position={[x, h(x, z), z]} {...clickable(id, 'interact')}>
       {/* Unseen, but it makes the whole plot clickable */}
@@ -297,7 +303,7 @@ function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: num
         <planeGeometry args={[8, 7]} />
       </mesh>
       {!built && <Prop name="foundation" />}
-      {!built && <BuildMarker x={x} z={z} />}
+      {!built && <BuildMarker x={x} z={z} working={working} />}
       {built && (
         <SeeThrough key={building} size={[8, 4.2, 7]}>
           {building === 'lumberYard' && <LumberYard />}

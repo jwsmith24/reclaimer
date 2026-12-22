@@ -1,16 +1,15 @@
 // The Morvane crypt: the house in the woods with its goblins' litter, the trail of the three who
 // went before, and the rooms below (art/crypt.py). Where everything stands is in crypt.json.
 import { useMemo, useRef } from 'react';
-import { useFrame, type ThreeElements, type ThreeEvent } from '@react-three/fiber';
+import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { ClueConfig } from '../../core/config';
-import { config, gameStore, sendIntent, useGame, world } from '../store';
-import { controller, wasClick } from '../controller';
-import { useGltf } from './assets';
+import { config, gameStore, useGame, world } from '../store';
 import { clickable, smoothing } from './common';
-import { forestMaterial, ForestModel, geometryOf, OwnModel } from './Forest';
+import { ForestModel, OwnModel } from './Forest';
 import { Flames } from './Fire';
 import { SeeThrough } from './Outpost';
+import { BareFloor, Lantern, Rooms } from './Rooms';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const { crypt } = config.zone;
@@ -38,7 +37,7 @@ function Clue({ clue: { id, look, x, z } }: { clue: ClueConfig }) {
   );
 }
 
-const clues = (below: boolean) => crypt.clues.filter((c) => world.inCrypt(c) === below).map((c) => <Clue key={c.id} clue={c} />);
+const clues = (below: boolean) => crypt.clues.filter((c) => !!world.below(c) === below).map((c) => <Clue key={c.id} clue={c} />);
 
 const ROCKS = [
   [71.4, 61, 1.3, 0.4], [70.6, 58.8, 0.9, 2.1], [73.4, 60.4, 1.7, 3.3], [71.2, 71.2, 1.1, 1.2],
@@ -164,15 +163,6 @@ function WayOut() {
   );
 }
 
-/** A little light that goes with you, so a fight is never lost in the dark. */
-function Lantern() {
-  const light = useRef<THREE.PointLight>(null);
-  useFrame(() => {
-    light.current?.position.set(controller.pos.x - Math.sin(controller.yaw) * 0.6, 3, controller.pos.z - Math.cos(controller.yaw) * 0.6);
-  });
-  return <pointLight ref={light} color="#ffd2a0" intensity={6} distance={10} decay={1} />;
-}
-
 /** Where the roof has gone altogether: rain-grey daylight on the slide below, and what it lets grow. */
 function Breach() {
   const { x, z } = interior.rubble[0];
@@ -234,56 +224,12 @@ function Puddles() {
   return PUDDLES.map(([x, z], i) => <mesh key={i} geometry={shapes[i]} material={water} position={[x, 0.022, z]} rotation={[-Math.PI / 2, 0, 0]} />);
 }
 
-function Rooms() {
-  const gltf = useGltf('crypt/interior.glb');
-  /** Where the hero is, as the camera sees it. */
-  const hero = useMemo(() => ({ value: new THREE.Vector3(0, 0, -1) }), []);
-  const { geometry, material } = useMemo(() => {
-    const material = forestMaterial();
-    // Walls show only from inside, so the camera can stand behind them and look in.
-    material.side = THREE.FrontSide;
-    // Any wall that still comes between the camera and the hero opens up around them.
-    const compile = material.onBeforeCompile;
-    material.onBeforeCompile = (s, gl) => {
-      compile(s, gl);
-      s.uniforms.uHero = hero;
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHero;').replace(
-        '#include <clipping_planes_fragment>',
-        `#include <clipping_planes_fragment>
-        vec3 at = -vViewPosition;
-        vec3 up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
-        float upright = 1.0 - abs(dot(normalize(vNormal), up));
-        // Stones seen from behind the wall they belong to
-        if (upright > 0.3 && dot(vNormal, vViewPosition) < 0.0) discard;
-        if (upright > 0.3 || cameraPosition.y + dot(at, up) > 0.5) {
-          float along = dot(at, uHero) / dot(uHero, uHero);
-          float gap = distance(at, uHero * along);
-          float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-          if (along < 0.93 && gap < 1.1 + 0.9 * grain) discard;
-        }`,
-      );
-    };
-    material.customProgramCacheKey = () => 'crypt-rooms';
-    return { geometry: geometryOf(gltf), material };
-  }, [gltf, hero]);
-  useFrame(({ camera }) => {
-    hero.value.set(controller.pos.x, 1, controller.pos.z).applyMatrix4(camera.matrixWorldInverse);
-  });
-  return <mesh geometry={geometry} material={material} position={[interior.entry.x, 0, 0]} />;
-}
-
 export function CryptInterior() {
   const { rooms, pillars, braziers, entry } = interior;
-  const onClick = (e: ThreeEvent<MouseEvent>) => {
-    if (e.button === 0 && wasClick()) sendIntent({ type: 'target', targetId: null });
-  };
   return (
     <group>
-      <Rooms />
-      {/* Unseen: clicking bare floor clears the target, as it does outside. */}
-      <mesh position={[entry.x, 0, 28]} rotation={[-Math.PI / 2, 0, 0]} visible={false} onClick={onClick}>
-        <planeGeometry args={[40, 60]} />
-      </mesh>
+      <Rooms path="crypt/interior.glb" x={entry.x} />
+      <BareFloor x={entry.x} z={28} size={[40, 60]} />
       {[
         { name: 'arch_wide', z: rooms[1].minZ },
         { name: 'arch', z: rooms[1].maxZ },
