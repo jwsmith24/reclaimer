@@ -42,8 +42,8 @@ def each(fmt, ns, **k):
 
 EFFECTS = {
     # Footsteps: the same soft tread, with what is underfoot over it
-    'stepDirt': [c(f'{K}footstep0{n}.ogg', low=900, mix=(c(ST + 'mud02.ogg', pitch=p), 0.5)) for n, p in ((0, 1), (2, 0.92), (5, 1.08), (7, 0.97))],
-    'stepGrass': [c(f'{K}footstep0{n}.ogg', low=700, mix=(c(f'{ST}leaves0{m}.ogg', pitch=p), 0.6)) for n, m, p in ((0, 1, 1), (2, 2, 1), (5, 1, 0.92), (7, 2, 1.08))],
+    'stepDirt': [c(f'{K}footstep0{n}.ogg', low=1200, mix=(c(ST + 'gravel.ogg', dur=0.3, pitch=0.85 * p, low=2600), 0.16)) for n, p in ((0, 1), (2, 0.92), (5, 1.08), (7, 0.97))],
+    'stepGrass': [c(f'{K}footstep0{n}.ogg', low=700, mix=(c(f'{ST}leaves0{m}.ogg', pitch=0.9 * p, low=6000), 0.3)) for n, m, p in ((0, 1, 1), (2, 2, 1), (5, 1, 0.92), (7, 2, 1.08))],
     'stepStone': each(K + 'footstep0{}.ogg', (1, 3, 8, 9)),
     # Weapons
     'swing': [c(MED + 'Katana Swing.wav', at, 0.32, high=250) for at in (0.3, 2.25, 4.5, 6.95)],
@@ -62,7 +62,8 @@ EFFECTS = {
     'chop': [c(K + 'chop.ogg'), c(IMP + 'Wood.ogg'), c(K + 'chop.ogg', pitch=0.9)],
     'mine': [c(IMP + 'Stone.ogg', mix=(c(IMP + 'Metal.ogg', pitch=1.2), 0.45)), c(IMP + 'Stone.ogg', pitch=1.1, mix=(c(RD + 'item_stone_04.ogg'), 0.6))],
     'pick': [c(ST + 'leaves01.ogg'), c(ST + 'leaves02.ogg'), c(ST + 'leaves01.ogg', pitch=1.15)],
-    'treeFall': [c(K + 'creak1.ogg', pitch=0.7, mix=(c(RD + 'wood_04.ogg', pitch=0.6), 0.8)), ],
+    # Past the recording's own axe blow: the trunk cracking, then the crash
+    'treeFall': [c('x_tree/chop-tree-fall.ogg', 0.24, high=40)],
     'hammer': [c(RD + 'wood_03.ogg'), c(RD + 'item_wood_01.ogg'), c(RD + 'wood_05.ogg')],
     'smith': [c(K + 'metalPot2.ogg', dur=0.8), c(K + 'metalPot3.ogg', dur=0.8)],
     'sew': [c(K + 'cloth1.ogg'), c(K + 'clothBelt2.ogg')],
@@ -106,16 +107,21 @@ EFFECTS = {
     'ogreDie': [c(RSP + 'NPC/giant/giant2.wav', pitch=0.6, slow=1.2, echo=True)],
 }
 
-# Pieces of music play through, then rest. Loops are for what never stops.
+# Music is streamed, and goes round with a small gap. Loops are fetched whole, and join without one.
 MUSIC = {
     'outpost': 'The_Bards_Tale.mp3',
     'forest': 'forest_2_0.ogg',
-    'crypt': 'dungeon_ambient_1_0.ogg',
+    'crypt': 'x_music/tomb.mp3',
     'mine': 'dungeon002_0.ogg',
     'battle': 'battle_8.mp3',
+    'cryptBattle': 'x_music/battlegrounds.mp3',
+    'mineBattle': 'x_music/pursuit.wav',
     'ogre': 'Juhani%20Junkala%20-%20Epic%20Boss%20Battle%20%5BSeamlessly%20Looping%5D.wav',
 }
-LOOPS = {'rain': ('x_rain/3.ogg', 30), 'fire': ('fire.wav', 20)}
+LOOPS = {
+    'rain': dict(file='x_rain2/darknight.ogg', start=20, seconds=30, channels=2, db=-20, kbps=128),
+    'fire': dict(file='fire.wav', seconds=20),
+}
 
 
 def ffmpeg(*args, stdin=None):
@@ -125,9 +131,9 @@ def ffmpeg(*args, stdin=None):
     return r.stdout
 
 
-def load(file, filters=()):
+def load(file, filters=(), channels=1):
     af = ['-af', ','.join(filters)] if filters else []
-    return np.frombuffer(ffmpeg('-i', os.path.join(SRC, file), '-ac', '1', '-ar', str(RATE), *af, '-f', 'f32le', '-'), '<f4').copy()
+    return np.frombuffer(ffmpeg('-i', os.path.join(SRC, file), '-ac', str(channels), '-ar', str(RATE), *af, '-f', 'f32le', '-'), '<f4').copy()
 
 
 def loudness(x):
@@ -180,8 +186,8 @@ def level(x, db=-15):
     return np.where(np.abs(x) > 0.6, np.sign(x) * (0.6 + 0.35 * np.tanh((np.abs(x) - 0.6) / 0.35)), x)
 
 
-def mp3(x, path, kbps):
-    ffmpeg('-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-b:a', f'{kbps}k', path, stdin=x.astype('<f4').tobytes())
+def mp3(x, path, kbps, channels=1):
+    ffmpeg('-f', 'f32le', '-ar', str(RATE), '-ac', str(channels), '-i', '-', '-map_metadata', '-1', '-b:a', f'{kbps}k', path, stdin=x.astype('<f4').tobytes())
 
 
 def effects():
@@ -200,29 +206,34 @@ def effects():
         f.write('{\n' + ',\n'.join(f'  "{k}": {json.dumps(v)}' for k, v in where.items()) + '\n}\n')
 
 
-def loop(name, file, seconds):
+def loop(name, file, seconds, start=0, channels=1, db=-24, kbps=64):
     """The end fades into the beginning, with some of the next round at each end for the player to loop inside of."""
-    x = load(file)[:int(RATE * (seconds + 2))]
+    x = load(file, [f'atrim=start={start}:duration={seconds + 2}'], channels).reshape(-1, channels)
     n, f = int(RATE * seconds), RATE * 2
-    t = np.linspace(0, np.pi / 2, f)
+    t = np.linspace(0, np.pi / 2, f)[:, None]
     y = x[:n].copy()
     y[:f] = x[:f] * np.sin(t) + x[n:n + f] * np.cos(t)
-    y *= 10 ** (-24 / 20) / np.sqrt((y**2).mean())
+    y *= 10 ** (db / 20) / np.sqrt((y**2).mean())
     pad = RATE // 4
-    mp3(level(np.concatenate([y[-pad:], y, y[:pad]]), 0), f'{OUT}/{name}.mp3', 64)
+    mp3(level(np.concatenate([y[-pad:], y, y[:pad]]), 0), f'{OUT}/{name}.mp3', kbps, channels)
 
 
 def music(name, file):
-    # The battle ends on a long silence, which would leave a hole each time round.
-    trim = 'areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,' if name == 'battle' else ''
-    ffmpeg('-i', os.path.join(SRC, file), '-map', '0:a', '-map_metadata', '-1', '-af', trim + 'loudnorm=I=-20:TP=-2:LRA=11', '-ar', str(RATE), '-ac', '2', '-b:a', '96k', f'{OUT}/{name}.mp3')
+    first = ''
+    if name in ('battle', 'cryptBattle'):
+        # They end on a silence, which would leave a hole each time round.
+        first = 'areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,'
+    elif name == 'crypt':
+        # Nearly all of it is deeper than small speakers reach.
+        first = 'highpass=f=45,bass=g=-14:f=130:w=0.7,'
+    ffmpeg('-i', os.path.join(SRC, file), '-map', '0:a', '-map_metadata', '-1', '-af', first + 'loudnorm=I=-20:TP=-2:LRA=11', '-ar', str(RATE), '-ac', '2', '-b:a', '96k', f'{OUT}/{name}.mp3')
 
 
 os.makedirs(OUT, exist_ok=True)
 os.makedirs(f'{ROOT}/src/client/audio', exist_ok=True)
 with ThreadPoolExecutor(8) as pool:
     jobs = [pool.submit(effects)]
-    jobs += [pool.submit(loop, n, *a) for n, a in LOOPS.items()]
+    jobs += [pool.submit(loop, n, **a) for n, a in LOOPS.items()]
     jobs += [pool.submit(music, n, f) for n, f in MUSIC.items()]
     for j in jobs:
         j.result()

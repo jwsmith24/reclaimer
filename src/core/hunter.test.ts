@@ -111,7 +111,7 @@ describe('the old hunter', () => {
     const quest = () => game.state.quests.find((q) => q.id === 'hunter')!;
     const have = () => quest().steps.map((s) => s.have);
     const board = game.state.entities['board'].pos;
-    stand(board.x, board.z + 1.8);
+    stand(board.x, board.z - 1.8);
     game.handle({ type: 'acceptQuest', entityId: p.id, questId: 'hunter' });
     findHunter();
     advance(100);

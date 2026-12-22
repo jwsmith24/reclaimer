@@ -22,13 +22,17 @@ export interface SoundSettings {
 }
 
 const KEY = 'reclaimer-sound';
-const DEFAULTS: SoundSettings = { music: 0.6, effects: 0.8, muted: false };
+const DEFAULTS: SoundSettings = { music: 0.5, effects: 0.5, muted: false };
 
 function stored(): SoundSettings {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<SoundSettings>;
     const share = (v: unknown, otherwise: number) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : otherwise);
-    return { music: share(s.music, DEFAULTS.music), effects: share(s.effects, DEFAULTS.effects), muted: s.muted === true };
+    return {
+      music: share(s.music, DEFAULTS.music),
+      effects: share(s.effects, DEFAULTS.effects),
+      muted: s.muted === true,
+    };
   } catch {
     // Storage can be blocked, or hold something else.
     return DEFAULTS;
@@ -206,7 +210,7 @@ export function play(id: EffectId, { at, volume = 1, pitch = 1, delay = 0 }: Pla
 }
 
 /** Something that never stops, like the rain. Its volume follows `gain`. */
-export function playLoop(file: string): { gain: GainNode; pan: StereoPannerNode } | null {
+export function playLoop(file: string, seconds: number): { gain: GainNode; pan: StereoPannerNode } | null {
   if (!mixer) return null;
   const { ctx } = mixer;
   const gain = ctx.createGain();
@@ -220,7 +224,7 @@ export function playLoop(file: string): { gain: GainNode; pan: StereoPannerNode 
       s.loop = true;
       // The file runs on past both ends of the loop, so the join never falls in a decoder's padding.
       s.loopStart = 0.2;
-      s.loopEnd = 0.2 + LOOP_SECONDS[file as keyof typeof LOOP_SECONDS];
+      s.loopEnd = 0.2 + seconds;
       s.connect(gain);
       s.start(0, 0.2);
     },
@@ -228,5 +232,3 @@ export function playLoop(file: string): { gain: GainNode; pan: StereoPannerNode 
   );
   return { gain, pan };
 }
-/** As cut by art/sounds.py. */
-const LOOP_SECONDS = { rain: 30, fire: 20 };

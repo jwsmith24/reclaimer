@@ -629,6 +629,52 @@ describe('auto-targeting', () => {
   });
 });
 
+describe('moving while casting', () => {
+  const start = (ability: 'heavySwing' | 'bandage') => {
+    const s = setup();
+    const wolf = s.game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    wolf.hp = wolf.maxHp = 10_000;
+    s.p().maxHp = 10_000;
+    s.p().hp = 9_000;
+    s.p().bag[0] = { item: 'herb', count: 1 };
+    s.teleport(wolf.pos.x, wolf.pos.z - 2.5, 0);
+    s.game.handle({ type: 'target', entityId: s.p().id, targetId: wolf.id });
+    s.game.handle({ type: 'cast', entityId: s.p().id, ability });
+    expect(s.p().cast?.ability).toBe(ability);
+    const step = (dx: number, dz: number, yaw = 0) => {
+      s.advance(200);
+      s.game.handle({ type: 'move', entityId: s.p().id, pos: { x: s.p().pos.x + dx, z: s.p().pos.z + dz }, yaw });
+    };
+    return { ...s, step };
+  };
+
+  it('Heavy Swing carries on, and lands', () => {
+    const { game, advance, p, step } = start('heavySwing');
+    step(0.4, 0);
+    step(-0.4, 0);
+    expect(p().cast?.ability).toBe('heavySwing');
+    advance(1000);
+    expect(game.drainEvents().some((e) => e.type === 'damageDealt' && e.ability === 'Heavy Swing')).toBe(true);
+  });
+
+  it('Heavy Swing still needs its target in reach at the end, and costs nothing without', () => {
+    const { game, advance, p, step } = start('heavySwing');
+    for (let i = 0; i < 4; i++) step(0, -1.1, Math.PI);
+    const events = () => game.drainEvents();
+    advance(400);
+    const seen = events();
+    expect(p().cast).toBeNull();
+    expect(seen.some((e) => e.type === 'damageDealt' && e.ability === 'Heavy Swing')).toBe(false);
+    expect(p().energy).toBe(p().maxEnergy);
+  });
+
+  it('Bandage still breaks', () => {
+    const { p, step } = start('bandage');
+    step(0.4, 0);
+    expect(p().cast).toBeNull();
+  });
+});
+
 describe('interrupting the ogre', () => {
   function fight() {
     const s = setup();
@@ -667,13 +713,32 @@ describe('interrupting the ogre', () => {
     expect(p().cooldowns.kick).toBeUndefined();
   });
 
-  it('Earthshatter lands for heavy damage wherever you stand if nobody stops it', () => {
-    const { game, advance, p, teleport, ogre, until } = fight();
-    until('earthshatter');
-    teleport(ogre.pos.x + 8, ogre.pos.z - 14);
-    advance(3100);
-    const hit = game.drainEvents().find((e) => e.type === 'damageDealt' && e.ability === 'Earthshatter');
-    expect(hit).toMatchObject({ targetId: p().id, amount: 108 });
+  it('Earthshatter hits hard all around him, and misses whoever got clear', () => {
+    const lands = (away: number) => {
+      const { game, advance, p, teleport, ogre, until } = fight();
+      until('earthshatter');
+      teleport(ogre.pos.x, ogre.pos.z - away); // behind him counts too
+      ogre.yaw = 0;
+      advance(3100);
+      const events = game.drainEvents();
+      const hit = events.find((e) => e.type === 'damageDealt' && e.ability === 'Earthshatter');
+      if (hit) expect(hit).toMatchObject({ targetId: p().id, amount: 108 });
+      else expect(events.some((e) => e.type === 'missed' && e.text === 'Avoided!')).toBe(true);
+      return !!hit;
+    };
+    const { cfg } = setup().game;
+    const ogre = cfg.enemies.types.ogre;
+    const reach = ogre.specials!.find((s) => s.id === 'earthshatter')!.range + ogre.radius + cfg.player.radius;
+    expect(lands(3.5)).toBe(true);
+    expect(lands(reach - 0.3)).toBe(true);
+    expect(lands(reach + 0.3)).toBe(false);
+  });
+
+  it('Earthshatter can be outrun from his feet, with time to notice it', () => {
+    const { cfg } = setup().game;
+    const ogre = cfg.enemies.types.ogre;
+    const sp = ogre.specials!.find((s) => s.id === 'earthshatter')!;
+    expect(sp.castSeconds - sp.range / cfg.player.runSpeed).toBeGreaterThan(1);
   });
 });
 

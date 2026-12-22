@@ -21,6 +21,7 @@ import kickClip from './clips/kick.json';
 import leapClip from './clips/leap.json';
 import openClip from './clips/open.json';
 import runClip from './clips/run.json';
+import runningLeapClip from './clips/runningLeap.json';
 import slashClip from './clips/slash.json';
 import spinClip from './clips/spin.json';
 import sprintClip from './clips/sprint.json';
@@ -164,6 +165,7 @@ const IDLE_CLIP = loadClip(idleClip);
 const ARMED_IDLE_CLIP = loadClip(armedIdleClip);
 const BLOCK_CLIP = loadClip(blockClip);
 const LEAP_CLIP = loadClip(leapClip);
+const RUNNING_LEAP_CLIP = loadClip(runningLeapClip);
 const WALK_CLIP = loadClip(walkClip);
 const WALK_START_CLIP = loadClip(walkStartClip);
 /** From the last step to standing. It is the right foot that is ahead when it begins. */
@@ -188,6 +190,8 @@ const SWINGS = {
   heavy: blow(LEAP_CLIP, 0.66, 0.71, 0.98, 80, 1050),
   kick: blow(loadClip(kickClip), 0.2, 0.45, 0.9, 170, 720),
 };
+/** How the heavy blow ends when it came out of a run, before he runs on. */
+const RUNNING_HEAVY = blow(RUNNING_LEAP_CLIP, 0.5, 0.54, 0.7, 70, 420);
 /** Swings of the axe or the pickaxe each second, and where in one it bites. */
 const CHOPS = 0.95;
 const BITES = 0.66;
@@ -554,16 +558,23 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   const swing = m.swing && SWINGS[m.swing];
   const swinging = !!swing && m.sinceSwing < swing.ms;
   if (m.windUp !== null) {
-    strike(LEAP_CLIP, windUpAt(m.windUp), smooth(m.windUp, 0, 0.18), 1);
+    const coil = smooth(m.windUp, 0, 0.18);
+    strike(LEAP_CLIP, windUpAt(m.windUp), coil * still, 1);
+    // Out of a run he takes off from his stride. The clip is as long as the wind-up, so it keeps its own pace.
+    strike(RUNNING_LEAP_CLIP, mix(0.04, RUNNING_HEAVY.from, m.windUp), coil * (1 - still), 1);
     if (m.windUp > 0.5 && m.windUp < 0.8) r.turn('chest', Math.sin(m.time * 40) * 0.012);
   } else if (swing && swinging) {
     // On the move the special blows would lose their footwork, so they become plain ones.
     const plain = m.swing !== 'kick' && m.swing !== 'heavy' && pace > 0.5;
     const b = plain && swing.clip !== SLASH_CLIP ? SWINGS[m.swing === 'spin' ? 'forehand' : 'backhand'] : swing;
     const s = m.sinceSwing;
-    const t = s < b.landsMs ? mix(b.from, b.lands, s / b.landsMs) : mix(b.lands, b.to, clamp((s - b.landsMs) / (b.ms - b.landsMs), 0, 1));
-    const from = m.swing === 'heavy' ? 1 : smooth(s, -20, 60);
-    strike(b.clip, t, from * (1 - smooth(s, b.ms * 0.72, b.ms)), m.swing === 'kick' ? 1 : still);
+    const at = (b: ReturnType<typeof blow>) =>
+      s < b.landsMs ? mix(b.from, b.lands, s / b.landsMs) : mix(b.lands, b.to, clamp((s - b.landsMs) / (b.ms - b.landsMs), 0, 1));
+    const fading = (b: ReturnType<typeof blow>) => 1 - smooth(s, b.ms * 0.72, b.ms);
+    if (m.swing === 'heavy') {
+      strike(b.clip, at(b), fading(b) * still, 1);
+      strike(RUNNING_LEAP_CLIP, at(RUNNING_HEAVY), (1 - smooth(s, 100, RUNNING_HEAVY.ms)) * (1 - still), 1);
+    } else strike(b.clip, at(b), smooth(s, -20, 60) * fading(b), m.swing === 'kick' ? 1 : still);
   } else if (m.shield && !busy && m.sinceHit < BLOCK_MS) {
     // The shield comes up to meet what hit it.
     const u = m.sinceHit / BLOCK_MS;

@@ -381,7 +381,8 @@ export class Game {
     if (dist(resolved, pos) > 0.3) {
       this.emit({ type: 'correction', entityId: p.id, pos: { ...resolved }, yaw });
     }
-    if (moved && p.cast) this.cancelCast(p, 'Interrupted');
+    const casting = p.cast?.kind === 'cast' && this.cfg.abilities.abilities[p.cast.ability as AbilityId];
+    if (moved && p.cast && !(casting && casting.castWhileMoving)) this.cancelCast(p, 'Interrupted');
   }
 
   private setName(p: PlayerEntity, raw: string) {

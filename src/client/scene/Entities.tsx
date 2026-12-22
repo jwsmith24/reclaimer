@@ -370,14 +370,15 @@ const CREATURES: Record<EnemyType, Creature> = {
 };
 
 const TELEGRAPH_LIFT = 0.1;
+const ogreSpecial = (id: EnemySpecialConfig['id']) => config.enemies.types.ogre.specials!.find((s) => s.id === id)!;
 const tv = new THREE.Vector3();
 
 /**
- * Crushing Blow's danger area: a cone in front of the ogre with the same
- * range and angle the core uses for the hit. It is built from rings so it
+ * A special's danger area: a cone in front of the ogre, or a circle around him,
+ * with the same range and angle the core uses for the hit. It is built from rings so it
  * can drape over the terrain instead of sinking into rises.
  */
-function Telegraph({ sp, radius }: { sp: EnemySpecialConfig; radius: number }) {
+function Telegraph({ sp, radius, name, color = '#ff3a20' }: { sp: EnemySpecialConfig; radius: number; name: string; color?: string }) {
   const cfgRange = sp.range;
   const mesh = useRef<THREE.Mesh>(null);
   const geo = useMemo(
@@ -387,8 +388,9 @@ function Telegraph({ sp, radius }: { sp: EnemySpecialConfig; radius: number }) {
       new THREE.RingGeometry(
         0.05,
         cfgRange + radius + config.player.radius,
-        32,
-        8,
+        // Fine enough to follow the ground, however big it is
+        Math.max(32, Math.round(sp.coneDegrees / 5)),
+        Math.max(8, Math.round(cfgRange * 1.5)),
         -Math.PI / 2 - (sp.coneDegrees * Math.PI) / 360,
         (sp.coneDegrees * Math.PI) / 180,
       ),
@@ -409,9 +411,9 @@ function Telegraph({ sp, radius }: { sp: EnemySpecialConfig; radius: number }) {
     geo.computeBoundingSphere();
   });
   return (
-    <mesh ref={mesh} geometry={geo} rotation={[-Math.PI / 2, 0, 0]} name="telegraph" visible={false} renderOrder={2}>
+    <mesh ref={mesh} geometry={geo} rotation={[-Math.PI / 2, 0, 0]} name={name} visible={false} renderOrder={2}>
       <meshBasicMaterial
-        color="#ff3a20"
+        color={color}
         transparent
         opacity={0.35}
         depthWrite={false}
@@ -588,20 +590,21 @@ function EnemyModel({ id }: { id: string }) {
     }
 
     if (isOgre) {
-      const tele = g.getObjectByName('telegraph') as THREE.Mesh | undefined;
-      const c = e.cast;
+      const c = dead ? null : e.cast;
+      const t = c ? castProgress(c) : 0;
       const quake = c?.ability === 'earthshatter';
-      if (c && !dead) {
-        const t = castProgress(c);
-        // Gold, like the cast bar: there is no safe ground, so Kick it.
-        if (quake) setEmissive(g, '#ffb020', 0.04 + 0.17 * t + 0.05 * Math.sin(now / 70));
-        if (tele) {
-          tele.visible = !quake;
-          (tele.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.45 * t;
-        }
-      } else {
-        if (tele) tele.visible = false;
-      }
+      const show = (name: string, visible: boolean, opacity: number, size = 1) => {
+        const m = g.getObjectByName(name) as THREE.Mesh | undefined;
+        if (!m) return;
+        m.visible = visible;
+        m.scale.set(size, size, 1);
+        (m.material as THREE.MeshBasicMaterial).opacity = opacity;
+      };
+      show('cone', !!c && !quake, 0.15 + 0.45 * t);
+      // Gold, like the cast bar and his glow: this one can be kicked. It lands when the inner circle fills the outer.
+      show('circle', quake, 0.26);
+      show('circle-fill', quake, 0.3, Math.max(0.02, t));
+      if (quake) setEmissive(g, '#ffb020', 0.04 + 0.17 * t + 0.05 * Math.sin(now / 70));
     }
   });
   return (
@@ -626,7 +629,13 @@ function EnemyModel({ id }: { id: string }) {
           <meshBasicMaterial color="#ffcf3a" transparent opacity={0.25} depthWrite={false} toneMapped={false} />
         </mesh>
       </mesh>
-      {isOgre && <Telegraph sp={config.enemies.types.ogre.specials!.find((s) => s.id === 'crushingBlow')!} radius={radius} />}
+      {isOgre && (
+        <>
+          <Telegraph name="cone" sp={ogreSpecial('crushingBlow')} radius={radius} />
+          <Telegraph name="circle" sp={ogreSpecial('earthshatter')} radius={radius} color="#ff9a20" />
+          <Telegraph name="circle-fill" sp={ogreSpecial('earthshatter')} radius={radius} color="#ff9a20" />
+        </>
+      )}
     </group>
   );
 }
@@ -634,16 +643,14 @@ function EnemyModel({ id }: { id: string }) {
 // --------------------------------------------------------------------------
 // Gathering nodes
 
-/** Iron ore: near-black and heavy, with a cold shine on its broken faces that tells it from plain rock, and rust where the rain gets at it. */
-const ironOre = (color: string, shine: string) => {
-  const m = new THREE.MeshPhongMaterial({ color, specular: shine, shininess: 9, flatShading: true });
+/** Iron ore: near-black and heavy, darker than the plain rock it sits in, with rust where the rain gets at it. No shine: it turned whole faces white. */
+const ironOre = (color: string) => {
+  const m = new THREE.MeshLambertMaterial({ color, flatShading: true });
   m.userData.fixed = true;
   return m;
 };
-const IRON = ironOre('#45464a', '#2c2e32');
-/** The rich veins below ground are purer. */
-const IRON_RICH = ironOre('#7d8086', '#46494f');
-const IRON_RUST = ironOre('#3a2a22', '#0e0c0b');
+const IRON = ironOre('#3d3f44');
+const IRON_RUST = ironOre('#44291d');
 const ORE_LUMPS = [0.21, 0.27].map((r) => new THREE.DodecahedronGeometry(r));
 
 function NodeModel({ id }: { id: string }) {
@@ -708,7 +715,7 @@ function NodeModel({ id }: { id: string }) {
                 rotation={[i, i * 0.5, 0.4]}
                 scale={[1, 1.25, 0.9]}
                 geometry={ORE_LUMPS[i % 2]}
-                material={i % 5 === 3 ? IRON_RUST : node.nodeType === 'richOre' ? IRON_RICH : IRON}
+                material={i % 5 === 3 ? IRON_RUST : IRON}
                 castShadow
               />
             ))}
