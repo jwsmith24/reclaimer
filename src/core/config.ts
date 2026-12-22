@@ -204,7 +204,9 @@ export interface CryptConfig {
     entry: { x: number; z: number };
     exit: { x: number; z: number; name: string };
     tomb: { x: number; z: number; name: string; openSeconds: number };
-    pillars: { x: number; z: number }[];
+    pillars: { x: number; z: number; broken?: boolean }[];
+    /** What has come down: slides of earth and stone against a wall, and smaller wreckage. */
+    rubble: { look: 'slide' | 'drums' | 'coffin'; x: number; z: number; r: number }[];
     /** Pairs of braziers, `side` meters either way from the middle. */
     braziers: { x: number; z: number; side: number }[];
     zombies: { x: number; z: number; yaw: number }[];

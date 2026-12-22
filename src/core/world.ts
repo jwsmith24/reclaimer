@@ -110,6 +110,8 @@ export class World {
     const { bank, interior } = zone.crypt;
     this.boxes.push(...bank);
     for (const p of interior.pillars) this.circles.push({ x: p.x, z: p.z, r: 0.6 });
+    // The foot of a slide is shallow enough to walk on.
+    for (const p of interior.rubble) this.circles.push({ x: p.x, z: p.z, r: p.look === 'slide' ? p.r * 0.7 : p.r });
     for (const f of interior.braziers) for (const s of [-1, 1]) this.circles.push({ x: f.x + s * f.side, z: f.z, r: 0.4 });
     this.boxes.push({ minX: interior.tomb.x - 1, maxX: interior.tomb.x + 1, minZ: interior.tomb.z - 1.6, maxZ: interior.tomb.z + 1.6 });
     // Gatherable trees and rocks block movement; herbs do not.

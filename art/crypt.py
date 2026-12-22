@@ -31,6 +31,9 @@ GREEN = (0.045, 0.062, 0.038)
 BLUE = (0.040, 0.055, 0.085)
 CHAR = (0.016, 0.015, 0.014)
 GOLD = (0.420, 0.260, 0.070)
+DIRT = (0.046, 0.041, 0.035)
+ROOT = (0.085, 0.066, 0.048)
+WEB = (0.300, 0.300, 0.290)
 
 
 def G(x, y, z):
@@ -102,8 +105,9 @@ def slab(b, x0, x1, y0, y1, z0, z1, color, rnd, chip=0.02, moss=0.0):
     b.block(G((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, z1 - z0, y1 - y0), color, rnd, wear=chip, moss=moss)
 
 
-def ashlar(b, rnd, a, z, y0, y1, out, color, course=0.42, length=0.8, gap=0.018, depth=0.05, top=None, moss=0.0, gone=0.0):
-    """A face of cut stone from a to z (ground points), looking along `out`. Only the side you see is built."""
+def ashlar(b, rnd, a, z, y0, y1, out, color, course=0.42, length=0.8, gap=0.018, depth=0.05, top=None, moss=0.0, gone=0.0, broken=None):
+    """A face of cut stone from a to z (ground points), looking along `out`. Only the side you see is built.
+    `broken` gives how high the wall still stands at a point along it."""
     along = z - a
     L = along.length
     along = along.normalized()
@@ -112,7 +116,13 @@ def ashlar(b, rnd, a, z, y0, y1, out, color, course=0.42, length=0.8, gap=0.018,
         back = [a + UP * y0, z + UP * y0, a.lerp(z, 0.5) + UP * y1]
     else:
         back = [a + UP * y0, z + UP * y0, z + UP * y1, a + UP * y1]
-    b.add([p - out * depth for p in back], [shade(color, 0.22)] * len(back), [out] * len(back), [tuple(range(len(back)))])
+    if broken:
+        n = max(1, round(L / 0.3))
+        for i in range(n):
+            s, t = a + along * L * i / n - out * depth, a + along * L * (i + 1) / n - out * depth
+            b.add([s, t, t + UP * (broken(t) - 0.15), s + UP * (broken(s) - 0.15)], [shade(DIRT, 0.35)] * 4, [out] * 4, [(0, 1, 2, 3)])
+    else:
+        b.add([p - out * depth for p in back], [shade(color, 0.22)] * len(back), [out] * len(back), [tuple(range(len(back)))])
     while y < y1 - 0.02:
         h = min(course * rnd.uniform(0.9, 1.1), y1 - y)
         if y1 - y - h < 0.12:
@@ -125,9 +135,11 @@ def ashlar(b, rnd, a, z, y0, y1, out, color, course=0.42, length=0.8, gap=0.018,
             if hi - lo < 0.06 or top and y + h / 2 > top((lo + hi) / 2):
                 continue
             mid = a + along * (lo + hi) / 2 + UP * y
+            if broken and y + h * 0.6 > broken(mid):
+                continue
             if gone and noise.noise(mid * 0.85 + V((2, 7, 0))) > 0.5 - gone:
                 continue  # fallen out
-            d = rnd.uniform(-0.02, 0.025)
+            d = rnd.uniform(-0.02, 0.025) if not broken else rnd.uniform(-0.035, 0.035) + max(0, noise.noise(mid * 0.5 + V((0, 9, 4)))) * 0.12
             corner = lambda s, t, k: a + along * s + UP * t + out * (k + rnd.uniform(-0.006, 0.006))
             bev = 0.022
             front = [corner(lo + gap + bev, y + gap + bev, d), corner(hi - gap - bev, y + gap + bev, d), corner(hi - gap - bev, y + h - gap - bev, d), corner(lo + gap + bev, y + h - gap - bev, d)]
@@ -140,6 +152,8 @@ def ashlar(b, rnd, a, z, y0, y1, out, color, course=0.42, length=0.8, gap=0.018,
             for i in range(4):
                 j = (i + 1) % 4
                 b.add([back[i], back[j], front[j], front[i]], [shade(tone, 0.6)] * 2 + [shade(tone, 1.05)] * 2, [out] * 4, [(0, 1, 2, 3)])
+            if broken and (y + h > y1 - 0.05 or y + h * 1.5 > broken(mid)):  # nothing on top of it any more
+                b.add([front[3], front[2], front[2] - out * 0.16, front[3] - out * 0.16], [shade(tone, 1.1)] * 2 + [shade(tone, 0.5)] * 2, [UP] * 4, [(0, 1, 2, 3)])
         y += h
 
 
@@ -353,6 +367,103 @@ def totem():
 # Below ground
 
 
+def creep(b, rnd, p, along, out, stands):
+    """A root coming over the top of a wall and down it, sometimes out across the floor."""
+    y, side, pts = stands(p), 0.0, [p + UP * stands(p) - out * 0.25]
+    end = rnd.uniform(-0.8, y * 0.75)
+    while y > max(end, 0.1):
+        pts.append(p + along * side + UP * y + out * rnd.uniform(0.04, 0.09))
+        side += rnd.uniform(-0.25, 0.25)
+        y -= rnd.uniform(0.3, 0.5)
+    if end < 0:
+        for i in range(3):
+            pts.append(p + along * (side + rnd.uniform(-0.2, 0.2)) + UP * (0.05 - 0.03 * i) + out * (0.2 + 0.4 * i))
+    n = len(pts)
+    r = rnd.uniform(0.03, 0.075)
+    b.tube(pts, [r * (1 - 0.85 * i / n) for i in range(n)], 5, ROOT, 0.35)
+    for q in pts[1:-1]:
+        if rnd.random() < 0.6:
+            e = q + along * rnd.uniform(-0.45, 0.45) - UP * min(q.z * 0.8, rnd.uniform(0.2, 0.6)) + out * 0.02
+            b.tube([q, q.lerp(e, 0.5) + out * 0.03, e], [r * 0.45, r * 0.3, 0.004], 4, ROOT, 0.3)
+
+
+def slide(b, rnd, x, z, r, inside):
+    """Where a wall has given way and the hill has come in. Stops at the wall, so nothing pokes out behind."""
+    def rise(px, pz):
+        k = math.hypot(px - x, pz - z) / r
+        return (0.55 + 0.75 * r) * max(0, 1 - k) ** 1.15 * (1 + 0.45 * noise.noise(V((px * 1.3, pz * 1.3, 4)))) - 0.06
+    n = 22
+    grid = lambda u, v: (x + (u - 0.5) * 2.3 * r, z + (v - 0.5) * 2.3 * r)
+    first = len(b.n)
+    b.sheet(lambda u, v: G(grid(u, v)[0], rise(*grid(u, v)), grid(u, v)[1]), n, n, lambda u, v: mix(DIRT, MOSS, 0.5 * max(0, noise.noise(V((u * 5, v * 5, x))))), 0.9,
+            keep=lambda u, v: inside(*grid(u, v)))
+    for i in range(first, len(b.n)):
+        b.n[i] = b.n[i] if b.n[i].z > 0 else -b.n[i]
+    for k in range(int(34 * r)):
+        a, d = rnd.uniform(0, math.tau), r * 1.25 * rnd.random() ** 0.7
+        px, pz = x + math.cos(a) * d, z + math.sin(a) * d
+        if not inside(px, pz):
+            continue
+        s = rnd.uniform(0.06, 0.16) if k % 3 else rnd.uniform(0.2, 0.42)
+        b.block(G(px, max(0, rise(px, pz)) + s * 0.2, pz), (s * 1.9, s * 1.3, s * 1.1), shade((PALE, STONE, STONE)[k % 3], 0.85), rnd, rnd.uniform(0, 3), 0.15, 0.5)
+    for k in range(5):  # roots that came in with it
+        a = rnd.uniform(0, math.tau)
+        pts = []
+        for i in range(6):
+            d = r * (0.1 + 0.22 * i)
+            a += rnd.uniform(-0.25, 0.25)
+            px, pz = x + math.cos(a) * d, z + math.sin(a) * d
+            if not inside(px, pz):
+                break
+            pts.append(G(px, max(0, rise(px, pz)) + 0.05 + 0.12 * (i % 2), pz))
+        if len(pts) > 2:
+            b.tube(pts, [0.06 * (1 - 0.15 * i) for i in range(len(pts))], 5, ROOT, 0.35)
+
+
+def drums(b, rnd, x, z, r, inside):
+    """The upper half of a pillar, in pieces."""
+    a = rnd.uniform(0, 3)
+    d, n = G(math.cos(a), 0, math.sin(a)), G(-math.sin(a), 0, math.cos(a))
+    c = G(x, 0, z)
+    b.log(c - d * 0.5 + UP * 0.33, c + d * 0.1 + UP * 0.31, 0.35, 0.34, STONE, 8, 0.12, 2, PALE, moss_to=0.8)
+    b.log(c + d * 0.24 + n * 0.10 + UP * 0.31, c + d * 0.72 + n * 0.28 + UP * 0.30, 0.34, 0.33, STONE, 8, 0.12, 2, PALE, moss_to=0.8)
+    b.block(c + n * 0.62 + UP * 0.14, (0.85, 0.8, 0.28), PALE, rnd, a + 0.5, 0.08, 0.4)
+    for k in range(14):
+        s = rnd.uniform(0.04, 0.14)
+        b.block(c + d * rnd.uniform(-1.1, 1.1) + n * rnd.uniform(-0.8, 0.9) + UP * s * 0.4, (s * 2, s * 1.5, s), STONE, rnd, rnd.uniform(0, 3), 0.18)
+
+
+def coffin(b, rnd, x, z, r, inside):
+    """Smashed open, and what was in it."""
+    c = G(x, 0, z)
+    for s in (-1, 1):
+        for y in (0.07, 0.22):
+            if s < 0 or y < 0.1:
+                b.box(c + G(s * 0.30, y, -0.95), c + G(s * 0.33 + s * 0.02, y + rnd.uniform(-0.03, 0.03), 0.95), 0.035, 0.14, shade(DARK_WOOD, rnd.uniform(0.9, 1.4)), 5, 0.02)
+    for k in range(3):
+        b.box(c + G(-0.2 + k * 0.2, 0.02, -0.95), c + G(-0.2 + k * 0.2, 0.02, 0.9 - 0.3 * k), 0.19, 0.03, DARK_WOOD, 4, 0.02)
+    for k in range(3):  # the lid, in three planks
+        u = rnd.uniform(-0.5, 0.5)
+        b.box(c + G(-0.35 + 0.35 * k, 0.33 - 0.12 * k, -0.9 + u * 0.3), c + G(-0.05 + 0.40 * k, 0.30 - 0.13 * k, 0.75 + u * 0.3), 0.2, 0.035, shade(WOOD, rnd.uniform(0.7, 1.1)), 4, 0.02)
+    skull(b, c + G(0.55, 0.09, 0.55), 1.0, 0.5, 1.0, shade(BONE, 0.8))
+    for k in range(7):
+        p = c + G(rnd.uniform(-0.3, 0.7), 0.05, rnd.uniform(-0.8, 0.9))
+        bone(b, p, p + G(rnd.uniform(-0.3, 0.3), 0.02, rnd.uniform(-0.35, 0.35)), 0.017, shade(BONE, rnd.uniform(0.6, 0.85)))
+
+
+def web(b, rnd, c, u, v, k):
+    """A cobweb across a corner; u and v point along the two walls."""
+    spokes = []
+    for i in range(7):
+        t = i / 6
+        d = (u * (1 - t) + v * t).normalized() * k * (0.75 if 0 < i < 6 else 1) + UP * (0.25 - 0.9 * abs(math.sin(i * 1.7))) * k * 0.6
+        spokes.append(d)
+        b.tube([c, c + d * 0.5 - UP * 0.02, c + d], [0.003] * 3, 3, WEB)
+    for q in (0.3, 0.5, 0.7, 0.9):
+        for d, e in zip(spokes, spokes[1:]):
+            b.tube([c + d * q, c + (d + e) * q * 0.47 - UP * 0.03 * k, c + e * q], [0.0025] * 3, 3, WEB)
+
+
 def interior():
     """All the rooms in one piece: flagstones, and walls with only their inner faces."""
     b = Builder()
@@ -364,6 +475,23 @@ def interior():
     R[0] = (*R[0][:2], foot - 2.0, R[0][3])  # room for the stairs
     inside = lambda x, z: any(a < x < c and p < z < q for a, c, p, q in R)
     damp = (0.128, 0.130, 0.132)
+    rubble = CFG["interior"]["rubble"]
+    slides = [r for r in rubble if r["look"] == "slide"]
+    hall, last = R[1], R[4]
+    niches = [(hall[1], z, -1) for z in (12.4, 21.6)] + [(hall[0], z, 1) for z in (11.4, 22.8)] + [(last[1], z, -1) for z in (38.2, 44.0, 49.8)] + [(last[0], z, 1) for z in (38.2, 44.0, 49.8)]
+
+    def stands(p):
+        """How high the wall still is at a point on it."""
+        x, z = p.x + ox, -p.y
+        y = H + 0.1 - max(0, noise.noise(V((x * 0.42, z * 0.42, 8.3))) + 0.12) * 2.6
+        if any(math.hypot(x - u, z - w) < 1.5 for u, w, _ in niches):
+            y = max(y, 2.95)
+        for s in slides:
+            k = math.hypot(x - s["x"], z - s["z"]) / (s["r"] * 1.05)
+            if k < 1.4:
+                y = min(y, 0.75 + 0.6 * s["r"] + 2.2 * max(0, k - 0.45) + 0.35 * noise.noise(V((x * 2, z * 2, 1))))
+        return max(0.8, y)
+
     # Walls: walk each room's four sides in short steps and keep the parts that face solid earth
     for a, c, p, q in R:
         for (x0, z0), (x1, z1), (nx, nz) in (((a, p), (c, p), (0, 1)), ((c, q), (a, q), (0, -1)), ((a, q), (a, p), (1, 0)), ((c, p), (c, q), (-1, 0))):
@@ -381,9 +509,11 @@ def interior():
                 s, t = i / n, j / n
                 A, B = (G(x0 + (x1 - x0) * k - ox, 0, z0 + (z1 - z0) * k) for k in (s, t))
                 out = G(nx, 0, nz)
-                ashlar(b, rnd, A, B, 0, H, out, damp, 0.5, 1.05, moss=0.35)
-                # A thin coping. Nothing behind it: the camera looks in from there.
-                b.add([A + UP * H, B + UP * H, B + UP * H - out * 0.12, A + UP * H - out * 0.12], [shade(PALE, 0.55)] * 4, [UP] * 4, [(0, 1, 2, 3)])
+                ashlar(b, rnd, A, B, 0, H, out, damp, 0.5, 0.95, depth=0.14, moss=0.9, gone=0.16, broken=stands)
+                # Roots that have found the joints
+                for k in range(int((B - A).length / 1.5)):
+                    if rnd.random() < 0.6:
+                        creep(b, rnd, A.lerp(B, rnd.random()), (B - A).normalized(), out, stands)
                 i = j
     # Flagstones
     xs, zs = [min(r[0] for r in R), max(r[1] for r in R)], [min(r[2] for r in R), max(r[3] for r in R)]
@@ -395,25 +525,44 @@ def interior():
             w = rnd.uniform(0.8, 1.35)
             cx, cz = x + w / 2, z + d / 2
             if any(a - w / 2 < cx < c + w / 2 and p - d / 2 < cz < q + d / 2 for a, c, p, q in R):
+                lost = noise.noise(V((cx * 0.33, cz * 0.33, 5)))
+                near = min(math.hypot(cx - s["x"], cz - s["z"]) / s["r"] for s in slides)
+                if lost > 0.30 or near < 1.5 and rnd.random() < 0.5 or rnd.random() < 0.03:
+                    x += w  # robbed out, or sunk without trace
+                    continue
                 y = rnd.uniform(-0.03, 0.0)
                 g = 0.014
-                P = [G(px - ox, y + rnd.uniform(-0.012, 0.012), pz) for px, pz in ((x + g, z + g), (x + w - g, z + g), (x + w - g, z + d - g), (x + g, z + d - g))]
+                heave = 0.012 + 0.07 * max(0, lost + 0.15)
+                P = [G(px - ox, y + rnd.uniform(-heave, heave), pz) for px, pz in ((x + g, z + g), (x + w - g, z + g), (x + w - g, z + d - g), (x + g, z + d - g))]
                 tone = shade((0.118, 0.116, 0.112), rnd.uniform(0.7, 1.2))
                 tone = mix(tone, MOSS, max(0, noise.noise(V((cx * 0.25, cz * 0.25, 2)))) * 0.5)
-                b.add(P, [shade(tone, rnd.uniform(0.88, 1.12)) for _ in P], [UP] * 4, [(0, 1, 2, 3)])
+                if rnd.random() < 0.3:  # cracked across, and the halves have parted
+                    s, t = rnd.uniform(0.25, 0.75), rnd.uniform(0.25, 0.75)
+                    A, B = P[0].lerp(P[1], s), P[3].lerp(P[2], t)
+                    o, dip = (P[1] - P[0]).normalized() * 0.012, UP * rnd.uniform(0.01, 0.035)
+                    halves = [P[0], A - o, B - o, P[3]], [A + o - dip, P[1], P[2], B + o - dip]
+                else:
+                    halves = [P]
+                for q in halves:
+                    b.add(q, [shade(tone, rnd.uniform(0.85, 1.12)) for _ in q], [UP] * 4, [(0, 1, 2, 3)])
             x += w
         z += d
     for a, c, p, q in R:
-        b.add([G(a - ox, -0.05, p), G(c - ox, -0.05, p), G(c - ox, -0.05, q), G(a - ox, -0.05, q)], [shade(STONE, 0.12)] * 4, [UP] * 4, [(0, 1, 2, 3)])
+        nu, nv = max(2, round((c - a) / 0.45)), max(2, round((q - p) / 0.45))
+        b.sheet(lambda u, v: G(a + (c - a) * u - ox, -0.065 + 0.05 * noise.noise(V((u * (c - a) * 0.9 + a, v * (q - p) * 0.9 + p, 3))), p + (q - p) * v), nu, nv, DIRT, 0.6)
+        for i in range(len(b.n) - (nu + 1) * (nv + 1), len(b.n)):
+            b.n[i] = b.n[i] if b.n[i].z > 0 else -b.n[i]
     # Burial niches in the long walls, each with its tenant
-    hall, last = R[1], R[4]
-    niches = [(hall[1], z, -1) for z in (12.4, 21.6)] + [(hall[0], z, 1) for z in (11.4, 22.8)] + [(last[1], z, -1) for z in (38.2, 44.0, 49.8)] + [(last[0], z, 1) for z in (38.2, 44.0, 49.8)]
     for x, z, s in niches:
         for y in (0.65, 1.75):
             at = lambda u, v, d: G(x - ox + s * d, y + v, z + u)
             f = G(s, 0, 0)
             b.add([at(-1.0, 0, 0.055), at(1.0, 0, 0.055), at(1.0, 0.72, 0.055), at(-1.0, 0.72, 0.055)], [BLACK] * 4, [f] * 4, [(0, 1, 2, 3)])
             for u0, u1, v0, v1 in ((-1.12, 1.12, -0.12, 0.02), (-1.12, 1.12, 0.70, 0.84), (-1.12, -0.96, 0, 0.72), (0.96, 1.12, 0, 0.72)):
+                if rnd.random() < 0.22:
+                    continue
+                slip = rnd.uniform(-0.07, 0.03)
+                v0, v1 = v0 + slip, v1 + slip
                 P = [at(u0, v0, 0.12), at(u1, v0, 0.12), at(u1, v1, 0.12), at(u0, v1, 0.12)]
                 b.add(P, [shade(PALE, rnd.uniform(0.7, 0.95))] * 4, [f] * 4, [(0, 1, 2, 3)])
                 Q = [at(u0, v1, 0.12), at(u1, v1, 0.12), at(u1, v1, 0.0), at(u0, v1, 0.0)]
@@ -423,17 +572,34 @@ def interior():
                 for k in range(3):
                     u = rnd.uniform(-0.8, 0.0)
                     bone(b, at(u, 0.05 + k * 0.02, 0.10), at(u + 0.42, 0.05 + k * 0.02, 0.15), 0.018, shade(BONE, rnd.uniform(0.5, 0.75)))
+                if rnd.random() < 0.6:  # some of them have been tipped out
+                    u = rnd.uniform(-0.8, 0.8)
+                    skull(b, at(u, 0.08 - y, rnd.uniform(0.5, 0.9)), rnd.uniform(0, 6), rnd.uniform(0.2, 1.2), 0.95, shade(BONE, 0.7))
+                    for k in range(5):
+                        p = at(u + rnd.uniform(-0.6, 0.6), 0.03 - y, rnd.uniform(0.35, 1.2))
+                        bone(b, p, p + G(rnd.uniform(-0.3, 0.3), 0.01, rnd.uniform(-0.3, 0.3)), 0.016, shade(BONE, rnd.uniform(0.5, 0.8)))
+    for r in rubble:
+        {"slide": slide, "drums": drums, "coffin": coffin}[r["look"]](b, rnd, r["x"] - ox, r["z"], r["r"], lambda x, z: inside(x + ox, z))
+    for a, c, p, q in (R[1], R[2], R[4]):
+        for x, sx in ((a, 1), (c, -1)):
+            for z, sz in ((p, 1), (q, -1)):
+                top = min(stands(G(x - ox, 0, z)), stands(G(x + sx - ox, 0, z)), stands(G(x - ox, 0, z + sz)))
+                if top > 2.4 and not inside(x - sx * 0.1, z + sz * 0.1) and not inside(x + sx * 0.1, z - sz * 0.1):
+                    web(b, rnd, G(x + sx * 0.05 - ox, top - 0.35, z + sz * 0.05), G(sx, 0, 0), G(0, 0, sz), rnd.uniform(0.8, 1.2))
     # Rubble where the ceiling has come down a little
-    for k in range(46):
+    for k in range(150):
         a, c, p, q = rnd.choice(R[1:])
         side = rnd.choice((a + 0.25, c - 0.25))
         x, z = side + rnd.uniform(-0.2, 0.2), rnd.uniform(p + 0.3, q - 0.3)
         if inside(side + 0.6, z) != inside(side - 0.6, z):
-            r = rnd.uniform(0.05, 0.17)
+            r = rnd.uniform(0.04, 0.12) if k % 4 else rnd.uniform(0.12, 0.24)
             b.block(G(x - ox, r * 0.4, z), (r * 2, r * 1.6, r), shade(STONE, 0.8), rnd, rnd.uniform(0, 3), 0.2)
     # Stairs going up to the light
     for i in range(7):
-        slab(b, -1.95, 1.95, 0, 0.24 * (i + 1), foot + 0.1 - i * 0.28 - 0.34, foot + 0.1 - i * 0.28, shade(PALE, 0.8), rnd, 0.015)
+        slab(b, -1.95, 1.95, 0, 0.24 * (i + 1), foot + 0.1 - i * 0.28 - 0.34, foot + 0.1 - i * 0.28, shade(PALE, 0.8), rnd, 0.05, 0.5)
+    for k in range(16):
+        r, i = rnd.uniform(0.05, 0.16), rnd.randrange(7)
+        b.block(G(rnd.choice((-1, 1)) * rnd.uniform(1.0, 1.8), 0.24 * (i + 1) + r * 0.4, foot - 0.05 - i * 0.28), (r * 2, r * 1.6, r), STONE, rnd, rnd.uniform(0, 3), 0.2, 0.4)
     b.occlude(floor=0.25, ground=False, reach=1.6)
     face_out(b)
     b.export(OUT, "interior")
@@ -441,42 +607,74 @@ def interior():
 
 def arches():
     """What stands in the openings between rooms, apart from the walls so it can fade out of the way."""
-    for name, w in (("arch_wide", 1.6), ("arch", 1.2)):
+    for name, w, lost in (("arch_wide", 1.6, (5, 6)), ("arch", 1.2, (3,))):
         b = Builder()
         rnd = random.Random(33)
         r = w + 0.45
         for s in (-1, 1):
             for y in range(5):
-                slab(b, s * r - 0.22, s * r + 0.22, y * 0.5, y * 0.5 + 0.49, -0.3, 0.3, PALE, rnd, 0.015)
+                o, f = rnd.uniform(-0.04, 0.04), rnd.uniform(-0.04, 0.04)
+                slab(b, s * r - 0.22 + o, s * r + 0.22 + o, y * 0.5, y * 0.5 + 0.49, -0.3 + f, 0.3 + f, PALE, rnd, 0.05, 0.5)
         for k in range(9):
+            if k in lost:
+                continue
+            drop = rnd.uniform(0, 0.05) + (0.09 if k + 1 in lost or k - 1 in lost else 0)
             t0, t1 = k / 9 * math.pi, (k + 1) / 9 * math.pi
-            P = lambda t, q, z: G(math.cos(t) * r * q, 2.45 + math.sin(t) * 0.85 * q, z)
+            P = lambda t, q, z: G(math.cos(t) * r * q, 2.45 - drop + math.sin(t) * 0.85 * q, z)
             tone = shade(PALE, rnd.uniform(0.75, 1.1))
             for f in (-1, 1):
                 b.add([P(t, q, f * 0.28) for t, q in ((t0, 0.86), (t1, 0.86), (t1, 1.18), (t0, 1.18))], [tone] * 4, [G(0, 0, f)] * 4, [(0, 1, 2, 3)])
             for q, nn in ((0.86, -1), (1.18, 1)):
                 mid = G(math.cos((t0 + t1) / 2), math.sin((t0 + t1) / 2), 0) * nn
                 b.add([P(t, q, z) for t, z in ((t0, -0.28), (t1, -0.28), (t1, 0.28), (t0, 0.28))], [shade(tone, 0.7)] * 4, [mid] * 4, [(0, 1, 2, 3)])
+            for t, f in ((t0, 1), (t1, -1)):
+                b.add([P(t, q, z) for q, z in ((0.86, -0.28), (1.18, -0.28), (1.18, 0.28), (0.86, 0.28))], [shade(tone, 0.8)] * 4, [G(math.sin(t), -math.cos(t), 0) * f] * 4, [(0, 1, 2, 3)])
+        for s in (-1, 1):
+            for y in range(2):  # a root over each shoulder
+                x = s * (r - 0.1 * y)
+                pts = [G(x, 3.0 - 0.3 * y, -0.30), G(x + s * 0.1, 3.05 - 0.3 * y, 0.1), G(x, 2.6, 0.36)] + [G(x + rnd.uniform(-0.15, 0.15), 2.2 - i * 0.4, 0.36) for i in range(rnd.randrange(2, 5))]
+                b.tube(pts, [0.05 * (1 - 0.13 * i) for i in range(len(pts))], 5, ROOT, 0.35)
         save(b, name, floor=0.3)
 
 
-def pillar():
+def pillar(name="pillar", drums=6):
     b = Builder()
-    rnd = random.Random(31)
-    slab(b, -0.52, 0.52, -0.05, 0.28, -0.52, 0.52, PALE, rnd, 0.02)
+    rnd = random.Random(31 + drums)
+    slab(b, -0.52, 0.52, -0.05, 0.28, -0.52, 0.52, PALE, rnd, 0.05, 0.6)
     n, P = 8, []
-    for i in range(6):
+    for i in range(drums):
         y0, y1 = 0.28 + i * 0.5, 0.28 + (i + 1) * 0.5
-        r = 0.36 + rnd.uniform(-0.01, 0.01)
+        r = 0.36 + rnd.uniform(-0.025, 0.01)
+        ox, oz = rnd.uniform(-0.035, 0.035), rnd.uniform(-0.035, 0.035)  # knocked out of true
         tone = shade(STONE, rnd.uniform(0.85, 1.2))
-        ring = lambda y, k: [G(math.cos((j + 0.5) / n * math.tau) * k, y, math.sin((j + 0.5) / n * math.tau) * k) for j in range(n)]
+        ring = lambda y, k: [G(ox + math.cos((j + 0.5) / n * math.tau) * k, y, oz + math.sin((j + 0.5) / n * math.tau) * k) for j in range(n)]
         for (ya, ra), (yb, rb), q in (((y0, r - 0.03), (y0 + 0.03, r), 0.5), ((y0 + 0.03, r), (y1 - 0.03, r), 1), ((y1 - 0.03, r), (y1, r - 0.03), 0.7)):
             A, B = ring(ya, ra), ring(yb, rb)
             for j in range(n):
                 k = (j + 1) % n
                 b.add([A[j], A[k], B[k], B[j]], [shade(tone, q * rnd.uniform(0.92, 1.08)) for _ in range(4)], [V((A[j].x + A[k].x, A[j].y + A[k].y, 0))] * 4, [(0, 1, 2, 3)])
-    slab(b, -0.5, 0.5, 3.26, 3.56, -0.5, 0.5, PALE, rnd, 0.02)
-    save(b, "pillar", floor=0.3)
+    if drums == 6:
+        slab(b, -0.5, 0.5, 3.26, 3.56, -0.5, 0.5, PALE, rnd, 0.06, 0.4)
+    else:  # snapped off, with a jagged stump
+        y = 0.28 + drums * 0.5
+        for k in range(7):
+            a = k * 0.9
+            b.block(G(math.cos(a) * 0.19 * (k > 0), y + 0.02, math.sin(a) * 0.19 * (k > 0)), (0.27, 0.27, rnd.uniform(0.15, 0.65)), STONE, rnd, a, 0.16, 0.5)
+    for k in range(3 if drums == 6 else 1):  # a root winding round it
+        a, y = k * 2.1 + 0.4, (3.7 if drums == 6 else 2.0)
+        pts = [G(math.cos(a) * 0.1, y - 0.1, math.sin(a) * 0.1)]
+        for i in range(rnd.randrange(5, 9)):
+            pts.append(G(math.cos(a) * (0.55 if y > 3.2 else 0.41), y, math.sin(a) * (0.55 if y > 3.2 else 0.41)))
+            a += rnd.uniform(0.1, 0.5)
+            y -= rnd.uniform(0.3, 0.5)
+            if y < 0.4:
+                break
+        b.tube(pts, [0.05 * (1 - 0.8 * i / len(pts)) for i in range(len(pts))], 5, ROOT, 0.35)
+    save(b, name, floor=0.3)
+
+
+def pillar_broken():
+    pillar("pillar_broken", 2)
 
 
 def brazier():
@@ -705,5 +903,5 @@ def maud():
 
 
 noise.seed_set(1)
-for make in (crypt, headstones, totem, interior, arches, pillar, brazier, tomb, camp, corin, spoils, hesk, maud):
+for make in (crypt, headstones, totem, interior, arches, pillar, pillar_broken, brazier, tomb, camp, corin, spoils, hesk, maud):
     make()

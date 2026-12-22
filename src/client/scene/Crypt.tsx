@@ -162,6 +162,58 @@ function Lantern() {
   return <pointLight ref={light} color="#ffd2a0" intensity={6} distance={10} decay={1} />;
 }
 
+/** Where the roof has gone altogether: rain-grey daylight on the slide below, and what it lets grow. */
+function Breach() {
+  const { x, z } = interior.rubble[0];
+  const beam = useMemo(() => {
+    const geometry = new THREE.CylinderGeometry(0.9, 1.8, 9, 28, 1, true);
+    // Soft at its edges and at both ends, so it has no outline.
+    const material = new THREE.ShaderMaterial({
+      vertexShader: `varying vec3 vN; varying vec3 vP; varying vec2 vUv2;
+        void main() { vUv2 = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * p; }`,
+      fragmentShader: `varying vec3 vN; varying vec3 vP; varying vec2 vUv2;
+        void main() {
+          float edge = pow(abs(dot(normalize(vN), normalize(vP))), 2.5);
+          float ends = smoothstep(0.0, 0.35, vUv2.y) * (1.0 - smoothstep(0.4, 1.0, vUv2.y));
+          gl_FragColor = vec4(vec3(0.62, 0.74, 0.84) * edge * ends * 0.11, 1.0);
+        }`,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    return { geometry, material };
+  }, []);
+  return (
+    <group position={[x - 1.1, 0, z]}>
+      <mesh {...beam} position={[0.4, 4.3, 0]} rotation={[0.08, 0, -0.14]} />
+      <pointLight position={[0, 4, 0]} color="#a9c4dc" intensity={26} distance={10} decay={1.4} />
+      {[[-0.9, -0.7, 0.8, 0], [-1.3, 0.5, 0.95, 2], [-0.5, 1.5, 0.75, 4], [0.1, -1.7, 0.7, 1]].map(([dx, dz, scale, yaw], i) => (
+        <ForestModel key={i} name="fern" scale={scale} position={[dx, 0, dz]} rotation={[0, yaw, 0]} />
+      ))}
+    </group>
+  );
+}
+
+/** Rain that has found its way down: x, z, size. */
+const PUDDLES = [[303.6, 18.4, 1.3], [298.4, 15.2, 0.8], [300.3, 29.6, 0.8], [296.6, 44.6, 1.2], [303.8, 39.4, 0.9], [290.4, 15.6, 0.7]];
+
+function Puddles() {
+  const { shapes, water } = useMemo(() => {
+    const shapes = PUDDLES.map(([x, , size]) => {
+      const edge = Array.from({ length: 28 }, (_, i) => {
+        const a = (i / 28) * Math.PI * 2;
+        const r = size * (0.75 + 0.2 * Math.sin(a * 2 + x) + 0.12 * Math.sin(a * 5 + x * 3));
+        return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r * 0.75);
+      });
+      return new THREE.ShapeGeometry(new THREE.Shape(edge));
+    });
+    const water = new THREE.MeshStandardMaterial({ color: '#0a0d0f', roughness: 0.28, metalness: 0.3, transparent: true, opacity: 0.55 });
+    return { shapes, water };
+  }, []);
+  return PUDDLES.map(([x, z], i) => <mesh key={i} geometry={shapes[i]} material={water} position={[x, 0.022, z]} rotation={[-Math.PI / 2, 0, 0]} />);
+}
+
 function Rooms() {
   const gltf = useGltf('crypt/interior.glb');
   /** Where the hero is, as the camera sees it. */
@@ -179,10 +231,11 @@ function Rooms() {
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
         vec3 at = -vViewPosition;
-        float upright = 1.0 - abs(dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-        if (upright > 0.3) {
-          // Stones seen from behind the wall they belong to
-          if (dot(vNormal, vViewPosition) < 0.0) discard;
+        vec3 up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+        float upright = 1.0 - abs(dot(normalize(vNormal), up));
+        // Stones seen from behind the wall they belong to
+        if (upright > 0.3 && dot(vNormal, vViewPosition) < 0.0) discard;
+        if (upright > 0.3 || cameraPosition.y + dot(at, up) > 0.5) {
           float along = dot(at, uHero) / dot(uHero, uHero);
           float gap = distance(at, uHero * along);
           float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -215,19 +268,21 @@ export function CryptInterior() {
         { name: 'arch_wide', z: rooms[1].minZ },
         { name: 'arch', z: rooms[1].maxZ },
         { name: 'arch', z: rooms[4].minZ },
-      ].map(({ name, z }) => (
+      ].map(({ name, z }, i) => (
         <SeeThrough key={z} size={[4.6, 3.5, 0.8]} position={[entry.x, 0, z]}>
-          <Prop name={name} />
+          <Prop name={name} rotation={[0, i === 2 ? Math.PI : 0, 0]} />
         </SeeThrough>
       ))}
       {pillars.map((p, i) => (
-        <SeeThrough key={i} size={[1, 3.6, 1]} position={[p.x, 0, p.z]}>
-          <Prop name="pillar" rotation={[0, i * 1.6, 0]} />
+        <SeeThrough key={i} size={[1, p.broken ? 1.6 : 3.6, 1]} position={[p.x, 0, p.z]}>
+          <Prop name={p.broken ? 'pillar_broken' : 'pillar'} rotation={[0.02 * Math.sin(i * 5), i * 1.6, 0.025 * Math.cos(i * 3)]} />
         </SeeThrough>
       ))}
       {braziers.map((b) => (
         <Braziers key={b.z} {...b} />
       ))}
+      <Breach />
+      <Puddles />
       <Tomb />
       <WayOut />
       <Lantern />
