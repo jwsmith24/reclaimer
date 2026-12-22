@@ -2174,3 +2174,18 @@ body {
   background: #5c3a18;
   border-color: #c98a3c;
 }
+
+/* Drawn icons fill their buttons more than letters would. */
+.ability-icon .sword-icon {
+  width: 34px;
+  height: 34px;
+}
+.bag-slot:not(.equip-cell *) .slot-icon .sword-icon {
+  width: 34px;
+  height: 34px;
+}
+.touch-menu .sword-icon,
+.menu-toggle .sword-icon {
+  width: 24px;
+  height: 24px;
+}

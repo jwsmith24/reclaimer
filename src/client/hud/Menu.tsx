@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { toCode } from '../../core/saveCode';
 import { setSound, useSound } from '../audio/sound';
 import { game } from '../store';
+import { CogIcon } from './icons';
 
 /** How loud the music and the effects are, and a mute. */
 function Sound() {
@@ -79,7 +80,7 @@ export function Menu() {
   return (
     <div className="menu" onPointerDown={(e) => e.stopPropagation()}>
       <button className="menu-toggle" aria-label="Menu" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(!open)}>
-        ⚙
+        <CogIcon />
       </button>
       {open && (
         <div className="menu-panel">

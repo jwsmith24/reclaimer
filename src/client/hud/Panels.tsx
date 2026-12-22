@@ -267,8 +267,8 @@ function LumberYardOrders({ queued, max, affordable }: { queued: number; max: nu
         {perPlank} wood → 1 plank · {wo.seconds / config.buildings.workOrderSpeed}s each
       </div>
       <div className="row">
-        <span className={stash.wood >= perPlank ? '' : 'short'}>🪵 Wood in stash: {stash.wood}</span>
-        <span>▤ Planks in stash: {stash.plank}</span>
+        <span className={stash.wood >= perPlank ? '' : 'short'}>{MAT_ICON.wood} Wood in stash: {stash.wood}</span>
+        <span>{MAT_ICON.plank} Planks in stash: {stash.plank}</span>
       </div>
       <div className="row buttons">
         <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building: 'lumberYard', output: 'plank', count: 1 })}>

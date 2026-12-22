@@ -15,7 +15,7 @@ test('progress is there after closing the page', async ({ play, page }) => {
   expect(await play.state()).toEqual(before);
   // And it is still being kept.
   await play.openBag();
-  await play.press(page.locator('.bag-slot', { hasText: '🍖' }));
+  await play.press(page.locator('.bag-slot[aria-label="Roast Wolf"]'));
   await expect(page.locator('.aura.fed')).toBeVisible();
   await play.comeBack();
   await expect(page.locator('.aura.fed')).toContainText('Well Fed');

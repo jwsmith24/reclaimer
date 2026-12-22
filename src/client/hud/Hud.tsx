@@ -10,6 +10,7 @@ import { ActionBar, ActionPrompt, BagPanel, BuildBars, CombatFlash, Messages, Na
 import { Compass } from './Compass';
 import { CombatLog } from './CombatLog';
 import { QuestLog, QuestTracker } from './Quests';
+import { CogIcon } from './icons';
 import { Menu } from './Menu';
 import { StanceBar } from './StanceBar';
 import { MoveButtons, Stick, TouchMenu, UseButton } from './Touch';
@@ -181,7 +182,7 @@ function LoadCode({ replacing, onLoad, onBack }: { replacing: Save | null; onLoa
   const name = (s: Save) => s.hero.name || config.player.name;
   return (
     <div className="intro-return">
-      <p className="intro-note">Copy a save code from the menu ⚙ on your other device, and paste it here.</p>
+      <p className="intro-note">Copy a save code from the menu <CogIcon /> on your other device, and paste it here.</p>
       <textarea className="intro-code" aria-label="Save code" autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
       {typeof found === 'string' && <p className="intro-note">{CODE_TROUBLE[found]}</p>}
       {save && (

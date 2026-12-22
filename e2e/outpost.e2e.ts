@@ -45,7 +45,7 @@ test('wolf meat is roasted at the campfire and eaten from the bag', async ({ pla
   await play.closeModal();
 
   await play.openBag();
-  const meal = page.locator('.bag-slot', { hasText: '🍖' });
+  const meal = page.locator('.bag-slot[aria-label="Roast Wolf"]');
   if (!play.touch) {
     await meal.hover();
     await expect(page.locator('.tooltip')).toContainText('Click to eat');
@@ -70,4 +70,24 @@ test('gathering is not cut short by the press that started it', async ({ play, p
   // The button goes as soon as it is pressed. If the press also reached the ground behind, the hero would walk off.
   await play.use('herb', 'Harvest');
   await expect.poll(async () => (await play.state()).bag.join()).toMatch(/^herb/);
+});
+
+test('news shows one piece at a time, in order', async ({ play, page }) => {
+  await play.start();
+  await page.evaluate(() => {
+    // Every notice that is ever on the screen, and the most there were at once.
+    const seen: string[] = [];
+    Object.assign(window, { seen, most: 0 });
+    new MutationObserver(() => {
+      const now = [...document.querySelectorAll('.notice')].map((n) => n.textContent!);
+      const w = window as unknown as { most: number };
+      w.most = Math.max(w.most, now.length);
+      for (const n of now) if (seen.at(-1) !== n) seen.push(n);
+    }).observe(document.querySelector('.notices')!, { childList: true, subtree: true });
+    const game = window.__reclaimer.game as unknown as { emit(e: object): void };
+    for (const message of ['First news.', 'Second news.', 'Third news.']) game.emit({ type: 'notice', message });
+  });
+  await expect(page.locator('.notices')).toHaveText('Third news.', { timeout: 15_000 });
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen.slice(-3))).toEqual(['First news.', 'Second news.', 'Third news.']);
+  expect(await page.evaluate(() => (window as unknown as { most: number }).most)).toBe(1);
 });

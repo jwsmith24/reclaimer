@@ -1,0 +1,496 @@
+// Every picture in the HUD, drawn to one look: a 24 by 24 box, worn colors in two or
+// three tones, and a dark edge so that it reads on any panel.
+import type { ReactNode } from 'react';
+
+const INK = '#1d140c';
+const draw = (body: ReactNode) =>
+  function Icon() {
+    return (
+      <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden strokeLinejoin="round" strokeLinecap="round">
+        {body}
+      </svg>
+    );
+  };
+
+// ---------------------------------------------------------------- materials
+
+export const WoodIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M3 8 L15 3.5 Q18 3.6 19 6.4 L7.6 12.6 Z" fill="#6d4a2c" />
+    <ellipse cx="5" cy="10.4" rx="2.7" ry="3" fill="#c99c62" />
+    <path d="M6 15 L18 9 Q21.6 9.6 22 14 L9.4 21 Z" fill="#7d5633" />
+    <ellipse cx="7.6" cy="17.8" rx="3.4" ry="3.8" fill="#d8ad72" />
+    <ellipse cx="7.6" cy="17.8" rx="1.6" ry="1.9" fill="none" stroke="#8a6236" />
+    <path d="M12.5 14.6 L18.5 11.6 M13.5 17 L19.4 13.8 M9 7.6 L14.6 5.4" stroke="#4a3019" fill="none" />
+  </g>,
+);
+export const HerbIcon = draw(
+  <g stroke="#22301f" strokeWidth="0.8">
+    <path d="M12 22.5 Q11.4 14 12.6 4" fill="none" stroke="#5f7a4c" strokeWidth="1.6" />
+    <path d="M12.6 8 Q12 2.6 15.4 1 Q17 5 12.6 8 Z" fill="#c9dcc4" />
+    <path d="M12.2 13 Q17 12.8 20 7.4 Q13.6 6.6 12.2 13 Z" fill="#9dbb95" />
+    <path d="M12 11.6 Q7.4 11.6 4.6 6 Q11 5.4 12 11.6 Z" fill="#b4cdac" />
+    <path d="M11.8 19 Q17.6 19.4 21 14 Q13.8 12.6 11.8 19 Z" fill="#7f9f78" />
+    <path d="M11.7 18 Q6 18 3 12.4 Q10 11.6 11.7 18 Z" fill="#93b28b" />
+  </g>,
+);
+export const PlankIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M2.4 15.4 L17 9.4 L21.6 11.8 L7 18 Z" fill="#c79a62" />
+    <path d="M2.4 15.4 L7 18 L7 21 L2.4 18.4 Z" fill="#8a6236" />
+    <path d="M7 18 L21.6 11.8 L21.6 14.8 L7 21 Z" fill="#a67b48" />
+    <path d="M3.4 8.6 L16 3 L20.6 5.4 L8 11.2 Z" fill="#d8ad72" />
+    <path d="M3.4 8.6 L8 11.2 L8 14 L3.4 11.4 Z" fill="#8a6236" />
+    <path d="M8 11.2 L20.6 5.4 L20.6 8.2 L8 14 Z" fill="#b48850" />
+    <path d="M7.4 8.6 L15.4 5 M7.6 15.8 L16.4 12" stroke="#8a6236" fill="none" />
+  </g>,
+);
+export const PeltIcon = draw(
+  <g stroke="#2b2622" strokeWidth="0.9">
+    <path d="M11 17 Q9.4 20 12 23 Q14.6 20 13 17 Z" fill="#a3a6ab" />
+    <path d="M9.6 7 L4 5.4 L1.8 7.6 L3.4 9.4 L7 10.6 Q6 13.6 6.6 15.6 L3 18.4 L4 21 L6.4 20.6 L9.6 17.8 Q12 18.8 14.4 17.8 L17.6 20.6 L20 21 L21 18.4 L17.4 15.6 Q18 13.6 17 10.6 L20.6 9.4 L22.2 7.6 L20 5.4 L14.4 7 Z" fill="#8b8f95" />
+    <path d="M12 8 Q14.8 12.6 12 17.4 Q9.2 12.6 12 8 Z" fill="#5f6369" stroke="none" />
+    <path d="M8.4 1 L10.4 2.6 H13.6 L15.6 1 L15.8 5 L13.4 9 L12 10 L10.6 9 L8.2 5 Z" fill="#a3a6ab" />
+    <path d="M10.2 5.2 L11 5.8 M13.8 5.2 L13 5.8 M12 8.6 V9.2" stroke="#1d140c" strokeWidth="1.2" fill="none" />
+  </g>,
+);
+export const MeatIcon = draw(
+  <g stroke="#2c0f0d" strokeWidth="0.9">
+    <path d="M3 13 Q2.6 5.6 10 4 Q18 2.4 21 8.4 Q22.6 13.6 17 15.4 Q13.6 16.4 12 19.4 Q8.4 22 5 18.6 Q3.2 16.4 3 13 Z" fill="#d9c3a4" />
+    <path d="M5 13 Q5 7.4 10.6 6 Q17 5 19 9 Q20 12.6 15.8 13.6 Q12.2 14.4 10.4 17.4 Q8.2 19 6.4 17 Q5 15.4 5 13 Z" fill="#9c3a31" />
+    <circle cx="14.6" cy="9.4" r="1.9" fill="#ead9bd" />
+    <path d="M7.4 12.6 Q8.4 9.6 11 8.6 M8.4 15.4 Q9.4 13.2 11.4 12.2" stroke="#cf7d6c" fill="none" />
+  </g>,
+);
+export const RoastIcon = draw(
+  <g stroke="#23120a" strokeWidth="0.9">
+    <path d="M13.6 13.4 L18.4 18.2 Q18 20.4 19.6 21.2 Q21.4 21.6 21.4 19.6 Q23 18.8 21.6 17.4 Q20 16.6 18.8 17.4 L14.6 12.6 Z" fill="#e6dcc4" />
+    <path d="M2.6 8.4 Q3.4 2.4 9.6 2.6 Q16.4 3.4 16.6 10 Q16.4 14.6 12.4 15.2 Q8 15.4 5 13.4 Q2.2 11.4 2.6 8.4 Z" fill="#8a4a22" />
+    <path d="M4.6 8.4 Q5.4 4.8 9 4.6" stroke="#d08a4a" strokeWidth="1.5" fill="none" />
+    <path d="M7.4 12 L11 6.4 M10.6 13.2 L14 7.8" stroke="#4a2410" strokeWidth="1.3" fill="none" />
+  </g>,
+);
+export const SilkIcon = draw(
+  <g fill="none" stroke="#d9dde2" strokeWidth="1">
+    <path d="M12 1.6 V22.4 M1.6 12 H22.4 M4.6 4.6 L19.4 19.4 M19.4 4.6 L4.6 19.4" stroke="#98a0a8" />
+    <path d="M12 8.4 Q13.6 9.6 14.6 9.4 Q14.4 10.6 15.6 12 Q14.4 13.4 14.6 14.6 Q13.4 14.4 12 15.6 Q10.6 14.4 9.4 14.6 Q9.6 13.4 8.4 12 Q9.6 10.6 9.4 9.4 Q10.6 9.6 12 8.4 Z" />
+    <path d="M12 3.6 Q15.4 6.2 18 6 Q17.8 8.6 20.4 12 Q17.8 15.4 18 18 Q15.4 17.8 12 20.4 Q8.6 17.8 6 18 Q6.2 15.4 3.6 12 Q6.2 8.6 6 6 Q8.6 6.2 12 3.6 Z" />
+  </g>,
+);
+export const SatchelIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M6 10 Q5.4 2 12 2 Q18.6 2 18 10" fill="none" stroke="#5a3b22" strokeWidth="2" />
+    <path d="M3.4 9.4 H20.6 L21.4 19.4 Q21.4 21.6 19 21.6 H5 Q2.6 21.6 2.6 19.4 Z" fill="#7a5230" />
+    <path d="M3.4 8.6 H20.6 L20 14.4 Q12 18.4 4 14.4 Z" fill="#96683e" />
+    <rect x="10.2" y="13.6" width="3.6" height="4.6" rx="0.8" fill="#c79a45" />
+    <path d="M5.6 13.4 Q12 16.4 18.4 13.4" fill="none" stroke="#c9a36a" strokeDasharray="1.4 1.6" />
+  </g>,
+);
+
+// ---------------------------------------------------------------- abilities
+
+const steel = '#cfd6dd';
+/** Two crossed blades. */
+export const StrikeIcon = draw(
+  <g stroke={INK} strokeWidth="0.8">
+    <path d="M2.4 2.4 L5.6 2.8 L17.2 14.4 L14.8 16.8 L3 5.4 Z" fill={steel} />
+    <path d="M21.6 2.4 L18.4 2.8 L6.8 14.4 L9.2 16.8 L21 5.4 Z" fill="#eef1f4" />
+    <path d="M4.6 14.4 L9.6 19.4 M19.4 14.4 L14.4 19.4" stroke="#c79a45" strokeWidth="2.2" />
+    <path d="M6 18 L3 21 M18 18 L21 21" stroke="#7a5230" strokeWidth="2.6" />
+  </g>,
+);
+/** A leg, cut behind the knee. */
+export const HamstringIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M7.4 1.6 H15.4 Q15.8 7 13.8 11 Q14.4 15 12.8 18.6 L18 20 Q19.4 20.8 19 22.4 H8.6 Q9.4 16.4 8.4 12 Q6.6 7 7.4 1.6 Z" fill="#c79b70" />
+    <path d="M8.6 17.6 L13 17.6 L12.8 18.6 L18 20 Q19.4 20.8 19 22.4 H8.6 Z" fill="#8a5f3a" />
+    <path d="M1.6 15.6 Q10 13.6 21.8 5.6 Q13.4 15 1.6 15.6 Z" fill="#eef1f4" />
+    <path d="M9 13.6 L7.6 16.4 M11.6 12.8 L11.4 15" stroke="#b3372b" strokeWidth="1.5" />
+  </g>,
+);
+/** A blade brought down hard enough to split the ground. */
+export const HeavySwingIcon = draw(
+  <g stroke={INK} strokeWidth="0.8">
+    <path d="M2.4 13.4 Q3.4 4 13 2 Q6.8 6 6.6 13 Z" fill="#e07a48" />
+    <path d="M20.4 1.8 L22.4 3.8 L14 16.4 L10.8 18 L11.4 14.4 Z" fill={steel} />
+    <path d="M16.6 2.6 L21.8 7.8" stroke="#c79a45" strokeWidth="2" />
+    <path d="M10.8 18 L7.6 17.4 L8.8 19.6 L4 20.4 L9 21.4 L10.8 23 L12.6 21.4 L18.6 21.6 L14 19.6 L16.6 16.8 L12.8 18 Z" fill="#e8b04a" />
+  </g>,
+);
+/** A roll of linen. */
+export const BandageIcon = draw(
+  <g stroke="#3b3022" strokeWidth="0.9">
+    <path d="M9 4 H17 Q21.4 4.6 21.4 10 Q21.4 15.4 17 16 H9 Z" fill="#d9ccb0" />
+    <path d="M9 16 Q12 18.6 9.6 22 L3 21 Q5.6 18 4.6 12 Z" fill="#c7b896" />
+    <ellipse cx="8.6" cy="10" rx="4.4" ry="6" fill="#efe5cd" />
+    <ellipse cx="8.6" cy="10" rx="2.2" ry="3.2" fill="none" />
+    <path d="M13.4 6.4 H18 M14 9 H20 M14 12 H19.6" stroke="#b3a27e" fill="none" />
+    <path d="M5.4 18.8 Q6.8 17.4 6.2 15.6" stroke="#a83a2c" strokeWidth="2" fill="none" />
+  </g>,
+);
+export const BootIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M6.6 2 H14.4 L14 11.6 Q15.4 14 20 14.8 Q22.4 15.8 22 18.6 H6 Q7.2 10 6.6 2 Z" fill="#b07a4a" />
+    <path d="M6 18.6 H22 V21 H12.6 L11.8 20 H10.4 V21.4 H6 Z" fill="#6a4526" />
+    <path d="M6.3 2 H14.7 V5 H6.4 Z" fill="#d3a672" />
+    <path d="M10.4 8 L14 8.6 M10.4 10.6 L14 11.2 M12 13.6 L15 12.8" stroke="#f0d6a8" fill="none" />
+    <path d="M1.6 8 H4 M1 12 H4 M1.6 16 H3.6" stroke="#e8dcc4" strokeWidth="1.3" />
+  </g>,
+);
+export const FistIcon = draw(
+  <g stroke="#3a2415" strokeWidth="0.9" fill="#c99a72">
+    <path d="M6 10 H18.4 Q20 13 18.4 16.4 L16.6 19 V22.4 H8 V19 Q4.6 15.4 6 10 Z" />
+    <rect x="5.4" y="5.6" width="3.6" height="7" rx="1.7" />
+    <rect x="8.8" y="4.6" width="3.6" height="8" rx="1.7" />
+    <rect x="12.2" y="5" width="3.6" height="7.6" rx="1.7" />
+    <rect x="15.5" y="6.2" width="3.4" height="6.6" rx="1.6" />
+    <path d="M5.4 12.4 Q9 10.8 13 13 Q14 15 11.6 15.4 L7.6 15 Q5 15 5.4 12.4 Z" fill="#d8ac86" />
+    <rect x="7.6" y="19.4" width="9.4" height="3" fill="#6b4a2b" />
+  </g>,
+);
+
+// ---------------------------------------------------------------- moving
+
+const body = '#d9c7a3';
+/** A figure striding, and the same one at a run. */
+export const WalkIcon = draw(
+  <g fill="none" stroke={body} strokeWidth="2.3">
+    <circle cx="12.6" cy="3.6" r="1.6" fill={body} stroke={body} strokeWidth="1" />
+    <path d="M12.2 7.6 L11.8 13.4 L15 17 L15.6 22 M11.8 13.4 L10 17.6 L7.6 21.8 M12.2 8 L8.8 10.4 L8.4 13.6 M12.4 8 L14.8 11 L17 12.4" />
+  </g>,
+);
+const running = <path d="M14 7.4 L11 13 L14.8 15.6 L13.6 21 M11 13 L9.4 16.6 L4.4 17.6 M14 7.6 L9.6 7.6 L7.6 10.6 M14 8 L16.6 11 L20 10" />;
+export const RunIcon = draw(
+  <g fill="none" stroke={body} strokeWidth="2.3">
+    <circle cx="16" cy="3.6" r="1.6" fill={body} stroke={body} strokeWidth="1" />
+    {running}
+  </g>,
+);
+export const SprintIcon = draw(
+  <g fill="none" stroke="#f0c869" strokeWidth="2.3">
+    <circle cx="18" cy="3.6" r="1.6" fill="#f0c869" stroke="#f0c869" strokeWidth="1" />
+    <g transform="translate(2 0)">{running}</g>
+    <path d="M1.4 5.4 H6 M1 9.4 H4.6 M1.4 13.4 H7" stroke="#a88444" strokeWidth="1.3" />
+  </g>,
+);
+/** A straw butt with an arrow in it. */
+export const TargetIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <circle cx="11" cy="13" r="9.4" fill="#d3b57e" />
+    <circle cx="11" cy="13" r="6.2" fill="#a83a2c" />
+    <circle cx="11" cy="13" r="3" fill="#ead9b4" />
+    <path d="M11 13 L20 4" stroke="#5a3b22" strokeWidth="1.8" />
+    <path d="M17.6 6.4 L18.2 2.6 L21 1 L21 3 L23 3 L21.4 5.8 Z" fill="#e8e2d0" />
+  </g>,
+);
+
+// ---------------------------------------------------------------- things to use
+
+export const ChestIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M2.6 11 Q2.6 4.4 7 4.4 H17 Q21.4 4.4 21.4 11 Z" fill="#8a5c34" />
+    <rect x="2.6" y="11" width="18.8" height="9.6" fill="#6f4828" />
+    <path d="M6.4 4.6 V20.6 M17.6 4.6 V20.6 M2.6 11 H21.4" stroke="#8d949c" strokeWidth="1.9" fill="none" />
+    <rect x="10" y="9.4" width="4" height="5" rx="0.8" fill="#c79a45" />
+    <path d="M12 11.4 V12.8" stroke={INK} strokeWidth="1.2" />
+  </g>,
+);
+export const ScrollIcon = draw(
+  <g stroke="#3b2c18" strokeWidth="0.9">
+    <path d="M6 4 H18.4 V18 Q18.4 21 15.4 21 H6 Z" fill="#dcc89c" />
+    <path d="M6 7 H3 Q2 2.6 5.4 2.6 H17 Q19 2.8 18.4 5.4 H7 Q7.4 4 6 4 Z" fill="#b99c68" />
+    <path d="M9 17.8 H21.6 Q22 21.4 18.6 21.4 H7.6 Q9.4 20.4 9 17.8 Z" fill="#c9ad78" />
+    <path d="M8.6 8.6 H15.8 M8.6 11.4 H15.8 M8.6 14.2 H13" stroke="#6e5530" fill="none" />
+  </g>,
+);
+export const FlameIcon = draw(
+  <g stroke="#4a1c0c" strokeWidth="0.8">
+    <path d="M12 1.6 Q12.6 5.6 16 8.6 Q19.6 12 18.4 16 Q17 20 12 20 Q7 20 5.6 16 Q4.8 12.6 7.6 9.6 Q8.4 11.4 9.6 11.6 Q8.8 6 12 1.6 Z" fill="#d9602a" />
+    <path d="M12.4 9 Q12.8 11.6 14.6 13.4 Q16 15.6 14.6 17.6 Q13.4 19 12 19 Q9.4 18.8 9 16.4 Q9 14.6 10.4 13.6 Q12.2 12 12.4 9 Z" fill="#f5b845" stroke="none" />
+    <path d="M3 22.4 L20.6 18.4 M3.4 18.4 L21 22.4" stroke="#5a3b22" strokeWidth="2.2" />
+  </g>,
+);
+export const DoorIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M3 22.4 V10.4 Q3 1.6 12 1.6 Q21 1.6 21 10.4 V22.4 Z" fill="#77756f" />
+    <path d="M6 22.4 V11 Q6 4.6 12 4.6 Q18 4.6 18 11 V22.4 Z" fill="#6a4729" />
+    <path d="M10 5 V22 M14 5 V22" stroke="#432a15" fill="none" />
+    <path d="M6 10.6 H11 M6 17.6 H11" stroke="#9aa1a8" strokeWidth="1.6" />
+    <circle cx="15.8" cy="14.4" r="1.1" fill="#c79a45" />
+  </g>,
+);
+export const TombIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M8.4 1.6 H15.6 L19.4 7.6 L16.4 22.4 H7.6 L4.6 7.6 Z" fill="#85847d" />
+    <path d="M9.4 3.6 H14.6 L17.2 8 L14.9 20.4 H9.1 L6.8 8 Z" fill="#a09f96" />
+    <path d="M12 6 V16.4 M9.2 9.4 H14.8" stroke="#4f4e49" strokeWidth="1.9" />
+    <path d="M7.4 11.6 L9.4 13.6 L8.6 15.6" stroke="#5d6b48" fill="none" />
+  </g>,
+);
+/** For looking closely at something in the dark. */
+export const LanternIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M7.6 6.6 Q7.6 1.6 12 1.6 Q16.4 1.6 16.4 6.6" fill="none" stroke="#8d949c" strokeWidth="1.5" />
+    <path d="M6.4 9 L9 5.6 H15 L17.6 9 Z" fill="#5d6269" />
+    <rect x="7" y="9" width="10" height="10" fill="#f0c04f" />
+    <path d="M12 11 Q14.6 14 12 17.4 Q9.4 14 12 11 Z" fill="#fff0c0" stroke="none" />
+    <path d="M7 9 V19 M17 9 V19 M12 9 V10 M12 18 V19" stroke="#5d6269" strokeWidth="1.6" />
+    <rect x="5.6" y="19" width="12.8" height="3" rx="0.8" fill="#5d6269" />
+  </g>,
+);
+export const PickaxeIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M4 21.8 L2.4 20.2 L15.2 7 L17 8.8 Z" fill="#8a5a32" />
+    <path d="M7.6 2.4 Q16.4 2 21.6 16.4 Q18.4 12 15.4 9.8 L14.2 8.6 Q12 5.4 7.6 2.4 Z" fill={steel} />
+    <rect x="13.4" y="5.4" width="5" height="4.6" rx="0.8" transform="rotate(45 15.9 7.7)" fill="#77808a" />
+  </g>,
+);
+export const SawIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M9.4 11.6 L21.8 3 L22.4 6.4 L11.6 17.6 L11.2 16 L10.2 16.6 L10 15 L9 15.4 Z" fill={steel} />
+    <path d="M12.4 16.8 L12 14.8 M14.4 14.8 L14 12.8 M16.4 12.8 L16 10.8 M18.4 10.6 L18 8.6" stroke="#6b747d" />
+    <path d="M9.6 10.4 L12 17 Q8.4 22 3.6 20.6 Q0.8 18 2.4 14.4 Q5 10.8 9.6 10.4 Z M8 13.4 Q5.4 13.8 4.6 15.6 Q4.2 17.6 5.6 18.2 Q7.8 18.4 9.2 16.4 Z" fill="#8a5a32" fillRule="evenodd" />
+  </g>,
+);
+/** A hammer over an anvil. */
+export const AnvilIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M1.8 12 H21.6 Q21 15.4 15.6 16 L16 18.6 L18.4 20 V22.2 H7 V20 L9.4 18.6 L9.6 16 Q3.6 15.8 1.8 12 Z" fill="#7a838d" />
+    <path d="M3.2 12.4 H21" stroke="#c3ccd6" fill="none" />
+    <path d="M10.4 9.8 L18.6 4.4" stroke="#8a5a32" strokeWidth="2.2" />
+    <path d="M5.8 7.4 L9.4 3 L13.4 7.6 L9.6 11.2 Z" fill={steel} />
+    <path d="M4.6 10.2 L2.6 9 M5.2 4.4 L3.6 2.6" stroke="#f0b04a" strokeWidth="1.3" />
+  </g>,
+);
+export const HammerIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M4.2 22 L2 19.8 L13.4 8.2 L15.8 10.6 Z" fill="#8a5a32" />
+    <path d="M9.8 5.4 L13.4 1.8 L22 10.4 L18.4 14 Z" fill="#8d96a0" />
+    <path d="M11 6.2 L13.6 3.6" stroke={steel} strokeWidth="1.3" />
+  </g>,
+);
+/** A hide stretched on its frame. */
+export const HideIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M7.4 5.8 L12 7 L16.6 5.8 L18 11 L17 18 L12 16.8 L7 18 L6 11 Z" fill="#a9784a" />
+    <path d="M3.6 1.6 V22.4 M20.4 1.6 V22.4 M1.6 3.6 H22.4 M1.6 20.4 H22.4" stroke="#6b4627" strokeWidth="2.3" />
+    <path d="M7.4 5.8 L4.6 4.6 M16.6 5.8 L19.4 4.6 M18 11 H19.6 M6 11 H4.4 M17 18 L19.4 19.4 M7 18 L4.6 19.4 M12 7 V4.8 M12 16.8 V19.2" stroke="#e4decb" fill="none" />
+  </g>,
+);
+export const PurseIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M8.6 7.6 Q2.4 12 3 17.4 Q4 21.8 11 21.8 Q18.6 21.8 19 17 Q19 11.8 13.8 7.6 Z" fill="#8a5c34" />
+    <path d="M7 2.6 L9.2 4 L11.2 2.2 L13.2 4 L15.6 2.6 L13.8 7.6 H8.6 Z" fill="#a37243" />
+    <path d="M8 7.6 H14.6" stroke="#c9a36a" strokeWidth="1.7" />
+    <circle cx="18.4" cy="19" r="3.4" fill="#d9a94e" />
+    <circle cx="14.4" cy="20.4" r="2.6" fill="#e8c069" />
+    <path d="M18.4 17.4 V20.6" stroke="#8a6420" />
+  </g>,
+);
+export const LockIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M7 11 V7.6 Q7 2.6 12 2.6 Q17 2.6 17 7.6 V11" fill="none" stroke="#8d949c" strokeWidth="2.4" />
+    <path d="M4 10.4 H20 V18.6 Q20 21.8 12 21.8 Q4 21.8 4 18.6 Z" fill="#77604a" />
+    <circle cx="12" cy="14.8" r="1.8" fill={INK} />
+    <path d="M12 15 V18.4" stroke={INK} strokeWidth="1.7" />
+    <path d="M5.4 12 H18.6" stroke="#a98a68" fill="none" />
+  </g>,
+);
+export const MapIcon = draw(
+  <g stroke="#3b2c18" strokeWidth="0.9">
+    <path d="M2 5 L8.6 3 L15.4 5.6 L22 3.4 V19 L15.4 21.4 L8.6 18.8 L2 20.8 Z" fill="#dcc89c" />
+    <path d="M8.6 3 L15.4 5.6 V21.4 L8.6 18.8 Z" fill="#c2a970" />
+    <path d="M4.4 16.4 L7 13.4 L10.6 14.4 L13.4 10.4 L16.4 11" stroke="#7a4a2a" strokeDasharray="1.8 1.8" strokeWidth="1.2" fill="none" />
+    <path d="M17 7 L20 10 M20 7 L17 10" stroke="#a83a2c" strokeWidth="1.7" />
+  </g>,
+);
+export const CogIcon = draw(
+  <path
+    d="M10.4 2 H13.6 L14.2 4.8 L16.4 5.8 L18.8 4.2 L21 6.4 L19.4 8.8 L20 11 L22.6 11.4 V14 L19.8 14.6 L18.8 16.8 L20.4 19 L18.2 21.2 L15.8 19.8 L13.6 20.6 L13 23 H10.8 L10 20.4 L7.8 19.6 L5.6 21 L3.4 18.8 L4.8 16.6 L4 14.4 L1.4 13.8 V10.8 L4 10.4 L5 8.2 L3.4 6 L5.8 3.8 L7.8 5.4 L9.8 4.6 Z M12 8.8 A3.6 3.6 0 1 0 12 16 A3.6 3.6 0 1 0 12 8.8 Z"
+    fill="#b9a27a"
+    fillRule="evenodd"
+    stroke={INK}
+    strokeWidth="0.8"
+  />,
+);
+
+// ---------------------------------------------------------------- gear and keys
+
+/** A lump of rock with copper flecks, matching the ore nodes in the world. */
+export function OreIcon() {
+  return (
+    <svg className="ore-icon" viewBox="0 0 24 24" aria-label="Iron ore">
+      <polygon points="4,17 3,11 7,5 14,3 20,7 21,14 17,20 9,21" fill="#7a7570" stroke="#3a3632" strokeWidth="1" />
+      <polygon points="7,5 14,3 20,7 13,9" fill="#8f8a84" />
+      <polygon points="9,12 12,10 13,13 10,15" fill="#4a5058" />
+      <polygon points="15,13 18,12 17,16" fill="#c3ccd6" />
+      <polygon points="6,14 8,13 8,16" fill="#7a4a34" />
+      <polygon points="12,5 14,6 12,7" fill="#aab4bf" />
+    </svg>
+  );
+}
+
+/** A gold disc with a green stone, on its chain. */
+export function AmuletIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M4 2 Q6 10 12 11.5 Q18 10 20 2" fill="none" stroke="#c79a45" strokeWidth="1.4" />
+      <circle cx="12" cy="16" r="6.2" fill="#c79a45" stroke="#6b4c1a" strokeWidth="1" />
+      <ellipse cx="12" cy="16" rx="3" ry="3.7" fill="#3fd69a" stroke="#1c5a42" strokeWidth="0.8" />
+      <ellipse cx="11" cy="14.6" rx="0.9" ry="1.2" fill="#d6fff0" />
+    </svg>
+  );
+}
+
+/** A strung bow with an arrow across it. */
+export function BowIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M5 2 Q21 3 22 19" fill="none" stroke="#8a5a32" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M5 2 L22 19" stroke="#ded8c4" strokeWidth="0.9" />
+      <path d="M5 19 L17.5 6.5" stroke="#c9a36a" strokeWidth="1.5" />
+      <polygon points="20,4 18.6,8.2 15.8,5.4" fill="#c3ccd6" />
+      <path d="M4 17 L4 20 L7 20" fill="none" stroke="#e8e2d0" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+export function ArrowIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M4 20 L18 6" stroke="#b98f5a" strokeWidth="1.8" />
+      <polygon points="22,2 20,8.4 15.6,4" fill="#c3ccd6" stroke="#5d6875" strokeWidth="0.7" />
+      <path d="M2.5 17 L6 13.5 M5 19 L8.5 15.5 M7 21.5 L10.5 18" stroke="#e8e2d0" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+/** A coil of line. */
+export function StringIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <g fill="none" stroke="#e4decb" strokeWidth="1.3">
+        <ellipse cx="11" cy="11" rx="8" ry="6.4" />
+        <ellipse cx="11.6" cy="11.8" rx="6.2" ry="4.8" />
+        <ellipse cx="11" cy="11.2" rx="7.2" ry="5.4" />
+        <path d="M18 14 Q21 17 18.5 21" strokeLinecap="round" />
+      </g>
+      <rect x="9.6" y="3.6" width="2.6" height="5" rx="1" fill="#8a7347" />
+    </svg>
+  );
+}
+
+/** A simple sword glyph tinted per material, so wood and iron read apart at a glance. */
+export function SwordIcon({ blade, edge }: { blade: string; edge: string }) {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <polygon points="19,2 22,2 22,5 10,17 7,14" fill={blade} stroke={edge} strokeWidth="0.8" />
+      <rect x="4.5" y="13.5" width="7" height="2.2" rx="0.6" transform="rotate(45 8 14.6)" fill="#6b4a2b" />
+      <rect x="3" y="17" width="2.4" height="5" rx="0.8" transform="rotate(45 4.2 19.5)" fill="#4a3020" />
+    </svg>
+  );
+}
+
+/** A sleeveless fur jerkin. */
+export function JerkinIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M8 3 L5 5 L4 11 L6 12 L6 21 L18 21 L18 12 L20 11 L19 5 L16 3 L14 6 L10 6 Z" fill="#8a8d92" stroke="#4a4038" strokeWidth="1" />
+      <path d="M10 6 L12 12 L14 6" fill="none" stroke="#5a4a38" strokeWidth="1" />
+      <rect x="6" y="14" width="12" height="1.6" fill="#6b4a2b" />
+    </svg>
+  );
+}
+
+/** Plate cuirass. */
+export function PlateIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M7 3 L3 6 L4 11 L6 11 L6 17 L12 21 L18 17 L18 11 L20 11 L21 6 L17 3 L14 5 L10 5 Z" fill="#c3ccd6" stroke="#5d6875" strokeWidth="1" />
+      <path d="M12 5 L12 21 M6 12 Q12 15 18 12" fill="none" stroke="#7d8896" strokeWidth="1" />
+    </svg>
+  );
+}
+
+export function ShieldIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <circle cx="12" cy="12" r="9.5" fill="#6b4a2b" stroke="#aab4c0" strokeWidth="2.4" />
+      <path d="M12 3 L12 21 M3 12 L21 12" stroke="#aab4c0" strokeWidth="1.6" />
+      <circle cx="12" cy="12" r="3" fill="#dfe6ef" stroke="#7d8896" strokeWidth="0.8" />
+    </svg>
+  );
+}
+
+export function AxeIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <rect x="11" y="2" width="2.4" height="21" rx="1" transform="rotate(35 12 12)" fill="#8a5a32" />
+      <path d="M13 3 L20 7 Q22 13 17 16 Q15 12 10 9 Z" fill="#dfe6ef" stroke="#7d8896" strokeWidth="1" />
+    </svg>
+  );
+}
+
+export function HelmetIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M4 14 Q4 4 12 4 Q20 4 20 14 L20 19 L15 19 L15 14 L9 14 L9 19 L4 19 Z" fill="#c3ccd6" stroke="#5d6875" strokeWidth="1" />
+      <rect x="11" y="4" width="2" height="13" fill="#8d98a5" />
+      <rect x="3.5" y="12" width="17" height="2.2" fill="#8d98a5" />
+    </svg>
+  );
+}
+
+/** A fur hood with wolf ears. */
+export function WolfHoodIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M4 2 L9 6 L15 6 L20 2 L20 12 Q20 21 12 22 Q4 21 4 12 Z" fill="#8a8d92" stroke="#4a4038" strokeWidth="1" />
+      <path d="M8 12 Q12 8 16 12 L15 18 Q12 20 9 18 Z" fill="#2c2620" />
+    </svg>
+  );
+}
+
+/** A bent belt buckle, green and brown with age. */
+export function BuckleIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M5 6 L18 4.5 L20 17.5 L6.5 19.5 Z" fill="none" stroke="#8a5a3c" strokeWidth="3.4" strokeLinejoin="round" />
+      <path d="M5 6 L18 4.5 M20 17.5 L13 18.5" stroke="#6f8a6c" strokeWidth="1.5" />
+      <path d="M5.8 13 L20.5 10.5" stroke="#a9764e" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function KeyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="sword-icon">
+      <g fill="none" stroke="#a9834a" strokeWidth="2.6" strokeLinecap="round">
+        <circle cx="7.5" cy="7.5" r="4" />
+        <path d="M10.5 10.5 L20 20 M16.5 16.5 L19 14 M19.5 19.5 L22 17" />
+      </g>
+    </svg>
+  );
+}
+
+export function DrawnIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <polygon points="19.5,1.5 22.5,1.5 22.5,4.5 10,17 7,14" fill="#dfe5eb" stroke="#59636d" strokeWidth="0.8" />
+      <rect x="3.9" y="14.4" width="9" height="2" rx="0.6" transform="rotate(45 8.4 15.4)" fill="#d9a94e" />
+      <rect x="4.2" y="16.6" width="2.2" height="5.2" rx="0.8" transform="rotate(45 5.3 19.2)" fill="#a8743f" />
+    </svg>
+  );
+}
+
+export function ScabbardIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <polygon points="15,5.6 18.4,9 7.2,20.2 2.8,21.2 3.8,16.8" fill="#8a5a34" stroke="#2e1c10" strokeWidth="0.8" />
+      <polygon points="15,5.6 18.4,9 16.6,10.8 13.2,7.4" fill="#b08a4a" />
+      <rect x="14" y="5.6" width="7" height="1.8" rx="0.6" transform="rotate(45 17.5 6.5)" fill="#c9cdd2" />
+      <rect x="18.9" y="1.6" width="2" height="4.6" rx="0.8" transform="rotate(45 19.9 3.9)" fill="#8a5a34" />
+    </svg>
+  );
+}
+

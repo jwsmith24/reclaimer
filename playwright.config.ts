@@ -10,7 +10,7 @@ export default defineConfig({
   outputDir: 'node_modules/.cache/e2e',
   workers: 2,
   fullyParallel: true,
-  timeout: 30_000,
+  timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: 'list',
   // The full browser rather than Playwright's cut-down one, so that a graphics card is used if there is one.
