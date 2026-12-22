@@ -60,20 +60,15 @@ function Cost({ cost, times = 1, carried = false }: { cost: Partial<Record<Mater
 
 // --------------------------------------------------------------------------
 
-/** Gear and grave goods that can be broken down: what is in the bag, then what is worn. Each needs a second click, since there is no undo. */
+/** Gear and grave goods in the bag that can be broken down. Each needs a second click, since there is no undo. */
 function ScrapList() {
   const bag = useGame((s) => localPlayer(s)!.bag);
   const [arming, setArming] = useState<string | null>(null);
-  const equipment = useGame((s) => localPlayer(s)!.equipment);
-  const carried = [
-    ...bag.map((s, bagIndex) => ({ item: s?.item, count: s?.count ?? 0, bagIndex })),
-    ...Object.values(equipment).map((item) => ({ item: item ?? undefined, count: 1, bagIndex: null })),
-  ];
-  const gear = carried.flatMap(({ item, ...at }) => (item && (isGear(item) || isRelic(item)) && scrapOf(item, config) ? [{ item, ...at }] : []));
-  if (!gear.length) return <p className="hint">Unwanted gear and grave goods can be scrapped here for materials.</p>;
+  const gear = bag.flatMap((s, bagIndex) => (s && (isGear(s.item) || isRelic(s.item)) && scrapOf(s.item, config) ? [{ item: s.item, count: s.count, bagIndex }] : []));
+  if (!gear.length) return null;
   return (
     <div className="scrap-list">
-      <div className="wo-title">Scrap for materials</div>
+      <div className="wo-title">Scrap from your bag</div>
       {gear.map(({ item, count, bagIndex }) => {
         const key = `${bagIndex}-${item}`;
         const armed = arming === key;
@@ -83,7 +78,6 @@ function ScrapList() {
             <span className="stash-name">
               {MAT_NAME[item]}
               {count > 1 && ` ×${count}`}
-              {bagIndex === null && <span className="dim"> (worn)</span>}
             </span>
             <span className="hint scrap-yield">
               {Object.entries(scrapOf(item, config) ?? {})
@@ -119,6 +113,8 @@ function StashPanel() {
   return (
     <Modal title="Outpost Stash" onClose={close}>
       <p className="flavor">Anything stored here is safe. It never drops when you fall.</p>
+      {/* First, so it is in sight without scrolling on a phone. */}
+      <ScrapList />
       <div className="stash-grid">
         {MATERIALS.map((m) => (
           <div key={m} className="stash-row">
@@ -144,8 +140,7 @@ function StashPanel() {
       <button className="primary" disabled={!carrying} onClick={() => sendIntent({ type: 'deposit' })}>
         Deposit all resources ({carrying})
       </button>
-      <p className="hint">Herbs fuel Bandage (4). Keep a few in your bag.</p>
-      <ScrapList />
+      <p className="hint">Herbs fuel Bandage (4). Keep a few in your bag. Unwanted gear and grave goods in your bag can be scrapped here for materials.</p>
     </Modal>
   );
 }

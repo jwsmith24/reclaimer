@@ -312,8 +312,7 @@ export type Intent =
   /** Pick up a quest from the rumor board. */
   | { type: 'acceptQuest'; entityId: string; questId: string }
   /** Break down gear in the bag. `item` guards against the slot having changed since the click. */
-  /** `bagIndex` is null for gear that is being worn. */
-  | { type: 'scrap'; entityId: string; bagIndex: number | null; item: GearId | RelicId }
+  | { type: 'scrap'; entityId: string; bagIndex: number; item: GearId | RelicId }
   | { type: 'withdraw'; entityId: string; material: Material; count: number }
   | { type: 'build'; entityId: string; building: BuildingId }
   | { type: 'workOrder'; entityId: string; building: BuildingId; output: WorkOutput; count: number }

@@ -1257,22 +1257,16 @@ export class Game {
   }
 
   /** Breaks down a piece of gear from the bag; its materials go straight into the stash. */
-  /** Breaks down what is in a bag slot, the whole stack of it, or a piece of gear being worn. */
-  private scrap(p: PlayerEntity, bagIndex: number | null, item: GearId | RelicId) {
+  /** Breaks down what is in a bag slot, the whole stack of it. */
+  private scrap(p: PlayerEntity, bagIndex: number, item: GearId | RelicId) {
     if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the outpost stash');
-    if (!(isGear(item) || isRelic(item))) return;
-    const worn = bagIndex === null && isGear(item) ? this.cfg.items.gear[item].slot : null;
-    if ((worn ? p.equipment[worn] : p.bag[bagIndex ?? -1]?.item) !== item) return;
-    if (worn && p.cast) return this.error(p, 'You are busy');
-    const count = worn ? 1 : p.bag[bagIndex!]!.count;
+    const slot = p.bag[bagIndex];
+    if (!slot || slot.item !== item || !(isGear(item) || isRelic(item))) return;
     const gc = isGear(item) ? this.cfg.items.gear[item] : this.cfg.items.relics[item];
     const scrap = scrapOf(item, this.cfg);
     if (!scrap) return this.error(p, `The ${gc.name} is not something you break down`);
-    if (worn) {
-      p.equipment[worn] = null;
-      this.emit({ type: 'equipped', entityId: p.id, slot: worn, item: null });
-    } else p.bag[bagIndex!] = null;
-    for (const [m, n] of Object.entries(scrap)) this.state.stash[m as Material] += (n ?? 0) * count;
+    p.bag[bagIndex] = null;
+    for (const [m, n] of Object.entries(scrap)) this.state.stash[m as Material] += (n ?? 0) * slot.count;
     this.emit({ type: 'notice', message: `You break down the ${gc.name}. The scraps are in the stash.`, tone: 'good' });
   }
 

@@ -754,9 +754,9 @@ button.glow {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--panel-edge);
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--panel-edge);
 }
 .scrap-list .stash-actions button {
   width: 60px;
@@ -1716,7 +1716,8 @@ body {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
-.app {
+/* Only the 3D view: Safari would carry this into the panels too, and then they could not be scrolled. */
+.viewport {
   touch-action: none;
 }
 .hud button {
