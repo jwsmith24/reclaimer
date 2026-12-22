@@ -194,10 +194,11 @@ export function Scene() {
           <Environment />
           <CryptGrounds />
           <OldHunter />
-          <Folk />
           <SmithsCart />
           <MineDoor />
         </group>
+        {/* One of them can be taken underground. */}
+        <Folk />
         <Underground below={below} />
         <group name="entities">
           <Entities />

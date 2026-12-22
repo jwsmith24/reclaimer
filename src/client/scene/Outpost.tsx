@@ -1,11 +1,12 @@
 // The outpost and the old ore camp: our own Blender-built models (see art/outpost.py),
 // placed where the zone config puts them.
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import { hasWorker, livesHere } from '../../core/interact';
 import { mulberry32 } from '../../core/world';
-import type { BuildingId } from '../../core/types';
+import type { BuildingId, GameState } from '../../core/types';
+import { isExplored } from '../chart';
 import { config, gameStore, uiStore, useGame, world } from '../store';
 import { useGltf } from './assets';
 import { controller } from '../controller';
@@ -243,6 +244,7 @@ function LumberYard() {
 
 function Forge() {
   const working = useGame((s) => s.buildings.forge.queue.length > 0 || s.buildings.forge.ready.length > 0);
+  const leather = useGame((s) => s.flags.leatherwork);
   const coals = useRef<THREE.MeshBasicMaterial>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
@@ -254,6 +256,12 @@ function Forge() {
       <Prop name="forge" />
       <Prop name="weapon_rack" position={[3.4, 0, 2.5]} rotation={[0, -0.4, 0]} />
       <Prop name="barrel" position={[-3.2, 0, 2.4]} />
+      {leather && (
+        <group position={[-3.6, 0, 0.6]} rotation={[0, 0.9, 0]}>
+          <Prop name="tan_frame" />
+          <Prop name={working ? 'hide_scraped' : 'hide_wolf'} position={[0, 1.29, 0]} />
+        </group>
+      )}
       {/* Embers between the coals in the hearth */}
       <mesh position={[-1.2, 0.975, -1.58]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[1.35, 0.95]} />
@@ -277,27 +285,66 @@ function ForgeGlow() {
   return <pointLight ref={light} position={[-1.2, 1.5, -0.7]} color="#ff7a30" intensity={0} distance={10} decay={1.6} />;
 }
 
-/** Drying frames with stretched pelts, a soaking tub, and a work bench. */
-function Tannery() {
-  const working = useGame((s) => s.buildings.tannery.queue.length > 0 || s.buildings.tannery.ready.length > 0);
-  const pelts = useGame((s) => Math.min(4, s.stash.pelt));
+/** What Anna has inked in so far, drawn as it lies on her table: north to the back. */
+function chartTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return { canvas, texture };
+}
+
+function drawChart(canvas: HTMLCanvasElement, map: GameState['map']) {
+  const g = canvas.getContext('2d')!;
+  const { forest: f, areas, nodes } = config.zone;
+  const pad = 14;
+  const size = canvas.width - 2 * pad;
+  const at = (x: number, z: number) => [pad + (1 - (x - f.minX) / (f.maxX - f.minX)) * size, pad + (1 - (z - f.minZ) / (f.maxZ - f.minZ)) * size] as const;
+  const known = (p: { x: number; z: number }) => isExplored(map, p.x, p.z);
+  g.fillStyle = '#cdb988';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.strokeStyle = '#8b7448';
+  g.lineWidth = 2;
+  g.strokeRect(pad - 5, pad - 5, size + 10, size + 10);
+  const [w, d] = [size / map.cols, size / map.rows];
+  map.explored.forEach((v, i) => {
+    if (!v) return;
+    const c = map.cols - 1 - (i % map.cols);
+    const r = map.rows - 1 - Math.floor(i / map.cols);
+    g.fillStyle = (c + r) % 2 ? '#8f9a5e' : '#96a165';
+    g.fillRect(pad + c * w, pad + r * d, w + 0.5, d + 0.5);
+  });
+  g.fillStyle = '#3d4a22';
+  for (const t of world.trees) if (!t.border && known(t)) g.fillRect(at(t.x, t.z)[0] - 1, at(t.x, t.z)[1] - 1, 2, 2);
+  g.fillStyle = '#5b5148';
+  for (const n of nodes) if (n.type !== 'tree' && n.type !== 'herb' && known(n)) g.fillRect(at(n.x, n.z)[0] - 1.5, at(n.x, n.z)[1] - 1.5, 3, 3);
+  g.strokeStyle = '#8d2b1f';
+  g.lineWidth = 2.5;
+  for (const a of areas.filter(known)) {
+    const [x, y] = at(a.x, a.z);
+    g.beginPath();
+    g.arc(x, y, 4, 0, Math.PI * 2);
+    g.stroke();
+  }
+}
+
+/** Books, instruments, and the map of the Reach, which grows as you walk it. */
+function Study() {
+  const known = useGame((s) => s.map.explored.reduce((n, v) => n + v, 0));
+  const { canvas, texture } = useMemo(chartTexture, []);
+  useEffect(() => () => texture.dispose(), [texture]);
+  useEffect(() => {
+    drawChart(canvas, gameStore.get()!.map);
+    texture.needsUpdate = true;
+    // A new `map` comes with every tick, but only this changes it.
+  }, [canvas, texture, known]);
   return (
     <group>
-      <Prop name="tannery" />
-      <group position={[-2.2, 0, -1.2]} rotation={[0, 0.15, 0]}>
-        <Prop name="tan_frame" />
-        <Prop name="hide_wolf" position={[0, 1.29, 0]} />
-      </group>
-      {/* The second frame fills only while work is under way */}
-      <group position={[1.7, 0, -1.4]} rotation={[0, -0.2, 0]}>
-        <Prop name="tan_frame" />
-        {working && <Prop name="hide_scraped" position={[0, 1.29, 0]} />}
-      </group>
-      {/* Folded pelts from the stash, on the bench */}
-      {Array.from({ length: pelts }, (_, i) => (
-        <Prop key={i} name="pelt" position={[-1.7 + (i % 2) * 0.95, 0.66 + Math.floor(i / 2) * 0.13, 1.84]} rotation={[0, i * 0.35, 0]} />
-      ))}
-      <Prop name="barrel" position={[3.5, 0, 0.3]} />
+      <Prop name="study" />
+      <mesh position={[-0.9, 0.902, 0.55]} rotation={[-Math.PI / 2, 0, 0.03]} receiveShadow>
+        <planeGeometry args={[1.75, 1.4]} />
+        <meshLambertMaterial map={texture} />
+      </mesh>
     </group>
   );
 }
@@ -327,7 +374,7 @@ function BuildMarker({ x, z, working }: { x: number; z: number; working: boolean
 const RUIN: Record<BuildingId, { model: string; growth: [name: string, x: number, z: number, scale: number, yaw: number][] }> = {
   lumberYard: { model: 'lumber_yard_ruin', growth: [['bramble', 2.6, -2.4, 1.1, 0.4], ['fern', 0.9, 1.6, 1, 1], ['fern', -3.7, -0.7, 1.1, 2]] },
   forge: { model: 'forge_ruin', growth: [['bramble', 1.7, -2.3, 1, 1.4], ['fern', -2.6, -0.4, 1.1, 0.3], ['fern', 2.3, 0.2, 0.9, 2.2]] },
-  tannery: { model: 'tannery_ruin', growth: [['bramble', 3.4, -0.4, 1, 0.8], ['fern', 1.6, -0.8, 1.1, 2], ['fern', -0.4, -1.9, 1, 0.5]] },
+  study: { model: 'study_ruin', growth: [['bramble', 3.4, -0.4, 1, 0.8], ['fern', 1.6, -0.8, 1.1, 2], ['fern', -0.4, -1.9, 1, 0.5]] },
 };
 
 /** A building as it was found. */
@@ -360,7 +407,7 @@ function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: num
         {!built && <Ruin building={building} x={x} z={z} />}
         {built && building === 'lumberYard' && <LumberYard />}
         {built && building === 'forge' && <Forge />}
-        {built && building === 'tannery' && <Tannery />}
+        {built && building === 'study' && <Study />}
       </SeeThrough>
     </group>
   );

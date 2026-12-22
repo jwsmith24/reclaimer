@@ -25,18 +25,30 @@ function setup() {
   const clearCrypt = () => {
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && e.enemyType === 'zombie') e.state = 'dead';
   };
+  const anna = () => game.state.entities.anna as StructureEntity;
+  const ask = (come: boolean) => game.handle({ type: 'escort', entityId: p().id, who: 'anna', come });
+  /** Hears Anna out, and has her come along. */
+  const setOut = () => {
+    if (!anna()) game.handle({ type: 'debug', entityId: p().id, action: { kind: 'settle' } });
+    teleport(anna().pos.x + 1, anna().pos.z + 1);
+    use('anna');
+    use('anna');
+    ask(true);
+  };
   /** Opens the tomb with nothing in the way. */
   const takeAmulet = () => {
     clearCrypt();
+    if (!anna()?.escort) setOut();
     const { tomb } = game.cfg.zone.crypt.interior;
     teleport(tomb.x, tomb.z - 3);
+    anna().pos = { x: tomb.x, z: tomb.z - 5 };
     use('crypt-tomb');
     advance(3200);
   };
   const cast = () => game.handle({ type: 'cast', entityId: p().id, ability: 'mercy' });
   /** Moves the clock without playing out the time between. */
   const skip = (ms: number) => (t += ms);
-  return { game, advance, skip, p, teleport, use, enemy, clearCrypt, takeAmulet, cast, clock: () => t };
+  return { game, advance, skip, p, teleport, use, enemy, clearCrypt, takeAmulet, cast, anna, ask, setOut, clock: () => t };
 }
 
 const errors = (events: GameEvent[]) => events.filter((e) => e.type === 'error').map((e) => (e as { message: string }).message);
@@ -54,35 +66,19 @@ describe('directions', () => {
   it('every lead points the way it says', () => {
     const { game } = setup();
     const { zone, people } = game.cfg;
-    const clues = zone.crypt.clues;
+    const { clues } = zone.cart;
     for (const c of clues.filter((x) => x.leadsTo)) {
       const to = clues.find((x) => x.id === c.leadsTo)!;
       expect(direction(c, to)).toBe(c.heading);
-      expect(`${c.text} ${c.quote}`).toContain(c.heading);
+      expect(c.text).toContain(c.heading);
     }
-    const text = people.flatMap((x) => x.talks).find((t) => t.id === 'anna-ask')!.text.join(' ');
-    expect(text).toContain(`${direction(zone.areas[0], clues[0])} of your gate`);
+    const text = people.flatMap((x) => x.talks).find((t) => t.id === 'anna-crypt')!.text.join(' ');
+    expect(text).toContain(`${direction(zone.areas[0], zone.crypt.door)} of your gate`);
   });
 });
 
 describe('the way to the crypt', () => {
-  it('can be found without being told of it, and counts each clue once', () => {
-    const { game, p, teleport, use } = setup();
-    expect(game.state.quests.find((q) => q.id === 'crypt')!.status).toBe('offered');
-    game.drainEvents();
-    const camp = game.cfg.zone.crypt.clues[0];
-    teleport(camp.x, camp.z - 2);
-    use(camp.id);
-    use(camp.id);
-    const events = game.drainEvents();
-    expect(game.state.cluesFound).toEqual([camp.id]);
-    expect(events.filter((e) => e.type === 'openPanel' && e.panel === 'clue')).toHaveLength(2);
-    expect(events.filter((e) => e.type === 'notice')).toHaveLength(1);
-    expect(errors(events)).toEqual([]);
-    expect(p().cast).toBeNull();
-  });
-
-  it('leaves every clue, door and spawn standing on open ground', () => {
+  it('leaves every door and spawn standing on open ground', () => {
     const { game } = setup();
     const { crypt } = game.cfg.zone;
     const spots = [...crypt.goblins, ...crypt.interior.zombies, crypt.interior.entry, { x: crypt.door.x - 1.8, z: crypt.door.z }];
@@ -163,22 +159,18 @@ describe('inside the crypt', () => {
     expect(z.targetId).toBeNull();
   });
 
-  it('the tomb gives up its amulet once, and the lead is settled', () => {
-    const { game, p, teleport, use, takeAmulet, advance } = setup();
-    game.handle({ type: 'debug', entityId: p().id, action: { kind: 'settle' } });
-    const { pos } = game.state.entities.anna;
-    teleport(pos.x + 1, pos.z + 1);
-    use('anna');
-    use('anna');
-    takeAmulet();
+  it('the tomb gives up its amulet once, and only with somebody there to read it', () => {
+    const { game, p, clearCrypt, teleport, use, advance, takeAmulet } = setup();
     const have = () => p().bag.filter((s) => s?.item === 'morvaneAmulet').length;
+    clearCrypt();
+    const { tomb } = game.cfg.zone.crypt.interior;
+    teleport(tomb.x, tomb.z - 3);
+    game.drainEvents();
+    use('crypt-tomb');
+    expect(errors(game.drainEvents())[0]).toContain('Anna might');
+    takeAmulet();
     expect(have()).toBe(1);
     expect(game.state.flags.amuletFound).toBe(true);
-    // Anna still has to be told.
-    expect(game.state.quests.find((q) => q.id === 'crypt')!.status).toBe('active');
-    game.state.told.push('anna-maud');
-    advance(100);
-    expect(game.state.quests.find((q) => q.id === 'crypt')!.status).toBe('done');
     use('crypt-tomb');
     advance(3500);
     expect(have()).toBe(1);
@@ -299,5 +291,149 @@ describe('grave goods', () => {
     send({ type: 'scrap', bagIndex: 1, item: 'burialSword' });
     expect(game.state.stash.ore - ore).toBe(5);
     expect(p().bag.every((x) => !x)).toBe(true);
+  });
+});
+
+describe('taking Anna there', () => {
+  const walkTo = (s: ReturnType<typeof setup>, x: number, z: number) => {
+    // As fast as the player runs
+    for (let i = 0; i < 600; i++) {
+      const { pos } = s.p();
+      const d = Math.hypot(x - pos.x, z - pos.z);
+      if (d < 0.1) return;
+      const k = Math.min(1, 0.55 / d);
+      s.p().pos = s.game.world.resolve({ x: pos.x + (x - pos.x) * k, z: pos.z + (z - pos.z) * k }, 0.5);
+      s.advance(100);
+    }
+  };
+  const gap = (s: ReturnType<typeof setup>) => Math.hypot(s.anna().pos.x - s.p().pos.x, s.anna().pos.z - s.p().pos.z);
+  const quiet = (s: ReturnType<typeof setup>) => {
+    for (const e of Object.values(s.game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', respawnAt: null });
+  };
+
+  it('she only comes once she has asked, and only when told to', () => {
+    const s = setup();
+    s.game.handle({ type: 'debug', entityId: s.p().id, action: { kind: 'settle' } });
+    s.teleport(s.anna().pos.x + 1, s.anna().pos.z + 1);
+    s.ask(true);
+    expect(s.anna().escort).toBeUndefined();
+    s.setOut();
+    expect(s.anna().escort).toMatchObject({ following: true, down: false });
+  });
+
+  it('she keeps up all the way through the woods, and down the stairs', () => {
+    const s = setup();
+    quiet(s);
+    s.setOut();
+    let worst = 0;
+    for (const [x, z] of [[0, -6], [0, 8], [30, 30], [55, 56], [67, 66]]) {
+      walkTo(s, x, z);
+      worst = Math.max(worst, gap(s));
+    }
+    expect(worst).toBeLessThan(6);
+    s.advance(1500);
+    expect(gap(s)).toBeLessThan(3.3);
+    const step = () => s.game.state.quests.find((q) => q.id === 'escort')!.steps;
+    expect(step()[0].have).toBe(1);
+    s.use('crypt-door');
+    s.advance(1600);
+    expect(s.game.world.below(s.anna().pos)).toBe('crypt');
+    expect(step()[1].have).toBe(1);
+    walkTo(s, 300, 43);
+    s.advance(1500);
+    expect(gap(s)).toBeLessThan(3.3);
+    const said = s.game.drainEvents().flatMap((e) => (e.type === 'said' ? [e.text] : []));
+    expect(said).toHaveLength(6);
+    s.use('crypt-tomb');
+    s.teleport(300, 43.5);
+    s.use('crypt-tomb');
+    s.advance(3200);
+    expect(s.game.state.flags.amuletFound).toBe(true);
+    walkTo(s, 300, 5);
+    s.use('crypt-exit');
+    expect(s.game.world.below(s.anna().pos)).toBeNull();
+    for (const [x, z] of [[55, 56], [30, 30], [0, 8], [0, -8]]) walkTo(s, x, z);
+    // Home again, she goes back to where she lives and has something to say.
+    s.advance(8000);
+    expect(s.anna().escort).toBeUndefined();
+    expect(s.anna().pos).toEqual({ x: -5.4, z: -9.6 });
+    s.teleport(-4.4, -8.6);
+    s.use('anna');
+    expect(s.game.state.told).toContain('anna-back');
+  });
+
+  it('the dead go for her too, until you give them something better to do', () => {
+    const s = setup();
+    s.setOut();
+    const z = s.enemy('zombie-0');
+    s.teleport(z.pos.x - 9, z.pos.z);
+    s.anna().pos = { x: z.pos.x - 3, z: z.pos.z };
+    s.ask(false);
+    s.advance(200);
+    expect(z.targetId).toBe('anna');
+    s.advance(6000);
+    expect(s.anna().escort!.hp).toBeLessThan(100);
+    (s.game as unknown as { damageEnemy(p: PlayerEntity, e: EnemyEntity, n: number, a: null, auto: boolean): void }).damageEnemy(s.p(), z, 1, null, true);
+    expect(z.targetId).toBe(s.p().id);
+  });
+
+  it('knocked down, she can be helped up once it is quiet', () => {
+    const s = setup();
+    s.setOut();
+    const z = s.enemy('zombie-0');
+    s.teleport(z.pos.x - 8, z.pos.z);
+    s.anna().pos = { x: z.pos.x - 2, z: z.pos.z };
+    s.ask(false);
+    s.anna().escort!.hp = 5;
+    s.advance(6000);
+    expect(s.anna().escort).toMatchObject({ down: true, hp: 0 });
+    expect(z.targetId).toBe(s.p().id);
+    s.p().hp = s.p().maxHp;
+    s.teleport(s.anna().pos.x - 1.5, s.anna().pos.z);
+    s.game.drainEvents();
+    s.use('anna');
+    expect(errors(s.game.drainEvents())).toContain('Not while something is trying to kill you');
+    s.clearCrypt();
+    z.targetId = null;
+    s.game.handle({ type: 'interact', entityId: s.p().id });
+    s.use('anna');
+    s.game.handle({ type: 'interact', entityId: s.p().id, targetId: 'anna' });
+    s.advance(2600);
+    expect(s.anna().escort).toMatchObject({ down: false, following: true });
+    expect(s.anna().escort!.hp).toBeGreaterThanOrEqual(50);
+  });
+
+  it('left behind, she goes home, and can be asked again', () => {
+    const s = setup();
+    quiet(s);
+    s.setOut();
+    walkTo(s, 0, 8);
+    walkTo(s, 0, 20);
+    s.ask(false);
+    s.advance(500);
+    const { pos } = s.anna();
+    walkTo(s, 0, 40);
+    expect(s.anna().pos).toEqual(pos);
+    walkTo(s, 0, 95);
+    expect(s.anna().escort).toBeUndefined();
+    s.teleport(-4.4, -8.6);
+    s.ask(true);
+    expect(s.anna().escort?.following).toBe(true);
+  });
+
+  it('she is beside you again after dying, and after loading a save', () => {
+    const s = setup();
+    quiet(s);
+    s.setOut();
+    walkTo(s, 0, 8);
+    walkTo(s, 0, 30);
+    s.p().hp = 0;
+    (s.game as unknown as { killPlayer(p: PlayerEntity): void }).killPlayer(s.p());
+    expect(gap(s)).toBeLessThan(3);
+    walkTo(s, 0, 8);
+    walkTo(s, 0, 30);
+    s.game.load(s.game.save());
+    expect(s.anna().escort?.following).toBe(true);
+    expect(gap(s)).toBeLessThan(3);
   });
 });

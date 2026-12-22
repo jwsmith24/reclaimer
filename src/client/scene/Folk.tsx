@@ -1,6 +1,6 @@
 // The people of the outpost (art/folk.py). They are there once the core says they have come. Each stands at one
 // spot, busy with something, and looks round when you come near. Who they are is in people.json. The smith is
-// met out in the forest, by his cart, and has goblins to see to first.
+// met out in the forest, by his cart, and has goblins to see to first. The scholar can be walked to the crypt and back.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -11,17 +11,22 @@ import { config, gameStore, onGameEvent, uiStore, useGame, world } from '../stor
 import { anvilBlow, axeBlow, minersBlow } from '../audio/effects';
 import armedIdleClip from './clips/armedIdle.json';
 import idleClip from './clips/idle.json';
+import runClip from './clips/run.json';
 import slashClip from './clips/slash.json';
+import walkClip from './clips/walk.json';
 import { loadClip, play } from './clips';
 import { clickable, smoothing, view } from './common';
 import { useRig, type Rig } from './creatures';
 import { contactShadow } from './Entities';
 import { sawing } from './Outpost';
-import { chop, stance, toolBeat, toolSwing } from './hero';
+import { chop, heroStrides, stance, toolBeat, toolSwing } from './hero';
+import { Trail } from './trail';
 
 const IDLE = loadClip(idleClip);
 const ARMED_IDLE = loadClip(armedIdleClip);
 const SLASH = loadClip(slashClip);
+const WALK = loadClip(walkClip);
+const RUN = loadClip(runClip);
 /** They notice you from this far off, in meters. */
 const NOTICES = 5;
 
@@ -109,15 +114,77 @@ function poseBess(r: Rig, m: Mood, pot: THREE.Vector3) {
   reach(r, 'l', wrist, DOWN, dir.set(-0.75 + 0.9 * g, -0.45 + 0.5 * g, 0.45 + 0.5 * g), bow, 1);
 }
 
-/** Waits, with her hands folded. */
-function poseAnna(r: Rig, m: Mood) {
-  play(r, IDLE, m.time / 9 + 0.4, 0.8);
-  look(r, m, 0.25);
+interface Going {
+  /** Meters per second, and strides taken. */
+  speed: number;
+  stride: number;
+  /** 0 to 1: ducking behind her arms, and knocked to her knees. */
+  afraid: number;
+  down: number;
+}
+
+/** Writes at her table or in her notebook, walks and runs after you, and hides behind her arms when it comes to that. */
+function poseAnna(r: Rig, m: Mood, g: Going, working: boolean) {
+  const pace = THREE.MathUtils.smoothstep(g.speed, 0.2, 1.2) * (1 - g.down);
+  const run = THREE.MathUtils.smoothstep(g.speed, 2.6, 4.2);
+  const still = 1 - pace;
+  play(r, IDLE, m.time / 9 + 0.4, 0.8 * still);
+  let rise = 0;
+  if (pace > 0.01) {
+    if (run < 0.99) rise += pace * (1 - run) * play(r, WALK, g.stride, pace * (1 - run));
+    if (run > 0.01) rise += pace * run * play(r, RUN, g.stride, pace * run);
+  }
+  look(r, m, 0.3 * still);
+  const hide = Math.max(g.afraid * still, 0);
+  const calm = still * (1 - hide) * (1 - g.down);
+  if (hide > 0.01) {
+    const shake = Math.sin(m.time * 19) * 0.006;
+    r.turn('spine', 0.22 * hide);
+    r.turn('chest', 0.2 * hide);
+    r.turn('neck', 0.25 * hide);
+    r.turn('head', 0.2 * hide, 0.35 * hide);
+    for (const s of ['l', 'r'] as const) {
+      const side = s === 'l' ? 1 : -1;
+      reach(r, s, wrist.set(0.07 * side + shake, s === 'l' ? 1.6 : 1.52, 0.33), DOWN, dir.set(-0.75 * side, 0.6, -0.15), 0.42, hide);
+      r.turn(`th_${s}`, -0.35 * hide);
+      r.turn(`sh_${s}`, 0.55 * hide);
+      r.turn(`ft_${s}`, -0.2 * hide);
+    }
+    rise -= 0.07 * hide;
+  }
+  if (g.down > 0.01) {
+    for (const s of ['l', 'r'] as const) {
+      const side = s === 'l' ? 1 : -1;
+      r.turn(`th_${s}`, -0.22 * g.down, 0, side * 0.06 * g.down);
+      r.turn(`sh_${s}`, 1.62 * g.down);
+      r.turn(`ft_${s}`, 0.35 * g.down);
+      reach(r, s, wrist.set(0.2 * side, 0.78, 0.38), DOWN, dir.set(0.1 * side, -1, 0.25), 0.75, g.down);
+    }
+    r.turn('spine', 0.4 * g.down);
+    r.turn('chest', 0.35 * g.down);
+    r.turn('head', 0.35 * g.down + Math.sin(m.time * 2.6) * 0.03);
+    rise -= 0.42 * g.down;
+  }
+  r.root.position.y = rise;
+  if (calm < 0.01) return;
+  if (working) {
+    // Over the map, with a hand flat on it and the other one drawing
+    const w = calm * (1 - m.talk);
+    r.turn('spine', 0.16 * w);
+    r.turn('chest', 0.16 * w);
+    r.turn('head', 0.2 * w);
+    const t = m.time * 0.6;
+    reach(r, 'l', wrist.set(0.2, 1.05, 0.42), DOWN, dir.set(-0.1, -0.45, 0.9), 0.32, w);
+    wrist.set(-0.12 + 0.05 * Math.sin(t) + 0.008 * Math.sin(m.time * 13), 1.07, 0.46 + 0.04 * Math.sin(t * 1.7));
+    reach(r, 'r', wrist, DOWN, dir.set(0.35, -0.75, 0.55), 0.32, w);
+    if (m.talk < 0.01) return;
+  }
+  const fold = calm * (working ? m.talk : 1);
   const breath = Math.sin(m.time * 1.5) * 0.004;
-  reach(r, 'l', wrist.set(0.085, 1.075 + breath, 0.2), DOWN, dir.set(-0.8, -0.55, 0.12), 0, 1);
-  const g = m.talk * Math.max(0, Math.sin(m.time * 0.9)) ** 0.7;
-  wrist.set(-0.085 - 0.12 * g, 1.09 + breath + 0.09 * g, 0.215 + 0.12 * g);
-  reach(r, 'r', wrist, DOWN, dir.set(0.8 - 1.0 * g, -0.5 + 0.35 * g, 0.12 + 0.75 * g), 0, 1);
+  reach(r, 'l', wrist.set(0.085, 1.075 + breath, 0.2), DOWN, dir.set(-0.8, -0.55, 0.12), 0, fold);
+  const say = m.talk * Math.max(0, Math.sin(m.time * 0.9)) ** 0.7;
+  wrist.set(-0.085 - 0.12 * say, 1.09 + breath + 0.09 * say, 0.215 + 0.12 * say);
+  reach(r, 'r', wrist, DOWN, dir.set(0.8 - 1.0 * say, -0.5 + 0.35 * say, 0.12 + 0.75 * say), 0, fold);
 }
 
 const AHEAD = new THREE.Vector3(0, 0, 1);
@@ -227,6 +294,9 @@ function poseDigging(r: Rig, m: Mood, id: string, at: { x: number; z: number }) 
   look(r, { ...m, heed: m.heed * m.talk }, 0);
 }
 
+/** Sewn, not beaten. */
+const isLeather = (output: string) => output.startsWith('wolfhide');
+
 const SIZE: Record<string, number> = { wick: 1.0, edda: 0.96, bess: 0.94, anna: 0.93, joss: 1.03, pell: 1.0, tam: 1.02, hob: 0.97, garrick: 1.07, nessa: 0.97 };
 const PACE: Record<string, number> = { tam: 0.86, hob: 0.72, garrick: 0.7, nessa: 0.9 };
 
@@ -235,29 +305,48 @@ function Person({ who }: { who: PersonConfig }) {
   const shadow = useMemo(contactShadow, []);
   const mood = useRef({ heed: 0, talk: 0, toward: 0 });
   const size = SIZE[who.id] ?? 1;
-  const spot = useGame((s) => {
-    const e = s.entities[who.id];
-    return e?.type === 'structure' ? `${e.pos.x},${e.pos.z}` : '';
-  });
-  const [x, z] = spot.split(',').map(Number);
   const group = useRef<THREE.Group>(null);
-  const y = world.heightAt(x, z);
+  const going = useRef({ at: new THREE.Vector3(NaN), trail: new Trail(), speed: 0, stride: 0, afraid: 0, down: 0 });
   // The pot over the campfire, as they see it
   const pot = useMemo(() => {
     const fire = config.zone.structures.find((s) => s.structure === 'campfire')!;
-    const at = new THREE.Vector3(fire.x - x, world.heightAt(fire.x, fire.z) + 0.98 - y, fire.z - z);
+    const at = new THREE.Vector3(fire.x - who.x, world.heightAt(fire.x, fire.z) + 0.98 - world.heightAt(who.x, who.z), fire.z - who.z);
     return at.applyAxisAngle(new THREE.Vector3(0, 1, 0), -who.yaw).divideScalar(size);
-  }, [x, y, z, who, size]);
+  }, [who, size]);
   useFrame(({ clock }, dt) => {
+    const state = gameStore.get()!;
+    const e = state.entities[who.id];
+    if (e?.type !== 'structure') return;
+    const g = going.current;
+    const from = g.at.clone();
+    // The rest are only ever put somewhere else when nobody is there to see it.
+    const jumped = !(Math.hypot(e.pos.x - g.at.x, e.pos.z - g.at.z) < 8);
+    if (jumped || !e.escort) {
+      g.trail.clear();
+      g.at.set(e.pos.x, 0, e.pos.z);
+    }
+    if (e.escort) {
+      g.trail.add(state.now, e.pos.x, e.pos.z);
+      const to = g.trail.at(Date.now());
+      const soft = smoothing(dt, 14);
+      g.at.x += (to.x - g.at.x) * soft;
+      g.at.z += (to.z - g.at.z) * soft;
+    }
+    g.at.y = world.heightAt(g.at.x, g.at.z);
+    const { x, y, z } = g.at;
+    const step = jumped || !e.escort ? 0 : Math.hypot(x - from.x, z - from.z);
+    if (dt > 0) g.speed += (step / dt - g.speed) * smoothing(dt, 8);
+    g.stride += heroStrides(step / size, 1, 0, 1 - THREE.MathUtils.smoothstep(g.speed, 2.6, 4.2));
+    g.afraid += (+!!e.escort?.afraid - g.afraid) * smoothing(dt, 6);
+    g.down += (+!!e.escort?.down - g.down) * smoothing(dt, 5);
+    group.current!.position.copy(g.at);
     overlay.setPosition(who.id, x, y, z);
     const seen = view.sees(x, y + 0.9, z, 1.4);
     rig.show(seen, seen || view.seesShadow(x, y + 0.9, z, 1.4));
     if (!seen) return;
     const m = mood.current;
-    const state = gameStore.get()!;
-    const e = state.entities[who.id];
-    // Round to whatever he is fighting, where the rest never turn at all
-    const facing = (e?.type === 'structure' && e.yaw) || 0;
+    // Round to whatever he is fighting or where she is going, where the rest never turn at all
+    const facing = e.yaw ?? 0;
     const about = facing - group.current!.rotation.y;
     const yaw = (group.current!.rotation.y += Math.atan2(Math.sin(about), Math.cos(about)) * smoothing(dt, 9));
     const [dx, dz] = [controller.pos.x - x, controller.pos.z - z];
@@ -272,7 +361,7 @@ function Person({ who }: { who: PersonConfig }) {
     m.toward += (toward - m.toward) * smoothing(dt, 5);
     const now = { ...m, time: clock.elapsedTime, dt };
     if (who.id === 'bess') poseBess(rig, now, pot);
-    else if (who.id === 'anna') poseAnna(rig, now);
+    else if (who.id === 'anna') poseAnna(rig, now, g, who.work?.x === x && !e.escort);
     else if (who.id === 'edda') poseEdda(rig, now, who.work?.x === x && state.buildings.lumberYard.queue.length > 0, size);
     else if (who.id === 'wick') poseWick(rig, now);
     else if (who.id === 'pell') posePell(rig, now);
@@ -280,13 +369,14 @@ function Person({ who }: { who: PersonConfig }) {
     else {
       const { flags, buildings } = state;
       const fighting = flags.cartAmbushed && !flags.smithSaved;
-      const forging = who.work?.x === x && buildings.forge.queue.length > 0;
+      const [order] = buildings.forge.queue;
+      const forging = who.work?.x === x && !!order && !isLeather(order.output);
       poseJoss(rig, now, fighting ? 'fighting' : forging ? 'forging' : null, { x, z });
     }
     rig.settle(smoothing(dt, 14));
   });
   return (
-    <group ref={group} position={[x, y, z]} scale={size} {...clickable(who.id, 'interact')}>
+    <group ref={group} scale={size} {...clickable(who.id, 'interact')}>
       <primitive object={rig.root} />
       <primitive object={shadow} position={[0, 0.025, 0]} />
       <mesh position={[0, 0.95, 0]} visible={false}>

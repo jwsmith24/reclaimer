@@ -154,26 +154,56 @@ describe('people of the outpost', () => {
     expect(talkTo('bess')).toMatch(/^\d$/);
   });
 
-  it('brings Anna once there is a roof to see, to ask after her sister', () => {
-    const crypt = () => game.state.quests.find((q) => q.id === 'crypt')?.status;
+  it('brings Anna once there is a roof to see, to ask for company', () => {
+    const quest = () => game.state.quests.find((q) => q.id === 'escort')?.status;
     outAndBack();
     expect(game.state.entities.anna).toBeUndefined();
     game.state.buildings.lumberYard.built = true;
     outAndBack();
     go(-4.4, -8.6);
-    expect(talkTo('anna')).toBe('anna-hello');
-    expect(crypt()).toBe('offered');
-    expect(talkTo('anna')).toBe('anna-ask');
-    expect(crypt()).toBe('active');
+    expect(talkTo('anna')).toBe('anna-intro');
+    expect(quest()).toBe('offered');
+    expect(talkTo('anna')).toBe('anna-crypt');
+    expect(quest()).toBe('active');
     expect(talkTo('anna')).toMatch(/^\d$/);
-    game.state.cluesFound.push('clue-maud');
+    // The station has to wait until she has seen the amulet.
+    Object.assign(game.state.stash, { wood: 50, plank: 50 });
+    game.handle({ type: 'build', entityId: p().id, building: 'study' });
+    expect(game.state.buildings.study.construction).toBeNull();
     game.state.flags.amuletFound = true;
-    expect(talkTo('anna')).toBe('anna-news');
-    expect(game.state.quests.find((q) => q.id === 'crypt')?.status).toBe('active');
-    expect(talkTo('anna')).toBe('anna-maud');
-    expect(game.state.quests.find((q) => q.id === 'crypt')?.status).toBe('done');
+    expect(talkTo('anna')).toBe('anna-back');
+    game.handle({ type: 'build', entityId: p().id, building: 'study' });
+    run(31);
+    expect(quest()).toBe('done');
+    expect(game.state.entities.anna.pos).toEqual({ x: -11.9, z: -12.62 });
+    go(-11.9, -10.5);
+    expect(talkTo('anna')).toBe('anna-station');
     const small = [talkTo('anna'), talkTo('anna'), talkTo('anna'), talkTo('anna')];
     expect(new Set(small).size).toBeGreaterThan(1);
+  });
+
+  it('has Joss make the first jerkin of five pelts, and more leather after that', () => {
+    settle();
+    game.state.told.push('joss-saved');
+    const { pos } = game.state.entities.joss;
+    go(pos.x + 1, pos.z + 1);
+    game.state.buildings.forge.built = true;
+    const order = () => game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output: 'wolfhideHelmet', count: 1 });
+    expect(talkTo('joss')).toBe('joss-forge');
+    expect(talkTo('joss')).toBe('joss-pelts');
+    expect(game.state.quests.find((q) => q.id === 'pelts')?.status).toBe('active');
+    game.state.stash.pelt = 4;
+    expect(talkTo('joss')).not.toBe('joss-jerkin');
+    order();
+    expect(game.state.buildings.forge.queue).toHaveLength(0);
+    p().bag[0] = { item: 'pelt', count: 4 };
+    while (talkTo('joss') !== 'joss-jerkin');
+    run(0.1);
+    expect(p().equipment.chest).toBe('wolfhideJerkin');
+    expect(game.state.stash.pelt).toBe(3);
+    expect(game.state.quests.find((q) => q.id === 'pelts')?.status).toBe('done');
+    order();
+    expect(game.state.buildings.forge.queue).toHaveLength(1);
   });
 
   it('builds and makes nothing without the one who works there', () => {
@@ -203,7 +233,7 @@ describe('people of the outpost', () => {
     if (typeof save === 'string') throw new Error(save);
     const next = new Game();
     next.load(save);
-    expect(next.state.told).toEqual(['anna-hello']);
+    expect(next.state.told).toEqual(['anna-intro']);
     expect(next.state.entities.anna).toBeDefined();
     expect(next.world.people).toHaveLength(next.cfg.people.length);
   });
@@ -217,14 +247,29 @@ describe('people of the outpost', () => {
     expect(readSave({ ...old, told: ['x', 3], people: ['wolf', 'bess'] }, game.cfg)).toMatchObject({ told: [], people: ['bess'] });
   });
 
-  it('keeps the crypt quest of those who took it up when it was a notice on the board', () => {
+  it('reads saves from when Anna had lost a sister, and a tannery', () => {
+    settle();
     const old = JSON.parse(JSON.stringify(game.save()));
     old.quests = [{ id: 'crypt', status: 'active', have: [1, 1, 0, 0, 0, 0, 0] }];
+    old.told = ['anna-hello', 'anna-ask'];
+    old.cluesFound = ['clue-camp'];
+    delete old.flags.leatherwork;
+    delete old.escorting;
+    delete old.buildings.study;
+    old.buildings.tannery = { built: true, construction: null, queue: [{ output: 'wolfhideHelmet', endsAt: now }], ready: ['wolfhideJerkin'] };
     const save = readSave(old, game.cfg);
     if (typeof save === 'string') throw new Error(save);
     game.load(save);
-    expect(game.state.quests.find((q) => q.id === 'crypt')).toMatchObject({ status: 'active', steps: [{ have: 1 }, { have: 1 }, {}, {}, {}, {}, {}] });
-    expect(game.state.rumors).toEqual([]);
+    run(0.2);
+    expect(game.state.flags.leatherwork).toBe(true);
+    expect(game.state.buildings.study.built).toBe(false);
+    expect(game.state.buildings.forge.ready).toEqual(['wolfhideJerkin', 'wolfhideHelmet']);
+    expect(game.state.cluesFound).toEqual([]);
+    go(-4.4, -8.6);
+    expect(talkTo('anna')).toBe('anna-intro');
+    talkTo('anna');
+    game.handle({ type: 'escort', entityId: p().id, who: 'anna', come: true });
+    expect(game.state.entities.anna).toMatchObject({ escort: { following: true } });
   });
 
   it('has somebody there when you wake at the outpost, too', () => {

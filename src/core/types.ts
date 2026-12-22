@@ -61,7 +61,7 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter';
 /** `oldTree` is the decor forest (world.trees); it never appears as a node entity. */
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'brute' | 'zombie' | 'spider';
-export type BuildingId = 'lumberYard' | 'forge' | 'tannery';
+export type BuildingId = 'lumberYard' | 'forge' | 'study';
 export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person' | 'job' | 'goods';
 
 export interface Aura {
@@ -186,6 +186,9 @@ export interface StructureEntity extends BaseEntity {
   /** For people: which way they face, and whether they live at the outpost now. */
   yaw?: number;
   settled?: boolean;
+  moving?: boolean;
+  /** While they are out with you: coming along or waiting, how much more they can take, and whether something has knocked them down. */
+  escort?: { following: boolean; hp: number; maxHp: number; down: boolean; /** Something is too close for comfort. */ afraid: boolean };
 }
 
 export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | StructureEntity;
@@ -242,6 +245,8 @@ export type QuestGoal =
   | { type: 'carrying'; item: ItemId; count?: number }
   | { type: 'near'; place: 'camp' | 'ridge'; range: number }
   | { type: 'inside'; place: Below }
+  /** With somebody along: as far as the crypt's door, or down inside. */
+  | { type: 'escorted'; who: string; to: 'door' | 'inside' }
   /** Once somebody has been told, by the id of the talk. */
   | { type: 'told'; talk: string }
   /** Once these are done, in jobs.json. */
@@ -312,7 +317,7 @@ export interface GameState {
   rumors: Rumor[];
   quests: Quest[];
   map: MapState;
-  flags: { ogreDefeated: boolean; recipesFound: boolean; notesRead: boolean; ironBladeCrafted: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean; roasted: boolean; cartAmbushed: boolean; smithSaved: boolean };
+  flags: { ogreDefeated: boolean; recipesFound: boolean; notesRead: boolean; ironBladeCrafted: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean; roasted: boolean; cartAmbushed: boolean; smithSaved: boolean; leatherwork: boolean };
   /** Ids of the clues read so far, in the order they were found. */
   cluesFound: string[];
   /** Ids of the talks had so far, in people.json. Those who have come to the outpost are among the entities. */
@@ -345,6 +350,8 @@ export type Intent =
   | { type: 'interact'; entityId: string; targetId?: string; lootAll?: boolean; treeIndex?: number }
   /** Hear what somebody has to say. Interacting with one who has a trade only asks what you came for. */
   | { type: 'chat'; entityId: string; targetId: string }
+  /** Has somebody come along who has asked to, or wait where they are. */
+  | { type: 'escort'; entityId: string; who: string; come: boolean }
   | { type: 'takeLoot'; entityId: string; sourceId: string; item: ItemId }
   | { type: 'equip'; entityId: string; bagIndex: number }
   /** Taking off the quiver tips its arrows into the bag. */
@@ -419,6 +426,8 @@ export type GameEvent =
   | { type: 'error'; entityId: string; message: string }
   | { type: 'notice'; message: string; tone?: 'good' | 'info' | 'warn' }
   | { type: 'died'; entityId: string }
+  /** Said out loud, on the way somewhere. */
+  | { type: 'said'; entityId: string; text: string }
   | { type: 'howl'; entityId: string }
   /** An arrow leaves the bow. It lands, and does its damage, `flightMs` later. */
   | { type: 'shot'; sourceId: string; targetId: string; flightMs: number }

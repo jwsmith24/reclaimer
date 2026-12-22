@@ -29,6 +29,7 @@ ROPE = (0.210, 0.165, 0.095)
 RED = (0.170, 0.020, 0.016)
 WOLF = (0.158, 0.143, 0.126)  # reads as wolf gray once the blue sky light is on it
 BONE = (0.400, 0.360, 0.270)
+PAPER = (0.420, 0.370, 0.265)
 CHAR = (0.016, 0.015, 0.014)
 GOLD = (0.620, 0.370, 0.070)
 GOLD_DARK = (0.300, 0.150, 0.030)
@@ -629,7 +630,7 @@ def litter(b, rnd, x0, x1, z0, z1, n, color=GRAY):
 
 
 def shop_sign(b, kind, x, z, h, old=False):
-    """A post with a painted board hanging from it: a saw, an anvil or a hide, for those who can't read. An old one hangs by a corner."""
+    """A post with a painted board hanging from it: a saw, an anvil or a book, for those who can't read. An old one hangs by a corner."""
     wood = GRAY if old else WOOD
     paint = mix(BONE, wood, 0.55) if old else mix(BONE, wood, 0.15)
     top = G(x + (0.12 if old else 0.0), h, z)
@@ -648,8 +649,7 @@ def shop_sign(b, kind, x, z, h, old=False):
         "saw": [[(0.10, 0.22), (0.56, 0.16), (0.56, 0.42), (0.10, 0.34)], [(0.56, 0.18), (0.72, 0.16), (0.72, 0.46), (0.56, 0.42)]]
         + [[(0.12 + k * 0.074, 0.345 + k * 0.012), (0.18 + k * 0.074, 0.355 + k * 0.012), (0.14 + k * 0.074, 0.43 + k * 0.012)] for k in range(6)],
         "anvil": [[(0.26, 0.16), (0.70, 0.16), (0.70, 0.28), (0.26, 0.28)], [(0.08, 0.18), (0.27, 0.16), (0.27, 0.26)], [(0.38, 0.27), (0.58, 0.27), (0.56, 0.42), (0.40, 0.42)], [(0.28, 0.41), (0.68, 0.41), (0.68, 0.50), (0.28, 0.50)]],
-        "hide": [[(0.30, 0.12), (0.50, 0.12), (0.56, 0.32), (0.50, 0.46), (0.30, 0.46), (0.24, 0.32)], [(0.12, 0.14), (0.20, 0.09), (0.34, 0.20), (0.27, 0.28)], [(0.68, 0.14), (0.60, 0.09), (0.46, 0.20), (0.53, 0.28)],
-                 [(0.12, 0.50), (0.22, 0.55), (0.34, 0.42), (0.26, 0.34)], [(0.68, 0.50), (0.58, 0.55), (0.46, 0.42), (0.54, 0.34)], [(0.36, 0.45), (0.44, 0.45), (0.41, 0.60)]],
+        "book": [[(0.06, 0.20), (0.22, 0.15), (0.385, 0.21), (0.385, 0.53), (0.22, 0.47), (0.06, 0.52)], [(0.415, 0.21), (0.58, 0.15), (0.74, 0.20), (0.74, 0.52), (0.58, 0.47), (0.415, 0.53)]],
     }
     for shape in shapes[kind]:
         n = len(shape)
@@ -766,58 +766,75 @@ def forge_ruin():
     save(b, "forge_ruin")
 
 
-def tannery_ruin():
-    """Thatch lasts about twenty years. This has been left for three times that."""
+def pigeonholes(b, rnd, x0, x1, z, color, papers, gone=()):
+    """A wall of them, `papers` of every ten with something still in. The columns in `gone` have fallen to bits."""
+    W, H, D = 0.36, 0.33, 0.5
+    n = int((x1 - x0) / W)
+    for i in range(n + 1):
+        top = 0.34 + 6 * H if i not in gone else 0.34 + rnd.uniform(0.5, 2.5) * H
+        b.box(G(x0 + i * W, 0, z), G(x0 + i * W + (0.06 if i in gone else 0), top, z), D, 0.04, shade(color, rnd.uniform(0.8, 1.1)), 3, 0.004)
+    b.box(G(x0, 0.17 + 3 * H, z - D / 2), G(x0 + n * W, 0.17 + 3 * H, z - D / 2), 0.02, 6 * H + 0.34, shade(color, 0.5), 6)
+    for j in range(7):
+        for i in range(n):
+            if i in gone and j > 1:
+                continue
+            y = 0.34 + j * H
+            b.box(G(x0 + i * W, y, z), G(x0 + (i + 1) * W, y - (0.05 if i + 1 in gone else 0), z), D, 0.035, shade(color, rnd.uniform(0.85, 1.15)), 1)
+            if j == 6 or rnd.random() * 10 > papers:
+                continue
+            c = G(x0 + (i + 0.5) * W, y + 0.02, z)
+            tone = shade(PAPER, rnd.uniform(0.6, 1.05))
+            if rnd.random() < 0.6:  # rolls, their ends to the room
+                for dx, dy in ((-0.09, 0.05), (0.02, 0.05), (0.11, 0.045), (-0.03, 0.135))[: rnd.randint(2, 4)]:
+                    b.log(c + G(dx, dy, -0.16), c + G(dx, dy, 0.20 + rnd.uniform(0, 0.12)), 0.047, 0.047, tone, 8, 0.02, 1, shade(tone, 0.5))
+            else:  # books, on end
+                x = -0.13
+                while x < 0.12:
+                    w = rnd.uniform(0.035, 0.065)
+                    cover = shade(rnd.choice([(0.13, 0.035, 0.03), (0.04, 0.06, 0.05), (0.09, 0.058, 0.036), (0.05, 0.055, 0.09)]), rnd.uniform(0.8, 1.3))
+                    b.box(c + G(x + w / 2, 0, 0.05), c + G(x + w / 2 + rnd.uniform(-0.01, 0.02), rnd.uniform(0.19, 0.27), 0.05), w * 0.92, 0.22, cover, 1)
+                    x += w
+
+
+def pigeon(b, at, yaw=0.0):
+    q = lambda x, y, z: at + G(x * math.cos(yaw) + z * math.sin(yaw), y, z * math.cos(yaw) - x * math.sin(yaw))
+    grey = (0.115, 0.120, 0.135)
+    b.tube([q(0, 0.09, -0.19), q(0, 0.10, -0.10), q(0, 0.11, 0.0), q(0, 0.15, 0.07), q(0, 0.21, 0.085), q(0, 0.245, 0.095), q(0, 0.26, 0.11)], [0.018, 0.045, 0.068, 0.052, 0.032, 0.034, 0.012], 8, grey)
+    b.tube([q(0, 0.175, 0.078), q(0, 0.2, 0.084)], [0.045, 0.036], 8, (0.05, 0.10, 0.07))
+    b.tube([q(0, 0.243, 0.12), q(0, 0.238, 0.155)], [0.010, 0.002], 4, DARK)
+    for s in (-1, 1):
+        b.tube([q(s * 0.02, 0.06, 0), q(s * 0.02, 0, 0.01)], [0.006, 0.006], 4, (0.25, 0.06, 0.04))
+
+
+def study_ruin():
+    """Where the outpost kept its papers. Half the roof, a wall of pigeonholes, and pigeons."""
     b, rnd = Builder(), random.Random(43)
-    old = mix(shade(THATCH, 0.5), MOSS, 0.3)
-    post(b, -3.7, -3.0, 2.55, color=GRAY)
-    post(b, 0, -3.0, 2.45, color=GRAY)
-    broken_post(b, 3.7, -3.0, 1.3, (0.15, 0))
-    broken_post(b, -3.7, -0.35, 3.15, (0.15, 0.1))
-    broken_post(b, 0, -0.35, 2.7, (0.3, 0.1))
-    broken_post(b, 3.7, -0.35, 0.7)
-    rail(b, G(-4.0, 2.5, -3.0), G(0.4, 2.45, -3.0), 0.1, GRAY)
-    rail(b, G(0.1, 2.4, -3.0), G(3.9, 0.9, -2.7), 0.1, GRAY)
-    rail(b, G(-4.0, 3.1, -0.3), G(0.5, 2.7, -0.25), 0.1, GRAY)
-    for x, y in ((-3.7, 3.2), (-2.4, 3.1), (-1.2, 2.95), (0.05, 2.8)):
-        rail(b, G(x, 2.45, -3.3), G(x + 0.1, y, 0.05), 0.07, GRAY)
-    thatch(b, rnd, -4.1, -2.5, (2.5, -3.5), (3.35, 0.25), 7, old, 0.6)
-    thatch(b, rnd, -2.5, -0.9, (2.5, -3.5), (2.95, -1.6), 4, old, 0.8)
-    # The other half has come down in one piece, and things grow on it.
-    thatch(b, rnd, 0.6, 4.1, (0.22, 0.7), (1.15, -2.6), 6, mix(old, MOSS, 0.35), 0.5)
-    for _ in range(9):
-        lump(b, G(rnd.uniform(0.3, 3.8), 0.05, rnd.uniform(0.4, 1.2)), rnd.uniform(0.3, 0.6), rnd.uniform(0.2, 0.4), 0.14, old, rnd, 0.5, 4, 8)
-    # A drying frame with nothing on it, going over
-    for x in (-3.2, -1.2):
-        b.log(G(x, -0.1, -1.3), G(x + 0.3, 2.2, -1.75), 0.08, 0.065, GRAY, 7, 0.15, 3)
-    b.log(G(-3.3, 0.35, -1.4), G(-0.9, 0.38, -1.4), 0.06, 0.055, GRAY, 6)
-    b.log(G(-3.05, 1.95, -1.7), G(-0.75, 1.75, -1.65), 0.06, 0.055, GRAY, 6)
-    b.sheet(lambda u, v: G(-2.9 + u * 0.5, 1.85 - v * (0.7 + 0.25 * math.sin(u * 9)), -1.66 + 0.05 * math.sin(u * 7 + v * 3)), 6, 5, shade(WOLF, 0.4), 0.5)
-    # The soaking tub, burst: staves in a ring, and lying about
-    for k in range(14):
-        a = k / 14 * math.tau
-        c, out = G(2.4 + math.cos(a) * 0.76, 0, 2.2 + math.sin(a) * 0.76), G(math.cos(a), 0, math.sin(a))
-        side = out.cross(UP) * 0.02
-        if k in (1, 2, 3, 4):
-            b.box(c + out * 0.15 + UP * 0.04, c + out * 1.05 + UP * 0.06 + side, 0.3, 0.05, shade(GRAY, 0.8), 2, 0.02)
-        else:
-            b.box(c, c + out * rnd.uniform(0.08, 0.22) + UP * rnd.uniform(0.55, 0.95), 0.32, 0.05, shade(GRAY, rnd.uniform(0.7, 1.1)), 2, 0.02)
-    b.tube([G(2.4 + math.cos(k / 16 * math.tau) * 0.86, 0.06 + 0.16 * (k % 16 > 8), 2.3 + math.sin(k / 16 * math.tau) * 0.86) for k in range(17)], [0.022] * 17, 4, RUST)
-    # The bench, on three of its legs
-    b.box(G(-2.35, 0.55, 1.65), G(-0.05, 0.3, 1.65), 0.38, 0.09, GRAY, 4, 0.02)
-    b.box(G(-2.35, 0.55, 2.04), G(-0.9, 0.42, 2.04), 0.36, 0.09, GRAY, 3, 0.02)
-    for x, z in ((-2.1, 1.55), (-2.1, 2.1), (-0.3, 1.6)):
-        b.log(G(x, 0, z), G(x, 0.5 if x < -1 else 0.3, z), 0.055, 0.06, GRAY, 6)
-    litter(b, rnd, -3.4, 0.4, -0.4, 1.2, 6)
-    # Two more frames out in front, one with half a hide still laced to it
-    for x, turn, h in ((-3.2, 0.25, 2.0), (-0.6, -0.2, 1.75)):
-        for s in (-0.75, 0.75):
-            b.log(G(x + s, -0.1, 2.9 + s * turn), G(x + s + 0.12, h - 0.15 * (s > 0), 2.8 + s * turn), 0.075, 0.06, GRAY, 7, 0.15, 3)
-        for y in (0.35, h - 0.3):
-            b.log(G(x - 0.95, y, 2.88 - 0.95 * turn), G(x + 1.0, y - 0.06, 2.86 + 1.0 * turn), 0.055, 0.05, GRAY, 6)
-    b.sheet(lambda u, v: G(-3.85 + u * 1.25, 1.66 - v * (0.75 + 0.35 * abs(math.sin(u * 7))), 2.72 + (u * 1.25 - 0.62) * 0.25 + 0.05 * math.sin(u * 6 + v * 3)), 9, 6, shade(WOLF, 0.62), 0.5)
-    shop_sign(b, "hide", 2.9, 3.35, 2.2, old=True)
-    save(b, "tannery_ruin")
+    old = mix(shade(WOOD, 0.8), MOSS, 0.25)
+    for x, y in ((-3.6, 2.7), (0, 2.65)):
+        post(b, x, -3.1, y, color=GRAY)
+    broken_post(b, 3.6, -3.1, 1.5, (0.15, 0))
+    broken_post(b, -3.6, 0.2, 2.5, (0.12, 0.1))
+    broken_post(b, 3.6, 0.2, 0.8)
+    rail(b, G(-3.9, 2.65, -3.1), G(0.4, 2.6, -3.1), 0.1, GRAY)
+    rail(b, G(0.2, 2.5, -3.0), G(3.9, 0.7, -2.4), 0.1, GRAY)
+    boards(b, rnd, -4.0, -0.4, (2.45, -3.6), (2.75, -1.2), 4, old, 0.35)
+    boards(b, rnd, 0.9, 4.0, (0.14, 0.3), (0.95, -2.4), 5, mix(old, MOSS, 0.4), 0.25)
+    pigeonholes(b, rnd, -3.3, 0.8, -2.75, GRAY, 3, (9, 10, 11))
+    for at, yaw in ((G(-2.4, 2.36, -2.7), 0.5), (G(-1.95, 2.36, -2.72), -0.6), (G(-0.42, 1.36, -2.62), 0.2)):
+        pigeon(b, at, yaw)
+    # What was the table, with its back broken
+    for k in range(3):
+        b.box(G(-2.5, 0.72, 0.5 + k * 0.32), G(-0.9, 0.22, 0.52 + k * 0.32), 0.3, 0.07, shade(GRAY, 0.9 + 0.1 * k), 4, 0.02)
+        b.box(G(-0.75, 0.2, 0.5 + k * 0.32), G(0.5, 0.62 - 0.1 * k, 0.45 + k * 0.33), 0.3, 0.07, shade(GRAY, 0.9 + 0.1 * k), 3, 0.02)
+    for x, z in ((-2.3, 0.55), (-2.3, 1.1), (0.3, 0.55)):
+        b.box(G(x, 0, z), G(x, 0.62, z), 0.11, 0.11, GRAY, 2, 0.02)
+    # Paper, everywhere, long past reading
+    for _ in range(26):
+        x, z, a = rnd.uniform(-3, 2.2), rnd.uniform(-2.2, 2.6), rnd.uniform(0, math.pi)
+        d, e = G(math.cos(a), 0, math.sin(a)) * 0.15, G(-math.sin(a), 0, math.cos(a)) * 0.2
+        b.sheet(lambda u, v: G(x, 0.035 + 0.03 * math.sin(u * 5 + x) * v, z) + d * (1 - u * 2) + e * (v * 2 - 1), 3, 3, shade(mix(PAPER, SOIL, 0.55), rnd.uniform(0.6, 1.1)), 0.6)
+    shop_sign(b, "book", 2.7, 3.3, 2.2, old=True)
+    save(b, "study_ruin")
 
 
 def lumber_yard():
@@ -986,44 +1003,77 @@ def hide(name, color, spine):
     b.export(OUT, name)
 
 
-def tannery():
+def study():
+    """A striped awning, a wall of books and rolls, a telescope, and in the middle of it all the table for the map."""
     b, rnd = Builder(), random.Random(18)
-    for x in (-3.7, 0, 3.7):
-        post(b, x, -3.0, 2.55)
-        post(b, x, -0.35, 3.3)
-        rail(b, G(x, 2.45, -3.3), G(x, 3.35, 0.05), 0.08)
-    for y, z in ((2.5, -3.0), (3.2, -0.35)):
-        rail(b, G(-4.0, y, z), G(4.0, y, z), 0.1)
-    thatch(b, rnd, -4.2, 4.2, (2.5, -3.5), (3.55, 0.35), 8)
-    # Hides hung to dry along the back rail
-    for x, w, c in ((-3.0, 0.9, 0.75), (-0.55, 0.75, 0.55), (0.45, 0.9, 0.9), (3.0, 0.8, 0.65)):
-        b.sheet(lambda u, v: G(x + (u - 0.5) * w * (1 - 0.25 * math.sin(v * 3)), 2.45 - v * 1.3 * (1 - 0.3 * abs(math.sin(u * 5))), -2.88 + 0.05 * math.sin(u * 7)), 6, 6, shade(WOLF, c), 0.5)
-    # Soaking tub
-    n = 14
-    for k in range(n):
-        a0, a1 = k / n * math.tau, (k + 1) / n * math.tau
-        p = lambda a, r, y: G(2.4 + math.cos(a) * r, y, 1.6 + math.sin(a) * r)
-        c = shade(WOOD, 0.75 + 0.5 * noise.random())
-        m = p((a0 + a1) / 2, 1, 0) - G(2.4, 0, 1.6)
-        b.add([p(a0, 0.74, 0), p(a1, 0.74, 0), p(a1, 0.86, 0.95), p(a0, 0.86, 0.95)], [shade(c, 0.6), shade(c, 0.6), c, c], [m] * 4, [(0, 1, 2, 3)])
-        b.add([p(a0, 0.86, 0.95), p(a1, 0.86, 0.95), p(a1, 0.78, 0.95), p(a0, 0.78, 0.95)], [c] * 4, [UP] * 4, [(0, 1, 2, 3)])
-        b.add([p(a0, 0.78, 0.95), p(a1, 0.78, 0.95), p(a1, 0.76, 0.7), p(a0, 0.76, 0.7)], [shade(c, 0.6)] * 4, [-m] * 4, [(0, 1, 2, 3)])
-    b.add([G(2.4, 0.76, 1.6)] + [G(2.4 + math.cos(k / n * math.tau) * 0.77, 0.76, 1.6 + math.sin(k / n * math.tau) * 0.77) for k in range(n)], [(0.05, 0.036, 0.018)] * (n + 1), [UP] * (n + 1), [(0, k + 1, (k + 1) % n + 1) for k in range(n)])
-    for y, r in ((0.22, 0.81), (0.72, 0.872)):
-        b.tube([G(2.4, y - 0.04, 1.6), G(2.4, y + 0.04, 1.6)], [r, r], 14, RUST)
-    b.log(G(2.05, 0.6, 1.5), G(3.2, 1.75, 1.2), 0.035, 0.03, WOOD, 5)
-    # Work bench, and a scraping beam
-    b.box(G(-2.35, 0.55, 1.65), G(-0.05, 0.55, 1.65), 0.38, 0.09, WOOD, 4, 0.015)
-    b.box(G(-2.35, 0.55, 2.04), G(-0.05, 0.55, 2.04), 0.36, 0.09, WOOD, 4, 0.015)
-    for x in (-2.1, -0.3):
-        for z in (1.55, 2.1):
-            b.log(G(x + (x + 1.2) * 0.1, 0, z), G(x, 0.52, z), 0.055, 0.06, DARK, 6)
-    b.log(G(0.55, 0.15, 2.9), G(0.75, 1.05, 1.5), 0.2, 0.18, SAWN, 9, 0.1)
-    b.log(G(0.5, 0, 1.65), G(0.72, 0.9, 1.7), 0.05, 0.05, DARK, 5)
-    b.log(G(1.0, 0, 1.65), G(0.78, 0.9, 1.7), 0.05, 0.05, DARK, 5)
-    shop_sign(b, "hide", 2.9, 3.35, 2.3)
-    save(b, "tannery")
+    for x in (-3.6, 0, 3.6):
+        post(b, x, -3.1, 2.75)
+    for x in (-3.6, 3.6):
+        post(b, x, 1.0, 3.05)
+        rail(b, G(x, 2.7, -3.4), G(x, 3.05, 1.3), 0.08)
+    rail(b, G(-3.9, 2.72, -3.1), G(3.9, 2.72, -3.1), 0.1)
+    rail(b, G(-3.9, 3.0, 1.0), G(3.9, 3.0, 1.0), 0.09)
+    stripe = lambda u, v: (0.045, 0.075, 0.105) if int(u * 16) % 2 else (0.265, 0.235, 0.175)
+    def awning(u, v):
+        x, z = -4.05 + u * 8.1, -3.7 + v * 5.2
+        sag = 0.10 * math.sin(u * math.pi * 2) ** 2 * math.sin(v * math.pi)
+        return G(x, 2.86 + v * 0.33 - sag, z)
+    b.sheet(lambda u, v: awning(1 - u, v), 64, 12, stripe, 0.35)
+    def valance(u, v):  # scalloped, over the front
+        p = awning(u, 1.0)
+        return p + G(0, -v * (0.20 + 0.10 * abs(math.sin(u * 16 * math.pi))), 0.02 + 0.03 * v * math.sin(u * 31))
+    b.sheet(valance, 64, 3, stripe, 0.35)
+    pigeonholes(b, rnd, -3.3, 3.35, -2.75, SAWN, 8)
+    pigeon(b, G(1.75, 2.36, -2.7), 0.4)
+    pigeon(b, G(-2.6, 2.36, -2.72), -0.3)
+    # A skull she is fond of
+    lump(b, G(0.2, 2.47, -2.7), 0.095, 0.10, 0.115, BONE, rnd, 0.1, 6, 10)
+    b.box(G(0.2, 2.38, -2.61), G(0.2, 2.43, -2.61), 0.10, 0.06, shade(BONE, 0.85), 1)
+    for s in (-1, 1):
+        lump(b, G(0.2 + s * 0.038, 2.475, -2.60), 0.024, 0.024, 0.014, CHAR, rnd, 0)
+    # The table. The map lies on it in code, at 0.90
+    X, Z = -0.9, 0.55
+    for k in range(5):
+        b.box(G(X - 1.45, 0.86, Z - 0.64 + k * 0.32), G(X + 1.45, 0.86, Z - 0.64 + k * 0.32), 0.312, 0.07, shade(WOOD, 0.95 + 0.12 * (k % 2)), 4, 0.004)
+    for x in (X - 1.25, X + 1.25):
+        for z in (Z - 0.6, Z + 0.6):
+            b.box(G(x, 0, z), G(x, 0.83, z), 0.12, 0.12, DARK, 2)
+        b.box(G(x, 0.25, Z - 0.6), G(x, 0.25, Z + 0.6), 0.07, 0.09, DARK, 1)
+    b.box(G(X - 1.25, 0.25, Z), G(X + 1.25, 0.25, Z), 0.07, 0.09, DARK, 2)
+    top = lambda x, z: G(X + x, 0.895, Z + z)
+    b.log(top(1.22, -0.55), top(1.22, -0.55) + UP * 0.07, 0.045, 0.035, (0.03, 0.035, 0.05), 8)  # ink, and a quill in it
+    b.tube([top(1.22, -0.55) + UP * 0.05, top(1.27, -0.58) + UP * 0.20, top(1.36, -0.60) + UP * 0.33], [0.004, 0.010, 0.002], 4, (0.42, 0.40, 0.36))
+    for k, (w, c) in enumerate(((0.30, (0.13, 0.035, 0.03)), (0.26, (0.04, 0.06, 0.05)), (0.22, (0.09, 0.058, 0.036)))):
+        b.box(top(-1.22, -0.45) + G(-w / 2, 0.03 + k * 0.055, 0.02 * k), top(-1.22, -0.45) + G(w / 2, 0.03 + k * 0.055, -0.03 * k), 0.24 - k * 0.02, 0.05, c, 1)
+    b.log(top(-1.2, 0.55), top(-1.2, 0.55) + UP * 0.12, 0.028, 0.026, (0.42, 0.38, 0.28), 7)  # a candle
+    b.log(top(-1.2, 0.55), top(-1.2, 0.55) + UP * 0.015, 0.075, 0.07, IRON, 9)
+    # Dividers, left open
+    for s in (-1, 1):
+        b.tube([top(1.12, 0.45) + UP * 0.02, top(1.12 + s * 0.05, 0.62) + UP * 0.012], [0.010, 0.003], 5, GOLD_DARK)
+    # The telescope, on its three legs, looking out over the wall
+    c = G(2.65, 1.35, 1.9)
+    for k in range(3):
+        a = k / 3 * math.tau + 0.4
+        b.log(G(c.x + math.cos(a) * 0.52, 0, -c.y + math.sin(a) * 0.52), c, 0.028, 0.022, SAWN, 5)
+    d = G(0.35, 0.42, 0.85).normalized()
+    for t0, t1, r, tone in ((-0.55, 0.05, 0.045, GOLD_DARK), (0.05, 0.60, 0.060, (0.10, 0.045, 0.03)), (0.56, 0.68, 0.070, GOLD_DARK), (-0.62, -0.55, 0.030, IRON)):
+        b.log(c + UP * 0.06 + d * t0, c + UP * 0.06 + d * t1, r, r, tone, 10, 0.0, 1, shade(tone, 0.3))
+    # A stool, and more books than there is room for
+    b.log(G(0.95, 0.40, 1.75), G(0.95, 0.46, 1.75), 0.2, 0.2, SAWN, 10)
+    for k in range(3):
+        a = k / 3 * math.tau
+        b.log(G(0.95 + math.cos(a) * 0.2, 0, 1.75 + math.sin(a) * 0.2), G(0.95 + math.cos(a) * 0.1, 0.41, 1.75 + math.sin(a) * 0.1), 0.024, 0.024, DARK, 5)
+    for x, z, n in ((2.6, -1.9, 6), (3.0, -1.55, 3), (-3.1, -1.8, 5)):
+        for k in range(n):
+            w, a = rnd.uniform(0.26, 0.38), rnd.uniform(-0.3, 0.3)
+            cover = shade(rnd.choice([(0.13, 0.035, 0.03), (0.04, 0.06, 0.05), (0.09, 0.058, 0.036), (0.05, 0.055, 0.09)]), rnd.uniform(0.8, 1.3))
+            b.box(G(x - w / 2, 0.04 + k * 0.075, z + a * w / 2), G(x + w / 2, 0.04 + k * 0.075, z - a * w / 2), 0.26, 0.07, cover, 1)
+    shop_sign(b, "book", 2.9, 3.35, 2.3)
+    save(b, "study")
 
+
+def leather():
+    """What goes up beside the forge once hides are worked there."""
     b = Builder()
     for x in (-1.1, 1.1):
         b.log(G(x, -0.1, 0), G(x, 2.5, 0), 0.085, 0.07, WOOD, 7, 0.15, 3)
@@ -1034,9 +1084,6 @@ def tannery():
     save(b, "tan_frame")
     hide("hide_wolf", WOLF, shade(WOLF, 0.5))
     hide("hide_scraped", (0.26, 0.20, 0.14), (0.20, 0.14, 0.09))
-    b, rnd = Builder(), random.Random(19)
-    lump(b, G(0, 0, 0), 0.42, 0.32, 0.075, shade(WOLF, 0.62), rnd, 0.35, 5, 12)
-    save(b, "pelt", ground=False)
 
 
 # --------------------------------------------------------------------------
@@ -1425,7 +1472,7 @@ def strongbox():
     save(b, "strongbox_lid", floor=0.6, ground=False)
 
 
-ALL = (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, goods_table, wagon, smith_cart, road_camp, tongs, anvil_block, tents, lumber_yard_ruin, forge_ruin, tannery_ruin, lumber_yard, forge, tannery, mine, mine_cart, mill, spoil, bones, signpost, hammer, strongbox, ivy)
+ALL = (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, goods_table, wagon, smith_cart, road_camp, tongs, anvil_block, tents, lumber_yard_ruin, forge_ruin, study_ruin, lumber_yard, forge, study, leather, mine, mine_cart, mill, spoil, bones, signpost, hammer, strongbox, ivy)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

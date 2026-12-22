@@ -145,7 +145,7 @@ function watch() {
     const { construction, queue } = s.buildings[id];
     const at = s.entities[`plot-${id}`]?.pos;
     if (!at || (!construction && !queue.length) || s.now < (nextBlowAt[id] ?? 0)) continue;
-    play(construction ? 'hammer' : id === 'forge' ? 'smith' : id === 'tannery' ? 'sew' : 'chop', { at, volume: construction ? 0.5 : 0.3 });
+    play(construction ? 'hammer' : id !== 'forge' ? 'chop' : queue[0].output.startsWith('wolfhide') ? 'sew' : 'smith', { at, volume: construction ? 0.5 : 0.3 });
     // Two or three quick ones, then a pause to look for the next nail.
     nextBlowAt[id] = s.now + (Math.random() < 0.7 ? 420 : 1500) * (construction ? 1 : 2.2);
   }

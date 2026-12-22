@@ -1811,9 +1811,6 @@ button.glow {
   margin: 0 0 12px;
   font: 16px/1.5 Georgia, serif;
 }
-.clue-note {
-  margin-bottom: 6px;
-}
 .found-clues {
   margin-top: 14px;
   border-top: 1px solid var(--panel-edge);
@@ -2194,6 +2191,62 @@ body {
 }
 
 /* Held sideways there is no height to spare. */
+/* ----------------------------------------------------------- company */
+
+.companion-frame {
+  align-items: center;
+  margin-top: 6px;
+  padding: 5px 9px;
+}
+.companion-frame button {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.companion-frame.down {
+  border-color: #a8392c;
+}
+.companion-frame.down .dim {
+  color: #ff8a7a;
+}
+.touch .companion-frame {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin-top: 0;
+  padding: 5px 7px;
+}
+.touch .companion-frame button {
+  min-height: 32px;
+}
+.said {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  width: 230px;
+  transform: translateX(-50%);
+  padding: 7px 10px;
+  border: 1px solid var(--panel-edge);
+  border-radius: 6px;
+  background: var(--panel);
+  color: #eadfc6;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.log-say {
+  color: #e8dcc4;
+}
+.map-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.map-key svg {
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+
 @media (orientation: landscape) and (max-height: 520px) {
   .touch .compass {
     top: auto;
@@ -2252,6 +2305,10 @@ body {
   }
   .touch .zone-label {
     top: calc(var(--top) + 90px);
+  }
+  /* Clear of the compass and the name of the place. */
+  .touch .companion-frame {
+    margin-top: 54px;
   }
   .touch .frame-column {
     gap: 6px;

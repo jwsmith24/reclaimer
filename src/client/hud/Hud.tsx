@@ -6,7 +6,7 @@ import { describeSave, play, savedWhen, saveStatus, storedSave } from '../save';
 import type { Save } from '../../core/save';
 import { fromCode, type CodeProblem } from '../../core/saveCode';
 import { overlay } from '../overlay';
-import { ActionBar, ActionPrompt, BagPanel, BuildBars, Goods, CombatFlash, Messages, Nameplates, PersonPlates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
+import { ActionBar, ActionPrompt, BagPanel, BuildBars, Goods, CombatFlash, Messages, Nameplates, PersonPlates, CompanionFrame, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
 import { Compass } from './Compass';
 import { CombatLog } from './CombatLog';
 import { QuestBanner, QuestLog, QuestTracker } from './Quests';
@@ -251,6 +251,7 @@ export function Hud() {
       <div className="frames">
         <div className="frame-column">
           <PlayerFrame />
+          <CompanionFrame />
           {debugging && <DebugPanel />}
           <QuestTracker />
         </div>

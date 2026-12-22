@@ -49,17 +49,24 @@
     ]
   },
   {
-    "id": "crypt",
-    "name": "The Morvane Amulet",
-    "lead": "Anna Tiller's sister Maud went looking for an amulet last autumn, with two men called Hesk and Corin. Anna found their camp in the western grove, north-west of the gate, and nobody in it.",
+    "id": "pelts",
+    "name": "Something to Wear",
+    "lead": "Joss won't hear of anybody going up to the old mine in a shirt. He can work leather, if somebody brings him the wolves.",
     "steps": [
-      {"text": "Find where the missing three last camped, in the western grove", "doneWhen": {"type": "clues", "ids": ["clue-camp"]}},
-      {"text": "Follow their trail north from the camp", "doneWhen": {"type": "clues", "ids": ["clue-corin"]}},
-      {"text": "Follow the goblin tracks north-west", "doneWhen": {"type": "clues", "ids": ["clue-spoils"]}},
-      {"text": "Get past the goblins and into the crypt", "doneWhen": {"type": "inside", "place": "crypt"}},
-      {"text": "Learn what became of the other two", "doneWhen": {"type": "clues", "ids": ["clue-hesk", "clue-maud"]}},
-      {"text": "Take the amulet from the tomb", "doneWhen": {"type": "flag", "flag": "amuletFound"}},
-      {"text": "Tell Anna Tiller what became of her sister", "doneWhen": {"type": "told", "talk": "anna-maud"}}
+      {"text": "Get 5 wolf pelts from the wolves of the Thornwood. The nearest are in the meadow, north of the gate", "doneWhen": {"type": "carrying", "item": "pelt", "count": 5}},
+      {"text": "Take the pelts to Joss, the smith", "doneWhen": {"type": "told", "talk": "joss-jerkin"}}
+    ]
+  },
+  {
+    "id": "escort",
+    "name": "The Morvane Crypt",
+    "lead": "Anna Tiller has read everything that was ever written about the Morvanes, and wants to read what they wrote themselves. It is on the walls of their crypt. Something has been getting up in there.",
+    "steps": [
+      {"text": "Set out with Anna for the Morvane crypt, north-west of the gate", "doneWhen": {"type": "escorted", "who": "anna", "to": "door"}},
+      {"text": "Clear the goblins from the door, and take Anna inside", "doneWhen": {"type": "escorted", "who": "anna", "to": "inside"}},
+      {"text": "Keep the dead off Anna, and open the tomb at the far end together", "doneWhen": {"type": "flag", "flag": "amuletFound"}},
+      {"text": "See Anna safely back to the outpost, and hear what she makes of the amulet", "doneWhen": {"type": "told", "talk": "anna-back"}},
+      {"text": "Have Edda repair the old paper store for Anna's research station, with 10 wood and 5 planks", "doneWhen": {"type": "built", "building": "study"}}
     ]
   },
   {

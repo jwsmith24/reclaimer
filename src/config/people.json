@@ -293,91 +293,93 @@
     "x": -5.4,
     "z": -9.6,
     "yaw": 0.75,
+    "work": {
+      "building": "study",
+      "x": -11.9,
+      "z": -12.62,
+      "yaw": 0
+    },
     "arrives": {
-      "any": [
-        {
-          "built": [
-            "lumberYard"
-          ]
-        },
-        {
-          "clues": [
-            "clue-camp"
-          ]
-        },
-        {
-          "clues": [
-            "clue-maud"
-          ]
-        }
+      "built": [
+        "lumberYard"
       ]
     },
-    "arrival": "A woman is standing just inside the gate, muddy to the knees, looking at your fire.",
+    "arrival": "A woman is standing just inside the gate with a satchel full of paper, drawing your palisade.",
     "trade": {
-      "at": "plot-tannery",
-      "ask": "Order leatherwork",
-      "greeting": "“Is it leather you want, or company? I can do one of them well.”"
+      "at": "plot-study",
+      "ask": "See the map",
+      "greeting": "“Mind the ink. Have you been somewhere new? Tell me you've been somewhere new.”"
     },
     "talks": [
       {
-        "id": "anna-hello",
+        "id": "anna-intro",
         "text": [
-          "“I saw your fire through the trees.” She is wet through, and has been for some days. “I thought it might be my sister's. It isn't, is it?” It isn't. She nods, and comes and stands by it anyway.",
-          "“Anna Tiller. My sister's Maud. She wrote to me last autumn to say where they'd be camping, and that she'd be home before the snow. When the snow had been and gone, I came to look.”"
+          "“Don't move. No, you can move, I've done you.” She turns the page round. You are quite small, and the palisade is very good. “Anna Tiller. I study the old families of the Reach. There's nobody left to mind.”",
+          "“I walked up as soon as I heard there was a charter. Eleven years I've been reading about this valley, and I'd never once stood in it. It's wetter than they say.”"
         ]
       },
       {
-        "id": "anna-ask",
-        "starts": "crypt",
+        "id": "anna-crypt",
+        "starts": "escort",
         "when": {
           "told": [
-            "anna-hello"
+            "anna-intro"
           ],
           "unless": [
             "amuletFound"
           ]
         },
         "text": [
-          "“I found the camp. It's in the western grove, north-west of your gate. The fire was out and the beds were still made. I left it all as it was, in case she comes back for it.” She holds her hands out to the fire. “There were three of them. They meant to open the Morvane crypt, for an amulet. I told her not to.”",
-          "“Their trail goes on north. I followed it until I heard goblins, and then I'm afraid I came back. You've a sword. I make coats.” She looks at yours. “I made hers. It's blue, and the pockets are too deep, because she asked for that. If you find it, I'd want to know. You can keep the amulet.”",
-          "“I'm not going home without hearing. I'll wait here, if nobody minds. Bring me hides while I'm at it. I'd sooner have something in my hands.”"
-        ]
+          "“There's a crypt north-west of your gate. The Morvanes owned all this, right up until they didn't, and nobody wrote down why.” She lowers her voice, though there is only the fire to hear. “I think they did. I think it's on the walls down there.”",
+          "“They buried the last of them, Isaude, with an amulet that was meant to turn a blade. I'd like to see it. You can keep it. I only want to draw it.”",
+          "“The trouble is that there are goblins at the door, and the people inside are said to be restless. I can read four dead languages, and I've never hit anything in my life.” She looks at your sword. “So I thought we might go together. Say when.”"
+        ],
+        "close": "I'll say when"
       },
       {
-        "id": "anna-news",
+        "id": "anna-back",
+        "starts": "escort",
         "when": {
           "told": [
-            "anna-hello"
-          ],
-          "clues": [
-            "clue-maud"
+            "anna-intro"
           ],
           "flags": [
             "amuletFound"
           ]
         },
         "text": [
-          "“You've been down there,” says Anna. “You have the face for it. Go on, then.”"
-        ],
-        "reply": "Tell her about Maud"
+          "“May I?” She holds the amulet up to the light and draws it, front and back, and then hands it over as if it were hot. “Isaude Morvane. ‘I set them to keep the door, and they will not stop.’ That's what it says. She wasn't buried with it. She was hiding behind it.”",
+          "“I can't go home now. I'd only sit there thinking about what else is up here.” She has already turned to look at the old paper store by the wall. “I want that. I'll need a roof, and a table, and somebody to have a word with the pigeons.”",
+          "“You do the walking, and I'll do the drawing. There isn't a true map of the Reach anywhere. We could make one.”"
+        ]
       },
       {
-        "id": "anna-maud",
+        "id": "anna-station",
         "when": {
           "told": [
-            "anna-news"
+            "anna-back"
+          ],
+          "built": [
+            "study"
           ]
         },
         "text": [
-          "You tell her. She wants to know how far Maud got, so you tell her that too: past the others, all the way to the tomb, with one hand on the lid.",
-          "“She'd have been pleased with that,” says Anna. “She'd have been unbearable.”",
-          "She looks at the amulet, and then stops looking at it. “Keep it. I said so, and I meant it. And I'll stay on, if it's all the same to you. They have coats enough at home.”"
+          "“It's perfect. It smells of birds.” The table takes up most of the room, and the map takes up most of the table. So far it is mostly table.",
+          "“Everywhere you've walked, I'll ink in: what it's called, what grows there, what bites. When you look at your own map out there, it'll be a copy of mine. Go on. Go and be somewhere I haven't drawn.”"
         ]
       }
     ],
     "smallTalk": [
       {
-        "text": "“Wolf hide's not so bad. It's getting the wolf out of it that takes the time.”"
+        "text": "“People say the past is dead. I've been down to look, and I'm not so sure.”",
+        "when": {
+          "flags": [
+            "amuletFound"
+          ]
+        }
+      },
+      {
+        "text": "“Everyone writes about the great houses. Nobody ever writes down where the privies were. That's what you really want to know.”"
       },
       {
         "when": {
@@ -385,15 +387,15 @@
             "amuletFound"
           ]
         },
-        "text": "“No news? No. You'd have come in slower.”"
+        "text": "“I've read that the Morvane dead only mind being woken. I've also read that the moon is a cheese, by the same man.”"
       },
       {
         "when": {
-          "told": [
-            "anna-maud"
+          "built": [
+            "study"
           ]
         },
-        "text": "“I went and stood at the crypt door. I didn't go in. I only wanted to see how far she'd walked.”"
+        "text": "“The pigeons came back. I've given them the top row. It seemed simplest.”"
       },
       {
         "when": {
@@ -401,7 +403,10 @@
             "ogreDefeated"
           ]
         },
-        "text": "“An ogre, they tell me. Maud would have wanted to see it. That was always the trouble with Maud.”"
+        "text": "“An ogre! What did it eat? What did it sleep on? No, nobody ever asks. They just hit it.”"
+      },
+      {
+        "text": "“I had a post once, at a school. They asked me to stop bringing in bones.”"
       }
     ]
   },
@@ -483,6 +488,45 @@
         "text": [
           "“She draws well. Whoever laid that hearth knew what they were doing, and whoever burned it down didn't.” He tries the hammer in his hand. “Bring me ore, and tell me what you want hitting.”"
         ]
+      },
+      {
+        "id": "joss-pelts",
+        "when": {
+          "told": [
+            "joss-saved"
+          ],
+          "here": [
+            "joss"
+          ]
+        },
+        "starts": "pelts",
+        "text": [
+          "“Is that what you go out in?” He takes hold of your sleeve and lets go of it again. “That's a shirt. I've seen what's in those woods. It ate my supper.”",
+          "“My mother did leather and my father did iron, and they never agreed which was the trade. Bring me five wolf pelts, and I'll make you something a tooth has to think about.”"
+        ]
+      },
+      {
+        "id": "joss-jerkin",
+        "when": {
+          "quests": [
+            "pelts"
+          ],
+          "here": [
+            "joss"
+          ],
+          "have": {
+            "pelt": 5
+          }
+        },
+        "takes": {
+          "pelt": 5
+        },
+        "gives": "wolfhideJerkin",
+        "sets": "leatherwork",
+        "text": [
+          "He goes over the pelts with his thumbs. “This one put up a fight. This one ran away. You can tell from the back end.” He has a needle out of his apron before he has finished talking.",
+          "It takes him most of the afternoon, and he sings, which is worse than the wolves. “There. First one's yours. There's a hood in it if you bring me more, and a bigger bag. And I'll want hide for the iron as well, once we get to iron. You never put plate on bare skin. You only do it once.”"
+        ]
       }
     ],
     "smallTalk": [
@@ -507,6 +551,14 @@
           ]
         },
         "text": "“Bess says I hold a spoon like a hammer. I said I hold everything like a hammer.”"
+      },
+      {
+        "when": {
+          "flags": [
+            "leatherwork"
+          ]
+        },
+        "text": "“Never tell anybody I can sew. They'll have me doing curtains.”"
       }
     ]
   },

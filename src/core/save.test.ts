@@ -36,7 +36,7 @@ function underWay() {
   Object.assign(p, { quiver: 12, deaths: 2, hp: 140, pos: { x: 3, z: 40 }, yaw: 1, cooldowns: { mercy: START + 900_000, kick: START - 5 } });
   Object.assign(state.stash, { wood: 12, silk: 3 });
   Object.assign(state.flags, { hunterFound: true, amuletFound: true });
-  state.cluesFound = [cfg.zone.crypt.clues[1].id, cfg.zone.crypt.clues[0].id];
+  state.cluesFound = [cfg.zone.cart.clues[1].id, cfg.zone.cart.clues[0].id];
   state.buildings.lumberYard.built = true;
   state.buildings.lumberYard.queue = [{ output: 'plank', endsAt: START + 10_000 }, { output: 'plank', endsAt: START + 60_000 }];
   state.buildings.forge.construction = { startedAt: START, endsAt: START + 30_000 };

@@ -270,20 +270,19 @@ describe('outpost', () => {
   });
 });
 
-describe('tannery and armor', () => {
+describe('leather and armor', () => {
   it('stitches pelts into a Wolfhide Jerkin that goes straight onto an empty chest', () => {
     const { game, advance, p, teleport, settle } = setup();
     settle();
-    Object.assign(game.state.stash, { wood: 10, plank: 5, pelt: 5 });
-    const plot = game.state.entities['plot-tannery'];
+    game.state.buildings.forge.built = true;
+    game.state.flags.leatherwork = true;
+    game.state.stash.pelt = 5;
+    const plot = game.state.entities['plot-forge'];
     teleport(plot.pos.x, plot.pos.z + 3);
-    game.handle({ type: 'build', entityId: p().id, building: 'tannery' });
-    advance(30_000);
-    expect(game.state.buildings.tannery.built).toBe(true);
-    game.handle({ type: 'workOrder', entityId: p().id, building: 'tannery', output: 'wolfhideJerkin', count: 1 });
+    game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output: 'wolfhideJerkin', count: 1 });
     expect(game.state.stash.pelt).toBe(0);
     advance(45100);
-    game.handle({ type: 'collect', entityId: p().id, building: 'tannery', output: 'wolfhideJerkin' });
+    game.handle({ type: 'collect', entityId: p().id, building: 'forge', output: 'wolfhideJerkin' });
     expect(p().equipment.chest).toBe('wolfhideJerkin');
   });
 
@@ -616,7 +615,7 @@ describe('stash', () => {
   });
 });
 
-describe('forge and tannery work orders', () => {
+describe('forge work orders', () => {
   it('lays out what is finished on a table, to be taken all at once, as far as there is room', () => {
     const { game, advance, p, teleport } = setup();
     const table = game.state.entities['goods-forge'];
@@ -647,7 +646,7 @@ describe('forge and tannery work orders', () => {
     const { game } = setup();
     const { people, zone } = game.cfg;
     const tables = zone.structures.flatMap((s) => (s.goods ? [s.goods] : []));
-    expect(tables).toHaveLength(3);
+    expect(tables).toHaveLength(2);
     const taken = [...people.flatMap((w) => [w, ...(w.work ? [w.work] : [])]), ...zone.structures.filter((s) => s.structure !== 'plot')];
     for (const t of tables) {
       expect(game.world.inOutpost(t)).toBe(true);
@@ -660,14 +659,14 @@ describe('forge and tannery work orders', () => {
     settle();
     game.state.buildings.forge.built = true;
     game.state.flags.notesRead = true;
-    Object.assign(game.state.stash, { ore: 100, plank: 20 });
+    Object.assign(game.state.stash, { ore: 100, plank: 20, pelt: 10 });
     const plot = game.state.entities['plot-forge'];
     teleport(plot.pos.x, plot.pos.z + 3);
     for (const output of ['ironShield', 'ironHelmet', 'ironArmor'] as const)
       game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output, count: 1 });
-    // The tannery's goods can't be ordered here.
+    // He has not said yet that he works leather.
     game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output: 'wolfhideHelmet', count: 1 });
-    expect(game.state.stash).toMatchObject({ ore: 100 - 8 - 8 - 16, plank: 16 });
+    expect(game.state.stash).toMatchObject({ ore: 100 - 8 - 8 - 16, plank: 16, pelt: 10 - 1 - 2 - 4 });
     advance(46_000);
     expect(game.state.buildings.forge.ready).toEqual(['ironShield']);
     advance(120_000);
@@ -946,6 +945,9 @@ describe('forge recipes from the ogre', () => {
     expect(game.state.told).toContain('joss-notes');
     expect(notices()).toContain('Joss can now make: Iron Axe, Iron Shield, Iron Helmet, Iron Armor.');
 
+    // Iron goes over hide.
+    game.state.stash.pelt = 7;
+
     teleport(plot.pos.x, plot.pos.z + 3);
     locked.forEach(order);
     expect(queue.map((q) => q.output)).toEqual(['ironBlade', ...locked]);
@@ -992,19 +994,20 @@ describe('Wolfhide Satchel', () => {
   it('adds three bag slots once, keeps the contents, and survives death', () => {
     const { game, advance, p, teleport, settle } = setup();
     settle();
-    game.state.buildings.tannery.built = true;
+    game.state.buildings.forge.built = true;
+    game.state.flags.leatherwork = true;
     game.state.stash.pelt = 20;
     p().bag[0] = { item: 'wood', count: 3 };
-    const plot = game.state.entities['plot-tannery'];
+    const plot = game.state.entities['plot-forge'];
     teleport(plot.pos.x, plot.pos.z + 3);
     const order = () =>
-      game.handle({ type: 'workOrder', entityId: p().id, building: 'tannery', output: 'wolfhideSatchel', count: 5 });
+      game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output: 'wolfhideSatchel', count: 5 });
     order();
     order();
     expect(game.state.stash.pelt).toBe(14);
     expect(errors(game.drainEvents())).toEqual(['You only need one of those']);
     advance(60_100);
-    game.handle({ type: 'collect', entityId: p().id, building: 'tannery', output: 'wolfhideSatchel' });
+    game.handle({ type: 'collect', entityId: p().id, building: 'forge', output: 'wolfhideSatchel' });
     expect(p().bag).toHaveLength(9);
     expect(p().bag[0]).toEqual({ item: 'wood', count: 3 });
     order();

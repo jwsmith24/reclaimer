@@ -862,7 +862,7 @@ def shield(place, name):
 
 
 def satchel():
-    """The wolfhide satchel from the tannery, low on the back."""
+    """The wolfhide satchel from the forge, low on the back."""
     c = piece("satchel")
     rnd = random.Random(6)
     P, N, W = skin_of(c, [Lump("hips", (0.0, 1.03, -0.205), (0.150, 0.092, 0.068)), Lump("hips", (0.0, 0.995, -0.195), (0.140, 0.075, 0.075))], 0.012, 3, 800, coat, bone="hips")

@@ -3,8 +3,8 @@ import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, UpgradeId, WorkOutput } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
-import { autoTarget, canFellOldTrees, canPay, costText, hasAbility, hasStrongboxKey, hasWorker, nearestInteraction, nextTalk, totalArmor } from '../../core/interact';
-import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, HideIcon, JerkinIcon, KeyIcon, LanternIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { autoTarget, canFellOldTrees, canPay, costText, escortOf, hasAbility, hasStrongboxKey, hasWorker, nearestInteraction, nextTalk, totalArmor } from '../../core/interact';
+import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -60,7 +60,7 @@ function CastProgress({ cast, cls = '' }: { cast: Cast; cls?: string }) {
 
 /** Something is after the player. */
 export const inCombat = (s: GameState) =>
-  Object.values(s.entities).some((e) => e.type === 'enemy' && e.targetId === s.playerId && e.state !== 'dead' && e.state !== 'reset');
+  Object.values(s.entities).some((e) => e.type === 'enemy' && (e.targetId === s.playerId || e.targetId === config.zone.crypt.escort.who) && e.state !== 'dead' && e.state !== 'reset');
 
 export function PlayerFrame() {
   const p = useGame((s) => localPlayer(s)!);
@@ -85,6 +85,29 @@ export function PlayerFrame() {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Whoever is out with you, and how they are bearing up. */
+export function CompanionFrame() {
+  const who = useGame((s) => escortOf(s, config));
+  if (!who) return null;
+  const { hp, maxHp, down, following } = who.escort;
+  return (
+    <div className={`unit-frame companion-frame ${down ? 'down' : ''}`}>
+      <div className="unit-body">
+        <div className="unit-name">
+          <span className="player-name">{who.name}</span>
+          <span className="dim">{down ? 'Down!' : following ? '' : 'Waiting'}</span>
+        </div>
+        <Bar value={hp} max={maxHp} cls="hp" />
+      </div>
+      {!down && following && (
+        <button onClick={() => sendIntent({ type: 'escort', who: who.id, come: false })} data-tip="They stay where they are until you come back for them.">
+          Wait here
+        </button>
+      )}
     </div>
   );
 }
@@ -360,11 +383,11 @@ const gearTip = (g: GearId, action: string) => {
 
 /** Where each piece sits on the figure behind them: the head on top, a hand either side of the chest, and what is slung on the back above the shoulders. */
 const SLOTS: { slot: EquipSlot; label: string; ghost: GearId; empty: string }[] = [
-  { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nThe Tannery can stitch wolf pelts into a hood.' },
+  { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nA smith who works leather could make a hood of wolf pelts.' },
   { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nSomebody must have hunted these woods once.' },
   { slot: 'neck', label: 'Neck', ghost: 'morvaneAmulet', empty: 'Neck: empty\nNothing you can make goes here. Someone was buried with something, though.' },
   { slot: 'mainHand', label: 'Main hand', ghost: 'ironBlade', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
-  { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nThe Tannery can stitch wolf pelts into armor.' },
+  { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nA smith who works leather could make armor of wolf pelts.' },
   { slot: 'offHand', label: 'Off hand', ghost: 'ironShield', empty: 'Off hand: empty\nA shield would go here.' },
 ];
 const QUIVER_HOLDS = stackCap('arrow', config.player.stackSize);
@@ -467,12 +490,20 @@ export function PersonPlates() {
 
 function PersonPlate({ id, news }: { id: string; news: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  useEffect(() => onGameEvent((e) => e.type === 'said' && e.entityId === id && setSaid(e.text)), [id]);
+  useEffect(() => {
+    if (!said) return;
+    const t = setTimeout(() => setSaid(null), 2500 + said.length * 55);
+    return () => clearTimeout(t);
+  }, [said]);
   useEffect(() => {
     overlay.register(id, ref.current, 1.95);
     return () => overlay.register(id, null, 0);
   }, [id]);
   return (
     <div ref={ref} className="nameplate person-plate">
+      {said && <div className="said">{said}</div>}
       {news && <TalkIcon />}
       <div className="np-name">{config.people.find((who) => who.id === id)!.name}</div>
     </div>
@@ -829,7 +860,7 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
 const BUILDING_ACTION: Record<BuildingId, { verb: string; icon: ReactNode }> = {
   lumberYard: { verb: 'Saw', icon: <SawIcon /> },
   forge: { verb: 'Forge', icon: <AnvilIcon /> },
-  tannery: { verb: 'Tan', icon: <HideIcon /> },
+  study: { verb: 'Map', icon: <MapIcon /> },
 };
 const NODE_ICON: Record<string, ReactNode> = { tree: <AxeIcon />, rock: <PickaxeIcon />, richOre: <PickaxeIcon />, herb: <HerbIcon /> };
 
@@ -845,6 +876,7 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   if (e.type === 'enemy') return { verb: 'Loot', icon: <PurseIcon /> };
   if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };
   if (e.type === 'structure') {
+    if (e.escort?.down) return { verb: 'Help up', icon: <BandageIcon /> };
     if (e.structure === 'plot' && e.plot) {
       if (s.buildings[e.plot].built) return BUILDING_ACTION[e.plot];
       return { verb: !s.buildings[e.plot].construction && hasWorker(config.buildings.buildings[e.plot], s) ? 'Repair' : 'Look', icon: <HammerIcon /> };

@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { clueTrails, type WorkOrderConfig } from '../../core/config';
+import type { WorkOrderConfig } from '../../core/config';
 import type { BagSlot, BuildingId, DebugKey, Material, StackPlace } from '../../core/types';
 import { isFood, isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
-import { hasWorker, holds, knownRecipes, livesHere, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
+import { escortOf, hasWorker, holds, knownRecipes, livesHere, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
+import { charted, FINDS, isExplored, PLACES } from '../chart';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
 import { amountOf, slotProps, type Amount } from './Slots';
@@ -187,21 +188,15 @@ function StashPanel() {
   );
 }
 
-const allClues = clueTrails(config.zone).flatMap((t) => t.clues);
+const { clues } = config.zone.cart;
 
 /** What somebody left behind. */
 function CluePanel({ id }: { id: string }) {
-  const clue = allClues.find((c) => c.id === id);
+  const clue = clues.find((c) => c.id === id);
   if (!clue) return null;
   return (
     <Modal title={clue.name} onClose={close}>
       <p className="clue-text">{clue.text}</p>
-      {clue.quote && (
-        <div className="rumor-card clue-note">
-          <div className="rumor-text">“{clue.quote}”</div>
-          <div className="rumor-meta">{clue.by}</div>
-        </div>
-      )}
     </Modal>
   );
 }
@@ -248,7 +243,8 @@ function useTrade(id: string) {
     return at?.type === 'structure' && at.plot && !s.buildings[at.plot].built ? at.plot : null;
   });
   const lives = useGame((s) => livesHere(id, s));
-  if (!trade || !lives) return null;
+  const unready = useGame((s) => !!ruin && !hasWorker(config.buildings.buildings[ruin], s));
+  if (!trade || !lives || unready) return null;
   return {
     greeting: trade.greeting,
     ask: ruin ? `Repair the ${config.buildings.buildings[ruin].name}` : trade.ask,
@@ -261,6 +257,28 @@ function TradePanel({ id }: { id: string }) {
   const who = config.people.find((p) => p.id === id)!;
   const trade = useTrade(id);
   const news = useGame((s) => !!nextTalk(who, s));
+  const { escort } = config.zone.crypt;
+  // Asked to be taken somewhere, and not back from it yet
+  const setting = useGame((s) => id === escort.who && !s.flags.amuletFound && s.quests.some((q) => q.id === escort.quest && q.status === 'active'));
+  const out = useGame((s) => (id === escort.who ? escortOf(s, config)?.escort : undefined));
+  if (setting || out) {
+    const ask = (come: boolean) => () => {
+      sendIntent({ type: 'escort', who: id, come });
+      close();
+    };
+    return (
+      <Modal title={who.name} onClose={close} low>
+        <p className="speech">{out ? escort.waiting : escort.ready}</p>
+        <div className="row buttons">
+          <button className="primary" onClick={ask(!out?.following)}>
+            {out?.following ? 'Wait here' : out ? 'Come along' : 'Set out for the crypt'}
+          </button>
+          <button onClick={() => sendIntent({ type: 'chat', targetId: id })}>Talk</button>
+          <button onClick={close}>Leave</button>
+        </div>
+      </Modal>
+    );
+  }
   if (!trade) return null;
   return (
     <Modal title={who.name} onClose={close} low>
@@ -315,20 +333,19 @@ function PersonPanel({ id, talk }: { id: string; talk: string }) {
 /** Clues already found, under the quest they belong to. */
 export function FoundClues({ quest }: { quest: string }) {
   const all = useGame((s) => s.cluesFound);
-  const trail = clueTrails(config.zone).find((t) => t.quest === quest);
-  const found = trail?.clues.filter((c) => all.includes(c.id)) ?? [];
-  if (!trail || !found.length) return null;
+  const found = clues.filter((c) => all.includes(c.id));
+  if (quest !== 'charter' || !found.length) return null;
   return (
     <div className="found-clues">
       <div className="wo-title">
-        {trail.title}{' '}
+        The ruts by the road{' '}
         <span className="dim">
-          {found.length} of {trail.clues.length} clues
+          {found.length} of {clues.length} clues
         </span>
       </div>
       {found.map((c) => (
         <p key={c.id} className="hint">
-          <strong>{c.name}.</strong> {c.quote ? `“${c.quote}”` : c.text}
+          <strong>{c.name}.</strong> {c.text}
         </p>
       ))}
     </div>
@@ -444,7 +461,7 @@ function GearOrders({ building }: { building: BuildingId }) {
             disabled={full || owned || (isUpgrade(g) && queued > 0) || !canPay(stash, wo.input)}
             onClick={() => sendIntent({ type: 'workOrder', building, output: g, count: 1 })}
           >
-            {owned ? 'Owned' : { lumberYard: 'Make', tannery: 'Stitch', forge: 'Forge' }[building]}
+            {owned ? 'Owned' : building !== 'forge' ? 'Make' : wo.input.ore ? 'Forge' : 'Stitch'}
           </button>
         )}
       </div>
@@ -459,8 +476,37 @@ function GearOrders({ building }: { building: BuildingId }) {
         </span>
       </div>
       {known.map(row)}
-      {known.length < orders.length && bc.lockedHint && <p className="hint">{bc.lockedHint}</p>}
+      {[...new Set(orders.flatMap((w) => (w.requires && !flags[w.requires] ? [w.requires] : [])))].map((f) => bc.lockedHints?.[f] && (
+        <p key={f} className="hint">
+          {bc.lockedHints[f]}
+        </p>
+      ))}
     </>
+  );
+}
+
+/** What is on the map so far, and what is not. */
+function Survey() {
+  const map = useGame((s) => s.map);
+  const known = PLACES.filter((p) => isExplored(map, p.x, p.z));
+  return (
+    <div className="survey">
+      <div className="bar wo">
+        <div className="bar-fill" style={{ width: `${charted(map) * 100}%` }} />
+        <div className="bar-text">{Math.floor(charted(map) * 100)}% of the Thornwood drawn</div>
+      </div>
+      <div className="wo-title">
+        Places{' '}
+        <span className="dim">
+          {known.length} of {PLACES.length}
+        </span>
+      </div>
+      <p>{known.map((p) => p.name.replace(/^the /, '')).join(' · ')}</p>
+      {known.length < PLACES.length && <p className="hint">“There are {PLACES.length - known.length} more I've read about and can't place. You'll have to go and stand in them.”</p>}
+      <button className="primary" onClick={() => setUi({ panel: null, mapOpen: true })}>
+        Open the map
+      </button>
+    </div>
   );
 }
 
@@ -503,7 +549,8 @@ function BuildingPanel({ building }: { building: BuildingId }) {
           </button>
         </>
       )}
-      {bs.built && (
+      {bs.built && building === 'study' && <Survey />}
+      {bs.built && building !== 'study' && (
         <div className="work-order">
           {wanting ? null : building === 'lumberYard' ? (
             <>
@@ -527,9 +574,6 @@ function BuildingPanel({ building }: { building: BuildingId }) {
               </div>
               <p className="hint">Work orders keep running while you are out in the zone.</p>
             </>
-          )}
-          {building === 'tannery' && !queued && !bs.ready.length && stash.pelt < 3 && (
-            <p className="hint">Wolves drop pelts. Stash them here at the outpost.</p>
           )}
         </div>
       )}
@@ -656,11 +700,19 @@ const hexPoints = (cx: number, cy: number, size = HEX) =>
     return `${(cx + size * Math.cos(a)).toFixed(1)},${(cy + size * Math.sin(a)).toFixed(1)}`;
   }).join(' ');
 
+/** Drawn about the middle. */
+const FIND_MARK = {
+  ore: <polygon points="0,-3.6 3.4,0.4 2,3 -2,3 -3.4,0.4" />,
+  herb: <path d="M0 3.6 C-4 1 -3 -3 0 -3.8 C3 -3 4 1 0 3.6 Z" />,
+  wolf: <polygon points="-3.8,-3.6 -1.4,-1.8 1.4,-1.8 3.8,-3.6 3,1 0,4 -3,1" />,
+};
+
 export function HexMap() {
   const open = useUi((u) => u.mapOpen);
   const map = useGame((s) => s.map);
   const p = useGame((s) => localPlayer(s)!);
   const found = useGame((s) => s.cluesFound);
+  const station = useGame((s) => s.buildings.study.built);
   if (!open) return null;
   const zone = config.zone;
   const f = zone.forest;
@@ -682,15 +734,10 @@ export function HexMap() {
   const at = below ? zone[below].door : p.pos;
   const me = at.z < 0 ? toOutpost(at.x, at.z) : toForest(at.x, at.z);
   const cell = side / map.cols;
-  const explored = (x: number, z: number) => {
-    const c = Math.floor((x - f.minX) / map.cellSize);
-    const r = Math.floor((z - f.minZ) / map.cellSize);
-    return map.explored[r * map.cols + c] === 1;
-  };
   const ridge = map.hexes.find((h) => h.id === 'ridge')!;
   const rc = hexCenter(ridge.q, ridge.r);
   return (
-    <Modal title="The Reach: survey map (M)" onClose={() => setUi({ mapOpen: false })} wide>
+    <Modal title={station ? 'The Reach, by A. Tiller (M)' : 'The Reach: a rough sketch (M)'} onClose={() => setUi({ mapOpen: false })} wide>
       <svg className="hexmap" viewBox="-150 -240 470 570">
         <defs>
           <clipPath id="forest-hex">
@@ -735,8 +782,18 @@ export function HexMap() {
             return <rect key={i} x={tl.x} y={tl.y} width={cell + 0.5} height={cell + 0.5} fill="#8c939a" opacity={0.75} />;
           })}
         </g>
-        {[...zone.areas, { ...zone.crypt.door, name: zone.crypt.name }]
-          .filter((a) => explored(a.x, a.z))
+        {station &&
+          FINDS.map(({ kind, color, at }) => (
+            <g key={kind} fill={color} stroke="#1c1a14" strokeWidth={0.8}>
+              {at
+                .filter((n) => isExplored(map, n.x, n.z))
+                .map((n, i) => {
+                  const pt = toForest(n.x, n.z);
+                  return <g key={i} transform={`translate(${pt.x} ${pt.y})`}>{FIND_MARK[kind]}</g>;
+                })}
+            </g>
+          ))}
+        {station && PLACES.filter((a) => isExplored(map, a.x, a.z))
           .map((a) => {
             const pt = toForest(a.x, a.z);
             return (
@@ -745,8 +802,8 @@ export function HexMap() {
               </text>
             );
           })}
-        {allClues
-          .filter((c) => found.includes(c.id) && !world.below(c))
+        {clues
+          .filter((c) => found.includes(c.id))
           .map((c) => {
             const pt = toForest(c.x, c.z);
             return <path key={c.id} d={`M${pt.x - 3.5} ${pt.y + 2.5} l7 7 m0 -7 l-7 7`} stroke="#d8503a" strokeWidth={2} />;
@@ -789,7 +846,21 @@ export function HexMap() {
           <polygon points="0,-9 6,7 0,3 -6,7" fill="#ffe27a" stroke="#000" strokeWidth={1} />
         </g>
       </svg>
-      <p className="hint">North is up. Hazy ground is unexplored. Red crosses mark clues you have found.</p>
+      {station && (
+        <div className="map-key">
+          {FINDS.map(({ kind, label, color }) => (
+            <span key={kind}>
+              <svg viewBox="-5 -5 10 10" fill={color} stroke="#1c1a14" strokeWidth={0.8}>
+                {FIND_MARK[kind]}
+              </svg>
+              {label}
+            </span>
+          ))}
+        </div>
+      )}
+      <p className="hint">
+        North is up. Hazy ground is unexplored. {station ? 'Anna adds what you find as you walk.' : 'You have no hand for drawing: somebody who knew how could put names on this.'}
+      </p>
     </Modal>
   );
 }

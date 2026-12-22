@@ -276,13 +276,6 @@ export const HammerIcon = draw(
   </g>,
 );
 /** A hide stretched on its frame. */
-export const HideIcon = draw(
-  <g stroke={INK} strokeWidth="0.9">
-    <path d="M7.4 5.8 L12 7 L16.6 5.8 L18 11 L17 18 L12 16.8 L7 18 L6 11 Z" fill="#a9784a" />
-    <path d="M3.6 1.6 V22.4 M20.4 1.6 V22.4 M1.6 3.6 H22.4 M1.6 20.4 H22.4" stroke="#6b4627" strokeWidth="2.3" />
-    <path d="M7.4 5.8 L4.6 4.6 M16.6 5.8 L19.4 4.6 M18 11 H19.6 M6 11 H4.4 M17 18 L19.4 19.4 M7 18 L4.6 19.4 M12 7 V4.8 M12 16.8 V19.2" stroke="#e4decb" fill="none" />
-  </g>,
-);
 export const PurseIcon = draw(
   <g stroke={INK} strokeWidth="0.9">
     <path d="M8.6 7.6 Q2.4 12 3 17.4 Q4 21.8 11 21.8 Q18.6 21.8 19 17 Q19 11.8 13.8 7.6 Z" fill="#8a5c34" />

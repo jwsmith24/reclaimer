@@ -99,7 +99,7 @@ onGameEvent((e) => {
     case 'damageDealt': {
       const onMe = e.targetId === me;
       const big = !!e.ability && !e.auto && e.amount >= 40;
-      const cls = onMe ? 'fct-taken' : e.auto ? 'fct-auto' : 'fct-ability';
+      const cls = onMe || s.entities[e.targetId]?.type === 'structure' ? 'fct-taken' : e.auto ? 'fct-auto' : 'fct-ability';
       overlay.spawn(e.targetId, onMe ? `-${hitAmount(e.amount)}` : String(hitAmount(e.amount)), big ? `${cls} big` : cls);
       if (onMe && e.ability) overlay.spawn(me, e.ability, 'fct-taken small', 2.7);
       return;

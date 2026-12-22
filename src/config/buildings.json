@@ -45,11 +45,13 @@
       ],
       "worker": "edda",
       "wantedHint": "The saw is here, but nobody to work it. They will be back.",
-      "lockedHint": "Edda is a bowyer as well, but nobody has given her a reason to be one lately."
+      "lockedHints": {
+        "hunterFound": "Edda is a bowyer as well, but nobody has given her a reason to be one lately."
+      }
     },
     "forge": {
       "name": "Forge",
-      "description": "Works ore into weapons, tools, and armor.",
+      "description": "Works ore into weapons, tools, and armor, and wolf pelts into whatever goes under it.",
       "ruin": "The hearth is sound. The chimney is mostly beside it, and the roof is mostly in the doorway. Whoever left took the anvil with them.",
       "cost": {
         "plank": 10,
@@ -70,6 +72,33 @@
         },
         {
           "input": {
+            "pelt": 5
+          },
+          "output": "wolfhideJerkin",
+          "seconds": 45,
+          "autoCollect": false,
+          "requires": "leatherwork"
+        },
+        {
+          "input": {
+            "pelt": 3
+          },
+          "output": "wolfhideHelmet",
+          "seconds": 30,
+          "autoCollect": false,
+          "requires": "leatherwork"
+        },
+        {
+          "input": {
+            "pelt": 6
+          },
+          "output": "wolfhideSatchel",
+          "seconds": 60,
+          "autoCollect": false,
+          "requires": "leatherwork"
+        },
+        {
+          "input": {
             "ore": 8,
             "plank": 2
           },
@@ -81,7 +110,8 @@
         {
           "input": {
             "ore": 8,
-            "plank": 4
+            "plank": 4,
+            "pelt": 1
           },
           "output": "ironShield",
           "seconds": 45,
@@ -90,7 +120,8 @@
         },
         {
           "input": {
-            "ore": 8
+            "ore": 8,
+            "pelt": 2
           },
           "output": "ironHelmet",
           "seconds": 45,
@@ -99,7 +130,8 @@
         },
         {
           "input": {
-            "ore": 16
+            "ore": 16,
+            "pelt": 4
           },
           "output": "ironArmor",
           "seconds": 75,
@@ -107,46 +139,25 @@
           "requires": "notesRead"
         }
       ],
-      "lockedHint": "The mine's smiths knew more than blades. Whatever they wrote down is locked in a strongbox at the old ore camp."
+      "lockedHints": {
+        "leatherwork": "Joss can work leather as well. Ask him about it.",
+        "notesRead": "The mine's smiths knew more than blades. Whatever they wrote down is locked in a strongbox at the old ore camp."
+      }
     },
-    "tannery": {
-      "name": "Tannery",
-      "description": "Cures wolf pelts and stitches them into armor and packs.",
-      "ruin": "The thatch has come down on one side, and is doing well as a flower bed. It still smells of leather, if you stand close. There is no reason to.",
+    "study": {
+      "name": "Research Station",
+      "description": "Anna's books, her instruments, and a table with the whole Reach on it. She inks in what you have walked.",
+      "ruin": "Somebody once kept papers here. There is a wall of pigeonholes, and pigeons in them. They look at you as if you were late.",
       "cost": {
         "wood": 10,
         "plank": 5
       },
       "buildSeconds": 30,
       "worker": "anna",
-      "wantedHint": "Nobody here can work leather. More people may come, now that word is getting about.",
-      "maxQueued": 3,
-      "workOrders": [
-        {
-          "input": {
-            "pelt": 5
-          },
-          "output": "wolfhideJerkin",
-          "seconds": 45,
-          "autoCollect": false
-        },
-        {
-          "input": {
-            "pelt": 3
-          },
-          "output": "wolfhideHelmet",
-          "seconds": 30,
-          "autoCollect": false
-        },
-        {
-          "input": {
-            "pelt": 6
-          },
-          "output": "wolfhideSatchel",
-          "seconds": 60,
-          "autoCollect": false
-        }
-      ]
+      "after": "amuletFound",
+      "wantedHint": "The pigeons have no plans to leave. Somebody would have to want the place more than they do.",
+      "maxQueued": 1,
+      "workOrders": []
     }
   }
 }

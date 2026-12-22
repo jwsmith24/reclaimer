@@ -1,9 +1,9 @@
 // Saved progress. A save holds only what the player did: what things are worth, how
 // hard they hit and where they stand still comes from the config, so tuning reaches
 // old saves too. Whatever is read back is checked, since it may be old or edited.
-import { livesHere } from './interact';
+import { escortOf, livesHere } from './interact';
 import { stackCap } from './bag';
-import { clueTrails, type GameConfig } from './config';
+import type { GameConfig } from './config';
 import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic, MATERIALS, UPGRADES } from './types';
 import type { AbilityId, BagEntity, BagSlot, BuildingId, BuildingState, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, Quest, Stats, UpgradeId, Vec2, WorkOutput } from './types';
 
@@ -40,6 +40,8 @@ export interface Save {
   supplies: Record<string, number>;
   /** Who has come to live at the outpost. */
   people: string[];
+  /** Whoever is out with the player comes back beside them. */
+  escorting: boolean;
   quests: { id: string; status: Quest['status']; have: number[] }[];
   /** Packs dropped on dying, each with what the board says of it. */
   packs: { id: string; pos: Vec2; items: BagSlot[]; droppedAt: number; rumor: string }[];
@@ -82,6 +84,7 @@ export function makeSave(state: GameState, cfg: GameConfig): Save {
     jobs: state.jobs,
     supplies: state.supplies,
     people: cfg.people.map((x) => x.id).filter((id) => livesHere(id, state)),
+    escorting: !!escortOf(state, cfg)?.escort.following,
     quests: state.quests.map((q) => ({ id: q.id, status: q.status, have: q.steps.map((s) => s.have) })),
     packs: all
       .filter((e): e is BagEntity => e.type === 'bag')
@@ -140,6 +143,7 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
   const flags = obj(s.flags);
   const stats = obj(s.stats);
   const stash = obj(s.stash);
+  const tannery = obj(obj(s.buildings).tannery);
 
   return {
     version: SAVE_VERSION,
@@ -169,6 +173,8 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       (Object.keys(cfg.buildings.buildings) as BuildingId[]).map((id) => {
         const b = obj(obj(s.buildings)[id]);
         const c = obj(b.construction);
+        // What the old tannery had finished, or was still at, is at the forge.
+        const moved = id === 'forge' ? [...arr(tannery.ready), ...arr(tannery.queue).map((q) => obj(q).output)] : [];
         return [
           id,
           {
@@ -178,7 +184,7 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
               const { output, endsAt } = obj(q);
               return isOutput(output) ? [{ output, endsAt: num(endsAt) }] : [];
             }),
-            ready: arr(b.ready).filter(isOutput),
+            ready: [...arr(b.ready), ...moved].filter(isOutput),
           },
         ];
       }),
@@ -195,12 +201,15 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       roasted: flags.roasted === true,
       cartAmbushed: flags.cartAmbushed === true,
       smithSaved: flags.smithSaved === true,
+      // Leather used to have a workshop of its own.
+      leatherwork: (flags.leatherwork ?? tannery.built) === true,
     },
-    cluesFound: clueTrails(cfg.zone).flatMap((t) => t.clues.map((c) => c.id)).filter((id) => arr(s.cluesFound).includes(id)).sort((a, b) => arr(s.cluesFound).indexOf(a) - arr(s.cluesFound).indexOf(b)),
+    cluesFound: cfg.zone.cart.clues.map((c) => c.id).filter((id) => arr(s.cluesFound).includes(id)).sort((a, b) => arr(s.cluesFound).indexOf(a) - arr(s.cluesFound).indexOf(b)),
     told: cfg.people.flatMap((x) => x.talks.map((t) => t.id)).filter((id) => arr(s.told).includes(id)),
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
     supplies: Object.fromEntries(Object.entries(times(s.supplies)).filter(([id]) => cfg.supplies.some((x) => x.id === id))),
     people: cfg.people.map((x) => x.id).filter((id) => arr(s.people).includes(id)),
+    escorting: s.escorting === true,
     quests: arr(s.quests).flatMap((v) => {
       const q = obj(v);
       const status = q.status;

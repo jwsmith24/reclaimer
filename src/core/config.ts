@@ -198,11 +198,13 @@ export interface BuildingConfig {
   maxQueued: number;
   /** Who does the work, by their id in people.json. It stays in ruins until they come, and nothing is made without them. */
   worker?: string;
-  /** Shown while they are not here, as in a save from before they were needed. */
+  /** What has to have happened before they want it. */
+  after?: keyof GameState['flags'];
+  /** Shown while they are not here, or not ready for it. */
   wantedHint?: string;
   workOrders: WorkOrderConfig[];
-  /** Shown while some recipes are still undiscovered. */
-  lockedHint?: string;
+  /** Said of recipes that are still undiscovered, by the flag they wait for. */
+  lockedHints?: Partial<Record<keyof GameState['flags'], string>>;
 }
 
 export interface BuildingsConfig {
@@ -223,26 +225,17 @@ export interface Rect {
 export interface ClueConfig {
   id: string;
   /** Which scene to draw for it. */
-  look: 'camp' | 'corin' | 'spoils' | 'hesk' | 'maud' | 'roadCamp' | 'tongs' | 'anvilBlock';
+  look: 'roadCamp' | 'tongs' | 'anvilBlock';
   x: number;
   z: number;
   yaw?: number;
   name: string;
   verb: string;
   text: string;
-  /** Something the missing adventurers wrote, and who wrote it. */
-  quote?: string;
-  by?: string;
   /** The clue its words point to, and the way they say it lies. */
   leadsTo?: string;
   heading?: string;
 }
-
-/** What there is to find, by the quest it belongs to. */
-export const clueTrails = (zone: Pick<ZoneConfig, 'crypt' | 'cart'>) => [
-  { quest: 'crypt', title: 'The missing three', clues: zone.crypt.clues },
-  { quest: 'charter', title: 'The ruts by the road', clues: zone.cart.clues },
-];
 
 /** The crypt in the woods, and the rooms under it. The rooms sit far off the forest's own map. */
 export interface CryptConfig {
@@ -267,7 +260,26 @@ export interface CryptConfig {
     braziers: { x: number; z: number; side: number }[];
     zombies: { x: number; z: number; yaw: number }[];
   };
-  clues: ClueConfig[];
+  escort: EscortConfig;
+}
+
+/** Somebody who asks to be taken there and back. */
+export interface EscortConfig {
+  /** Their id in people.json, and the quest that is about it. */
+  who: string;
+  quest: string;
+  health: number;
+  healthPerSecond: number;
+  helpUpSeconds: number;
+  /** Said when you come up to them, before setting out and on the way. */
+  ready: string;
+  waiting: string;
+  /** Said of the tomb when they are not there to read it. */
+  unread: string;
+  down: string;
+  wentHome: string;
+  /** What they say on coming near a place, once. */
+  remarks: { x: number; z: number; r: number; text: string; /** Only once the amulet is found. */ after?: boolean }[];
 }
 
 /** The mine beyond the ore camp. Like the crypt's, its tunnels sit far off the forest's own map. */
