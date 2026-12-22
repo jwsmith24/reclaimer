@@ -29,6 +29,14 @@ export const forward = (yaw: number): Vec2 => ({ x: Math.sin(yaw), z: Math.cos(y
 
 export const yawTo = (from: Vec2, to: Vec2) => Math.atan2(to.x - from.x, to.z - from.z);
 
+/** Compass heading of a yaw in degrees, clockwise from north. North is +z and east is -x. */
+export const heading = (yaw: number) => (((-yaw * 180) / Math.PI) % 360 + 360) % 360;
+
+export const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'] as const;
+
+/** The nearest of the eight compass points from one place to another. */
+export const direction = (from: Vec2, to: Vec2) => COMPASS[Math.round(heading(yawTo(from, to)) / 45) % 8];
+
 export function angleDiff(a: number, b: number): number {
   let d = (b - a) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
@@ -80,7 +88,7 @@ export class World {
     this.zone = zone;
     const o = zone.outpost;
     const g = o.gateHalfWidth;
-    this.walkable = [zone.forest, o, { minX: -g, maxX: g, minZ: -1, maxZ: 1 }];
+    this.walkable = [zone.forest, o, { minX: -g, maxX: g, minZ: -1, maxZ: 1 }, ...zone.crypt.interior.rooms];
 
     // Palisade: four walls with a gate gap in the north wall.
     const t = 0.5;
@@ -99,6 +107,11 @@ export class World {
       if (s.structure === 'board') this.circles.push({ x: s.x, z: s.z, r: 0.8 });
       if (s.structure === 'campfire') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
     }
+    const { bank, interior } = zone.crypt;
+    this.boxes.push(...bank);
+    for (const p of interior.pillars) this.circles.push({ x: p.x, z: p.z, r: 0.6 });
+    for (const f of interior.braziers) for (const s of [-1, 1]) this.circles.push({ x: f.x + s * f.side, z: f.z, r: 0.4 });
+    this.boxes.push({ minX: interior.tomb.x - 1, maxX: interior.tomb.x + 1, minZ: interior.tomb.z - 1.6, maxZ: interior.tomb.z + 1.6 });
     // Gatherable trees and rocks block movement; herbs do not.
     for (const n of zone.nodes) {
       if (n.type === 'tree') this.circles.push({ x: n.x, z: n.z, r: 0.6 });
@@ -118,6 +131,7 @@ export class World {
       ...this.zone.areas.map((a) => ({ x: a.x, z: a.z, r: 3 })),
       { x: this.zone.ridge.x, z: this.zone.ridge.z, r: 8 },
     ];
+    const spots: Vec2[] = [];
     let attempts = 0;
     let placed = 0;
     while (placed < decor.treeCount && attempts < decor.treeCount * 20) {
@@ -126,11 +140,14 @@ export class World {
       const z = forest.minZ + 3 + rand() * (forest.maxZ - forest.minZ - 6);
       if (Math.abs(x) < 6 && z < 24) continue; // the road out of the gate
       if (keepClear.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)) continue;
-      if (this.trees.some((t) => Math.hypot(t.x - x, t.z - z) < 3.2)) continue;
+      if (spots.some((t) => Math.hypot(t.x - x, t.z - z) < 3.2)) continue;
       const scale = 0.8 + rand() * 0.6;
+      spots.push({ x, z });
+      placed++;
+      // Dropped only now, so clearing ground here leaves every other tree where it was.
+      if (this.zone.crypt.clearings.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)) continue;
       this.trees.push({ x, z, scale, border: false });
       this.circles.push({ x, z, r: decor.treeRadius * scale });
-      placed++;
     }
     // Dense border rows frame the zone and the outpost.
     const s = decor.borderTreeSpacing;
@@ -155,6 +172,18 @@ export class World {
 
   /** Gentle rolling terrain, flat inside the outpost, rising past the zone edges. */
   heightAt(x: number, z: number): number {
+    if (this.inCrypt({ x, z })) return 0;
+    // Level ground at the crypt's door, and a hillside that has slid down over the rest of it.
+    const b = this.zone.crypt.building;
+    const d = Math.hypot(x - b.x, z - b.z);
+    const hills = this.hillsAt(x, z);
+    if (d > 24) return hills;
+    const floor = this.hillsAt(b.x - 6, b.z);
+    const slide = 8.5 * smoothstep(b.x - 4.2, b.x + 4.5, x + 0.8 * Math.sin(z * 0.9)) * (1 - smoothstep(6, 19, Math.abs(z - b.z)));
+    return hills + (floor - hills) * (1 - smoothstep(6.5, 14, d)) + slide;
+  }
+
+  private hillsAt(x: number, z: number): number {
     let h =
       1.4 * Math.sin(x * 0.045 + 1) * Math.cos(z * 0.038) +
       0.7 * Math.sin((x + z) * 0.07) +
@@ -171,6 +200,11 @@ export class World {
 
   inOutpost(p: Vec2): boolean {
     return inRect(p, this.zone.outpost);
+  }
+
+  /** Under the crypt, whose rooms lie well west of anything else. */
+  inCrypt(p: Vec2): boolean {
+    return p.x > 200;
   }
 
   inForest(p: Vec2): boolean {
@@ -248,8 +282,10 @@ export class World {
 
   /** Name of the closest named area, used to word vague rumors. */
   nearestAreaName(p: Vec2): string {
-    let best = this.zone.areas[0];
-    for (const a of this.zone.areas) if (dist(a, p) < dist(best, p)) best = a;
+    const { crypt, areas } = this.zone;
+    if (this.inCrypt(p)) return `the tombs under ${crypt.name}`;
+    let best = areas[0];
+    for (const a of [...areas, { ...crypt.door, name: crypt.name }]) if (dist(a, p) < dist(best, p)) best = a;
     if (this.inOutpost(p)) return 'the outpost';
     return best.name;
   }

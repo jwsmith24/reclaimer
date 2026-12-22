@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { EnemyEntity, Entity, NodeEntity, PlayerEntity } from '../../core/types';
+import type { EnemyEntity, EnemyType, Entity, NodeEntity, PlayerEntity } from '../../core/types';
 import type { EnemySpecialConfig } from '../../core/config';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
 import { clickable, smoothing, useEntityIds } from './common';
-import { OGRE_STRIDE, poseOgre, poseWolf, useRig, wolfStride } from './creatures';
+import { GOBLIN_STRIDE, OGRE_STRIDE, poseGoblin, poseOgre, poseWolf, poseZombie, useRig, wolfStride, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
 import { ForestModel, MIST_END } from './Forest';
 import { dressHero, groundHero, heroStrides, poseHero, type HeroMotion } from './hero';
 
@@ -15,14 +15,15 @@ const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
 
 /** Timestamps of recent hits and swings per entity, for simple reactive animation. */
-const anim = new Map<string, { hitAt: number; swingAt: number; howlAt: number; ability: string | null }>();
+const anim = new Map<string, { hitAt: number; swingAt: number; howlAt: number; mercyAt: number; ability: string | null }>();
 const animOf = (id: string) => {
   let a = anim.get(id);
-  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, howlAt: -1e9, ability: null }));
+  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, howlAt: -1e9, mercyAt: -1e9, ability: null }));
   return a;
 };
 onGameEvent((e) => {
   if (e.type === 'howl') animOf(e.entityId).howlAt = performance.now();
+  if (e.type === 'healed' && e.ability === config.abilities.abilities.mercy.name) animOf(e.targetId).mercyAt = performance.now();
   if (e.type === 'damageDealt') {
     animOf(e.targetId).hitAt = performance.now();
     const src = animOf(e.sourceId);
@@ -60,6 +61,8 @@ const SHEATHE_AFTER = 6000;
 const DRAW_MS = 750;
 const DRAW_IN_FIGHT_MS = 480;
 const SHEATHE_MS = 950;
+/** How long the amulet's light lasts. */
+const MERCY_MS = 1300;
 
 /** A soft dark patch underfoot. Under the trees there is no sunlit shadow to tie the hero to the ground. */
 const contactShadow = () => {
@@ -85,6 +88,7 @@ function PlayerModel({ id }: { id: string }) {
   const inner = useRef<THREE.Group>(null);
   const rig = useRig('hero.glb');
   const shadow = useMemo(contactShadow, []);
+  const glow = useRef<THREE.Mesh>(null);
   const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, byHand: false, facing: false, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
 
   useFrame((_, dt) => {
@@ -200,10 +204,24 @@ function PlayerModel({ id }: { id: string }) {
     // Running legs are already smooth, and easing them any more would only make them lag.
     rig.settle(smoothing(dt, 26 + 50 * Math.min(1, m.pace)));
     groundHero(rig, inner.current, float);
+    // The amulet at work: a ring of light opens around the hero, who glows and fades.
+    const since = (now - a.mercyAt) / MERCY_MS;
+    if (glow.current) {
+      glow.current.visible = since < 1;
+      if (since < 1) {
+        glow.current.scale.setScalar(0.4 + 2.2 * Math.sqrt(since));
+        (glow.current.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - since);
+      }
+      if (since < 1.2) setEmissive(rig.root, '#3fe0a0', 0.45 * Math.max(0, 1 - since));
+    }
   });
   return (
     <group ref={group}>
       <primitive object={shadow} />
+      <mesh ref={glow} position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false} raycast={() => null}>
+        <ringGeometry args={[0.72, 1, 48]} />
+        <meshBasicMaterial color="#7dffc8" transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </mesh>
       <group ref={inner}>
         <primitive object={rig.root} />
       </group>
@@ -214,8 +232,21 @@ function PlayerModel({ id }: { id: string }) {
 // --------------------------------------------------------------------------
 // Enemies
 
-/** Simple unseen shapes that take the clicks: center height, then width, height and depth. */
-const HIT_BOX = { wolf: { y: 0.75, size: [0.7, 1.3, 2.2] }, ogre: { y: 2.05, size: [3, 4.1, 2.2] } } as const;
+interface Creature {
+  pose: (r: Rig, m: Motion, body: THREE.Object3D) => void;
+  /** Meters per stride at a speed. */
+  stride: (speed: number) => number;
+  /** A simple unseen shape that takes the clicks: center height, then width, height and depth. */
+  hit: { y: number; size: [number, number, number] };
+  /** How high the loot sparkle floats over the corpse. */
+  sparkle: number;
+}
+const CREATURES: Record<EnemyType, Creature> = {
+  wolf: { pose: poseWolf, stride: wolfStride, hit: { y: 0.75, size: [0.7, 1.3, 2.2] }, sparkle: 1.1 },
+  ogre: { pose: poseOgre, stride: () => OGRE_STRIDE, hit: { y: 2.05, size: [3, 4.1, 2.2] }, sparkle: 2.4 },
+  goblin: { pose: poseGoblin, stride: () => GOBLIN_STRIDE, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
+  zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
+};
 
 const TELEGRAPH_LIFT = 0.1;
 const tv = new THREE.Vector3();
@@ -283,15 +314,17 @@ function EnemyModel({ id }: { id: string }) {
   const inner = useRef<THREE.Group>(null);
   const initial = get(id) as EnemyEntity;
   const isOgre = initial.enemyType === 'ogre';
-  const radius = config.enemies.types[initial.enemyType].radius;
+  const kind = CREATURES[initial.enemyType];
+  const { radius, riseSeconds = 0 } = config.enemies.types[initial.enemyType];
   const pos = useRef(new THREE.Vector3(initial.pos.x, h(initial.pos.x, initial.pos.z), initial.pos.z));
   const yaw = useRef(initial.yaw);
-  const rig = useRig(isOgre ? 'creatures/ogre.glb' : 'creatures/wolf.glb');
+  const rig = useRig(`creatures/${initial.enemyType}.glb`);
   // What the pose needs to remember between frames
   const track = useRef({
     speed: 0,
     stride: 0,
     offset: Math.abs(initial.pos.x * 7.3 + initial.pos.z * 3.1) % 20,
+    roseAt: initial.state === 'idle' ? null : (-1e9 as number | null),
     diedAt: initial.state === 'dead' ? -1e9 : null as number | null,
     cast: null as string | null,
     slamAt: -1e9,
@@ -326,10 +359,15 @@ function EnemyModel({ id }: { id: string }) {
     const dead = e.state === 'dead';
     const step = jumped ? 0 : Math.hypot(pos.current.x - fromX, pos.current.z - fromZ);
     if (dt > 0) m.speed += (step / dt - m.speed) * smoothing(dt, 8);
-    m.stride += step / (isOgre ? OGRE_STRIDE : wolfStride(m.speed));
+    m.stride += step / kind.stride(m.speed);
     if (!dead) m.diedAt = null;
     else m.diedAt ??= now;
-    const reeling = gameStore.get()!.now < e.staggeredUntil;
+    // The crypt's dead kneel until someone comes near, and the core holds them still while they get up.
+    if (e.state === 'idle') m.roseAt = null;
+    else m.roseAt ??= now;
+    const sinceRise = m.roseAt === null ? null : now - m.roseAt;
+    const rising = sinceRise !== null && sinceRise < riseSeconds * 1000;
+    const reeling = !rising && gameStore.get()!.now < e.staggeredUntil;
     // A cast that ends without a stagger has landed, whether or not it hit anyone.
     if (m.cast && !e.cast && !reeling && !dead && (e.state === 'attack' || e.state === 'chase')) {
       m.slamAt = now;
@@ -337,7 +375,7 @@ function EnemyModel({ id }: { id: string }) {
     }
     m.cast = e.cast?.ability ?? null;
     if (inner.current) {
-      (isOgre ? poseOgre : poseWolf)(
+      kind.pose(
         rig,
         {
           time: now / 1000 + m.offset,
@@ -345,6 +383,8 @@ function EnemyModel({ id }: { id: string }) {
           stride: m.stride,
           sinceSwing: now - a.swingAt,
           sinceHowl: now - a.howlAt,
+          sinceRise,
+          riseTime: riseSeconds * 1000,
           sinceDeath: m.diedAt === null ? null : now - m.diedAt,
           fighting: e.state === 'chase' || e.state === 'attack',
           fleeing: e.state === 'flee',
@@ -373,7 +413,7 @@ function EnemyModel({ id }: { id: string }) {
       sparkle.visible = dead && e.loot.length > 0 && e.lootOwnerId === s?.playerId;
       if (sparkle.visible) {
         sparkle.rotation.y = now / 400;
-        sparkle.position.y = (isOgre ? 2.4 : 1.1) + Math.sin(now / 300) * 0.12;
+        sparkle.position.y = kind.sparkle + Math.sin(now / 300) * 0.12;
       }
     }
 
@@ -398,8 +438,8 @@ function EnemyModel({ id }: { id: string }) {
     <group ref={group} {...clickable(id, 'target')}>
       <group ref={inner}>
         <primitive object={rig.root} />
-        <mesh position={[0, HIT_BOX[isOgre ? 'ogre' : 'wolf'].y, 0.1]} visible={false}>
-          <boxGeometry args={[...HIT_BOX[isOgre ? 'ogre' : 'wolf'].size]} />
+        <mesh position={[0, kind.hit.y, 0.1]} visible={false}>
+          <boxGeometry args={kind.hit.size} />
         </mesh>
       </group>
       <mesh name="sparkle" visible={false} raycast={() => null}>

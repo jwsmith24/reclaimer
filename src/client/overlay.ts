@@ -110,8 +110,10 @@ onGameEvent((e) => {
     case 'itemAdded':
       overlay.spawn(e.entityId, isGear(e.item) ? `+ ${config.items.gear[e.item].name}` : `+${e.count} ${LABEL[e.item] ?? e.item}`, 'fct-loot', 2.5);
       return;
-    case 'howl':
-      overlay.spawn(e.entityId, 'Howls for help!', 'fct-howl', 1.8);
+    case 'howl': {
+      const who = s.entities[e.entityId];
+      overlay.spawn(e.entityId, who?.type === 'enemy' && who.enemyType === 'goblin' ? 'Shrieks for help!' : 'Howls for help!', 'fct-howl', 1.8);
       return;
+    }
   }
 });

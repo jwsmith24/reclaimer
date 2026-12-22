@@ -26,6 +26,10 @@ function colorAt(x: number, z: number, n: number, out: THREE.Color) {
   else if (camp) out.set('#675f52').lerp(tmp.set('#55534a'), n);
   else if (outside) out.set('#3a412e').lerp(tmp.set('#454a36'), n);
   else out.set('#56603d').lerp(tmp.set('#4a4a34'), n);
+  // Trampled bare by goblins, in front of the crypt.
+  const { door } = zone.crypt;
+  const yard = Math.hypot(x - door.x + 4, z - door.z);
+  if (yard < 9) out.lerp(tmp.set('#5d5240'), 0.8 * Math.min(1, (9 - yard) / 4));
   // Thin, stony soil around ore, so a cluster reads as one outcrop.
   const ore = Math.min(...oreNodes.map((o) => Math.hypot(x - o.x, z - o.z)));
   if (ore < STONY_RADIUS) out.lerp(tmp.set('#66645f'), 0.85 * Math.min(1, (STONY_RADIUS - ore) / 2));

@@ -201,7 +201,10 @@ const UNDERGROWTH = [
 
 /** True where the ground should stay bare: the road, the ore camp, and around ore. */
 function trodden(x: number, z: number) {
-  const { camp, nodes } = config.zone;
+  const { camp, nodes, crypt } = config.zone;
+  // Brush grows over the back of the crypt, but not up through its floor.
+  if ((Math.hypot(x - crypt.building.x, z - crypt.building.z) < 5 && x < crypt.building.x + 1.5) || Math.hypot(x - crypt.door.x + 5, z - crypt.door.z) < 4.5) return true;
+  if (crypt.clues.some((c) => c.look === 'camp' && Math.hypot(x - c.x, z - c.z) < 2.6)) return true;
   if (Math.abs(x + Math.sin(z * 0.08) * 2) < 3.4 && z < 30) return true;
   if (Math.hypot(x - camp.x, z - camp.z) < camp.radius - 1) return true;
   return nodes.some((n) => (n.type === 'rock' || n.type === 'richOre') && Math.hypot(n.x - x, n.z - z) < 3.4);

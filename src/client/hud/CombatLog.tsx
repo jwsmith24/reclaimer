@@ -12,6 +12,11 @@ interface Line {
 const MAX_LINES = 100;
 
 /** Who an entity is, from the reader's point of view. */
+const isGoblin = (id: string) => {
+  const e = gameStore.get()?.entities[id];
+  return e?.type === 'enemy' && e.enemyType === 'goblin';
+};
+
 function nameOf(id: string): string {
   const s = gameStore.get();
   if (!s) return id;
@@ -30,7 +35,7 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
       return { text: `${what} ${verb} ${dst} for ${e.amount}.`, kind: e.targetId === me ? 'in' : 'out' };
     }
     case 'healed':
-      return e.amount > 0 ? { text: `Your Bandage heals you for ${e.amount}.`, kind: 'heal' } : null;
+      return e.amount > 0 ? { text: `Your ${e.ability} heals you for ${e.amount}.`, kind: 'heal' } : null;
     case 'missed':
       if (e.text === 'Evade') return { text: `${nameOf(e.targetId)} evades your attack.`, kind: 'miss' };
       return { text: `You avoid ${nameOf(e.sourceId)}'s attack.`, kind: 'miss' };
@@ -39,7 +44,7 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
     case 'interrupted':
       return { text: `${nameOf(e.sourceId)} interrupt${e.sourceId === me ? '' : 's'} ${nameOf(e.targetId)}'s ${e.name}.`, kind: 'miss' };
     case 'howl':
-      return { text: `${nameOf(e.entityId)} howls for help!`, kind: 'warn' };
+      return { text: `${nameOf(e.entityId)} ${isGoblin(e.entityId) ? 'shrieks' : 'howls'} for help!`, kind: 'warn' };
     case 'died':
       return e.entityId === me ? { text: 'You die.', kind: 'death' } : { text: `${nameOf(e.entityId)} dies.`, kind: 'death' };
     case 'itemAdded':

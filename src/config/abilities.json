@@ -57,6 +57,17 @@
       "weaponMultiplier": 0.3,
       "range": 3.5,
       "needsTarget": true
+    },
+    "mercy": {
+      "name": "Isaude's Mercy",
+      "key": "6",
+      "description": "The amulet closes every wound at once. Yours only while you wear it.",
+      "energyCost": 0,
+      "castTime": 0,
+      "cooldown": 1800,
+      "offGcd": true,
+      "healPercent": 1,
+      "needsTarget": false
     }
   }
 }

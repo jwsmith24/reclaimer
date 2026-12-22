@@ -10,9 +10,10 @@ import random
 
 import bpy  # noqa: F401  (must load before mathutils)
 from mathutils import Vector as V, noise
+from mathutils.bvhtree import BVHTree
 
 from body import Capsule, Creature, G, Lump, fuse
-from kit import UP, export_parts, mix, out_dir, shade
+from kit import UP, Builder, export_parts, mix, out_dir, shade
 
 BONES = [
     ("hips", None, (0, 0.98, 0), (0, 1.10, 0)),
@@ -819,6 +820,28 @@ def satchel():
         buckle(c, G(x, 0.995, -0.287), G(0, 0, -1), 0.030, BRASS, "hips")
 
 
+def amulet(over):
+    """The Morvane Amulet on its chain, lying on top of whatever is worn on the chest."""
+    c = piece(f"amulet_{over}")
+    under = Builder()
+    for p in ("clothes", over):
+        under.add(PIECES[p].b.v, PIECES[p].b.c, PIECES[p].b.n, PIECES[p].b.f)
+    tree = BVHTree.FromPolygons(under.v, under.f)
+
+    def on(x, y, off=0.006):
+        hit = tree.ray_cast(G(x, y, 1), G(0, 0, -1))[0]
+        return G(x, y, (-hit.y if hit else 0.08) + off)
+
+    gold = (0.300, 0.205, 0.070)
+    for s in (-1, 1):
+        c.b.tube([on(s * 0.062 * (1 - t) ** 0.8, 1.505 - 0.125 * t) for t in [k / 10 for k in range(11)]], [0.0042] * 11, 5, gold)
+    m = on(0, 1.352, 0.010)
+    c.b.tube([m - G(0, 0, 0.012), m - G(0, 0, 0.004), m + G(0, 0, 0.004), m + G(0, 0, 0.007)], [0.030, 0.036, 0.034, 0.026], 14, gold)
+    c.b.add([m + G(0, 0, 0.007)] + [m + G(math.cos(a) * 0.026, math.sin(a) * 0.026, 0.007) for a in [k / 14 * math.tau for k in range(14)]], [gold] * 15, [G(0, 0, 1)] * 15, [(0, k + 1, (k + 1) % 14 + 1) for k in range(14)])
+    c.tie("chest")
+    c.lump((m.x, m.z, -m.y + 0.008), (0.017, 0.021, 0.012), (0.10, 0.62, 0.40), "chest", 6, 10)
+
+
 noise.seed_set(1)
 for make in (face, hair, clothes, vest, jerkin, plate, hood, helm):
     make()
@@ -830,6 +853,8 @@ scabbard()
 shield(dict(bone="fa_l", at=(0.365, 1.055, 0.015), along=(0.0, 1, 0), edge=(0, 0, -1)), "shield")
 shield(dict(bone="chest", at=(0.0, 1.345, -0.232), along=(0, 1, 0), edge=(-1, 0, 0)), "shield_back")
 satchel()
+for worn in ("vest", "jerkin", "plate"):
+    amulet(worn)
 for name, c in PIECES.items():
     assert len(c.weights) == len(c.b.v), name
     c.b.occlude(ground=False, reach=0.22, floor=0.5)

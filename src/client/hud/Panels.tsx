@@ -3,7 +3,7 @@ import type { WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, GearId, Material } from '../../core/types';
 import { isGear, isUpgrade, MATERIALS } from '../../core/types';
 import { dist } from '../../core/world';
-import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
+import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
 import { gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
 
@@ -62,7 +62,7 @@ function Cost({ cost, times = 1 }: { cost: Partial<Record<Material, number>>; ti
 function ScrapList() {
   const bag = useGame((s) => localPlayer(s)!.bag);
   const [arming, setArming] = useState<string | null>(null);
-  const gear = bag.flatMap((s, bagIndex) => (s && isGear(s.item) ? [{ item: s.item, bagIndex }] : []));
+  const gear = bag.flatMap((s, bagIndex) => (s && isGear(s.item) && config.items.gear[s.item].scrap ? [{ item: s.item, bagIndex }] : []));
   if (!gear.length) return <p className="hint">Unwanted gear in your bag can be scrapped here for materials.</p>;
   return (
     <div className="scrap-list">
@@ -75,7 +75,7 @@ function ScrapList() {
             <span className="stash-icon">{MAT_ICON[item]}</span>
             <span className="stash-name">{MAT_NAME[item]}</span>
             <span className="hint scrap-yield">
-              {Object.entries(config.items.gear[item].scrap)
+              {Object.entries(config.items.gear[item].scrap ?? {})
                 .map(([m, n]) => `+${n} ${MAT_NAME[m as Material]}`)
                 .join(', ')}
             </span>
@@ -138,6 +138,47 @@ function StashPanel() {
   );
 }
 
+/** What one of the missing adventurers left behind. */
+function CluePanel({ id }: { id: string }) {
+  const clue = config.zone.crypt.clues.find((c) => c.id === id);
+  if (!clue) return null;
+  return (
+    <Modal title={clue.name} onClose={close}>
+      <p className="clue-text">{clue.text}</p>
+      {clue.quote && (
+        <div className="rumor-card clue-note">
+          <div className="rumor-text">“{clue.quote}”</div>
+          <div className="rumor-meta">{clue.by}</div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/** Clues already found, under the lead they belong to. */
+function FoundClues() {
+  const found = useGame((s) => s.cluesFound);
+  const { clues } = config.zone.crypt;
+  if (!found.length) return null;
+  return (
+    <div className="found-clues">
+      <div className="wo-title">
+        The missing three{' '}
+        <span className="dim">
+          {found.length} of {clues.length} clues
+        </span>
+      </div>
+      {clues
+        .filter((c) => found.includes(c.id))
+        .map((c) => (
+          <p key={c.id} className="hint">
+            <strong>{c.name}.</strong> {c.quote ? `“${c.quote}”` : c.text}
+          </p>
+        ))}
+    </div>
+  );
+}
+
 function RumorBoardPanel() {
   const rumors = useGame((s) => s.rumors);
   return (
@@ -152,6 +193,7 @@ function RumorBoardPanel() {
           </div>
         ))}
       </div>
+      <FoundClues />
     </Modal>
   );
 }
@@ -403,6 +445,7 @@ export function StructurePanels() {
   if (panel.kind === 'loot') return <LootPanel sourceIds={panel.sourceIds ?? [panel.structureId]} />;
   if (panel.kind === 'stash') return <StashPanel />;
   if (panel.kind === 'campfire') return <CampfirePanel />;
+  if (panel.kind === 'clue') return <CluePanel id={panel.structureId} />;
   if (panel.kind === 'board') return <RumorBoardPanel />;
   if (panel.kind === 'plot' && plot) return <BuildingPanel building={plot} />;
   return null;
@@ -424,6 +467,7 @@ export function HexMap() {
   const open = useUi((u) => u.mapOpen);
   const map = useGame((s) => s.map);
   const p = useGame((s) => localPlayer(s)!);
+  const found = useGame((s) => s.cluesFound);
   if (!open) return null;
   const zone = config.zone;
   const f = zone.forest;
@@ -440,7 +484,9 @@ export function HexMap() {
     x: oc.x - ((x - (o.minX + o.maxX) / 2) * oScale),
     y: oc.y - ((z - (o.minZ + o.maxZ) / 2) * oScale),
   });
-  const me = p.pos.z < 0 ? toOutpost(p.pos.x, p.pos.z) : toForest(p.pos.x, p.pos.z);
+  // Under the crypt, you are still where its door is.
+  const at = world.inCrypt(p.pos) ? zone.crypt.door : p.pos;
+  const me = at.z < 0 ? toOutpost(at.x, at.z) : toForest(at.x, at.z);
   const cell = side / map.cols;
   const explored = (x: number, z: number) => {
     const c = Math.floor((x - f.minX) / map.cellSize);
@@ -498,7 +544,7 @@ export function HexMap() {
             return <rect key={i} x={tl.x} y={tl.y} width={cell + 0.5} height={cell + 0.5} fill="#8c939a" opacity={0.75} />;
           })}
         </g>
-        {zone.areas
+        {[...zone.areas, { ...zone.crypt.door, name: zone.crypt.name }]
           .filter((a) => explored(a.x, a.z))
           .map((a) => {
             const pt = toForest(a.x, a.z);
@@ -507,6 +553,12 @@ export function HexMap() {
                 {a.name.replace(/^the /, '')}
               </text>
             );
+          })}
+        {zone.crypt.clues
+          .filter((c) => found.includes(c.id) && !world.inCrypt(c))
+          .map((c) => {
+            const pt = toForest(c.x, c.z);
+            return <path key={c.id} d={`M${pt.x - 3.5} ${pt.y + 2.5} l7 7 m0 -7 l-7 7`} stroke="#d8503a" strokeWidth={2} />;
           })}
         <text x={fc.x} y={fc.y - HEX * 0.74} className="hex-label small">
           {zone.name}
@@ -522,12 +574,31 @@ export function HexMap() {
             strokeWidth={2}
           />
         )}
+        <g className="rose" transform="translate(-88 -172)">
+          <circle r="34" fill="rgba(0,0,0,0.35)" stroke="#8a7347" />
+          <polygon points="0,-27 5,0 -5,0" fill="#e0563f" />
+          <polygon points="0,27 5,0 -5,0" fill="#d9cfb4" />
+          <polygon points="27,0 0,3.5 0,-3.5" fill="#8d8264" />
+          <polygon points="-27,0 0,3.5 0,-3.5" fill="#8d8264" />
+          {(
+            [
+              ['N', 0, -39],
+              ['E', 43, 5],
+              ['S', 0, 49],
+              ['W', -44, 5],
+            ] as const
+          ).map(([t, x, y]) => (
+            <text key={t} x={x} y={y} className="hex-label small">
+              {t}
+            </text>
+          ))}
+        </g>
         {/* You */}
         <g transform={`translate(${me.x} ${me.y}) rotate(${(-p.yaw * 180) / Math.PI})`}>
           <polygon points="0,-9 6,7 0,3 -6,7" fill="#ffe27a" stroke="#000" strokeWidth={1} />
         </g>
       </svg>
-      <p className="hint">North is up. Hazy ground is unexplored. Rumors name places, not paths.</p>
+      <p className="hint">North is up. Hazy ground is unexplored. Red crosses mark clues you have found.</p>
     </Modal>
   );
 }
@@ -588,10 +659,12 @@ export function DebugPanel() {
           <div className="debug-buttons">
             <button onClick={() => sendDebug({ kind: 'giveMaterials' })}>Give materials</button>
             <button onClick={() => sendDebug({ kind: 'killTarget' })}>Kill target</button>
-            <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal</button>
+            <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal, reset cooldowns</button>
             <button onClick={() => sendDebug({ kind: 'equipSet', set: 'wolfhide' })}>Equip wolfhide + Iron Blade</button>
             <button onClick={() => sendDebug({ kind: 'equipSet', set: 'iron' })}>Equip full iron</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'ogre' })}>Teleport to ogre</button>
+            <button onClick={() => sendDebug({ kind: 'teleport', to: 'crypt' })}>Teleport to crypt</button>
+            <button onClick={() => sendDebug({ kind: 'teleport', to: 'insideCrypt' })}>Teleport into crypt</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'base' })}>Teleport to base</button>
           </div>
           <div className="debug-stats">
@@ -640,6 +713,7 @@ export function HelpPanel() {
             ['Shift-click', 'Take all loot from nearby corpses'],
             ['Click gear', 'Equip or unequip (bag / equipment)'],
             ['1 – 5', 'Abilities (5 kicks: stops gold casts)'],
+            ['6', 'Amulet power, once you wear one'],
             ['E / Shift+E', 'Interact with nearest / take all loot'],
             ['Esc', 'Clear target, cancel cast'],
             ['M / B', 'Map / bag and equipment'],

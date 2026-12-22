@@ -31,7 +31,7 @@ const GHOST = 0.14;
  * Fades its models while they block the view of the player, and lets clicks through. The size is the box to test:
  * width and depth around the middle, and height from the ground.
  */
-function SeeThrough({ size: [w, height, d], children, ...props }: { size: [number, number, number] } & ThreeElements['group']) {
+export function SeeThrough({ size: [w, height, d], children, ...props }: { size: [number, number, number] } & ThreeElements['group']) {
   const group = useRef<THREE.Group>(null);
   const opacity = useRef(1);
   const tmp = useMemo(() => ({ ray: new THREE.Ray(), to: new THREE.Vector3(), hit: new THREE.Vector3() }), []);
@@ -161,7 +161,7 @@ const TONGUES = [
 ];
 
 /** Overlapping tongues of flame that stretch and lean on their own rhythms. */
-function Flames() {
+export function Flames() {
   const group = useRef<THREE.Group>(null);
   const geometry = useMemo(() => {
     const profile = [0, 0.08, 0.25, 0.45, 0.7, 0.88, 1].map((t) => new THREE.Vector2(Math.sin(Math.PI * Math.pow(t, 0.55)) * (1 - t * 0.35) + 0.001, t));

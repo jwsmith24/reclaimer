@@ -1,0 +1,237 @@
+// The Morvane crypt: the house in the woods with its goblins' litter, the trail of the three who
+// went before, and the rooms below (art/crypt.py). Where everything stands is in crypt.json.
+import { useMemo, useRef } from 'react';
+import { useFrame, type ThreeElements, type ThreeEvent } from '@react-three/fiber';
+import * as THREE from 'three';
+import type { ClueConfig } from '../../core/config';
+import { config, gameStore, sendIntent, useGame, world } from '../store';
+import { controller, wasClick } from '../controller';
+import { useGltf } from './assets';
+import { clickable, smoothing } from './common';
+import { forestMaterial, ForestModel, geometryOf, OwnModel } from './Forest';
+import { Flames, SeeThrough } from './Outpost';
+
+const h = (x: number, z: number) => world.heightAt(x, z);
+const { crypt } = config.zone;
+const { interior } = crypt;
+
+const Prop = ({ name, ...props }: { name: string; scale?: number } & Omit<ThreeElements['mesh'], 'scale'>) => (
+  <OwnModel path={`crypt/${name}.glb`} {...props} />
+);
+
+const Placed = ({ x, z, yaw = 0, ...props }: { name: string; x: number; z: number; yaw?: number; scale?: number }) => (
+  <Prop position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...props} />
+);
+
+/** Which way each scene faces. */
+const CLUE_YAW: Record<ClueConfig['look'], number> = { camp: 2.6, corin: Math.PI + 0.35, spoils: 2.5, hesk: Math.PI / 2, maud: Math.PI };
+
+function Clue({ clue: { id, look, x, z } }: { clue: ClueConfig }) {
+  return (
+    <group position={[x, h(x, z), z]} rotation={[0, CLUE_YAW[look], 0]} {...clickable(id, 'interact')}>
+      <Prop name={look} />
+      <mesh position={[0, 0.4, 0]} visible={false}>
+        <boxGeometry args={[1.3, 0.8, 1.3]} />
+      </mesh>
+    </group>
+  );
+}
+
+const clues = (below: boolean) => crypt.clues.filter((c) => world.inCrypt(c) === below).map((c) => <Clue key={c.id} clue={c} />);
+
+const ROCKS = [
+  [71.4, 61, 1.3, 0.4], [70.6, 58.8, 0.9, 2.1], [73.4, 60.4, 1.7, 3.3], [71.2, 71.2, 1.1, 1.2],
+  [73, 72.4, 1.8, 4.1], [70.8, 73.6, 0.8, 5.2],
+] as const;
+/** Pines that have rooted on top of it. */
+const TREES = [
+  ['old_pine_b', 76.6, 66.4, 0.8, -0.05], ['dead_pine', 73.6, 61.6, 0.7, 0.16], ['old_pine_a', 74.8, 70.6, 0.85, 0.07],
+  ['old_pine_c', 78, 61.4, 1, -0.04], ['young_pine', 73.8, 63.2, 0.8, 0.1], ['old_pine_c', 80, 70, 1.1, 0.03],
+  ['young_pine', 74.6, 68.4, 0.65, -0.12], ['old_pine_a', 74, 57, 1, -0.06], ['old_pine_b', 73.6, 75.4, 0.95, 0.05],
+] as const;
+
+/** Everything above ground. */
+export function CryptGrounds() {
+  const { building: b, door } = crypt;
+  return (
+    <group>
+      {/* Sunk a little and leaning, as the hill has left it. */}
+      <SeeThrough size={[8, 5.4, 10]} position={[b.x, h(door.x - 2, door.z) - 0.12, b.z]} rotation={[0.025, -Math.PI / 2, 0.03, 'YXZ']}>
+        <group {...clickable('crypt-door', 'interact')}>
+          <Prop name="crypt" />
+        </group>
+      </SeeThrough>
+      {/* What came down with the hillside */}
+      {ROCKS.map(([x, z, scale, yaw], i) => (
+        <ForestModel key={i} name={i % 2 ? 'rock_a' : 'rock_b'} scale={scale} position={[x, h(x, z) - 0.25 * scale, z]} rotation={[0, yaw, 0]} />
+      ))}
+      {TREES.map(([name, x, z, scale, lean], i) => (
+        <ForestModel key={i} name={name} scale={scale} position={[x, h(x, z) - 0.3, z]} rotation={[lean, i * 2, lean * 0.6]} sway={0.0006} />
+      ))}
+      <Placed name="headstone_a" x={66} z={75} yaw={-1.2} />
+      <Placed name="headstone_b" x={69} z={74} yaw={-1.8} />
+      <Placed name="headstone_c" x={62.6} z={73.6} yaw={-1.5} />
+      <Placed name="headstone_b" x={63} z={56.5} yaw={-2} />
+      <Placed name="headstone_a" x={70} z={56.6} yaw={-1.4} />
+      <Placed name="headstone_c" x={66.4} z={57.4} yaw={-1.1} />
+      <Placed name="totem" x={66.4} z={63.4} yaw={-1.7} />
+      <Placed name="totem" x={60.6} z={69.5} yaw={-1.2} scale={0.85} />
+      {clues(false)}
+    </group>
+  );
+}
+
+// --------------------------------------------------------------------------
+// Below
+
+/** A pair of braziers, sharing one light so there are never too many. */
+function Braziers({ x, z, side }: { x: number; z: number; side: number }) {
+  const light = useRef<THREE.PointLight>(null);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + z;
+    if (light.current) light.current.intensity = 34 * (1 + Math.sin(t * 11) * 0.06 + Math.sin(t * 6.3) * 0.08);
+  });
+  return (
+    <group position={[x, 0, z]}>
+      {[-1, 1].map((s) => (
+        <group key={s} position={[s * side, 0, 0]}>
+          <Prop name="brazier" />
+          <group position={[0, 0.86, 0]} scale={0.8}>
+            <Flames />
+          </group>
+        </group>
+      ))}
+      <pointLight ref={light} position={[0, 2.3, 0]} color="#ff9a48" distance={17} decay={1.5} />
+    </group>
+  );
+}
+
+/** The tomb, whose lid slides aside once it is opened. The glow leaves with the amulet. */
+function Tomb() {
+  const { x, z } = interior.tomb;
+  const lid = useRef<THREE.Group>(null);
+  const light = useRef<THREE.PointLight>(null);
+  const slid = useRef(gameStore.get()?.flags.amuletFound ? 1 : 0);
+  const opening = useGame((s) => {
+    const p = s.entities[s.playerId];
+    return p.type === 'player' && p.cast?.targetId === 'crypt-tomb';
+  });
+  const open = useGame((s) => s.flags.amuletFound);
+  useFrame(({ clock }, dt) => {
+    slid.current += ((open ? 1 : opening ? 0.4 : 0) - slid.current) * smoothing(dt, open ? 4 : 0.8);
+    const t = slid.current;
+    // It starts a hand's width ajar: that is as far as Maud got it.
+    lid.current?.position.set(-0.1 - 0.75 * t, 0.985, 0.04 * t);
+    lid.current?.rotation.set(0, 0.04 + 0.2 * t, 0);
+    if (light.current) light.current.intensity = (open ? 0 : 5 + 7 * t) * (1 + 0.15 * Math.sin(clock.elapsedTime * 1.7));
+  });
+  return (
+    <group position={[x, 0, z]} {...clickable('crypt-tomb', 'interact')}>
+      <Prop name="tomb" />
+      <group ref={lid}>
+        <Prop name="tomb_lid" />
+      </group>
+      <pointLight ref={light} position={[0.5, 1.25, 0]} color="#5fffc0" distance={7} decay={1.4} />
+    </group>
+  );
+}
+
+/** Daylight at the top of the stairs. */
+function WayOut() {
+  const { x, z } = interior.exit;
+  return (
+    <group position={[x, 0, z]} {...clickable('crypt-exit', 'interact')}>
+      <mesh position={[0, 2.62, -2.12]}>
+        <planeGeometry args={[2.1, 1.8]} />
+        <meshBasicMaterial color="#aebbc6" fog={false} />
+      </mesh>
+      <mesh position={[0, 1.2, -1]} visible={false}>
+        <boxGeometry args={[3.6, 2.4, 2.2]} />
+      </mesh>
+      <pointLight position={[0, 2.8, -0.9]} color="#a9c0d6" intensity={14} distance={9} decay={1.5} />
+    </group>
+  );
+}
+
+/** A little light that goes with you, so a fight is never lost in the dark. */
+function Lantern() {
+  const light = useRef<THREE.PointLight>(null);
+  useFrame(() => {
+    light.current?.position.set(controller.pos.x + Math.sin(controller.yaw) * 0.5, 2.3, controller.pos.z + Math.cos(controller.yaw) * 0.5);
+  });
+  return <pointLight ref={light} color="#ffd2a0" intensity={9} distance={9} decay={1.3} />;
+}
+
+function Rooms() {
+  const gltf = useGltf('crypt/interior.glb');
+  /** Where the hero is, as the camera sees it. */
+  const hero = useMemo(() => ({ value: new THREE.Vector3(0, 0, -1) }), []);
+  const { geometry, material } = useMemo(() => {
+    const material = forestMaterial();
+    // Walls show only from inside, so the camera can stand behind them and look in.
+    material.side = THREE.FrontSide;
+    // Any wall that still comes between the camera and the hero opens up around them.
+    const compile = material.onBeforeCompile;
+    material.onBeforeCompile = (s, gl) => {
+      compile(s, gl);
+      s.uniforms.uHero = hero;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHero;').replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        vec3 at = -vViewPosition;
+        float upright = 1.0 - abs(dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+        if (upright > 0.3) {
+          // Stones seen from behind the wall they belong to
+          if (dot(vNormal, vViewPosition) < 0.0) discard;
+          float along = dot(at, uHero) / dot(uHero, uHero);
+          float gap = distance(at, uHero * along);
+          float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          if (along < 0.93 && gap < 1.1 + 0.9 * grain) discard;
+        }`,
+      );
+    };
+    material.customProgramCacheKey = () => 'crypt-rooms';
+    return { geometry: geometryOf(gltf), material };
+  }, [gltf, hero]);
+  useFrame(({ camera }) => {
+    hero.value.set(controller.pos.x, 1, controller.pos.z).applyMatrix4(camera.matrixWorldInverse);
+  });
+  return <mesh geometry={geometry} material={material} position={[interior.entry.x, 0, 0]} />;
+}
+
+export function CryptInterior() {
+  const { rooms, pillars, braziers, entry } = interior;
+  const onClick = (e: ThreeEvent<MouseEvent>) => {
+    if (e.button === 0 && wasClick()) sendIntent({ type: 'target', targetId: null });
+  };
+  return (
+    <group>
+      <Rooms />
+      {/* Unseen: clicking bare floor clears the target, as it does outside. */}
+      <mesh position={[entry.x, 0, 28]} rotation={[-Math.PI / 2, 0, 0]} visible={false} onClick={onClick}>
+        <planeGeometry args={[40, 60]} />
+      </mesh>
+      {[
+        { name: 'arch_wide', z: rooms[1].minZ },
+        { name: 'arch', z: rooms[1].maxZ },
+        { name: 'arch', z: rooms[4].minZ },
+      ].map(({ name, z }) => (
+        <SeeThrough key={z} size={[4.6, 3.5, 0.8]} position={[entry.x, 0, z]}>
+          <Prop name={name} />
+        </SeeThrough>
+      ))}
+      {pillars.map((p, i) => (
+        <SeeThrough key={i} size={[1, 3.6, 1]} position={[p.x, 0, p.z]}>
+          <Prop name="pillar" rotation={[0, i * 1.6, 0]} />
+        </SeeThrough>
+      ))}
+      {braziers.map((b) => (
+        <Braziers key={b.z} {...b} />
+      ))}
+      <Tomb />
+      <WayOut />
+      <Lantern />
+      {clues(true)}
+    </group>
+  );
+}

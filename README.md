@@ -29,6 +29,7 @@ A short scene-setting card greets you once the world loads; sign the charter wit
 | Left click | Select a target, loot nearby corpses, or interact with a node, bag, or building |
 | Shift-click / Shift+E | Take everything from your corpses within 10 m, no window |
 | 1–5 | Strike, Hamstring, Heavy Swing, Bandage, Kick (interrupt) |
+| 6 | Isaude's Mercy: heal fully, once every 30 minutes (while wearing the Morvane Amulet) |
 | E | Interact with the nearest thing |
 | Esc | Clear target, cancel cast, close panels |
 | M | Hex map |
@@ -36,6 +37,10 @@ A short scene-setting card greets you once the world loads; sign the charter wit
 | Click gear | Equip a weapon from your bag, or unequip into the bag |
 | H | Controls card |
 | ` (backtick) | Expand or collapse the debug panel (under your character frame) |
+
+A compass along the top of the screen shows which way you are looking. North is straight out of the outpost gate, and the map (M) is drawn north up.
+
+The rumor board has a lead that suits a new arrival better than the ogre does: three people went looking for a crypt in the western woods and never came back. Start from where they were last seen, search what they left behind, and follow the directions. Clues you find are kept on the rumor board and marked on the map.
 
 Tips:
 
@@ -67,6 +72,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `nodes.json` | Gather times, yields, respawn times, action prompt verbs |
 | `buildings.json` | Building costs, work orders, work order speed |
 | `zone-forest.json` | Intro text; outpost, node, pack, camp, and area positions; decor and fog settings |
+| `crypt.json` | The Morvane crypt: clues, goblins, rooms, zombies, tomb, and where it all stands |
 | `rumors.json` | Scripted rumors and the death rumor templates |
 
 The debug panel (backtick) edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), and teleport you to the ogre or back to base. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
@@ -105,16 +111,26 @@ src/
 
 ## World art
 
-Everything is our own, built in Blender by four scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, soil), `art/outpost.py` (the outpost, its buildings, and the old ore camp), `art/creatures.py` (the wolves and the ogre) and `art/hero.py` (the hero, with every outfit and weapon). They share `art/kit.py` and `art/body.py`. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
+Everything is our own, built in Blender by six scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, soil), `art/outpost.py` (the outpost, its buildings, and the old ore camp), `art/creatures.py` (the wolves and the ogre), `art/undead.py` (the goblins and the crypt's dead), `art/crypt.py` (the crypt inside and out, and what its visitors left) and `art/hero.py` (the hero, with every outfit and weapon). They share `art/kit.py` and `art/body.py`. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/forest.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/outpost.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/creatures.py
+uv run --python 3.13 --with bpy==5.3.1 --with numpy art/undead.py
+uv run --python 3.13 --with bpy==5.3.1 --with numpy art/crypt.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/hero.py
 ```
 
-They write to `public/models/forest`, `outpost` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance. The hero and creatures have skeletons but no recorded animations: `src/client/scene/hero.ts` and `creatures.ts` pose them in code. `src/client/scene/Outpost.tsx` places the outpost and camp; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`.
+They write to `public/models/forest`, `outpost`, `crypt` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance. The hero and creatures have skeletons, mostly posed in code by `src/client/scene/hero.ts` and `creatures.ts`. `src/client/scene/Outpost.tsx` places the outpost and camp; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`. `Crypt.tsx` places the crypt.
+
+The hero's run and armed strafe are [Mixamo](https://www.mixamo.com) clips, baked onto our skeleton as JSON in `src/client/scene/clips`. To add or replace one, download it as FBX and run:
+
+```bash
+uv run --python 3.13 --with bpy==5.3.1 --with numpy art/mixamo.py path/to/clip.fbx run
+```
+
+Keep the FBX files out of the repo: Mixamo lets a game ship its animations, but not redistribute the originals.
 
 ## Not in this slice
 

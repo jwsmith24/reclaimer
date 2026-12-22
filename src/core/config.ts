@@ -8,6 +8,7 @@ import buildingsJson from '../config/buildings.json';
 import zoneJson from '../config/zone-forest.json';
 import rumorsJson from '../config/rumors.json';
 import itemsJson from '../config/items.json';
+import cryptJson from '../config/crypt.json';
 import type { AbilityId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, GameState, GearId, Material, NodeType, StructureKind, UpgradeId, WorkOutput } from './types';
 
 export interface GearConfig {
@@ -19,8 +20,10 @@ export interface GearConfig {
   armor?: number;
   /** Highest tree tier this can fell, equipped or carried (axes only). */
   axeTier?: number;
-  /** What scrapping it at the stash gives back, about half its cost. */
-  scrap: Partial<Record<Material, number>>;
+  /** An ability you have only while wearing this. */
+  grants?: AbilityId;
+  /** What scrapping it at the stash gives back, about half its cost. One-of-a-kind gear can't be scrapped. */
+  scrap?: Partial<Record<Material, number>>;
   description: string;
 }
 
@@ -108,6 +111,10 @@ export interface EnemyConfig {
   fleeSeconds?: number;
   fleeSpeedMultiplier?: number;
   howlRadius?: number;
+  /** Attacking or alerting one brings its whole pack. */
+  packAggro?: boolean;
+  /** Lies still until someone comes close, then takes this long to get up. */
+  riseSeconds?: number;
   specials?: EnemySpecialConfig[];
   /** Minimum breather between the end of one special and the start of the next. */
   specialGapSeconds?: number;
@@ -164,6 +171,47 @@ export interface Rect {
   maxZ: number;
 }
 
+export interface ClueConfig {
+  id: string;
+  /** Which scene to draw for it. */
+  look: 'camp' | 'corin' | 'spoils' | 'hesk' | 'maud';
+  x: number;
+  z: number;
+  name: string;
+  verb: string;
+  text: string;
+  /** Something the missing adventurers wrote, and who wrote it. */
+  quote?: string;
+  by?: string;
+  /** The clue its words point to, and the way they say it lies. */
+  leadsTo?: string;
+  heading?: string;
+}
+
+/** The crypt in the woods, and the rooms under it. The rooms sit far off the forest's own map. */
+export interface CryptConfig {
+  name: string;
+  building: { x: number; z: number };
+  /** The hillside that has taken most of it. Nothing walks here. */
+  bank: Rect[];
+  door: { x: number; z: number; name: string };
+  /** Decor trees are left out here, without disturbing the rest of the forest. */
+  clearings: { x: number; z: number; r: number }[];
+  goblins: { id: string; pack: string; x: number; z: number; yaw: number }[];
+  interior: {
+    /** Where feet can go; the walls stand just outside. Rooms that touch are open to each other. */
+    rooms: Rect[];
+    entry: { x: number; z: number };
+    exit: { x: number; z: number; name: string };
+    tomb: { x: number; z: number; name: string; openSeconds: number };
+    pillars: { x: number; z: number }[];
+    /** Pairs of braziers, `side` meters either way from the middle. */
+    braziers: { x: number; z: number; side: number }[];
+    zombies: { x: number; z: number; yaw: number }[];
+  };
+  clues: ClueConfig[];
+}
+
 export interface ZoneConfig {
   name: string;
   /** Scene-setting text shown once the world has loaded. */
@@ -176,6 +224,8 @@ export interface ZoneConfig {
   packs: { id: string; wolves: { x: number; z: number }[] }[];
   ogre: { id: string; x: number; z: number; yaw: number };
   camp: { x: number; z: number; radius: number; name: string };
+  /** From crypt.json. */
+  crypt: CryptConfig;
   ridge: { x: number; z: number; message: string };
   areas: { name: string; x: number; z: number }[];
   decor: {
@@ -196,7 +246,7 @@ export interface RumorsConfig {
     text: string;
     trigger: 'gameStart' | 'ogreDefeated';
     pointsTo: string;
-    clearWhen: { type: 'entityDead' | 'entityRemoved'; entityId: string } | { type: 'never' };
+    clearWhen: { type: 'entityDead' | 'entityRemoved'; entityId: string } | { type: 'flag'; flag: keyof GameState['flags'] } | { type: 'never' };
   }[];
   death: { templates: string[] };
 }
@@ -223,7 +273,7 @@ export function loadConfig(): GameConfig {
     enemies: clone(enemiesJson) as EnemiesConfig,
     nodes: clone(nodesJson) as Record<NodeType, NodeConfig>,
     buildings: clone(buildingsJson) as BuildingsConfig,
-    zone: clone(zoneJson) as ZoneConfig,
+    zone: clone({ ...zoneJson, crypt: cryptJson }) as ZoneConfig,
     rumors: clone(rumorsJson) as RumorsConfig,
   };
 }

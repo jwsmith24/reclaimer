@@ -1,4 +1,4 @@
-// A rig for our skinned models, and the wolf and ogre (art/creatures.py) posed bone by bone,
+// A rig for our skinned models, and the creatures (art/creatures.py, art/undead.py) posed bone by bone,
 // rather than from recorded clips, so wind-ups can follow the cast bar exactly.
 import { useMemo } from 'react';
 import * as THREE from 'three';
@@ -102,6 +102,9 @@ export interface Motion {
   stride: number;
   sinceSwing: number;
   sinceHowl: number;
+  /** Since it got up, for those that wait on their knees: null while they still do. */
+  sinceRise: number | null;
+  riseTime: number;
   sinceDeath: number | null;
   fighting: boolean;
   fleeing: boolean;
@@ -287,4 +290,157 @@ export function poseOgre(r: Rig, m: Motion, body: THREE.Object3D) {
   }
   body.rotation.set(-0.08 * dizzy, 0, Math.sin(m.time * 5) * 0.06 * dizzy);
   body.position.set(0, Math.abs(Math.cos(phase)) * 0.07 * walk, pulse(m.sinceSwing, 400) * 0.25);
+}
+
+export const GOBLIN_STRIDE = 1.75;
+export const ZOMBIE_STRIDE = 1.15;
+
+/** Two legs through a stride: `reach` is how far a thigh swings, `lift` how far a knee folds. */
+function legs(r: Rig, phase: number, reach: number, lift: number, drag = 0) {
+  for (const [side, s] of [['l', 1], ['r', -1]] as const) {
+    const k = s < 0 ? 1 - drag : 1;
+    r.turn(`th_${side}`, -Math.sin(phase) * s * reach * k);
+    r.turn(`sh_${side}`, Math.max(0, Math.cos(phase) * s) * lift * k);
+  }
+}
+
+/** Poses the goblin's bones: a crouched scuttle, and a hop behind every chop. */
+export function poseGoblin(r: Rig, m: Motion, body: THREE.Object3D) {
+  if (m.sinceDeath !== null) {
+    // Knocked flat on its back
+    const t = smooth(m.sinceDeath / 420);
+    body.rotation.set((-Math.PI / 2) * t, 0, 0);
+    body.position.set(0, 0.13 * t + pulse(m.sinceDeath, 420) * 0.22, t * 0.35);
+    r.turn('ua_l', 0, 0, 1.1 * t);
+    r.turn('ua_r', 0, 0, -1.3 * t);
+    r.turn('th_l', -0.7 * t, 0, 0.3 * t);
+    r.turn('sh_l', 0.8 * t);
+    r.turn('th_r', -0.15 * t, 0, -0.25 * t);
+    r.turn('head', -0.3 * t, 0.5 * t);
+    r.turn('jaw', 0.4);
+    return;
+  }
+  const walk = clamp(m.speed / 1.2, 0, 1);
+  const run = clamp((m.speed - 2) / 3, 0, 1);
+  const phase = m.stride * Math.PI * 2;
+  const step = Math.sin(phase);
+  legs(r, phase, walk * mix(0.45, 0.85, run), walk * mix(0.7, 1.35, run));
+  const breath = Math.sin(m.time * 3.1);
+  r.turn('hips', 0, step * 0.14 * walk);
+  r.turn('spine', 0.05 + 0.18 * run + breath * 0.015);
+  r.turn('chest', 0.12 * run, -step * 0.28 * walk);
+  r.turn('head', -0.26 * run);
+  if (m.fleeing) {
+    // Arms in the air, looking back
+    for (const [side, s] of [['l', 1], ['r', -1]] as const) {
+      r.turn(`ua_${side}`, -2.5 + Math.sin(phase * 2 + s) * 0.35, 0, s * 0.5);
+      r.turn(`fa_${side}`, -0.4);
+    }
+    r.turn('head', 0, Math.sin(m.time * 5) * 0.7);
+    r.turn('jaw', 0.45);
+  } else {
+    r.turn('ua_l', step * 0.7 * walk - 0.1, 0, 0.15);
+    r.turn('ua_r', -step * 0.4 * walk - 0.15, 0, -0.12);
+    r.turn('fa_l', -0.35 - 0.4 * run);
+    r.turn('fa_r', -0.45 - 0.5 * run);
+    if (m.fighting) {
+      r.turn('fa_r', -0.5);
+      r.turn('jaw', 0.2 + 0.08 * breath);
+      r.turn('head', 0, 0, Math.sin(m.time * 2.3) * 0.12);
+    } else {
+      // Never still: quick looks around, and a scratch now and then
+      const look = Math.sign(Math.sin(m.time * 0.9)) * Math.sin(m.time * 0.37);
+      r.turn('head', 0.06 * breath, look * 0.8, look * 0.12);
+      const scratch = Math.max(0, Math.sin(m.time * 0.53) - 0.75) * 4;
+      r.turn('ua_l', -1.2 * scratch, 0, 0.1 * scratch);
+      r.turn('fa_l', (-1.5 + Math.sin(m.time * 17) * 0.2) * scratch);
+      r.turn('jaw', 0.04);
+    }
+  }
+  if (m.sinceSwing < 460) {
+    const t = m.sinceSwing / 460;
+    const up = t < 0.25 ? 1 : 1 - smooth(t, 0.25, 0.5);
+    const down = smooth(t, 0.25, 0.5) * (1 - smooth(t, 0.6, 1));
+    r.turn('ua_r', -2.3 * up - 0.7 * down);
+    r.turn('fa_r', -0.3 * up + 0.5 * down);
+    r.turn('chest', -0.25 * up + 0.4 * down, -0.35 * up + 0.4 * down);
+    r.turn('head', 0.1 * up - 0.3 * down);
+    r.turn('jaw', 0.35 * (up + down));
+  }
+  const shriek = pulse(m.sinceHowl, 1100);
+  if (shriek > 0) {
+    const k = Math.min(1, shriek * 2);
+    r.turn('head', -0.55 * k);
+    r.turn('jaw', 0.5 * k);
+    r.turn('chest', -0.2 * k);
+  }
+  body.rotation.set(0, 0, m.reeling ? Math.sin(m.time * 9) * 0.12 : 0);
+  body.position.set(0, Math.abs(Math.cos(phase)) * 0.055 * walk + pulse(m.sinceSwing, 300) * 0.16 - 0.03 * run, pulse(m.sinceSwing, 320) * 0.4);
+}
+
+/** Poses the crypt's dead: on their knees until disturbed, then a dragging, lolling walk. */
+export function poseZombie(r: Rig, m: Motion, body: THREE.Object3D) {
+  // 0 kneeling, 1 on its feet. It comes up in two lurches.
+  const t = m.sinceRise === null ? 0 : clamp(m.sinceRise / m.riseTime, 0, 1);
+  const up = 0.35 * smooth(t, 0.1, 0.4) + 0.65 * smooth(t, 0.55, 1);
+  const down = 1 - up;
+  if (m.sinceDeath !== null) {
+    // The knees go first, then it falls on its face.
+    const k = smooth(m.sinceDeath / 380);
+    const f = smooth(m.sinceDeath, 300, 800);
+    body.rotation.set((Math.PI / 2) * f, 0, 0);
+    body.position.set(0, -0.42 * k * (1 - f) + 0.13 * f, -0.75 * f);
+    for (const s of ['l', 'r']) {
+      r.turn(`th_${s}`, -0.2 * k * (1 - f));
+      r.turn(`sh_${s}`, 1.5 * k * (1 - f) + (s === 'l' ? 0.35 : 0) * f);
+    }
+    r.turn('spine', 0.35 * k * (1 - f));
+    r.turn('head', 0.5 * k * (1 - f) - 0.1 * f, 0.9 * f);
+    r.turn('ua_l', -2.2 * f, 0, 0.5 * f);
+    r.turn('ua_r', 0.2 * f, 0, -0.35 * f);
+    r.turn('jaw', 0.3);
+    return;
+  }
+  const walk = clamp(m.speed / 1, 0, 1) * up;
+  const phase = m.stride * Math.PI * 2;
+  const step = Math.sin(phase);
+  legs(r, phase, 0.42 * walk, 0.6 * walk, 0.55);
+  for (const [side, s] of [['l', 1], ['r', -1]] as const) {
+    // Kneeling: shins folded back along the floor. Rising, the left foot plants first.
+    const fold = side === 'l' ? 1 - smooth(up, 0, 0.75) : down;
+    r.turn(`th_${side}`, -0.22 * fold - (side === 'l' ? 0.9 * pulse(up, 1) : 0) - 0.06, 0, s * 0.06);
+    r.turn(`sh_${side}`, 1.62 * fold + (side === 'l' ? 0.75 * pulse(up, 1) : 0) + 0.12);
+    r.turn(`ft_${side}`, 0.35 * fold);
+    r.turn(`ua_${side}`, -0.55 * down - 0.1, 0, s * (0.04 + 0.1 * walk));
+    r.turn(`fa_${side}`, -1.1 * down - 0.25);
+  }
+  const sway = Math.sin(m.time * 1.1);
+  r.turn('hips', 0, step * 0.12 * walk, Math.cos(phase) * 0.09 * walk);
+  r.turn('spine', 0.18 + 0.3 * down, 0, sway * 0.03);
+  r.turn('chest', 0.14 + 0.3 * down, -step * 0.12 * walk, -0.06);
+  r.turn('neck', -0.1 + 0.3 * down);
+  r.turn('head', -0.12 + 0.45 * down + (t > 0 && t < 1 ? Math.sin(m.time * 23) * 0.06 : 0), Math.sin(m.time * 0.7) * 0.12 * up, (0.28 + sway * 0.06) * up);
+  r.turn('jaw', 0.08 + 0.3 * up * (0.6 + 0.4 * Math.sin(m.time * 2.1)));
+  if (m.fighting) {
+    // Reaching
+    r.turn('ua_l', (-1.05 + sway * 0.08) * up, 0, -0.08 * up);
+    r.turn('ua_r', (-0.75 - sway * 0.08) * up, 0, 0.05 * up);
+    r.turn('hand_l', 0.35 * up);
+  }
+  if (m.sinceSwing < 620) {
+    // Both hands up, then all its weight comes down on you.
+    const s = m.sinceSwing / 620;
+    const lift = s < 0.2 ? 1 : 1 - smooth(s, 0.2, 0.5);
+    const fall = smooth(s, 0.2, 0.5) * (1 - smooth(s, 0.6, 1));
+    for (const side of ['l', 'r']) {
+      r.turn(`ua_${side}`, -1.4 * lift + 0.35 * fall);
+      r.turn(`fa_${side}`, -0.5 * lift + 0.1 * fall);
+    }
+    r.turn('spine', -0.2 * lift + 0.35 * fall);
+    r.turn('chest', -0.15 * lift + 0.3 * fall);
+    r.turn('head', 0.1 * lift - 0.35 * fall);
+    r.turn('jaw', 0.4);
+  }
+  body.rotation.set(0, 0, m.reeling ? Math.sin(m.time * 7) * 0.12 : 0);
+  body.position.set(0, -0.46 * down - 0.01 + Math.abs(Math.cos(phase)) * 0.03 * walk, pulse(m.sinceSwing, 420) * 0.25);
 }

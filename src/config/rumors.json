@@ -8,6 +8,13 @@
       "clearWhen": { "type": "entityDead", "entityId": "ogre" }
     },
     {
+      "id": "rumor-crypt",
+      "text": "The Morvanes buried their dead in Thornwood, back when there were Morvanes. One was laid down wearing an amulet worth more than this outpost. Three went to fetch it last autumn. They were last seen camped in the western grove, north-west of the gate. Nobody has gone to fetch them.",
+      "trigger": "gameStart",
+      "pointsTo": "crypt-tomb",
+      "clearWhen": { "type": "flag", "flag": "amuletFound" }
+    },
+    {
       "id": "rumor-ridge",
       "text": "Scouts report a path beyond the ridge, past the old ore camp. No one has walked it in a generation.",
       "trigger": "ogreDefeated",

@@ -251,9 +251,9 @@ describe('equipment', () => {
     const bag = structuredClone(p().bag);
     const equip = (set: 'wolfhide' | 'iron') => game.handle({ type: 'debug', entityId: p().id, action: { kind: 'equipSet', set } });
     equip('iron');
-    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor' });
+    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor', neck: null });
     equip('wolfhide');
-    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: null, head: 'wolfhideHelmet', chest: 'wolfhideJerkin' });
+    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: null, head: 'wolfhideHelmet', chest: 'wolfhideJerkin', neck: null });
     expect(p().bag).toEqual(bag);
   });
 
@@ -326,7 +326,7 @@ describe('the Mine Ogre', () => {
     advance(200);
     expect(game.state.flags.ogreDefeated).toBe(true);
     expect(game.state.map.hexes.find((h) => h.id === 'ridge')!.status).toBe('teaser');
-    expect(game.state.rumors.map((r) => r.id)).toEqual(['rumor-ridge']);
+    expect(game.state.rumors.map((r) => r.id)).toEqual(['rumor-crypt', 'rumor-ridge']);
   });
 });
 
@@ -510,7 +510,7 @@ describe('forge and tannery work orders', () => {
     advance(120_000);
     for (const output of ['ironArmor', 'ironShield', 'ironHelmet'] as const)
       game.handle({ type: 'collect', entityId: p().id, building: 'forge', output });
-    expect(p().equipment).toEqual({ mainHand: 'woodenSword', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor' });
+    expect(p().equipment).toEqual({ mainHand: 'woodenSword', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor', neck: null });
     expect(game.state.buildings.forge.ready).toEqual([]);
     const before = p().hp;
     const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;

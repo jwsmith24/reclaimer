@@ -19,9 +19,10 @@ export const GEAR = [
   'ironArmor',
   'wolfhideHelmet',
   'wolfhideJerkin',
+  'morvaneAmulet',
 ] as const;
 export type GearId = (typeof GEAR)[number];
-export const EQUIP_SLOTS = ['mainHand', 'offHand', 'head', 'chest'] as const;
+export const EQUIP_SLOTS = ['mainHand', 'offHand', 'head', 'chest', 'neck'] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 /** Anything a bag slot can hold. Gear never stacks. */
 export type ItemId = Material | GearId;
@@ -39,15 +40,15 @@ export interface BagSlot {
   count: number;
 }
 
-export type AbilityId = 'strike' | 'hamstring' | 'heavySwing' | 'bandage' | 'kick';
-export const ABILITY_ORDER: AbilityId[] = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick'];
+export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'mercy'] as const;
+export type AbilityId = (typeof ABILITY_ORDER)[number];
 export type EnemySpecialId = 'crushingBlow' | 'earthshatter';
 
 /** `oldTree` is the decor forest (world.trees); it never appears as a node entity. */
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
-export type EnemyType = 'wolf' | 'ogre';
+export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'zombie';
 export type BuildingId = 'lumberYard' | 'forge' | 'tannery';
-export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot';
+export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb';
 
 export interface Aura {
   id: 'slow';
@@ -157,6 +158,8 @@ export interface StructureEntity extends BaseEntity {
   structure: StructureKind;
   name: string;
   plot?: BuildingId;
+  /** Nothing more to do here: an opened tomb. */
+  spent?: boolean;
 }
 
 export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | StructureEntity;
@@ -172,6 +175,8 @@ export interface BuildingState {
 export type RumorClear =
   | { type: 'entityDead'; entityId: string }
   | { type: 'entityRemoved'; entityId: string }
+  /** Cleared once this has happened. */
+  | { type: 'flag'; flag: keyof GameState['flags'] }
   | { type: 'never' };
 
 export interface Rumor {
@@ -221,7 +226,9 @@ export interface GameState {
   felledTrees: Record<number, number>;
   rumors: Rumor[];
   map: MapState;
-  flags: { ogreDefeated: boolean; ironBladeCrafted: boolean };
+  flags: { ogreDefeated: boolean; ironBladeCrafted: boolean; amuletFound: boolean };
+  /** Ids of the clues read so far, in the order they were found. */
+  cluesFound: string[];
   stats: Stats;
   /** Live tuning values the debug panel can edit. */
   tuning: Record<DebugKey, number>;
@@ -263,7 +270,7 @@ export type DebugAction =
   | { kind: 'killTarget' }
   | { kind: 'fullHeal' }
   | { kind: 'equipSet'; set: DebugGearSet }
-  | { kind: 'teleport'; to: 'ogre' | 'base' };
+  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
 export type DebugGearSet = 'wolfhide' | 'iron';
@@ -277,7 +284,7 @@ export type DebugKey =
 // ---------------------------------------------------------------------------
 // Events: core -> client
 
-export type PanelId = 'stash' | 'board' | 'plot' | 'loot' | 'campfire';
+export type PanelId = 'stash' | 'board' | 'plot' | 'loot' | 'campfire' | 'clue';
 
 export type GameEvent =
   | {
@@ -288,7 +295,7 @@ export type GameEvent =
       ability: string | null;
       auto: boolean;
     }
-  | { type: 'healed'; targetId: string; amount: number }
+  | { type: 'healed'; targetId: string; amount: number; ability: string }
   | { type: 'missed'; sourceId: string; targetId: string; text: string }
   | { type: 'itemAdded'; entityId: string; item: ItemId; count: number }
   | { type: 'equipped'; entityId: string; slot: EquipSlot; item: GearId | null }
@@ -296,6 +303,8 @@ export type GameEvent =
   | { type: 'notice'; message: string; tone?: 'good' | 'info' | 'warn' }
   | { type: 'died'; entityId: string }
   | { type: 'howl'; entityId: string }
+  /** The player went through the crypt's door, one way or the other. */
+  | { type: 'travelled'; entityId: string }
   | { type: 'castStarted'; entityId: string; name: string; interruptible: boolean }
   | { type: 'interrupted'; sourceId: string; targetId: string; name: string }
   | {

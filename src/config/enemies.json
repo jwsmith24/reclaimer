@@ -25,6 +25,49 @@
         { "item": "meat", "chance": 0.4, "min": 1, "max": 2 }
       ]
     },
+    "goblin": {
+      "name": "Thornwood Goblin",
+      "health": 60,
+      "damageMin": 4,
+      "damageMax": 7,
+      "swingIntervalSeconds": 1.8,
+      "speed": 5.8,
+      "radius": 0.45,
+      "attackRange": 1.5,
+      "aggroRadius": 9,
+      "leashDistance": 28,
+      "respawnSeconds": 300,
+      "wanderRadius": 2,
+      "packAggro": true,
+      "fleeAtHealthPercent": 0.3,
+      "fleeChance": 0.4,
+      "fleeSeconds": 3,
+      "fleeSpeedMultiplier": 0.85,
+      "howlRadius": 15,
+      "loot": [
+        { "item": "ore", "chance": 0.5, "min": 1, "max": 2 },
+        { "item": "herb", "chance": 0.4, "min": 1, "max": 1 },
+        { "item": "wood", "chance": 0.3, "min": 1, "max": 2 }
+      ]
+    },
+    "zombie": {
+      "name": "Restless Morvane",
+      "health": 125,
+      "damageMin": 12,
+      "damageMax": 17,
+      "swingIntervalSeconds": 2.3,
+      "speed": 2.9,
+      "radius": 0.5,
+      "attackRange": 1.6,
+      "aggroRadius": 6,
+      "leashDistance": 30,
+      "respawnSeconds": null,
+      "wanderRadius": 0,
+      "riseSeconds": 1.6,
+      "loot": [
+        { "item": "herb", "chance": 0.5, "min": 1, "max": 1 }
+      ]
+    },
     "ogre": {
       "name": "Mine Ogre",
       "health": 600,
