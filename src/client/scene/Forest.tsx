@@ -20,7 +20,7 @@ const wind = { value: 0 };
  * that point out of the crown; the usual flip for back faces would turn half of them black.
  * `sway` bends the model in the wind, more the higher up a vertex is.
  */
-function forestMaterial(sway = 0): THREE.MeshLambertMaterial {
+export function forestMaterial(sway = 0): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     s.uniforms.uWind = wind;
@@ -46,19 +46,18 @@ function forestMaterial(sway = 0): THREE.MeshLambertMaterial {
   return m;
 }
 
-const geometryOf = (g: { scene: THREE.Object3D }) => bakedParts(g.scene)[0].geometry;
+export const geometryOf = (g: { scene: THREE.Object3D }) => bakedParts(g.scene)[0].geometry;
 
-/** One forest model placed in the world, with its own material so hover glow stays per entity. */
-export function ForestModel({
-  name,
-  scale = 1,
-  sway = 0,
-  ...props
-}: { name: string; scale?: number; sway?: number } & Omit<ThreeElements['mesh'], 'scale'>) {
-  const gltf = useGltf(model(name));
+type OwnModelProps = { name: string; scale?: number; sway?: number } & Omit<ThreeElements['mesh'], 'scale'>;
+
+/** One of our own models placed in the world, with its own material so hover glow stays per entity. */
+export function OwnModel({ path, scale = 1, sway = 0, ...props }: Omit<OwnModelProps, 'name'> & { path: string }) {
+  const gltf = useGltf(path);
   const { geometry, material } = useMemo(() => ({ geometry: geometryOf(gltf), material: forestMaterial(sway) }), [gltf, sway]);
   return <mesh geometry={geometry} material={material} scale={scale} castShadow receiveShadow {...props} />;
 }
+
+export const ForestModel = ({ name, ...props }: OwnModelProps) => <OwnModel path={model(name)} {...props} />;
 
 // --------------------------------------------------------------------------
 // The old pines

@@ -44,18 +44,3 @@ export function clickable(id: string, kind: 'target' | 'interact') {
     },
   };
 }
-
-export const COLORS = {
-  grass: '#5d7a3a',
-  grassDark: '#41592a',
-  dirt: '#7a6244',
-  road: '#8a7352',
-  stone: '#7d7a72',
-  wood: '#6b4a2b',
-  woodLight: '#9a7246',
-  pine: '#2f5a33',
-  pineLight: '#3d7040',
-  player: '#3f7fd8',
-  wolf: '#8a8d92',
-  ogre: '#6f7a4a',
-};

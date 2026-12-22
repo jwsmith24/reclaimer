@@ -12,111 +12,11 @@ import random
 
 import bpy
 import numpy as np
-from mathutils import Vector as V, noise
+from mathutils import Vector as V
 
-OUT = os.path.abspath("public/models/forest")
-os.makedirs(OUT, exist_ok=True)
-UP = V((0, 0, 1))
+from kit import BARK, CUT, DEAD, MOSS, OLD_NEEDLE, UP, YOUNG_NEEDLE, Builder, boulder, mix, out_dir, shade
 
-# Linear RGB. Everything stays dark and desaturated: the light does the rest.
-BARK = (0.100, 0.080, 0.064)
-DEAD = (0.150, 0.135, 0.118)
-CUT = (0.300, 0.215, 0.130)
-MOSS = (0.070, 0.092, 0.028)
-OLD_NEEDLE = ((0.032, 0.050, 0.034), (0.090, 0.118, 0.072))
-YOUNG_NEEDLE = ((0.045, 0.080, 0.030), (0.150, 0.195, 0.070))
-STONE = (0.150, 0.150, 0.148)
-
-
-def mix(a, b, t):
-    return tuple(x + (y - x) * t for x, y in zip(a, b))
-
-
-def shade(c, q):
-    return tuple(x * q for x in c)
-
-
-class Builder:
-    """Collects triangles and quads with a color and a normal per vertex."""
-
-    def __init__(self):
-        self.v, self.f, self.c, self.n = [], [], [], []
-
-    def add(self, points, colors, normals, faces):
-        s = len(self.v)
-        self.v += points
-        self.c += colors
-        self.n += [n.normalized() for n in normals]
-        self.f += [tuple(s + i for i in f) for f in faces]
-
-    def tube(self, pts, rads, sides, color, rough=0.0, moss_to=0.0):
-        P, C, N = [], [], []
-        for i, (p, r) in enumerate(zip(pts, rads)):
-            d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
-            a = d.cross(V((0.3, 1, 0.2))).normalized()
-            b = d.cross(a)
-            for k in range(sides):
-                t = k / sides * math.tau
-                o = a * math.cos(t) + b * math.sin(t)
-                ridge = noise.noise(V((math.cos(t) * 2.5, math.sin(t) * 2.5, p.z * 0.6)))
-                q = p + o * r * (1 + rough * ridge * 1.6)
-                c = shade(color, 0.8 + 0.55 * noise.noise(q * 2.5) + rough * ridge)
-                if moss_to:
-                    m = max(0, 0.25 + noise.noise(q * 0.9 + V((5, 0, 0)))) * max(0, 1 - q.z / moss_to)
-                    c = mix(c, MOSS, min(1, m * 1.6))
-                P.append(q)
-                C.append(c)
-                N.append(o)
-        F = [
-            (i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k)
-            for i in range(len(pts) - 1)
-            for k in range(sides)
-        ]
-        self.add(P, C, N, F)
-
-    def bough(self, p, d, size, pairs, tones, rnd, axis):
-        """A drooping spray of needles. Normals point up and out, so crowns light softly."""
-        side = d.cross(UP)
-        side = side.normalized() if side.length > 0.1 else V((1, 0, 0))
-        out = V((p.x - axis.x, p.y - axis.y, 0))
-        nrm = UP * 0.9 + (out.normalized() * 0.6 if out.length > 0.05 else V((0, 0, 0)))
-        width = 0.62 / pairs
-        for j in range(pairs):
-            f = j / max(1, pairs - 1)
-            c = p + d * size * f * 0.85
-            for sg in (-1, 1):
-                reach = side * sg * rnd.uniform(0.6, 1.0) * (1 - 0.55 * f) + d * rnd.uniform(0.3, 0.6)
-                tip = c + reach * size * 0.6 - UP * rnd.uniform(0.12, 0.42) * size
-                w = d * size * width
-                q = rnd.uniform(0.65, 1.25)
-                dark, light = shade(tones[0], q), shade(tones[1], q)
-                self.add([c - w, c + w, tip], [dark, dark, light], [nrm, nrm, nrm + side * sg * 0.4], [(0, 1, 2)])
-
-    def export(self, name):
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        me = bpy.data.meshes.new(name)
-        me.from_pydata(self.v, [], self.f)
-        me.update()
-        ca = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
-        ca.data.foreach_set("color", np.array([(*(max(0, x) for x in c), 1) for c in self.c], "f").ravel())
-        me.color_attributes.active_color = ca
-        me.shade_smooth()
-        me.normals_split_custom_set_from_vertices(self.n)
-        m = bpy.data.materials.new("forest")
-        m.use_nodes = True
-        nodes = m.node_tree.nodes
-        bsdf = next(x for x in nodes if x.type == "BSDF_PRINCIPLED")
-        vc = nodes.new("ShaderNodeVertexColor")
-        vc.layer_name = "Color"
-        m.node_tree.links.new(vc.outputs[0], bsdf.inputs["Base Color"])
-        me.materials.append(m)
-        o = bpy.data.objects.new(name, me)
-        bpy.context.scene.collection.objects.link(o)
-        o.select_set(True)
-        path = f"{OUT}/{name}.glb"
-        bpy.ops.export_scene.gltf(filepath=path, use_selection=True)
-        me.calc_loop_triangles()
-        print(f"ART {name}: {len(me.loop_triangles)} tris, {os.path.getsize(path) // 1024} KB")
+OUT = out_dir("forest")
 
 
 def roots(b, rnd, r, sides, color):
@@ -184,7 +84,7 @@ def pine(name, seed, height, girth, lean, bare, reach, tones, boughs, far, dead=
         for k in range(3):
             a = k * 2.1
             b.bough(axis(H * 0.955), (UP + V((math.cos(a), math.sin(a), 0)) * 0.25).normalized(), 0.6, 2 if far else 5, tones, r, axis(H))
-    b.export(name + ("_far" if far else ""))
+    b.export(OUT, name + ("_far" if far else ""))
 
 
 def stump(name, seed, r, h):
@@ -199,37 +99,13 @@ def stump(name, seed, r, h):
         a = rnd.uniform(0, 1.6)
         p = V((math.cos(a) * r * 0.75, math.sin(a) * r * 0.75, h - 0.05))
         b.tube([p, p + V((rnd.uniform(-0.04, 0.04), rnd.uniform(-0.04, 0.04), rnd.uniform(0.12, 0.32)))], [r * 0.14, 0.005], 3, CUT)
-    b.export(name)
+    b.export(OUT, name)
 
 
-def rock(name, seed, sx, sy, h, cuts, sub=3):
-    """A boulder split along random planes, mossy on top."""
-    rnd = random.Random(seed)
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub, radius=1)
-    me = bpy.context.object.data
-    pts = [v.co.copy() for v in me.vertices]
-    faces = [tuple(p.vertices) for p in me.polygons]
-    for _ in range(cuts):
-        n = V((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0.15, 0.7))).normalized()
-        k = rnd.uniform(0.5, 0.8)
-        pts = [p - n * max(0, p.dot(n) - k) for p in pts]
-    off = V((seed, 0, 0))
-    pts = [p * (1 + 0.10 * noise.noise(p * 2.2 + off) + 0.05 * noise.noise(p * 5 + off)) for p in pts]
-    top = max(p.z for p in pts)
-    pts = [V((p.x * sx, p.y * sy, (p.z + 0.35) / (top + 0.35) * h)) for p in pts]
+def rock(name, *shape):
     b = Builder()
-    for f in faces:
-        tri = [pts[i] for i in f]
-        n = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
-        c = (tri[0] + tri[1] + tri[2]) / 3
-        if max(p.z for p in tri) < -0.05:
-            continue
-        tone = shade(STONE, 0.95 + 0.6 * noise.noise(c * 1.7 + off) + rnd.uniform(-0.07, 0.07))
-        moss = max(0, n.z - 0.45) * max(0, 0.45 + 1.3 * noise.noise(c * 1.3 - off)) * 2.2
-        tone = mix(mix(tone, MOSS, min(0.85, moss)), (0.05, 0.045, 0.035), max(0, 0.45 - c.z / h))
-        b.add(tri, [tone] * 3, [n] * 3, [(0, 1, 2)])
-    b.export(name)
+    boulder(b, *shape)
+    b.export(OUT, name)
 
 
 def blades(b, rnd, n, spread, h, w, tones, bend):
@@ -249,7 +125,7 @@ def blades(b, rnd, n, spread, h, w, tones, bend):
 def undergrowth():
     b = Builder()
     blades(b, random.Random(1), 9, 0.28, 0.5, 0.022, ((0.030, 0.036, 0.014), (0.165, 0.150, 0.070)), 0.7)
-    b.export("grass")
+    b.export(OUT, "grass")
 
     b, rnd = Builder(), random.Random(2)
     for k in range(7):
@@ -259,7 +135,7 @@ def undergrowth():
         P = [V((0, 0, 0)), d * L * 0.4 + UP * L * 0.6, d * L + UP * L * 0.45]
         for i in (0, 1):
             b.bough(P[i], (P[i + 1] - P[i]).normalized(), L * 0.55, 4, ((0.026, 0.042, 0.016), (0.085, 0.105, 0.035)), rnd, V((0, 0, 0)))
-    b.export("fern")
+    b.export(OUT, "fern")
 
     b, rnd = Builder(), random.Random(3)
     for k in range(9):
@@ -271,13 +147,62 @@ def undergrowth():
         for s in (-1, 1):
             e = p1 + (d.cross(UP) * s * 0.4 + d * 0.3 + UP * rnd.uniform(0.15, 0.4)) * 0.8
             b.tube([p1, e], [0.012, 0.002], 3, DEAD)
-    b.export("bramble")
+    b.export(OUT, "bramble")
 
     b, rnd = Builder(), random.Random(4)
     b.tube([V((-1.3, 0, 0.05)), V((-0.4, 0.08, 0.1)), V((0.5, 0.02, 0.09)), V((1.4, -0.12, 0.05))], [0.13, 0.14, 0.11, 0.05], 7, DEAD, 0.3, 0.45)
     for x, s in ((-0.5, 1), (0.2, -1), (0.8, 1)):
         b.tube([V((x, 0, 0.12)), V((x + 0.3, s * 0.4, 0.28)), V((x + 0.45, s * 0.7, 0.2))], [0.04, 0.025, 0.004], 4, DEAD)
-    b.export("deadwood")
+    b.export(OUT, "deadwood")
+
+
+def silverleaf():
+    """The healing herb: felted silver leaves around pale flower spikes, easy to pick out of the grass."""
+    leaf, rib = (0.300, 0.345, 0.300), (0.120, 0.155, 0.105)
+    b, rnd = Builder(), random.Random(6)
+    for ring, (count, size, rise) in enumerate(((8, 0.52, 0.35), (7, 0.44, 0.75), (5, 0.32, 1.25))):
+        for k in range(count):
+            a = k * math.tau / count + ring * 0.5 + rnd.uniform(-0.15, 0.15)
+            d = V((math.cos(a), math.sin(a), 0))
+            side = d.cross(UP)
+            L = size * rnd.uniform(0.85, 1.15)
+            q = rnd.uniform(0.8, 1.15)
+            P, C, N = [], [], []
+            for t, w in ((0, 0.03), (0.3, 0.17), (0.62, 0.15), (0.86, 0.07), (1, 0)):
+                mid = d * L * (0.08 + t * 0.9) + UP * L * (rise * t - 0.75 * t * t + 0.06)
+                for s in (-1, 0, 1):  # a keel down the middle, edges lifted
+                    P.append(mid + side * s * w * L + UP * abs(s) * w * L * 0.45)
+                    C.append(shade(rib if s == 0 and t < 0.9 else mix(rib, leaf, 0.35 + 0.65 * t), q))
+                    N.append(UP + d * 0.25 - side * s * 0.4)
+            b.add(P, C, N, [(3 * i + s, 3 * i + s + 1, 3 * i + s + 4, 3 * i + s + 3) for i in range(4) for s in (0, 1)])
+    for k in range(3):
+        a = k * 2.2 + 0.4
+        lean = V((math.cos(a), math.sin(a), 0))
+        h = 0.92 - k * 0.13
+        stem = lambda t: lean * (0.05 + 0.17 * t * t) + UP * h * t
+        b.tube([stem(0), stem(0.5), stem(1)], [0.014, 0.011, 0.005], 4, rib)
+        for i in range(13):  # small bells up the stalk
+            t = 0.5 + i / 24
+            c = i * 2.4
+            o = V((math.cos(c), math.sin(c), 0.25))
+            r = 0.055 * (1.35 - t) + 0.012
+            p = stem(t) + o * r
+            tone = shade((0.50, 0.50, 0.56), rnd.uniform(0.8, 1.1))
+            x = o.cross(UP).normalized() * r
+            b.add([p - x, p + x, p + UP * r * 1.3, p + o * r * 1.4 - UP * r * 0.4], [tone] * 3 + [shade(tone, 0.7)], [o + UP * 0.4] * 4, [(0, 1, 2), (0, 3, 1)])
+    b.export(OUT, "silverleaf")
+
+    b, rnd = Builder(), random.Random(7)  # picked: cut stems and a few bruised leaves
+    for k in range(5):
+        a = k * 1.3
+        p = V((math.cos(a), math.sin(a), 0)) * 0.06
+        b.tube([p, p * 1.6 + UP * rnd.uniform(0.07, 0.15)], [0.014, 0.011], 4, rib)
+    for k in range(5):
+        a = k * 1.26 + 0.4
+        d = V((math.cos(a), math.sin(a), 0))
+        x = d.cross(UP) * 0.05
+        b.add([d * 0.05 + UP * 0.03, d * 0.18 + x + UP * 0.05, d * 0.32 + UP * 0.015, d * 0.18 - x + UP * 0.05], [shade(rib, 0.7), shade(leaf, 0.45), shade(leaf, 0.35), shade(leaf, 0.45)], [UP] * 4, [(0, 1, 2, 3)])
+    b.export(OUT, "silverleaf_cut")
 
 
 def ground():
@@ -317,4 +242,5 @@ rock("rock_a", 5, 1.45, 1.15, 1.5, 11)
 rock("rock_b", 9, 0.85, 0.7, 1.05, 9, 2)
 rock("rock_c", 14, 1.0, 0.8, 0.6, 9, 2)
 undergrowth()
+silverleaf()
 ground()

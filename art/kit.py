@@ -1,0 +1,276 @@
+"""Shared parts for the Blender art scripts: colors, and a mesh builder that exports glTF."""
+import math
+import os
+import random
+
+import bpy
+import numpy as np
+from mathutils import Vector as V, noise
+from mathutils.bvhtree import BVHTree
+
+UP = V((0, 0, 1))
+
+
+def out_dir(name):
+    path = os.path.abspath(f"public/models/{name}")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+# Linear RGB. Everything stays dark and desaturated: the light does the rest.
+BARK = (0.100, 0.080, 0.064)
+DEAD = (0.150, 0.135, 0.118)
+CUT = (0.300, 0.215, 0.130)
+MOSS = (0.070, 0.092, 0.028)
+OLD_NEEDLE = ((0.032, 0.050, 0.034), (0.090, 0.118, 0.072))
+YOUNG_NEEDLE = ((0.045, 0.080, 0.030), (0.150, 0.195, 0.070))
+STONE = (0.150, 0.150, 0.148)
+
+
+def mix(a, b, t):
+    return tuple(x + (y - x) * t for x, y in zip(a, b))
+
+
+def shade(c, q):
+    return tuple(x * q for x in c)
+
+
+def attach_skeleton(o, bones, weights):
+    rig = bpy.data.objects.new("rig", bpy.data.armatures.new("rig"))
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    rig.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, parent, head, tail in bones:
+        e = rig.data.edit_bones.new(name)
+        e.head, e.tail = (V((x, -z, y)) for x, y, z in (head, tail))
+        if parent:
+            e.parent = rig.data.edit_bones[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    groups = {b[0]: o.vertex_groups.new(name=b[0]) for b in bones}
+    for i, w in enumerate(weights):
+        for bone, x in w.items():
+            groups[bone].add([i], x, "REPLACE")
+    o.parent = rig
+    o.modifiers.new("rig", "ARMATURE").object = rig
+
+
+class Builder:
+    """Collects triangles and quads with a color and a normal per vertex."""
+
+    def __init__(self):
+        self.v, self.f, self.c, self.n = [], [], [], []
+
+    def add(self, points, colors, normals, faces):
+        s = len(self.v)
+        self.v += points
+        self.c += colors
+        self.n += [n.normalized() for n in normals]
+        self.f += [tuple(s + i for i in f) for f in faces]
+
+    def tube(self, pts, rads, sides, color, rough=0.0, moss_to=0.0):
+        P, C, N = [], [], []
+        for i, (p, r) in enumerate(zip(pts, rads)):
+            d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            a = d.cross(V((0.3, 1, 0.2))).normalized()
+            b = d.cross(a)
+            for k in range(sides):
+                t = k / sides * math.tau
+                o = a * math.cos(t) + b * math.sin(t)
+                ridge = noise.noise(V((math.cos(t) * 2.5, math.sin(t) * 2.5, p.z * 0.6)))
+                q = p + o * r * (1 + rough * ridge * 1.6)
+                c = shade(color, 0.8 + 0.55 * noise.noise(q * 2.5) + rough * ridge)
+                if moss_to:
+                    m = max(0, 0.25 + noise.noise(q * 0.9 + V((5, 0, 0)))) * max(0, 1 - q.z / moss_to)
+                    c = mix(c, MOSS, min(1, m * 1.6))
+                P.append(q)
+                C.append(c)
+                N.append(o)
+        F = [
+            (i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k)
+            for i in range(len(pts) - 1)
+            for k in range(sides)
+        ]
+        self.add(P, C, N, F)
+
+    def bough(self, p, d, size, pairs, tones, rnd, axis):
+        """A drooping spray of needles. Normals point up and out, so crowns light softly."""
+        side = d.cross(UP)
+        side = side.normalized() if side.length > 0.1 else V((1, 0, 0))
+        out = V((p.x - axis.x, p.y - axis.y, 0))
+        nrm = UP * 0.9 + (out.normalized() * 0.6 if out.length > 0.05 else V((0, 0, 0)))
+        width = 0.62 / pairs
+        for j in range(pairs):
+            f = j / max(1, pairs - 1)
+            c = p + d * size * f * 0.85
+            for sg in (-1, 1):
+                reach = side * sg * rnd.uniform(0.6, 1.0) * (1 - 0.55 * f) + d * rnd.uniform(0.3, 0.6)
+                tip = c + reach * size * 0.6 - UP * rnd.uniform(0.12, 0.42) * size
+                w = d * size * width
+                q = rnd.uniform(0.65, 1.25)
+                dark, light = shade(tones[0], q), shade(tones[1], q)
+                self.add([c - w, c + w, tip], [dark, dark, light], [nrm, nrm, nrm + side * sg * 0.4], [(0, 1, 2)])
+
+    def box(self, p0, p1, w, h, color, segs=2, wear=0.0, taper=1.0, roll=0.0):
+        """A squared timber, plank or bar from p0 to p1, `w` wide and `h` thick, with flat sides."""
+        d = p1 - p0
+        L = d.length
+        d = d.normalized()
+        side = d.cross(UP) if abs(d.z) < 0.95 else V((1, 0, 0))
+        side = side.normalized()
+        up = side.cross(d).normalized()
+        if roll:
+            side, up = side * math.cos(roll) + up * math.sin(roll), up * math.cos(roll) - side * math.sin(roll)
+        tone = 0.82 + 0.4 * noise.random()
+        rings, cols = [], []
+        for i in range(segs + 1):
+            t = i / segs
+            k = 1 + (taper - 1) * t
+            ring = []
+            for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                q = p0 + d * L * t + side * sx * w / 2 * k + up * sz * h / 2 * k
+                q += (side * noise.noise(q * 3.1) + up * noise.noise(q * 3.1 + V((9, 0, 0)))) * wear
+                ring.append(q)
+            rings.append(ring)
+            cols.append([shade(color, tone * (0.88 + 0.5 * noise.noise(q * 2.3))) for q in ring])
+        for e in range(4):
+            f = (e + 1) % 4
+            nrm = (-up, side, up, -side)[e]
+            P, C = [], []
+            for ring, col in zip(rings, cols):
+                P += [ring[e], ring[f]]
+                C += [col[e], col[f]]
+            self.add(P, C, [nrm] * len(P), [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(segs)])
+        self.add(rings[0], [shade(c, 0.8) for c in cols[0]], [-d] * 4, [(3, 2, 1, 0)])
+        self.add(rings[-1], [shade(c, 1.1) for c in cols[-1]], [d] * 4, [(0, 1, 2, 3)])
+
+    def log(self, p0, p1, r0, r1, color, sides=8, rough=0.12, segs=3, ends=CUT, moss_to=0.0):
+        """A round timber with sawn ends."""
+        pts = [p0.lerp(p1, i / segs) for i in range(segs + 1)]
+        s = len(self.v)
+        self.tube(pts, [r0 + (r1 - r0) * i / segs for i in range(segs + 1)], sides, color, rough, moss_to)
+        d = (p1 - p0).normalized()
+        for first, n in ((s, -d), (s + segs * sides, d)):
+            rim = self.v[first:first + sides]
+            mid = sum(rim, V((0, 0, 0))) / sides
+            self.add([mid] + rim, [shade(ends, 0.6)] + [ends] * sides, [n] * (sides + 1), [(0, k + 1, (k + 1) % sides + 1) for k in range(sides)])
+
+    def block(self, c, size, color, rnd, yaw=0.0, wear=0.12, moss=0.0):
+        """A rough stone (or lump): a box with every corner knocked about."""
+        X = V((math.cos(yaw), math.sin(yaw), 0))
+        Y = V((-math.sin(yaw), math.cos(yaw), 0))
+        P = [
+            c + X * sx * size[0] / 2 * rnd.uniform(1 - wear * 2, 1) + Y * sy * size[1] / 2 * rnd.uniform(1 - wear * 2, 1)
+            + UP * sz * size[2] / 2 * rnd.uniform(1 - wear * 2, 1)
+            for sz in (-1, 1) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+        ]
+        tone = shade(color, rnd.uniform(0.7, 1.2))
+        for f in ((4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (3, 2, 1, 0)):
+            q = [P[i] for i in f]
+            n = (q[1] - q[0]).cross(q[2] - q[0])
+            col = mix(tone, MOSS, moss * rnd.uniform(0.3, 1)) if f[0] == 4 else tone
+            self.add(q, [shade(col, rnd.uniform(0.9, 1.1)) for _ in q], [n] * 4, [(0, 1, 2, 3)])
+
+    def sheet(self, fn, nu, nv, color, blotch=0.5, keep=None):
+        """A cloth or hide: `fn(u, v)` gives points for u and v from 0 to 1. `keep` can cut holes."""
+        P = [fn(i / nu, j / nv) for j in range(nv + 1) for i in range(nu + 1)]
+        w = nu + 1
+        N = []
+        for j in range(nv + 1):
+            for i in range(nu + 1):
+                du = P[j * w + min(i + 1, nu)] - P[j * w + max(i - 1, 0)]
+                dv = P[min(j + 1, nv) * w + i] - P[max(j - 1, 0) * w + i]
+                N.append(du.cross(dv))
+        C = []
+        for k, p in enumerate(P):
+            base = color((k % w) / nu, (k // w) / nv) if callable(color) else color
+            C.append(shade(base, 0.9 + blotch * noise.noise(p * 1.7) + blotch * 0.5 * noise.noise(p * 5)))
+        F = [
+            (j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i)
+            for j in range(nv) for i in range(nu)
+            if keep is None or keep((i + 0.5) / nu, (j + 0.5) / nv)
+        ]
+        self.add(P, C, N, F)
+
+    def occlude(self, ground=True, reach=2.2, floor=0.3):
+        """Bakes soft shadowing into the colors: corners, undersides and gaps go dark."""
+        verts, faces = list(self.v), list(self.f)
+        if ground:
+            s = len(verts)
+            verts += [V((-40, -40, 0)), V((40, -40, 0)), V((40, 40, 0)), V((-40, 40, 0))]
+            faces.append((s, s + 1, s + 2, s + 3))
+        tree = BVHTree.FromPolygons(verts, faces)
+        dirs = []
+        for k in range(28):  # evenly spread over the sphere
+            z = 1 - (2 * k + 1) / 28
+            r = math.sqrt(1 - z * z)
+            dirs.append(V((r * math.cos(k * 2.39996), r * math.sin(k * 2.39996), z)))
+        for i, (p, n) in enumerate(zip(self.v, self.n)):
+            o = p + n * 0.03
+            open_, total = 0.0, 0.0
+            for d in dirs:
+                w = d.dot(n)
+                if w <= 0.05:
+                    continue
+                total += w
+                hit = tree.ray_cast(o, d, reach)
+                open_ += w if hit[0] is None else w * (hit[3] / reach) ** 1.5
+            self.c[i] = shade(self.c[i], floor + (1 - floor) * (open_ / total if total else 1))
+
+    def export(self, out, name, skin=None):
+        """Writes a glb. `skin` is (bones, weights): (name, parent, head, tail) in game axes, and a {bone: weight} per vertex."""
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(self.v, [], self.f)
+        me.update()
+        ca = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+        ca.data.foreach_set("color", np.array([(*(max(0, x) for x in c), 1) for c in self.c], "f").ravel())
+        me.color_attributes.active_color = ca
+        me.shade_smooth()
+        me.normals_split_custom_set_from_vertices(self.n)
+        m = bpy.data.materials.new("forest")
+        m.use_nodes = True
+        nodes = m.node_tree.nodes
+        bsdf = next(x for x in nodes if x.type == "BSDF_PRINCIPLED")
+        vc = nodes.new("ShaderNodeVertexColor")
+        vc.layer_name = "Color"
+        m.node_tree.links.new(vc.outputs[0], bsdf.inputs["Base Color"])
+        me.materials.append(m)
+        o = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(o)
+        o.select_set(True)
+        if skin:
+            attach_skeleton(o, *skin)
+        path = f"{out}/{name}.glb"
+        bpy.ops.export_scene.gltf(filepath=path, use_selection=True)
+        me.calc_loop_triangles()
+        print(f"ART {name}: {len(me.loop_triangles)} tris, {os.path.getsize(path) // 1024} KB")
+
+
+def boulder(b, seed, sx, sy, h, cuts, sub=3, at=(0, 0, 0)):
+    """Adds a boulder split along random planes, mossy on top."""
+    rnd = random.Random(seed)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub, radius=1)
+    me = bpy.context.object.data
+    pts = [v.co.copy() for v in me.vertices]
+    faces = [tuple(p.vertices) for p in me.polygons]
+    for _ in range(cuts):
+        n = V((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0.15, 0.7))).normalized()
+        k = rnd.uniform(0.5, 0.8)
+        pts = [p - n * max(0, p.dot(n) - k) for p in pts]
+    off = V((seed, 0, 0))
+    pts = [p * (1 + 0.10 * noise.noise(p * 2.2 + off) + 0.05 * noise.noise(p * 5 + off)) for p in pts]
+    top = max(p.z for p in pts)
+    pts = [V((p.x * sx, p.y * sy, (p.z + 0.35) / (top + 0.35) * h)) for p in pts]
+    at = V(at)
+    for f in faces:
+        tri = [pts[i] for i in f]
+        n = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
+        c = (tri[0] + tri[1] + tri[2]) / 3
+        if max(p.z for p in tri) < -0.05:
+            continue
+        tone = shade(STONE, 0.95 + 0.6 * noise.noise(c * 1.7 + off) + rnd.uniform(-0.07, 0.07))
+        moss = max(0, n.z - 0.45) * max(0, 0.45 + 1.3 * noise.noise(c * 1.3 - off)) * 2.2
+        tone = mix(mix(tone, MOSS, min(0.85, moss)), (0.05, 0.045, 0.035), max(0, 0.45 - c.z / h))
+        b.add([p + at for p in tri], [tone] * 3, [n] * 3, [(0, 1, 2)])

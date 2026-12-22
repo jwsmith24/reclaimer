@@ -71,6 +71,7 @@ function Sun() {
       shadow-camera-near={1}
       shadow-camera-far={150}
       shadow-bias={-0.0005}
+      shadow-normalBias={0.05}
     />
   );
 }

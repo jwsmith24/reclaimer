@@ -1,0 +1,781 @@
+"""Builds the outpost and mine camp in Blender, headless. Run from the repo root:
+
+    uv run --python 3.13 --with bpy==5.3.1 --with numpy art/outpost.py
+
+Writes public/models/outpost/*.glb. Same rules as the forest: meters, vertex colors, seeded.
+Points are written in game axes through G(x, up, front): +front is the side facing the player.
+"""
+import math
+import random
+
+import bpy  # noqa: F401  (mathutils only exists once bpy is loaded)
+from mathutils import Vector as V, noise
+
+from kit import BARK, CUT, MOSS, UP, Builder, boulder, mix, out_dir, shade
+
+OUT = out_dir("outpost")
+
+WOOD = (0.165, 0.128, 0.094)  # weathered, more gray than brown
+DARK = (0.095, 0.070, 0.050)
+SAWN = (0.250, 0.180, 0.108)
+IRON = (0.074, 0.067, 0.060)
+STEEL = (0.200, 0.205, 0.215)
+RUST = (0.130, 0.058, 0.030)
+THATCH = (0.185, 0.145, 0.082)
+STONE = (0.150, 0.140, 0.124)
+CANVAS = (0.200, 0.172, 0.122)
+ROPE = (0.210, 0.165, 0.095)
+RED = (0.170, 0.020, 0.016)
+WOLF = (0.158, 0.143, 0.126)  # reads as wolf gray once the blue sky light is on it
+BONE = (0.400, 0.360, 0.270)
+CHAR = (0.016, 0.015, 0.014)
+SOIL = (0.075, 0.060, 0.044)
+
+
+def G(x, y, z):
+    return V((x, -z, y))
+
+
+def save(b, name, floor=0.42, **ao):
+    b.occlude(floor=floor, **ao)
+    b.export(OUT, name)
+
+
+def wrap(b, c, axis, r, turns=3, color=ROPE, t=0.025):
+    """Rope lashed around a round post at c."""
+    a = axis.cross(V((0.3, 1, 0.2))).normalized()
+    o = axis.cross(a)
+    n = turns * 7
+    pts = [c + axis * (i / n - 0.5) * turns * t * 2.1 + (a * math.cos(i / 7 * math.tau) + o * math.sin(i / 7 * math.tau)) * r for i in range(n + 1)]
+    b.tube(pts, [t] * len(pts), 4, color)
+
+
+def lump(b, c, sx, sy, sz, color, rnd, rough=0.2, rings=5, sides=8):
+    """A soft round shape: sacks, coals, skulls, heaps."""
+    P, C, N = [], [], []
+    off = V((rnd.uniform(0, 50), 0, 0))
+    for i in range(rings + 1):
+        th = math.pi * i / rings
+        for k in range(sides):
+            a = k / sides * math.tau
+            d = V((math.sin(th) * math.cos(a), math.sin(th) * math.sin(a), math.cos(th)))
+            q = 1 + rough * noise.noise(d * 1.6 + off)
+            P.append(c + V((d.x * sx, d.y * sy, d.z * sz)) * q)
+            C.append(shade(color, 0.9 + 0.5 * noise.noise(d * 3 + off)))
+            N.append(V((d.x / sx, d.y / sy, d.z / sz)))
+    F = [(i * sides + k, (i + 1) * sides + k, (i + 1) * sides + (k + 1) % sides, i * sides + (k + 1) % sides) for i in range(rings) for k in range(sides)]
+    b.add(P, C, N, F)
+
+
+def masonry(b, rnd, x0, x1, z0, z1, height, moss=0.35, course=0.3, length=0.55, y0=0.0):
+    """Rough stone courses filling a box. `height` may be a function of x, for broken tops."""
+    top = height if callable(height) else lambda x: height
+    row = 0
+    y = y0
+    while y < y0 + 8:
+        x = x0 - (0.2 if row % 2 else 0)
+        laid = False
+        while x < x1 - 0.08:
+            w = min(length * rnd.uniform(0.7, 1.35), x1 - x)
+            lo = max(x, x0)
+            w -= lo - x
+            mid = lo + w / 2
+            if w > 0.08 and y + course * 0.6 < y0 + top(mid):
+                last = y + course * 1.6 > y0 + top(mid)
+                b.block(G(mid, y + course / 2, (z0 + z1) / 2), (w * 1.03, abs(z1 - z0), course * 1.08), STONE, rnd, wear=0.07, moss=moss if last else 0)
+                laid = True
+            x = lo + w
+        if not laid:
+            return
+        y += course
+        row += 1
+
+
+def thatch(b, rnd, x0, x1, low, high, rows=6, color=THATCH, lip=0.3):
+    """One slope of thatch between two (y, z) edges, laid in shaggy overlapping rows."""
+    lo, hi = G(0, *low), G(0, *high)
+    up = (hi - lo).normalized()
+    nrm = up.cross(V((1, 0, 0)))
+    if nrm.z < 0:
+        nrm = -nrm
+    n = max(6, int((x1 - x0) / 0.12))
+    for r in range(rows):
+        a = lo.lerp(hi, r / rows)
+        z = lo.lerp(hi, min(1, (r + 1.35) / rows))
+        for k in range(n):
+            xa, xb = x0 + (x1 - x0) * k / n - 0.03, x0 + (x1 - x0) * (k + 1) / n + 0.03
+            drop = -up * rnd.uniform(0, lip) * rnd.random()
+            thick = nrm * rnd.uniform(0.13, 0.22)
+            q = rnd.uniform(0.65, 1.2)
+            m = max(0, noise.noise(V((xa * 0.7, r * 0.6, 3)))) * 0.7
+            c = mix(shade(color, q), MOSS, min(0.7, m))
+            X = V((1, 0, 0))
+            P = [a + X * xa + drop + thick * 0.4, a + X * xb + drop * 0.7 + thick * 0.4, z + X * xb + thick * 0.7, z + X * xa + thick * 0.7]
+            tilt = X * rnd.uniform(-0.25, 0.25)
+            b.add(P, [shade(c, 0.6), shade(c, 0.6), c, c], [nrm + tilt] * 4, [(0, 1, 2, 3)])
+            b.add([P[0], P[1], a + X * xb - nrm * 0.05, a + X * xa - nrm * 0.05], [shade(c, 0.5)] * 2 + [shade(c, 0.25)] * 2, [-up] * 4, [(0, 1, 2, 3)])
+    under = [lo + V((x0, 0, 0)), lo + V((x1, 0, 0)), hi + V((x1, 0, 0)), hi + V((x0, 0, 0))]
+    b.add([p - nrm * 0.05 for p in under], [shade(color, 0.35)] * 4, [-nrm] * 4, [(3, 2, 1, 0)])
+
+
+def boards(b, rnd, x0, x1, low, high, rows=5, color=WOOD, gone=0.0, wide=0.34):
+    """One slope of split shingles: short boards in overlapping rows, some slipped or missing."""
+    lo, hi = G(0, *low), G(0, *high)
+    up = (hi - lo).normalized()
+    nrm = up.cross(V((1, 0, 0)))
+    if nrm.z < 0:
+        nrm = -nrm
+    X = V((1, 0, 0))
+    step = (hi - lo).length / rows
+    n = max(3, round((x1 - x0) / wide))
+    for r in range(rows):
+        for k in range(n):
+            if rnd.random() < gone:
+                continue
+            x = x0 + (x1 - x0) * (k + 0.5) / n
+            a = lo + up * (r * step - rnd.uniform(0, 0.12)) + X * (x + rnd.uniform(-0.03, 0.03)) + nrm * 0.10
+            z = a + up * step * 1.25 - nrm * 0.07 + X * rnd.uniform(-0.05, 0.05)
+            c = mix(shade(color, rnd.uniform(0.75, 1.2)), MOSS, max(0, noise.noise(V((x * 0.8, r * 0.5, 7)))) * 1.1)
+            b.box(a, z, (x1 - x0) / n * rnd.uniform(0.86, 0.99), 0.045, c, 1, 0.012)
+    for f in (0.12, 0.5, 0.88):  # battens the shingles hang on
+        p = lo.lerp(hi, f) - nrm * 0.03
+        b.box(p + X * x0, p + X * x1, 0.1, 0.08, DARK, 3)
+
+
+def post(b, x, z, h, r=0.14, color=WOOD):
+    b.log(G(x, -0.15, z), G(x + 0.03, h, z), r * 1.1, r, color, 7, 0.16, 3, moss_to=1.0)
+
+
+def rail(b, p0, p1, r=0.1, color=WOOD):
+    b.log(p0, p1, r, r * 0.9, color, 6, 0.12, 3)
+
+
+# --------------------------------------------------------------------------
+# Palisade and gate
+
+
+def palisade():
+    for name, seed, h in (("stake_a", 1, 3.5), ("stake_b", 2, 3.35), ("stake_c", 3, 3.7)):
+        rnd = random.Random(seed)
+        b = Builder()
+        lean = G(rnd.uniform(-0.06, 0.06), 0, rnd.uniform(-0.05, 0.05))
+        pts = [G(0, -0.3, 0), G(0, h * 0.35, 0) + lean, G(0, h * 0.7, 0) - lean * 0.5, G(0, h - 0.55, 0)]
+        b.tube(pts, [0.31, 0.30, 0.285, 0.27], 8, WOOD, 0.22, 1.9)
+        b.tube([pts[-1], G(0.02, h - 0.2, 0.01), G(0.03, h, 0.02)], [0.27, 0.14, 0.015], 8, mix(WOOD, SAWN, 0.35), 0.1)
+        save(b, name)
+    b, rnd = Builder(), random.Random(4)
+    b.tube([G(0, -0.3, 0), G(0, 0.7, 0), G(0.05, 1.35, 0)], [0.31, 0.3, 0.27], 8, shade(WOOD, 0.75), 0.25, 1.9)
+    for k in range(6):  # snapped, not sawn
+        a = k * 1.05
+        o = G(math.cos(a) * 0.17, 0, math.sin(a) * 0.17)
+        b.tube([G(0.05, 1.15, 0) + o, G(0.05, 1.45 + rnd.uniform(0, 0.55), 0) + o * 1.1], [0.1, 0.008], 4, mix(WOOD, SAWN, 0.5))
+    save(b, "stake_broken")
+    # Four meters of cross rail, lashed to the stakes behind it.
+    b = Builder()
+    b.log(G(-2.05, 0, 0), G(2.05, 0.05, 0), 0.115, 0.095, DARK, 7, 0.18, 4)
+    for x in (-1.4, 0.1, 1.5):
+        wrap(b, G(x, 0.02, 0), V((1, 0, 0)), 0.14)
+    save(b, "stake_rail", ground=False)
+
+
+def gate():
+    g = 4.3
+    b, rnd = Builder(), random.Random(5)
+    for s in (-1, 1):
+        b.log(G(s * g, -0.3, 0), G(s * g, 5.5, 0), 0.44, 0.34, WOOD, 10, 0.2, 5, moss_to=2.4)
+        for y in (1.1, 3.5):
+            b.tube([G(s * g, y - 0.09, 0), G(s * g, y + 0.09, 0)], [0.45, 0.445], 10, IRON)
+        b.log(G(s * (g + 0.1), 3.1, 0.1), G(s * (g - 1.5), 4.55, 0.1), 0.13, 0.11, DARK, 6, 0.1)
+        b.box(G(s * g, 5.45, -0.55), G(s * g, 5.45, 0.55), 0.95, 0.12, DARK)
+    b.box(G(-g - 0.9, 4.75, 0), G(g + 0.9, 4.68, 0), 0.42, 0.44, WOOD, 7, 0.04)
+    b.box(G(-g - 0.5, 5.25, 0), G(g + 0.6, 5.3, 0), 0.26, 0.26, DARK, 7, 0.03)
+    for x in (-2.6, -0.9, 0.9, 2.5):
+        b.log(G(x, 4.85, 0), G(x + 0.05, 5.95 + rnd.uniform(-0.2, 0.25), 0), 0.13, 0.03, WOOD, 6)
+
+    # The charter banner, weather-torn, with a pale tower sewn on both sides.
+    def cloth(u, v):
+        return G((u - 0.5) * 1.7, 4.5 - v * 2.0 * (1 + 0.10 * math.sin(u * 19)), 0.34 + 0.10 * math.sin(u * 5 + v * 3) * v)
+
+    def dye(u, v):
+        tower = abs(u - 0.5) < 0.13 and 0.30 < v < 0.68 or abs(u - 0.5) < 0.21 and 0.22 < v < 0.34
+        return (0.30, 0.25, 0.16) if tower else shade(RED, 1.1 - v * 0.45)
+
+    b.sheet(cloth, 14, 14, dye, 0.35, lambda u, v: v < 0.80 + 0.17 * math.sin(u * 23) and not (0.12 < u < 0.22 and 0.62 < v < 0.7))
+    b.log(G(-1.0, 4.5, 0.34), G(1.0, 4.5, 0.34), 0.045, 0.045, DARK, 5)
+
+    # One leaf still hangs, swung open against the wall outside. The other is long gone.
+    for k in range(7):
+        x = g + 0.35 + k * 0.5
+        b.box(G(x, 0.15, 0.62), G(x + 0.02, 3.2 - (0.5 if k == 5 else 0) + rnd.uniform(-0.12, 0.1), 0.66), 0.47, 0.09, WOOD, 4, 0.02)
+    for y in (0.7, 2.6):
+        b.box(G(g + 0.1, y, 0.73), G(g + 3.6, y, 0.75), 0.07, 0.22, DARK, 4)
+        b.box(G(g - 0.1, y, 0.80), G(g + 1.3, y, 0.80), 0.02, 0.10, IRON, 1)
+    b.box(G(g + 0.3, 0.75, 0.72), G(g + 3.5, 2.55, 0.74), 0.07, 0.2, DARK, 4)
+    save(b, "gate")
+
+
+# --------------------------------------------------------------------------
+# Around the fire
+
+
+def camp_fire():
+    b, rnd = Builder(), random.Random(6)
+    for k in range(10):
+        a = k / 10 * math.tau + rnd.uniform(-0.1, 0.1)
+        s = rnd.uniform(0.3, 0.46)
+        b.block(G(math.sin(a) * 0.85, 0.12, math.cos(a) * 0.85), (s, s * 0.8, rnd.uniform(0.26, 0.4)), shade(STONE, 0.7), rnd, -a, 0.17)
+    lump(b, G(0, 0, 0), 0.72, 0.72, 0.1, CHAR, rnd, 0.3)
+    for k in range(5):
+        a = k * 1.26 + 0.3
+        b.log(G(math.sin(a) * 0.62, 0.08, math.cos(a) * 0.62), G(math.sin(a + 0.3) * -0.06, 0.5, math.cos(a + 0.3) * -0.06), 0.09, 0.06, mix(BARK, CHAR, 0.7), 6, 0.2, 3, CHAR)
+    top = G(0, 2.15, 0)
+    for k in range(3):  # tripod and pot
+        a = k * math.tau / 3 + 0.5
+        p = G(math.sin(a) * 1.15, -0.05, math.cos(a) * 1.15)
+        b.tube([p, top + (top - p) * 0.08], [0.045, 0.03], 5, DARK)
+    wrap(b, top, UP, 0.075, 3)
+    b.tube([top, G(0, 1.42, 0)], [0.012, 0.012], 4, IRON)
+    b.tube([G(0, y, 0) for y in (0.92, 0.95, 1.08, 1.25, 1.33, 1.36)], [0.05, 0.2, 0.3, 0.29, 0.25, 0.28], 10, IRON)
+    b.tube([G(math.cos(i / 6 * math.pi) * 0.27, 1.34 + math.sin(i / 6 * math.pi) * 0.12, 0) for i in range(7)], [0.012] * 7, 4, IRON)
+    b.add([G(0, 1.31, 0)] + [G(math.cos(k / 8 * math.tau) * 0.25, 1.31, math.sin(k / 8 * math.tau) * 0.25) for k in range(8)], [(0.09, 0.055, 0.025)] * 9, [UP] * 9, [(0, k + 1, (k + 1) % 8 + 1) for k in range(8)])
+    save(b, "campfire", floor=0.45)
+
+    b = Builder()
+    b.log(G(-1.1, 0.24, 0), G(1.1, 0.22, 0.05), 0.26, 0.23, BARK, 9, 0.25, 4, moss_to=0.6)
+    save(b, "log_seat")
+
+
+def chest():
+    b = Builder()
+    for y in (0.17, 0.42, 0.67):
+        for s in (-1, 1):
+            b.box(G(-0.75, y, s * 0.46), G(0.75, y, s * 0.46), 0.07, 0.24, WOOD, 4, 0.01)
+            b.box(G(s * 0.72, y, -0.45), G(s * 0.72, y, 0.45), 0.07, 0.24, WOOD, 3, 0.01)
+    lid = [(math.cos(i / 6 * math.pi) * 0.53, 0.80 + math.sin(i / 6 * math.pi) * 0.34) for i in range(7)]
+    for (z0, y0), (z1, y1) in zip(lid, lid[1:]):
+        n = G(0, (y0 + y1) / 2 - 0.8, (z0 + z1) / 2)
+        c = shade(WOOD, 0.8)
+        b.add([G(-0.8, y0, z0), G(0.8, y0, z0), G(0.8, y1, z1), G(-0.8, y1, z1)], [c, shade(c, 1.2), c, shade(c, 0.8)], [n] * 4, [(0, 1, 2, 3)])
+        for x in (-0.79, 0.79):
+            b.add([G(x, 0.8, 0), G(x, y0, z0), G(x, y1, z1)], [DARK] * 3, [G(x, 0, 0)] * 3, [(0, 1, 2)])
+        for x in (-0.52, 0.52):
+            f = 1.035
+            b.add([G(x + dx, 0.8 + (y - 0.8) * f, z * f) for dx, y, z in ((-0.06, y0, z0), (0.06, y0, z0), (0.06, y1, z1), (-0.06, y1, z1))], [IRON] * 4, [n] * 4, [(0, 1, 2, 3)])
+    for x in (-0.52, 0.52):
+        for s in (-1, 1):
+            b.box(G(x, 0.05, s * 0.505), G(x, 0.8, s * 0.505), 0.12, 0.03, IRON, 2)
+    b.box(G(-0.78, 0.79, 0.5), G(0.78, 0.79, 0.5), 0.04, 0.07, IRON, 3)
+    b.box(G(0, 0.55, 0.54), G(0, 0.86, 0.54), 0.24, 0.05, RUST, 1)
+    save(b, "chest")
+
+
+def board():
+    """The rumor board. Notices are pinned in code, on the side facing away from +front."""
+    b, rnd = Builder(), random.Random(8)
+    for x in (-1.0, 1.0):
+        b.log(G(x, -0.2, 0), G(x * 1.02, 2.75, 0), 0.12, 0.1, WOOD, 7, 0.2, 4, moss_to=1.2)
+    for k in range(5):
+        y = 1.05 + k * 0.245
+        b.box(G(-1.12, y, 0), G(1.12 - (0.18 if k == 3 else 0), y + rnd.uniform(-0.015, 0.015), 0), 0.07, 0.235, shade(WOOD, 1.15), 5, 0.008)
+    boards(b, rnd, -1.35, 1.35, (2.35, -0.55), (2.8, 0.0), 2)
+    boards(b, rnd, -1.35, 1.35, (2.35, 0.55), (2.8, 0.0), 2)
+    b.box(G(-1.4, 2.86, 0), G(1.4, 2.86, 0), 0.12, 0.08, DARK, 3)
+    save(b, "board", floor=0.45)
+
+
+# --------------------------------------------------------------------------
+# Loose props
+
+
+def barrel():
+    b = Builder()
+    ys = (0.0, 0.2, 0.5, 0.8, 1.0)
+    rs = (0.31, 0.365, 0.39, 0.365, 0.31)
+    n = 14
+    for k in range(n):  # one strip per stave, so each has its own tone
+        a0, a1 = k / n * math.tau, (k + 1) / n * math.tau
+        c = shade(WOOD, 0.8 + 0.45 * noise.random())
+        P = [G(math.cos(a) * r, y, math.sin(a) * r) for y, r in zip(ys, rs) for a in (a0, a1)]
+        m = G(math.cos((a0 + a1) / 2), 0, math.sin((a0 + a1) / 2))
+        b.add(P, [shade(c, 0.75 + 0.3 * (i // 2 in (1, 2, 3))) for i in range(10)], [m] * 10, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(4)])
+    for y, r in ((0.12, 0.372), (0.33, 0.404), (0.67, 0.404), (0.88, 0.372)):
+        b.tube([G(0, y - 0.035, 0), G(0, y + 0.035, 0)], [r, r], 14, RUST)
+    b.add([G(0, 0.95, 0)] + [G(math.cos(k / 14 * math.tau) * 0.31, 0.96, math.sin(k / 14 * math.tau) * 0.31) for k in range(14)], [shade(WOOD, 0.8)] * 15, [UP] * 15, [(0, k + 1, (k + 1) % 14 + 1) for k in range(14)])
+    save(b, "barrel")
+
+
+def crates():
+    for name, broken in (("crate", False), ("crate_open", True)):
+        b, rnd = Builder(), random.Random(9)
+        s = 0.5
+        for side in range(4):
+            a = side * math.pi / 2
+            X, Z = G(math.cos(a), 0, math.sin(a)), G(-math.sin(a), 0, math.cos(a))
+            for k in range(4):
+                if broken and rnd.random() < 0.3:
+                    continue
+                y = 0.13 + k * 0.245
+                b.box(X * -s + Z * s + UP * y, X * s * (rnd.uniform(-0.1, 0.6) if broken and k == 3 else 1) + Z * s + UP * y, 0.05, 0.225, WOOD, 2, 0.01)
+            for e in (-1, 1):
+                b.box(X * s * 0.86 * e + Z * (s + 0.04), X * s * 0.86 * e + Z * (s + 0.04) + UP * 1.0, 0.13, 0.04, DARK, 2)
+        for k in range(4):
+            if not broken:
+                b.box(G(-s, 1.0, -0.375 + k * 0.25), G(s, 1.0, -0.375 + k * 0.25), 0.235, 0.05, WOOD, 2, 0.01)
+            else:
+                b.box(G(-s, 0.05, -0.375 + k * 0.25), G(s, 0.05, -0.375 + k * 0.25), 0.235, 0.05, DARK, 1)
+        if broken:
+            b.box(G(0.6, 0.03, 0.9), G(1.2, 0.05, 0.4), 0.2, 0.05, WOOD, 2)
+            b.box(G(0.55, 0.0, -0.3), G(0.95, 0.75, -0.2), 0.22, 0.05, WOOD, 2)
+        save(b, name)
+
+
+def sacks():
+    b, rnd = Builder(), random.Random(10)
+    for x, z, s, y in ((0, 0, 0.34, 0.3), (0.55, 0.15, 0.3, 0.26), (0.25, 0.5, 0.31, 0.2)):
+        lump(b, G(x, y, z), s, s * 0.85, y * 1.1, CANVAS, rnd, 0.35, 7, 10)
+        if y > 0.25:
+            b.tube([G(x, y * 1.9, z), G(x + 0.02, y * 2.15, z), G(x + 0.05, y * 2.5, z)], [0.09, 0.05, 0.1], 7, CANVAS)
+            wrap(b, G(x + 0.02, y * 2.15, z), UP, 0.06, 2, ROPE, 0.018)
+    save(b, "sacks")
+
+
+def walls():
+    """What's left of the outpost's stone houses."""
+    for name, seed, L, h in (("ruin_a", 11, 4.6, 1.9), ("ruin_b", 12, 6.2, 2.5)):
+        b, rnd = Builder(), random.Random(seed)
+        masonry(b, rnd, -L / 2, L / 2, -0.32, 0.32, lambda x: h * (0.72 + 0.38 * math.sin(x * 1.5 + seed) + 0.2 * noise.noise(V((x * 2, seed, 0)))), 0.75, 0.32, 0.62)
+        for _ in range(12):
+            s = rnd.uniform(0.2, 0.45)
+            b.block(G(rnd.uniform(-L / 2, L / 2), s * 0.3, rnd.choice((-1, 1)) * rnd.uniform(0.5, 1.2)), (s, s * 0.8, s * 0.7), STONE, rnd, rnd.uniform(0, 3), 0.16, 0.6)
+        b.box(G(-L * 0.35, 0.1, 0.9), G(L * 0.12, 1.5, 0.2), 0.2, 0.18, CHAR, 4, 0.03)
+        save(b, name)
+
+
+def wagon():
+    b, rnd = Builder(), random.Random(13)
+
+    def wheel(c, ax, r=0.62):
+        a = ax.cross(UP)
+        a = a.normalized() if a.length > 0.2 else V((1, 0, 0))
+        o = ax.cross(a).normalized()
+        at = lambda t, k: c + (a * math.cos(t) + o * math.sin(t)) * k
+        b.tube([at(i / 14 * math.tau, r) for i in range(15)], [0.055] * 15, 5, WOOD)
+        for k in range(7):
+            b.tube([c, at(k / 7 * math.tau, r)], [0.035, 0.03], 4, WOOD)
+        b.tube([c - ax * 0.12, c + ax * 0.12], [0.1, 0.1], 7, IRON)
+
+    tip = lambda x, y, z: G(x, y + (x + 1.4) * 0.17, z)  # front axle gone, nose in the mud
+    for k in range(5):
+        b.box(tip(-1.5, 0.35, -0.6 + k * 0.3), tip(1.5, 0.35, -0.6 + k * 0.3), 0.28, 0.06, WOOD, 4, 0.01)
+    for s in (-1, 1):
+        for y in (0.55, 0.85):
+            if s == 1 and y > 0.8:
+                b.box(tip(-1.5, y, s * 0.74), tip(0.1, y - 0.15, s * 0.78), 0.05, 0.24, WOOD, 3)
+            else:
+                b.box(tip(-1.5, y, s * 0.74), tip(1.5, y, s * 0.74), 0.05, 0.25, WOOD, 4)
+        for x in (-1.4, 0, 1.4):
+            b.box(tip(x, 0.3, s * 0.79), tip(x, 1.0, s * 0.8), 0.1, 0.07, DARK, 1)
+        wheel(tip(0.95, 0.14, s * 0.95), G(0, 0, 1))
+    wheel(G(-1.9, 0.1, 1.0), (UP + G(0.12, 0, 0.1)).normalized())
+    b.log(tip(-1.5, 0.3, 0), G(-3.2, 0.05, 0.3), 0.07, 0.05, DARK, 6)
+    save(b, "wagon")
+
+
+def tents():
+    for name, torn in (("tent", False), ("tent_torn", True)):
+        b, rnd = Builder(), random.Random(14)
+        W, H, L = 1.75, 2.35, 2.1
+        sag = 0.55 if torn else 0.14
+        back = 0.75 if torn else H  # the torn one has lost its back pole
+        ridge = lambda t: H + (back - H) * t
+        for z, h in ((L, H), (-L, back)):
+            for s in (-1, 1):
+                b.log(G(s * W * 1.02, -0.1, z), G(-s * 0.16, h + 0.25, z), 0.055, 0.045, DARK, 5)
+            wrap(b, G(0, h, z), G(0, 0, 1), 0.09, 3)
+        b.log(G(0, H + 0.03, L + 0.3), G(0, back + 0.03, -L - 0.3), 0.055, 0.05, DARK, 5, 0.1, 5)
+        for s in (-1, 1):
+
+            def slope(u, v, s=s):
+                t = u if s < 0 else 1 - u
+                y = ridge(t) * (1 - v)
+                x = s * W * v
+                k = math.sin(v * math.pi) * sag * (0.7 + 0.5 * math.sin(t * math.pi * 2.0) ** 2)
+                fold = 0.035 * math.sin(t * 24) * v
+                return G(x * (1 - k * 0.32) + s * fold, max(0.02, y - k * 0.5), L - t * 2 * L)
+
+            hole = (lambda u, v, s=s: not (abs(u - 0.45 - 0.05 * math.sin(v * 6)) < 0.20 * (v - 0.2) + 0.018 * math.sin(v * 40) and s > 0) and not (v > 0.93 and math.sin(u * 31) > 0.2)) if torn else None
+            stain = lambda u, v: mix(CANVAS, (0.07, 0.065, 0.045), min(0.8, max(0, v - 0.45) * 1.5 + 0.25 * abs(math.sin(u * 9 + v * 2))))
+            b.sheet(slope, *((36, 24) if torn else (16, 10)), stain, 0.5, hole)
+        if not torn:  # a patch, guy ropes, and a door flap folded back
+            b.sheet(lambda u, v: G(0.62 + v * 0.42, H * (1 - (0.62 + v * 0.42) / W) + 0.02, 0.8 - u * 0.7), 2, 2, shade(CANVAS, 0.62), 0.3)
+            b.sheet(lambda u, v: G(-W * 0.95 * v - (1 - v) * 0.02 + u * 0.5 * v, H * (1 - v), L + 0.03 + 0.08 * math.sin(u * 6)), 4, 8, shade(CANVAS, 0.85), 0.4)
+            b.sheet(lambda u, v: G(-W * v * (1 - 2 * u) * 0.97, H * (1 - v), -L), 4, 6, shade(CANVAS, 0.7), 0.4)
+            lump(b, G(0.35, 0.1, -0.3), 0.5, 1.2, 0.13, shade(WOLF, 0.6), rnd, 0.3)
+            for s in (-1, 1):
+                b.tube([G(0, H, s * (L + 0.2)), G(s * 0.4, 0.05, s * (L + 1.5))], [0.014, 0.014], 3, ROPE)
+        save(b, name)
+
+
+# --------------------------------------------------------------------------
+# Building plots
+
+
+def foundation():
+    """An unbuilt plot: footings of the last building, burned timbers, survey stakes and string."""
+    b, rnd = Builder(), random.Random(15)
+    low = lambda seed: lambda x: 0.42 + 0.5 * max(0, noise.noise(V((x * 0.9, seed, 0))) + 0.25)
+    masonry(b, rnd, -2.9, 2.9, -2.75, -2.25, low(1), 0.7)
+    masonry(b, rnd, -2.9, -0.9, 1.35, 1.8, low(2), 0.7)
+    for x in (-2.75, 2.7):
+        z = -2.2
+        while z < 1.4:
+            s = rnd.uniform(0.4, 0.62)
+            for y in range(1 + (rnd.random() < 0.45)):
+                b.block(G(x, 0.16 + y * 0.3, z + s / 2), (0.5, s, 0.33), STONE, rnd, 0, 0.09, 0.7)
+            z += s
+    b.log(G(-2.3, 0.15, -1.6), G(1.6, 0.75, 0.6), 0.15, 0.11, CHAR, 7, 0.3, 5, CHAR)
+    b.log(G(1.9, 0.1, -1.9), G(0.2, 0.32, 1.1), 0.12, 0.1, CHAR, 7, 0.3, 4, CHAR)
+    b.log(G(-2.35, -0.1, -2.1), G(-2.2, 1.9, -2.0), 0.15, 0.06, CHAR, 7, 0.3, 4, CHAR)
+    for _ in range(14):
+        s = rnd.uniform(0.14, 0.34)
+        b.block(G(rnd.uniform(-2.3, 2.3), s * 0.3, rnd.uniform(-1.9, 2.6)), (s, s, s * 0.7), STONE, rnd, rnd.uniform(0, 3), 0.17, 0.4)
+    corners = [(-3.8, -3.3), (3.8, -3.3), (3.8, 3.3), (-3.8, 3.3)]
+    for (x, z), (x2, z2) in zip(corners, corners[1:] + corners[:1]):
+        b.log(G(x, -0.1, z), G(x + 0.04, 0.85, z), 0.055, 0.05, SAWN, 5)
+        b.tube([G(x, 0.7, z), G((x + x2) / 2, 0.55, (z + z2) / 2), G(x2, 0.7, z2)], [0.012] * 3, 3, ROPE)
+    b.log(G(0, -0.1, 3.3), G(0, 1.35, 3.3), 0.07, 0.06, WOOD, 6)
+    b.box(G(-0.65, 1.12, 3.38), G(0.65, 1.08, 3.38), 0.05, 0.36, SAWN, 3, 0.01)
+    save(b, "foundation")
+
+
+def lumber_yard():
+    b, rnd = Builder(), random.Random(16)
+    for x in (-3.3, -0.4, 2.4):
+        post(b, x, -2.7, 2.6)
+        if x != -0.4:  # the front stays open, to roll logs in
+            post(b, x, 1.2, 3.55)
+        rail(b, G(x, 2.5, -3.0), G(x, 3.6, 1.6), 0.09)
+    rail(b, G(-3.6, 2.55, -2.7), G(2.7, 2.55, -2.7))
+    rail(b, G(-3.6, 3.45, 1.2), G(2.7, 3.45, 1.2), 0.12)
+    for s, x in ((1, -3.3), (-1, 2.4)):
+        rail(b, G(x, 2.5, 1.2), G(x + s * 0.9, 3.4, 1.2), 0.07, DARK)
+    boards(b, rnd, -3.8, 2.9, (2.55, -3.3), (3.85, 1.8), 7, WOOD, 0.03, 0.42)
+    for k in range(8):  # half-boarded back wall
+        y = 0.25 + k * 0.29
+        b.box(G(-3.4, y, -2.85), G((-0.3 if k > 5 else 2.5) - rnd.uniform(0, 0.15), y, -2.85), 0.05, 0.27, WOOD, 5, 0.015)
+    for x in (-2.3, 1.2):  # trestles holding the log being sawn
+        for s in (-1, 1):
+            b.log(G(x, 0, -0.4 + s * 0.65), G(x, 1.35, -0.4 - s * 0.25), 0.08, 0.07, DARK, 6)
+        b.log(G(x, 0.75, -0.95), G(x, 0.75, 0.15), 0.07, 0.07, DARK, 6)
+    b.log(G(-3.1, 1.3, -0.4), G(2.0, 1.27, -0.4), 0.31, 0.27, BARK, 10, 0.25, 6)
+    b.box(G(-0.5, 1.56, -0.4), G(2.0, 1.52, -0.4), 0.38, 0.05, SAWN, 4)
+    lump(b, G(-0.5, 0, -0.35), 1.0, 0.7, 0.24, (0.27, 0.20, 0.115), rnd, 0.4)
+    for x, y in ((0, 0.24), (0.5, 0.24), (1.0, 0.24), (0.25, 0.67), (0.75, 0.67), (0.5, 1.1)):  # the log pile
+        dz = rnd.uniform(-0.15, 0.15)
+        b.log(G(-3.9 + x, y, 1.9 + dz), G(-3.85 + x, y, 3.9 + dz), 0.24, 0.22, BARK, 9, 0.2, 3)
+    save(b, "lumber_yard")
+    # The frame saw; it works up and down in code while planks are being cut.
+    b = Builder()
+    for x in (-0.34, 0.34):
+        b.box(G(0, -0.75, x), G(0, 0.75, x), 0.07, 0.07, SAWN, 2)
+    for y in (-0.72, 0.72):
+        b.box(G(0, y, -0.55), G(0, y, 0.55), 0.08, 0.09, SAWN, 2)
+    b.box(G(0, -0.7, 0), G(0, 0.7, 0), 0.012, 0.16, STEEL, 2)
+    save(b, "saw", ground=False)
+    b = Builder()
+    b.box(G(0, 0, -1.05), G(0, 0, 1.05), 0.5, 0.085, SAWN, 3, 0.008)
+    save(b, "plank", ground=False)
+
+
+def forge():
+    b, rnd = Builder(), random.Random(17)
+    for x in (-3.1, 3.1):
+        for z in (-2.7, 1.5):
+            post(b, x, z, 2.75, 0.17)
+        rail(b, G(x, 2.7, -3.1), G(x, 2.7, 1.9), 0.12)
+        for z0, z1 in ((-3.1, -0.6), (1.9, -0.6)):
+            rail(b, G(x, 2.75, z0), G(x, 4.35, z1), 0.09)
+        rail(b, G(x, 2.7, -0.6), G(x, 4.3, -0.6), 0.09, DARK)
+        for z, s in ((-2.7, 1), (1.5, -1)):
+            rail(b, G(x, 1.9, z), G(x, 2.65, z + s * 0.75), 0.06, DARK)
+    for z in (-2.7, 1.5):
+        rail(b, G(-3.5, 2.75, z), G(3.5, 2.75, z), 0.12)
+    boards(b, rnd, -3.7, 3.7, (2.65, -3.35), (4.4, -0.6), 5, shade(WOOD, 0.85), 0.02)
+    boards(b, rnd, -3.7, 3.7, (2.65, 2.15), (4.4, -0.6), 5, shade(WOOD, 0.85), 0.05)
+    b.box(G(-3.8, 4.5, -0.6), G(3.8, 4.5, -0.6), 0.22, 0.12, DARK, 5, 0.02)
+    # Hearth: a stone bed open to the front, a hood, and a chimney through the roof.
+    hx = -1.2
+    soot = lambda y: shade(STONE, 0.75)
+    masonry(b, rnd, hx - 1.15, hx + 1.15, -2.5, -0.95, 0.9, 0)
+    masonry(b, rnd, hx - 1.15, hx + 1.15, -2.55, -2.2, 1.5, 0, y0=0.9)
+    for s in (-1, 1):
+        masonry(b, rnd, hx + s * 0.98 - 0.18, hx + s * 0.98 + 0.18, -2.2, -1.1, 0.9, 0, y0=0.9)
+    for k in range(4):  # the hood steps in as it rises
+        w = 2.2 - k * 0.36
+        z1 = -1.0 - k * 0.24
+        masonry(b, rnd, hx - w / 2, hx + w / 2, -2.55, z1, 0.3, 0, y0=1.8 + k * 0.3)
+    masonry(b, rnd, hx - 0.52, hx + 0.52, -2.5, -1.6, 2.6, 0.3, y0=3.0)
+    b.box(G(hx - 0.62, 5.65, -2.05), G(hx + 0.62, 5.65, -2.05), 1.1, 0.12, shade(STONE, 0.8), 2, 0.03)
+    for _ in range(26):
+        lump(b, G(hx + rnd.uniform(-0.62, 0.62), 0.93, rnd.uniform(-2.0, -1.15)), 0.12, 0.1, 0.08, CHAR, rnd, 0.4, 3, 5)
+    # Bellows
+    b.box(G(0.3, 0.95, -1.75), G(1.55, 1.15, -1.75), 0.75, 0.06, WOOD, 2, taper=1.0)
+    b.box(G(0.3, 0.88, -1.75), G(1.55, 0.62, -1.75), 0.75, 0.06, WOOD, 2)
+    for k in range(3):
+        b.box(G(0.55 + k * 0.32, 0.9, -1.75), G(0.8 + k * 0.32, 0.9, -1.75), 0.66, 0.16 + k * 0.11, (0.09, 0.05, 0.03), 1)
+    b.tube([G(0.35, 0.92, -1.75), G(-0.1, 0.95, -1.7)], [0.09, 0.04], 6, IRON)
+    for x in (0.6, 1.4):
+        b.log(G(x, 0, -1.75), G(x, 0.68, -1.75), 0.08, 0.08, DARK, 6)
+    # Anvil on its stump
+    b.log(G(0.7, -0.05, 0.1), G(0.7, 0.55, 0.1), 0.36, 0.33, BARK, 10, 0.2)
+    b.box(G(0.5, 0.6, 0.1), G(0.9, 0.6, 0.1), 0.32, 0.1, IRON, 1)
+    b.box(G(0.6, 0.7, 0.1), G(0.8, 0.7, 0.1), 0.18, 0.16, IRON, 1)
+    b.box(G(0.36, 0.84, 0.1), G(1.0, 0.84, 0.1), 0.26, 0.15, mix(IRON, STEEL, 0.4), 2)
+    b.tube([G(0.38, 0.86, 0.1), G(0.16, 0.88, 0.1), G(-0.02, 0.9, 0.1)], [0.1, 0.07, 0.012], 7, mix(IRON, STEEL, 0.4))
+    b.log(G(0.62, 0.95, 0.0), G(0.98, 0.96, 0.25), 0.02, 0.02, SAWN, 5)
+    b.box(G(0.92, 0.96, 0.32), G(1.05, 0.96, 0.14), 0.09, 0.09, IRON, 1)
+    # Quenching trough
+    for s in (-1, 1):
+        b.box(G(2.3 + s * 0.3, 0.32, -1.6), G(2.3 + s * 0.3, 0.32, 0.1), 0.08, 0.5, WOOD, 3)
+        b.box(G(2.0, 0.32, -0.75 + s * 0.85), G(2.6, 0.32, -0.75 + s * 0.85), 0.08, 0.5, WOOD, 1)
+    b.box(G(2.3, 0.46, -1.55), G(2.3, 0.46, 0.05), 0.54, 0.02, (0.02, 0.028, 0.032), 2)
+    # Tools on the back wall
+    for k in range(6):
+        b.box(G(0.4, 1.2 + k * 0.28, -2.85), G(3.2, 1.2 + k * 0.28, -2.85), 0.05, 0.26, WOOD, 4, 0.012)
+    for k, h in enumerate((0.7, 0.55, 0.8, 0.6)):
+        x = 1.0 + k * 0.45
+        b.box(G(x, 2.3 - h, -2.76), G(x, 2.3, -2.76), 0.04, 0.03, IRON, 1)
+        b.box(G(x - 0.1, 2.3 - h, -2.75), G(x + 0.1, 2.3 - h, -2.75), 0.06, 0.09, IRON, 1)
+    save(b, "forge")
+
+    b = Builder()  # weapon rack
+    for x in (-0.95, 0.95):
+        b.log(G(x, -0.1, -0.15), G(x, 1.5, -0.2), 0.07, 0.06, DARK, 6)
+        b.log(G(x, 0, 0.35), G(x, 0.75, -0.15), 0.05, 0.05, DARK, 5)
+    for y, z in ((1.3, -0.12), (0.25, 0.12)):
+        b.box(G(-1.05, y, z), G(1.05, y, z), 0.1, 0.09, WOOD, 3)
+    for k, L in enumerate((1.35, 1.2, 1.4)):
+        x = -0.65 + k * 0.5
+        lo, hi = G(x, 0.32, 0.17), G(x, 0.32 + L, 0.17 - L * 0.24)
+        d = (hi - lo).normalized()
+        b.box(lo, lo + d * L * 0.76, 0.075, 0.016, STEEL, 2, taper=1.1)
+        b.box(lo + d * L * 0.77 + V((-0.14, 0, 0)), lo + d * L * 0.77 + V((0.14, 0, 0)), 0.04, 0.05, IRON, 1)
+        b.tube([lo + d * L * 0.77, hi], [0.022, 0.022], 5, RUST)
+    b.log(G(0.75, 0.05, 0.25), G(0.78, 2.15, -0.25), 0.028, 0.025, WOOD, 5)
+    b.box(G(0.78, 2.13, -0.245), G(0.785, 2.5, -0.33), 0.11, 0.02, STEEL, 1, taper=0.1)
+    save(b, "weapon_rack")
+
+
+def hide(name, color, spine):
+    """A stretched pelt facing +front, about 1.7 by 1.6 around its center."""
+    b = Builder()
+    n = 40
+
+    def edge(t):
+        c, s = math.cos(t), math.sin(t)
+        r = 0.60 + 0.17 * math.cos(4 * (t - math.pi / 4)) + 0.05 * math.sin(9 * t) + 0.03 * math.sin(17 * t)
+        return c * r * 1.15, s * r * 1.1
+
+    P, C, N, F = [G(0, 0, 0.03)], [spine], [G(0, 0, 1)], []
+    for ring in (0.35, 0.7, 1.0):
+        for k in range(n):
+            x, y = edge(k / n * math.tau)
+            x, y = x * ring, y * ring
+            P.append(G(x, y, 0.03 * (1 - ring) + 0.02 * math.sin(x * 9)))
+            m = max(0, 1 - abs(x) * 3.2)
+            c = mix(color, spine, m)
+            C.append(shade(c, (0.95 + 0.5 * noise.noise(V((x * 5, y * 2.5, 1)))) * (1.15 if ring == 1 else 1)))
+            N.append(G(x * 0.3, y * 0.3, 1))
+    for k in range(n):
+        F.append((0, 1 + k, 1 + (k + 1) % n))
+        for r in (0, 1):
+            a, z = 1 + r * n, 1 + (r + 1) * n
+            F.append((a + k, z + k, z + (k + 1) % n, a + (k + 1) % n))
+    b.add(P, C, N, F)
+    for k in range(12):  # lacing out to the frame
+        t = (k + 0.5) / 12 * math.tau
+        x, y = edge(t)
+        m = max(abs(math.cos(t)) / 1.08, abs(math.sin(t)) / 0.93)
+        b.tube([G(x * 0.97, y * 0.97, 0.01), G(math.cos(t) / m, math.sin(t) / m, 0)], [0.011, 0.011], 3, ROPE)
+    b.export(OUT, name)
+
+
+def tannery():
+    b, rnd = Builder(), random.Random(18)
+    for x in (-3.7, 0, 3.7):
+        post(b, x, -3.0, 2.55)
+        post(b, x, -0.35, 3.3)
+        rail(b, G(x, 2.45, -3.3), G(x, 3.35, 0.05), 0.08)
+    for y, z in ((2.5, -3.0), (3.2, -0.35)):
+        rail(b, G(-4.0, y, z), G(4.0, y, z), 0.1)
+    thatch(b, rnd, -4.2, 4.2, (2.5, -3.5), (3.55, 0.35), 8)
+    # Hides hung to dry along the back rail
+    for x, w, c in ((-3.0, 0.9, 0.75), (-0.55, 0.75, 0.55), (0.45, 0.9, 0.9), (3.0, 0.8, 0.65)):
+        b.sheet(lambda u, v: G(x + (u - 0.5) * w * (1 - 0.25 * math.sin(v * 3)), 2.45 - v * 1.3 * (1 - 0.3 * abs(math.sin(u * 5))), -2.88 + 0.05 * math.sin(u * 7)), 6, 6, shade(WOLF, c), 0.5)
+    # Soaking tub
+    n = 14
+    for k in range(n):
+        a0, a1 = k / n * math.tau, (k + 1) / n * math.tau
+        p = lambda a, r, y: G(2.4 + math.cos(a) * r, y, 1.6 + math.sin(a) * r)
+        c = shade(WOOD, 0.75 + 0.5 * noise.random())
+        m = p((a0 + a1) / 2, 1, 0) - G(2.4, 0, 1.6)
+        b.add([p(a0, 0.74, 0), p(a1, 0.74, 0), p(a1, 0.86, 0.95), p(a0, 0.86, 0.95)], [shade(c, 0.6), shade(c, 0.6), c, c], [m] * 4, [(0, 1, 2, 3)])
+        b.add([p(a0, 0.86, 0.95), p(a1, 0.86, 0.95), p(a1, 0.78, 0.95), p(a0, 0.78, 0.95)], [c] * 4, [UP] * 4, [(0, 1, 2, 3)])
+        b.add([p(a0, 0.78, 0.95), p(a1, 0.78, 0.95), p(a1, 0.76, 0.7), p(a0, 0.76, 0.7)], [shade(c, 0.6)] * 4, [-m] * 4, [(0, 1, 2, 3)])
+    b.add([G(2.4, 0.76, 1.6)] + [G(2.4 + math.cos(k / n * math.tau) * 0.77, 0.76, 1.6 + math.sin(k / n * math.tau) * 0.77) for k in range(n)], [(0.05, 0.036, 0.018)] * (n + 1), [UP] * (n + 1), [(0, k + 1, (k + 1) % n + 1) for k in range(n)])
+    for y, r in ((0.22, 0.81), (0.72, 0.872)):
+        b.tube([G(2.4, y - 0.04, 1.6), G(2.4, y + 0.04, 1.6)], [r, r], 14, RUST)
+    b.log(G(2.05, 0.6, 1.5), G(3.2, 1.75, 1.2), 0.035, 0.03, WOOD, 5)
+    # Work bench, and a scraping beam
+    b.box(G(-2.35, 0.55, 1.65), G(-0.05, 0.55, 1.65), 0.38, 0.09, WOOD, 4, 0.015)
+    b.box(G(-2.35, 0.55, 2.04), G(-0.05, 0.55, 2.04), 0.36, 0.09, WOOD, 4, 0.015)
+    for x in (-2.1, -0.3):
+        for z in (1.55, 2.1):
+            b.log(G(x + (x + 1.2) * 0.1, 0, z), G(x, 0.52, z), 0.055, 0.06, DARK, 6)
+    b.log(G(0.55, 0.15, 2.9), G(0.75, 1.05, 1.5), 0.2, 0.18, SAWN, 9, 0.1)
+    b.log(G(0.5, 0, 1.65), G(0.72, 0.9, 1.7), 0.05, 0.05, DARK, 5)
+    b.log(G(1.0, 0, 1.65), G(0.78, 0.9, 1.7), 0.05, 0.05, DARK, 5)
+    save(b, "tannery")
+
+    b = Builder()
+    for x in (-1.1, 1.1):
+        b.log(G(x, -0.1, 0), G(x, 2.5, 0), 0.085, 0.07, WOOD, 7, 0.15, 3)
+    for y in (0.33, 2.25):
+        b.log(G(-1.3, y, 0), G(1.3, y + 0.03, 0), 0.06, 0.055, DARK, 6)
+        for x in (-1.1, 1.1):
+            wrap(b, G(x, y, 0), UP, 0.1, 2)
+    save(b, "tan_frame")
+    hide("hide_wolf", WOLF, shade(WOLF, 0.5))
+    hide("hide_scraped", (0.26, 0.20, 0.14), (0.20, 0.14, 0.09))
+    b, rnd = Builder(), random.Random(19)
+    lump(b, G(0, 0, 0), 0.42, 0.32, 0.075, shade(WOLF, 0.62), rnd, 0.35, 5, 12)
+    save(b, "pelt", ground=False)
+
+
+# --------------------------------------------------------------------------
+# The old ore camp
+
+
+def mine():
+    """The adit: a timbered mouth between boulders, half boarded up, with rails running out."""
+    b, rnd = Builder(), random.Random(20)
+    for i, (x, z, sx, sy, h) in enumerate((
+        (-3.6, -1.0, 2.3, 2.2, 4.6), (3.7, -1.2, 2.4, 2.3, 4.2), (-6.3, -1.8, 2.2, 2.0, 2.9), (6.6, -2.2, 2.3, 2.2, 3.1),
+        (-2.9, 0.9, 1.0, 0.9, 1.5), (3.2, 0.9, 1.1, 0.9, 1.2), (-5.0, 0.7, 1.3, 1.1, 1.4), (5.3, 0.4, 1.4, 1.2, 1.7),
+    )):
+        boulder(b, 70 + i, sx, sy, h, 12, 3 if h > 2 else 2, G(x, -0.3, z))
+    boulder(b, 90, 4.6, 2.4, 3.6, 13, 3, G(0.2, 3.1, -2.6))
+    boulder(b, 91, 1.9, 1.3, 1.5, 9, 2, G(-1.4, 3.35, -0.9))
+    boulder(b, 92, 1.6, 1.2, 1.2, 9, 2, G(1.5, 3.4, -0.8))
+    # The dark inside
+    k = (0.003, 0.003, 0.004)
+    w, h, d = 1.6, 3.2, -4.2
+    for q, n in (
+        ([(-w, 0, 0), (-w, h, 0), (-w, h, d), (-w, 0, d)], (1, 0, 0)), ([(w, 0, 0), (w, h, 0), (w, h, d), (w, 0, d)], (-1, 0, 0)),
+        ([(-w, h, 0), (w, h, 0), (w, h, d), (-w, h, d)], (0, -1, 0)), ([(-w, 0, d), (w, 0, d), (w, h, d), (-w, h, d)], (0, 0, 1)),
+        ([(-w, 0.04, 0), (w, 0.04, 0), (w, 0.04, d), (-w, 0.04, d)], (0, 1, 0)),
+    ):
+        b.add([G(*p) for p in q], [SOIL if p[2] == 0 and n[1] >= 0 else k for p in q] if n != (0, 0, 1) else [k] * 4, [G(*n)] * 4, [(0, 1, 2, 3)])
+    for z in (0.15, -1.3):
+        for s in (-1, 1):
+            b.log(G(s * 1.62, -0.2, z), G(s * 1.45, 3.15, z), 0.23, 0.2, WOOD, 8, 0.2, 4, moss_to=1.6)
+        b.log(G(-2.2, 3.2, z), G(2.2, 3.12, z), 0.24, 0.22, WOOD, 8, 0.2, 5)
+    for s in (-1, 1):
+        b.log(G(s * 1.5, 2.3, 0.2), G(s * 0.75, 3.05, 0.2), 0.1, 0.09, DARK, 6)
+    b.box(G(-1.9, 1.5, 0.42), G(1.75, 2.15, 0.42), 0.05, 0.3, WOOD, 4, 0.02)
+    b.box(G(-1.8, 2.5, 0.45), G(1.8, 2.2, 0.45), 0.05, 0.28, WOOD, 4, 0.02)
+    b.box(G(-1.75, 0.85, 0.42), G(-0.35, 0.7, 0.5), 0.05, 0.28, WOOD, 3, 0.02)  # snapped off by something large
+    b.box(G(0.4, 0.05, 1.5), G(1.7, 0.1, 1.0), 0.28, 0.05, WOOD, 3, 0.02)
+    b.box(G(-0.75, 3.35, 0.42), G(0.75, 3.75, 0.40), 0.06, 0.5, SAWN, 3, 0.015)  # name board, one nail left
+    # Rails and sleepers, out into the camp
+    for i in range(9):
+        z = -1.4 + i * 0.85
+        b.box(G(-0.85, 0.05, z), G(0.85, 0.05, z + rnd.uniform(-0.08, 0.08)), 0.2, 0.12, DARK, 2, 0.02)
+    for s in (-1, 1):
+        b.box(G(s * 0.5, 0.15, -3), G(s * 0.5, 0.15, 5.2), 0.06, 0.09, RUST, 8)
+    for _ in range(18):
+        s = rnd.uniform(0.15, 0.4)
+        b.block(G(rnd.choice((-1, 1)) * rnd.uniform(1.0, 3.0), s * 0.3, rnd.uniform(1.0, 4.0)), (s, s, s * 0.7), STONE, rnd, rnd.uniform(0, 3), 0.17, 0.2)
+    save(b, "mine")
+
+
+def mine_cart():
+    """Tipped on its side, its load spilled."""
+    b, rnd = Builder(), random.Random(21)
+    a = 1.25
+    T = lambda x, y, z: G(x, 0.62 + y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a))
+    for s in (-1, 1):
+        for k in range(3):
+            y = -0.2 + k * 0.27
+            f = 0.44 + k * 0.05
+            b.box(T(-0.8, y, s * f), T(0.8, y, s * f), 0.06, 0.26, WOOD, 3, 0.01, roll=a)
+            b.box(T(s * (0.76 + k * 0.03), y, -f), T(s * (0.76 + k * 0.03), y, f), 0.06, 0.26, WOOD, 2, 0.01)
+        for x in (-0.55, 0.55):
+            c = T(x, -0.52, s * 0.46)
+            ax = (T(0, 0, 1) - T(0, 0, 0)).normalized()
+            b.log(c - ax * 0.045, c + ax * 0.045, 0.21, 0.21, RUST, 12, 0, 1, IRON)
+    for x in (-0.55, 0.55):
+        p, q = T(x, -0.52, -0.5), T(x, -0.52, 0.5)
+        b.tube([p, q], [0.04, 0.04], 5, IRON)
+    for z in (-0.3, 0, 0.3):
+        b.box(T(-0.8, -0.34, z), T(0.8, -0.34, z), 0.28, 0.06, DARK, 2)
+    for _ in range(26):
+        s = rnd.uniform(0.14, 0.36)
+        x, z = rnd.gauss(0, 0.5), 1.0 + abs(rnd.gauss(0, 0.5))
+        b.block(G(x, s * 0.35 + max(0, 0.25 - abs(x) * 0.3) * (z < 1.4), z), (s, s, s * 0.8), shade(STONE, 0.85), rnd, rnd.uniform(0, 3), 0.18)
+    save(b, "mine_cart")
+
+
+def spoil():
+    b, rnd = Builder(), random.Random(22)
+    lump(b, G(0, -0.1, 0), 1.9, 1.5, 0.95, mix(STONE, SOIL, 0.55), rnd, 0.35, 8, 16)
+    for _ in range(46):
+        a, r = rnd.uniform(0, 6.28), rnd.uniform(0.1, 1)
+        s = rnd.uniform(0.14, 0.4)
+        y = 0.8 * math.sqrt(max(0, 1 - r * r))
+        b.block(G(math.cos(a) * r * 1.95, y, math.sin(a) * r * 1.55), (s, s, s * 0.75), STONE, rnd, a, 0.18, 0.25)
+    b.log(G(0.5, 0.55, 0.5), G(0.9, 1.75, 0.95), 0.03, 0.025, WOOD, 5)  # a shovel left standing
+    b.box(G(0.5, 0.6, 0.5), G(0.38, 0.25, 0.37), 0.24, 0.02, RUST, 1)
+    save(b, "spoil")
+
+
+def bones():
+    """What the ogre has been eating."""
+    b, rnd = Builder(), random.Random(23)
+
+    def bone(p, q, r=0.035):
+        b.tube([p, p.lerp(q, 0.12), p.lerp(q, 0.5), p.lerp(q, 0.88), q], [r * 1.7, r, r * 0.8, r, r * 1.6], 6, BONE)
+
+    spine = [G(-0.9 + i * 0.2, 0.16 + 0.05 * math.sin(i), 0.1 * math.sin(i * 0.5)) for i in range(9)]
+    for p in spine:
+        b.block(p, (0.13, 0.13, 0.13), BONE, rnd, 0, 0.15)
+    for i in range(1, 8):
+        for s in (-1, 1):
+            if rnd.random() < 0.2:
+                continue
+            L = 0.62 - abs(i - 4) * 0.07
+            P = [spine[i] + G(0.03 * k, (1 - math.cos(k / 5 * 2.5)) * L * 0.42, s * math.sin(k / 5 * 2.5) * L * 0.5) for k in range(6)]
+            b.tube(P, [0.032, 0.03, 0.028, 0.024, 0.018, 0.008], 5, BONE)
+    lump(b, G(-1.35, 0.17, 0.25), 0.25, 0.15, 0.15, BONE, rnd, 0.15, 7, 10)
+    lump(b, G(-1.62, 0.12, 0.3), 0.18, 0.09, 0.08, BONE, rnd, 0.1, 5, 8)
+    for s in (-1, 1):
+        lump(b, G(-1.45, 0.2, 0.26 + s * 0.12), 0.05, 0.035, 0.05, CHAR, rnd, 0, 4, 6)
+    for _ in range(9):
+        a = rnd.uniform(0, 6.28)
+        p = G(rnd.uniform(-1.5, 1.4), 0.05, rnd.uniform(-1.1, 1.2))
+        bone(p, p + G(math.cos(a), rnd.uniform(0, 0.1), math.sin(a)) * rnd.uniform(0.35, 0.65))
+    save(b, "bones", floor=0.45)
+
+
+def signpost():
+    b = Builder()
+    b.log(G(0, -0.2, 0), G(0.05, 2.4, 0), 0.1, 0.075, WOOD, 7, 0.2, 3, moss_to=1)
+    b.box(G(-0.75, 1.95, 0.1), G(0.8, 2.05, 0.1), 0.05, 0.32, SAWN, 4, 0.01)
+    b.box(G(0.6, 1.5, 0.1), G(-0.55, 1.55, 0.1), 0.05, 0.24, WOOD, 3, 0.01)
+    b.log(G(0, 2.2, 0.05), G(0.1, 2.25, 0.6), 0.03, 0.025, IRON, 5)
+    save(b, "signpost")
+
+
+noise.seed_set(1)
+for make in (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, tents, foundation, lumber_yard, forge, tannery, mine, mine_cart, spoil, bones, signpost):
+    make()
