@@ -62,7 +62,7 @@ Tips:
 - You start with a Wooden Sword (10 damage). Unarmed you hit for 4. The Forge's Iron Blade (14 damage) lands in your bag; click it to equip, and the old sword goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake empty-handed. A rumor about it goes up on the board. The pack never expires, and picking it up puts your weapon back in your hand.
 - The campfire makes a new Wooden Sword for 5 wood, so a death never leaves you stuck. Once you have found the hunter it also makes 10 arrows (2 wood, 1 ore), a bowstring (4 spider silk), and the Hunter's Bow (1 bowstring, once). It uses what is in your bag first, then the stash.
-- Shoot takes 1.2 seconds, and moving spoils it. Arrows stack to 30, stay in your bag, and are used up. The bow has a slot of its own, so your blade stays ready: the first blow in reach puts the bow away.
+- Shoot takes 1.2 seconds, and moving spoils it. Arrows stack to 30, stay in your bag, and are used up, though each one that hits has a 20% chance to be found whole on the body. With a bow on your back, your blade hangs at your hip. The bow has a slot of its own, so your blade stays ready: the first blow in reach puts the bow away.
 - Mine spiders hang from the roof until you walk under them. Each usually leaves one or two silk.
 - An enemy that gives up the chase can't be hurt until it is back at its post. Then it can be fought again, at full health.
 - The Mine Ogre winds up Crushing Blow every 12 seconds. Watch its cast bar and the red area in front of it, then step out or around. Kick can't stop it.

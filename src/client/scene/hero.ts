@@ -41,7 +41,7 @@ const OFF_HAND: Partial<Record<GearId, string>> = { ironShield: 'shield' };
 export interface Outfit {
   equipment: Record<EquipSlot, GearId | null>;
   upgrades: UpgradeId[];
-  /** How far along drawing the weapon and shield is: 0 on the back, 1 in hand. */
+  /** How far along drawing the weapon and shield is: 0 put away, 1 in hand. */
   draw: number;
   /** How far along bringing out the bow is, the same way. */
   bow: number;
@@ -61,6 +61,8 @@ export function dressHero(rig: Rig, o: Outfit) {
   const bow = ranged === 'huntersBow';
   const aiming = bow && !o.holding && o.bow > GRAB_BOW;
   const inHand = o.holding ?? (o.draw > GRAB && !aiming ? weapon : null);
+  // The back has room for one of them, so with a bow the blade hangs at the hip.
+  const hip = bow ? '_hip' : '';
   const show = new Set<string | null | undefined | false>([
     'face',
     'clothes',
@@ -69,8 +71,8 @@ export function dressHero(rig: Rig, o: Outfit) {
     helmet || 'hair',
     shield && (o.draw > GRAB_SHIELD && !o.holding && !aiming ? shield : `${shield}_back`),
     inHand,
-    weapon && inHand !== weapon ? `${weapon}_back` : null,
-    weapon && weapon !== 'axe' ? 'scabbard' : null,
+    weapon && inHand !== weapon ? `${weapon}${hip || '_back'}` : null,
+    weapon && weapon !== 'axe' ? `scabbard${hip}` : null,
     o.upgrades.includes('wolfhideSatchel') ? 'satchel' : null,
     aiming ? 'bow' : bow && 'bow_back',
     aiming && (o.pulled ? 'bow_drawn' : 'bow_string'),
@@ -96,8 +98,10 @@ export interface HeroMotion {
   bank: number;
   armed: boolean;
   drawn: boolean;
-  /** How far along drawing is, from 0 (on the back) to 1 (in hand). Sheathing runs it backward. */
+  /** How far along drawing is, from 0 (put away) to 1 (in hand). Sheathing runs it backward. */
   draw: number;
+  /** The blade hangs at the hip rather than on the back. */
+  atHip: boolean;
   /** Carrying a shield, on the arm or the back. */
   hasShield: boolean;
   /** Shield on the arm, not slung on the back. */
@@ -247,7 +251,7 @@ function idleAt(time: number) {
   return u < 14 ? 0.03 * Math.sin((u / 14) * Math.PI * 6) : (u - 14) / 4;
 }
 
-/** Where in the draw the hand has hold of the hilt, and the weapon changes from back to hand. */
+/** Where in the draw the hand has hold of the hilt, and the weapon changes to the hand. */
 const GRAB = 0.46;
 /** The shield goes a little sooner, before the arm behind it would show through. */
 const GRAB_SHIELD = 0.34;
@@ -261,19 +265,32 @@ const REACH: [string, Angles, Angles][] = [
   ['fa_r', [-2.31, 0.7, -0.2], [-0.66, -0.45, -0.19]],
   ['hand_r', [0.18, -0.1, -0.14], [-0.56, -0.48, -0.19]],
 ];
+/** The same for a blade at the left hip: across the belly to the hilt, with the body turned into it, then out ahead. */
+const REACH_HIP: typeof REACH = [
+  ['ua_r', [-0.33, 1.22, 0.06], [-0.87, 0.72, 0.3]],
+  ['fa_r', [-0.88, 1.45, 0.15], [-0.87, 0.75, 0.1]],
+  ['hand_r', [0.77, 0.4, -0.38], [1.48, -0.41, 0.2]],
+];
 const REACH_SHIELD: [string, Angles, Angles][] = [
   ['ua_l', [1.1, -0.4, -0.29], [0.35, 0.1, 0.75]],
   ['fa_l', [-0.37, 0.75, -1.2], [-0.9, 0.2, -0.2]],
 ];
 
-function drawPose(r: Rig, t: number, weapon: boolean, shield: boolean) {
+function drawPose(r: Rig, t: number, weapon: boolean, shield: boolean, atHip: boolean) {
   const weight = smooth(t, 0, 0.36) * (1 - smooth(t, 0.72, 1));
   const clear = smooth(t, 0.52, 0.76);
-  const arms = [...(weapon ? REACH : []), ...(shield ? REACH_SHIELD : [])];
+  const arms = [...(weapon ? (atHip ? REACH_HIP : REACH) : []), ...(shield ? REACH_SHIELD : [])];
   for (const [bone, grab, out] of arms) {
     r.aim(bone, [mix(grab[0], out[0], clear), mix(grab[1], out[1], clear), mix(grab[2], out[2], clear)], weight);
   }
   if (!weapon) return;
+  if (atHip) {
+    const twist = mix(0.32, -0.05, clear);
+    r.aim('spine', [0.09 * (1 - clear), twist, 0], weight);
+    r.aim('chest', [0.09 * (1 - clear), twist, 0], weight);
+    r.turn('head', 0.12 * weight * (1 - clear), -1.2 * twist * weight);
+    return;
+  }
   // The head dips aside for the elbow, and the shoulders open as the blade comes free.
   r.turn('head', 0.1 * weight, 0.22 * weight, 0.1 * weight * (1 - clear));
   r.turn('spine', 0, 0.1 * weight * (1 - 2 * clear));
@@ -548,7 +565,7 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   r.turn('chest', -0.16 * flinch, 0.1 * flinch);
   r.turn('head', 0.18 * flinch);
 
-  if (m.draw > 0 && m.draw < 1 && !busy) drawPose(r, m.draw, m.armed, m.hasShield);
+  if (m.draw > 0 && m.draw < 1 && !busy) drawPose(r, m.draw, m.armed, m.hasShield, m.atHip);
 
   body.rotation.z = -m.bank * pace;
   return m.bow > 0 ? poseBow(r, m, float) : float;

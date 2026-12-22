@@ -267,6 +267,7 @@ function PlayerModel({ id }: { id: string }) {
         armed: !!p.equipment.mainHand && m.bow === 0,
         drawn: m.draw > 0.7,
         draw: m.draw,
+        atHip: !!p.equipment.ranged,
         hasShield: p.equipment.offHand === 'ironShield',
         shield: p.equipment.offHand === 'ironShield' && m.draw > 0.7 && !gather && !bandaging && push === null,
         gather,
