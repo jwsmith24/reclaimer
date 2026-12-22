@@ -26,7 +26,7 @@ import type {
   Vec2,
 } from './types';
 import { goalProgress, questFor, stepDone } from './quests';
-import { type Quest, EQUIP_SLOTS, isGear, isMaterial, MATERIALS, type EquipSlot, isUpgrade, type GearId, type ItemId, type WorkOutput } from './types';
+import { EQUIP_SLOTS, isGear, isMaterial, MATERIALS, type EquipSlot, isUpgrade, type GearId, type ItemId, type WorkOutput } from './types';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
@@ -126,6 +126,8 @@ export class Game {
       case 'cancel':
         if (p.cast) this.cancelCast(p, null);
         return;
+      case 'acceptQuest':
+        return this.acceptQuest(p, intent.questId);
       case 'deposit':
         return this.deposit(p);
       case 'scrap':
@@ -960,7 +962,6 @@ export class Game {
       const { structure } = t;
       if (structure === 'cryptDoor' || structure === 'cryptExit' || structure === 'tomb') return this.useCrypt(p, t);
       if (structure === 'strongbox') return this.tryStrongbox(p, t);
-      if (structure === 'board') this.state.quests.forEach((q) => this.startQuest(q));
       if (structure === 'clue') this.findClue(t.id);
       this.emit({ type: 'openPanel', entityId: p.id, panel: structure, structureId: t.id });
     }
@@ -1284,8 +1285,10 @@ export class Game {
     if (quest) this.state.quests.push(quest);
   }
 
-  private startQuest(q: Quest) {
-    if (q.status !== 'offered') return;
+  private acceptQuest(p: PlayerEntity, id: string) {
+    if (!this.near(p, 'board')) return this.error(p, 'You need to be at the rumor board');
+    const q = this.state.quests.find((x) => x.id === id);
+    if (!q || q.status !== 'offered') return;
     q.status = 'active';
     this.emit({ type: 'questStarted', questId: q.id, name: q.name });
   }
@@ -1296,21 +1299,20 @@ export class Game {
     if (!p) return;
     for (const q of state.quests) {
       if (q.status === 'done') continue;
-      let moved = false;
       for (const s of q.steps) {
-        if (stepDone(s)) continue;
-        const have = goalProgress(s.goal, state, p, this.cfg, this.world);
-        if (have <= s.have) continue;
-        s.have = have;
-        moved = true;
+        if (!stepDone(s)) s.have = Math.max(s.have, goalProgress(s.goal, state, p, this.cfg, this.world));
       }
-      if (stepDone(q.steps[q.steps.length - 1])) {
-        q.status = 'done';
-        this.emit({ type: 'questCompleted', questId: q.id, name: q.name });
-      } else if (moved) this.startQuest(q);
+      if (!stepDone(q.steps[q.steps.length - 1])) continue;
+      const accepted = q.status === 'active';
+      q.status = 'done';
+      if (accepted) this.emit({ type: 'questCompleted', questId: q.id, name: q.name });
+      // One never picked up goes quietly, and recovered packs would only pile up in the log.
+      if (!accepted || q.steps[0].goal.type === 'recovered') state.quests = state.quests.filter((x) => x !== q);
+      if (state.rumors.some((r) => r.id === q.leadId)) {
+        state.rumors = state.rumors.filter((r) => r.id !== q.leadId);
+        this.emit({ type: 'rumorCleared', rumorId: q.leadId });
+      }
     }
-    // Recovered packs would only pile up in the log.
-    state.quests = state.quests.filter((q) => q.status !== 'done' || q.steps[0].goal.type !== 'recovered');
   }
 
   private updateRumors() {
@@ -1324,6 +1326,8 @@ export class Game {
         clear = !e || (e.type === 'enemy' && e.state === 'dead');
       }
       if (c.type === 'flag') clear = this.state.flags[c.flag];
+      // A lead stays pinned until its quest has been picked up.
+      if (this.state.quests.some((q) => q.leadId === r.id && q.status === 'offered')) clear = false;
       if (clear) this.emit({ type: 'rumorCleared', rumorId: r.id });
       else keep.push(r);
     }

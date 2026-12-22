@@ -42,7 +42,7 @@ A compass along the top of the screen shows which way you are looking. North is 
 
 The rumor board has a lead that suits a new arrival better than the ogre does: three people went looking for a crypt in the western woods and never came back. Start from where they were last seen, search what they left behind, and follow the directions. Clues you find are kept on the rumor board and marked on the map.
 
-Every lead opens a quest. Reading the board starts the quests pinned to it, and so does stumbling onto a step by yourself. Dying opens one too, for getting your pack back. The current step of each tracked quest shows under your health, and the quest log (J) has every step so far. Untick Track there to keep a quest off the screen. Quests live in `src/config/quests.json`.
+Every lead offers a quest. Pick it up with Accept quest on the board; nothing goes in the log until you do. A lead stays pinned until then, and anything you have already done for it counts. Dying pins one too, for getting your pack back. The current step of each tracked quest shows under your health, and the quest log (J) has every step so far. Untick Track there to keep a quest off the screen. Quests live in `src/config/quests.json`.
 
 Tips:
 
