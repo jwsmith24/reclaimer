@@ -175,7 +175,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, recipesFound: false, ironBladeCrafted: false, amuletFound: false, hunterFound: false, bowMended: false, roasted: false, cartAmbushed: false, smithSaved: false },
+    flags: { ogreDefeated: false, recipesFound: false, notesRead: false, ironBladeCrafted: false, amuletFound: false, hunterFound: false, bowMended: false, roasted: false, cartAmbushed: false, smithSaved: false },
     cluesFound: [],
     told: [],
     jobs: [],

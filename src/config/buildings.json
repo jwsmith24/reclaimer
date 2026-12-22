@@ -1,12 +1,12 @@
 {
   "workOrderSpeed": 1,
   "builder": "edda",
-  "builderHint": "Nobody here can put a roof back on. The carpenter won't be long.",
+  "builderHint": "Nobody here can mend anything. The carpenter won't be long.",
   "buildings": {
     "lumberYard": {
       "name": "Lumber Yard",
       "description": "Saws wood into planks, and makes bows and arrows.",
-      "ruin": "Half the roof is on the ground. There is a log on the trestle, waiting to be sawn. It has waited long enough to grow moss.",
+      "ruin": "A heap of logs, and most of a workbench. There is one on the trestle, waiting to be sawn. It has waited long enough to grow moss.",
       "cost": {
         "wood": 20
       },
@@ -76,7 +76,7 @@
           "output": "ironAxe",
           "seconds": 45,
           "autoCollect": false,
-          "requires": "recipesFound"
+          "requires": "notesRead"
         },
         {
           "input": {
@@ -86,7 +86,7 @@
           "output": "ironShield",
           "seconds": 45,
           "autoCollect": false,
-          "requires": "recipesFound"
+          "requires": "notesRead"
         },
         {
           "input": {
@@ -95,7 +95,7 @@
           "output": "ironHelmet",
           "seconds": 45,
           "autoCollect": false,
-          "requires": "recipesFound"
+          "requires": "notesRead"
         },
         {
           "input": {
@@ -104,7 +104,7 @@
           "output": "ironArmor",
           "seconds": 75,
           "autoCollect": false,
-          "requires": "recipesFound"
+          "requires": "notesRead"
         }
       ],
       "lockedHint": "The mine's smiths knew more than blades. Whatever they wrote down is locked in a strongbox at the old ore camp."

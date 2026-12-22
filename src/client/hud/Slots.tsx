@@ -41,6 +41,8 @@ function press(e: SlotPress, from: StackPlace, stack: BagSlot, amount: Amount, o
   };
   const listen = (type: 'pointermove' | 'pointerup' | 'pointercancel', on: (ev: PointerEvent) => void) =>
     window.addEventListener(type, (ev) => ev.pointerId === pointerId && on(ev), { signal });
+  // Else the browser takes it for the flick of a scroll, and the next tap only stops that.
+  window.addEventListener('touchmove', (ev) => ev.cancelable && ev.preventDefault(), { signal, passive: false });
   listen('pointermove', (ev) => {
     if (!uiStore.get().held) {
       if (Math.hypot(ev.clientX - clientX, ev.clientY - clientY) < SLOP) return;

@@ -342,6 +342,8 @@ export interface ZoneConfig {
     yaw: number;
     /** The job that sends the goblins away for good. */
     totem: string;
+    /** The middle of its water wheel. */
+    wheel: { x: number; z: number };
     shed: Vec2;
     clearings: { x: number; z: number; r: number }[];
     goblins: { id: string; x: number; z: number; yaw: number }[];
@@ -355,6 +357,8 @@ export interface ZoneConfig {
   mine: MineConfig;
   ridge: { x: number; z: number; message: string };
   /** `clear: false` where the trees are left out some other way. */
+  /** The way a stream runs, from where it comes up. It is shallow enough to wade. */
+  stream: [number, number][];
   areas: { name: string; x: number; z: number; clear?: boolean }[];
   decor: {
     /** Shown when you try to fell a decor tree without a good enough axe. */

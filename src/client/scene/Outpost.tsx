@@ -325,7 +325,7 @@ function BuildMarker({ x, z, working }: { x: number; z: number; working: boolean
 }
 
 const RUIN: Record<BuildingId, { model: string; growth: [name: string, x: number, z: number, scale: number, yaw: number][] }> = {
-  lumberYard: { model: 'lumber_yard_ruin', growth: [['bramble', 3.3, -2.2, 1.1, 0.4], ['fern', 0.9, 2.4, 1, 1], ['fern', -3.7, -0.6, 1.1, 2]] },
+  lumberYard: { model: 'lumber_yard_ruin', growth: [['bramble', 2.6, -2.4, 1.1, 0.4], ['fern', 0.9, 1.6, 1, 1], ['fern', -3.7, -0.7, 1.1, 2]] },
   forge: { model: 'forge_ruin', growth: [['bramble', 1.7, -2.3, 1, 1.4], ['fern', -2.6, -0.4, 1.1, 0.3], ['fern', 2.3, 0.2, 0.9, 2.2]] },
   tannery: { model: 'tannery_ruin', growth: [['bramble', 3.4, -0.4, 1, 0.8], ['fern', 1.6, -0.8, 1.1, 2], ['fern', -0.4, -1.9, 1, 0.5]] },
 };

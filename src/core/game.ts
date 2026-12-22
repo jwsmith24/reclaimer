@@ -1377,6 +1377,8 @@ export class Game {
       if (next.gives) this.giveGear(p, next.gives);
       if (next.sets) this.state.flags[next.sets] = true;
       if (next.starts) this.beginQuest(next.starts);
+      const learned = next.sets ? Object.values(this.cfg.buildings.buildings).flatMap((b) => b.workOrders.filter((w) => w.requires === next.sets)) : [];
+      if (learned.length) this.emit({ type: 'notice', message: `${who.name.split(' ')[0]} can now make: ${learned.map((w) => this.outputName(w.output)).join(', ')}.`, tone: 'good' });
     }
     const small = who.smallTalk.flatMap((t, i) => (holds(t.when, this.state) ? [i] : []));
     const talk = next?.id ?? String(small[this.smallTalks++ % small.length]);
@@ -1448,15 +1450,7 @@ export class Game {
     if (box.spent || !bagRemove(p.bag, 'mineKey', 1)) return;
     box.spent = true;
     this.state.flags.recipesFound = true;
-    const learned = Object.values(this.cfg.buildings.buildings)
-      .flatMap((b) => b.workOrders)
-      .filter((w) => w.requires === 'recipesFound')
-      .map((w) => this.outputName(w.output));
-    this.emit({
-      type: 'notice',
-      message: `Inside are the miners' smithing notes. New Forge recipes: ${learned.join(', ')}.`,
-      tone: 'good',
-    });
+    this.emit({ type: 'notice', message: "Inside are the miners' smithing notes. A smith could make something of these.", tone: 'good' });
   }
 
   // ------------------------------------------------------------------------

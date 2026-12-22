@@ -110,6 +110,15 @@ describe('saving', () => {
     expect(later.state.map.hexes.find((h) => h.id === 'ridge')!.status).toBe('teaser');
   });
 
+  it('leaves an older save the recipes it had, from before a smith had to read them', () => {
+    const { game } = at(START);
+    game.state.flags.recipesFound = true;
+    const save = JSON.parse(JSON.stringify(game.save()));
+    expect(reopen(save, START).game.state.flags.notesRead).toBe(false);
+    delete save.flags.notesRead;
+    expect(reopen(save, START).game.state.flags.notesRead).toBe(true);
+  });
+
   it('holds a meal for as long as the game is closed', () => {
     const { game, clock } = at(START);
     const p = hero(game);

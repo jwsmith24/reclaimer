@@ -21,7 +21,8 @@
       {"text": "Find the old ore camp, far to the north-east of the gate", "doneWhen": {"type": "near", "place": "camp", "range": 18}},
       {"text": "Defeat the Mine Ogre", "doneWhen": {"type": "flag", "flag": "ogreDefeated"}},
       {"text": "Loot the key from the ogre's body", "doneWhen": {"type": "carrying", "item": "mineKey"}},
-      {"text": "Unlock the miners' strongbox in the camp", "doneWhen": {"type": "flag", "flag": "recipesFound"}}
+      {"text": "Unlock the miners' strongbox in the camp", "doneWhen": {"type": "flag", "flag": "recipesFound"}},
+      {"text": "Take the miners' smithing notes to Joss, the smith. If you haven't met him, follow the ruts that leave the road outside the gate", "doneWhen": {"type": "flag", "flag": "notesRead"}}
     ]
   },
   {

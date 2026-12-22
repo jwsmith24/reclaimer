@@ -186,6 +186,8 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
     flags: {
       ogreDefeated: flags.ogreDefeated === true,
       recipesFound: flags.recipesFound === true,
+      // Saves from before the notes had to be read by anybody have none of this.
+      notesRead: (flags.notesRead ?? flags.recipesFound) === true,
       ironBladeCrafted: flags.ironBladeCrafted === true,
       amuletFound: flags.amuletFound === true,
       hunterFound: flags.hunterFound === true,

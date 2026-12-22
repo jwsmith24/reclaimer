@@ -304,3 +304,34 @@ test('stacks are tapped across to and from the stash, and dragged to where they 
   await stored.click({ button: 'right' });
   expect(await at()).toEqual(['wood 5', 'wood 10', '', '', '', '']);
 });
+
+test('the smithing notes from the ore camp are for Joss, who then makes what is in them', async ({ play, page }) => {
+  await play.start();
+  await page.evaluate(() => {
+    const { game } = window.__reclaimer;
+    const { state } = game;
+    game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'settle' } });
+    state.told.push('joss-saved');
+    state.buildings.forge.built = true;
+    Object.assign(state.flags, { ogreDefeated: true, recipesFound: true });
+    const mine = state.quests.find((q) => q.id === 'mine')!;
+    mine.status = 'active';
+    mine.steps.slice(0, -1).forEach((s) => (s.have = s.need));
+  });
+  await play.press(page.getByRole('button', { name: /^Quests/ }));
+  await expect(play.modal).toContainText("Take the miners' smithing notes to Joss");
+  await play.closeModal();
+  await play.use('plot-forge', 'Talk');
+  await play.press(play.modal.getByRole('button', { name: 'Forge something' }));
+  await expect(play.modal).toContainText('Iron Blade');
+  await expect(play.modal).not.toContainText('Iron Axe');
+  await play.closeModal();
+  await play.use('joss', 'Talk');
+  await play.press(play.modal.getByRole('button', { name: 'Talk (something new)' }));
+  await expect(play.modal).toContainText('Who writes a thing like this down');
+  await play.closeModal();
+  await expect(page.locator('.notices')).toContainText('Joss can now make: Iron Axe');
+  await play.use('plot-forge', 'Talk');
+  await play.press(play.modal.getByRole('button', { name: 'Forge something' }));
+  await expect(play.modal).toContainText('Iron Axe');
+});

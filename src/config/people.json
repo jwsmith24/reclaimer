@@ -61,7 +61,7 @@
         "id": "edda-hello",
         "text": [
           "She picks out a length and looks along it. “Straight enough. Most of them bring me whatever has fallen over.”",
-          "“All right. Put twenty in the stash, and I'll have the roof back on that lumber yard. People will come and look at a new charter. They stay if there's a roof to work under.”"
+          "“All right. Put twenty in the stash, and I'll have that yard fit to work in. People will come and look at a new charter. They stay if there are planks.”"
         ],
         "when": {
           "told": [
@@ -155,7 +155,7 @@
           ]
         },
         "text": [
-          "“Two roofs up, and you've carried every stick of it here on your back. I've been watching. It hurts to watch.”",
+          "“A yard and a forge, and you've carried every stick of it here on your back. I've been watching. It hurts to watch.”",
           "“There was a mill out past the eastern rocks. Father used to tell us about the saw, twice as tall as he was. I walked out to see it. The saw's in bits, the roof's half gone, and some goblins have put up a pole with skulls on it, to say it's theirs.” She thinks about it. “It's quite a well made pole.”",
           "“Burn that and they'll go, they won't stay where their luck's been burnt. Then clear the way in, and mend what wants mending. I know a brother and sister who'd run it. They'd send you more wood than you could carry.”"
         ]
@@ -201,7 +201,7 @@
             "edda-hello"
           ]
         },
-        "text": "“Twenty wood, and I can start on the yard. I'd do it with less, but you'd have to hold the roof up.”"
+        "text": "“Twenty wood, and I can start on the yard. I'd do it with less, but you'd have to be the bench.”"
       },
       {
         "when": {
@@ -491,6 +491,25 @@
         ]
       },
       {
+        "id": "joss-notes",
+        "when": {
+          "told": [
+            "joss-saved"
+          ],
+          "flags": [
+            "recipesFound"
+          ],
+          "unless": [
+            "notesRead"
+          ]
+        },
+        "sets": "notesRead",
+        "text": [
+          "He turns the pages with the backs of his fingers, so as not to mark them. “Where was this? Who writes a thing like this down and then puts it in a box?” He reads the next page twice.",
+          "“An axe that'll go through old pine. A shield, a helmet, a proper coat of iron. They'd worked it all out. They couldn't spell any of it.” He tucks the notes into his apron. “Bring me the ore. I can make you all of these.”"
+        ]
+      },
+      {
         "id": "joss-forge",
         "when": {
           "told": [
@@ -518,7 +537,7 @@
       {
         "when": {
           "flags": [
-            "recipesFound"
+            "notesRead"
           ]
         },
         "text": "“These notes from the mine are good work. Bad spelling. You can have one or the other in a smith.”"

@@ -122,6 +122,9 @@ it('counts earlier progress, never undoes a step, and says nothing of what was o
   expect(currentStep(quest('mine'))).toBe(3);
   game.state.flags.recipesFound = true;
   tick();
+  expect(currentStep(quest('mine'))).toBe(4);
+  game.state.flags.notesRead = true;
+  tick();
   at(ridge);
   expect(news()).toEqual([]);
   expect(quest('mine')).toBeUndefined();

@@ -92,6 +92,10 @@ export const inRect = (p: Vec2, r: Rect) => p.x >= r.minX && p.x <= r.maxX && p.
 
 // --------------------------------------------------------------------------
 
+/** How far from its middle a stream has worn the ground down, and how deep the water is. In meters. */
+const VALLEY = 3.6;
+const BED = 0.3;
+
 export class World {
   readonly zone: ZoneConfig;
   readonly walkable: Rect[];
@@ -103,6 +107,7 @@ export class World {
   readonly palisade: Wall[] = [];
   /** The walls and the line across the gate, which close the ring. */
   private readonly ring: Wall[];
+  private stream: { a: Vec2 & { level: number }; b: Vec2 & { level: number } }[] = [];
 
   constructor(zone: ZoneConfig, jobs: JobConfig[] = []) {
     this.zone = zone;
@@ -145,7 +150,31 @@ export class World {
       if (n.type === 'rock') this.circles.push({ x: n.x, z: n.z, r: 0.9 });
       if (n.type === 'richOre') this.circles.push({ x: n.x, z: n.z, r: 1.2 });
     }
+    this.runStream();
+    this.circles.push({ ...zone.mill.wheel, r: 1.1 });
     this.generateTrees();
+  }
+
+  /** Lets the water find its level: below the ground on both sides, and never uphill. */
+  private runStream() {
+    let level = Infinity;
+    const points = this.zone.stream.map(([x, z]) => {
+      level = Math.min(level - 0.02, this.hillsAt(x, z) - 0.4);
+      return { x, z, level };
+    });
+    this.stream = points.slice(1).map((b, i) => ({ a: points[i], b }));
+  }
+
+  /** How far it is to the middle of the stream, and how high the water stands there. Null well away from it. */
+  toStream(p: Vec2): { gap: number; level: number } | null {
+    let best: { gap: number; level: number } | null = null;
+    for (const { a, b } of this.stream) {
+      if (p.x < Math.min(a.x, b.x) - VALLEY || p.x > Math.max(a.x, b.x) + VALLEY || p.z < Math.min(a.z, b.z) - VALLEY || p.z > Math.max(a.z, b.z) + VALLEY) continue;
+      const at = nearestOn({ a, b }, p);
+      const gap = dist(at, p);
+      if (gap < VALLEY && (!best || gap < best.gap)) best = { gap, level: a.level + (b.level - a.level) * (dist(a, at) / dist(a, b)) };
+    }
+    return best;
   }
 
   private generateTrees() {
@@ -175,7 +204,7 @@ export class World {
       spots.push({ x, z });
       placed++;
       // Dropped only now, so clearing ground here leaves every other tree where it was.
-      if (cleared.some((c) => Math.hypot(c.x - x, c.z - z) < c.r) || this.toRuts({ x, z }) < 2.6) continue;
+      if (cleared.some((c) => Math.hypot(c.x - x, c.z - z) < c.r) || this.toRuts({ x, z }) < 2.6 || (this.toStream({ x, z })?.gap ?? 9) < 3) continue;
       this.trees.push({ x, z, scale, border: false });
       this.circles.push({ x, z, r: decor.treeRadius * scale });
     }
@@ -185,7 +214,9 @@ export class World {
       for (let row = 0; row < deep; row++) {
         const jx = (rand() - 0.5) * 2.5;
         const jz = (rand() - 0.5) * 2.5;
-        this.trees.push({ x: x + jx, z: z + jz, scale: 0.9 + rand() * 0.7, border: true });
+        const scale = 0.9 + rand() * 0.7;
+        if ((this.toStream({ x: x + jx, z: z + jz })?.gap ?? 9) < 2.6) continue;
+        this.trees.push({ x: x + jx, z: z + jz, scale, border: true });
       }
     };
     for (let x = forest.minX - 4; x <= forest.maxX + 4; x += s) {
@@ -232,7 +263,10 @@ export class World {
     const b = this.zone.crypt.building;
     const d = Math.hypot(x - b.x, z - b.z);
     const hills = this.hillsAt(x, z);
-    if (d > 24) return hills;
+    if (d > 24) {
+      const s = this.toStream({ x, z });
+      return s ? Math.min(hills, s.level - BED + (hills - s.level + BED) * smoothstep(0.7, VALLEY, s.gap)) : hills;
+    }
     const floor = this.hillsAt(b.x - 6, b.z);
     const slide = 8.5 * smoothstep(b.x - 4.2, b.x + 4.5, x + 0.8 * Math.sin(z * 0.9)) * (1 - smoothstep(6, 19, Math.abs(z - b.z)));
     return hills + (floor - hills) * (1 - smoothstep(6.5, 14, d)) + slide;

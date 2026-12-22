@@ -621,7 +621,7 @@ describe('forge and tannery work orders', () => {
     const { game, advance, p, teleport, settle } = setup();
     settle();
     game.state.buildings.forge.built = true;
-    game.state.flags.recipesFound = true;
+    game.state.flags.notesRead = true;
     Object.assign(game.state.stash, { ore: 100, plank: 20 });
     const plot = game.state.entities['plot-forge'];
     teleport(plot.pos.x, plot.pos.z + 3);
@@ -893,9 +893,20 @@ describe('forge recipes from the ogre', () => {
 
     game.drainEvents();
     open();
-    const notices = game.drainEvents().filter((e) => e.type === 'notice').map((e) => (e as { message: string }).message);
-    expect(notices.some((m) => m.includes('Iron Axe, Iron Shield, Iron Helmet, Iron Armor'))).toBe(true);
+    const notices = () => game.drainEvents().flatMap((e) => (e.type === 'notice' ? [e.message] : []));
+    expect(notices().join()).toContain('smithing notes');
     expect(p().bag.some((s) => s?.item === 'mineKey')).toBe(false);
+
+    // They are only paper until a smith has read them
+    teleport(plot.pos.x, plot.pos.z + 3);
+    locked.forEach(order);
+    expect(queue).toHaveLength(1);
+    game.state.told.push('joss-saved');
+    const joss = game.state.entities.joss;
+    teleport(joss.pos.x, joss.pos.z + 1.5);
+    game.handle({ type: 'chat', entityId: p().id, targetId: 'joss' });
+    expect(game.state.told).toContain('joss-notes');
+    expect(notices()).toContain('Joss can now make: Iron Axe, Iron Shield, Iron Helmet, Iron Armor.');
 
     teleport(plot.pos.x, plot.pos.z + 3);
     locked.forEach(order);
