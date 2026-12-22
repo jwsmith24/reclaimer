@@ -1,7 +1,7 @@
 {
   "workOrderSpeed": 1,
   "builder": "edda",
-  "builderHint": "Nobody here can put up a building. Carpenters follow new charters, but they like to see some timber cut before they stop.",
+  "builderHint": "Nobody here can put up a building. The saw is here, but nobody to work it. The carpenter won't be long.",
   "buildings": {
     "lumberYard": {
       "name": "Lumber Yard",
@@ -55,7 +55,7 @@
       },
       "buildSeconds": 30,
       "worker": "joss",
-      "wantedHint": "A forge is no use without a smith. There is one on the road, north of the gate, with a cart that has stopped being a cart.",
+      "wantedHint": "A forge is no use without a smith. One was on his way here, but he went round by the eastern rocks, with a cart that was not up to it.",
       "maxQueued": 5,
       "workOrders": [
         {

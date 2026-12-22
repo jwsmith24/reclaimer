@@ -12,10 +12,11 @@ import { OUT, studio, type View } from './studio.ts';
 const VIEWS: Record<string, View> = {
   hero: { x: 0, z: -14, camYaw: Math.PI + 0.5, pitch: 0.15, dist: 4 },
   outpost: { x: 0, z: -18, pitch: 0.35, dist: 10 },
-  edda: { x: 5.2, z: -17.8, yaw: 2.6, camYaw: 2.9, pitch: 0.15, dist: 3 },
+  wick: { x: 0, z: -11.5, yaw: 0, dist: 6 },
+  edda: { x: 1.4, z: -9.9, yaw: 0.75, camYaw: 1.1, pitch: 0.15, dist: 3 },
   bess: { x: 1.2, z: -13.4, yaw: 3.7, camYaw: 3.9, pitch: 0.2, dist: 3.5 },
   anna: { x: -4.2, z: -7.8, yaw: 3.8, camYaw: 3.75, pitch: 0.15, dist: 3 },
-  cart: { x: 0.5, z: 22, yaw: -0.5, dist: 7 },
+  cart: { x: -43, z: 26, yaw: -1.3, dist: 7 },
   pell: { x: 3.4, z: -3, yaw: 2.4, camYaw: 1.9, pitch: 0.1, dist: 2.6 },
   miners: { x: -45.6, z: 139.4, yaw: -1.8, camYaw: -1, pitch: 0.2, dist: 3.2 },
   mill: { x: -56.8, z: 56.6, yaw: -0.75, dist: 6, pitch: 0.25 },

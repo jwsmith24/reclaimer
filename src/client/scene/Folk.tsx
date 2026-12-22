@@ -1,6 +1,6 @@
 // The people of the outpost (art/folk.py). They are there once the core says they have come. Each stands at one
 // spot, busy with something, and looks round when you come near. Who they are is in people.json. The smith is
-// met out on the road, by his cart, and has goblins to see to first.
+// met out in the forest, by his cart, and has goblins to see to first.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -189,6 +189,15 @@ function poseEdda(r: Rig, m: Mood, busy: boolean, size: number) {
   reach(r, 'r', wrist.set(-0.225 + 0.02 * g, 1.085 + 0.12 * g, 0.03 + 0.32 * g), DOWN, dir.set(0.75 - 0.9 * g, -0.45 + 0.5 * g, 0.45 + 0.5 * g), 0, 1);
 }
 
+/** Leans on his spear, and looks from the paper to the place and back. */
+function poseWick(r: Rig, m: Mood) {
+  play(r, IDLE, m.time / 9 + 0.7, 0.6);
+  const reads = (1 - m.heed) * +(Math.sin(m.time * 0.5) > 0) + m.talk * 0.35 * +(Math.sin(m.time * 0.9) > 0.3);
+  look(r, m, reads);
+  reach(r, 'r', wrist.set(-0.34, 1.09, 0.2), DOWN, dir.copy(DOWN), 0, 1); // the spear stays upright
+  reach(r, 'l', wrist.set(0.13, 1.10 + 0.05 * reads, 0.25), DOWN, dir.set(-0.85, 0.02, 0.35), 0, 1);
+}
+
 /** Writes in the ledger, and looks up from it for you. */
 function posePell(r: Rig, m: Mood) {
   play(r, IDLE, m.time / 9 + 0.2, 0.7);
@@ -219,7 +228,7 @@ function poseDigging(r: Rig, m: Mood, id: string, at: { x: number; z: number }) 
   look(r, { ...m, heed: m.heed * m.talk }, 0);
 }
 
-const SIZE: Record<string, number> = { edda: 0.96, bess: 0.94, anna: 0.93, joss: 1.03, pell: 1.0, tam: 1.02, hob: 0.97, garrick: 1.07, nessa: 0.97 };
+const SIZE: Record<string, number> = { wick: 1.0, edda: 0.96, bess: 0.94, anna: 0.93, joss: 1.03, pell: 1.0, tam: 1.02, hob: 0.97, garrick: 1.07, nessa: 0.97 };
 const PACE: Record<string, number> = { tam: 0.86, hob: 0.72, garrick: 0.7, nessa: 0.9 };
 
 function Person({ who }: { who: PersonConfig }) {
@@ -266,6 +275,7 @@ function Person({ who }: { who: PersonConfig }) {
     if (who.id === 'bess') poseBess(rig, now, pot);
     else if (who.id === 'anna') poseAnna(rig, now);
     else if (who.id === 'edda') poseEdda(rig, now, who.work?.x === x && state.buildings.lumberYard.queue.length > 0, size);
+    else if (who.id === 'wick') poseWick(rig, now);
     else if (who.id === 'pell') posePell(rig, now);
     else if (who.id !== 'joss') poseDigging(rig, now, who.id, { x, z });
     else {

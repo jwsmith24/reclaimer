@@ -9,7 +9,7 @@ import { overlay } from '../overlay';
 import { ActionBar, ActionPrompt, BagPanel, BuildBars, CombatFlash, Messages, Nameplates, PersonPlates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
 import { Compass } from './Compass';
 import { CombatLog } from './CombatLog';
-import { QuestLog, QuestTracker } from './Quests';
+import { QuestBanner, QuestLog, QuestTracker } from './Quests';
 import { CogIcon } from './icons';
 import { Menu } from './Menu';
 import { StanceBar } from './StanceBar';
@@ -254,6 +254,7 @@ export function Hud() {
         </div>
         <TargetFrame />
       </div>
+      <QuestBanner />
       <Compass />
       <ZoneLabel />
       <Messages />

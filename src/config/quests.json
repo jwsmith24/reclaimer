@@ -3,13 +3,12 @@
     "id": "charter",
     "name": "The Charter",
     "lead": "You signed for a ruined outpost and an old mine. The mine will need better iron than you came with, and the outpost will need people.",
-    "signed": true,
     "inOrder": true,
     "steps": [
-      {"text": "Go out through the gate and cut some wood. Nobody will come to work for a place that looks empty", "doneWhen": {"type": "carrying", "item": "wood", "count": 8}},
-      {"text": "Take the wood home, and see if anybody has come about work", "doneWhen": {"type": "told", "talk": "edda-hello"}},
+      {"text": "Go out through the gate and chop some wood for the carpenter", "doneWhen": {"type": "carrying", "item": "wood", "count": 8}},
+      {"text": "Show Edda the wood", "doneWhen": {"type": "told", "talk": "edda-hello"}},
       {"text": "Put 20 wood in the stash, and have Edda raise the lumber yard", "doneWhen": {"type": "built", "building": "lumberYard"}},
-      {"text": "Find the smith Edda passed on the road, just north of the gate", "doneWhen": {"type": "told", "talk": "joss-saved"}},
+      {"text": "Find the smith who went round by the eastern rocks. Edda says east of the gate, on this side of them", "doneWhen": {"type": "told", "talk": "joss-saved"}},
       {"text": "Have the forge raised, with 10 planks and 15 iron ore", "doneWhen": {"type": "built", "building": "forge"}},
       {"text": "Have Joss forge you an Iron Blade", "doneWhen": {"type": "flag", "flag": "ironBladeCrafted"}}
     ]

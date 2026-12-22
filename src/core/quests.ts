@@ -18,12 +18,12 @@ export function currentStep(q: Quest): number {
 
 /** Everything there is to do for somebody, waiting to be asked. */
 export const storyQuests = (cfg: GameConfig): Quest[] =>
-  cfg.quests.map(({ id, name, lead, inOrder, signed, steps }) => ({
+  cfg.quests.map(({ id, name, lead, inOrder, steps }) => ({
     id,
     name,
     lead,
     inOrder,
-    status: signed ? 'active' : 'offered',
+    status: 'offered' as const,
     steps: steps.map((s) => ({ text: s.text, goal: s.doneWhen, have: 0, need: stepNeeds(s.doneWhen) })),
   }));
 

@@ -173,10 +173,7 @@ describe('the old mill', () => {
   const goblin = () => game.state.entities['mill-goblin-0'] as EnemyEntity;
   /** Edda has two roofs up, and says where there is more wood. */
   const hearEdda = () => {
-    p().bag[0] = { item: 'wood', count: 8 };
-    go(0, 60);
-    run(1.5);
-    use('edda');
+    game.state.told.push('edda-intro', 'edda-hello');
     game.state.buildings.lumberYard.built = game.state.buildings.forge.built = game.state.flags.smithSaved = true;
     run(1.5);
     use('edda');
@@ -188,7 +185,7 @@ describe('the old mill', () => {
     run(1.5);
     use('edda');
     use('edda');
-    expect(game.state.told).toEqual(['edda-hello']);
+    expect(game.state.told).toEqual(['edda-intro', 'edda-hello']);
     expect(thing('mill-roof').spent).toBe(true);
     game.state.buildings.lumberYard.built = game.state.buildings.forge.built = game.state.flags.smithSaved = true;
     use('edda');

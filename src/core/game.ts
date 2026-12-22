@@ -87,6 +87,7 @@ export class Game {
     this.rand = mulberry32(opts.seed ?? 42);
     this.world = new World(this.cfg.zone, this.cfg.jobs);
     this.state = this.newState();
+    for (const who of this.cfg.people) if (!who.arrives) this.settle(who);
     this.exploreAround(this.player(this.state.playerId)!.pos);
   }
 
@@ -252,6 +253,14 @@ export class Game {
     }
     // One that is not in the save is new to the game, or was over before anybody asked. If it is over, there is no news in that.
     const saved = new Map(save.quests.map((q) => [q.id, q]));
+    // The charter used to be under way without anybody to hand it over.
+    const charter = state.quests.find((q) => q.id === 'charter');
+    if (charter && saved.get('charter')?.status !== 'offered') {
+      charter.status = 'active';
+      if (!state.told.includes('wick-charter')) state.told.push('wick-charter');
+    }
+    // Edda used to say who she was all in one go.
+    if (state.told.includes('edda-hello') && !state.told.includes('edda-intro')) state.told.push('edda-intro');
     const over = (q: Quest) => stepNeeds(q.steps.at(-1)!.goal) <= goalProgress(q.steps.at(-1)!.goal, state, p, this.cfg, this.world);
     state.quests = state.quests.filter((q) => saved.has(q.id) || !over(q));
     for (const q of state.quests) {
@@ -1238,7 +1247,12 @@ export class Game {
     });
   }
 
-  /** Nobody appears out of the air: they come while the player is away, and are there on the way back. */
+  /** Whether somebody has been and gone. */
+  private hasLeft(who: PersonConfig) {
+    return !!who.leaves && holds(who.leaves, this.state);
+  }
+
+  /** Nobody appears out of the air, or goes into it: they come while the player is away, and are there on the way back. */
   private updatePeople() {
     const p = this.player(this.state.playerId);
     if (!p || (this.state.tick % 10 && !this.jumped)) return;
@@ -1246,18 +1260,23 @@ export class Game {
     this.jumped = false;
     for (const who of this.cfg.people) {
       const gap = dist(p.pos, who);
-      if (!livesHere(who.id, this.state)) {
-        // The palisade hides those who only have to walk up the road.
-        const unseen = jumped || (who.met ? Math.min(gap, dist(p.pos, who.met)) > OUT_OF_SIGHT : gap > (this.world.inOutpost(who) ? ARRIVE_HOME : ARRIVE_BEYOND));
+      // The palisade hides those who only have to walk up the road.
+      const unseen = jumped || (who.met ? Math.min(gap, dist(p.pos, who.met)) > OUT_OF_SIGHT : gap > (this.world.inOutpost(who) ? ARRIVE_HOME : ARRIVE_BEYOND));
+      if (this.hasLeft(who)) {
+        // Even after a jump, which may have brought the player right up to him.
+        if (!unseen || gap < OUT_OF_SIGHT || !this.state.entities[who.id]) continue;
+        delete this.state.entities[who.id];
+        this.makeRoom();
+      } else if (!livesHere(who.id, this.state)) {
         if (!unseen || !holds(who.arrives, this.state)) continue;
         this.settle(who);
         this.newcomers.add(who.id);
-      } else if (gap < 20 && this.newcomers.delete(who.id)) this.emit({ type: 'notice', message: who.arrival, tone: 'info' });
+      } else if (gap < 20 && this.newcomers.delete(who.id) && who.arrival) this.emit({ type: 'notice', message: who.arrival, tone: 'info' });
     }
   }
 
   // ------------------------------------------------------------------------
-  // The smith on the road
+  // The smith and his cart
 
   private updateCart() {
     const { flags, now } = this.state;
@@ -1881,7 +1900,7 @@ export class Game {
         p.cooldowns = {};
         return;
       case 'settle':
-        for (const who of cfg.people) if (!livesHere(who.id, this.state)) this.settle(who);
+        for (const who of cfg.people) if (!livesHere(who.id, this.state) && !this.hasLeft(who)) this.settle(who);
         return;
       case 'giveBow':
         p.equipment.ranged = 'huntersBow';
@@ -1900,7 +1919,7 @@ export class Game {
           const at = { x: hunter.x + 7, z: hunter.z - 5 };
           return this.placePlayer(p, at, yawTo(at, hunter));
         }
-        if (a.to === 'cart') return this.placePlayer(p, { x: -1, z: 9 }, 0);
+        if (a.to === 'cart') return this.placePlayer(p, { x: this.cfg.zone.cart.x + 18, z: this.cfg.zone.cart.z - 4 }, -Math.PI / 2);
         // On the trail to the crypt, short of its goblins.
         if (a.to === 'crypt') return this.placePlayer(p, { x: 50, z: 50 }, yawTo({ x: 50, z: 50 }, this.cfg.zone.crypt.door));
         // In front of the ogre's post on the outpost side, just outside his notice.

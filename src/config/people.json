@@ -1,38 +1,80 @@
 [
   {
+    "id": "wick",
+    "name": "Corporal Wick",
+    "x": -1.35,
+    "z": -8.7,
+    "yaw": 2.69,
+    "leaves": {
+      "told": [
+        "wick-charter"
+      ]
+    },
+    "talks": [
+      {
+        "id": "wick-charter",
+        "starts": "charter",
+        "close": "Take the charter",
+        "text": [
+          "“Well. This is it.” The corporal looks at the outpost, and at his paper, and at the outpost again. “They did say ruined. I thought they were being modest.”",
+          "“I'm to see you here, read you this, and go. So.” He clears his throat. “The bearer shall hold all ground from the palisade to the ridge. The bearer shall raise it up, and shall have the old mine working. It goes on. There's a great deal of ‘shall’.”",
+          "“You've got a carpenter, at least. Rusk, there. She walked out with us, and she hasn't said a hopeful word the whole way, so I expect she knows her trade. She'll want timber before she can do anything. The trees are out through that gate.” He gives you the paper. “So are the wolves.”"
+        ]
+      }
+    ],
+    "smallTalk": [
+      {
+        "text": "“I'm only getting my breath. It's nine miles back, and it'll be uphill. I don't know how. It was uphill coming.”"
+      },
+      {
+        "text": "“I've walked eleven of you out to places like this. I walked two of them home.”"
+      }
+    ]
+  },
+  {
     "id": "edda",
     "name": "Edda Rusk",
-    "x": 5.1,
-    "z": -19.2,
-    "yaw": -0.95,
+    "x": 2.5,
+    "z": -8.6,
+    "yaw": -2.43,
     "work": {
       "building": "lumberYard",
       "x": 9.45,
       "z": -21.1,
       "yaw": 3.14
     },
-    "arrives": {
-      "any": [
-        {
-          "have": {
-            "wood": 8
-          }
-        },
-        {
-          "built": [
-            "lumberYard"
-          ]
-        }
-      ]
-    },
-    "arrival": "A woman with a bag of tools is looking over the wood you have cut, and seems to think it will do.",
     "talks": [
+      {
+        "id": "edda-intro",
+        "text": [
+          "“Edda Rusk, carpenter. I go where the charters go. Somebody signs for a ruin, and sooner or later they want a roof on it.” She looks round at what there is. “Sooner, I'd say.”",
+          "“I've brought the tools. I didn't bring the trees. Eight good lengths will do to begin with, and then I'll know if you mean to stay.”"
+        ],
+        "reply": "Show her the wood"
+      },
       {
         "id": "edda-hello",
         "text": [
-          "“Edda Rusk, carpenter. I go where the charters go. Somebody signs for a ruin, and sooner or later they want a roof on it.” She puts down her tools. “I give it a week or two first. A lot of them have gone home by then. Or they haven't, and it's worse.”",
-          "“But you've cut timber, and nobody cuts timber for a place they're leaving. So. Put it in the stash and I'll have a lumber yard up. After that, whoever else turns up, I'll give them a roof to work under.”"
-        ]
+          "She picks out a length and looks along it. “Straight enough. Most of them bring me whatever has fallen over.”",
+          "“All right. Put twenty in the stash, and I'll have a lumber yard up. People will come and look at a new charter. They stay if there's a roof to work under.”"
+        ],
+        "when": {
+          "told": [
+            "edda-intro"
+          ],
+          "any": [
+            {
+              "have": {
+                "wood": 8
+              }
+            },
+            {
+              "built": [
+                "lumberYard"
+              ]
+            }
+          ]
+        }
       },
       {
         "id": "edda-bow",
@@ -91,8 +133,8 @@
           ]
         },
         "text": [
-          "“You'll be wanting a smith next. I passed one on my way in, on the road just north of the gate. He had a very big cart and not enough wheels. He said he was managing.”",
-          "“He wasn't managing. I'd go and look, if I were you. I don't like how quiet it was up there.”"
+          "“You'll be wanting a smith next. We had one with us, some of the way. Then somebody told him it was shorter round by the eastern rocks, and he went to look. He had a very big cart and not enough wheels.”",
+          "“It isn't shorter. He should have been here before us. I'd go and see, if I were you. East of the gate, on this side of the rocks.”"
         ]
       },
       {
@@ -136,12 +178,23 @@
     ],
     "smallTalk": [
       {
+        "when": {
+          "notBuilt": [
+            "lumberYard"
+          ]
+        },
+        "text": "“It's a good gate. It's the only thing here that is. The trees are on the other side of it.”"
+      },
+      {
         "text": "“Measure twice, cut once, and blame the wood.”"
       },
       {
         "when": {
           "notBuilt": [
             "lumberYard"
+          ],
+          "told": [
+            "edda-hello"
           ]
         },
         "text": "“Twenty wood, and I can start on the yard. I'd do it with less, but you'd have to hold it up.”"
@@ -387,9 +440,9 @@
     "z": -19.6,
     "yaw": 0.9,
     "met": {
-      "x": -3.6,
-      "z": 29.7,
-      "yaw": 1.2,
+      "x": -54.7,
+      "z": 29.8,
+      "yaw": -0.37,
       "text": "“You go on ahead. I'll be right behind you. I want to get my breath, and have a word with the axle.”"
     },
     "work": {
@@ -414,7 +467,7 @@
         },
         "text": [
           "“That was the last of them?” It was. He wipes the hammer on his apron and looks at it. “I had them, you know. I was letting them get tired.”",
-          "“Joss Hadley. Smith. I heard there was a new charter up here, and thought, there's a place where nobody will be fussy. Then the axle went, and I've been hitting goblins since breakfast. They don't take a shape.”",
+          "“Joss Hadley. Smith. I heard there was a new charter up here, and thought, there's a place where nobody will be fussy. A man told me it was quicker this way. Then the axle went, and I've been hitting goblins since breakfast. They don't take a shape.”",
           "“I'll walk the rest. You need a smith, and I need a wall to sleep behind. The anvil can stay where it is. If the goblins can lift it, they've earned it.”"
         ]
       },

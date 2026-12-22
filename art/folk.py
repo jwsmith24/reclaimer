@@ -475,6 +475,105 @@ def breeches(c, wool, boot, top=0.40):
         c.lump((s * 0.115, 0.016, 0.045), (0.054, 0.016, 0.130), shade(boot, 0.5), f"ft_{side}", 4, 14)
 
 
+def wick():
+    """The crown's corporal: fifty, a kettle hat, a tabard over a quilted coat, a spear to lean on, and his orders."""
+    who = Looks(skin=(0.330, 0.190, 0.135), flush=(0.340, 0.110, 0.080), stubble=(0.100, 0.090, 0.080), hair=(0.150, 0.135, 0.115), iris=(0.070, 0.085, 0.095), scar=False, seed=41,
+                neck=1.04, jaw=1.04, brow=0.9, nose=1.10, slim=0.98, lips=0.8, chin=0.9, hollows=0.5, cheeks=0.4, lines=0.8, brows=120)
+    quilt, crown, wool = (0.150, 0.128, 0.092), (0.150, 0.026, 0.020), (0.062, 0.056, 0.048)
+    trunk = lambda o=0.0: hero.torso_parts(o)
+    parts = trunk() + arms(0.0, 1.1) + hero.leg_parts() + hero.head_parts()
+    for side, s in (("l", 1), ("r", -1)):
+        parts.append(Lump(f"hand_{side}", (s * 0.335, 0.87, 0.045), (0.042, 0.055, 0.055)))
+    c = Creature(BONES, parts, 0.018)
+    hero.face(who, c)
+    breeches(c, wool, SHOE, 0.42)
+    # Stitched up and down, so that it stands in ridges
+    ridge = lambda p, n: 0.0045 * abs(math.sin((math.atan2(p.x, -p.y) * 0.15 if abs(p.x) < 0.2 else p.y) * 95)) + (0.005 * math.sin(p.z * 60) if abs(p.x) > 0.2 else 0)
+    skin_of(c, trunk(0.012) + arms(0.016, 1.12), 0.0120, 3, 5200, cloth(quilt, 0.5), ridge, keep=lambda p: min(p.z - (0.985 if abs(p.x) < 0.2 else 0.925), 1.552 - p.z))
+    kerchief(c, 0.078, 0.074, 0.017, 1.545, shade(quilt, 0.8), 0.12)
+    hands(c, who.skin, fist="r")
+    skirt = bell((1.050, 0.180, 0.150), 0.70, 0.86, folds=9, deep=0.007)
+    c.b.sheet(lambda u, v: skirt((0.5 - u) * math.tau + math.pi, v), 64, 9, lambda u, v: shade(quilt, 1 - 0.3 * v), 0.6)
+    c.b.sheet(lambda u, v: skirt((u - 0.5) * math.tau + math.pi, v) + UP * 0.002, 48, 6, shade(quilt, 0.5), 0.4)
+    c.tie(follow)
+
+    # The tabard, before and behind, with the crown's mark on it
+    solid = trunk(0.026)
+
+    def on(x, y, back=False):
+        z = 0.32
+        while z > 0 and min(q.distance(G(x, y, -z if back else z)) for q in solid) > 0.003:
+            z -= 0.003
+        return z
+
+    def panel(back):
+        def at(u, v):
+            y = 1.500 - 0.740 * v
+            x = (0.5 - u) * 2 * (0.108 + 0.035 * v) * (-1 if back else 1)
+            z = on(x, max(y, 1.02), back) + 0.095 * max(0, 1.02 - y) / 0.26 + 0.006 * math.sin(u * 13) * v
+            return G(x, y, -z if back else z)
+        return at
+    for back in (False, True):
+        n0 = len(c.b.v)
+        c.b.sheet(panel(back), 18, 28, lambda u, v: mix(crown, (0.060, 0.045, 0.034), max(0, v - 0.75) * 2.2), 0.7)
+        c.tie()
+        for k in range(n0, len(c.b.v)):
+            if c.b.v[k].z < 1.0:
+                c.weights[k] = follow(c.b.v[k])
+    for s in (-1, 1):
+        c.b.sheet(lambda u, v: G(s * (0.055 + 0.052 * (u if s < 0 else 1 - u)), 1.500 + 0.062 * math.sin(v * math.pi), (on(0.08, 1.500) + 0.002) * (1 - v) - (on(0.08, 1.500, True) + 0.002) * v), 3, 10, crown, 0.6)
+    c.tie("chest")
+    mark = (0.330, 0.235, 0.070)
+    z = on(0, 1.33) + 0.006
+    c.b.box(G(-0.042, 1.300, z), G(0.042, 1.300, z), 0.016, 0.006, mark, 2)
+    for x, h in ((-0.036, 0.046), (0.0, 0.060), (0.036, 0.046)):
+        c.b.tube([G(x, 1.303, z), G(x, 1.303 + h, z)], [0.011, 0.002], 5, mark)
+    c.tie("chest")
+    A = [k / 32 * math.tau for k in range(33)]
+    around = lambda a: G(math.sin(a) * 0.196, 1.050, math.cos(a) * 0.166 + 0.006)
+    band(c, [around(a) for a in A], [G(math.sin(a), 0, math.cos(a)) for a in A], 0.042, shade(SHOE, 1.4), "hips", UP)
+    c.b.box(G(-0.024, 1.050, 0.178), G(0.024, 1.050, 0.178), 0.048, 0.010, BRASS, 1)
+    c.tie("hips")
+
+    # Hair under the hat, and a moustache that has seen service
+    low = lambda p: min(1.780 - (1.61 + (p.z - 1.61) / 1.1), p.z - 1.668, 0.012 + p.y / 1.1)
+    skin_of(c, scalp(0.004), 0.0085, 2, 900, lambda p, n: shade(who.hair, 1 + 1.0 * noise.noise(V((p.x * 80, p.y * 80, p.z * 12)))), keep=low, bone="head")
+    for s in (-1, 1):
+        for k in range(3):
+            strand(c, [headed((0.001 * s, 1.696 - 0.004 * k, 0.093)), headed((s * 0.020, 1.692 - 0.004 * k, 0.091)), headed((s * 0.040, 1.678 - 0.004 * k, 0.078)), headed((s * 0.050, 1.660 - 0.006 * k, 0.068))], [0.007, 0.0095, 0.007, 0.0015], shade(who.hair, 1.1 + 0.15 * k), 6)
+    c.tie("head")
+    steel = (0.120, 0.122, 0.126)
+    dome = lambda p: (1.61 + (p.z - 1.61) / 1.1) - 1.782
+    skin_of(c, scalp(0.018), 0.0085, 3, 1500, lambda p, n: mix(shade(steel, 1 + 0.5 * noise.noise(p * 30)), (0.110, 0.060, 0.035), max(0, noise.noise(p * 12)) * 0.6), lambda p, n: 0.010 * max(0, 1 - abs(p.x) / 0.012) , keep=dome, bone="head")
+    rim = []
+    for k in range(37):
+        a = k / 36 * math.tau
+        rim.append((headed((math.sin(a) * 0.092, 1.786, math.cos(a) * 0.112 - 0.006)), headed((math.sin(a) * 0.142, 1.760, math.cos(a) * 0.162 - 0.006))))
+    for lift, k in ((0.0, 1.15), (-0.004, 0.55)):
+        flip = lift < 0
+        c.b.sheet(lambda u, v: G(*rim[round((1 - u if flip else u) * 36)][round(v)]) + UP * lift, 36, 1, lambda u, v: shade(steel, k), 0.4)
+    c.b.tube([G(*r[1]) for r in rim], [0.0045] * 37, 5, shade(steel, 1.3))
+    c.tie("head")
+
+    # The spear, upright in his right hand, and the crown's paper in his left
+    o = G(-0.332, 0.853, 0.045)
+    c.b.tube([o - UP * 1.01, o, o + UP * 0.62, o + UP * 1.12], [0.016, 0.0155, 0.0150, 0.0135], 7, WOODEN)
+    c.b.tube([o + UP * 1.08, o + UP * 1.17], [0.0185, 0.0150], 7, IRON)
+    for s in (-1, 1):
+        edge = lambda u, v: o + UP * (1.15 + 0.27 * v) + G((u - 0.5) * 2 * s * 0.036 * math.sin(min(1, v * 1.5 + 0.18) * math.pi * 0.5) * (1 - v) ** 0.55, 0, s * 0.008 * (1 - abs(2 * u - 1)) * (1 - v))
+        c.b.sheet(edge, 4, 8, (0.210, 0.215, 0.225), 0.2)
+    c.tie("hand_r")
+    o = G(0.332, 0.865, 0.045)
+    paper = (0.330, 0.290, 0.205)
+    for s in (-1, 1):
+        c.b.sheet(lambda u, v: o + G(-0.030 - 0.010 * math.sin(v * math.pi) - 0.0008 * s, (0.5 - u) * 0.170 * s, -0.110 + 0.230 * v), 4, 8, paper, 0.4)
+    for z in (-0.112, 0.122):
+        c.b.tube([o + G(-0.032, -0.088, z), o + G(-0.032, 0.088, z)], [0.010, 0.010], 8, shade(paper, 0.9))
+    c.lump((0.332 - 0.034, 0.865 - 0.055, 0.045 + 0.090), (0.006, 0.015, 0.015), (0.190, 0.020, 0.016), "hand_l", 5, 9)
+    c.tie("hand_l")
+    finish(c, "wick", 0.036)
+
+
 def edda():
     """The carpenter: forty, strong in the arm, a leather apron full of tools, her hair tied up out of the saw."""
     who = Looks(skin=(0.310, 0.180, 0.122), flush=(0.300, 0.110, 0.080), stubble=None, hair=(0.170, 0.112, 0.056), iris=(0.066, 0.070, 0.050), scar=False, seed=22,
@@ -836,6 +935,6 @@ def hob():
 
 
 noise.seed_set(1)
-for make in (edda, bess, anna, joss, pell, tam, hob, garrick, nessa):
+for make in (wick, edda, bess, anna, joss, pell, tam, hob, garrick, nessa):
     if len(sys.argv) < 2 or make.__name__ in sys.argv[1:]:
         make()

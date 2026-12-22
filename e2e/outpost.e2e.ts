@@ -92,6 +92,21 @@ test('news shows one piece at a time, in order', async ({ play, page }) => {
   expect(await page.evaluate(() => (window as unknown as { most: number }).most)).toBe(1);
 });
 
+test('the first quest is handed over by the corporal who brought you', async ({ play, page }) => {
+  await play.start();
+  await expect(page.locator('.tracked')).toHaveCount(0);
+  await play.use('wick', 'Talk');
+  await expect(play.modal).toContainText('They did say ruined');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  // Not until he has finished.
+  await expect(page.locator('.quest-banner')).toHaveCount(0);
+  await play.press(play.modal.getByRole('button', { name: 'Take the charter' }));
+  await expect(page.locator('.quest-banner')).toContainText('The Charter');
+  await expect(page.locator('.quest-banner')).toContainText('chop some wood for the carpenter');
+  await expect(page.locator('.quest-banner')).toHaveCount(0);
+});
+
 test('people at the outpost have something to say, and one thing leads to another', async ({ play, page }) => {
   await play.start();
   await page.evaluate(() => {
@@ -126,7 +141,7 @@ test('the forge waits for a smith, who has to be got out of trouble first', asyn
   await play.give([], { plank: 20, ore: 40 });
   const plots = () =>
     page.evaluate(() => Object.values(window.__reclaimer.game.state.entities).flatMap((e) => (e.type === 'structure' && e.plot && !e.spent ? [e.plot] : [])));
-  expect(await plots()).toEqual([]);
+  expect(await plots()).toEqual(['lumberYard']);
 
   const stand = (x: number, z: number) =>
     page.evaluate(
@@ -137,7 +152,7 @@ test('the forge waits for a smith, who has to be got out of trouble first', asyn
       },
       { x, z },
     );
-  await stand(-1, 20);
+  await stand(-42, 26);
   await expect(page.locator('.notices')).toContainText('has picked up a hammer');
   // As soon as they are dead, which use() sees to.
   await play.use('joss', 'Talk');
@@ -148,16 +163,12 @@ test('the forge waits for a smith, who has to be got out of trouble first', asyn
 
   await stand(0, -11);
   await expect(page.locator('.notices')).toContainText('The smith is here');
-  await play.use('plot-forge', 'Build');
-  await expect(play.modal).toContainText('Nobody here can put up a building');
-  await play.closeModal();
-
-  // The carpenter sees that you mean to stay.
-  await play.give([{ item: 'wood', count: 8 }]);
-  await stand(0, 60);
   await expect.poll(plots).toEqual(['lumberYard', 'forge']);
+  await play.give([{ item: 'wood', count: 8 }]);
   await play.use('edda', 'Talk');
   await expect(play.modal).toContainText('I go where the charters go');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Show her the wood' }));
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Leave' }));
   await play.use('plot-forge', 'Build');
@@ -207,7 +218,7 @@ test('Edda wants the old mill put right, and the Holts then keep the stash in wo
   await page.evaluate(() => {
     const { state } = window.__reclaimer.game;
     state.stash.wood = 8;
-    state.told.push('edda-hello');
+    state.told.push('edda-intro', 'edda-hello');
     state.buildings.lumberYard.built = state.buildings.forge.built = state.flags.smithSaved = true;
     window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'base' } });
   });

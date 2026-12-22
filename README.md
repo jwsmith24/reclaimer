@@ -12,9 +12,9 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Cut some wood, and a carpenter looking for work takes it as a sign that you mean to stay. She puts up the Lumber Yard and saws planks. Find a smith, have the Forge built, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
+You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Hear out the corporal by the gate, then chop some wood for Edda, the carpenter who has come with you. She puts up the Lumber Yard and saws planks. Find a smith, have the Forge built, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
 
-A short scene-setting card greets you once the world loads; sign the charter with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. If you have played before in this browser, it offers to continue instead. Signing it starts the first quest, which leads as far as the Iron Blade. Everything after that comes from people: they turn up at the outpost, and each has something for you to do. The rumor board is for word of what has been lost, such as your pack when you die.
+A short scene-setting card greets you once the world loads; sign the charter with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. If you have played before in this browser, it offers to continue instead. The corporal who brought you then hands it over, which starts the first quest, and that leads as far as the Iron Blade. Everything after that comes from people: they turn up at the outpost, and each has something for you to do. The rumor board is for word of what has been lost, such as your pack when you die.
 
 | Input | Action |
 | --- | --- |
@@ -57,12 +57,12 @@ Anna, who comes once the Lumber Yard stands, has a lead that suits a new arrival
 
 Closer to home, Bess has a story of her gran's about a hunter who never came back. He lies in the woods to the east. What is left beside him teaches you to make arrows at the campfire. Show his weathered bow to Edda, the carpenter, and she will string it for you. That takes spider silk, and the spiders live in the old mine, whose mouth the ogre keeps closed until it is dead. The mine also has the richest ore in Thornwood.
 
-Nobody lives at the outpost to begin with, and most things can only be made by somebody who knows how. There is no plot to build on until the person who would work there has come. None of them has been here before: what they know of the place is what their parents and grandparents told them. They turn up while you are out:
+Most things can only be made by somebody who knows how. There is no plot to build on until the person who would work there has come. None of them has been here before: what they know of the place is what their parents and grandparents told them. The others turn up while you are out. The first person you meet is **Corporal Wick**, who has walked you there and stands by the gate with your charter. Hearing him out starts the first quest, and then he goes home. The carpenter has come with you:
 
-- **Edda Rusk** is the carpenter. She comes once you have 8 wood, and puts up every building. She works the Lumber Yard, strings Ferrow's bow, and after that makes Hunter's Bows (4 planks, 4 silk) and arrows, twice as many for the same wood and ore as you get at the campfire.
+- **Edda Rusk** is the carpenter. She is there from the start, wants to see 8 wood before anything else, and puts up every building. She works the Lumber Yard, strings Ferrow's bow, and after that makes Hunter's Bows (4 planks, 4 silk) and arrows, twice as many for the same wood and ore as you get at the campfire.
 - **Bess** cooks. She comes once you have roasted your first meat, because of the smell, and gets a meal out of 1 wolf meat instead of 2.
 - **Anna Tiller** works leather, so the Tannery needs her. She is out looking for her sister, and sees your fire: once the Lumber Yard stands, or you have found the missing three's camp. She asks you to find out what happened at the crypt.
-- **Joss Hadley** is the smith, so the Forge needs him. He is stuck by the road north of the gate with a broken cart, and goblins come for him as you get near. He keeps two of them busy until you hit them, but he won't finish one off.
+- **Joss Hadley** is the smith, so the Forge needs him. He is stuck south of the eastern rocks, some 60 m from the gate, with a broken cart, well away from the wolves, and goblins come for him as you get near. He keeps two of them busy until you hit them, but he won't finish one off.
 - **J. Pell** was sent ahead by the mining company to look over its old mine, and met the ogre. He comes to the outpost once the Forge stands, and asks you to deal with it. After that he has a list: burn the spider nests in the near galleries, shore up three cracked props (4 planks each) and mend the ore cart (4 planks, 8 ore). Planks and ore for these come out of your bag.
 - **Tam Brock and Old Hob**, the miners, come to the mine once Pell hears it is ready. They send 1 ore to the stash every 30 seconds, also while the game is closed, until there are 60. No more spiders hatch in the near galleries, but the deep one still has them, and their silk.
 
@@ -70,7 +70,7 @@ Nobody lives at the outpost to begin with, and most things can only be made by s
 
 Walk up and press Talk. A speech mark over somebody's head means they have something new to say, and the crypt and hunter quests end by telling Anna and Bess what you found. With nobody's help you can still use the campfire.
 
-A quest starts when you hear somebody out, and anything you have already done for it counts. Dying pins word of your pack on the board, and Accept quest there puts it in the log. The current step of each tracked quest shows under your health, and the quest log (J) has every step so far. Untick Track there to keep a quest off the screen. Quests live in `src/config/quests.json`.
+A quest starts when you hear somebody out, and anything you have already done for it counts. Dying pins word of your pack on the board, and Accept quest there puts it in the log. Its name and first step come up across the middle of the screen, and so does its name when it is done. The current step of each tracked quest shows under your health, and the quest log (J) has every step so far. Untick Track there to keep a quest off the screen. Quests live in `src/config/quests.json`.
 
 Tips:
 
