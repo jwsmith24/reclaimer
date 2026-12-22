@@ -16,7 +16,6 @@ import { loadClip, play } from './clips';
 import { clickable, smoothing, view } from './common';
 import { useRig, type Rig } from './creatures';
 import { contactShadow } from './Entities';
-import { OwnModel } from './Forest';
 import { sawing } from './Outpost';
 import { chop, stance, toolBeat, toolSwing } from './hero';
 
@@ -297,13 +296,10 @@ function Person({ who }: { who: PersonConfig }) {
   );
 }
 
-const { cart } = config.zone;
-
 export function Folk() {
   const here = useGame((s) => config.people.filter((p) => s.entities[p.id]).map((p) => p.id).join());
   return (
     <>
-      <OwnModel path="outpost/smith_cart.glb" position={[cart.x, world.heightAt(cart.x, cart.z), cart.z]} rotation={[0, cart.yaw, 0]} />
       {config.people.filter((p) => here.split(',').includes(p.id)).map((p) => (
         <Person key={p.id} who={p} />
       ))}

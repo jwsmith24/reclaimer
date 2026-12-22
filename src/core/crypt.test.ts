@@ -95,7 +95,7 @@ describe('the way to the crypt', () => {
     const g = enemy('goblin-1');
     teleport(g.pos.x - 7, g.pos.z + 5);
     advance(200);
-    for (const id of ['goblin-0', 'goblin-1', 'goblin-2']) expect(enemy(id).targetId).not.toBeNull();
+    for (const id of ['goblin-0', 'goblin-1', 'goblin-2', 'goblin-brute']) expect(enemy(id).targetId).not.toBeNull();
     expect(enemy('goblin-scout').targetId).toBeNull();
   });
 
@@ -106,7 +106,7 @@ describe('the way to the crypt', () => {
     advance(200);
     use('crypt-door');
     expect(errors(game.drainEvents())).toContain('Not while something is trying to kill you');
-    for (const id of ['goblin-0', 'goblin-1', 'goblin-2']) {
+    for (const id of ['goblin-0', 'goblin-1', 'goblin-2', 'goblin-brute']) {
       enemy(id).state = 'dead';
       enemy(id).targetId = null;
     }

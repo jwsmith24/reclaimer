@@ -242,6 +242,26 @@ describe('the smith and his cart', () => {
   };
   const strike = (g: EnemyEntity, n: number) => (game as unknown as { damageEnemy(p: PlayerEntity, e: EnemyEntity, n: number, a: null, auto: boolean): void }).damageEnemy(p(), g, n, null, true);
 
+  it('leaves a trail from the road to the cart, with things to find in easy reach of it', () => {
+    const { cart } = game.cfg.zone;
+    const way = cart.ruts.map(([x, z]) => ({ x, z }));
+    expect(dist(way[0], { x: 0, z: 8 })).toBeLessThan(10);
+    expect(dist(way.at(-1)!, cart)).toBeLessThan(4);
+    for (let i = 1; i < way.length; i++)
+      for (let k = 0; k <= 1; k += 0.05) {
+        const at = { x: way[i - 1].x + (way[i].x - way[i - 1].x) * k, z: way[i - 1].z + (way[i].z - way[i - 1].z) * k };
+        expect(game.world.trees.every((t) => dist(t, at) > 1.6)).toBe(true);
+      }
+    cart.clues.forEach((c, i) => {
+      expect(game.world.toRuts(c)).toBeLessThan(2.2);
+      go(c.x + 1, c.z);
+      game.handle({ type: 'interact', entityId: p().id, targetId: c.id });
+      expect(game.drainEvents()).toContainEqual(expect.objectContaining({ message: `Clue found (${i + 1} of 3).` }));
+    });
+    const save = readSave(JSON.parse(JSON.stringify(game.save())), game.cfg);
+    expect(typeof save === 'object' && save.cluesFound).toEqual(cart.clues.map((c) => c.id));
+  });
+
   it('comes under attack as you get near, and takes some of it on himself', () => {
     ambush();
     expect(goblins().every((g) => dist(g.pos, joss().pos) > 12)).toBe(true);

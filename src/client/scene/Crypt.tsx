@@ -24,7 +24,7 @@ const Placed = ({ x, z, yaw = 0, sink = 0, ...props }: { name: string; x: number
 );
 
 /** Which way each scene faces. */
-const CLUE_YAW: Record<ClueConfig['look'], number> = { camp: 2.6, corin: Math.PI + 0.35, spoils: 2.5, hesk: Math.PI / 2, maud: Math.PI };
+const CLUE_YAW: Record<string, number> = { camp: 2.6, corin: Math.PI + 0.35, spoils: 2.5, hesk: Math.PI / 2, maud: Math.PI };
 
 function Clue({ clue: { id, look, x, z } }: { clue: ClueConfig }) {
   return (

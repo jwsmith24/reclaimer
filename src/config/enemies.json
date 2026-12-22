@@ -50,6 +50,41 @@
         { "item": "meat", "chance": 0.35, "min": 1, "max": 1 }
       ]
     },
+    "brute": {
+      "name": "Goblin Brute",
+      "health": 100,
+      "damageMin": 6,
+      "damageMax": 8,
+      "swingIntervalSeconds": 2.4,
+      "speed": 4.6,
+      "radius": 0.65,
+      "attackRange": 1.6,
+      "aggroRadius": 9,
+      "leashDistance": 28,
+      "respawnSeconds": 300,
+      "wanderRadius": 0,
+      "packAggro": true,
+      "loot": [
+        { "item": "meat", "chance": 1, "min": 1, "max": 2 },
+        { "item": "pelt", "chance": 1, "min": 1, "max": 1 },
+        { "item": "herb", "chance": 0.6, "min": 1, "max": 2 }
+      ],
+      "specials": [
+        {
+          "id": "skullsplitter",
+          "name": "Skullsplitter",
+          "interruptible": true,
+          "staggerSeconds": 2,
+          "intervalSeconds": 10,
+          "firstAfterSeconds": 4,
+          "castSeconds": 2,
+          "damageMultiplier": 3,
+          "startRange": 2.2,
+          "range": 2.6,
+          "coneDegrees": 110
+        }
+      ]
+    },
     "zombie": {
       "name": "Restless Morvane",
       "health": 125,

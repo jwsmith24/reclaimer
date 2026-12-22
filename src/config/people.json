@@ -133,8 +133,8 @@
           ]
         },
         "text": [
-          "“You'll be wanting a smith next. We had one with us, some of the way. Then somebody told him it was shorter round by the eastern rocks, and he went to look. He had a very big cart and not enough wheels.”",
-          "“It isn't shorter. He should have been here before us. I'd go and see, if I were you. East of the gate, on this side of the rocks.”"
+          "“Somebody had a fire by the road, just outside the gate. I went over to say good morning, and there was nobody to say it to. There was a supper with one bite out of it. Who leaves a supper?”",
+          "“And there are ruts, going off into the trees. Something heavy, with iron in it, by the depth. Whoever was pulling it had never pulled a cart before.” She picks up her saw. “I'd see where they go. If he's who I think he is, we could do with him. There aren't many people who carry that much iron about for pleasure.”"
         ]
       },
       {
@@ -266,16 +266,16 @@
           ]
         },
         "text": [
-          "“Is that Ferrow's bow?” You ask how she knows. “Yew, and nobody was ever let carry it. My gran told it the same way every winter.”",
+          "“Is that Ferrow's bow?” You ask how she knows. “There's a painting of it over the bar. They've put the string on the wrong side.”",
           "You tell her where he is. She asks about his boots, and you say they were patched, and that the knife had been oiled. She nods for some time.",
-          "“Sat down for a minute, then. That's how Gran said it would be.” She goes back to the pot. “She always said he owed her for two pies, and that she'd have let him off. I'll do it for her. You keep the bow. It wants using.”"
+          "“Sat down for a minute, then. I thought it would be something like that.” She goes back to the pot. “I'll write and tell them they can clear the table. They won't. You keep the bow. It wants using.”"
         ]
       },
       {
         "id": "bess-hello",
         "text": [
           "“You'll be the one with the charter. I smelled that meat from the road, and thought, somebody there needs help.”",
-          "“I'm Bess. My gran ran the cookhouse here, when there was a here. I've heard about this place all my life, and never set foot in it. It's smaller.” She tries the pot. “I'll see to the fire. Bring me meat, and I'll get a meal out of every piece, which is one more than you were getting.”"
+          "“I'm Bess. I cooked at the inn, nine miles back, until the new landlord told me what was wrong with my pastry. So I was on the road, and here you are.” She tries the pot. “I'll see to the fire. Bring me meat, and I'll get a meal out of every piece, which is one more than you were getting.”"
         ]
       },
       {
@@ -290,8 +290,8 @@
           ]
         },
         "text": [
-          "“Gran had a story about a man called Ferrow. He went out after deer in the first snow, with his good yew bow, and said he'd be back by dark. He only ever hunted the near woods, north-east of the gate, this side of the rocks.”",
-          "“He owed her for two pies. She put a bowl by for him all that winter, and she never did hear.” She stirs for a bit. “You're out that way more than I am. If you see anything, I'd like to know how it ends.”"
+          "“It's called the Cold Supper, that inn. It's after a man called Ferrow, who hunted out here before everybody left. He went out after deer in the first snow, with his good yew bow, and said he'd be back by dark. They kept his supper for him.”",
+          "“They still do. There's a plate on the end table every night, and nobody is let touch it. I must have cooked him three hundred.” She stirs for a bit. “They say he only ever hunted the near woods, north-east of the gate, this side of the rocks. If you see anything, I'd like to know who I was cooking for.”"
         ]
       }
     ],
@@ -316,7 +316,7 @@
             "bess-ferrow"
           ]
         },
-        "text": "“I keep putting out a bowl for him. It gets eaten, so somebody's glad of it.”"
+        "text": "“I still put a plate out for him. It's habit. It gets eaten, so somebody's glad of it.”"
       }
     ]
   },
@@ -467,8 +467,8 @@
         },
         "text": [
           "“That was the last of them?” It was. He wipes the hammer on his apron and looks at it. “I had them, you know. I was letting them get tired.”",
-          "“Joss Hadley. Smith. I heard there was a new charter up here, and thought, there's a place where nobody will be fussy. A man told me it was quicker this way. Then the axle went, and I've been hitting goblins since breakfast. They don't take a shape.”",
-          "“I'll walk the rest. You need a smith, and I need a wall to sleep behind. The anvil can stay where it is. If the goblins can lift it, they've earned it.”"
+          "“Joss Hadley. Smith. I heard there was a new charter up here, and thought, there's a place where nobody will be fussy. It was late, so I stopped by the road. I didn't like to knock. I'd just sat down to my supper, and I looked up, and the cart was leaving.”",
+          "“I told them they could have the cart. I only wanted the anvil. They seem to think it's an egg.” He gives it a pat. “It can stay where it is for now. If they can lift it, they've earned it. You'll be needing a smith, and I need a wall to sleep behind.”"
         ]
       },
       {
@@ -494,7 +494,7 @@
         "text": "“Everything's a nail if you're patient. I'm not, so most things are hinges.”"
       },
       {
-        "text": "“Goblins took my lunch. I'd like that remembered, when they come to write it all down.”"
+        "text": "“I only had one mouthful of that supper. I'd like that remembered, when they come to write it all down.”"
       },
       {
         "when": {
@@ -540,8 +540,8 @@
         "id": "pell-hello",
         "reply": "Ask what stopped him",
         "text": [
-          "“You signed the charter. Good. Good.” There is a good deal of forest on his coat. “J. Pell, of the Thornwood Mining Company. The old mine was ours, in my father's time. When your charter went through, they sent me ahead to look it over. I was to count the props.”",
-          "“I did not get as far as the props.”"
+          "“You signed the charter. Good. Good.” There is a good deal of forest on his coat. “J. Pell, of the Thornwood Mining Company. The old mine was ours, in my father's time. When your charter went through, they sent me ahead to look it over. I was to count the timbers that hold the roof up.”",
+          "“I did not get as far as the timbers.”"
         ]
       },
       {

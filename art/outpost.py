@@ -427,7 +427,7 @@ def wagon():
 
 
 def smith_cart():
-    """A two-wheeled cart by the road: one wheel gone to pieces, and a smith's whole trade slid down to that side."""
+    """A two-wheeled cart in the woods: one wheel gone to pieces, and a smith's whole trade slid down to that side."""
     b, rnd = Builder(), random.Random(19)
     slope = 0.30
     # It lies over on its left, with the shafts in the mud.
@@ -477,6 +477,78 @@ def smith_cart():
         b.log(tip(-0.05 + k * 0.10, 0.22, 0.85), tip(-0.16 + k * 0.14, 0.66, 0.70 + k * 0.10), 0.018, 0.018, SAWN, 5)
         b.box(tip(-0.23 + k * 0.14, 0.66, 0.70 + k * 0.10), tip(-0.08 + k * 0.14, 0.68, 0.70 + k * 0.10), 0.06, 0.06, IRON, 1)
     save(b, "smith_cart")
+
+
+def road_camp():
+    """One man's night by the road, left in a hurry: a cold fire, a blanket thrown back, and his supper."""
+    b, rnd = Builder(), random.Random(23)
+    for k in range(8):
+        a = k / 8 * math.tau
+        b.block(G(math.cos(a) * 0.36, 0.05, math.sin(a) * 0.36), (0.19, 0.15, 0.15), STONE, rnd, a, 0.2, 0.2)
+    lump(b, G(0, 0, 0), 0.28, 0.05, 0.28, (0.060, 0.058, 0.056), rnd, 0.3)
+    for k in range(3):
+        a = k * 1.05 + 0.3
+        b.log(G(-math.cos(a) * 0.24, 0.05 + k * 0.02, -math.sin(a) * 0.24), G(math.cos(a) * 0.2, 0.07 + k * 0.02, math.sin(a) * 0.2), 0.035, 0.028, CHAR, 6, 0.3, 2, CHAR)
+    # The bed, and a blanket that somebody came out of all at once
+    bed = lambda u, v: G(-1.15 + 0.78 * (u - 0.5), 0.035 + 0.02 * math.sin(u * 9 + v * 5), 0.15 + 1.75 * (v - 0.5))
+    b.sheet(lambda u, v: bed(1 - u, v), 8, 12, CANVAS, 0.6)
+    heap = lambda u, v: G(-1.42 + 0.95 * (u - 0.5) + 0.25 * v, 0.07 + 0.13 * math.sin(math.pi * v) * (0.6 + 0.4 * math.sin(u * 8 + v * 3)) + 0.05 * math.sin(u * 15), 0.62 + 0.85 * (v - 0.5) + 0.12 * math.sin(u * 5))
+    b.sheet(lambda u, v: heap(1 - u, v), 18, 14, (0.210, 0.085, 0.048), 0.7)
+    b.sheet(lambda u, v: heap(u, v) - UP * 0.012, 18, 14, (0.090, 0.042, 0.026), 0.6)
+    b.log(G(-1.42, 0.10, -0.62), G(-0.90, 0.10, -0.60), 0.095, 0.095, shade(CANVAS, 1.25), 9, 0.15, 3, shade(CANVAS, 0.8))
+    # The pan, with nearly all of the stew still in it, and a spoon
+    c = G(0.62, 0.05, 0.42)
+    b.tube([c, c + UP * 0.005, c + UP * 0.05, c + UP * 0.075], [0.02, 0.135, 0.165, 0.170], 14, IRON)
+    b.tube([c + UP * 0.045, c + UP * 0.052], [0.158, 0.004], 14, (0.170, 0.085, 0.035))
+    for k in range(5):
+        lump(b, c + G(math.cos(k * 2.4) * 0.08, 0.052, math.sin(k * 2.4) * 0.07), 0.026, 0.014, 0.022, (0.230, 0.130, 0.055), rnd, 0.2, 4, 6)
+    b.box(c + G(0.16, 0.065, 0.02), c + G(0.44, 0.075, 0.08), 0.028, 0.014, IRON, 2)
+    b.tube([c + G(-0.10, 0.012, 0.30), c + G(0.08, 0.016, 0.36)], [0.008, 0.007], 5, SAWN)
+    lump(b, c + G(0.11, 0.018, 0.37), 0.034, 0.010, 0.022, SAWN, rnd, 0.05, 4, 7)
+    b.log(G(0.30, 0.11, 0.98), G(1.12, 0.12, 0.72), 0.12, 0.11, DARK, 8, 0.15, 3)
+    save(b, "road_camp")
+
+
+def tongs():
+    """Smith's tongs, two horseshoes and a few nails, where they fell off the cart."""
+    b, rnd = Builder(), random.Random(29)
+    pin = G(0.02, 0.035, 0.06)
+    for s in (-1, 1):
+        b.tube([pin + G(s * 0.10, -0.012, -0.52), pin + G(s * 0.055, 0, -0.25), pin, pin + G(-s * 0.045, 0.004, 0.09), pin + G(-s * 0.040, 0.004, 0.15), pin + G(-s * 0.010, 0, 0.22)], [0.013, 0.014, 0.018, 0.015, 0.013, 0.011], 6, mix(IRON, STEEL, 0.35))
+    b.tube([pin - UP * 0.02, pin + UP * 0.028], [0.020, 0.017], 7, STEEL)
+    for x, z, turn, lift in ((0.42, 0.22, 0.6, 0.0), (0.30, -0.24, 2.7, 0.05)):
+        shoe = []
+        for k in range(11):
+            a = -0.95 + (math.pi + 1.9) * k / 10
+            px, pz = math.cos(a) * 0.066, math.sin(a) * 0.078
+            shoe.append(G(x + px * math.cos(turn) - pz * math.sin(turn), 0.022 + lift * (px + 0.066) * 6, z + px * math.sin(turn) + pz * math.cos(turn)))
+        b.tube(shoe, [0.015] * 11, 5, mix(IRON, STEEL, 0.5))
+    for k in range(16):
+        x, z, a = rnd.uniform(-0.55, 0.65), rnd.uniform(-0.5, 0.55), rnd.uniform(0, 6)
+        p = G(x, 0.012, z)
+        b.tube([p, p + G(math.cos(a) * 0.075, 0.004, math.sin(a) * 0.075)], [0.007, 0.002], 4, mix(IRON, STEEL, 0.4))
+    # The bag that they were in
+    lump(b, G(-0.38, 0.06, 0.24), 0.17, 0.085, 0.13, (0.155, 0.115, 0.070), rnd, 0.22, 8, 12)
+    b.tube([G(-0.25, 0.07, 0.17), G(-0.18, 0.055, 0.13), G(-0.11, 0.05, 0.10)], [0.045, 0.030, 0.055], 9, (0.175, 0.130, 0.080), 0.2)
+    save(b, "tongs")
+
+
+def anvil_block():
+    """The oak block an anvil stands on, on its side, with the bark still on it and an iron band about each end."""
+    b, rnd = Builder(), random.Random(31)
+    a, z = G(-0.36, 0.30, 0.03), G(0.36, 0.29, -0.03)
+    b.log(a, z, 0.30, 0.31, (0.120, 0.088, 0.060), 18, 0.10, 5, (0.260, 0.180, 0.105))
+    d = (z - a).normalized()
+    for t in (0.12, 0.86):
+        p = a.lerp(z, t)
+        b.tube([p - d * 0.035, p - d * 0.03, p + d * 0.03, p + d * 0.035], [0.30, 0.330, 0.330, 0.30], 20, RUST)
+    # The spikes that held the anvil down, one of them bent
+    for x, y, bend in ((-0.13, 0.12, 0), (0.14, 0.10, 0.05), (-0.12, -0.13, 0), (0.12, -0.14, -0.07)):
+        q = z + G(0, y, x)
+        b.tube([q, q + d * 0.06, q + d * 0.12 + UP * bend], [0.013, 0.012, 0.010], 5, IRON)
+    for k in range(5):  # turf that it tore up as it rolled
+        lump(b, G(rnd.uniform(-0.4, 0.4), 0.0, 0.34 + rnd.uniform(0, 0.22)), 0.11, 0.05, 0.08, SOIL, rnd, 0.3, 4, 7)
+    save(b, "anvil_block")
 
 
 def tents():
@@ -1097,7 +1169,7 @@ def strongbox():
     save(b, "strongbox_lid", floor=0.6, ground=False)
 
 
-ALL = (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, smith_cart, tents, foundation, lumber_yard, forge, tannery, mine, mine_cart, mill, spoil, bones, signpost, hammer, strongbox, ivy)
+ALL = (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, smith_cart, road_camp, tongs, anvil_block, tents, foundation, lumber_yard, forge, tannery, mine, mine_cart, mill, spoil, bones, signpost, hammer, strongbox, ivy)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

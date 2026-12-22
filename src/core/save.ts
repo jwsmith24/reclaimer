@@ -3,7 +3,7 @@
 // old saves too. Whatever is read back is checked, since it may be old or edited.
 import { livesHere } from './interact';
 import { stackCap } from './bag';
-import type { GameConfig } from './config';
+import { clueTrails, type GameConfig } from './config';
 import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic, MATERIALS, UPGRADES } from './types';
 import type { AbilityId, BagEntity, BagSlot, BuildingId, BuildingState, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, Quest, Stats, UpgradeId, Vec2, WorkOutput } from './types';
 
@@ -194,7 +194,7 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       cartAmbushed: flags.cartAmbushed === true,
       smithSaved: flags.smithSaved === true,
     },
-    cluesFound: cfg.zone.crypt.clues.map((c) => c.id).filter((id) => arr(s.cluesFound).includes(id)).sort((a, b) => arr(s.cluesFound).indexOf(a) - arr(s.cluesFound).indexOf(b)),
+    cluesFound: clueTrails(cfg.zone).flatMap((t) => t.clues.map((c) => c.id)).filter((id) => arr(s.cluesFound).includes(id)).sort((a, b) => arr(s.cluesFound).indexOf(a) - arr(s.cluesFound).indexOf(b)),
     told: cfg.people.flatMap((x) => x.talks.map((t) => t.id)).filter((id) => arr(s.told).includes(id)),
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
     supplies: Object.fromEntries(Object.entries(times(s.supplies)).filter(([id]) => cfg.supplies.some((x) => x.id === id))),

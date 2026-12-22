@@ -17,7 +17,7 @@
             "wood": 1
           },
           "output": "plank",
-          "seconds": 30,
+          "seconds": 20,
           "autoCollect": true
         },
         {
@@ -55,7 +55,7 @@
       },
       "buildSeconds": 30,
       "worker": "joss",
-      "wantedHint": "A forge is no use without a smith. One was on his way here, but he went round by the eastern rocks, with a cart that was not up to it.",
+      "wantedHint": "A forge is no use without a smith.",
       "maxQueued": 5,
       "workOrders": [
         {

@@ -186,7 +186,7 @@ describe('outpost', () => {
     expect(game.state.buildings.lumberYard).toMatchObject({ built: true, construction: null });
     game.handle({ type: 'workOrder', entityId: p().id, building: 'lumberYard', output: 'plank', count: 10 });
     expect(game.state.buildings.lumberYard.queue.length).toBe(3);
-    advance(61000);
+    advance(41000);
     expect(game.state.stash.plank).toBe(2);
     advance(30000);
     expect(game.state.stash.plank).toBe(3);

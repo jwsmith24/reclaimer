@@ -2,7 +2,7 @@
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
-import { loadConfig, type BuildingConfig, type GameConfig, type NodeConfig, type PersonConfig } from './config';
+import { clueTrails, loadConfig, type BuildingConfig, type GameConfig, type NodeConfig, type PersonConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
 import { autoTarget, canFellOldTrees, canPay, costText, hasAbility, hasStrongboxKey, hasWorker, holds, isLootableBy, knownRecipes, livesHere, nearestInteraction, nextTalk, radiusOf, recipeCost, scrapOf, stockOf, totalArmor, treeGap } from './interact';
 import type {
@@ -1489,8 +1489,8 @@ export class Game {
     const { cluesFound } = this.state;
     if (cluesFound.includes(id)) return;
     cluesFound.push(id);
-    const { clues } = this.cfg.zone.crypt;
-    this.emit({ type: 'notice', message: `Clue found (${cluesFound.length} of ${clues.length}).`, tone: 'good' });
+    const { clues } = clueTrails(this.cfg.zone).find((t) => t.clues.some((c) => c.id === id))!;
+    this.emit({ type: 'notice', message: `Clue found (${clues.filter((c) => cluesFound.includes(c.id)).length} of ${clues.length}).`, tone: 'good' });
   }
 
   /** The door, the stairs back up, and the tomb. */

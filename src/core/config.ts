@@ -221,9 +221,10 @@ export interface Rect {
 export interface ClueConfig {
   id: string;
   /** Which scene to draw for it. */
-  look: 'camp' | 'corin' | 'spoils' | 'hesk' | 'maud';
+  look: 'camp' | 'corin' | 'spoils' | 'hesk' | 'maud' | 'roadCamp' | 'tongs' | 'anvilBlock';
   x: number;
   z: number;
+  yaw?: number;
   name: string;
   verb: string;
   text: string;
@@ -235,6 +236,12 @@ export interface ClueConfig {
   heading?: string;
 }
 
+/** What there is to find, by the quest it belongs to. */
+export const clueTrails = (zone: Pick<ZoneConfig, 'crypt' | 'cart'>) => [
+  { quest: 'crypt', title: 'The missing three', clues: zone.crypt.clues },
+  { quest: 'charter', title: 'The ruts by the road', clues: zone.cart.clues },
+];
+
 /** The crypt in the woods, and the rooms under it. The rooms sit far off the forest's own map. */
 export interface CryptConfig {
   name: string;
@@ -244,7 +251,7 @@ export interface CryptConfig {
   door: { x: number; z: number; name: string; openSeconds: number };
   /** Decor trees are left out here, without disturbing the rest of the forest. */
   clearings: { x: number; z: number; r: number }[];
-  goblins: { id: string; pack: string; x: number; z: number; yaw: number }[];
+  goblins: { id: string; pack: string; /** A plain goblin otherwise. */ type?: EnemyType; x: number; z: number; yaw: number }[];
   interior: {
     /** Where feet can go; the walls stand just outside. Rooms that touch are open to each other. */
     rooms: Rect[];
@@ -320,6 +327,9 @@ export interface ZoneConfig {
   /** A broken cart. Coming within `near` of it brings the goblins out of the trees at `from`; they gather at `to`. */
   cart: { x: number; z: number; yaw: number; clear: number; near: number; shout: string; /** `atSmith`: those that go for the smith until the player hits them. */
     goblins: { id: string; from: Vec2; to: Vec2; atSmith?: boolean }[];
+    /** The way it was dragged, from the road to where it is, and what there is to find along it. */
+    ruts: [number, number][];
+    clues: ClueConfig[];
     /** How he fights back. He never takes a goblin below the share of its health in `leaves`. */
     smith: { reach: number; swingSeconds: number; damageMin: number; damageMax: number; leaves: number };
   };

@@ -34,6 +34,11 @@ function colorAt(x: number, z: number, n: number, out: THREE.Color) {
   const { door } = zone.crypt;
   const yard = Math.hypot(x - door.x + 4, z - door.z);
   if (yard < 9) out.lerp(tmp.set('#5d5240'), 0.8 * Math.min(1, (9 - yard) / 4));
+  // Where the smith's cart was dragged through.
+  if (x < 0 && x > -54 && z > 8 && z < 32) {
+    const ruts = world.toRuts({ x, z });
+    if (ruts < 2.2) out.lerp(tmp.set('#4f4231'), 0.75 * Math.min(1, 2.2 - ruts));
+  }
   // And round the old mill, where it is all bark and sawdust.
   const { mill } = zone;
   const mud = Math.hypot(x - mill.x, z - mill.z);

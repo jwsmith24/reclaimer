@@ -17,7 +17,8 @@
     { "id": "goblin-scout", "pack": "goblin-scout", "x": 57, "z": 58, "yaw": -2.4 },
     { "id": "goblin-0", "pack": "goblins", "x": 64, "z": 62.5, "yaw": -1.9 },
     { "id": "goblin-1", "pack": "goblins", "x": 65, "z": 70, "yaw": -1.2 },
-    { "id": "goblin-2", "pack": "goblins", "x": 67.5, "z": 66, "yaw": -1.6 }
+    { "id": "goblin-2", "pack": "goblins", "x": 67.5, "z": 64.6, "yaw": -1.6 },
+    { "id": "goblin-brute", "pack": "goblins", "type": "brute", "x": 67.2, "z": 67.4, "yaw": -1.6 }
   ],
   "interior": {
     "rooms": [

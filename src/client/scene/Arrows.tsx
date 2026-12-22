@@ -32,7 +32,7 @@ interface Flight {
 }
 
 /** How far off the ground each creature is hit. */
-const HEART = { wolf: 0.85, ogre: 2.3, goblin: 0.8, zombie: 1.15, spider: 0.75 };
+const HEART = { wolf: 0.85, ogre: 2.3, goblin: 0.8, brute: 1.2, zombie: 1.15, spider: 0.75 };
 /** The bow hand of someone aiming ahead: left of the middle, up, and ahead. */
 const BOW = { side: -0.2, up: 1.44, ahead: 0.85 };
 /** How long a spent arrow is still seen. */

@@ -121,7 +121,7 @@ onGameEvent((e) => {
       return;
     case 'howl': {
       const who = s.entities[e.entityId];
-      overlay.spawn(e.entityId, who?.type === 'enemy' && who.enemyType === 'goblin' ? 'Shrieks for help!' : 'Howls for help!', 'fct-howl', 1.8);
+      overlay.spawn(e.entityId, who?.type === 'enemy' && (who.enemyType === 'goblin' || who.enemyType === 'brute') ? 'Shrieks for help!' : 'Howls for help!', 'fct-howl', 1.8);
       return;
     }
   }

@@ -59,7 +59,23 @@
     "yaw": -1.07,
     "clear": 10,
     "near": 11,
-    "shout": "“You there! Mind the trees!” The man by the cart has picked up a hammer.",
+    "shout": "“They're coming back! Mind the trees!” The man by the cart has picked up a hammer.",
+    "ruts": [[-5.6, 14.2], [-9, 15.6], [-14, 15.2], [-21, 16.4], [-28, 14.5], [-35, 14.6], [-41.5, 19], [-49.5, 26.6]],
+    "clues": [
+      {
+        "id": "cart-camp", "look": "roadCamp", "x": -4.6, "z": 12.4, "yaw": 0.4, "name": "A Camp by the Road", "verb": "Search",
+        "text": "Somebody stopped here for the night, close enough to see your gate. The fire is cold. A blanket has been thrown back, and there is a pan of supper with one mouthful gone. Two deep ruts start beside it and go off into the trees, to the east. There are no hoofprints in front of them, only a great many small feet.",
+        "leadsTo": "cart-tongs", "heading": "east"
+      },
+      {
+        "id": "cart-tongs", "look": "tongs", "x": -20.6, "z": 17.7, "yaw": 1.1, "name": "Things Shaken Loose", "verb": "Search",
+        "text": "Smith's tongs, two horseshoes and a scatter of nails, all good work. The ruts go from side to side here, as if whoever was pulling could not agree which way was forward. On top of the small footprints is one pair of large boots, going the same way, and running."
+      },
+      {
+        "id": "cart-block", "look": "anvilBlock", "x": -38.6, "z": 15.5, "yaw": 0.7, "name": "An Oak Block", "verb": "Search",
+        "text": "The block that an anvil stands on. It must have taken two men to get it on to the cart. It got off by itself. The ruts go on without it, much deeper on one side than the other. One of the wheels is not going to last."
+      }
+    ],
     "goblins": [
       { "id": "cart-goblin-0", "from": { "x": -63.0, "z": 14.4 }, "to": { "x": -56.5, "z": 25.9 }, "atSmith": true },
       { "id": "cart-goblin-1", "from": { "x": -68.0, "z": 18.4 }, "to": { "x": -57.0, "z": 28.9 }, "atSmith": true },

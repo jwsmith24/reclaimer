@@ -234,7 +234,8 @@ function trodden(x: number, z: number) {
   // Brush grows over the back of the crypt, but not up through its floor.
   if ((Math.hypot(x - crypt.building.x, z - crypt.building.z) < 5 && x < crypt.building.x + 1.5) || Math.hypot(x - crypt.door.x + 5, z - crypt.door.z) < 4.5) return true;
   if (crypt.clues.some((c) => c.look === 'camp' && Math.hypot(x - c.x, z - c.z) < 2.6)) return true;
-  if (Math.hypot(x - cart.x, z - cart.z) < 2.2) return true;
+  if (Math.hypot(x - cart.x, z - cart.z) < 2.2 || world.toRuts({ x, z }) < 1.1) return true;
+  if (cart.clues.some((c) => Math.hypot(x - c.x, z - c.z) < 1.5)) return true;
   if (Math.hypot(x - hunter.x, z - hunter.z) < 2) return true;
   if (Math.abs(x + Math.sin(z * 0.08) * 2) < 3.4 && z < 30) return true;
   if (Math.hypot(x - camp.x, z - camp.z) < camp.radius - 1) return true;

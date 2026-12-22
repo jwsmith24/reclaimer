@@ -104,7 +104,13 @@ test('the first quest is handed over by the corporal who brought you', async ({ 
   await play.press(play.modal.getByRole('button', { name: 'Take the charter' }));
   await expect(page.locator('.quest-banner')).toContainText('The Charter');
   await expect(page.locator('.quest-banner')).toContainText('chop some wood for the carpenter');
-  await expect(page.locator('.quest-banner')).toHaveCount(0);
+  // Once is enough, even if you go straight on talking.
+  await play.use('wick', 'Talk');
+  await expect(play.modal).toContainText('“');
+  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+  await expect(play.modal).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await expect(page.locator('.quest-banner')).toHaveCount(0, { timeout: 1 });
 });
 
 test('people at the outpost have something to say, and one thing leads to another', async ({ play, page }) => {
@@ -152,6 +158,14 @@ test('the forge waits for a smith, who has to be got out of trouble first', asyn
       },
       { x, z },
     );
+  // The way there starts by the road.
+  await play.use('cart-camp', 'Search');
+  await expect(play.modal).toContainText('one mouthful gone');
+  await play.closeModal();
+  await play.press(page.getByRole('button', { name: /^Quests/ }));
+  await expect(play.modal).toContainText('1 of 3 clues');
+  await play.closeModal();
+
   await stand(-42, 26);
   await expect(page.locator('.notices')).toContainText('has picked up a hammer');
   // As soon as they are dead, which use() sees to.

@@ -160,7 +160,7 @@ export class World {
     ];
     const { hunter } = this.zone;
     const { cart } = this.zone;
-    const cleared = [...this.zone.crypt.clearings, ...this.zone.mill.clearings, { x: cart.x, z: cart.z, r: cart.clear }, { x: hunter.x, z: hunter.z, r: hunter.clear }];
+    const cleared = [...this.zone.crypt.clearings, ...this.zone.mill.clearings, { x: cart.x, z: cart.z, r: cart.clear }, ...cart.clues.map((c) => ({ x: c.x, z: c.z, r: 3.4 })), { x: hunter.x, z: hunter.z, r: hunter.clear }];
     const spots: Vec2[] = [];
     let attempts = 0;
     let placed = 0;
@@ -175,7 +175,7 @@ export class World {
       spots.push({ x, z });
       placed++;
       // Dropped only now, so clearing ground here leaves every other tree where it was.
-      if (cleared.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)) continue;
+      if (cleared.some((c) => Math.hypot(c.x - x, c.z - z) < c.r) || this.toRuts({ x, z }) < 2.6) continue;
       this.trees.push({ x, z, scale, border: false });
       this.circles.push({ x, z, r: decor.treeRadius * scale });
     }
@@ -206,6 +206,12 @@ export class World {
         if (z < -4) border(x, z, 1);
       }
     }
+  }
+
+  /** How far a point is from the way the smith's cart was dragged. */
+  toRuts(p: Vec2): number {
+    const { ruts } = this.zone.cart;
+    return Math.min(...ruts.slice(1).map(([x, z], i) => dist(nearestOn({ a: { x: ruts[i][0], z: ruts[i][1] }, b: { x, z } }, p), p)));
   }
 
   /** How far outside the palisade a point is, and 0 within it. */

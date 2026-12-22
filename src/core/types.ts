@@ -56,11 +56,11 @@ export interface BagSlot {
 
 export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'mercy', 'shoot'] as const;
 export type AbilityId = (typeof ABILITY_ORDER)[number];
-export type EnemySpecialId = 'crushingBlow' | 'earthshatter';
+export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter';
 
 /** `oldTree` is the decor forest (world.trees); it never appears as a node entity. */
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
-export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'zombie' | 'spider';
+export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'brute' | 'zombie' | 'spider';
 export type BuildingId = 'lumberYard' | 'forge' | 'tannery';
 export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person' | 'job';
 

@@ -2,9 +2,10 @@
 
     uv run --python 3.13 --with bpy==5.3.1 --with numpy art/undead.py
 
-Writes public/models/creatures/goblin.glb and zombie.glb, made and posed the same way as the
+Writes public/models/creatures/goblin.glb, brute.glb and zombie.glb, made and posed the same way as the
 wolf and the ogre (see art/creatures.py).
 """
+import copy
 import math
 import random
 
@@ -79,7 +80,57 @@ GOBLIN_BONES = [
 ])
 
 
-def goblin():
+def heavier(p, k):
+    """The same lump or limb, so many times as thick."""
+    q = copy.copy(p)
+    for name in ("r", "ra", "rb"):
+        if hasattr(q, name):
+            setattr(q, name, getattr(q, name) * k)
+    return q
+
+
+def armed(o, rnd):
+    """What a brute wears: somebody's cooking pot, half a door on its shoulder, and a young tree with nails in it."""
+    iron = (0.070, 0.064, 0.058)
+    c = G(0, 1.150, 0.165)
+    prof = [(0.165, -0.005), (0.158, 0.010), (0.160, 0.060), (0.145, 0.110), (0.095, 0.142), (0.004, 0.150)]
+    tilt = lambda x, y, z: c + G(x, y - z * 0.18 + x * 0.10, z)
+    n = 18
+    P, C, N = [], [], []
+    for r, y in prof:
+        for k in range(n):
+            a = k / n * math.tau
+            p = tilt(math.sin(a) * r, y, math.cos(a) * r * 1.08)
+            P.append(p)
+            C.append(mix(shade(iron, 1 + 0.7 * noise.noise(p * 14)), RUST, max(0, min(0.8, 1.3 * noise.noise(p * 9)))))
+            N.append(G(math.sin(a) * 0.9, max(0.1, y * 6), math.cos(a) * 0.9))
+    o.b.add(P, C, N, [(j * n + k, j * n + (k + 1) % n, (j + 1) * n + (k + 1) % n, (j + 1) * n + k) for j in range(len(prof) - 1) for k in range(n)])
+    o.b.tube([tilt(math.sin(k / n * math.tau) * 0.168, 0, math.cos(k / n * math.tau) * 0.181) for k in range(n + 1)], [0.011] * (n + 1), 5, shade(iron, 1.4))
+    for s in (-1, 1):  # the pot's handles stick out like a second pair of ears
+        o.b.tube([tilt(s * 0.158, 0.035, 0.045), tilt(s * 0.205, 0.045, 0.040), tilt(s * 0.205, 0.045, -0.030), tilt(s * 0.158, 0.035, -0.035)], [0.010] * 4, 5, shade(iron, 1.2))
+    o.tie("head")
+    wood = (0.120, 0.088, 0.060)
+    for k in range(3):
+        a, b = G(0.150 + k * 0.052, 0.985 - k * 0.030, -0.110), G(0.156 + k * 0.052, 0.980 - k * 0.030, 0.150)
+        o.b.box(a, b, 0.050, 0.018, shade(wood, 0.8 + 0.25 * k), 3, 0.004)
+    for z in (-0.06, 0.10):
+        o.b.box(G(0.125, 1.010, z), G(0.285, 0.920, z), 0.022, 0.012, iron, 2)
+    o.tie("ua_l")
+    # The club, thick end out, with nails through it
+    at = lambda t, x=0.0, y=0.0: G(-0.290 + x, 0.300 + y, 0.040 + t)
+    o.b.tube([at(-0.10), at(0.05), at(0.28), at(0.50), at(0.62), at(0.65)], [0.022, 0.024, 0.036, 0.056, 0.052, 0.020], 9, wood, 0.25)
+    for k in range(11):
+        a, t = k * 2.4, 0.34 + k * 0.026
+        d = (math.cos(a), math.sin(a))
+        o.spike(at(t, d[0] * 0.040, d[1] * 0.040), at(t + 0.01, d[0] * 0.115, d[1] * 0.115), 0.009, shade(RUST, 1.3), "hand_r", 5)
+    for t in (0.30, 0.565):
+        o.b.tube([at(t), at(t + 0.004), at(t + 0.026), at(t + 0.030)], [0.040, 0.060, 0.060, 0.040] if t > 0.4 else [0.030, 0.044, 0.044, 0.030], 9, iron)
+    o.tie("hand_r")
+    o.export(OUT, "brute", 0.18, 0.42)
+
+
+def goblin(brute=False):
+    """The brute is on the same bones, with more on them. The game draws it half as big again."""
     parts = [
         Lump("hips", (0, 0.50, -0.03), (0.115, 0.085, 0.095)),
         Lump("spine", (0, 0.62, 0.02), (0.120, 0.120, 0.110)),  # a hungry pot belly
@@ -113,7 +164,14 @@ def goblin():
             parts.append(Capsule(hand, (s * 0.308, 0.330, z), 0.015, (s * 0.300, 0.285, z + 0.006), 0.014))
             parts.append(Capsule(hand, (s * 0.300, 0.285, z + 0.006), 0.014, (s * 0.268, 0.284, z + 0.006), 0.012))
 
+    fat = 1.26 if brute else 1.0
+    if brute:
+        parts = [heavier(p, fat if p.bone not in ("head", "neck") else 1.0) for p in parts]
+        parts += [Lump("spine", (0, 0.60, 0.065), (0.150, 0.125, 0.125)), Capsule("chest", (-0.13, 0.90, 0.0), 0.080, (0.13, 0.90, 0.0), 0.080)]
     skin, deep, pale, sore = (0.128, 0.142, 0.082), (0.050, 0.056, 0.034), (0.215, 0.205, 0.130), (0.17, 0.070, 0.050)
+
+    if brute:
+        skin, pale = (0.110, 0.112, 0.082), (0.190, 0.165, 0.115)
 
     def hide(p, n):
         x, y, z = p.x, p.z, -p.y
@@ -157,7 +215,7 @@ def goblin():
         o.b.tube([q, q + G(math.sin(a) * 0.03, 0.02, -0.06), q + G(math.sin(a) * 0.05, -0.08 - rnd.uniform(0, 0.05), -0.10)], [0.008, 0.006, 0.001], 3, (0.03, 0.026, 0.02))
     o.tie("head")
     # Belt, loincloth, one shoulder of stolen leather
-    ring = lambda a, y, r=0.0: G(math.sin(a) * (0.122 + r), y, math.cos(a) * (0.105 + r) - 0.02)
+    ring = lambda a, y, r=0.0: G(math.sin(a) * (0.122 * fat + r + 0.02 * (fat > 1)), y, math.cos(a) * (0.105 * fat + r + 0.03 * (fat > 1)) - 0.02 + 0.03 * (fat > 1))
     o.b.tube([ring(k / 18 * math.tau, 0.535, 0.006) for k in range(19)], [0.014] * 19, 5, (0.17, 0.13, 0.08))
     o.tie("hips")
     for k in range(9):
@@ -168,6 +226,8 @@ def goblin():
     o.lump((0.178, 0.880, 0.030), (0.082, 0.060, 0.080), lambda p, n: shade(LEATHER, 1.2 + noise.noise(p * 30)), "ua_l", 6, 10)
     for k in range(3):
         o.spike(G(0.17 + k * 0.02, 0.93, 0.07 - k * 0.04), G(0.19 + k * 0.03, 0.99, 0.075 - k * 0.045), 0.010, IVORY, "ua_l", 5)
+    if brute:
+        return armed(o, rnd)
     pts = [G(0.15, 0.93, 0.02), G(0.06, 0.86, 0.125), G(-0.07, 0.72, 0.125), G(-0.125, 0.62, 0.05)]
     o.b.tube(pts, [0.012] * 4, 5, LEATHER)
     o.tie()
@@ -321,5 +381,5 @@ def zombie():
 
 
 noise.seed_set(1)
-goblin()
-zombie()
+for make in (goblin, lambda: goblin(True), zombie):
+    make()

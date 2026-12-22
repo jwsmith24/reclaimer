@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { WorkOrderConfig } from '../../core/config';
+import { clueTrails, type WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, Material } from '../../core/types';
 import { isFood, isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
 import { hasWorker, holds, knownRecipes, livesHere, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
@@ -152,9 +152,11 @@ function StashPanel() {
   );
 }
 
-/** What one of the missing adventurers left behind. */
+const allClues = clueTrails(config.zone).flatMap((t) => t.clues);
+
+/** What somebody left behind. */
 function CluePanel({ id }: { id: string }) {
-  const clue = config.zone.crypt.clues.find((c) => c.id === id);
+  const clue = allClues.find((c) => c.id === id);
   if (!clue) return null;
   return (
     <Modal title={clue.name} onClose={close}>
@@ -231,26 +233,25 @@ function PersonPanel({ id, talk }: { id: string; talk: string }) {
   );
 }
 
-/** Clues already found, under the lead they belong to. */
-export function FoundClues() {
-  const found = useGame((s) => s.cluesFound);
-  const { clues } = config.zone.crypt;
-  if (!found.length) return null;
+/** Clues already found, under the quest they belong to. */
+export function FoundClues({ quest }: { quest: string }) {
+  const all = useGame((s) => s.cluesFound);
+  const trail = clueTrails(config.zone).find((t) => t.quest === quest);
+  const found = trail?.clues.filter((c) => all.includes(c.id)) ?? [];
+  if (!trail || !found.length) return null;
   return (
     <div className="found-clues">
       <div className="wo-title">
-        The missing three{' '}
+        {trail.title}{' '}
         <span className="dim">
-          {found.length} of {clues.length} clues
+          {found.length} of {trail.clues.length} clues
         </span>
       </div>
-      {clues
-        .filter((c) => found.includes(c.id))
-        .map((c) => (
-          <p key={c.id} className="hint">
-            <strong>{c.name}.</strong> {c.quote ? `“${c.quote}”` : c.text}
-          </p>
-        ))}
+      {found.map((c) => (
+        <p key={c.id} className="hint">
+          <strong>{c.name}.</strong> {c.quote ? `“${c.quote}”` : c.text}
+        </p>
+      ))}
     </div>
   );
 }
@@ -663,7 +664,7 @@ export function HexMap() {
               </text>
             );
           })}
-        {zone.crypt.clues
+        {allClues
           .filter((c) => found.includes(c.id) && !world.below(c))
           .map((c) => {
             const pt = toForest(c.x, c.z);

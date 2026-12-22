@@ -362,23 +362,27 @@ interface Creature {
   stride: (speed: number) => number;
   /** A simple unseen shape that takes the clicks: center height, then width, height and depth. */
   hit: { y: number; size: [number, number, number] };
+  /** How many times life size to draw it. */
+  scale?: number;
   /** How high the loot sparkle floats over the corpse. */
   sparkle: number;
 }
+/** A brute is a goblin that never stopped growing. */
+const BRUTE = 1.5;
 const CREATURES: Record<EnemyType, Creature> = {
   wolf: { pose: poseWolf, stride: wolfStride, soles: null, settle: 140, hit: { y: 0.75, size: [0.7, 1.3, 2.2] }, sparkle: 1.1 },
   ogre: { pose: poseOgre, stride: () => OGRE_STRIDE, soles: OGRE_SOLES, settle: 22, hit: { y: 2.05, size: [3, 4.1, 2.2] }, sparkle: 2.4 },
   goblin: { pose: poseGoblin, stride: goblinStride, soles: GOBLIN_SOLES, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
+  brute: { pose: poseGoblin, scale: BRUTE, stride: (speed) => goblinStride(speed / BRUTE) * BRUTE, soles: GOBLIN_SOLES, settle: 26, hit: { y: 0.95, size: [1.3, 1.95, 1.3] }, sparkle: 1.2 },
   spider: { pose: poseSpider, stride: spiderStride, soles: null, settle: 70, hit: { y: 0.6, size: [1.9, 1.2, 2] }, sparkle: 1.1 },
   zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
 };
 
 const TELEGRAPH_LIFT = 0.1;
-const ogreSpecial = (id: EnemySpecialConfig['id']) => config.enemies.types.ogre.specials!.find((s) => s.id === id)!;
 const tv = new THREE.Vector3();
 
 /**
- * A special's danger area: a cone in front of the ogre, or a circle around him,
+ * A special's danger area: a cone in front of the one casting it, or a circle around them,
  * with the same range and angle the core uses for the hit. It is built from rings so it
  * can drape over the terrain instead of sinking into rises.
  */
@@ -453,7 +457,7 @@ function EnemyModel({ id }: { id: string }) {
   const kind = CREATURES[initial.enemyType];
   // Some of the crypt's dead never knelt.
   const stands = /[13]$/.test(id);
-  const { radius, riseSeconds = 0 } = config.enemies.types[initial.enemyType];
+  const { radius, riseSeconds = 0, specials = [] } = config.enemies.types[initial.enemyType];
   const pos = useRef(new THREE.Vector3(initial.pos.x, h(initial.pos.x, initial.pos.z), initial.pos.z));
   const yaw = useRef(initial.yaw);
   const rig = useRig(`creatures/${initial.enemyType}.glb`);
@@ -565,7 +569,7 @@ function EnemyModel({ id }: { id: string }) {
         }
       }
       // Feet meet the ground, whatever the clip had in mind for longer or shorter legs.
-      if (kind.soles && !dead) inner.current.position.y = Math.max(-rig.lowest(kind.soles), inner.current.position.y);
+      if (kind.soles && !dead) inner.current.position.y = Math.max(-rig.lowest(kind.soles) * (kind.scale ?? 1), inner.current.position.y);
     }
     // Posed even when out of sight, so it is never caught up in something long past when it comes into view.
     const middle = pos.current.y + kind.hit.y + (inner.current?.position.y ?? 0);
@@ -593,10 +597,9 @@ function EnemyModel({ id }: { id: string }) {
       }
     }
 
-    if (isOgre) {
+    if (specials.length) {
       const c = dead ? null : e.cast;
       const t = c ? castProgress(c) : 0;
-      const quake = c?.ability === 'earthshatter';
       const show = (name: string, visible: boolean, opacity: number, size = 1) => {
         const m = g.getObjectByName(name) as THREE.Mesh | undefined;
         if (!m) return;
@@ -604,17 +607,23 @@ function EnemyModel({ id }: { id: string }) {
         m.scale.set(size, size, 1);
         (m.material as THREE.MeshBasicMaterial).opacity = opacity;
       };
-      show('cone', !!c && !quake, 0.15 + 0.45 * t);
-      // Gold, like the cast bar and his glow: this one can be kicked. It lands when the inner circle fills the outer.
-      show('circle', quake, 0.26);
-      show('circle-fill', quake, 0.3, Math.max(0.02, t));
-      if (quake) setEmissive(g, '#ffb020', 0.04 + 0.17 * t + 0.05 * Math.sin(now / 70));
+      for (const sp of specials) {
+        const on = c?.ability === sp.id;
+        // One with a second shape inside it lands when the inner fills the outer.
+        if (sp.interruptible) {
+          show(sp.id, on, 0.26);
+          show(`${sp.id}-fill`, on, 0.3, Math.max(0.02, t));
+        } else show(sp.id, on, 0.15 + 0.45 * t);
+      }
+      if (c?.interruptible) setEmissive(g, '#ffb020', (0.04 + 0.17 * t + 0.05 * Math.sin(now / 70)) * (isOgre ? 1 : 0.4));
     }
   });
   return (
     <group ref={group} {...clickable(id, 'target')}>
       <group ref={inner}>
-        <primitive object={rig.root} />
+        <group scale={kind.scale ?? 1}>
+          <primitive object={rig.root} />
+        </group>
         <mesh position={[0, kind.hit.y, 0.1]} visible={false}>
           <boxGeometry args={kind.hit.size} />
         </mesh>
@@ -633,13 +642,13 @@ function EnemyModel({ id }: { id: string }) {
           <meshBasicMaterial color="#ffcf3a" transparent opacity={0.25} depthWrite={false} toneMapped={false} />
         </mesh>
       </mesh>
-      {isOgre && (
-        <>
-          <Telegraph name="cone" sp={ogreSpecial('crushingBlow')} radius={radius} />
-          <Telegraph name="circle" sp={ogreSpecial('earthshatter')} radius={radius} color="#ff9a20" />
-          <Telegraph name="circle-fill" sp={ogreSpecial('earthshatter')} radius={radius} color="#ff9a20" />
-        </>
-      )}
+      {/* Gold, like the cast bar and the glow, for those that can be kicked */}
+      {specials.map((sp) => (
+        <group key={sp.id}>
+          <Telegraph name={sp.id} sp={sp} radius={radius} color={sp.interruptible ? '#ff9a20' : undefined} />
+          {sp.interruptible && <Telegraph name={`${sp.id}-fill`} sp={sp} radius={radius} color="#ff9a20" />}
+        </group>
+      ))}
     </group>
   );
 }
