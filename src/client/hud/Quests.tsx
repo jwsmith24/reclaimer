@@ -56,7 +56,7 @@ function QuestEntry({ q }: { q: Quest }) {
           </label>
         )}
       </div>
-      <p className="quest-lead">“{q.lead}”</p>
+      <p className="quest-lead">{q.lead}</p>
       <ul>
         {steps.map((s, i) => {
           const done = stepDone(s);

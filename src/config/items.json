@@ -127,7 +127,7 @@
   },
   "campfireRecipes": [
     { "output": "woodenSword", "count": 1, "verb": "Whittle", "cost": { "wood": 5 } },
-    { "output": "roastMeat", "count": 1, "verb": "Roast", "cost": { "meat": 2 } },
+    { "output": "roastMeat", "count": 1, "verb": "Roast", "cost": { "meat": 2 }, "cooked": { "by": "bess", "cost": { "meat": 1 } } },
     { "output": "arrow", "count": 10, "verb": "Fletch", "cost": { "wood": 2, "ore": 1 }, "requires": "hunterFound" },
     { "output": "bowstring", "count": 1, "verb": "Twist", "cost": { "silk": 4 }, "requires": "hunterFound" },
     { "output": "huntersBow", "count": 1, "verb": "Restring", "cost": { "bowstring": 1 }, "requires": "hunterFound", "once": "bowMended" }

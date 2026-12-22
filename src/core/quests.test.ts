@@ -89,6 +89,10 @@ it('counts clues, and moves on past the ones that were skipped', () => {
   expect(quest('crypt').steps[4]).toMatchObject({ have: 1, need: 2 });
   game.state.flags.amuletFound = true;
   tick();
+  expect(quest('crypt').status).toBe('active');
+  expect(quest('crypt').steps[currentStep(quest('crypt'))].text).toContain('Anna');
+  game.state.told.push('anna-maud');
+  tick();
   expect(quest('crypt').status).toBe('done');
 });
 

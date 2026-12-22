@@ -1,6 +1,7 @@
 // Saved progress. A save holds only what the player did: what things are worth, how
 // hard they hit and where they stand still comes from the config, so tuning reaches
 // old saves too. Whatever is read back is checked, since it may be old or edited.
+import { livesHere } from './interact';
 import { stackCap } from './bag';
 import type { GameConfig } from './config';
 import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic, MATERIALS, UPGRADES } from './types';
@@ -33,6 +34,9 @@ export interface Save {
   buildings: Record<BuildingId, BuildingState>;
   flags: GameState['flags'];
   cluesFound: string[];
+  told: string[];
+  /** Who has come to live at the outpost. */
+  people: string[];
   quests: { id: string; status: Quest['status']; have: number[] }[];
   /** Leads that have been taken off the board. Any others, new ones included, are put up. */
   clearedRumors: string[];
@@ -78,6 +82,8 @@ export function makeSave(state: GameState, cfg: GameConfig): Save {
     buildings: state.buildings,
     flags: state.flags,
     cluesFound: state.cluesFound,
+    told: state.told,
+    people: cfg.people.map((x) => x.id).filter((id) => livesHere(id, state)),
     quests: state.quests.map((q) => ({ id: q.id, status: q.status, have: q.steps.map((s) => s.have) })),
     clearedRumors: triggeredRumors(cfg, state.flags).filter((id) => !up.has(id)),
     packs: all
@@ -186,8 +192,13 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       amuletFound: flags.amuletFound === true,
       hunterFound: flags.hunterFound === true,
       bowMended: flags.bowMended === true,
+      roasted: flags.roasted === true,
+      cartAmbushed: flags.cartAmbushed === true,
+      smithSaved: flags.smithSaved === true,
     },
     cluesFound: cfg.zone.crypt.clues.map((c) => c.id).filter((id) => arr(s.cluesFound).includes(id)).sort((a, b) => arr(s.cluesFound).indexOf(a) - arr(s.cluesFound).indexOf(b)),
+    told: cfg.people.flatMap((x) => x.talks.map((t) => t.id)).filter((id) => arr(s.told).includes(id)),
+    people: cfg.people.map((x) => x.id).filter((id) => arr(s.people).includes(id)),
     quests: arr(s.quests).flatMap((v) => {
       const q = obj(v);
       const status = q.status;

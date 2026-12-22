@@ -7,6 +7,7 @@ the hero's equipment, and src/client/scene/creatures.ts poses the bones by name.
 """
 import math
 import random
+from dataclasses import dataclass
 
 import bpy  # noqa: F401  (must load before mathutils)
 from mathutils import Vector as V, noise
@@ -291,6 +292,34 @@ PROFILE = [
 EYE = (0.0315, 1.7425, 0.0600)
 
 
+@dataclass
+class Looks:
+    """What tells one face from another. As it stands, the hero."""
+    skin: tuple = SKIN
+    flush: tuple = FLUSH
+    stubble: tuple | None = STUBBLE
+    hair: tuple = HAIR
+    iris: tuple = (0.070, 0.075, 0.050)
+    scar: bool = True
+    seed: int = 9
+    neck: float = 1.0
+    jaw: float = 1.0  # width of the face from the cheekbones down
+    brow: float = 1.0  # how far each stands out
+    nose: float = 1.0
+    slim: float = 1.0  # width of the nose
+    lips: float = 1.0
+    chin: float = 1.0
+    hollows: float = 1.0
+    cheeks: float = 0.0  # roundness below the cheekbones
+    lines: float = 0.0  # age around the eyes and mouth
+    lids: float = 1.0  # how dark it is around the eyes
+    mouth: float = 1.0  # its width
+    brows: int = 90  # hairs in each
+
+
+HERO = Looks()
+
+
 def along(y, k):
     """A smooth curve through one column of the profile."""
     P = PROFILE
@@ -302,59 +331,72 @@ def along(y, k):
             + (3 * t * t - 2 * t ** 3) * P[i + 1][k] + (t ** 3 - t * t) * d * slope(i + 1))
 
 
-def features(x, y):
+def crease(x, y):
+    """From the nose to the corner of the mouth, 1 at its deepest."""
+    return math.exp(-((abs(x) - 0.020 - (1.702 - y) * 0.42) / 0.0055) ** 2 - ((y - 1.688) / 0.014) ** 4)
+
+
+def features(x, y, who=HERO):
     """How far the face stands out from the plain head at a point, in meters."""
     x = abs(x)
     g = lambda cx, cy, sx, sy: math.exp(-((x - cx) / sx) ** 2 - ((y - cy) / sy) ** 2)
     ease = lambda a, b, t: (k := min(1, max(0, (t - a) / (b - a)))) * k * (3 - 2 * k)
     bridge = ease(1.770, 1.713, y) * ease(1.694, 1.709, y)
-    nose = (0.004 + 0.019 * bridge) * bridge ** 0.5 * math.exp(-(x / (0.0075 + 0.0045 * bridge)) ** 2) if bridge > 0 else 0
+    nose = who.nose * (0.004 + 0.019 * bridge) * bridge ** 0.5 * math.exp(-(x / (0.0075 + 0.0045 * bridge) / who.slim) ** 2) if bridge > 0 else 0
     return (
         nose
-        + 0.0060 * g(0.0125, 1.7055, 0.0055, 0.0055)  # nostrils
+        + 0.0060 * who.nose * g(0.0125 * who.slim, 1.7055, 0.0055, 0.0055)  # nostrils
         - 0.0110 * g(0.0310, 1.7430, 0.0170, 0.0105)  # sockets
-        + 0.0035 * g(0.0270, 1.7630, 0.0220, 0.0060)  # brow
+        + 0.0035 * who.brow * g(0.0270, 1.7630, 0.0220, 0.0060)  # brow
         + 0.0040 * g(0.0460, 1.7190, 0.0150, 0.0120)  # cheekbones
-        - 0.0030 * g(0.0420, 1.6880, 0.0130, 0.0150)  # hollows below them
-        + 0.0042 * g(0.0000, 1.6815, 0.0190, 0.0050)  # lips
-        + 0.0046 * g(0.0000, 1.6715, 0.0160, 0.0048)
+        - 0.0030 * who.hollows * g(0.0420, 1.6880, 0.0130, 0.0150)  # hollows below them
+        + 0.0042 * who.lips * g(0.0000, 1.6815, 0.0190 * who.mouth, 0.0050)  # lips
+        + 0.0046 * who.lips * g(0.0000, 1.6715, 0.0160 * who.mouth, 0.0048)
         - 0.0036 * g(0.0000, 1.6765, 0.0220, 0.0017)
         - 0.0040 * g(0.0000, 1.6620, 0.0200, 0.0045)
-        + 0.0060 * g(0.0000, 1.6460, 0.0150, 0.0100)  # chin
+        + 0.0060 * who.chin * g(0.0000, 1.6460, 0.0150, 0.0100)  # chin
+        + 0.0070 * who.cheeks * g(0.0400, 1.6900, 0.0200, 0.0200)
+        - 0.0016 * who.lines * crease(x, y)
     )
 
 
-def head_point(a, y):
+def head_point(a, y, who=HERO):
     """A point on the head: angle a (0 is the nose, + the left) and height y, at life size."""
-    w = along(y, 1)
+    w = along(y, 1) * (1 + (who.jaw - 1) * min(1, max(0, (1.735 - y) / 0.050)))
     sx, cz = math.sin(a), math.cos(a)
     n = 2 / 2.25
     x = math.copysign(abs(sx) ** n, sx) * w
     z = math.copysign(abs(cz) ** n, cz) * (along(y, 2) if cz > 0 else along(y, 3))
     if cz > 0:
-        z += features(x, y) * min(1, cz * 2.2)
+        z += features(x, y, who) * min(1, cz * 2.2)
     return x, y, z
 
 
-def face():
+def face(who=HERO, c=None):
     """Sculpted from contours rather than fused lumps, so the features stay crisp."""
-    c = piece("face")
+    c = c or piece("face")
+    SKIN, FLUSH, HAIR, iris = who.skin, who.flush, who.hair, who.iris
 
     def color(x, y, z):
         q = shade(SKIN, 1 + 0.10 * noise.noise(V((x * 30, y * 30, z * 30))))
         g = lambda cx, cy, sx, sy: math.exp(-((abs(x) - cx) / sx) ** 2 - ((y - cy) / sy) ** 2)
         if z > 0.02:
             q = mix(q, FLUSH, 0.16 * g(0.044, 1.710, 0.016, 0.014) + 0.20 * g(0, 1.711, 0.012, 0.010))
-            q = shade(q, 1 - 0.38 * g(0.031, 1.744, 0.017, 0.010))
-            lip = min(1, g(0, 1.6765, 0.0230, 0.0085) * 1.5) * (abs(x) < 0.027)
+            q = shade(q, 1 - 0.38 * who.lids * g(0.031, 1.744, 0.017, 0.010))
+            lip = min(1, g(0, 1.6765, 0.0230 * who.mouth, 0.0085) * 1.5) * (abs(x) < 0.027 * who.mouth)
             q = mix(q, shade(FLUSH, 0.85), 0.6 * lip)
-            q = shade(q, 1 - 0.65 * g(0, 1.6765, 0.0230, 0.0020))
+            q = shade(q, 1 - 0.65 * g(0, 1.6765, 0.0230 * who.mouth, 0.0020))
+            if who.lines:
+                q = shade(q, 1 - 0.30 * who.lines * crease(x, y))
+                q = shade(q, 1 - 0.25 * who.lines * g(0.031, 1.7285, 0.013, 0.0022))
         else:
             lip = 0
+        if not who.stubble:
+            return q
         cheek = 1.690 - 0.012 * max(0, 1 - abs(x) / 0.05) + 0.6 * max(0, 0.02 - z) * (abs(x) > 0.05)
         beard = min(1, max(0, (cheek + 0.010 - y) / 0.018)) * (z > -0.02)
         under_nose = math.exp(-(x / 0.026) ** 2 - ((y - 1.6900) / 0.006) ** 2)
-        return mix(q, STUBBLE, (1 - lip) * max(0.74 * beard, 0.66 * under_nose))
+        return mix(q, who.stubble, (1 - lip) * max(0.74 * beard, 0.66 * under_nose))
 
     nu, nv = 60, 58
 
@@ -363,18 +405,18 @@ def face():
         a = math.pi * (0.55 * t + 0.45 * t ** 3)
         # and the rows toward the eyes, nose and mouth
         y = 1.852 - 0.225 * (v + 0.16 * math.sin(v * math.tau) / math.tau * 2.4)
-        return head_point(a, min(1.852, max(1.627, y)))
+        return head_point(a, min(1.852, max(1.627, y)), who)
     s0 = len(c.b.v)
     c.b.sheet(lambda u, v: G(*headed(at(u, v))), nu, nv, SKIN, 0)
     for k in range((nu + 1) * (nv + 1)):
         c.b.c[s0 + k] = color(*at((k % (nu + 1)) / nu, (k // (nu + 1)) / nv))
     c.tie("head")
     neck = [((0, 1.49, -0.022), 0.066), ((0, 1.54, -0.018), 0.060), ((0, 1.60, -0.010), 0.056), ((0, 1.69, -0.006), 0.056)]
-    c.b.tube([G(*p) for p, _ in neck], [r for _, r in neck], 18, shade(SKIN, 0.88))
+    c.b.tube([G(*p) for p, _ in neck], [r * who.neck for _, r in neck], 18, shade(SKIN, 0.88))
     c.tie()
 
-    dark, white, iris = (0.010, 0.008, 0.008), (0.300, 0.280, 0.250), (0.070, 0.075, 0.050)
-    rnd = random.Random(9)
+    dark, white = (0.010, 0.008, 0.008), (0.300, 0.280, 0.250)
+    rnd = random.Random(who.seed)
     ex, ey, ez = EYE
     for s in (-1, 1):
         o = (s * ex, ey, ez)
@@ -395,10 +437,10 @@ def face():
             for k in range(n0, len(c.b.v)):
                 c.b.n[k] = (c.b.v[k] - G(*headed(o))).normalized()
         c.tie("head")
-        for k in range(90):  # brows, hair by hair
+        for k in range(who.brows):  # brows, hair by hair
             t = rnd.random()
             x, y = 0.012 + 0.040 * t, 1.7580 + 0.0075 * math.sin(min(1, t * 1.25) * 2.2) - 0.004 * t + rnd.uniform(-0.0022, 0.0022) * (1.2 - t)
-            here = lambda dx, dy: (lambda a: G(*headed(head_point(a, y + dy))))(s * math.asin(min(1, ((x + dx) / along(y, 1)) ** (2.25 / 2))))
+            here = lambda dx, dy: (lambda a: G(*headed(head_point(a, y + dy, who))))(s * math.asin(min(1, ((x + dx) / along(y, 1)) ** (2.25 / 2))))
             p, q = here(0, 0), here(0.0085, 0.0022 - 0.004 * t)
             n = G(s * 0.3, 0.1, 1).normalized()
             w = UP * 0.0016
@@ -408,6 +450,8 @@ def face():
         c.b.tube([G(*headed((s * x, y, z))) for x, y, z in rim], [0.0030, 0.0038, 0.0040, 0.0040, 0.0042, 0.0052, 0.0030], 7, shade(SKIN, 0.95))
         c.tie("head")
         c.lump(headed((s * 0.0755, 1.729, -0.009)), (0.0055, 0.0200, 0.0125), shade(SKIN, 0.62), "head", 6, 10)
+    if not who.scar:
+        return
     # An old scar through the left brow and down the cheek
     scar = [G(*headed(head_point(math.asin((x / along(y, 1)) ** (2.25 / 2)), y))) + G(0, 0, 0.0004) for x, y in ((0.034, 1.785), (0.038, 1.768), (0.043, 1.726), (0.045, 1.708), (0.046, 1.694))]
     for seg in (scar[:2], scar[2:]):
@@ -905,25 +949,30 @@ def quiver(name, bone, at, along, edge):
     h.done()
 
 
-noise.seed_set(1)
-for make in (face, hair, clothes, vest, jerkin, plate, hood, helm):
-    make()
-for make, name in ((wooden_sword, "wooden_sword"), (iron_blade, "iron_blade"), (axe, "axe")):
-    make(FIST, name)
-    make(SLUNG, f"{name}_back")
-    make(HUNG if make is axe else HIP, f"{name}_hip")
-pickaxe()
-scabbard(SLUNG, "scabbard")
-scabbard(HIP, "scabbard_hip")
-shield(dict(bone="fa_l", at=(0.365, 1.055, 0.015), along=(0.0, 1, 0), edge=(0, 0, -1)), "shield")
-shield(dict(bone="chest", at=(0.0, 1.345, -0.232), along=(0, 1, 0), edge=(-1, 0, 0)), "shield_back")
-satchel()
-bow()
-quiver("quiver", "chest", (0.105, 1.135, -0.262), (-0.32, 0.95, 0.03), (1, 0, 0))
-quiver("quiver_hip", "hips", (-0.205, 0.79, -0.02), (0.10, 0.90, -0.38), (1, 0, 0))
-for worn in ("vest", "jerkin", "plate"):
-    amulet(worn)
-for name, c in PIECES.items():
-    assert len(c.weights) == len(c.b.v), name
-    c.b.occlude(ground=False, reach=0.22, floor=0.5)
-export_parts(out_dir(""), "hero", {k: (c.b, c.weights) for k, c in PIECES.items()}, BONES)
+def main():
+    noise.seed_set(1)
+    for make in (face, hair, clothes, vest, jerkin, plate, hood, helm):
+        make()
+    for make, name in ((wooden_sword, "wooden_sword"), (iron_blade, "iron_blade"), (axe, "axe")):
+        make(FIST, name)
+        make(SLUNG, f"{name}_back")
+        make(HUNG if make is axe else HIP, f"{name}_hip")
+    pickaxe()
+    scabbard(SLUNG, "scabbard")
+    scabbard(HIP, "scabbard_hip")
+    shield(dict(bone="fa_l", at=(0.365, 1.055, 0.015), along=(0.0, 1, 0), edge=(0, 0, -1)), "shield")
+    shield(dict(bone="chest", at=(0.0, 1.345, -0.232), along=(0, 1, 0), edge=(-1, 0, 0)), "shield_back")
+    satchel()
+    bow()
+    quiver("quiver", "chest", (0.105, 1.135, -0.262), (-0.32, 0.95, 0.03), (1, 0, 0))
+    quiver("quiver_hip", "hips", (-0.205, 0.79, -0.02), (0.10, 0.90, -0.38), (1, 0, 0))
+    for worn in ("vest", "jerkin", "plate"):
+        amulet(worn)
+    for name, c in PIECES.items():
+        assert len(c.weights) == len(c.b.v), name
+        c.b.occlude(ground=False, reach=0.22, floor=0.5)
+    export_parts(out_dir(""), "hero", {k: (c.b, c.weights) for k, c in PIECES.items()}, BONES)
+
+
+if __name__ == "__main__":
+    main()

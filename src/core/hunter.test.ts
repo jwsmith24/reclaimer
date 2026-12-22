@@ -115,7 +115,7 @@ describe('the old hunter', () => {
     game.handle({ type: 'acceptQuest', entityId: p.id, questId: 'hunter' });
     findHunter();
     advance(100);
-    expect(have()).toEqual([1, 0, 0, 0, 0]);
+    expect(have()).toEqual([1, 0, 0, 0, 0, 0]);
     game.state.flags.ogreDefeated = true;
     const { door } = game.cfg.zone.mine;
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') e.state = 'dead';
@@ -124,12 +124,19 @@ describe('the old hunter', () => {
     advance(1500);
     p.bag[0] = { item: 'silk', count: 3 };
     advance(100);
-    expect(have()).toEqual([1, 1, 3, 0, 0]);
+    expect(have()).toEqual([1, 1, 3, 0, 0, 0]);
     p.bag[0].count = 4;
     advance(100);
     craft('bowstring');
     advance(100);
     craft('huntersBow');
+    advance(100);
+    expect(quest().status).toBe('active');
+    game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
+    const { bess } = game.state.entities;
+    stand(bess.pos.x - 1, bess.pos.z);
+    use('bess'); // who says who she is first
+    use('bess');
     advance(100);
     expect(quest().status).toBe('done');
     expect(game.state.rumors.some((r) => r.id === 'rumor-hunter')).toBe(false);

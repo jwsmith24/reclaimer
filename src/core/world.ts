@@ -96,6 +96,8 @@ export class World {
   readonly zone: ZoneConfig;
   readonly walkable: Rect[];
   readonly circles: Circle[] = [];
+  /** Those who live at the outpost, and take up room once they are there. */
+  people: Circle[] = [];
   readonly boxes: Box[] = [];
   readonly trees: DecorTree[] = [];
   readonly palisade: Wall[] = [];
@@ -126,6 +128,7 @@ export class World {
     for (const p of interior.rubble) this.circles.push({ x: p.x, z: p.z, r: p.look === 'slide' ? p.r * 0.7 : p.r });
     for (const f of interior.braziers) for (const s of [-1, 1]) this.circles.push({ x: f.x + s * f.side, z: f.z, r: 0.4 });
     this.boxes.push({ minX: interior.tomb.x - 1, maxX: interior.tomb.x + 1, minZ: interior.tomb.z - 1.6, maxZ: interior.tomb.z + 1.6 });
+    for (const s of [-0.7, 0.7]) this.circles.push({ x: zone.cart.x + Math.cos(zone.cart.yaw) * s, z: zone.cart.z - Math.sin(zone.cart.yaw) * s, r: 0.9 });
     this.circles.push({ x: zone.hunter.x, z: zone.hunter.z, r: 0.7 });
     const mine = zone.mine.interior;
     for (const p of mine.props) this.circles.push({ x: p.x, z: p.z, r: 0.35 });
@@ -150,7 +153,8 @@ export class World {
       { x: this.zone.ridge.x, z: this.zone.ridge.z, r: 8 },
     ];
     const { hunter } = this.zone;
-    const cleared = [...this.zone.crypt.clearings, { x: hunter.x, z: hunter.z, r: hunter.clear }];
+    const { cart } = this.zone;
+    const cleared = [...this.zone.crypt.clearings, { x: cart.x, z: cart.z, r: cart.clear }, { x: hunter.x, z: hunter.z, r: hunter.clear }];
     const spots: Vec2[] = [];
     let attempts = 0;
     let placed = 0;
@@ -295,7 +299,7 @@ export class World {
     let x = p.x;
     let z = p.z;
     for (let iter = 0; iter < 3; iter++) {
-      for (const list of [this.circles, extra]) {
+      for (const list of [this.circles, this.people, extra]) {
         for (const c of list) {
           const dx = x - c.x;
           const dz = z - c.z;

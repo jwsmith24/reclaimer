@@ -30,7 +30,10 @@ onGameEvent((e) => {
   if (e.type === 'howl') animOf(e.entityId).howlAt = performance.now();
   if (e.type === 'shot') animOf(e.sourceId).shotAt = performance.now();
   // The shield comes up to it, as it does for a blow that hurts.
-  if (e.type === 'blocked') animOf(e.targetId).hitAt = performance.now();
+  if (e.type === 'blocked') {
+    animOf(e.targetId).hitAt = performance.now();
+    Object.assign(animOf(e.sourceId), { swingAt: performance.now(), ability: null });
+  }
   if (e.type === 'damageDealt') {
     animOf(e.targetId).hitAt = performance.now();
     // The arrow left the bow a moment ago.
@@ -106,7 +109,7 @@ const WARD_OPENS = 350;
 const WARD_FADES = 500;
 
 /** A soft dark patch underfoot. Under the trees there is no sunlit shadow to tie the hero to the ground. */
-const contactShadow = () => {
+export const contactShadow = () => {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const ctx = c.getContext('2d')!;

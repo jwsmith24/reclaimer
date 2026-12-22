@@ -62,7 +62,7 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter';
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'zombie' | 'spider';
 export type BuildingId = 'lumberYard' | 'forge' | 'tannery';
-export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit';
+export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person';
 
 export interface Aura {
   id: 'slow' | 'ward' | 'fed';
@@ -181,8 +181,11 @@ export interface StructureEntity extends BaseEntity {
   structure: StructureKind;
   name: string;
   plot?: BuildingId;
-  /** Nothing more to do here: an opened tomb or strongbox. */
+  /** Nothing more to do here: an opened tomb or strongbox, or somebody too frightened to talk. */
   spent?: boolean;
+  /** For people: which way they face, and whether they live at the outpost now. */
+  yaw?: number;
+  settled?: boolean;
 }
 
 export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | StructureEntity;
@@ -207,11 +210,30 @@ export type RumorClear =
 export interface Rumor {
   id: string;
   text: string;
+  /** Who pinned it up. Talk has nobody's name to it. */
+  by?: string;
   /** World entity id, or a pseudo-id such as "hex:ridge". */
   pointsTo: string;
   clearWhen: RumorClear;
   source: 'scripted' | 'death';
   createdAt: number;
+}
+
+/** Something that depends on what has happened so far. Everything named has to hold. */
+export interface When {
+  flags?: (keyof GameState['flags'])[];
+  clues?: string[];
+  told?: string[];
+  /** Quests that have been picked up. */
+  quests?: string[];
+  /** Buildings that stand. */
+  built?: BuildingId[];
+  /** People who live at the outpost. */
+  here?: string[];
+  /** Not once any of these has happened. */
+  unless?: (keyof GameState['flags'])[];
+  /** And at least one of these. */
+  any?: When[];
 }
 
 /** What finishes a quest step. */
@@ -222,6 +244,8 @@ export type QuestGoal =
   | { type: 'carrying'; item: ItemId; count?: number }
   | { type: 'near'; place: 'camp' | 'ridge'; range: number }
   | { type: 'inside'; place: Below }
+  /** Once somebody has been told, by the id of the talk. */
+  | { type: 'told'; talk: string }
   | { type: 'recovered'; entityId: string };
 
 /** The places under the ground. */
@@ -284,9 +308,11 @@ export interface GameState {
   rumors: Rumor[];
   quests: Quest[];
   map: MapState;
-  flags: { ogreDefeated: boolean; recipesFound: boolean; ironBladeCrafted: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean };
+  flags: { ogreDefeated: boolean; recipesFound: boolean; ironBladeCrafted: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean; roasted: boolean; cartAmbushed: boolean; smithSaved: boolean };
   /** Ids of the clues read so far, in the order they were found. */
   cluesFound: string[];
+  /** Ids of the talks had so far, in people.json. Those who have come to the outpost are among the entities. */
+  told: string[];
   stats: Stats;
   /** Live tuning values the debug panel can edit. */
   tuning: Record<DebugKey, number>;
@@ -334,8 +360,10 @@ export type DebugAction =
   | { kind: 'equipSet'; set: DebugGearSet }
   /** The mended bow and a full quiver. */
   | { kind: 'giveBow' }
+  /** Everyone who might come to live at the outpost does. */
+  | { kind: 'settle' }
   | { kind: 'giveAmulet' }
-  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'hunter' | 'insideMine' };
+  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'hunter' | 'insideMine' | 'cart' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
 export type DebugGearSet = 'wolfhide' | 'iron';
@@ -354,7 +382,7 @@ export type DebugKey =
 // ---------------------------------------------------------------------------
 // Events: core -> client
 
-export type PanelId = 'stash' | 'board' | 'plot' | 'loot' | 'campfire' | 'clue' | 'hunter';
+export type PanelId = 'stash' | 'board' | 'plot' | 'loot' | 'campfire' | 'clue' | 'hunter' | 'person';
 
 export type GameEvent =
   | {
@@ -390,6 +418,8 @@ export type GameEvent =
       structureId: string;
       /** For loot: every corpse whose items the window shows. */
       sourceIds?: string[];
+      /** For people: which talk of theirs this is, or which piece of small talk. */
+      talk?: string;
     }
   | { type: 'correction'; entityId: string; pos: Vec2; yaw: number }
   | { type: 'rumorAdded'; rumorId: string }

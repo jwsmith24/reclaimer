@@ -2,15 +2,15 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, Material } from '../../core/types';
 import { isFood, isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
-import { knownRecipes, scrapOf, stockOf } from '../../core/interact';
+import { hasWorker, knownRecipes, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
 import { buildProgress, foodStat, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
 
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, wide, low }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; low?: boolean }) {
   return (
-    <div className={`modal ${wide ? 'wide' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`modal ${wide ? 'wide' : ''} ${low ? 'low' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
       <div className="modal-head">
         <span>{title}</span>
         <button className="close" onClick={onClose} aria-label="Close">
@@ -192,6 +192,37 @@ function HunterPanel() {
   );
 }
 
+/** Somebody at the outpost, saying one thing at a time. */
+function PersonPanel({ id, talk }: { id: string; talk: string }) {
+  const who = config.people.find((p) => p.id === id)!;
+  const said = who.talks.find((t) => t.id === talk);
+  const more = useGame((s) => !!said && !!nextTalk(who, s));
+  const [line, setLine] = useState(0);
+  const text = said?.text ?? [talk === 'met' ? who.met!.text : who.smallTalk[Number(talk)].text];
+  const last = line === text.length - 1;
+  const goOn = !last ? () => setLine(line + 1) : more ? () => sendIntent({ type: 'interact', targetId: id }) : close;
+  // E goes on as well, rather than starting to talk afresh.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyE') return;
+      e.stopImmediatePropagation();
+      if (!e.repeat) goOn();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  });
+  return (
+    <Modal title={who.name} onClose={close} low>
+      <p className="speech">{text[line]}</p>
+      <div className="row buttons">
+        <button className={!last || more ? 'primary' : ''} onClick={goOn}>
+          {!last ? 'Go on' : more ? (said?.reply ?? 'Go on') : 'Leave'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 /** Clues already found, under the lead they belong to. */
 export function FoundClues() {
   const found = useGame((s) => s.cluesFound);
@@ -221,15 +252,15 @@ function RumorBoardPanel() {
   const quests = useGame((s) => s.quests);
   return (
     <Modal title="Rumor Board" onClose={close} wide>
-      <p className="flavor">Scraps of news from scouts, trappers, and old survey records. Secondhand, and sometimes wrong.</p>
+      <p className="flavor">Whoever passes through leaves word here. Some of it is old, and not all of it is right.</p>
       {rumors.length === 0 && <p className="dim">The board is bare. For now.</p>}
       <div className="rumor-cards">
         {rumors.map((r) => {
           const quest = quests.find((q) => q.leadId === r.id);
           return (
             <div key={r.id} className={`rumor-card ${r.source}`}>
-              <div className="rumor-text">“{r.text}”</div>
-              <div className="rumor-meta">{r.source === 'death' ? 'Overheard at the campfire' : 'Pinned by the charter office'}</div>
+              <div className="rumor-text">{r.source === 'death' ? `“${r.text}”` : r.text}</div>
+              <div className="rumor-meta">{r.by ?? 'Overheard at the campfire'}</div>
               {quest && (
                 <div className="rumor-quest">
                   <strong>{quest.name}</strong>
@@ -348,6 +379,7 @@ function BuildingPanel({ building }: { building: BuildingId }) {
   const bs = useGame((s) => s.buildings[building]);
   const stash = useGame((s) => s.stash);
   const now = useFrameNow(bs.queue.length > 0 || !!bs.construction);
+  const wanting = useGame((s) => !hasWorker(bc, s));
   const work = bs.construction && buildProgress(bs.construction, now);
   const queued = bs.queue.length;
   const next = bs.queue[0];
@@ -366,7 +398,8 @@ function BuildingPanel({ building }: { building: BuildingId }) {
           <p className="hint">The work goes on while you are out in the zone.</p>
         </>
       )}
-      {!bs.built && !work && (
+      {wanting && <p className="clue-text">{bc.wantedHint}</p>}
+      {!bs.built && !work && !wanting && (
         <>
           <div className="row">
             Cost: <Cost cost={bc.cost} />
@@ -379,7 +412,7 @@ function BuildingPanel({ building }: { building: BuildingId }) {
       )}
       {bs.built && (
         <div className="work-order">
-          {building === 'lumberYard' ? (
+          {wanting ? null : building === 'lumberYard' ? (
             <>
               <div className="wo-title">Work order: Saw planks</div>
               <LumberYardOrders
@@ -467,7 +500,7 @@ function LootPanel({ sourceIds }: { sourceIds: string[] }) {
 function CampfirePanel() {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
-  const recipes = knownRecipes(s.flags, config);
+  const recipes = knownRecipes(s.flags, config).map((r) => ({ ...r, cost: recipeCost(r, s.entities) }));
   return (
     <Modal title="Campfire" onClose={close}>
       <p className="flavor">The campfire is warm. This is where you wake if you fall, with nothing in your hands.</p>
@@ -512,6 +545,7 @@ export function StructurePanels() {
   if (panel.kind === 'campfire') return <CampfirePanel />;
   if (panel.kind === 'clue') return <CluePanel id={panel.structureId} />;
   if (panel.kind === 'hunter') return <HunterPanel />;
+  if (panel.kind === 'person') return <PersonPanel key={panel.talk} id={panel.structureId} talk={panel.talk!} />;
   if (panel.kind === 'board') return <RumorBoardPanel />;
   if (panel.kind === 'plot' && plot) return <BuildingPanel building={plot} />;
   return null;
@@ -728,6 +762,7 @@ export function DebugPanel() {
             <button onClick={() => sendDebug({ kind: 'giveMaterials' })}>Give materials</button>
             <button onClick={() => sendDebug({ kind: 'killTarget' })}>Kill target</button>
             <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal, reset cooldowns</button>
+            <button onClick={() => sendDebug({ kind: 'settle' })}>Bring everyone to the outpost</button>
             <button onClick={() => sendDebug({ kind: 'giveBow' })}>Give bow and arrows</button>
             <button onClick={() => sendDebug({ kind: 'giveAmulet' })}>Give amulet, ready to use</button>
             <button onClick={() => sendDebug({ kind: 'equipSet', set: 'wolfhide' })}>Equip wolfhide + Iron Blade</button>
@@ -735,6 +770,7 @@ export function DebugPanel() {
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'ogre' })}>Teleport to ogre</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'crypt' })}>Teleport to crypt</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'insideCrypt' })}>Teleport into crypt</button>
+            <button onClick={() => sendDebug({ kind: 'teleport', to: 'cart' })}>Teleport to the smith's cart</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'hunter' })}>Teleport to old hunter</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'insideMine' })}>Teleport into mine</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'base' })}>Teleport to base</button>

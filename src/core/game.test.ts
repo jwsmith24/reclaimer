@@ -18,7 +18,9 @@ function setup() {
     p().pos = { x, z };
     p().yaw = yaw;
   };
-  return { game, advance, p, teleport, clock: () => t };
+  /** Brings in the people who work the buildings. */
+  const settle = () => game.handle({ type: 'debug', entityId: p().id, action: { kind: 'settle' } });
+  return { game, advance, p, teleport, settle, clock: () => t };
 }
 
 const errors = (events: GameEvent[]) => events.filter((e) => e.type === 'error').map((e) => (e as { message: string }).message);
@@ -189,7 +191,8 @@ describe('outpost', () => {
   });
 
   it('crafts and equips the Iron Blade', () => {
-    const { game, advance, p, teleport } = setup();
+    const { game, advance, p, teleport, settle } = setup();
+    settle();
     Object.assign(game.state.stash, { plank: 10, ore: 25 });
     const plot = game.state.entities['plot-forge'];
     teleport(plot.pos.x, plot.pos.z + 3);
@@ -211,7 +214,8 @@ describe('outpost', () => {
 
 describe('tannery and armor', () => {
   it('stitches pelts into a Wolfhide Jerkin that goes straight onto an empty chest', () => {
-    const { game, advance, p, teleport } = setup();
+    const { game, advance, p, teleport, settle } = setup();
+    settle();
     Object.assign(game.state.stash, { wood: 10, plank: 5, pelt: 5 });
     const plot = game.state.entities['plot-tannery'];
     teleport(plot.pos.x, plot.pos.z + 3);
@@ -555,7 +559,8 @@ describe('stash', () => {
 
 describe('forge and tannery work orders', () => {
   it('runs several orders one after another and collects each by name', () => {
-    const { game, advance, p, teleport } = setup();
+    const { game, advance, p, teleport, settle } = setup();
+    settle();
     game.state.buildings.forge.built = true;
     game.state.flags.recipesFound = true;
     Object.assign(game.state.stash, { ore: 100, plank: 20 });
@@ -781,7 +786,8 @@ describe('ore placement', () => {
 
 describe('forge recipes from the ogre', () => {
   it('only the Iron Blade is known until the ogre\'s key opens the strongbox', () => {
-    const { game, advance, p, teleport } = setup();
+    const { game, advance, p, teleport, settle } = setup();
+    settle();
     game.state.buildings.forge.built = true;
     game.state.stash.ore = 100;
     game.state.stash.plank = 100;
@@ -876,7 +882,8 @@ describe('scrapping gear', () => {
 
 describe('Wolfhide Satchel', () => {
   it('adds three bag slots once, keeps the contents, and survives death', () => {
-    const { game, advance, p, teleport } = setup();
+    const { game, advance, p, teleport, settle } = setup();
+    settle();
     game.state.buildings.tannery.built = true;
     game.state.stash.pelt = 20;
     p().bag[0] = { item: 'wood', count: 3 };

@@ -167,6 +167,10 @@ describe('inside the crypt', () => {
     const have = () => p().bag.filter((s) => s?.item === 'morvaneAmulet').length;
     expect(have()).toBe(1);
     expect(game.state.flags.amuletFound).toBe(true);
+    // Anna still has to be told.
+    expect(game.state.rumors.some((r) => r.id === 'rumor-crypt')).toBe(true);
+    game.state.told.push('anna-maud');
+    advance(100);
     expect(game.state.rumors.some((r) => r.id === 'rumor-crypt')).toBe(false);
     use('crypt-tomb');
     advance(3500);

@@ -1,0 +1,261 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { nearestInteraction } from './interact';
+import { Game } from './game';
+import { readSave } from './save';
+import type { EnemyEntity, GameEvent, PlayerEntity, StructureEntity } from './types';
+import { dist } from './world';
+
+let game: Game;
+let events: GameEvent[];
+let now: number;
+const p = () => game.state.entities[game.state.playerId] as PlayerEntity;
+const go = (x: number, z: number) => {
+  p().pos = { x, z };
+};
+const run = (seconds: number) => {
+  for (let i = 0; i < seconds * 10; i++) {
+    now += 100;
+    game.tick();
+  }
+  events.push(...game.drainEvents());
+};
+const settle = () => game.handle({ type: 'debug', entityId: p().id, action: { kind: 'settle' } });
+const roast = () => {
+  game.handle({ type: 'craft', entityId: p().id, item: 'roastMeat' });
+  run(0.2);
+};
+const has = (item: string) => p().bag.some((s) => s?.item === item);
+const talkTo = (id: string) => {
+  game.handle({ type: 'interact', entityId: p().id, targetId: id });
+  run(0.1);
+  const last = events.filter((e) => e.type === 'openPanel').at(-1);
+  return last?.type === 'openPanel' ? last.talk : undefined;
+};
+/** Away and back again, which is when people come. */
+const outAndBack = () => {
+  go(0, 45);
+  run(1.5);
+  go(-1.6, -16.6);
+  run(1.5);
+};
+
+beforeEach(() => {
+  now = 1_000_000;
+  game = new Game({ clock: () => now, seed: 1 });
+  events = [];
+  for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') e.state = 'dead';
+});
+
+describe('people of the outpost', () => {
+  it('has nobody at first', () => {
+    outAndBack();
+    expect(game.state.entities.bess).toBeUndefined();
+    expect(game.state.entities.anna).toBeUndefined();
+  });
+
+  it('brings Bess after the first roast, while you are away', () => {
+    p().bag[0] = { item: 'meat', count: 2 };
+    go(0, -12.6);
+    roast();
+    run(1);
+    expect(game.state.flags.roasted).toBe(true);
+    expect(game.state.entities.bess).toBeUndefined();
+    go(0, 45);
+    run(1.5);
+    expect(game.state.entities.bess).toBeDefined();
+    expect(events.some((e) => e.type === 'notice' && /campfire, stirring/.test(e.message))).toBe(false);
+    go(0, -11);
+    run(1.5);
+    expect(events.filter((e) => e.type === 'notice' && /campfire, stirring/.test(e.message))).toHaveLength(1);
+  });
+
+  it('gets a roast out of one piece of meat once Bess cooks', () => {
+    go(0, -12.6);
+    p().bag[0] = { item: 'meat', count: 1 };
+    roast();
+    expect(has('roastMeat')).toBe(false);
+    settle();
+    roast();
+    expect(has('roastMeat')).toBe(true);
+    expect(has('meat')).toBe(false);
+  });
+
+  it('tells Bess about Ferrow, once she has said who she is', () => {
+    game.state.flags.hunterFound = true;
+    outAndBack();
+    // Only the smell of cooking brings her.
+    expect(game.state.entities.bess).toBeUndefined();
+    game.state.flags.roasted = true;
+    outAndBack();
+    game.state.flags.bowMended = true;
+    expect(talkTo('bess')).toBe('bess-hello');
+    expect(talkTo('bess')).toBe('bess-ferrow');
+    expect(talkTo('bess')).toMatch(/^\d$/);
+  });
+
+  it('brings Anna when her notice is answered, to hear about her sister later', () => {
+    const board = game.state.entities.board.pos;
+    go(board.x, board.z - 1.8);
+    game.handle({ type: 'acceptQuest', entityId: p().id, questId: 'crypt' });
+    outAndBack();
+    go(-4.4, -8.6);
+    expect(talkTo('anna')).toBe('anna-hello');
+    expect(talkTo('anna')).toMatch(/^\d$/);
+    game.state.cluesFound.push('clue-maud');
+    game.state.flags.amuletFound = true;
+    expect(talkTo('anna')).toBe('anna-news');
+    expect(game.state.quests.find((q) => q.id === 'crypt')?.status).toBe('active');
+    expect(talkTo('anna')).toBe('anna-maud');
+    expect(game.state.quests.find((q) => q.id === 'crypt')?.status).toBe('done');
+    const small = [talkTo('anna'), talkTo('anna'), talkTo('anna'), talkTo('anna')];
+    expect(new Set(small).size).toBeGreaterThan(1);
+  });
+
+  it('builds and makes nothing without the one who works there', () => {
+    Object.assign(game.state.stash, { wood: 50, plank: 50, ore: 50, pelt: 50 });
+    const plot = game.state.entities['plot-forge'].pos;
+    go(plot.x, plot.z + 3);
+    const errors = () => events.flatMap((e) => (e.type === 'error' ? [e.message] : []));
+    game.handle({ type: 'build', entityId: p().id, building: 'forge' });
+    run(0.1);
+    expect(game.state.buildings.forge.construction).toBeNull();
+    // As in a save from before there were smiths
+    game.state.buildings.forge.built = true;
+    game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output: 'ironBlade', count: 1 });
+    run(0.1);
+    expect(game.state.buildings.forge.queue).toEqual([]);
+    expect(errors()).toEqual(['There is nobody here to work it', 'There is nobody here to work it']);
+    settle();
+    game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output: 'ironBlade', count: 1 });
+    expect(game.state.buildings.forge.queue).toHaveLength(1);
+  });
+
+  it('keeps who has come and what they have been told', () => {
+    settle();
+    go(-4.4, -8.6);
+    talkTo('anna');
+    const save = readSave(JSON.parse(JSON.stringify(game.save())), game.cfg);
+    if (typeof save === 'string') throw new Error(save);
+    const next = new Game();
+    next.load(save);
+    expect(next.state.told).toEqual(['anna-hello']);
+    expect(next.state.entities.anna).toBeDefined();
+    expect(next.world.people).toHaveLength(3);
+  });
+
+  it('reads saves from before there was anybody, and ignores strangers', () => {
+    const old = JSON.parse(JSON.stringify(game.save()));
+    delete old.told;
+    delete old.people;
+    delete old.flags.roasted;
+    expect(readSave(old, game.cfg)).toMatchObject({ told: [], people: [], flags: { roasted: false } });
+    expect(readSave({ ...old, told: ['x', 3], people: ['wolf', 'bess'] }, game.cfg)).toMatchObject({ told: [], people: ['bess'] });
+  });
+
+  it('has somebody there when you wake at the outpost, too', () => {
+    game.state.flags.roasted = true;
+    go(-1.6, -16.6);
+    run(2);
+    expect(game.state.entities.bess).toBeUndefined();
+    game.handle({ type: 'debug', entityId: p().id, action: { kind: 'teleport', to: 'base' } });
+    run(0.2);
+    expect(game.state.entities.bess).toBeDefined();
+  });
+
+  it('puts everybody where they can be reached, and nowhere in the way', () => {
+    settle();
+    for (const who of game.cfg.people) {
+      go(who.x + Math.sin(who.yaw - 1.6), who.z + Math.cos(who.yaw - 1.6));
+      expect(nearestInteraction(game.state, game.world, game.cfg, p().id, p().pos), who.id).toMatchObject({ entity: { id: who.id } });
+      for (const t of who.talks) for (const need of t.when?.told ?? []) expect(who.talks.map((x) => x.id)).toContain(need);
+      expect(who.smallTalk.some((t) => !t.when)).toBe(true);
+    }
+  });
+});
+
+describe('the smith on the road', () => {
+  const goblins = () => game.cfg.zone.cart.goblins.map((g) => game.state.entities[g.id] as EnemyEntity);
+  const joss = () => game.state.entities.joss as StructureEntity;
+  const ambush = () => {
+    go(-1, 14);
+    run(1);
+    expect(goblins().filter(Boolean)).toHaveLength(0);
+    go(-2, 19);
+    run(0.1);
+  };
+  const strike = (g: EnemyEntity, n: number) => (game as unknown as { damageEnemy(p: PlayerEntity, e: EnemyEntity, n: number, a: null, auto: boolean): void }).damageEnemy(p(), g, n, null, true);
+
+  it('comes under attack as you get near, and takes some of it on himself', () => {
+    ambush();
+    expect(goblins().every((g) => dist(g.pos, joss().pos) > 12)).toBe(true);
+    expect(joss().spent).toBe(true);
+    // The player keeps well out of it.
+    go(0, 5);
+    run(12);
+    const his = goblins().filter((g) => g.targetId === 'joss');
+    expect(his).toHaveLength(2);
+    expect(his.every((g) => dist(g.pos, joss().pos) < 2.4)).toBe(true);
+    expect(events.some((e) => e.type === 'damageDealt' && e.sourceId === 'joss')).toBe(true);
+    expect(events.some((e) => e.type === 'blocked' && e.targetId === 'joss')).toBe(true);
+    // However long it goes on, he leaves the end of it to the player.
+    run(120);
+    expect(goblins().every((g) => g.state !== 'dead' && g.hp >= g.maxHp * 0.35)).toBe(true);
+  });
+
+  it('loses a goblin to whoever hits it', () => {
+    ambush();
+    run(1);
+    const g = goblins()[0];
+    expect(g.targetId).toBe('joss');
+    strike(g, 5);
+    expect(g.targetId).toBe(p().id);
+  });
+
+  it('can be talked to once they are dead, and is at the outpost by the time you are', () => {
+    ambush();
+    for (const g of goblins()) strike(g, 999);
+    run(0.2);
+    expect(joss().spent).toBe(false);
+    expect(goblins().every((g) => g.respawnAt === null)).toBe(true);
+    go(joss().pos.x + 1, joss().pos.z);
+    expect(talkTo('joss')).toBe('joss-saved');
+    expect(talkTo('joss')).toBe('met');
+    // Straight home, without looking back
+    for (let z = 27; z > -12; z -= 0.5) {
+      go(-1, z);
+      run(0.1);
+    }
+    run(1);
+    expect(joss()).toMatchObject({ settled: true, pos: { x: -5.6 } });
+    expect(events.some((e) => e.type === 'notice' && /smith is here/.test(e.message))).toBe(true);
+    game.state.buildings.forge.construction = { startedAt: now, endsAt: now + 100 };
+    run(0.5);
+    expect(joss().pos.x).toBe(-9.35);
+    go(-8.2, -21);
+    expect(talkTo('joss')).toBe('joss-forge');
+  });
+
+  const reload = () => {
+    const save = readSave(JSON.parse(JSON.stringify(game.save())), game.cfg);
+    if (typeof save === 'string') throw new Error(save);
+    game = new Game({ clock: () => now, seed: 1 });
+    game.load(save);
+  };
+
+  it('is where he was after a save, at every stage', () => {
+    reload();
+    expect(joss()).toMatchObject({ spent: true });
+    ambush();
+    strike(goblins()[2], 999);
+    reload();
+    expect(goblins().map((g) => g.state === 'dead')).toEqual([false, false, true]);
+    run(0.2);
+    expect(goblins()[0].targetId).toBe('joss');
+    for (const g of goblins()) strike(g, 999);
+    run(0.2);
+    reload();
+    run(0.2);
+    expect(joss()).toMatchObject({ spent: false });
+    expect(goblins().every((g) => g.state === 'dead')).toBe(true);
+  });
+});

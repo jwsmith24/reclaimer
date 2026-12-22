@@ -91,3 +91,65 @@ test('news shows one piece at a time, in order', async ({ play, page }) => {
   expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen.slice(-3))).toEqual(['First news.', 'Second news.', 'Third news.']);
   expect(await page.evaluate(() => (window as unknown as { most: number }).most)).toBe(1);
 });
+
+test('people at the outpost have something to say, and one thing leads to another', async ({ play, page }) => {
+  await play.start();
+  await page.evaluate(() => {
+    const { game } = window.__reclaimer;
+    game.state.cluesFound.push('clue-maud');
+    game.state.flags.amuletFound = true;
+    game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'settle' } });
+  });
+  const mark = page.locator('.person-plate', { hasText: 'Anna Tiller' }).locator('svg');
+  await expect(mark).toHaveCount(1);
+  await play.use('anna', 'Talk');
+  await expect(play.modal).toContainText('Somebody took my notice down');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await expect(play.modal).toContainText('used to make coats');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Tell her about Maud' }));
+  await expect(play.modal).toContainText('one hand on the lid');
+  if (play.touch) await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  else await page.keyboard.press('e');
+  await expect(play.modal).toContainText('been unbearable');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await expect(play.modal).toContainText('stay on');
+  const leave = play.modal.getByRole('button', { name: 'Leave' });
+  await expect(leave).toBeInViewport({ ratio: 1 });
+  await play.press(leave);
+  await expect(play.modal).toHaveCount(0);
+  await expect(mark).toHaveCount(0);
+});
+
+test('the forge waits for a smith, who has to be got out of trouble first', async ({ play, page }) => {
+  await play.start();
+  await play.give([], { plank: 20, ore: 40 });
+  await play.use('plot-forge', 'Build');
+  await expect(play.modal).toContainText('no use without a smith');
+  await expect(play.modal.getByRole('button', { name: 'Build Forge' })).toHaveCount(0);
+  await play.closeModal();
+
+  const stand = (x: number, z: number) =>
+    page.evaluate(
+      ({ x, z }) => {
+        const { game } = window.__reclaimer;
+        const p = game.state.entities['player-1'];
+        if (p.type === 'player') game.placePlayer(p, { x, z }, 0);
+      },
+      { x, z },
+    );
+  await stand(-1, 20);
+  await expect(page.locator('.notices')).toContainText('has picked up a hammer');
+  // As soon as they are dead, which use() sees to.
+  await play.use('joss', 'Talk');
+  await expect(play.modal).toContainText('I was letting them get tired');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+
+  await stand(0, -11);
+  await expect(page.locator('.notices')).toContainText('The smith is here');
+  await play.use('plot-forge', 'Build');
+  await play.press(play.modal.getByRole('button', { name: 'Build Forge' }));
+  await expect(play.modal).toContainText('Finished in');
+});
