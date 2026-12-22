@@ -8,7 +8,7 @@ Working title. A browser prototype that tests one loop: go out past the palisade
 npm install && npm run dev
 ```
 
-Then open the URL Vite prints (usually http://localhost:5173). A desktop browser with a mouse works best.
+Then open the URL Vite prints (usually http://localhost:5173). It plays with a mouse and keyboard or on a phone.
 
 ## How to play
 
@@ -38,6 +38,18 @@ A short scene-setting card greets you once the world loads; sign the charter wit
 | Click gear | Equip a weapon from your bag, or unequip into the bag |
 | H | Controls card |
 | ` (backtick) | Expand or collapse the debug panel (under your character frame) |
+
+On a phone or tablet the controls switch to touch, upright or sideways:
+
+| Touch | Action |
+| --- | --- |
+| Drag on the left half | Move, with a thumbstick wherever your thumb lands |
+| Drag on the right half | Orbit the camera; pinch there to zoom |
+| Tap the ground | Go there, around whatever is in the way |
+| Tap a node, body or building | Go to it and use it |
+| Tap an enemy | Select it; tap it again to close in |
+| Ability buttons | Turn to face the enemy and use the ability |
+| Hold a finger on gear or an ability | Read about it |
 
 A compass along the top of the screen shows which way you are looking. North is straight out of the outpost gate, and the map (M) is drawn north up.
 
@@ -107,6 +119,7 @@ src/
   config/    Tuning JSON
   client/    React app: react-three-fiber scene and HTML HUD in one tree
     controller.ts  Input, local movement prediction, orbit camera
+    touch.ts       Fingers: thumbstick, camera, pinch and taps
     store.ts       Latest snapshot, event bus, UI state
     scene/         Terrain, forest, outpost, entities
     hud/           Frames, action bar, bag, nameplates, panels, map, debug

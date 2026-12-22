@@ -1,10 +1,9 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { useLoader, type ThreeEvent } from '@react-three/fiber';
+import { useLoader } from '@react-three/fiber';
 import { modelUrl } from './assets';
 import { world } from '../store';
-import { sendIntent } from '../store';
-import { wasClick } from '../controller';
+import { clickGround } from './common';
 import { mulberry32 } from '../../core/world';
 
 const tmp = new THREE.Color();
@@ -73,13 +72,8 @@ export function Terrain() {
     return t;
   }, [loaded]);
 
-  const onClick = (e: ThreeEvent<MouseEvent>) => {
-    // Clicking empty ground clears the target, as in most tab-target games.
-    if (e.button === 0 && wasClick()) sendIntent({ type: 'target', targetId: null });
-  };
-
   return (
-    <mesh geometry={geometry} receiveShadow onClick={onClick}>
+    <mesh geometry={geometry} receiveShadow onClick={clickGround}>
       <meshLambertMaterial vertexColors map={soil} />
     </mesh>
   );

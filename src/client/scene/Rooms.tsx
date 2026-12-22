@@ -1,10 +1,10 @@
 // What every place under the ground shares: rooms whose walls get out of the camera's way, and a
 // little light that goes with the player.
 import { useMemo, useRef } from 'react';
-import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { sendIntent } from '../store';
-import { controller, wasClick } from '../controller';
+import { clickGround } from './common';
+import { controller } from '../controller';
 import { useGltf } from './assets';
 import { forestMaterial, geometryOf } from './Forest';
 
@@ -48,11 +48,8 @@ export function Rooms({ path, x }: { path: string; x: number }) {
 
 /** Unseen: clicking bare floor clears the target, as it does outside. */
 export function BareFloor({ x, z, size }: { x: number; z: number; size: [number, number] }) {
-  const onClick = (e: ThreeEvent<MouseEvent>) => {
-    if (e.button === 0 && wasClick()) sendIntent({ type: 'target', targetId: null });
-  };
   return (
-    <mesh position={[x, 0, z]} rotation={[-Math.PI / 2, 0, 0]} visible={false} onClick={onClick}>
+    <mesh position={[x, 0, z]} rotation={[-Math.PI / 2, 0, 0]} visible={false} onClick={clickGround}>
       <planeGeometry args={size} />
     </mesh>
   );

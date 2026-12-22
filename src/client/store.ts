@@ -76,6 +76,8 @@ export interface UiState {
   untracked: string[];
   debugOpen: boolean;
   helpOpen: boolean;
+  /** Played with fingers rather than a mouse. */
+  touch: boolean;
   /** Moving at a walk rather than a run. Sprinting overrides it. */
   walking: boolean;
   /** Weapon in hand, or on its way there. The hero's model decides; this is for the HUD. */
@@ -85,14 +87,18 @@ export interface UiState {
   hoverTree: number | null;
 }
 
+/** Best guess before the first press: a phone or tablet has no mouse to hover with. */
+const touchFirst = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+
 export const uiStore = createStore<UiState>({
   panel: null,
-  bagOpen: true,
+  bagOpen: !touchFirst,
   mapOpen: false,
   questsOpen: false,
   untracked: [],
   debugOpen: false,
-  helpOpen: true,
+  helpOpen: !touchFirst,
+  touch: touchFirst,
   walking: false,
   drawn: false,
   hoverId: null,

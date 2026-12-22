@@ -153,7 +153,9 @@ export function Forest() {
       // Something nearer the camera (or behind the tree) may also take this click; let it win.
       const at = performance.now();
       setTimeout(() => {
-        if (entityClickAt < at - 1) sendIntent({ type: 'interact', treeIndex: i });
+        if (entityClickAt >= at - 1) return;
+        if (uiStore.get().touch) controller.goTo({ tree: i });
+        else sendIntent({ type: 'interact', treeIndex: i });
       }, 0);
     },
     onPointerMove: (e: ThreeEvent<PointerEvent>) => {
