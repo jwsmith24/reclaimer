@@ -64,15 +64,14 @@
   },
   {
     "id": "hunter",
-    "name": "Ferrow's Bow",
-    "lead": "Old Ferrow went out after deer in the first snow, and said he would be back by dark. The inn on the road still keeps his supper.",
+    "name": "The Weathered Bow",
+    "lead": "A dead ranger in the woods north-east of the gate had a good yew bow across their knees, and nothing to say who they were. The bow wants a string.",
     "steps": [
-      {"text": "Find old Ferrow in the woods north-east of the gate, before the rocks", "doneWhen": {"type": "flag", "flag": "hunterFound"}},
+      {"text": "Take the bow from the dead ranger", "doneWhen": {"type": "flag", "flag": "hunterFound"}},
       {"text": "Show the bow to Edda, the carpenter", "doneWhen": {"type": "told", "talk": "edda-bow"}},
       {"text": "Get into the old mine, past whatever guards the ore camp", "doneWhen": {"type": "inside", "place": "mine"}},
       {"text": "Cut silk from the spiders in the mine", "doneWhen": {"type": "carrying", "item": "silk", "count": 4}},
-      {"text": "Bring the silk to Edda, to string the bow", "doneWhen": {"type": "flag", "flag": "bowMended"}},
-      {"text": "Tell Bess about Ferrow. If she isn't here yet, roast some meat and let the smell travel", "doneWhen": {"type": "told", "talk": "bess-ferrow"}}
+      {"text": "Bring the silk to Edda, to string the bow", "doneWhen": {"type": "flag", "flag": "bowMended"}}
     ]
   },
   {

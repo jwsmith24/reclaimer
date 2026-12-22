@@ -105,6 +105,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       ...(s.plot ? { plot: s.plot } : {}),
     };
     add(st);
+    if (s.plot && s.goods) add({ id: `goods-${s.plot}`, type: 'structure', structure: 'goods', plot: s.plot, name: `Ready at the ${s.name}`, pos: { x: s.goods.x, z: s.goods.z }, spent: true });
   }
 
   const { crypt, mine } = zone;

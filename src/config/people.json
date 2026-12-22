@@ -95,9 +95,8 @@
           ]
         },
         "text": [
-          "“Where did you get that?” She takes the bow out of your hands and turns it to the light, looking for something, and finds it. “That's my father's mark. He made bows for people out here, before I was born.” You tell her whose it was.",
-          "“Ferrow. He was a story in our house. The man who never finished paying, and was always on at Father to string it with silk instead of gut.” She runs a thumb down the wood. “The stave's sound. It only wants a string.”",
-          "“There are spiders in that old mine, by all accounts. Bring me four hanks of their silk, and we'll find out which of them was right.”"
+          "She takes the bow out of your hands and turns it to the light. “Yew. Whoever had this looked after it.” You tell her where it was, and she is quiet for a moment, and then she tries the bend of it against her knee.",
+          "“The stave's sound. It only wants a string, and gut won't stand a pull like that. Silk would. There are spiders in that old mine, by all accounts. Bring me four hanks of what they make, and I'll have it shooting again.”"
         ],
         "starts": "hunter"
       },
@@ -121,7 +120,7 @@
         "sets": "bowMended",
         "text": [
           "She has the string twisted before you have finished telling her about the spiders. She bends the bow, loops it, and lets it hum.",
-          "“Well. It was Ferrow. Father would have been sick.” She hands it to you. “Call it paid for. Bring me planks and silk, and I can make you another to the same pattern. And let me do your arrows. I've seen yours.”"
+          "“There. It would be a waste to leave that in the woods.” She hands it to you. “Bring me planks and silk, and I can make you another to the same pattern. And let me do your arrows. I've seen yours.”"
         ]
       },
       {
@@ -225,7 +224,7 @@
             "bowMended"
           ]
         },
-        "text": "“Keep it dry, keep it unstrung, and don't lend it to anybody called Ferrow.”"
+        "text": "“Keep it dry, and unstring it when you sleep. It has waited long enough for somebody who would.”"
       },
       {
         "when": {
@@ -264,43 +263,10 @@
     },
     "talks": [
       {
-        "id": "bess-ferrow",
-        "when": {
-          "told": [
-            "bess-hello"
-          ],
-          "flags": [
-            "hunterFound",
-            "bowMended"
-          ]
-        },
-        "text": [
-          "“Is that Ferrow's bow?” You ask how she knows. “There's a painting of it over the bar. They've put the string on the wrong side.”",
-          "You tell her where he is. She asks about his boots, and you say they were patched, and that the knife had been oiled. She nods for some time.",
-          "“Sat down for a minute, then. I thought it would be something like that.” She goes back to the pot. “I'll write and tell them they can clear the table. They won't. You keep the bow. It wants using.”"
-        ]
-      },
-      {
         "id": "bess-hello",
         "text": [
           "“You'll be the one with the charter. I smelled that meat from the road, and thought, somebody there needs help.”",
           "“I'm Bess. I cooked at the inn, nine miles back, until the new landlord told me what was wrong with my pastry. So I was on the road, and here you are.” She tries the pot. “I'll see to the fire. Bring me meat, and I'll get a meal out of every piece, which is one more than you were getting.”"
-        ]
-      },
-      {
-        "id": "bess-gran",
-        "starts": "hunter",
-        "when": {
-          "told": [
-            "bess-hello"
-          ],
-          "unless": [
-            "hunterFound"
-          ]
-        },
-        "text": [
-          "“It's called the Cold Supper, that inn. It's after a man called Ferrow, who hunted out here before everybody left. He went out after deer in the first snow, with his good yew bow, and said he'd be back by dark. They kept his supper for him.”",
-          "“They still do. There's a plate on the end table every night, and nobody is let touch it. I must have cooked him three hundred.” She stirs for a bit. “They say he only ever hunted the near woods, north-east of the gate, this side of the rocks. If you see anything, I'd like to know who I was cooking for.”"
         ]
       }
     ],
@@ -318,14 +284,6 @@
           ]
         },
         "text": "“They say the ogre is dead, and that there'll be miners. Nobody has said who will be cooking for them, but I can guess.”"
-      },
-      {
-        "when": {
-          "told": [
-            "bess-ferrow"
-          ]
-        },
-        "text": "“I still put a plate out for him. It's habit. It gets eaten, so somebody's glad of it.”"
       }
     ]
   },

@@ -1,4 +1,4 @@
-// The old mine under the hill, lit by what grows there, and Ferrow, who meant to go in and never did
+// The old mine under the hill, lit by what grows there, and the ranger who lies in the woods
 // (art/mine.py). Where everything stands is in mine.json and zone-forest.json.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -13,7 +13,7 @@ import { BareFloor, Lantern, Rooms } from './Rooms';
 const { hunter, mine } = config.zone;
 const { interior, door } = mine;
 
-/** The old hunter against his log. The bow is gone from his knees once you have it. */
+/** The dead ranger against a log. The bow is gone once you have it. */
 export function OldHunter() {
   const taken = useGame((s) => s.flags.hunterFound);
   return (

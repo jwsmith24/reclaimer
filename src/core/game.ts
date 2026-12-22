@@ -126,6 +126,7 @@ export class Game {
       if (now >= readyAt) delete this.state.felledTrees[Number(i)];
     }
     this.updateBuildings();
+    this.layOutGoods();
     this.updateRumors();
     this.updateCart();
     this.updateSites();
@@ -1223,6 +1224,7 @@ export class Game {
       if (structure === 'person') return this.greet(p, t);
       if (structure === 'hunter') this.findHunter();
       if (structure === 'strongbox') return this.tryStrongbox(p, t);
+      if (structure === 'goods') return this.takeGoods(p, t.plot!);
       if (structure === 'job') return this.startJob(p, t);
       if (structure === 'clue') this.findClue(t.id);
       this.emit({ type: 'openPanel', entityId: p.id, panel: structure, structureId: t.id });
@@ -1460,9 +1462,10 @@ export class Game {
   private findHunter() {
     if (this.state.flags.hunterFound) return;
     this.state.flags.hunterFound = true;
+    this.beginQuest('hunter');
     this.emit({
       type: 'notice',
-      message: 'You take the weathered bow. New campfire recipe: Arrows. The bow is no use without a string, and that is work for somebody who knows bows.',
+      message: 'You take the weathered bow. New campfire recipe: Arrows. The bow has no string.',
       tone: 'good',
     });
   }
@@ -1746,10 +1749,19 @@ export class Game {
     }
   }
 
+  /** Everything on a workshop's table, until something won't fit. */
+  private takeGoods(p: PlayerEntity, id: BuildingId) {
+    const { ready } = this.state.buildings[id];
+    for (let left = ready.length; left; left--) {
+      this.collect(p, id, ready[0]);
+      if (ready.length >= left) return;
+    }
+  }
+
   private collect(p: PlayerEntity, id: BuildingId, out: WorkOutput) {
     const bs = this.state.buildings[id];
     if (!bs) return;
-    if (!this.atWork(p, `plot-${id}`)) return this.error(p, 'You need to be at the building');
+    if (!this.atWork(p, `plot-${id}`) && !this.near(p, `goods-${id}`)) return this.error(p, 'You need to be at the building');
     const i = bs.ready.indexOf(out);
     if (i < 0) return this.error(p, 'Nothing is ready yet');
     if (isUpgrade(out)) {
@@ -1790,6 +1802,10 @@ export class Game {
   private outputName(o: WorkOutput): string {
     if (isGear(o)) return this.cfg.items.gear[o].name;
     return isUpgrade(o) ? this.cfg.items.upgrades[o].name : o;
+  }
+
+  private layOutGoods() {
+    for (const [id, { ready }] of Object.entries(this.state.buildings)) (this.state.entities[`goods-${id}`] as StructureEntity).spent = !ready.length;
   }
 
   private updateBuildings() {

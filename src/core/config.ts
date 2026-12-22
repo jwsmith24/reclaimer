@@ -299,8 +299,6 @@ export interface HunterConfig {
   clear: number;
   name: string;
   text: string;
-  quote: string;
-  by: string;
 }
 
 export interface ZoneConfig {
@@ -318,7 +316,7 @@ export interface ZoneConfig {
     breaches: { wall: number; from: number; to: number }[];
   };
   respawnPoint: { x: number; z: number };
-  structures: { id: string; structure: StructureKind; plot?: BuildingId; x: number; z: number; name: string }[];
+  structures: { id: string; structure: StructureKind; plot?: BuildingId; x: number; z: number; name: string; /** The table where what is finished is laid out. */ goods?: { x: number; z: number; yaw: number } }[];
   nodes: { type: NodeType; x: number; z: number }[];
   packs: { id: string; wolves: { x: number; z: number }[] }[];
   ogre: { id: string; x: number; z: number; yaw: number };

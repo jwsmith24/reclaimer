@@ -366,6 +366,17 @@ function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: num
   );
 }
 
+/** Where a workshop lays out what is finished. */
+function GoodsStand({ building, x, z, yaw }: { building: BuildingId; x: number; z: number; yaw: number }) {
+  const built = useGame((s) => s.buildings[building].built);
+  if (!built) return null;
+  return (
+    <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...clickable(`goods-${building}`, 'interact')}>
+      <Prop name="goods_table" />
+    </group>
+  );
+}
+
 /** What the last people here left behind, and what has moved in since. */
 function OutpostDressing() {
   const growth = (name: string, x: number, z: number, scale: number, yaw = 0, sink = 0.05) => (
@@ -373,8 +384,6 @@ function OutpostDressing() {
   );
   return (
     <group>
-      <Placed name="ruin_a" x={0.8} z={-25.8} yaw={0.1} />
-      <Placed name="ruin_b" x={14.4} z={-11.6} yaw={Math.PI / 2 + 0.12} />
       <Tent name="tent_torn" x={10.6} z={-10.4} yaw={-0.7} />
       <Placed name="wagon" x={9} z={-4.6} yaw={0.45} />
       <Placed name="log_seat" x={-2.6} z={-16.6} yaw={0.95} />
@@ -408,6 +417,7 @@ export function Outpost() {
       <HeroInView />
       <Palisade />
       <OutpostDressing />
+      {config.zone.structures.map((s) => s.plot && s.goods && <GoodsStand key={s.id} building={s.plot} {...s.goods} />)}
       {config.zone.structures.map((s) => {
         if (s.structure === 'campfire') return <Campfire key={s.id} id={s.id} x={s.x} z={s.z} />;
         if (s.structure === 'stash') return <Stash key={s.id} id={s.id} x={s.x} z={s.z} />;

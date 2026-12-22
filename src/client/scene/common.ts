@@ -91,7 +91,8 @@ export function clickable(id: string, kind: 'target' | 'interact') {
     onPointerOver: (e: ThreeEvent<PointerEvent>) => {
       e.stopPropagation();
       setUi({ hoverId: id });
-      document.body.style.cursor = 'pointer';
+      const e2 = gameStore.get()?.entities[id];
+      document.body.style.cursor = `var(--cursor-${e2?.type === 'enemy' && e2.state !== 'dead' ? 'attack' : 'use'})`;
     },
     onPointerOut: () => {
       setUi({ hoverId: null });

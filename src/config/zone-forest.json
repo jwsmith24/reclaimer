@@ -21,9 +21,9 @@
     { "id": "campfire", "structure": "campfire", "x": 0, "z": -15, "name": "Campfire" },
     { "id": "stash", "structure": "stash", "x": 5.5, "z": -12.5, "name": "Outpost Stash" },
     { "id": "board", "structure": "board", "x": -6.3, "z": -1.9, "name": "Rumor Board" },
-    { "id": "plot-lumberYard", "structure": "plot", "plot": "lumberYard", "x": 10, "z": -21.5, "name": "Lumber Yard" },
-    { "id": "plot-forge", "structure": "plot", "plot": "forge", "x": -10, "z": -22.5, "name": "Forge" },
-    { "id": "plot-tannery", "structure": "plot", "plot": "tannery", "x": -11, "z": -12, "name": "Tannery" }
+    { "id": "plot-lumberYard", "structure": "plot", "plot": "lumberYard", "x": 10, "z": -21.5, "name": "Lumber Yard", "goods": { "x": 4.1, "z": -20.6, "yaw": 0.3 } },
+    { "id": "plot-forge", "structure": "plot", "plot": "forge", "x": -10, "z": -22.5, "name": "Forge", "goods": { "x": -4.9, "z": -23.4, "yaw": 0.2 } },
+    { "id": "plot-tannery", "structure": "plot", "plot": "tannery", "x": -11, "z": -12, "name": "Tannery", "goods": { "x": -6.3, "z": -13.6, "yaw": 0.5 } }
   ],
   "nodes": [
     { "type": "tree", "x": 30, "z": 15 }, { "type": "tree", "x": 38, "z": 24 }, { "type": "tree", "x": 22, "z": 30 },
@@ -84,10 +84,8 @@
     "smith": { "reach": 2.4, "swingSeconds": 1.9, "damageMin": 2, "damageMax": 4, "leaves": 0.35 }
   },
   "hunter": {
-    "x": -27, "z": 21, "yaw": 0.5, "clear": 4.2, "name": "Old Hunter",
-    "text": "He sat down against this log a long time ago and did not get up. Whoever he was, he looked after his things: there is still oil on the knife, and the boots were patched more than once. The bow across his knees is good yew, gone grey, with a stub of string at each end. A bundle of arrows lies beside him, every one of them snapped. The way they were made is plain enough to copy, and a line is scratched on the inside of the quiver.",
-    "quote": "Gut frays and flax rots. Silk holds. The webs in the old mine would string a hundred bows, if a man were fool enough to go and ask for it.",
-    "by": "Ferrow, hunter to the outpost"
+    "x": -27, "z": 21, "yaw": 0.5, "clear": 4.2, "name": "Dead Ranger",
+    "text": "A ranger, by the cloak, sat down against this log a long time ago and did not get up. There is nothing on them to say who they were. The knife has been oiled, and the boots patched more than once. Across their knees is a bow of good yew, weathered grey, with a stub of string at each end. The arrows beside it are all snapped, but the way they were made is plain enough to copy."
   },
   "mill": {
     "x": -60.34, "z": 62.32, "yaw": 2.4,

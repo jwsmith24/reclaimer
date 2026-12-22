@@ -361,7 +361,7 @@ const gearTip = (g: GearId, action: string) => {
 /** Where each piece sits on the figure behind them: the head on top, a hand either side of the chest, and what is slung on the back above the shoulders. */
 const SLOTS: { slot: EquipSlot; label: string; ghost: GearId; empty: string }[] = [
   { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nThe Tannery can stitch wolf pelts into a hood.' },
-  { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nThere was a hunter at the outpost once.' },
+  { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nSomebody must have hunted these woods once.' },
   { slot: 'neck', label: 'Neck', ghost: 'morvaneAmulet', empty: 'Neck: empty\nNothing you can make goes here. Someone was buried with something, though.' },
   { slot: 'mainHand', label: 'Main hand', ghost: 'ironBlade', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
   { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nThe Tannery can stitch wolf pelts into armor.' },
@@ -496,6 +496,49 @@ export function BuildBars() {
         <BuildBar key={b} building={b} />
       ))}
     </>
+  );
+}
+
+/** What is ready, over each workshop's table, to be taken from there. */
+export function Goods() {
+  const out = useGame((s) => {
+    const p = localPlayer(s)!;
+    return (Object.keys(s.buildings) as BuildingId[]).filter((b) => s.buildings[b].ready.length && dist(s.entities[`goods-${b}`].pos, p.pos) < 40).join(',');
+  });
+  return (out ? (out.split(',') as BuildingId[]) : []).map((b) => <GoodsTable key={b} building={b} />);
+}
+
+function GoodsTable({ building }: { building: BuildingId }) {
+  const ready = useGame((s) => s.buildings[building].ready);
+  const touch = useUi((u) => u.touch);
+  const id = `goods-${building}`;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const { x, z } = gameStore.get()!.entities[id].pos;
+    overlay.setPosition(id, x, world.heightAt(x, z), z);
+    overlay.register(id, ref.current, 1.25);
+    return () => overlay.register(id, null, 0);
+  }, [id]);
+  return (
+    <div ref={ref} className="goods">
+      {[...new Set(ready)].map((output) => {
+        const { count = 1 } = config.buildings.buildings[building].workOrders.find((w) => w.output === output)!;
+        const n = count * ready.filter((o) => o === output).length;
+        return (
+          <button
+            key={output}
+            className="goods-item"
+            aria-label={`Take ${MAT_NAME[output]}`}
+            data-tip={`${MAT_NAME[output]}\nReady to take`}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => (touch ? controller.goTo({ id, act: 'interact' }) : sendIntent({ type: 'collect', building, output }))}
+          >
+            <span className="slot-icon">{MAT_ICON[output]}</span>
+            {n > 1 && <span className="slot-count">{n}</span>}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -781,6 +824,7 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   person: { verb: 'Talk', icon: <TalkIcon /> },
   mineDoor: { verb: 'Enter', icon: <PickaxeIcon /> },
   mineExit: { verb: 'Leave', icon: <DoorIcon /> },
+  goods: { verb: 'Take', icon: <PurseIcon /> },
 };
 const BUILDING_ACTION: Record<BuildingId, { verb: string; icon: ReactNode }> = {
   lumberYard: { verb: 'Saw', icon: <SawIcon /> },

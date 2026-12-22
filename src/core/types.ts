@@ -62,7 +62,7 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter';
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'brute' | 'zombie' | 'spider';
 export type BuildingId = 'lumberYard' | 'forge' | 'tannery';
-export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person' | 'job';
+export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person' | 'job' | 'goods';
 
 export interface Aura {
   id: 'slow' | 'ward' | 'fed';
@@ -181,7 +181,7 @@ export interface StructureEntity extends BaseEntity {
   structure: StructureKind;
   name: string;
   plot?: BuildingId;
-  /** Nothing to do here, or not yet: an opened tomb or strongbox, somebody too frightened to talk, a job nobody has asked for. */
+  /** Nothing to do here, or not yet: an opened tomb or strongbox, a table with nothing on it, somebody too frightened to talk, a job nobody has asked for. */
   spent?: boolean;
   /** For people: which way they face, and whether they live at the outpost now. */
   yaw?: number;

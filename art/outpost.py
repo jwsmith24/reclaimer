@@ -381,16 +381,26 @@ def sacks():
     save(b, "sacks")
 
 
-def walls():
-    """What's left of the outpost's stone houses."""
-    for name, seed, L, h in (("ruin_a", 11, 4.6, 1.9), ("ruin_b", 12, 6.2, 2.5)):
-        b, rnd = Builder(), random.Random(seed)
-        masonry(b, rnd, -L / 2, L / 2, -0.32, 0.32, lambda x: h * (0.72 + 0.38 * math.sin(x * 1.5 + seed) + 0.2 * noise.noise(V((x * 2, seed, 0)))), 0.75, 0.32, 0.62)
-        for _ in range(12):
-            s = rnd.uniform(0.2, 0.45)
-            b.block(G(rnd.uniform(-L / 2, L / 2), s * 0.3, rnd.choice((-1, 1)) * rnd.uniform(0.5, 1.2)), (s, s * 0.8, s * 0.7), STONE, rnd, rnd.uniform(0, 3), 0.16, 0.6)
-        b.box(G(-L * 0.35, 0.1, 0.9), G(L * 0.12, 1.5, 0.2), 0.2, 0.18, CHAR, 4, 0.03)
-        save(b, name)
+def goods_table():
+    """A plank table with a cloth over it, for what is finished."""
+    b, rnd = Builder(), random.Random(11)
+    for x in (-0.72, 0.72):
+        for s in (-1, 1):
+            b.box(G(x, 0, s * 0.36), G(x, 0.74, s * 0.14), 0.09, 0.08, DARK, 2)
+        b.box(G(x, 0.3, -0.28), G(x, 0.3, 0.28), 0.06, 0.08, DARK, 1)
+        b.box(G(x, 0.73, -0.36), G(x, 0.73, 0.36), 0.09, 0.07, WOOD, 1)
+    b.box(G(-0.72, 0.3, 0), G(0.72, 0.3, 0), 0.06, 0.08, WOOD, 2)
+    for k in range(3):
+        b.box(G(-1.02 - rnd.uniform(0, 0.05), 0.79, -0.27 + k * 0.27), G(1.02, 0.79, -0.27 + k * 0.27), 0.265, 0.055, shade(WOOD, 0.9 + 0.12 * k), 4, 0.004)
+    # The cloth hangs down in front and behind
+    def fall(u, v):
+        x = -0.62 + u * 1.24
+        d = -0.78 + v * 1.56
+        over = max(0.0, abs(d) - 0.43)
+        z = math.copysign(min(abs(d), 0.43) + over * 0.12 + over * 0.12 * math.sin(u * 17), d)
+        return G(x, 0.828 - over - 0.02 * (over > 0) * math.sin(u * 11), z)
+    b.sheet(lambda u, v: fall(1 - u, v), 14, 14, (0.15, 0.035, 0.026), 0.6)
+    save(b, "goods_table")
 
 
 def wheel(b, c, ax, r=0.62, rim=(0, 1), spokes=range(7)):
@@ -720,7 +730,6 @@ def forge_ruin():
         masonry(b, rnd, 2.95, 3.35, z0, z0 + 0.46, max(0.3, 1.9 - z * 0.2 + 0.4 * noise.noise(V((z * 0.8, 5, 0)))), 0.6)
         if z < 6:
             masonry(b, rnd, -3.4, -3.0, z0, z0 + 0.46, max(0.3, 1.1 - z * 0.12 + 0.6 * noise.noise(V((z * 0.9, 9, 0)))), 0.7)
-    rubble(b, rnd, 2.5, 1.7, 0.5, 14, 0.45)
     # The ridge beam, burned through the middle
     b.log(G(-2.6, 2.5, 1.2), G(0.3, 0.9, 1.9), 0.13, 0.11, CHAR, 7, 0.3, 5, CHAR)
     b.log(G(0.9, 0.12, 1.2), G(2.4, 0.9, -0.6), 0.13, 0.1, CHAR, 7, 0.3, 4, CHAR)
@@ -1416,7 +1425,7 @@ def strongbox():
     save(b, "strongbox_lid", floor=0.6, ground=False)
 
 
-ALL = (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, smith_cart, road_camp, tongs, anvil_block, tents, lumber_yard_ruin, forge_ruin, tannery_ruin, lumber_yard, forge, tannery, mine, mine_cart, mill, spoil, bones, signpost, hammer, strongbox, ivy)
+ALL = (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, goods_table, wagon, smith_cart, road_camp, tongs, anvil_block, tents, lumber_yard_ruin, forge_ruin, tannery_ruin, lumber_yard, forge, tannery, mine, mine_cart, mill, spoil, bones, signpost, hammer, strongbox, ivy)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

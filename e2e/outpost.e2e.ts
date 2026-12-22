@@ -335,3 +335,28 @@ test('the smithing notes from the ore camp are for Joss, who then makes what is 
   await play.press(play.modal.getByRole('button', { name: 'Forge something' }));
   await expect(play.modal).toContainText('Iron Axe');
 });
+
+test('what is finished waits on a table outside, and is taken from there', async ({ play, page }) => {
+  await play.start();
+  await page.evaluate(() => {
+    const { state } = window.__reclaimer.game;
+    state.buildings.forge.built = true;
+    state.buildings.forge.ready = ['ironHelmet', 'ironShield'];
+  });
+  await play.use('goods-forge', 'Take');
+  await expect.poll(() => page.evaluate(() => window.__reclaimer.game.state.buildings.forge.ready)).toEqual([]);
+  // Or one thing, by itself
+  await page.evaluate(() => (window.__reclaimer.game.state.buildings.forge.ready = ['ironArmor', 'ironAxe']));
+  await play.press(page.getByRole('button', { name: 'Take Iron Armor' }));
+  await expect.poll(() => page.evaluate(() => window.__reclaimer.game.state.buildings.forge.ready)).toEqual(play.touch ? [] : ['ironAxe']);
+});
+
+test('a dead ranger has the weathered bow, and the quest begins with taking it', async ({ play }) => {
+  await play.start();
+  await play.use('hunter', 'Search');
+  await expect(play.modal).toContainText('Weathered Bow');
+  await expect(play.modal).toContainText('Arrows');
+  await play.closeModal();
+  await play.press(play.page.getByRole('button', { name: /^Quests/ }));
+  await expect(play.modal).toContainText('Show the bow to Edda');
+});

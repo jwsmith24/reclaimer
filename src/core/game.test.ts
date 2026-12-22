@@ -617,6 +617,44 @@ describe('stash', () => {
 });
 
 describe('forge and tannery work orders', () => {
+  it('lays out what is finished on a table, to be taken all at once, as far as there is room', () => {
+    const { game, advance, p, teleport } = setup();
+    const table = game.state.entities['goods-forge'];
+    const take = () => {
+      teleport(table.pos.x, table.pos.z + 1.5);
+      game.handle({ type: 'interact', entityId: p().id, targetId: table.id });
+    };
+    expect(table).toMatchObject({ spent: true });
+    game.state.buildings.forge.built = true;
+    game.state.buildings.forge.ready = ['ironShield', 'ironHelmet', 'ironHelmet', 'ironHelmet'];
+    advance(100);
+    expect(table).toMatchObject({ spent: false });
+    p().bag = [null, { item: 'wood', count: 1 }];
+    game.drainEvents();
+    take();
+    // The shield and one helmet are put on, and one goes in the bag.
+    expect(p().equipment).toMatchObject({ offHand: 'ironShield', head: 'ironHelmet' });
+    expect(p().bag[0]?.item).toBe('ironHelmet');
+    expect(game.state.buildings.forge.ready).toEqual(['ironHelmet']);
+    expect(errors(game.drainEvents())).toEqual(['Bag full']);
+    p().bag[1] = null;
+    take();
+    advance(100);
+    expect(table).toMatchObject({ spent: true });
+  });
+
+  it('keeps those tables clear of the people and of each other', () => {
+    const { game } = setup();
+    const { people, zone } = game.cfg;
+    const tables = zone.structures.flatMap((s) => (s.goods ? [s.goods] : []));
+    expect(tables).toHaveLength(3);
+    const taken = [...people.flatMap((w) => [w, ...(w.work ? [w.work] : [])]), ...zone.structures.filter((s) => s.structure !== 'plot')];
+    for (const t of tables) {
+      expect(game.world.inOutpost(t)).toBe(true);
+      for (const o of taken) expect(Math.hypot(o.x - t.x, o.z - t.z)).toBeGreaterThan(2);
+    }
+  });
+
   it('runs several orders one after another and collects each by name', () => {
     const { game, advance, p, teleport, settle } = setup();
     settle();

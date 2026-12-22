@@ -144,16 +144,13 @@ describe('people of the outpost', () => {
     expect(has('meat')).toBe(false);
   });
 
-  it('tells Bess about Ferrow, once she has said who she is', () => {
-    game.state.flags.hunterFound = true;
+  it('brings Bess by the smell of cooking, and nothing else', () => {
     outAndBack();
     // Only the smell of cooking brings her.
     expect(game.state.entities.bess).toBeUndefined();
     game.state.flags.roasted = true;
     outAndBack();
-    game.state.flags.bowMended = true;
     expect(talkTo('bess')).toBe('bess-hello');
-    expect(talkTo('bess')).toBe('bess-ferrow');
     expect(talkTo('bess')).toMatch(/^\d$/);
   });
 

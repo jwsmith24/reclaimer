@@ -206,16 +206,20 @@ function CluePanel({ id }: { id: string }) {
   );
 }
 
-/** The old hunter, and what can be learned from the things beside him. */
+/** The dead ranger, and what can be learned from the things beside him. */
 function HunterPanel() {
-  const { name, text, quote, by } = config.zone.hunter;
+  const { name, text } = config.zone.hunter;
   const learned = config.items.campfireRecipes.filter((r) => r.requires === 'hunterFound');
   return (
     <Modal title={name} onClose={close}>
       <p className="clue-text">{text}</p>
-      <div className="rumor-card clue-note">
-        <div className="rumor-text">“{quote}”</div>
-        <div className="rumor-meta">{by}</div>
+      <div className="wo-title">You take</div>
+      <div className="craft-row">
+        <span className="loot-icon">{MAT_ICON.huntersBow}</span>
+        <div className="craft-info">
+          <div className="loot-name">Weathered Bow</div>
+          <div className="hint">The string is gone. Somebody who works wood might know what to do with it.</div>
+        </div>
       </div>
       <div className="wo-title">You can now make at the campfire</div>
       {learned.map((r) => (
