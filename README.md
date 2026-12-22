@@ -86,12 +86,15 @@ Progress is kept in the browser by itself: a moment after anything worth keeping
 
 You come back where you left off, or at the way in if you were underground. Buildings, work orders and cooldowns go on while you are away, but a meal waits for you. Enemies are back at their posts, though anything dead or gathered stays that way until its usual time.
 
+To play on somewhere else, copy a save code from the menu in the corner and load it on the opening screen there. It is a copy, not a link: each device goes its own way from then on.
+
 - `src/core/save.ts` says what a save holds and checks one before it is used. It keeps what the player did, never stats or prices, so tuning reaches old saves. When its shape changes, raise `SAVE_VERSION` and add a step to `UPGRADE`.
+- `src/core/saveCode.ts` turns a save into text and back: JSON, compressed, with a checksum. Anyone can read or edit one.
 - `src/client/save.ts` decides when to save, and where.
 
 ## Sound
 
-The speaker in the top right corner has volumes for music and effects, kept for your next visit. Nothing plays until you sign the charter, because browsers don't allow it before a click or a key press.
+The menu in the top right corner has volumes for music and effects, kept for your next visit. Nothing plays until you sign the charter, because browsers don't allow it before a click or a key press.
 
 - `src/client/audio/music.ts` picks the music: a piece for each of the outpost, the forest, the crypt and the mine, one each for fights in the open, in the crypt and in the mine that last more than a few seconds, and one for the ogre. Rain falls outdoors, and the campfire crackles.
 - `src/client/audio/effects.ts` says which sound goes with what.

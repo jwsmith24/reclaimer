@@ -4,12 +4,13 @@ import { loadProgress } from '../scene/assets';
 import { startSound } from '../audio/music';
 import { describeSave, play, savedWhen, saveStatus, storedSave } from '../save';
 import type { Save } from '../../core/save';
+import { fromCode, type CodeProblem } from '../../core/saveCode';
 import { overlay } from '../overlay';
 import { ActionBar, ActionPrompt, BagPanel, BuildBars, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
 import { Compass } from './Compass';
 import { CombatLog } from './CombatLog';
 import { QuestLog, QuestTracker } from './Quests';
-import { SoundControls } from './SoundControls';
+import { Menu } from './Menu';
 import { StanceBar } from './StanceBar';
 import { MoveButtons, Stick, TouchMenu, UseButton } from './Touch';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
@@ -40,7 +41,7 @@ function Intro() {
   const [name, setName] = useState('');
   const [stored] = useState(storedSave);
   const saved = stored && typeof stored === 'object' ? stored : null;
-  const [anew, setAnew] = useState(!saved);
+  const [view, setView] = useState<'return' | 'new' | 'code'>(saved ? 'return' : 'new');
   const input = useRef<HTMLInputElement>(null);
   const intro = config.zone.intro;
   useEffect(() => {
@@ -52,7 +53,7 @@ function Intro() {
     };
     window.addEventListener('keydown', swallow, { capture: true });
     return () => window.removeEventListener('keydown', swallow, { capture: true });
-  }, [done, open, leaving, anew]);
+  }, [done, open, leaving, view]);
   useEffect(() => {
     if (!leaving) return;
     const t = setTimeout(() => setOpen(false), 600);
@@ -87,7 +88,7 @@ function Intro() {
     >
       <div className="intro-card">
         <div className="intro-title">{intro.title}</div>
-        {anew ? (
+        {view === 'new' && (
           <>
             {intro.paragraphs.map((p, i) => (
               <p key={i} className="intro-line" style={{ animationDelay: `${0.5 + i * 0.9}s` }}>
@@ -115,7 +116,7 @@ function Intro() {
             {saved && (
               <p className="intro-note">
                 Beginning again erases {saved.hero.name || config.player.name}’s progress.{' '}
-                <button type="button" className="intro-link" onClick={() => setAnew(false)}>
+                <button type="button" className="intro-link" onClick={() => setView('return')}>
                   Go back
                 </button>
               </p>
@@ -123,8 +124,16 @@ function Intro() {
             {stored === 'newer' && <p className="intro-note">There is progress here from a newer version of the game. Reload the page to get that version. If you begin now, this version can’t bring it back.</p>}
             {stored === 'unreadable' && <p className="intro-note">There is progress here that can’t be read.</p>}
           </>
+        )}
+        {view === 'return' && saved && <Return save={saved} onContinue={() => start(latest())} onNew={() => setView('new')} />}
+        {view === 'code' ? (
+          <LoadCode replacing={saved} onLoad={start} onBack={() => setView(saved ? 'return' : 'new')} />
         ) : (
-          saved && <Return save={saved} onContinue={() => start(latest())} onNew={() => setAnew(true)} />
+          <p className="intro-note">
+            <button type="button" className="intro-link" onClick={() => setView('code')}>
+              Load a save code
+            </button>
+          </p>
         )}
       </div>
     </div>
@@ -144,6 +153,48 @@ function Return({ save, onContinue, onNew }: { save: Save; onContinue: () => voi
           Continue
         </button>
         <button onClick={onNew}>New game</button>
+      </div>
+    </div>
+  );
+}
+
+const CODE_TROUBLE: Record<CodeProblem, string> = {
+  'not-a-code': 'That isn’t a save code. One starts with RCL1.',
+  damaged: 'Part of that code is missing or changed. Try copying all of it again.',
+  unreadable: 'There is no progress in that code that this game can read.',
+  newer: 'That code is from a newer version of the game. Reload the page to get that version.',
+};
+
+/** Progress brought from somewhere else. It says what is in the code before anything is replaced. */
+function LoadCode({ replacing, onLoad, onBack }: { replacing: Save | null; onLoad: (s: Save) => void; onBack: () => void }) {
+  const [text, setText] = useState('');
+  const [found, setFound] = useState<Save | CodeProblem | null>(null);
+  useEffect(() => {
+    let current = true;
+    setFound(null);
+    if (text.trim()) void fromCode(text, config).then((f) => current && setFound(f));
+    return () => {
+      current = false;
+    };
+  }, [text]);
+  const save = found && typeof found === 'object' ? found : null;
+  const name = (s: Save) => s.hero.name || config.player.name;
+  return (
+    <div className="intro-return">
+      <p className="intro-note">Copy a save code from the menu ⚙ on your other device, and paste it here.</p>
+      <textarea className="intro-code" aria-label="Save code" autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
+      {typeof found === 'string' && <p className="intro-note">{CODE_TROUBLE[found]}</p>}
+      {save && (
+        <p className="intro-note">
+          {name(save)}: {describeSave(save).toLowerCase()}. Saved {savedWhen(save)}.
+          {replacing && ` Loading it erases ${name(replacing)}’s progress here.`}
+        </p>
+      )}
+      <div className="intro-choices">
+        <button className="primary" disabled={!save} onClick={() => save && onLoad(save)}>
+          Load this save
+        </button>
+        <button onClick={onBack}>Go back</button>
       </div>
     </div>
   );
@@ -231,7 +282,7 @@ export function Hud() {
       <HexMap />
       <QuestLog />
       <HelpPanel />
-      <SoundControls />
+      <Menu />
       <Tooltip />
       <PanelRange />
     </div>

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from './config';
 import { Game } from './game';
 import { readSave, SAVE_VERSION, type Save } from './save';
+import { fromCode, toCode } from './saveCode';
 import type { EnemyEntity, PlayerEntity } from './types';
 
 const START = 1_000_000;
@@ -183,5 +184,32 @@ describe('reading a save', () => {
     expect(hero(game).name).toBe(cfg.player.name);
     expect(hero(game).hp).toBe(cfg.player.maxHealth);
     expect(game.state.entities.ogre).toMatchObject({ state: 'idle' });
+  });
+});
+
+describe('save codes', () => {
+  it('carry a whole save, in letters that can be pasted anywhere', async () => {
+    const save = underWay().game.save();
+    const code = await toCode(save);
+    expect(code).toMatch(/^RCL1-[0-9a-f]{8}-[\w-]+$/);
+    expect(await fromCode(code, cfg)).toEqual(readSave(JSON.parse(JSON.stringify(save)), cfg));
+    // As a message might pass it on.
+    const wrapped = `my save:\n${code.replace(/(.{40})/g, '$1\n')}\u200b `;
+    expect(await fromCode(wrapped, cfg)).toMatchObject({ hero: { name: 'Ash' } });
+  });
+
+  it('are turned away when they are not whole', async () => {
+    const code = await toCode(underWay().game.save());
+    expect(await fromCode('hello', cfg)).toBe('not-a-code');
+    expect(await fromCode(code.slice(10), cfg)).toBe('not-a-code');
+    expect(await fromCode(code.slice(0, -3), cfg)).toBe('damaged');
+    const middle = code[60] === 'a' ? 'b' : 'a';
+    expect(await fromCode(code.slice(0, 60) + middle + code.slice(61), cfg)).toBe('damaged');
+    expect(await fromCode(code.replace('RCL1', 'RCL2'), cfg)).toBe('newer');
+  });
+
+  it('do not unpack without end', async () => {
+    const huge = { ...underWay().game.save(), explored: '0'.repeat(5_000_000) };
+    expect(await fromCode(await toCode(huge), cfg)).toBe('damaged');
   });
 });

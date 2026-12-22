@@ -48,3 +48,33 @@ test('only the last tab opened keeps progress', async ({ play, page, context }) 
   await play.press(page.getByRole('button', { name: 'Continue' }));
   expect((await play.state()).bag).toEqual(['ore 5']);
 });
+
+test('a save code takes progress to another browser', async ({ play, page, context, browser, browserName, contextOptions }) => {
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await play.start('Ash');
+  await play.give([{ item: 'ore', count: 5 }], { wood: 9 });
+  await play.press(page.getByRole('button', { name: 'Menu' }));
+  await play.press(page.getByRole('button', { name: 'Copy save code' }));
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+  const code = await page.evaluate(() => navigator.clipboard.readText());
+
+  const elsewhere = await browser.newContext(contextOptions);
+  const other = new Play(await elsewhere.newPage(), play.touch);
+  await other.skipDrawing();
+  await other.start('Bryn');
+  await other.page.reload();
+  await other.press(other.page.getByRole('button', { name: 'Load a save code' }));
+  const box = other.page.getByRole('textbox', { name: 'Save code' });
+  const load = other.page.getByRole('button', { name: 'Load this save' });
+  await box.fill(code.slice(0, -5));
+  await expect(other.page.locator('.intro')).toContainText('missing or changed');
+  await expect(load).toBeDisabled();
+  await box.fill(code);
+  await expect(other.page.locator('.intro')).toContainText('erases Bryn’s progress');
+  await other.press(load);
+  await expect(other.page.locator('.player-name')).toHaveText('Ash');
+  expect(await other.state()).toMatchObject({ bag: ['ore 5'], stash: { wood: 9 } });
+  await other.comeBack();
+  await expect(other.page.locator('.player-name')).toHaveText('Ash');
+  await elsewhere.close();
+});
