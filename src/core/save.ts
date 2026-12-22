@@ -35,11 +35,12 @@ export interface Save {
   flags: GameState['flags'];
   cluesFound: string[];
   told: string[];
+  jobs: string[];
+  /** When each supply next brings something in. */
+  supplies: Record<string, number>;
   /** Who has come to live at the outpost. */
   people: string[];
   quests: { id: string; status: Quest['status']; have: number[] }[];
-  /** Leads that have been taken off the board. Any others, new ones included, are put up. */
-  clearedRumors: string[];
   /** Packs dropped on dying, each with what the board says of it. */
   packs: { id: string; pos: Vec2; items: BagSlot[]; droppedAt: number; rumor: string }[];
   /** Enemies lying dead: when each comes back, if it does, and what is still on it. */
@@ -51,16 +52,11 @@ export interface Save {
   stats: Stats;
 }
 
-/** Scripted leads that would be up by now if nothing had taken them down. */
-export const triggeredRumors = (cfg: GameConfig, flags: GameState['flags']) =>
-  cfg.rumors.scripted.filter((r) => r.trigger === 'gameStart' || (r.trigger === 'ogreDefeated' && flags.ogreDefeated)).map((r) => r.id);
-
 export function makeSave(state: GameState, cfg: GameConfig): Save {
   const p = state.entities[state.playerId] as PlayerEntity;
   const { now } = state;
   const all = Object.values(state.entities);
   const fed = p.auras.find((a) => a.id === 'fed');
-  const up = new Set(state.rumors.map((r) => r.id));
   const save: Save = {
     version: SAVE_VERSION,
     savedAt: now,
@@ -83,9 +79,10 @@ export function makeSave(state: GameState, cfg: GameConfig): Save {
     flags: state.flags,
     cluesFound: state.cluesFound,
     told: state.told,
+    jobs: state.jobs,
+    supplies: state.supplies,
     people: cfg.people.map((x) => x.id).filter((id) => livesHere(id, state)),
     quests: state.quests.map((q) => ({ id: q.id, status: q.status, have: q.steps.map((s) => s.have) })),
-    clearedRumors: triggeredRumors(cfg, state.flags).filter((id) => !up.has(id)),
     packs: all
       .filter((e): e is BagEntity => e.type === 'bag')
       .map((b) => ({ id: b.id, pos: b.pos, items: b.items, droppedAt: b.droppedAt, rumor: state.rumors.find((r) => r.pointsTo === b.id)?.text ?? '' })),
@@ -129,7 +126,7 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
     return isItem(item) && int(count) > 0 ? { item, count: Math.min(int(count), stackCap(item, cfg.player.stackSize)) } : null;
   };
   const slots = (v: unknown) => arr(v, 100).map(slot).filter((x) => x !== null);
-  const isOutput = (v: unknown): v is WorkOutput => typeof v === 'string' && (isMaterial(v as ItemId) || isGear(v as ItemId) || has(UPGRADES, v));
+  const isOutput = (v: unknown): v is WorkOutput => typeof v === 'string' && (isMaterial(v as ItemId) || v === 'arrow' || isGear(v as ItemId) || has(UPGRADES, v));
 
   const h = obj(s.hero);
   const equipment = obj(h.equipment);
@@ -166,7 +163,8 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       cooldowns: Object.fromEntries(Object.entries(times(h.cooldowns)).filter(([id]) => has(ABILITY_ORDER, id))),
       meal: has(FOODS, meal.item) ? { item: meal.item, msLeft: num(meal.msLeft, 0, 0, cfg.items.food[meal.item].seconds * 1000) } : null,
     },
-    stash: Object.fromEntries(MATERIALS.map((m) => [m, int(stash[m])])) as Save['stash'],
+    // Bowstrings used to be made by hand, of 4 silk each.
+    stash: Object.fromEntries(MATERIALS.map((m) => [m, int(stash[m]) + (m === 'silk' ? 4 * int(stash.bowstring) : 0)])) as Save['stash'],
     buildings: Object.fromEntries(
       (Object.keys(cfg.buildings.buildings) as BuildingId[]).map((id) => {
         const b = obj(obj(s.buildings)[id]);
@@ -198,13 +196,14 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
     },
     cluesFound: cfg.zone.crypt.clues.map((c) => c.id).filter((id) => arr(s.cluesFound).includes(id)).sort((a, b) => arr(s.cluesFound).indexOf(a) - arr(s.cluesFound).indexOf(b)),
     told: cfg.people.flatMap((x) => x.talks.map((t) => t.id)).filter((id) => arr(s.told).includes(id)),
+    jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
+    supplies: Object.fromEntries(Object.entries(times(s.supplies)).filter(([id]) => cfg.supplies.some((x) => x.id === id))),
     people: cfg.people.map((x) => x.id).filter((id) => arr(s.people).includes(id)),
     quests: arr(s.quests).flatMap((v) => {
       const q = obj(v);
       const status = q.status;
       return has(['offered', 'active', 'done'] as const, status) ? [{ id: str(q.id), status, have: arr(q.have).map((n) => int(n)) }] : [];
     }),
-    clearedRumors: arr(s.clearedRumors).map((v) => str(v)),
     packs: arr(s.packs, 100).flatMap((v) => {
       const b = obj(v);
       const items = slots(b.items);

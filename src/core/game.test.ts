@@ -157,7 +157,9 @@ describe('death and the dropped bag', () => {
 
 describe('outpost', () => {
   it('stashes, builds, and runs timestamped work orders', () => {
-    const { game, advance, p, teleport } = setup();
+    const { game, advance, p, teleport, settle } = setup();
+    settle();
+    game.cfg.supplies = []; // nobody brings any more in
     const stash = game.state.entities['stash'];
     teleport(stash.pos.x + 2, stash.pos.z);
     p().bag[0] = { item: 'wood', count: 10 };
@@ -391,7 +393,8 @@ describe('the Mine Ogre', () => {
     advance(200);
     expect(game.state.flags.ogreDefeated).toBe(true);
     expect(game.state.map.hexes.find((h) => h.id === 'ridge')!.status).toBe('teaser');
-    expect(game.state.rumors.map((r) => r.id)).toEqual(['rumor-miners', 'rumor-crypt', 'rumor-hunter', 'rumor-ridge']);
+    // The board is for what has been lost.
+    expect(game.state.rumors).toEqual([]);
   });
 });
 

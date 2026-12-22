@@ -1,4 +1,5 @@
 // Builds the initial game state from the zone layout.
+import { storyQuests } from './quests';
 import type { GameConfig } from './config';
 import type {
   EnemyEntity,
@@ -117,6 +118,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   place('crypt-exit', 'cryptExit', crypt.interior.exit);
   place('crypt-tomb', 'tomb', crypt.interior.tomb);
   for (const { id, name, met } of cfg.people) if (met) add({ id, type: 'structure', structure: 'person', name, pos: { x: met.x, z: met.z }, yaw: met.yaw, spent: true });
+  for (const j of cfg.jobs) add({ id: j.id, type: 'structure', structure: 'job', name: j.name, pos: { x: j.x, z: j.z }, spent: true });
   for (const c of crypt.clues) place(c.id, 'clue', c);
 
   [...zone.nodes, ...mine.interior.nodes].forEach((n, i) => {
@@ -139,6 +141,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   add(createEnemy(cfg, zone.ogre.id, 'ogre', zone.ogre, zone.ogre.yaw, null));
 
   for (const g of crypt.goblins) add(createEnemy(cfg, g.id, 'goblin', { x: g.x, z: g.z }, g.yaw, g.pack));
+  for (const g of zone.mill.goblins) add(createEnemy(cfg, g.id, 'goblin', { x: g.x, z: g.z }, g.yaw, 'mill'));
   crypt.interior.zombies.forEach((z, i) => add(createEnemy(cfg, `zombie-${i}`, 'zombie', { x: z.x, z: z.z }, z.yaw, null)));
   mine.interior.spiders.forEach((s, i) => add(createEnemy(cfg, `spider-${i}`, 'spider', { x: s.x, z: s.z }, s.yaw, null)));
 
@@ -152,7 +155,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     startedAt: now,
     playerId: player.id,
     entities,
-    stash: { wood: 0, ore: 0, herb: 0, plank: 0, pelt: 0, meat: 0, silk: 0, bowstring: 0 },
+    stash: { wood: 0, ore: 0, herb: 0, plank: 0, pelt: 0, meat: 0, silk: 0 },
     buildings: {
       lumberYard: { built: false, construction: null, queue: [], ready: [] },
       forge: { built: false, construction: null, queue: [], ready: [] },
@@ -160,7 +163,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     },
     felledTrees: {},
     rumors: [],
-    quests: [],
+    quests: storyQuests(cfg),
     map: {
       hexes: [
         { id: 'outpost', name: zone.outpost.name, q: 0, r: 1, status: 'revealed' },
@@ -175,6 +178,8 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     flags: { ogreDefeated: false, recipesFound: false, ironBladeCrafted: false, amuletFound: false, hunterFound: false, bowMended: false, roasted: false, cartAmbushed: false, smithSaved: false },
     cluesFound: [],
     told: [],
+    jobs: [],
+    supplies: {},
     stats: { autoAttackDamage: 0, abilityDamage: 0, enemiesKilled: 0, bagsRecovered: 0 },
     tuning: {
       energyRegen: cfg.player.energyRegenPerSecond,

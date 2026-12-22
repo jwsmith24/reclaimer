@@ -1,9 +1,11 @@
 {
   "workOrderSpeed": 1,
+  "builder": "edda",
+  "builderHint": "Nobody here can put up a building. Carpenters follow new charters, but they like to see some timber cut before they stop.",
   "buildings": {
     "lumberYard": {
       "name": "Lumber Yard",
-      "description": "Turns stored wood into planks over time.",
+      "description": "Saws wood into planks, and makes bows and arrows.",
       "cost": {
         "wood": 20
       },
@@ -17,8 +19,32 @@
           "output": "plank",
           "seconds": 30,
           "autoCollect": true
+        },
+        {
+          "input": {
+            "wood": 2,
+            "ore": 1
+          },
+          "output": "arrow",
+          "count": 20,
+          "seconds": 30,
+          "autoCollect": false,
+          "requires": "hunterFound"
+        },
+        {
+          "input": {
+            "plank": 4,
+            "silk": 4
+          },
+          "output": "huntersBow",
+          "seconds": 60,
+          "autoCollect": false,
+          "requires": "bowMended"
         }
-      ]
+      ],
+      "worker": "edda",
+      "wantedHint": "The saw is here, but nobody to work it. They will be back.",
+      "lockedHint": "Edda is a bowyer as well, but nobody has given her a reason to be one lately."
     },
     "forge": {
       "name": "Forge",
@@ -29,7 +55,7 @@
       },
       "buildSeconds": 30,
       "worker": "joss",
-      "wantedHint": "A forge is no use without a smith. One was expected, by the road north of the gate, with a cart. That was a while ago.",
+      "wantedHint": "A forge is no use without a smith. There is one on the road, north of the gate, with a cart that has stopped being a cart.",
       "maxQueued": 5,
       "workOrders": [
         {
@@ -90,7 +116,7 @@
       },
       "buildSeconds": 30,
       "worker": "anna",
-      "wantedHint": "Nobody here can work leather. Anna Tiller used to make coats, and she has a notice on the rumor board that nobody has answered.",
+      "wantedHint": "Nobody here can work leather. More people may come, now that word is getting about.",
       "maxQueued": 3,
       "workOrders": [
         {

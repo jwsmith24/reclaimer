@@ -103,9 +103,9 @@ test('people at the outpost have something to say, and one thing leads to anothe
   const mark = page.locator('.person-plate', { hasText: 'Anna Tiller' }).locator('svg');
   await expect(mark).toHaveCount(1);
   await play.use('anna', 'Talk');
-  await expect(play.modal).toContainText('Somebody took my notice down');
+  await expect(play.modal).toContainText('I saw your fire');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
-  await expect(play.modal).toContainText('used to make coats');
+  await expect(play.modal).toContainText('home before the snow');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Tell her about Maud' }));
   await expect(play.modal).toContainText('one hand on the lid');
@@ -124,10 +124,9 @@ test('people at the outpost have something to say, and one thing leads to anothe
 test('the forge waits for a smith, who has to be got out of trouble first', async ({ play, page }) => {
   await play.start();
   await play.give([], { plank: 20, ore: 40 });
-  await play.use('plot-forge', 'Build');
-  await expect(play.modal).toContainText('no use without a smith');
-  await expect(play.modal.getByRole('button', { name: 'Build Forge' })).toHaveCount(0);
-  await play.closeModal();
+  const plots = () =>
+    page.evaluate(() => Object.values(window.__reclaimer.game.state.entities).flatMap((e) => (e.type === 'structure' && e.plot && !e.spent ? [e.plot] : [])));
+  expect(await plots()).toEqual([]);
 
   const stand = (x: number, z: number) =>
     page.evaluate(
@@ -150,6 +149,98 @@ test('the forge waits for a smith, who has to be got out of trouble first', asyn
   await stand(0, -11);
   await expect(page.locator('.notices')).toContainText('The smith is here');
   await play.use('plot-forge', 'Build');
+  await expect(play.modal).toContainText('Nobody here can put up a building');
+  await play.closeModal();
+
+  // The carpenter sees that you mean to stay.
+  await play.give([{ item: 'wood', count: 8 }]);
+  await stand(0, 60);
+  await expect.poll(plots).toEqual(['lumberYard', 'forge']);
+  await play.use('edda', 'Talk');
+  await expect(play.modal).toContainText('I go where the charters go');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+  await play.use('plot-forge', 'Build');
   await play.press(play.modal.getByRole('button', { name: 'Build Forge' }));
   await expect(play.modal).toContainText('Finished in');
+});
+
+test('Pell wants the mine put right, and the miners then keep the stash in ore', async ({ play, page }) => {
+  await play.start();
+  await page.evaluate(() => {
+    const { game } = window.__reclaimer;
+    game.state.flags.ogreDefeated = true;
+    game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'base' } });
+  });
+  await expect.poll(() => page.evaluate(() => 'pell' in window.__reclaimer.game.state.entities)).toBe(true);
+  await play.give([{ item: 'plank', count: 4 }]);
+  await play.use('pell', 'Talk');
+  await expect(play.modal).toContainText('You signed the charter');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Ask what stopped him' }));
+  await expect(play.modal).toContainText('Is it dead?');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Ask what the mine needs' }));
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+  const done = () => page.evaluate(() => window.__reclaimer.game.state.jobs);
+  await play.use('nest-hall', 'Burn');
+  await expect.poll(done).toEqual(['nest-hall']);
+  await play.use('prop-hall', 'Shore up');
+  await expect.poll(done).toEqual(['nest-hall', 'prop-hall']);
+  expect((await play.state()).bag).toEqual([]);
+
+  await page.evaluate(() => {
+    const { state, cfg } = window.__reclaimer.game;
+    state.jobs = cfg.jobs.map((j) => j.id);
+  });
+  await play.use('pell', 'Talk');
+  await expect(play.modal).toContainText('Nests, timber, cart');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+  await play.use('stash', 'Stash');
+  await expect(play.modal).toContainText('The miners send down ore');
+});
+
+test('Edda wants the old mill put right, and the Holts then keep the stash in wood', async ({ play, page }) => {
+  await play.start();
+  await page.evaluate(() => {
+    const { state } = window.__reclaimer.game;
+    state.stash.wood = 8;
+    state.told.push('edda-hello');
+    state.buildings.lumberYard.built = state.buildings.forge.built = state.flags.smithSaved = true;
+    window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'base' } });
+  });
+  await expect.poll(() => page.evaluate(() => 'edda' in window.__reclaimer.game.state.entities)).toBe(true);
+  await play.give([{ item: 'plank', count: 8 }]);
+  await play.use('edda', 'Talk');
+  await expect(play.modal).toContainText('It hurts to watch');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+  await page.evaluate(() => {
+    for (const e of Object.values(window.__reclaimer.game.state.entities)) if (e.type === 'enemy' && e.packId === 'mill') Object.assign(e, { state: 'dead', respawnAt: null });
+  });
+  const done = () => page.evaluate(() => window.__reclaimer.game.state.jobs);
+  await play.use('mill-totem', 'Burn');
+  await expect.poll(done).toEqual(['mill-totem']);
+  await play.use('mill-roof', 'Patch');
+  await expect.poll(done).toEqual(['mill-totem', 'mill-roof']);
+  expect((await play.state()).bag).toEqual([]);
+
+  await page.evaluate(() => {
+    const { state, cfg } = window.__reclaimer.game;
+    state.jobs = cfg.jobs.map((j) => j.id);
+  });
+  await play.use('edda', 'Talk');
+  await expect(play.modal).toContainText('You mended the saw?');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+  await expect.poll(() => page.evaluate(() => 'garrick' in window.__reclaimer.game.state.entities)).toBe(true);
+  await play.use('garrick', 'Talk');
+  await expect(play.modal).toContainText('It goes up and down');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+  await play.use('stash', 'Stash');
+  await expect(play.modal).toContainText('The mill sends down wood');
 });

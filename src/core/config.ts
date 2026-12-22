@@ -7,6 +7,7 @@ import nodesJson from '../config/nodes.json';
 import buildingsJson from '../config/buildings.json';
 import zoneJson from '../config/zone-forest.json';
 import rumorsJson from '../config/rumors.json';
+import jobsJson from '../config/jobs.json';
 import peopleJson from '../config/people.json';
 import questsJson from '../config/quests.json';
 import itemsJson from '../config/items.json';
@@ -65,8 +66,6 @@ export interface RecipeConfig {
   cooked?: { by: string; cost: Partial<Record<Material, number>> };
   /** Unknown until this flag is set. */
   requires?: keyof GameState['flags'];
-  /** Can only be made once, and sets this flag. */
-  once?: keyof GameState['flags'];
 }
 
 export interface AbilityConfig {
@@ -180,6 +179,8 @@ export interface WorkOrderConfig {
   input: Partial<Record<Material, number>>;
   /** Unique within a building; intents name a work order by its output. */
   output: WorkOutput;
+  /** How many come of one order, if more than one. */
+  count?: number;
   seconds: number;
   /** The recipe stays undiscovered until this flag is set. */
   requires?: keyof GameState['flags'];
@@ -193,9 +194,9 @@ export interface BuildingConfig {
   /** From paying for it until it stands. */
   buildSeconds: number;
   maxQueued: number;
-  /** Who does the work, by their id in people.json. Nothing is built or made here without them. */
+  /** Who does the work, by their id in people.json. The plot is not there until they are, and nothing is made without them. */
   worker?: string;
-  /** Shown while they are not here. */
+  /** Shown while they are not here, as in a save from before they were needed. */
   wantedHint?: string;
   workOrders: WorkOrderConfig[];
   /** Shown while some recipes are still undiscovered. */
@@ -204,6 +205,9 @@ export interface BuildingConfig {
 
 export interface BuildingsConfig {
   workOrderSpeed: number;
+  /** Who puts the buildings up, and what is said of a plot while they are not here. */
+  builder: string;
+  builderHint: string;
   buildings: Record<BuildingId, BuildingConfig>;
 }
 
@@ -272,7 +276,8 @@ export interface MineConfig {
     /** What the spiders are saving for later. */
     cocoons: { x: number; z: number; r: number; stands?: boolean }[];
     nodes: { type: NodeType; x: number; z: number }[];
-    spiders: { x: number; z: number; yaw: number }[];
+    /** `nest`: the job, in jobs.json, that puts an end to there being more of them. */
+    spiders: { x: number; z: number; yaw: number; nest?: string }[];
   };
 }
 
@@ -318,12 +323,27 @@ export interface ZoneConfig {
     /** How he fights back. He never takes a goblin below the share of its health in `leaves`. */
     smith: { reach: number; swingSeconds: number; damageMin: number; damageMax: number; leaves: number };
   };
+  /** The old mill. What can be mended there is in jobs.json; `solid` is what else cannot be walked through. */
+  mill: {
+    x: number;
+    z: number;
+    yaw: number;
+    /** The job that sends the goblins away for good. */
+    totem: string;
+    shed: Vec2;
+    clearings: { x: number; z: number; r: number }[];
+    goblins: { id: string; x: number; z: number; yaw: number }[];
+    /** Two old pines, for the two who will be at work on them. */
+    trees: { x: number; z: number; r: number }[];
+    solid: { x: number; z: number; r: number }[];
+  };
   /** From crypt.json. */
   crypt: CryptConfig;
   /** From mine.json. */
   mine: MineConfig;
   ridge: { x: number; z: number; message: string };
-  areas: { name: string; x: number; z: number }[];
+  /** `clear: false` where the trees are left out some other way. */
+  areas: { name: string; x: number; z: number; clear?: boolean }[];
   decor: {
     /** Shown when you try to fell a decor tree without a good enough axe. */
     treeLockedMessage: string;
@@ -337,22 +357,17 @@ export interface ZoneConfig {
 }
 
 export interface RumorsConfig {
-  scripted: {
-    id: string;
-    text: string;
-    by: string;
-    trigger: 'gameStart' | 'ogreDefeated';
-    pointsTo: string;
-    clearWhen: { type: 'entityDead' | 'entityRemoved'; entityId: string } | { type: 'flag'; flag: keyof GameState['flags'] } | { type: 'never' };
-  }[];
   death: { templates: string[] };
 }
 
 export interface QuestConfig {
   id: string;
-  /** The scripted rumor that opens it. */
-  lead: string;
   name: string;
+  /** What it is about, in the log. */
+  lead: string;
+  /** Under way from the start: it comes with the charter. */
+  signed?: boolean;
+  inOrder?: boolean;
   steps: { text: string; doneWhen: QuestGoal }[];
 }
 
@@ -372,9 +387,40 @@ export interface PersonConfig {
   /** Said the first time the player comes back to find them. */
   arrival: string;
   /** Each is had once. The first that can be had comes first. `reply` is the button that leads on to the next. */
-  talks: { id: string; when?: When; text: string[]; reply?: string }[];
+  talks: { id: string; when?: When; text: string[]; reply?: string; /** A quest that is taken on by hearing this. */ starts?: string; /** What it costs, from the bag and the stash, what you are given, and what has then happened. */ takes?: Partial<Record<Material, number>>; gives?: GearId; sets?: keyof GameState['flags'] }[];
   /** What they say otherwise, by turns. */
   smallTalk: { when?: When; text: string }[];
+}
+
+/** Something to be put right, once. */
+export interface JobConfig {
+  id: string;
+  place: 'forest' | 'mine';
+  look: 'nest' | 'prop' | 'cart' | 'totem' | 'trunk' | 'roof' | 'saw';
+  x: number;
+  z: number;
+  yaw?: number;
+  name: string;
+  /** On the button, and over the bar while it is being done. */
+  verb: string;
+  doing: string;
+  seconds: number;
+  /** Taken from the bag. */
+  cost?: Partial<Record<Material, number>>;
+  /** It can be done once this holds. */
+  when: When;
+}
+
+/** People who bring something to the stash, one at a time, also while the game is closed. */
+export interface SupplyConfig {
+  id: string;
+  material: Material;
+  seconds: number;
+  /** They stop when the stash has this many. */
+  upTo: number;
+  when: When;
+  /** Shown at the stash. */
+  note: string;
 }
 
 export interface GameConfig {
@@ -388,6 +434,8 @@ export interface GameConfig {
   rumors: RumorsConfig;
   quests: QuestConfig[];
   people: PersonConfig[];
+  jobs: JobConfig[];
+  supplies: SupplyConfig[];
 }
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -405,5 +453,7 @@ export function loadConfig(): GameConfig {
     rumors: clone(rumorsJson) as RumorsConfig,
     quests: clone(questsJson) as QuestConfig[],
     people: clone(peopleJson) as PersonConfig[],
+    jobs: clone(jobsJson.jobs) as JobConfig[],
+    supplies: clone(jobsJson.supplies) as SupplyConfig[],
   };
 }

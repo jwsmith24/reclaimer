@@ -195,6 +195,11 @@ const RUNNING_HEAVY = blow(RUNNING_LEAP_CLIP, 0.5, 0.54, 0.7, 70, 420);
 /** Swings of the axe or the pickaxe each second, and where in one it bites. */
 const CHOPS = 0.95;
 const BITES = 0.66;
+/** How far down the tool is at this moment: up slowly, down fast, then a beat while the blade bites. */
+export function toolSwing(time: number) {
+  const c = (time * CHOPS) % 1;
+  return c < 0.5 ? 1 - smooth(c, 0, 0.5) : smooth(c, 0.55, 0.7);
+}
 /** Counts up by one each time the tool, or the hand picking, comes down. */
 export const toolBeat = (time: number, gather: 'chop' | 'mine' | 'pick') => Math.floor(gather === 'pick' ? (time * 5) / (Math.PI * 2) : time * CHOPS - BITES);
 
@@ -347,7 +352,8 @@ export const heroStrides = (meters: number, pace: number, heading: number, walk:
   backingUp(heading) ? -meters / mix(2.4, 1.2, walk) : meters / mix(mix(3.7, 4.8, clamp(pace - 1, 0, 1)), WALK_STRIDE, walk);
 
 /** Both arms and the body for a two-handed blow: 0 is raised over the right shoulder, 1 has landed. */
-function chop(r: Rig, t: number, low: number, k = 1) {
+/** The axe or the pickaxe, from right up (0) to right down (1). */
+export function chop(r: Rig, t: number, low: number, k = 1) {
   r.turn('spine', mix(-0.1, 0.16 + low * 0.2, t) * k, mix(-0.3, 0.2, t) * k);
   r.turn('chest', mix(-0.14, 0.2 + low * 0.15, t) * k, mix(-0.35, 0.25, t) * k);
   r.turn('head', mix(0.1, 0.05, t) * k, mix(0.55, -0.35, t) * k);
@@ -359,7 +365,7 @@ function chop(r: Rig, t: number, low: number, k = 1) {
 }
 
 /** Weight over bent knees, left foot leading. */
-function stance(r: Rig, k: number) {
+export function stance(r: Rig, k: number) {
   r.turn('hips', 0, -0.35 * k);
   r.turn('spine', 0.08 * k, 0.15 * k);
   r.turn('chest', 0.05 * k, 0.1 * k);
@@ -514,11 +520,8 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   }
 
   if (m.gather === 'chop' || m.gather === 'mine') {
-    // Up slowly, down fast, then a beat while the blade bites
-    const c = (m.time * CHOPS) % 1;
-    const t = c < 0.5 ? 1 - smooth(c, 0, 0.5) : smooth(c, 0.55, 0.7);
     stance(r, 0.8);
-    chop(r, t, m.gather === 'mine' ? 1 : 0);
+    chop(r, toolSwing(m.time), m.gather === 'mine' ? 1 : 0);
   } else if (m.gather === 'pick' || m.bandaging) {
     // Down on the right knee
     r.turn('th_l', -1.5, 0.1, 0.1);

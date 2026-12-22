@@ -59,7 +59,7 @@ describe('the old hunter', () => {
     expect(new World(zone).trees.every((t) => dist(t, zone.hunter) >= zone.hunter.clear)).toBe(true);
   });
 
-  it('teaches the three recipes, once', () => {
+  it('teaches you to make arrows, once', () => {
     const { game, findHunter, craft, p } = setup();
     p.bag[0] = { item: 'wood', count: 2 };
     p.bag[1] = { item: 'ore', count: 1 };
@@ -75,22 +75,53 @@ describe('the old hunter', () => {
     expect(p.bag.every((x) => !x)).toBe(true);
   });
 
-  it('strings the bow from silk in the bag and the stash together, only once', () => {
-    const { game, findHunter, craft, p } = setup();
+  it('has Edda string the bow, from silk in the bag and the stash together, only once', () => {
+    const { game, findHunter, advance, use, stand, p } = setup();
+    game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
+    const { edda } = game.state.entities;
+    stand(edda.pos.x, edda.pos.z + 1.5);
+    const strung = () => p.equipment.ranged;
+    use('edda');
     findHunter();
-    craft('huntersBow');
-    expect(errors(game.drainEvents())).toEqual(['Not enough materials']);
+    stand(edda.pos.x, edda.pos.z + 1.5);
+    use('edda');
+    expect(game.state.told).toEqual(['edda-hello', 'edda-bow']);
     p.bag[0] = { item: 'silk', count: 3 };
+    use('edda');
+    expect(strung()).toBeNull();
     game.state.stash.silk = 2;
-    craft('bowstring');
+    use('edda');
+    expect(strung()).toBe('huntersBow');
+    expect(game.state.flags.bowMended).toBe(true);
     expect(game.state.stash.silk).toBe(1);
-    expect(p.bag[0]).toEqual({ item: 'bowstring', count: 1 });
-    craft('huntersBow');
+    expect(p.bag[0]).toBeNull();
+    game.state.stash.silk = 9;
+    use('edda');
+    advance(100);
+    expect(game.state.stash.silk).toBe(9);
+  });
+
+  it('has Edda make more bows once she has seen that one, and twice the arrows you would', () => {
+    const { game, advance, stand, p } = setup();
+    game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
+    game.state.buildings.lumberYard.built = true;
+    game.cfg.supplies = []; // nobody brings any more in
+    Object.assign(game.state.stash, { plank: 4, silk: 4, wood: 2, ore: 1 });
+    const { pos } = game.state.entities['plot-lumberYard'];
+    stand(pos.x, pos.z + 3);
+    const order = (output: 'arrow' | 'huntersBow') => game.handle({ type: 'workOrder', entityId: p.id, building: 'lumberYard', output, count: 1 });
+    order('huntersBow');
+    order('arrow');
+    expect(errors(game.drainEvents())).toEqual(["You don't know how to make that yet", "You don't know how to make that yet"]);
+    game.state.flags.hunterFound = game.state.flags.bowMended = true;
+    order('huntersBow');
+    order('arrow');
+    advance(91_000);
+    expect(game.state.stash).toMatchObject({ plank: 0, silk: 0, wood: 0, ore: 0 });
+    for (const output of ['arrow', 'huntersBow'] as const) game.handle({ type: 'collect', entityId: p.id, building: 'lumberYard', output });
+    expect(p.quiver).toBe(20);
     expect(p.equipment.ranged).toBe('huntersBow');
-    expect(p.equipment.mainHand).toBe('woodenSword');
-    game.state.stash.bowstring = 1;
-    craft('huntersBow');
-    expect(game.state.stash.bowstring).toBe(1);
+    expect(game.state.buildings.lumberYard.ready).toEqual([]);
   });
 
   it('makes nothing, and takes nothing, when the bag has no room', () => {
@@ -106,16 +137,27 @@ describe('the old hunter', () => {
     expect(game.state.stash).toMatchObject({ wood: 2, ore: 1 });
   });
 
-  it('runs the whole quest from the board to the finished bow', () => {
-    const { game, findHunter, craft, advance, stand, use, p } = setup();
+  it('runs the whole quest from the story Bess tells to the finished bow', () => {
+    const { game, findHunter, advance, stand, use, p } = setup();
     const quest = () => game.state.quests.find((q) => q.id === 'hunter')!;
     const have = () => quest().steps.map((s) => s.have);
-    const board = game.state.entities['board'].pos;
-    stand(board.x, board.z - 1.8);
-    game.handle({ type: 'acceptQuest', entityId: p.id, questId: 'hunter' });
+    game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
+    const { bess, edda } = game.state.entities;
+    const see = (who: typeof bess) => {
+      stand(who.pos.x + 1, who.pos.z + 1);
+      use(who.id);
+      advance(100);
+    };
+    see(bess); // who says who she is first
+    expect(quest().status).toBe('offered');
+    see(bess);
+    expect(quest().status).toBe('active');
     findHunter();
     advance(100);
     expect(have()).toEqual([1, 0, 0, 0, 0, 0]);
+    see(edda); // who says who she is first
+    see(edda);
+    expect(have()).toEqual([1, 1, 0, 0, 0, 0]);
     game.state.flags.ogreDefeated = true;
     const { door } = game.cfg.zone.mine;
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') e.state = 'dead';
@@ -124,22 +166,13 @@ describe('the old hunter', () => {
     advance(1500);
     p.bag[0] = { item: 'silk', count: 3 };
     advance(100);
-    expect(have()).toEqual([1, 1, 3, 0, 0, 0]);
+    expect(have()).toEqual([1, 1, 1, 3, 0, 0]);
     p.bag[0].count = 4;
     advance(100);
-    craft('bowstring');
-    advance(100);
-    craft('huntersBow');
-    advance(100);
+    see(edda);
     expect(quest().status).toBe('active');
-    game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
-    const { bess } = game.state.entities;
-    stand(bess.pos.x - 1, bess.pos.z);
-    use('bess'); // who says who she is first
-    use('bess');
-    advance(100);
+    see(bess);
     expect(quest().status).toBe('done');
-    expect(game.state.rumors.some((r) => r.id === 'rumor-hunter')).toBe(false);
   });
 });
 

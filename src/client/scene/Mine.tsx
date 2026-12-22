@@ -7,6 +7,7 @@ import { config, useGame, world } from '../store';
 import { useGltf } from './assets';
 import { clickable } from './common';
 import { geometryOf, OwnModel } from './Forest';
+import { Jobs } from './Jobs';
 import { BareFloor, Lantern, Rooms } from './Rooms';
 
 const { hunter, mine } = config.zone;
@@ -77,6 +78,7 @@ export function MineInterior() {
       <Rooms path="mine/interior.glb" x={entry.x} />
       <BareFloor x={-306} z={30} size={[40, 70]} />
       <Glowcaps />
+      <Jobs place="mine" />
       <WayOut />
       <Lantern bright={11} reach={15} />
     </group>

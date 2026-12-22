@@ -90,13 +90,16 @@ export class Play {
   }
 
   /** Stands the hero in front of something, given its kind or its id, with nothing alive to interrupt, then uses it as a player would. */
-  async use(kind: StructureKind | NodeType | 'bess' | 'anna' | 'joss' | 'plot-forge', verb: string) {
+  async use(kind: StructureKind | NodeType | 'edda' | 'garrick' | 'mill-totem' | 'mill-roof' | 'bess' | 'anna' | 'joss' | 'plot-forge' | 'pell' | 'nest-hall' | 'prop-hall', verb: string) {
     await this.page.evaluate((kind) => {
       const { game } = window.__reclaimer;
       const all = Object.values(game.state.entities);
       for (const e of all) if (e.type === 'enemy') e.state = 'dead';
-      const at = all.find((e) => e.id === kind || (e.type === 'structure' && e.structure === kind) || (e.type === 'node' && e.nodeType === kind))!.pos;
-      game.placePlayer(game.state.entities['player-1'] as PlayerEntity, { x: at.x, z: at.z + 2 }, Math.PI);
+      const at = all.find((e) => e.id === kind || (e.type === 'structure' && e.structure === kind) || (e.type === 'node' && e.nodeType === kind))!;
+      const { pos } = at;
+      // Close to people, who may be at work in the middle of something else to use.
+      const away = at.type === 'structure' && at.structure === 'person' ? 1.6 : 2;
+      game.placePlayer(game.state.entities['player-1'] as PlayerEntity, { x: pos.x, z: pos.z + away }, Math.PI);
     }, kind);
     const prompt = this.page.locator(this.touch ? '.use-button' : '.action-prompt', { hasText: verb });
     await expect(prompt).toBeVisible();

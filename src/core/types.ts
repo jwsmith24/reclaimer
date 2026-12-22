@@ -7,8 +7,8 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'plank' | 'pelt' | 'meat' | 'silk' | 'bowstring';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'plank', 'pelt', 'meat', 'silk', 'bowstring'];
+export type Material = 'wood' | 'ore' | 'herb' | 'plank' | 'pelt' | 'meat' | 'silk';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'plank', 'pelt', 'meat', 'silk'];
 
 export const GEAR = [
   'woodenSword',
@@ -47,7 +47,7 @@ export const UPGRADES = ['wolfhideSatchel'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: WorkOutput): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
 /** Anything a work order can make. */
-export type WorkOutput = Material | GearId | UpgradeId;
+export type WorkOutput = Material | AmmoId | GearId | UpgradeId;
 
 export interface BagSlot {
   item: ItemId;
@@ -62,7 +62,7 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter';
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'zombie' | 'spider';
 export type BuildingId = 'lumberYard' | 'forge' | 'tannery';
-export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person';
+export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person' | 'job';
 
 export interface Aura {
   id: 'slow' | 'ward' | 'fed';
@@ -181,7 +181,7 @@ export interface StructureEntity extends BaseEntity {
   structure: StructureKind;
   name: string;
   plot?: BuildingId;
-  /** Nothing more to do here: an opened tomb or strongbox, or somebody too frightened to talk. */
+  /** Nothing to do here, or not yet: a plot nobody is here to use, an opened tomb or strongbox, somebody too frightened to talk, a job nobody has asked for. */
   spent?: boolean;
   /** For people: which way they face, and whether they live at the outpost now. */
   yaw?: number;
@@ -200,22 +200,12 @@ export interface BuildingState {
   ready: WorkOutput[];
 }
 
-export type RumorClear =
-  | { type: 'entityDead'; entityId: string }
-  | { type: 'entityRemoved'; entityId: string }
-  /** Cleared once this has happened. */
-  | { type: 'flag'; flag: keyof GameState['flags'] }
-  | { type: 'never' };
-
+/** Word on the board: for now, only of packs that somebody has seen lying about. */
 export interface Rumor {
   id: string;
   text: string;
-  /** Who pinned it up. Talk has nobody's name to it. */
-  by?: string;
-  /** World entity id, or a pseudo-id such as "hex:ridge". */
+  /** World entity id. It comes down once that is gone. */
   pointsTo: string;
-  clearWhen: RumorClear;
-  source: 'scripted' | 'death';
   createdAt: number;
 }
 
@@ -228,8 +218,16 @@ export interface When {
   quests?: string[];
   /** Buildings that stand. */
   built?: BuildingId[];
+  /** Buildings that don't stand yet. */
+  notBuilt?: BuildingId[];
+  /** In the bag and the stash together. */
+  have?: Partial<Record<Material, number>>;
   /** People who live at the outpost. */
   here?: string[];
+  /** Jobs that are done, in jobs.json. */
+  jobs?: string[];
+  /** People who don't live here yet. */
+  notHere?: string[];
   /** Not once any of these has happened. */
   unless?: (keyof GameState['flags'])[];
   /** And at least one of these. */
@@ -246,6 +244,9 @@ export type QuestGoal =
   | { type: 'inside'; place: Below }
   /** Once somebody has been told, by the id of the talk. */
   | { type: 'told'; talk: string }
+  /** Once these are done, in jobs.json. */
+  | { type: 'jobs'; ids: string[] }
+  | { type: 'built'; building: BuildingId }
   | { type: 'recovered'; entityId: string };
 
 /** The places under the ground. */
@@ -262,10 +263,13 @@ export interface QuestStep {
 export interface Quest {
   id: string;
   name: string;
-  /** The rumor that opened it, and its words, which outlast the card on the board. */
-  leadId: string;
+  /** What it is about. */
   lead: string;
-  /** Offered until the player picks it up at the board. Steps count even before that. */
+  /** The rumor it is picked up from, for those that are. */
+  leadId?: string;
+  /** Do the steps in turn, even if a later one is already done. */
+  inOrder?: boolean;
+  /** Offered until the player has heard somebody out, or picks it up at the board. Steps count even before that. */
   status: 'offered' | 'active' | 'done';
   steps: QuestStep[];
 }
@@ -313,6 +317,10 @@ export interface GameState {
   cluesFound: string[];
   /** Ids of the talks had so far, in people.json. Those who have come to the outpost are among the entities. */
   told: string[];
+  /** Ids of the jobs that are done, in jobs.json. */
+  jobs: string[];
+  /** When each supply next brings something in. Those that have not begun are left out. */
+  supplies: Record<string, number>;
   stats: Stats;
   /** Live tuning values the debug panel can edit. */
   tuning: Record<DebugKey, number>;
@@ -424,6 +432,7 @@ export type GameEvent =
   | { type: 'correction'; entityId: string; pos: Vec2; yaw: number }
   | { type: 'rumorAdded'; rumorId: string }
   | { type: 'rumorCleared'; rumorId: string }
+  | { type: 'jobDone'; jobId: string }
   | { type: 'questStarted' | 'questCompleted'; questId: string; name: string };
 
 // ---------------------------------------------------------------------------

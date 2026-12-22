@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { mulberry32 } from '../../core/world';
 import { config, world } from '../store';
 import { Forest, ForestModel, Undergrowth } from './Forest';
-import { MineCamp, Outpost } from './Outpost';
+import { Mill, MineCamp, Outpost } from './Outpost';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 
@@ -41,6 +41,7 @@ export function Environment() {
       <Undergrowth />
       <Outpost />
       <MineCamp />
+      <Mill />
       <OreRubble />
     </group>
   );

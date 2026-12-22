@@ -3,8 +3,8 @@ import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, UpgradeId, WorkOutput } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
-import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, nextTalk, totalArmor } from '../../core/interact';
-import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, HideIcon, JerkinIcon, KeyIcon, LanternIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, StringIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { autoTarget, canFellOldTrees, canPay, costText, hasAbility, hasStrongboxKey, nearestInteraction, nextTalk, totalArmor } from '../../core/interact';
+import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, HideIcon, JerkinIcon, KeyIcon, LanternIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -249,7 +249,6 @@ const MAT_ICON: Record<ItemId | WorkOutput, ReactNode> = {
   meat: <MeatIcon />,
   roastMeat: <RoastIcon />,
   silk: <SilkIcon />,
-  bowstring: <StringIcon />,
   arrow: <ArrowIcon />,
   huntersBow: <BowIcon />,
   woodenSword: <SwordIcon blade="#b9894f" edge="#6b4a2b" />,
@@ -274,7 +273,6 @@ const MAT_NAME = {
   pelt: 'Wolf Pelt',
   meat: 'Wolf Meat',
   silk: 'Spider Silk',
-  bowstring: 'Bowstring',
   arrow: config.items.ammo.arrow.name,
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
   ...Object.fromEntries(UPGRADES.map((u) => [u, config.items.upgrades[u].name])),
@@ -668,6 +666,11 @@ function worldTip(e: Entity | undefined, tree: number | null): { title: string; 
       return { title: e.name, lines: [e.spent ? 'Empty' : p && hasStrongboxKey(p) ? 'Click or press E to unlock' : 'Locked. Needs a key.'] };
     }
     if (e.type === 'structure' && e.structure === 'mineDoor' && !gameStore.get()?.flags.ogreDefeated) return { title: e.name, lines: ['The ogre dens across the way in.'] };
+    if (e.type === 'structure' && e.structure === 'job') {
+      const j = config.jobs.find((x) => x.id === e.id)!;
+      if (e.spent) return null;
+      return { title: e.name, lines: [`Click or press E to ${j.verb.toLowerCase()}`, j.cost ? `Takes ${costText(j.cost)} from your bag` : ''].filter(Boolean) };
+    }
     if (e.type === 'structure') return { title: e.name, lines: ['Click or press E'] };
   }
   if (tree !== null) {
@@ -801,6 +804,10 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
     if (e.structure === 'plot' && e.plot) return s.buildings[e.plot].built ? BUILDING_ACTION[e.plot] : { verb: s.buildings[e.plot].construction ? 'Check' : 'Build', icon: <HammerIcon /> };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
+    if (e.structure === 'job') {
+      const { verb, look, cost } = config.jobs.find((x) => x.id === e.id)!;
+      return { verb, icon: look === 'nest' ? <FlameIcon /> : <HammerIcon />, locked: !canPay(p, cost) };
+    }
     return STRUCTURE_ACTION[e.structure] ?? null;
   }
   return null;

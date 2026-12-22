@@ -50,9 +50,18 @@ export const scrapOf = (item: ItemId, cfg: GameConfig): Partial<Record<Material,
 /** How much of a material there is to craft with: the stash and the bag together. */
 export const stockOf = (state: Pick<GameState, 'stash'>, p: PlayerEntity, m: Material) => state.stash[m] + bagCount(p.bag, m);
 
-/** The campfire recipes that are known, and not already used up. */
+/** Whether what a job takes is in the bag. */
+export const canPay = (p: PlayerEntity, cost: Partial<Record<Material, number>> = {}) => Object.entries(cost).every(([m, n]) => bagCount(p.bag, m as Material) >= n);
+
+/** Such as "4 planks and 8 iron ore". */
+export const costText = (cost: Partial<Record<Material, number>>) =>
+  Object.entries(cost)
+    .map(([m, n]) => `${n} ${m === 'plank' ? 'planks' : m === 'ore' ? 'iron ore' : m}`)
+    .join(' and ');
+
+/** The campfire recipes that are known. */
 export const knownRecipes = (flags: GameState['flags'], cfg: GameConfig) =>
-  cfg.items.campfireRecipes.filter((r) => (!r.requires || flags[r.requires]) && !(r.once && flags[r.once]));
+  cfg.items.campfireRecipes.filter((r) => !r.requires || flags[r.requires]);
 
 /** Whether somebody has come to live at the outpost. */
 export const livesHere = (id: string, s: Pick<GameState, 'entities'>) => {
@@ -66,7 +75,7 @@ export const hasWorker = (b: BuildingConfig, s: Pick<GameState, 'entities'>) => 
 /** What a campfire recipe takes. With a cook about, some take less. */
 export const recipeCost = (r: RecipeConfig, entities: GameState['entities']) => (r.cooked && livesHere(r.cooked.by, { entities }) ? r.cooked.cost : r.cost);
 
-type Story = Pick<GameState, 'flags' | 'cluesFound' | 'told' | 'quests' | 'buildings' | 'entities'>;
+type Story = Pick<GameState, 'flags' | 'cluesFound' | 'told' | 'quests' | 'buildings' | 'entities' | 'jobs' | 'stash' | 'playerId'>;
 
 /** Whether something that depends on what has happened so far holds. */
 export const holds = (when: When | undefined, s: Story): boolean =>
@@ -76,7 +85,11 @@ export const holds = (when: When | undefined, s: Story): boolean =>
     (when.told ?? []).every((t) => s.told.includes(t)) &&
     (when.quests ?? []).every((id) => s.quests.some((q) => q.id === id && q.status !== 'offered')) &&
     (when.built ?? []).every((b) => s.buildings[b].built) &&
+    !(when.notBuilt ?? []).some((b) => s.buildings[b].built) &&
+    Object.entries(when.have ?? {}).every(([m, n]) => stockOf(s, s.entities[s.playerId] as PlayerEntity, m as Material) >= n) &&
     (when.here ?? []).every((id) => livesHere(id, s)) &&
+    (when.jobs ?? []).every((id) => s.jobs.includes(id)) &&
+    !(when.notHere ?? []).some((id) => livesHere(id, s)) &&
     !(when.unless ?? []).some((f) => s.flags[f]) &&
     (!when.any || when.any.some((w) => holds(w, s))));
 

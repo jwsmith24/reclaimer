@@ -51,22 +51,22 @@ describe('directions', () => {
 
   it('every lead points the way it says', () => {
     const { game } = setup();
-    const { zone, rumors } = game.cfg;
+    const { zone, people } = game.cfg;
     const clues = zone.crypt.clues;
     for (const c of clues.filter((x) => x.leadsTo)) {
       const to = clues.find((x) => x.id === c.leadsTo)!;
       expect(direction(c, to)).toBe(c.heading);
       expect(`${c.text} ${c.quote}`).toContain(c.heading);
     }
-    const text = rumors.scripted.find((r) => r.id === 'rumor-crypt')!.text;
-    expect(text).toContain(`${direction(zone.areas[0], clues[0])} of the gate`);
+    const text = people.flatMap((x) => x.talks).find((t) => t.id === 'anna-ask')!.text.join(' ');
+    expect(text).toContain(`${direction(zone.areas[0], clues[0])} of your gate`);
   });
 });
 
 describe('the way to the crypt', () => {
-  it('starts on the board and counts each clue once', () => {
+  it('can be found without being told of it, and counts each clue once', () => {
     const { game, p, teleport, use } = setup();
-    expect(game.state.rumors.some((r) => r.id === 'rumor-crypt')).toBe(true);
+    expect(game.state.quests.find((q) => q.id === 'crypt')!.status).toBe('offered');
     game.drainEvents();
     const camp = game.cfg.zone.crypt.clues[0];
     teleport(camp.x, camp.z - 2);
@@ -156,22 +156,27 @@ describe('inside the crypt', () => {
     expect(p().deaths).toBe(1);
     const bag = Object.values(game.state.entities).find((e) => e.type === 'bag')!;
     expect(game.world.below(bag.pos)).toBe('crypt');
-    expect(game.state.rumors.some((r) => r.source === 'death' && r.text.includes('the Morvane crypt'))).toBe(true);
+    expect(game.state.rumors.some((r) => r.text.includes('the Morvane crypt'))).toBe(true);
     expect(z.state).not.toBe('dead');
     expect(z.targetId).toBeNull();
   });
 
   it('the tomb gives up its amulet once, and the lead is settled', () => {
-    const { game, p, use, takeAmulet, advance } = setup();
+    const { game, p, teleport, use, takeAmulet, advance } = setup();
+    game.handle({ type: 'debug', entityId: p().id, action: { kind: 'settle' } });
+    const { pos } = game.state.entities.anna;
+    teleport(pos.x + 1, pos.z + 1);
+    use('anna');
+    use('anna');
     takeAmulet();
     const have = () => p().bag.filter((s) => s?.item === 'morvaneAmulet').length;
     expect(have()).toBe(1);
     expect(game.state.flags.amuletFound).toBe(true);
     // Anna still has to be told.
-    expect(game.state.rumors.some((r) => r.id === 'rumor-crypt')).toBe(true);
+    expect(game.state.quests.find((q) => q.id === 'crypt')!.status).toBe('active');
     game.state.told.push('anna-maud');
     advance(100);
-    expect(game.state.rumors.some((r) => r.id === 'rumor-crypt')).toBe(false);
+    expect(game.state.quests.find((q) => q.id === 'crypt')!.status).toBe('done');
     use('crypt-tomb');
     advance(3500);
     expect(have()).toBe(1);

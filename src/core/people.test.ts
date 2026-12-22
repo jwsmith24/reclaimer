@@ -53,6 +53,33 @@ describe('people of the outpost', () => {
     expect(game.state.entities.anna).toBeUndefined();
   });
 
+  it('brings Edda once there is wood, and shows no plot before there is somebody to use it', () => {
+    const shown = () => Object.values(game.state.entities).flatMap((e) => (e.type === 'structure' && e.plot && !e.spent ? [e.plot] : []));
+    outAndBack();
+    expect(shown()).toEqual([]);
+    p().bag[0] = { item: 'wood', count: 8 };
+    outAndBack();
+    expect(game.state.entities.edda).toBeDefined();
+    expect(game.state.entities.bess).toBeUndefined();
+    expect(shown()).toEqual(['lumberYard']);
+    game.state.told.push('joss-saved');
+    go(0, 70); // his cart is by the road
+    run(1.5);
+    expect(shown()).toEqual(['lumberYard', 'forge']);
+  });
+
+  it('builds nothing without the carpenter', () => {
+    game.state.told.push('joss-saved');
+    go(0, 70); // his cart is by the road
+    run(1.5);
+    const { pos } = game.state.entities['plot-forge'];
+    Object.assign(game.state.stash, { plank: 10, ore: 15 });
+    go(pos.x, pos.z + 3);
+    game.handle({ type: 'build', entityId: p().id, building: 'forge' });
+    expect(game.drainEvents()).toContainEqual(expect.objectContaining({ message: 'There is nobody here to build it' }));
+    expect(game.state.buildings.forge.construction).toBeNull();
+  });
+
   it('brings Bess after the first roast, while you are away', () => {
     p().bag[0] = { item: 'meat', count: 2 };
     go(0, -12.6);
@@ -93,13 +120,17 @@ describe('people of the outpost', () => {
     expect(talkTo('bess')).toMatch(/^\d$/);
   });
 
-  it('brings Anna when her notice is answered, to hear about her sister later', () => {
-    const board = game.state.entities.board.pos;
-    go(board.x, board.z - 1.8);
-    game.handle({ type: 'acceptQuest', entityId: p().id, questId: 'crypt' });
+  it('brings Anna once there is a roof to see, to ask after her sister', () => {
+    const crypt = () => game.state.quests.find((q) => q.id === 'crypt')?.status;
+    outAndBack();
+    expect(game.state.entities.anna).toBeUndefined();
+    game.state.buildings.lumberYard.built = true;
     outAndBack();
     go(-4.4, -8.6);
     expect(talkTo('anna')).toBe('anna-hello');
+    expect(crypt()).toBe('offered');
+    expect(talkTo('anna')).toBe('anna-ask');
+    expect(crypt()).toBe('active');
     expect(talkTo('anna')).toMatch(/^\d$/);
     game.state.cluesFound.push('clue-maud');
     game.state.flags.amuletFound = true;
@@ -140,7 +171,7 @@ describe('people of the outpost', () => {
     next.load(save);
     expect(next.state.told).toEqual(['anna-hello']);
     expect(next.state.entities.anna).toBeDefined();
-    expect(next.world.people).toHaveLength(3);
+    expect(next.world.people).toHaveLength(next.cfg.people.length);
   });
 
   it('reads saves from before there was anybody, and ignores strangers', () => {
@@ -150,6 +181,16 @@ describe('people of the outpost', () => {
     delete old.flags.roasted;
     expect(readSave(old, game.cfg)).toMatchObject({ told: [], people: [], flags: { roasted: false } });
     expect(readSave({ ...old, told: ['x', 3], people: ['wolf', 'bess'] }, game.cfg)).toMatchObject({ told: [], people: ['bess'] });
+  });
+
+  it('keeps the crypt quest of those who took it up when it was a notice on the board', () => {
+    const old = JSON.parse(JSON.stringify(game.save()));
+    old.quests = [{ id: 'crypt', status: 'active', have: [1, 1, 0, 0, 0, 0, 0] }];
+    const save = readSave(old, game.cfg);
+    if (typeof save === 'string') throw new Error(save);
+    game.load(save);
+    expect(game.state.quests.find((q) => q.id === 'crypt')).toMatchObject({ status: 'active', steps: [{ have: 1 }, { have: 1 }, {}, {}, {}, {}, {}] });
+    expect(game.state.rumors).toEqual([]);
   });
 
   it('has somebody there when you wake at the outpost, too', () => {

@@ -3,13 +3,15 @@
 import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
+import { livesHere } from '../../core/interact';
 import { mulberry32 } from '../../core/world';
 import type { BuildingId } from '../../core/types';
-import { config, gameStore, useGame, world } from '../store';
+import { config, gameStore, uiStore, useGame, world } from '../store';
 import { useGltf } from './assets';
 import { controller } from '../controller';
 import { clickable, smoothing } from './common';
 import { Flames } from './Fire';
+import { Jobs } from './Jobs';
 import { forestMaterial, ForestModel, geometryOf, OwnModel } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
@@ -221,14 +223,20 @@ function RumorBoard({ id, x, z }: { id: string; x: number; z: number }) {
   );
 }
 
+/** How far up or down the saw is, for the one who holds it. */
+export const sawing = { up: 0 };
+
 function LumberYard() {
   const planks = useGame((s) => Math.min(10, s.stash.plank));
   const busy = useGame((s) => s.buildings.lumberYard.queue.length > 0);
   const saw = useRef<THREE.Group>(null);
   const stroke = useRef(0);
   useFrame((_, dt) => {
-    if (busy) stroke.current += dt * 7;
-    if (saw.current) saw.current.position.y = 1.45 + Math.sin(stroke.current) * 0.3;
+    // It stops while she talks.
+    const { panel } = uiStore.get();
+    if (busy && !(panel?.kind === 'person' && panel.structureId === 'edda')) stroke.current += dt * 7;
+    sawing.up = Math.sin(stroke.current) * 0.3;
+    if (saw.current) saw.current.position.y = 1.45 + sawing.up;
   });
   return (
     <group>
@@ -330,6 +338,13 @@ function BuildMarker({ x, z, working }: { x: number; z: number; working: boolean
 function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: number; z: number }) {
   const built = useGame((s) => s.buildings[building].built);
   const working = useGame((s) => !!s.buildings[building].construction);
+  // Nothing to see until somebody is here who could use it.
+  const there = useGame((s) => {
+    const e = s.entities[id];
+    return e?.type === 'structure' && !e.spent;
+  });
+  const builder = useGame((s) => livesHere(config.buildings.builder, s));
+  if (!there) return building === 'forge' ? <group position={[x, h(x, z), z]}><ForgeGlow /></group> : null;
   return (
     <group position={[x, h(x, z), z]} {...clickable(id, 'interact')}>
       {/* Unseen, but it makes the whole plot clickable */}
@@ -338,7 +353,7 @@ function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: num
       </mesh>
       {building === 'forge' && <ForgeGlow />}
       {!built && <Prop name="foundation" />}
-      {!built && <BuildMarker x={x} z={z} working={working} />}
+      {!built && builder && <BuildMarker x={x} z={z} working={working} />}
       {built && (
         <SeeThrough key={building} size={[8, 4.2, 7]}>
           {building === 'lumberYard' && <LumberYard />}
@@ -425,21 +440,75 @@ function Strongbox() {
   );
 }
 
+function CampFire({ x, z }: { x: number; z: number }) {
+  return (
+    <group>
+      <group position={[x, h(x, z), z]}>
+        <Prop name="campfire" castShadow={false} />
+        <group scale={[1.1, 0.6, 1.1]}>
+          <Flames />
+        </group>
+        <pointLight position={[0, 1.4, 0]} color="#ff9a40" intensity={20} distance={13} decay={1.6} />
+      </group>
+      <Placed name="log_seat" x={x + 1.9} z={z - 1.2} yaw={-0.9} />
+      <Placed name="log_seat" x={x - 1.6} z={z - 1.6} yaw={0.8} />
+      <Placed name="barrel" x={x + 3.4} z={z + 1.6} />
+      <Placed name="sacks" x={x + 3.9} z={z + 0.4} yaw={0.4} />
+    </group>
+  );
+}
+
+/** The old mill. The goblins leave their mess, and those who come after them a camp of their own. */
+export function Mill() {
+  const { shed, yaw, trees } = config.zone.mill;
+  const worked = useGame((s) => livesHere('garrick', s));
+  // From the middle of the shed: to its right as you face out of it, and out in front
+  const at = (right: number, out: number) => ({ x: shed.x + Math.cos(yaw) * right + Math.sin(yaw) * out, z: shed.z - Math.sin(yaw) * right + Math.cos(yaw) * out });
+  return (
+    <group>
+      {trees.map(({ x, z }, i) => (
+        <ForestModel key={i} name={i ? 'old_pine_b' : 'old_pine_a'} position={[x, h(x, z) - 0.1, z]} rotation={[0, i * 2, 0]} />
+      ))}
+      <Placed name="crate_open" {...at(-5.6, 0.6)} yaw={yaw + 0.4} />
+      {worked ? (
+        <>
+          <CampFire {...at(-0.6, 8.4)} />
+          <Tent name="tent" {...at(-6.8, 9)} yaw={yaw + 1.1} />
+        </>
+      ) : (
+        <>
+          <Placed name="bones" {...at(-1, 6)} yaw={1} />
+          <Placed name="bones" {...at(2.4, 9.4)} yaw={3.4} scale={0.8} />
+        </>
+      )}
+    </group>
+  );
+}
+
 export function MineCamp() {
   const c = config.zone.camp;
   const r = config.zone.ridge;
   const ogreDefeated = useGame((s) => s.flags.ogreDefeated);
+  // The miners tidy up when they come back.
+  const worked = useGame((s) => livesHere('tam', s));
   return (
     <group>
       {/* The old mine, dug into the north edge */}
       <Placed name="mine" x={c.x - 4} z={149} yaw={Math.PI} sink={0.15} />
-      <Tent name="tent_torn" x={c.x - 10} z={c.z - 4} yaw={0.9} />
+      {!worked && <Placed name="mine_boards" x={c.x - 4} z={149} yaw={Math.PI} sink={0.15} />}
+      <Tent name={worked ? 'tent' : 'tent_torn'} x={c.x - 10} z={c.z - 4} yaw={0.9} />
       <Tent name="tent" x={c.x - 7} z={c.z + 8} yaw={2.6} />
-      <Tent name="tent_torn" x={c.x + 9} z={c.z - 8} yaw={-0.8} />
-      <Placed name="mine_cart" x={c.x - 6.8} z={c.z + 14.5} yaw={0.5} />
+      <Tent name={worked ? 'tent' : 'tent_torn'} x={c.x + 9} z={c.z - 8} yaw={-0.8} />
+      <Jobs place="forest" />
       <Placed name="spoil" x={c.x + 5} z={c.z + 17} yaw={0.5} sink={0.1} />
-      <Placed name="bones" x={c.x - 6.5} z={c.z - 1.5} yaw={0.6} />
-      <Placed name="bones" x={c.x + 1.5} z={c.z + 2} yaw={2.4} scale={0.85} />
+      {worked ? (
+        <CampFire x={c.x + 1.5} z={c.z + 2} />
+      ) : (
+        <>
+          <Placed name="bones" x={c.x - 6.5} z={c.z - 1.5} yaw={0.6} />
+          <Placed name="bones" x={c.x + 1.5} z={c.z + 2} yaw={2.4} scale={0.85} />
+        </>
+      )}
       <Placed name="crate" x={c.x - 2.5} z={c.z + 5} />
       <Placed name="crate_open" x={c.x + 12} z={c.z + 2} yaw={0.7} />
       <Placed name="crate_open" x={c.x - 12} z={c.z + 2} yaw={1.4} />

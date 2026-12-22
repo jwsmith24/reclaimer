@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, Material } from '../../core/types';
 import { isFood, isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
-import { hasWorker, knownRecipes, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
+import { hasWorker, holds, knownRecipes, livesHere, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
@@ -108,11 +108,18 @@ function ScrapList() {
 function StashPanel() {
   const stash = useGame((s) => s.stash);
   const bag = useGame((s) => localPlayer(s)!.bag);
+  const bringing = useGame((s) => config.supplies.filter((x) => holds(x.when, s)).map((x) => x.id).join());
+  const supplies = config.supplies.filter((x) => bringing.split(',').includes(x.id));
   // Gear stays with you: only resources go into the stash.
   const carrying = bag.reduce((n, s) => n + (s && isMaterial(s.item) ? s.count : 0), 0);
   return (
     <Modal title="Outpost Stash" onClose={close}>
       <p className="flavor">Anything stored here is safe. It never drops when you fall.</p>
+      {supplies.map((s) => (
+        <p key={s.id} className="hint">
+          {s.note.replace('{upTo}', String(s.upTo))}
+        </p>
+      ))}
       {/* First, so it is in sight without scrolling on a phone. */}
       <ScrapList />
       <div className="stash-grid">
@@ -196,7 +203,8 @@ function HunterPanel() {
 function PersonPanel({ id, talk }: { id: string; talk: string }) {
   const who = config.people.find((p) => p.id === id)!;
   const said = who.talks.find((t) => t.id === talk);
-  const more = useGame((s) => !!said && !!nextTalk(who, s));
+  // As it was on opening: somebody may arrive meanwhile, and the button must not change under a finger.
+  const [more] = useState(() => !!said && !!nextTalk(who, gameStore.get()!));
   const [line, setLine] = useState(0);
   const text = said?.text ?? [talk === 'met' ? who.met!.text : who.smallTalk[Number(talk)].text];
   const last = line === text.length - 1;
@@ -252,15 +260,15 @@ function RumorBoardPanel() {
   const quests = useGame((s) => s.quests);
   return (
     <Modal title="Rumor Board" onClose={close} wide>
-      <p className="flavor">Whoever passes through leaves word here. Some of it is old, and not all of it is right.</p>
-      {rumors.length === 0 && <p className="dim">The board is bare. For now.</p>}
+      <p className="flavor">Whoever passes through leaves word here, and not all of it is right.</p>
+      {rumors.length === 0 && <p className="dim">Nobody has pinned anything up. Lose something out there, and somebody will have seen it.</p>}
       <div className="rumor-cards">
         {rumors.map((r) => {
           const quest = quests.find((q) => q.leadId === r.id);
           return (
-            <div key={r.id} className={`rumor-card ${r.source}`}>
-              <div className="rumor-text">{r.source === 'death' ? `“${r.text}”` : r.text}</div>
-              <div className="rumor-meta">{r.by ?? 'Overheard at the campfire'}</div>
+            <div key={r.id} className="rumor-card death">
+              <div className="rumor-text">“{r.text}”</div>
+              <div className="rumor-meta">Overheard at the campfire</div>
               {quest && (
                 <div className="rumor-quest">
                   <strong>{quest.name}</strong>
@@ -277,7 +285,6 @@ function RumorBoardPanel() {
           );
         })}
       </div>
-      <FoundClues />
     </Modal>
   );
 }
@@ -324,7 +331,9 @@ function GearOrders({ building }: { building: BuildingId }) {
   const stash = useGame((s) => s.stash);
   const flags = useGame((s) => s.flags);
   const upgrades = useGame((s) => localPlayer(s)!.upgrades);
-  const known = bc.workOrders.filter((w) => !w.requires || flags[w.requires]);
+  // Planks have their own part of the panel.
+  const orders = bc.workOrders.filter((w) => !w.autoCollect);
+  const known = orders.filter((w) => !w.requires || flags[w.requires]);
   const full = bs.queue.length >= bc.maxQueued;
   const row = (wo: WorkOrderConfig) => {
     const g = wo.output;
@@ -338,9 +347,10 @@ function GearOrders({ building }: { building: BuildingId }) {
         <div className="craft-info">
           <div className="loot-name">
             {MAT_NAME[g]}
+            {wo.count && ` ×${wo.count}`}
             {queued > 0 && <span className="dim"> · {queued > 1 ? `${queued} ` : ''}in the works</span>}
           </div>
-          <div className="hint">{isUpgrade(g) ? upgradeStat(g) : isGear(g) && gearStat(g)}</div>
+          <div className="hint">{isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : g === 'arrow' && 'A better use of the wood than making them yourself'}</div>
           <div className="hint">
             <Cost cost={wo.input} /> · {wo.seconds / config.buildings.workOrderSpeed}s
           </div>
@@ -354,7 +364,7 @@ function GearOrders({ building }: { building: BuildingId }) {
             disabled={full || owned || (isUpgrade(g) && queued > 0) || !canPay(stash, wo.input)}
             onClick={() => sendIntent({ type: 'workOrder', building, output: g, count: 1 })}
           >
-            {owned ? 'Owned' : building === 'tannery' ? 'Stitch' : 'Forge'}
+            {owned ? 'Owned' : { lumberYard: 'Make', tannery: 'Stitch', forge: 'Forge' }[building]}
           </button>
         )}
       </div>
@@ -369,7 +379,7 @@ function GearOrders({ building }: { building: BuildingId }) {
         </span>
       </div>
       {known.map(row)}
-      {known.length < bc.workOrders.length && bc.lockedHint && <p className="hint">{bc.lockedHint}</p>}
+      {known.length < orders.length && bc.lockedHint && <p className="hint">{bc.lockedHint}</p>}
     </>
   );
 }
@@ -380,6 +390,7 @@ function BuildingPanel({ building }: { building: BuildingId }) {
   const stash = useGame((s) => s.stash);
   const now = useFrameNow(bs.queue.length > 0 || !!bs.construction);
   const wanting = useGame((s) => !hasWorker(bc, s));
+  const builder = useGame((s) => livesHere(config.buildings.builder, s));
   const work = bs.construction && buildProgress(bs.construction, now);
   const queued = bs.queue.length;
   const next = bs.queue[0];
@@ -399,7 +410,8 @@ function BuildingPanel({ building }: { building: BuildingId }) {
         </>
       )}
       {wanting && <p className="clue-text">{bc.wantedHint}</p>}
-      {!bs.built && !work && !wanting && (
+      {!bs.built && !work && !wanting && !builder && <p className="clue-text">{config.buildings.builderHint}</p>}
+      {!bs.built && !work && !wanting && builder && (
         <>
           <div className="row">
             Cost: <Cost cost={bc.cost} />
@@ -421,9 +433,8 @@ function BuildingPanel({ building }: { building: BuildingId }) {
                 affordable={Math.min(bc.maxQueued - queued, Math.floor(stash.wood / (bc.workOrders[0].input.wood ?? 1)))}
               />
             </>
-          ) : (
-            <GearOrders building={building} />
-          )}
+          ) : null}
+          {!wanting && <GearOrders building={building} />}
           {next && last && (
             <>
               <div className="bar wo">
@@ -851,7 +862,7 @@ export function HelpPanel() {
           ))}
         </tbody>
       </table>
-      <p className="hint">The outpost is safe ground. The rumor board is the only source of leads.</p>
+      <p className="hint">The outpost is safe ground. The people who come to it will have work for you.</p>
     </div>
   );
 }

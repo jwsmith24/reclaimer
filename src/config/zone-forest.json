@@ -6,7 +6,7 @@
       "A generation ago the eastern border gave way, and everyone east of it left in a hurry, or didn\u2019t leave at all. Ask what came over and you\u2019ll hear plague, or bandits, or a sudden change of subject.",
       "Now the crown grants charters to whoever will reclaim the Reach. \u201cA charter,\u201d said the clerk, without looking up, \u201centitles the bearer to everything between the palisade and the ridge. The wolves were not consulted. Sign here.\u201d",
       "Your charter comes with a ruined outpost on the edge of Thornwood. Deep in the forest is an old mine, abandoned almost as soon as it was opened. Something has been living in it since the miners left.",
-      "Clear the mine and get it working again. Before that, you will need timber and ore to rebuild the outpost, and a better blade than the one you came with."
+      "Clear the mine and get it working again. Before that you will need a better blade than the one you came with, and people who can make one. There are always a few who follow a new charter, looking for work. They will want to see that you mean to stay."
     ],
     "prompt": "Sign the charter"
   },
@@ -69,9 +69,40 @@
   },
   "hunter": {
     "x": -27, "z": 21, "yaw": 0.5, "clear": 4.2, "name": "Old Hunter",
-    "text": "He sat down against this log some winters ago and did not get up. Whoever he was, he looked after his things: the knife is oiled, the boots are patched. The bow across his knees is good yew, gone grey, with a stub of string at each end. A bundle of arrows lies beside him, every one of them snapped. The way they were made is plain enough to copy, and a line is scratched on the inside of the quiver.",
+    "text": "He sat down against this log a long time ago and did not get up. Whoever he was, he looked after his things: there is still oil on the knife, and the boots were patched more than once. The bow across his knees is good yew, gone grey, with a stub of string at each end. A bundle of arrows lies beside him, every one of them snapped. The way they were made is plain enough to copy, and a line is scratched on the inside of the quiver.",
     "quote": "Gut frays and flax rots. Silk holds. The webs in the old mine would string a hundred bows, if a man were fool enough to go and ask for it.",
     "by": "Ferrow, hunter to the outpost"
+  },
+  "mill": {
+    "x": -60.34, "z": 62.32, "yaw": 2.4,
+    "totem": "mill-totem",
+    "shed": {"x": -62.7, "z": 64.9},
+    "clearings": [
+      {"x": -60.34, "z": 62.32, "r": 11.5},
+      {"x": -53.55, "z": 55.65, "r": 4.5},
+      {"x": -51.13, "z": 51.09, "r": 4.5},
+      {"x": -46.43, "z": 48.62, "r": 4.5}
+    ],
+    "goblins": [
+      {"x": -56.51, "z": 60.81, "id": "mill-goblin-0", "yaw": 1.8},
+      {"x": -58.21, "z": 57.63, "id": "mill-goblin-1", "yaw": 2.9},
+      {"x": -55.37, "z": 64.3, "id": "mill-goblin-2", "yaw": 3.6}
+    ],
+    "trees": [
+      {"x": -65.33, "z": 55.04, "r": 0.6},
+      {"x": -54.77, "z": 68.09, "r": 0.6}
+    ],
+    "solid": [
+      {"x": -61.51, "z": 69.38, "r": 0.3},
+      {"x": -58.14, "z": 65.69, "r": 0.3},
+      {"x": -67.26, "z": 64.11, "r": 0.3},
+      {"x": -63.89, "z": 60.42, "r": 0.3},
+      {"x": -64.39, "z": 66.74, "r": 0.3},
+      {"x": -60.71, "z": 66.72, "r": 0.6},
+      {"x": -61.59, "z": 65.91, "r": 0.6},
+      {"x": -63.81, "z": 63.89, "r": 0.6},
+      {"x": -64.69, "z": 63.08, "r": 0.6}
+    ]
   },
   "ridge": { "x": -68, "z": 146, "message": "The path beyond the ridge is uncharted. That's the end for now." },
   "areas": [
@@ -83,7 +114,8 @@
     { "name": "the stony rise", "x": -50, "z": 92 },
     { "name": "the north woods", "x": 40, "z": 120 },
     { "name": "the old ore camp", "x": -51, "z": 127 },
-    { "name": "the creek ford", "x": -14, "z": 116 }
+    { "name": "the creek ford", "x": -14, "z": 116 },
+    { "name": "the old mill", "x": -60.34, "z": 62.32, "clear": false }
   ],
   "decor": {
     "treeLockedMessage": "This old pine is too tough for your axe. You need an Iron Axe.",
