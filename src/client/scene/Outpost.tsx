@@ -9,6 +9,7 @@ import { config, useGame, world } from '../store';
 import { useGltf } from './assets';
 import { controller } from '../controller';
 import { clickable, smoothing } from './common';
+import { Flames } from './Fire';
 import { forestMaterial, ForestModel, geometryOf, OwnModel } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
@@ -152,41 +153,6 @@ function Palisade() {
 // --------------------------------------------------------------------------
 // Outpost structures. Each one is clickable to interact.
 
-const TONGUES = [
-  { color: '#d8471a', r: 0.36, h: 1.0, x: 0, z: 0, speed: 9 },
-  { color: '#c23a12', r: 0.2, h: 0.62, x: 0.24, z: 0.1, speed: 12 },
-  { color: '#c23a12', r: 0.2, h: 0.55, x: -0.2, z: 0.16, speed: 14 },
-  { color: '#f08a2c', r: 0.24, h: 0.72, x: 0.02, z: 0.02, speed: 11 },
-  { color: '#ffd27a', r: 0.13, h: 0.42, x: 0, z: 0.02, speed: 16 },
-];
-
-/** Overlapping tongues of flame that stretch and lean on their own rhythms. */
-export function Flames() {
-  const group = useRef<THREE.Group>(null);
-  const geometry = useMemo(() => {
-    const profile = [0, 0.08, 0.25, 0.45, 0.7, 0.88, 1].map((t) => new THREE.Vector2(Math.sin(Math.PI * Math.pow(t, 0.55)) * (1 - t * 0.35) + 0.001, t));
-    return new THREE.LatheGeometry(profile, 7);
-  }, []);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    group.current?.children.forEach((m, i) => {
-      const f = TONGUES[i];
-      const k = 1 + Math.sin(t * f.speed + i) * 0.16 + Math.sin(t * f.speed * 0.43 + i * 2) * 0.14;
-      m.scale.set(f.r / Math.sqrt(k), f.h * k, f.r / Math.sqrt(k));
-      m.rotation.set(Math.sin(t * f.speed * 0.5 + i) * 0.13, t * 0.8 + i, Math.cos(t * f.speed * 0.37 + i) * 0.13);
-    });
-  });
-  return (
-    <group ref={group} position={[0, 0.12, 0]}>
-      {TONGUES.map((f, i) => (
-        <mesh key={i} geometry={geometry} position={[f.x, 0, f.z]}>
-          <meshBasicMaterial color={f.color} transparent opacity={0.62} depthWrite={false} blending={THREE.AdditiveBlending} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
 function Campfire({ id, x, z }: { id: string; x: number; z: number }) {
   const light = useRef<THREE.PointLight>(null);
   useFrame(({ clock }) => {
@@ -200,7 +166,10 @@ function Campfire({ id, x, z }: { id: string; x: number; z: number }) {
       <mesh position={[0, 0.8, 0]} visible={false}>
         <cylinderGeometry args={[0.7, 1.1, 1.6, 8]} />
       </mesh>
-      <Flames />
+      {/* Wide and low, to lick the bottom of the pot. */}
+      <group scale={[1.15, 0.62, 1.15]}>
+        <Flames />
+      </group>
       <pointLight ref={light} position={[0, 1.5, 0]} color="#ff9a40" distance={16} decay={1.6} />
     </group>
   );

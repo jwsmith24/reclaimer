@@ -181,17 +181,33 @@ export function FoundClues() {
 
 function RumorBoardPanel() {
   const rumors = useGame((s) => s.rumors);
+  const quests = useGame((s) => s.quests);
   return (
     <Modal title="Rumor Board" onClose={close} wide>
-      <p className="flavor">Scraps of news from scouts, trappers, and old survey records. Secondhand, and sometimes wrong. Every lead here is in your quest log (J).</p>
+      <p className="flavor">Scraps of news from scouts, trappers, and old survey records. Secondhand, and sometimes wrong.</p>
       {rumors.length === 0 && <p className="dim">The board is bare. For now.</p>}
       <div className="rumor-cards">
-        {rumors.map((r) => (
-          <div key={r.id} className={`rumor-card ${r.source}`}>
-            <div className="rumor-text">“{r.text}”</div>
-            <div className="rumor-meta">{r.source === 'death' ? 'Overheard at the campfire' : 'Pinned by the charter office'}</div>
-          </div>
-        ))}
+        {rumors.map((r) => {
+          const quest = quests.find((q) => q.leadId === r.id);
+          return (
+            <div key={r.id} className={`rumor-card ${r.source}`}>
+              <div className="rumor-text">“{r.text}”</div>
+              <div className="rumor-meta">{r.source === 'death' ? 'Overheard at the campfire' : 'Pinned by the charter office'}</div>
+              {quest && (
+                <div className="rumor-quest">
+                  <strong>{quest.name}</strong>
+                  {quest.status === 'offered' ? (
+                    <button className="primary" onClick={() => sendIntent({ type: 'acceptQuest', questId: quest.id })}>
+                      Accept quest
+                    </button>
+                  ) : (
+                    <span>In your quest log</span>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
       <FoundClues />
     </Modal>

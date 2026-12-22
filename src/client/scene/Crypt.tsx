@@ -9,7 +9,8 @@ import { controller, wasClick } from '../controller';
 import { useGltf } from './assets';
 import { clickable, smoothing } from './common';
 import { forestMaterial, ForestModel, geometryOf, OwnModel } from './Forest';
-import { Flames, SeeThrough } from './Outpost';
+import { Flames } from './Fire';
+import { SeeThrough } from './Outpost';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const { crypt } = config.zone;
@@ -19,8 +20,8 @@ const Prop = ({ name, ...props }: { name: string; scale?: number } & Omit<ThreeE
   <OwnModel path={`crypt/${name}.glb`} {...props} />
 );
 
-const Placed = ({ x, z, yaw = 0, ...props }: { name: string; x: number; z: number; yaw?: number; scale?: number }) => (
-  <Prop position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...props} />
+const Placed = ({ x, z, yaw = 0, sink = 0, ...props }: { name: string; x: number; z: number; yaw?: number; scale?: number; sink?: number }) => (
+  <Prop position={[x, h(x, z) - sink, z]} rotation={[0, yaw, 0]} {...props} />
 );
 
 /** Which way each scene faces. */
@@ -50,6 +51,13 @@ const TREES = [
   ['young_pine', 74.6, 68.4, 0.65, -0.12], ['old_pine_a', 74, 57, 1, -0.06], ['old_pine_b', 73.6, 75.4, 0.95, 0.05],
 ] as const;
 
+/** What shows of the old path to the door. */
+const PAVING = [
+  ['paving_a', 69.2, 66.4, 1.6], ['paving_b', 69, 65.5, 1.4], ['paving_c', 68.2, 66.9, 0.2], ['paving_b', 68.1, 65.9, 1.8],
+  ['paving_a', 67.2, 66.5, 3.1], ['paving_c', 67.1, 65.4, 1], ['paving_b', 66.1, 66.1, 4.6], ['paving_a', 65.1, 65.4, 4.9],
+  ['paving_c', 65, 66.5, 2.4], ['paving_c', 63.9, 65.7, 5.6], ['paving_b', 62.7, 65.1, 0.5], ['paving_c', 61.3, 65.4, 3.7],
+] as const;
+
 /** Everything above ground. */
 export function CryptGrounds() {
   const { building: b, door } = crypt;
@@ -63,10 +71,13 @@ export function CryptGrounds() {
       </SeeThrough>
       {/* What came down with the hillside */}
       {ROCKS.map(([x, z, scale, yaw], i) => (
-        <ForestModel key={i} name={i % 2 ? 'rock_a' : 'rock_b'} scale={scale} position={[x, h(x, z) - 0.25 * scale, z]} rotation={[0, yaw, 0]} />
+        <Placed key={i} name={i % 2 ? 'rock_mossy_a' : 'rock_mossy_b'} x={x} z={z} yaw={yaw} scale={scale} sink={0.32 * scale} />
       ))}
       {TREES.map(([name, x, z, scale, lean], i) => (
         <ForestModel key={i} name={name} scale={scale} position={[x, h(x, z) - 0.3, z]} rotation={[lean, i * 2, lean * 0.6]} sway={0.0006} />
+      ))}
+      {PAVING.map(([name, x, z, yaw], i) => (
+        <Placed key={i} name={name} x={x} z={z} yaw={yaw} />
       ))}
       <Placed name="headstone_a" x={66} z={75} yaw={-1.2} />
       <Placed name="headstone_b" x={69} z={74} yaw={-1.8} />
@@ -195,6 +206,15 @@ function Breach() {
   );
 }
 
+/** Ferns rooted where the hill has come in: x, z, scale. */
+const FERNS = [
+  [305.2, 15.4, 0.8], [306.6, 19.6, 0.9], [303.9, 19.8, 0.55], [304.3, 23.6, 0.75], [306.9, 23.2, 0.6], [295.6, 10.2, 0.7], [293.4, 11, 0.55],
+  [289.4, 18, 0.65], [304.6, 36, 0.8], [307.4, 36.6, 0.65], [293.2, 36.2, 0.75], [292, 37.6, 0.55], [307, 51.4, 0.8], [305.8, 52.2, 0.55],
+];
+
+const Ferns = () =>
+  FERNS.map(([x, z, scale], i) => <ForestModel key={i} name="fern" scale={scale} position={[x, 0, z]} rotation={[0, i * 2.4, 0]} />);
+
 /** Rain that has found its way down: x, z, size. */
 const PUDDLES = [[303.6, 18.4, 1.3], [298.4, 15.2, 0.8], [300.3, 29.6, 0.8], [296.6, 44.6, 1.2], [303.8, 39.4, 0.9], [290.4, 15.6, 0.7]];
 
@@ -283,6 +303,7 @@ export function CryptInterior() {
       ))}
       <Breach />
       <Puddles />
+      <Ferns />
       <Tomb />
       <WayOut />
       <Lantern />

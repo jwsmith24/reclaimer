@@ -215,7 +215,7 @@ export interface Quest {
   /** The rumor that opened it, and its words, which outlast the card on the board. */
   leadId: string;
   lead: string;
-  /** Offered until the lead is read or the player stumbles into it. */
+  /** Offered until the player picks it up at the board. Steps count even before that. */
   status: 'offered' | 'active' | 'done';
   steps: QuestStep[];
 }
@@ -288,6 +288,8 @@ export type Intent =
   | { type: 'setName'; entityId: string; name: string }
   | { type: 'cancel'; entityId: string }
   | { type: 'deposit'; entityId: string }
+  /** Pick up a quest from the rumor board. */
+  | { type: 'acceptQuest'; entityId: string; questId: string }
   /** Break down gear in the bag. `item` guards against the slot having changed since the click. */
   | { type: 'scrap'; entityId: string; bagIndex: number; item: GearId }
   | { type: 'withdraw'; entityId: string; material: Material; count: number }

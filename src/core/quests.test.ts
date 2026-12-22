@@ -21,9 +21,13 @@ function setup() {
     at({ x: b.x, z: b.z + 1.8 });
     game.handle({ type: 'interact', entityId: p.id, targetId: 'board' });
   };
+  const accept = (questId: string) => {
+    readBoard();
+    game.handle({ type: 'acceptQuest', entityId: p.id, questId });
+  };
   const quest = (id: string) => game.state.quests.find((q) => q.id === id)!;
   const news = () => game.drainEvents().flatMap((e) => (e.type === 'questStarted' || e.type === 'questCompleted' ? [`${e.type} ${e.questId}`] : []));
-  return { game, p, tick, at, readBoard, quest, news };
+  return { game, p, tick, at, readBoard, accept, quest, news };
 }
 
 it('gives every scripted lead a quest', () => {
@@ -31,25 +35,34 @@ it('gives every scripted lead a quest', () => {
   expect(quests.map((q) => q.lead).sort()).toEqual(rumors.scripted.map((r) => r.id).sort());
 });
 
-it('starts quests when the board is read, once', () => {
-  const { game, quest, readBoard, news } = setup();
+it('starts a quest only when it is accepted at the board', () => {
+  const { game, p, at, quest, readBoard, accept, news } = setup();
+  readBoard();
+  expect(news()).toEqual([]);
   expect(game.state.quests.every((q) => q.status === 'offered')).toBe(true);
-  readBoard();
-  readBoard();
-  expect(news()).toEqual(['questStarted mine', 'questStarted crypt']);
-  expect(quest('mine').status).toBe('active');
+  at({ x: 0, z: 10 });
+  game.handle({ type: 'acceptQuest', entityId: p.id, questId: 'mine' });
+  expect(quest('mine').status).toBe('offered');
+  accept('mine');
+  accept('mine');
+  expect(news()).toEqual(['questStarted mine']);
+  expect(quest('crypt').status).toBe('offered');
 });
 
-it('starts and follows the mine quest from progress alone, and keeps a step once done', () => {
-  const { game, p, tick, at, quest, news } = setup();
+it('counts earlier progress on accepting, keeps the lead pinned until then, and never undoes a step', () => {
+  const { game, p, tick, at, accept, quest, news } = setup();
   const { camp, ridge } = game.cfg.zone;
+  const pinned = () => game.state.rumors.map((r) => r.id);
   at({ x: camp.x, z: camp.z - 14 });
-  expect(news()).toEqual(['questStarted mine']);
-  expect(currentStep(quest('mine'))).toBe(1);
   p.targetId = 'ogre';
   game.handle({ type: 'debug', entityId: p.id, action: { kind: 'killTarget' } });
   tick();
+  expect(news()).toEqual([]);
+  expect(pinned()).toContain('rumor-miners');
+  accept('mine');
   expect(currentStep(quest('mine'))).toBe(2);
+  tick();
+  expect(pinned()).not.toContain('rumor-miners');
   p.bag[0] = { item: 'mineKey', count: 1 };
   tick();
   p.bag[0] = null;
@@ -57,14 +70,17 @@ it('starts and follows the mine quest from progress alone, and keeps a step once
   expect(currentStep(quest('mine'))).toBe(3);
   game.state.flags.recipesFound = true;
   tick();
-  expect(news()).toEqual(['questCompleted mine']);
-  // The ridge lead only came up after the ogre
+  expect(news()).toEqual(['questStarted mine', 'questCompleted mine']);
+  // Finishing one that was never picked up leaves no trace
   at(ridge);
-  expect(news()).toEqual(['questCompleted ridge']);
+  expect(news()).toEqual([]);
+  expect(quest('ridge')).toBeUndefined();
+  expect(pinned()).toEqual(['rumor-crypt']);
 });
 
 it('counts clues, and moves on past the ones that were skipped', () => {
-  const { game, tick, quest } = setup();
+  const { game, tick, accept, quest } = setup();
+  accept('crypt');
   game.state.cluesFound.push('clue-spoils');
   tick();
   expect(currentStep(quest('crypt'))).toBe(3);
@@ -77,12 +93,12 @@ it('counts clues, and moves on past the ones that were skipped', () => {
 });
 
 it('opens a quest for a dropped pack and closes it when the pack is recovered', () => {
-  const { game, p, at, readBoard, news } = setup();
+  const { game, p, at, accept, news } = setup();
   for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') (e as EnemyEntity).state = 'dead';
   at({ x: 0, z: 40 });
   (game as unknown as { killPlayer(p: PlayerEntity): void }).killPlayer(p);
-  readBoard();
   const lost = game.state.quests.find((q) => q.name === 'Your Lost Pack')!;
+  accept(lost.id);
   expect(lost.status).toBe('active');
   const bagId = lost.id.replace('quest-', '');
   news();

@@ -737,6 +737,17 @@ button.glow {
 .rumor-text {
   font-size: 14px;
 }
+.rumor-card {
+  display: flex;
+  flex-direction: column;
+}
+.rumor-quest {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 10px;
+}
 .rumor-meta {
   margin-top: 6px;
   font-size: 11px;
