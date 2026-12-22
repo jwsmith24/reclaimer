@@ -1,6 +1,7 @@
 import { controller } from '../controller';
 import { localPlayer, setUi, useGame, useUi } from '../store';
 import { inCombat } from './Frames';
+import { press } from './Touch';
 
 function DrawnIcon() {
   return (
@@ -41,9 +42,9 @@ export function StanceBar() {
         className={`stance ${drawn && !unarmed ? 'on' : ''} ${locked ? 'locked' : ''}`}
         aria-pressed={drawn && !unarmed}
         aria-disabled={locked}
-        onClick={() => {
+        {...press(() => {
           if (!locked) controller.sheathePressed = true;
-        }}
+        })}
         data-tip={`Weapon: ${unarmed ? 'none' : drawn ? 'drawn' : 'sheathed'}\n${hint}`}
       >
         <span className="ability-key">Z</span>
@@ -53,7 +54,7 @@ export function StanceBar() {
       <button
         className={`stance ${walking ? '' : 'on'}`}
         aria-pressed={!walking}
-        onClick={() => setUi({ walking: !walking })}
+        {...press(() => setUi({ walking: !walking }))}
         data-tip={`Pace: ${walking ? 'walking' : 'running'}\nClick to ${walking ? 'run' : 'walk'}`}
       >
         <span className="ability-key">X</span>

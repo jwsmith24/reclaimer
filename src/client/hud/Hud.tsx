@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { config, sendIntent } from '../store';
+import { config, sendIntent, useUi } from '../store';
 import { loadProgress } from '../scene/assets';
 import { startSound } from '../audio/music';
 import { overlay } from '../overlay';
@@ -9,6 +9,7 @@ import { CombatLog } from './CombatLog';
 import { QuestLog, QuestTracker } from './Quests';
 import { SoundControls } from './SoundControls';
 import { StanceBar } from './StanceBar';
+import { MoveButtons, Stick, TouchMenu, UseButton } from './Touch';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
 
 /** Covers the world until the models have downloaded. */
@@ -99,6 +100,7 @@ function Intro() {
 
 /** HTML HUD over the canvas. It reads state and sends intents; it never changes game state. */
 export function Hud() {
+  const touch = useUi((u) => u.touch);
   const layer = useRef<HTMLDivElement>(null);
   useEffect(() => {
     overlay.layer = layer.current;
@@ -107,7 +109,8 @@ export function Hud() {
     };
   }, []);
   return (
-    <div className="hud">
+    <div className={`hud ${touch ? 'touch' : ''}`} onContextMenu={(e) => touch && e.preventDefault()}>
+      {touch && <Stick />}
       <div className="vignette" />
       <CombatFlash />
       <TravelFade />
@@ -116,7 +119,7 @@ export function Hud() {
       <div className="world-layer" ref={layer}>
         <Nameplates />
         <BuildBars />
-        <ActionPrompt />
+        {!touch && <ActionPrompt />}
       </div>
       <div className="frames">
         <div className="frame-column">
@@ -131,10 +134,26 @@ export function Hud() {
       <Messages />
       <div className="bottom-center">
         <PlayerCastBar />
-        <ActionBar />
+        {!touch && <ActionBar />}
       </div>
-      <CombatLog />
-      <StanceBar />
+      {touch ? (
+        <>
+          <div className="thumb-pad">
+            <UseButton />
+            <div className="thumb-row">
+              <MoveButtons />
+              <StanceBar />
+            </div>
+            <ActionBar />
+          </div>
+          <TouchMenu />
+        </>
+      ) : (
+        <>
+          <CombatLog />
+          <StanceBar />
+        </>
+      )}
       <BagPanel />
       <StructurePanels />
       <HexMap />

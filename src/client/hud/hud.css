@@ -1699,3 +1699,350 @@ button.glow {
   border-bottom: 1px solid var(--panel-edge);
   color: var(--dim);
 }
+
+/* -------------------------------------------------------------- touch */
+/* With fingers in use: big buttons under the right thumb, a stick under the left, and the rest kept small. */
+
+html,
+body {
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.app {
+  touch-action: none;
+}
+.hud button {
+  touch-action: manipulation;
+}
+.modal,
+.help-panel,
+.debug-panel,
+.inventory,
+.intro {
+  touch-action: pan-y;
+}
+.modal,
+.modal.wide {
+  max-width: calc(100vw - 16px);
+}
+.notices {
+  max-width: 92vw;
+}
+.errors {
+  width: max-content;
+  max-width: 92vw;
+}
+
+.hud.touch {
+  --edge: 8px;
+  --left: max(var(--edge), env(safe-area-inset-left));
+  --right: max(var(--edge), env(safe-area-inset-right));
+  --top: max(var(--edge), env(safe-area-inset-top));
+  --bottom: max(var(--edge), env(safe-area-inset-bottom));
+}
+.touch .ability-key,
+.touch .bag-toggle,
+.touch .help-toggle,
+.touch .quest-toggle,
+.touch .quest-hint,
+.touch .weapon-line,
+.touch .portrait {
+  display: none;
+}
+
+.touch .frames {
+  top: var(--top);
+  left: var(--left);
+  gap: 6px;
+}
+.touch .frame-column,
+.touch .unit-frame {
+  width: 144px;
+}
+.touch .unit-frame {
+  padding: 5px 7px;
+}
+.touch .quest-tracker {
+  width: 190px;
+  margin-top: 0;
+  font-size: 12px;
+}
+.touch .tracked {
+  margin-top: 4px;
+}
+.touch .debug-panel {
+  max-width: calc(100vw - 70px);
+  max-height: 60vh;
+  max-height: 60dvh;
+  overflow-y: auto;
+  pointer-events: auto;
+  z-index: 6;
+}
+
+.touch-menu {
+  position: absolute;
+  top: var(--top);
+  right: calc(var(--right) + 46px);
+  display: flex;
+  gap: 6px;
+  z-index: 5;
+}
+.touch-menu button,
+.touch .sound-toggle {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font-size: 18px;
+  background: var(--panel);
+}
+.touch-menu button.on {
+  border-color: var(--gold-bright);
+}
+.touch .sound {
+  top: var(--top);
+  right: var(--right);
+}
+
+.thumb-pad {
+  position: absolute;
+  right: var(--right);
+  bottom: var(--bottom);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.thumb-row {
+  display: flex;
+  gap: 6px;
+}
+.touch .stance-bar {
+  position: static;
+  flex-direction: row;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.touch .stance {
+  width: 52px;
+  height: 44px;
+}
+.touch .action-bar {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  width: 226px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.touch .ability {
+  width: 52px;
+  height: 52px;
+}
+.touch .ability:active,
+.touch .stance:active,
+.use-button:active {
+  filter: brightness(1.5);
+}
+.use-button {
+  min-height: 44px;
+  padding: 6px 16px;
+  font-size: 16px;
+  font-weight: bold;
+  color: var(--gold-bright);
+  background: var(--panel);
+  border-color: var(--gold);
+  border-radius: 22px;
+}
+.use-button.locked {
+  color: var(--dim);
+  border-color: var(--panel-edge);
+}
+
+.stick {
+  position: absolute;
+  left: calc(var(--left) + 78px);
+  top: calc(100% - var(--bottom) - 84px);
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  display: grid;
+  place-items: center;
+  border: 2px solid rgba(240, 208, 138, 0.45);
+  border-radius: 50%;
+  background: rgba(16, 14, 12, 0.25);
+  opacity: 0.5;
+}
+.stick.held {
+  opacity: 1;
+}
+.stick-knob {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(240, 208, 138, 0.5);
+}
+.stick-hint {
+  position: absolute;
+  left: var(--left);
+  bottom: calc(var(--bottom) + 150px);
+  width: 138px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--dim);
+  text-shadow: 0 1px 2px #000, 0 0 4px #000;
+}
+
+.touch .bottom-center {
+  bottom: 34%;
+}
+.touch .player-cast {
+  width: 200px;
+}
+.touch .modal {
+  transform: translate(-50%, -50%);
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  background: rgba(16, 14, 12, 0.96);
+  z-index: 10;
+}
+.touch .modal button {
+  min-height: 38px;
+}
+.touch .modal .stash-actions button {
+  min-width: 44px;
+}
+.touch .modal-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.touch .modal-head .close {
+  width: 40px;
+}
+.touch .inventory,
+.touch .help-panel {
+  top: calc(var(--top) + 48px);
+  right: var(--right);
+  bottom: auto;
+  z-index: 6;
+}
+.touch .inventory {
+  flex-direction: row;
+  align-items: flex-start;
+}
+.touch .bag-panel,
+.touch .equip-panel,
+.touch .help-panel {
+  background: rgba(16, 14, 12, 0.96);
+}
+.touch .help-panel {
+  max-height: calc(100vh - 64px);
+  max-height: calc(100dvh - 64px);
+}
+.touch .help-close {
+  width: 36px;
+  height: 36px;
+}
+.touch .intro {
+  display: flex;
+  overflow-y: auto;
+}
+.touch .intro-card {
+  margin: auto;
+}
+.touch .tooltip {
+  max-width: min(260px, 60vw);
+}
+
+/* Held sideways there is no height to spare. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch .compass {
+    top: auto;
+    bottom: 0;
+    transform: translateX(-50%) scale(0.7);
+  }
+  .touch .zone-label {
+    top: calc(var(--top) + 44px);
+    left: auto;
+    right: var(--right);
+    transform: none;
+    text-align: right;
+  }
+  .touch .zone-sub {
+    display: none;
+  }
+  .touch .intro-card {
+    padding: 12px 20px;
+  }
+  .touch .intro-title {
+    font-size: 22px;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+  }
+  .touch .intro-line {
+    font-size: 14px;
+    line-height: 1.4;
+    margin-bottom: 6px;
+  }
+  .touch .intro-sign {
+    margin-top: 8px;
+  }
+}
+
+/* Held upright there is no width: the menu goes down the side, and panels stack. */
+@media (orientation: portrait) and (max-width: 700px) {
+  .touch-menu {
+    top: calc(var(--top) + 46px);
+    right: var(--right);
+    flex-direction: column;
+  }
+  .touch .compass {
+    top: calc(var(--top) + 66px);
+    transform: translateX(-50%) scale(0.65);
+  }
+  .touch .zone-label {
+    top: calc(var(--top) + 90px);
+  }
+  .touch .frame-column {
+    gap: 6px;
+  }
+  .touch .quest-tracker {
+    margin-top: 56px;
+  }
+  .touch .notices {
+    top: 37%;
+  }
+  .touch .errors {
+    top: 30%;
+  }
+  .touch .inventory {
+    top: calc(var(--top) + 46px);
+    right: calc(var(--right) + 46px);
+    flex-direction: column;
+    max-height: calc(100vh - 64px);
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
+  }
+  .touch .help-panel {
+    right: calc(var(--right) + 46px);
+  }
+  .touch .intro-card {
+    padding: 16px 18px;
+  }
+  .touch .intro-title {
+    font-size: 26px;
+  }
+  .touch .intro-line {
+    font-size: 15px;
+  }
+  .touch .intro-sign input {
+    width: 60vw;
+  }
+  .touch .rumor-cards {
+    grid-template-columns: 1fr;
+  }
+}

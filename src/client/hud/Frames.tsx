@@ -6,7 +6,8 @@ import { dist, isFacing } from '../../core/world';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, totalArmor } from '../../core/interact';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
-import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, useGame, useUi, world } from '../store';
+import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
+import { press } from './Touch';
 
 /** Re-renders every animation frame while `active`. */
 export function useFrameNow(active = true) {
@@ -176,7 +177,8 @@ function abilityProblem(s: GameState, id: AbilityId): string | null {
     const r = config.enemies.types[t.enemyType].radius + config.player.radius;
     if (dist(controller.pos, t.pos) - r > range) return 'range';
     if (id === 'shoot' && !world.clearShot(controller.pos, t.pos)) return 'range';
-    if (!isFacing(controller.pos, controller.yaw, t.pos, config.abilities.facingConeDegrees)) return 'facing';
+    // A finger on the button turns the hero to face it.
+    if (!uiStore.get().touch && !isFacing(controller.pos, controller.yaw, t.pos, config.abilities.facingConeDegrees)) return 'facing';
   }
   return null;
 }
@@ -204,7 +206,7 @@ export function ActionBar() {
           <button
             key={id}
             className={`ability ${id} ${problem ? `bad-${problem}` : ''} ${ready ? 'proc' : ''}`}
-            onClick={() => sendIntent({ type: 'cast', ability: id })}
+            {...press(() => controller.cast(id))}
             data-tip={`${ab.name}\n${ab.description}${id === 'mercy' ? `\nWhile it lasts: ${wardStat()}` : ''}${ab.energyCost ? `\n${ab.energyCost} energy` : ''}${ab.cooldown ? `\nCooldown: ${duration(ab.cooldown)}` : ''}`}
           >
             <span className="ability-icon">{ICONS[id]}</span>
@@ -759,6 +761,9 @@ function worldTip(e: Entity | undefined, tree: number | null): { title: string; 
   return null;
 }
 
+/** How long a finger rests on something before its tip shows. */
+const HOLD_MS = 400;
+
 /**
  * The one tooltip for the whole game, styled like the HUD. It shows the world
  * thing under the cursor, or any HUD element carrying a `data-tip` (first line
@@ -767,6 +772,7 @@ function worldTip(e: Entity | undefined, tree: number | null): { title: string; 
 export function Tooltip() {
   const hoverId = useUi((u) => u.hoverId);
   const hoverTree = useUi((u) => u.hoverTree);
+  const touch = useUi((u) => u.touch);
   const e = useGame((s) => (hoverId ? s.entities[hoverId] : undefined));
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [domTip, setDomTip] = useState<string | null>(null);
@@ -776,19 +782,49 @@ export function Tooltip() {
       const el = (ev.target as Element | null)?.closest?.('[data-tip]') as HTMLElement | null;
       setDomTip(el?.dataset.tip || null);
     };
-    const clear = () => setDomTip(null);
-    window.addEventListener('pointermove', move);
+    const show = (ev: PointerEvent) => {
+      if (ev.pointerType !== 'touch') move(ev);
+    };
+    // A finger can't hover, so holding it down shows the tip, and that press then does nothing else.
+    let hold = 0;
+    let held = false;
+    const clear = (ev: PointerEvent) => {
+      setDomTip(null);
+      clearTimeout(hold);
+      held = false;
+      if (ev.pointerType !== 'touch') return;
+      hold = window.setTimeout(() => {
+        held = !!(ev.target as Element | null)?.closest?.('[data-tip]');
+        move(ev);
+      }, HOLD_MS);
+    };
+    const lift = (ev: PointerEvent) => {
+      clearTimeout(hold);
+      if (ev.pointerType === 'touch') setDomTip(null);
+    };
+    const click = (ev: MouseEvent) => {
+      if (held) ev.stopPropagation();
+      held = false;
+    };
+    window.addEventListener('pointermove', show);
     window.addEventListener('pointerdown', clear);
+    window.addEventListener('pointerup', lift);
+    window.addEventListener('pointercancel', lift);
+    window.addEventListener('click', click, { capture: true });
     return () => {
-      window.removeEventListener('pointermove', move);
+      clearTimeout(hold);
+      window.removeEventListener('pointermove', show);
       window.removeEventListener('pointerdown', clear);
+      window.removeEventListener('pointerup', lift);
+      window.removeEventListener('pointercancel', lift);
+      window.removeEventListener('click', click, { capture: true });
     };
   }, []);
   let tip: { title: string; lines: string[] } | null = null;
   if (domTip) {
     const [title, ...lines] = domTip.split('\n');
-    tip = { title, lines };
-  } else tip = worldTip(e, hoverTree);
+    tip = { title, lines: touch ? lines.map((l) => l.replace(/^Click/, 'Tap')) : lines };
+  } else if (!touch) tip = worldTip(e, hoverTree);
   if (!tip) return null;
   // Keep the box on screen near the right and bottom edges.
   const flipX = pos.x > window.innerWidth - 280;
@@ -832,7 +868,7 @@ const BUILDING_ACTION: Record<BuildingId, { verb: string; icon: string }> = {
 };
 const NODE_ICON: Record<string, string> = { tree: '🪓', rock: '⛏', richOre: '⛏', herb: '🌿' };
 
-function promptFor(s: GameState): { verb: string; icon: string; locked?: boolean } | null {
+export function promptFor(s: GameState): { verb: string; icon: string; locked?: boolean } | null {
   const p = localPlayer(s);
   if (!p || p.cast) return null;
   const near = nearestInteraction(s, world, config, p.id, controller.pos);

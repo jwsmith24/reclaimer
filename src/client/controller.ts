@@ -1,13 +1,28 @@
 // Local player controller: WoW-style keyboard and mouse input, client-side
 // movement prediction, and the orbit camera. The core validates every move.
-import { forward } from '../core/world';
-import type { AbilityId, Vec2 } from '../core/types';
+import { autoTarget, radiusOf, treeGap } from '../core/interact';
+import { angleDiff, dist, forward, yawTo } from '../core/world';
+import type { AbilityId, EnemyEntity, GameState, PlayerEntity, Vec2 } from '../core/types';
 import { config, game, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, world } from './store';
 
 const TURN_SPEED = 2.6; // radians per second for arrow-key turning
 const SEND_INTERVAL = 50;
 const DOUBLE_TAP_MS = 300;
+/** How fast the hero comes round to where a thumb or a tap sends them (radians per second). */
+const SWING_ROUND = 13;
+/** Give up on a tapped destination after this long without getting nearer. */
+const STUCK_MS = 1500;
+/** Ways to try around something in the path, in radians off the straight line, nearest first. */
+const DETOURS = [0, 0.4, 0.8, 1.2, 1.6, 2];
 const FORWARD_KEYS = ['KeyW', 'ArrowUp'];
+
+/** Somewhere a tap has sent the hero: a spot, or a thing to use or fight once in reach. */
+export type Goal = { at: Vec2 } | { id: string; act: 'interact' | 'attack' } | { tree: number };
+
+const livingTarget = (s: GameState, p: PlayerEntity): EnemyEntity | null => {
+  const t = p.targetId ? s.entities[p.targetId] : undefined;
+  return t?.type === 'enemy' && t.state !== 'dead' ? t : null;
+};
 
 export const controller = {
   ready: false,
@@ -38,6 +53,102 @@ export const controller = {
   sprintRequested: false,
   lastForwardTapAt: 0,
   lastSentSprint: false,
+  /** The thumbstick, right and up positive, while a thumb is on it. Only its direction counts. */
+  stick: null as { x: number; y: number } | null,
+  /** A finger is turning the camera. */
+  looking: false,
+  goal: null as Goal | null,
+  goalNearest: Infinity,
+  goalNearedAt: 0,
+  /** Which way round the last obstacle we went, so as not to dither in front of it. */
+  goalSide: 1,
+  /** What to do once the core knows we have stopped, since moving would interrupt it. */
+  onArrival: null as (() => void) | null,
+
+  goTo(goal: Goal) {
+    this.goal = goal;
+    this.goalNearest = Infinity;
+    this.goalNearedAt = performance.now();
+    this.onArrival = null;
+  },
+
+  toggleSprint() {
+    if (localPlayer()?.sprinting) this.sprintRequested = false;
+    else {
+      // The core only starts a sprint on a fresh request, so end any that ran out of energy.
+      if (this.lastSentSprint) this.sendMove(false);
+      this.sprintRequested = true;
+    }
+  },
+
+  /** An ability from a button. With no mouse to turn with, a finger also turns the hero to the enemy. */
+  cast(ability: AbilityId) {
+    const s = gameStore.get();
+    const p = localPlayer(s);
+    const ab = config.abilities.abilities[ability];
+    if (s && p && uiStore.get().touch) {
+      if (ab.castTime && !ab.castWhileMoving) this.goal = null;
+      const t = ab.needsTarget && (livingTarget(s, p) ?? autoTarget(s.entities, config, this.pos, this.yaw, ab.range ?? config.player.meleeRange));
+      if (t) {
+        this.yaw = yawTo(this.pos, t.pos);
+        this.lastSentAt = 0;
+        this.sendMove(this.lastSentSprint);
+      }
+    }
+    sendIntent({ type: 'cast', ability });
+  },
+
+  /** The heading nearest to `course` with nothing in the way for the next few steps. */
+  wayAround(course: number, ahead: number) {
+    const clear = (yaw: number) =>
+      [0.5, 1].every((f) => {
+        const to = { x: this.pos.x + Math.sin(yaw) * ahead * f, z: this.pos.z + Math.cos(yaw) * ahead * f };
+        return dist(world.resolve(to, config.player.radius), to) < 0.02;
+      });
+    for (const off of DETOURS)
+      for (const side of [this.goalSide, -this.goalSide])
+        if (clear(course + off * side)) {
+          if (off) this.goalSide = side;
+          return course + off * side;
+        }
+    return course;
+  },
+
+  /** The way to the goal, or null on arriving or giving up. */
+  courseToGoal(s: GameState): number | null {
+    const g = this.goal;
+    if (!g) return null;
+    let at: Vec2;
+    let left: number;
+    let arrived = () => {};
+    if ('at' in g) {
+      at = g.at;
+      left = dist(this.pos, at) - 0.2;
+    } else if ('tree' in g) {
+      at = world.trees[g.tree];
+      left = treeGap(world, config, g.tree, this.pos) - config.player.interactRange + 1;
+      arrived = () => sendIntent({ type: 'interact', treeIndex: g.tree });
+    } else {
+      const t = s.entities[g.id];
+      if (!t || (g.act === 'attack' && t.type === 'enemy' && t.state === 'dead')) {
+        this.goal = null;
+        return null;
+      }
+      at = t.pos;
+      const reach = g.act === 'attack' ? config.player.meleeRange : config.player.interactRange;
+      left = dist(this.pos, at) - radiusOf(t, config) - config.player.radius - reach + 1;
+      if (g.act === 'interact') arrived = () => sendIntent({ type: 'interact', targetId: g.id });
+    }
+    const now = performance.now();
+    if (left < this.goalNearest - 0.2) {
+      this.goalNearest = left;
+      this.goalNearedAt = now;
+    }
+    if (left > 0 && now - this.goalNearedAt < STUCK_MS) return this.wayAround(yawTo(this.pos, at), Math.min(1.4, dist(this.pos, at)));
+    this.goal = null;
+    if (left <= 0) this.onArrival = arrived;
+    return null;
+  },
 
   update(dt: number) {
     const s = gameStore.get();
@@ -54,9 +165,25 @@ export const controller = {
     if (turn) this.yaw += turn * TURN_SPEED * dt;
     if (this.rmb) this.yaw = this.camYaw;
 
-    const fwdIn =
+    let fwdIn =
       (k.has('KeyW') || k.has('ArrowUp') || (this.lmb && this.rmb) ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
-    const strafeIn = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    let strafeIn = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+    let course: number | null = null;
+    if (fwdIn || strafeIn || turn) this.goal = null;
+    else if (this.stick) {
+      this.goal = null;
+      course = this.camYaw - Math.atan2(this.stick.x, this.stick.y);
+    } else course = this.courseToGoal(s);
+    const foe = uiStore.get().touch ? livingTarget(s, p) : null;
+    // Keep facing the enemy through a swing, and when standing near one. Otherwise face the way we go.
+    const swinging = p.cast?.kind === 'cast' && config.abilities.abilities[p.cast.ability as AbilityId]?.needsTarget;
+    const facing = foe && (swinging || (course === null && !fwdIn && !strafeIn && dist(this.pos, foe.pos) < 8)) ? yawTo(this.pos, foe.pos) : course;
+    if (facing !== null) this.yaw += Math.max(-SWING_ROUND * dt, Math.min(SWING_ROUND * dt, angleDiff(this.yaw, facing)));
+    if (course !== null) {
+      const off = facing === course ? 0 : course - this.yaw;
+      fwdIn = Math.round(Math.cos(off));
+      strafeIn = Math.round(-Math.sin(off));
+    }
     this.moving = false;
     this.moveFwd = fwdIn;
     this.moveStrafe = strafeIn;
@@ -64,8 +191,8 @@ export const controller = {
     if (fwdIn || strafeIn) {
       const f = forward(this.yaw);
       const right = { x: -Math.cos(this.yaw), z: Math.sin(this.yaw) };
-      let vx = f.x * fwdIn + right.x * strafeIn;
-      let vz = f.z * fwdIn + right.z * strafeIn;
+      let vx = course !== null ? Math.sin(course) : f.x * fwdIn + right.x * strafeIn;
+      let vz = course !== null ? Math.cos(course) : f.z * fwdIn + right.z * strafeIn;
       const len = Math.hypot(vx, vz);
       vx /= len;
       vz /= len;
@@ -91,12 +218,20 @@ export const controller = {
       if (this.moving) this.walkPhase += dt * (sprinting ? 16 : 10);
     }
     // The camera swings back behind the character while running forward.
-    if (!this.lmb && !this.rmb && (fwdIn > 0 || turn)) {
+    if (course !== null || (foe && facing !== null)) {
+      // With a thumbstick it follows less the more you come toward it, or running back would spin it.
+      const d = angleDiff(this.camYaw, facing!);
+      if (!this.looking) this.camYaw += d * Math.min(1, dt * 0.9 * (1 + Math.cos(d)));
+    } else if (!this.lmb && !this.rmb && (fwdIn > 0 || turn)) {
       let d = this.yaw - this.camYaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       this.camYaw += d * Math.min(1, dt * (turn ? 8 : 2.5));
     }
     this.sendMove(fwdIn > 0 && this.sprintRequested);
+    if (this.onArrival) {
+      this.onArrival();
+      this.onArrival = null;
+    }
   },
 
   sendMove(sprint: boolean) {
@@ -121,6 +256,7 @@ onGameEvent((e) => {
   controller.pos = { ...e.pos };
   controller.lastSent = { x: e.pos.x, z: e.pos.z, yaw: e.yaw };
   if (far) {
+    controller.goal = null;
     controller.yaw = e.yaw;
     controller.camYaw = e.yaw;
   }
@@ -200,7 +336,7 @@ export function installKeyboard() {
         return;
     }
     const ability = ABILITY_KEYS[e.code];
-    if (ability) sendIntent({ type: 'cast', ability });
+    if (ability) controller.cast(ability);
   };
   const up = (e: KeyboardEvent) => {
     controller.keys.delete(e.code);
@@ -223,6 +359,16 @@ export function installKeyboard() {
 
 // --------------------------------------------------------------------------
 // Mouse: right drag orbits and turns, left drag orbits only, wheel zooms.
+
+/** Turns the camera by a drag, in radians. */
+export function look(across: number, down: number) {
+  controller.camYaw -= across;
+  controller.camPitch = Math.min(1.35, Math.max(-0.25, controller.camPitch + down));
+}
+
+export function zoomBy(factor: number) {
+  controller.camDist = Math.min(30, Math.max(3, controller.camDist * factor));
+}
 
 export function installMouse(el: HTMLElement) {
   // Button state comes from mouse events, not pointer events: browsers send
@@ -250,15 +396,14 @@ export function installMouse(el: HTMLElement) {
     if (!controller.lmb && !controller.rmb) return;
     controller.dragDist += Math.abs(e.movementX) + Math.abs(e.movementY);
     if (controller.dragDist < 4) return;
-    controller.camYaw -= e.movementX * 0.006;
-    controller.camPitch = Math.min(1.35, Math.max(-0.25, controller.camPitch + e.movementY * 0.005));
+    look(e.movementX * 0.006, e.movementY * 0.005);
   };
   const up = (e: MouseEvent) => {
     if (controller.pressing) sync(e);
   };
   const wheel = (e: WheelEvent) => {
     e.preventDefault();
-    controller.camDist = Math.min(30, Math.max(3, controller.camDist * (1 + Math.sign(e.deltaY) * 0.1)));
+    zoomBy(1 + Math.sign(e.deltaY) * 0.1);
   };
   const menu = (e: Event) => e.preventDefault();
   // Move and release are tracked on the window so drags survive leaving the canvas.

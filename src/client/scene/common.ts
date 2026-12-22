@@ -1,7 +1,9 @@
 import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { useGame, sendIntent, setUi, gameStore } from '../store';
-import { wasClick } from '../controller';
+import { radiusOf } from '../../core/interact';
+import { dist } from '../../core/world';
+import { useGame, sendIntent, setUi, gameStore, config, localPlayer, uiStore } from '../store';
+import { controller, wasClick } from '../controller';
 import type { Entity } from '../../core/types';
 
 /** Comma-joined ids of entities of one type. Strings compare by value, so this only re-renders on add/remove. */
@@ -51,6 +53,26 @@ export const smoothing = (dt: number, rate = 12) => 1 - Math.exp(-dt * rate);
 /** When an entity last took a click, so a decor tree behind it in the same click stays quiet. */
 export let entityClickAt = -1e9;
 
+/** A tap on something: use it, or select an enemy. If it is out of reach, go there first; a second tap on an enemy closes in. */
+function tapEntity(e: Entity) {
+  const fighting = e.type === 'enemy' && e.state !== 'dead';
+  if (fighting && localPlayer()?.targetId !== e.id) return sendIntent({ type: 'target', targetId: e.id });
+  controller.goTo({ id: e.id, act: fighting ? 'attack' : 'interact' });
+}
+
+/** A click on bare ground clears the target. A tap goes there, or to the small thing a fingertip just missed. */
+export function clickGround(e: ThreeEvent<MouseEvent>) {
+  if (e.button !== 0 || !wasClick()) return;
+  if (!uiStore.get().touch) return sendIntent({ type: 'target', targetId: null });
+  const at = { x: e.point.x, z: e.point.z };
+  const missed = Object.values(gameStore.get()?.entities ?? {})
+    .filter((o) => (o.type === 'enemy' && (o.state !== 'dead' || o.loot.length > 0)) || (o.type === 'node' && !o.readyAt) || o.type === 'bag')
+    .map((o) => ({ o, off: dist(o.pos, at) - radiusOf(o, config) }))
+    .sort((a, b) => a.off - b.off)[0];
+  if (missed && missed.off < 0.8) tapEntity(missed.o);
+  else controller.goTo({ at });
+}
+
 /** Pointer handlers shared by everything clickable in the world. */
 export function clickable(id: string, kind: 'target' | 'interact') {
   return {
@@ -59,6 +81,7 @@ export function clickable(id: string, kind: 'target' | 'interact') {
       if (e.button !== 0 || !wasClick()) return;
       const e2 = gameStore.get()?.entities[id];
       entityClickAt = performance.now();
+      if (uiStore.get().touch) return void (e2 && tapEntity(e2));
       // Corpses are looted rather than targeted (with every corpse nearby); shift-click takes it all.
       if (e2?.type === 'enemy' && e2.state === 'dead') {
         sendIntent({ type: 'interact', targetId: id, lootAll: e.nativeEvent.shiftKey });

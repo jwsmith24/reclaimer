@@ -751,7 +751,21 @@ export function DebugPanel() {
   );
 }
 
+const TOUCH_CONTROLS = [
+  ['Drag left', 'Move'],
+  ['Drag right', 'Look around'],
+  ['Pinch right', 'Zoom'],
+  ['Tap ground', 'Go there'],
+  ['Tap a thing', 'Go and use it, or loot it'],
+  ['Tap an enemy', 'Select it; tap again to close in'],
+  ['Abilities', 'Turn you to face the enemy'],
+  ['Sprint', 'On or off (drains energy)'],
+  ['Hold a finger', 'On gear or an ability, to read about it'],
+  ['Tap gear', 'Equip or unequip'],
+];
+
 export function HelpPanel() {
+  const touch = useUi((u) => u.touch);
   const open = useUi((u) => u.helpOpen);
   if (!open)
     return (
@@ -769,7 +783,7 @@ export function HelpPanel() {
       </div>
       <table>
         <tbody>
-          {[
+          {(touch ? TOUCH_CONTROLS : [
             ['W A S D', 'Move and strafe'],
             ['Double-tap W', 'Sprint (drains energy)'],
             ['Z', 'Draw or sheathe your weapon (out of combat)'],
@@ -787,7 +801,7 @@ export function HelpPanel() {
             ['E / Shift+E', 'Interact with nearest / take all loot'],
             ['Esc', 'Clear target, cancel cast'],
             ['J / M / B', 'Quest log / map / bag and equipment'],
-          ].map(([k, v]) => (
+          ]).map(([k, v]) => (
             <tr key={k}>
               <td className="key">{k}</td>
               <td>{v}</td>

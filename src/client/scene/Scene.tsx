@@ -96,6 +96,36 @@ function Sun({ visible }: { visible: boolean }) {
   );
 }
 
+/** A ring on the ground where a tap has sent the hero. */
+function GoalRing() {
+  const ring = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => {
+    const g = controller.goal;
+    if (!ring.current) return;
+    ring.current.visible = !!g && 'at' in g;
+    if (!g || !('at' in g)) return;
+    ring.current.position.set(g.at.x, world.heightAt(g.at.x, g.at.z) + 0.08, g.at.z);
+    ring.current.scale.setScalar(1 + Math.sin(clock.elapsedTime * 6) * 0.12);
+  });
+  return (
+    <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+      <ringGeometry args={[0.32, 0.42, 32]} />
+      <meshBasicMaterial color="#f0d08a" transparent opacity={0.8} depthWrite={false} />
+    </mesh>
+  );
+}
+
+/** Held upright a phone sees very little to the sides, so its view is opened up. */
+function Lens() {
+  const { camera, size } = useThree();
+  useEffect(() => {
+    if (!(camera instanceof THREE.PerspectiveCamera)) return;
+    camera.fov = size.width < size.height ? 75 : 60;
+    camera.updateProjectionMatrix();
+  }, [camera, size]);
+  return null;
+}
+
 function OverlaySync() {
   const { camera, size } = useThree();
   useFrame(() => overlay.update(camera, size.width, size.height));
@@ -153,7 +183,9 @@ export function Scene() {
       <fog attach="fog" args={below ? [DARKNESS, 14, 38] : [MIST, 12, MIST_END]} />
       <hemisphereLight args={['#b9c6d2', '#4a463a', 2.4]} intensity={below === 'mine' ? 1.25 : below ? 0.55 : 2.4} />
       <Sun visible={!below} />
+      <Lens />
       <CameraRig />
+      <GoalRing />
       <Suspense fallback={null}>
         <group name="above" visible={!below}>
           <Terrain />
