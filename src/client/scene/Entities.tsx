@@ -643,14 +643,9 @@ function EnemyModel({ id }: { id: string }) {
 // --------------------------------------------------------------------------
 // Gathering nodes
 
-/** Iron ore: near-black and heavy, darker than the plain rock it sits in, with rust where the rain gets at it. No shine: it turned whole faces white. */
-const ironOre = (color: string) => {
-  const m = new THREE.MeshLambertMaterial({ color, flatShading: true });
-  m.userData.fixed = true;
-  return m;
-};
-const IRON = ironOre('#3d3f44');
-const IRON_RUST = ironOre('#44291d');
+/** Iron ore: dull rusty brown all over, so it can't be taken for the gray rock it sits in. */
+const IRON = new THREE.MeshLambertMaterial({ color: '#4a2c1f', flatShading: true });
+IRON.userData.fixed = true;
 const ORE_LUMPS = [0.21, 0.27].map((r) => new THREE.DodecahedronGeometry(r));
 
 function NodeModel({ id }: { id: string }) {
@@ -715,7 +710,7 @@ function NodeModel({ id }: { id: string }) {
                 rotation={[i, i * 0.5, 0.4]}
                 scale={[1, 1.25, 0.9]}
                 geometry={ORE_LUMPS[i % 2]}
-                material={i % 5 === 3 ? IRON_RUST : IRON}
+                material={IRON}
                 castShadow
               />
             ))}
