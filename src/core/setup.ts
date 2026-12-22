@@ -77,6 +77,7 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     sprintWanted: false,
     bag: Array.from({ length: p.bagSlots }, () => null),
     equipment: { mainHand: 'woodenSword', offHand: null, ranged: null, head: null, chest: null, neck: null },
+    quiver: 0,
     upgrades: [],
     auras: [],
     deaths: 0,
@@ -178,6 +179,10 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       autoAttackMultiplier: cfg.player.autoAttackMultiplier,
       enemyDamageMultiplier: cfg.enemies.damageMultiplier,
       workOrderSpeed: cfg.buildings.workOrderSpeed,
+      shieldBlockChance: cfg.items.gear.ironShield.blockChance ?? 0,
+      wardBlockChance: cfg.abilities.abilities.mercy.wardBlockChance ?? 1,
+      wardSeconds: cfg.abilities.abilities.mercy.wardSeconds ?? 0,
+      wardCooldown: cfg.abilities.abilities.mercy.cooldown ?? 0,
     },
   };
 }

@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { EnemyEntity, EnemyType, Entity, NodeEntity, PlayerEntity, StructureKind } from '../../core/types';
 import type { EnemySpecialConfig } from '../../core/config';
+import { footstep, heavyStep, toolBlow } from '../audio/effects';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
@@ -11,7 +12,7 @@ import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseGoblin, poseOg
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
 import { ForestModel } from './Forest';
-import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Swing } from './hero';
+import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, poseHero, stillSwinging, STRING_HAND, stringHeld, toolBeat, WALK_LEAD, type HeroMotion, type Swing } from './hero';
 import { poseSpider, spiderStride } from './spider';
 import { Arrows, useArrow } from './Arrows';
 
@@ -19,16 +20,17 @@ const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
 
 /** Timestamps of recent hits and swings per entity, for simple reactive animation. */
-const anim = new Map<string, { hitAt: number; swingAt: number; shotAt: number; howlAt: number; mercyAt: number; ability: string | null }>();
+const anim = new Map<string, { hitAt: number; swingAt: number; shotAt: number; howlAt: number; ability: string | null }>();
 const animOf = (id: string) => {
   let a = anim.get(id);
-  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, shotAt: -1e9, howlAt: -1e9, mercyAt: -1e9, ability: null }));
+  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, shotAt: -1e9, howlAt: -1e9, ability: null }));
   return a;
 };
 onGameEvent((e) => {
   if (e.type === 'howl') animOf(e.entityId).howlAt = performance.now();
-  if (e.type === 'healed' && e.ability === config.abilities.abilities.mercy.name) animOf(e.targetId).mercyAt = performance.now();
   if (e.type === 'shot') animOf(e.sourceId).shotAt = performance.now();
+  // The shield comes up to it, as it does for a blow that hurts.
+  if (e.type === 'blocked') animOf(e.targetId).hitAt = performance.now();
   if (e.type === 'damageDealt') {
     animOf(e.targetId).hitAt = performance.now();
     // The arrow left the bow a moment ago.
@@ -99,8 +101,9 @@ const BOW_OUT_MS = 700;
 const BOW_AWAY_MS = 850;
 /** The part of the cast that goes to fetching the bow, when it is still on the back. */
 const FETCH = 0.36;
-/** How long the amulet's light lasts. */
-const MERCY_MS = 1300;
+/** How long the amulet's light takes to spread and to fade (ms). */
+const WARD_OPENS = 350;
+const WARD_FADES = 500;
 
 /** A soft dark patch underfoot. Under the trees there is no sunlit shadow to tie the hero to the ground. */
 const contactShadow = () => {
@@ -128,7 +131,7 @@ function PlayerModel({ id }: { id: string }) {
   const shadow = useMemo(contactShadow, []);
   const arrow = useArrow();
   const glow = useRef<THREE.Mesh>(null);
-  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'] });
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'], beat: 0, wardAt: 0, wardEnds: 0, lit: false });
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -172,7 +175,10 @@ function PlayerModel({ id }: { id: string }) {
     m.going = walking;
     if (!atWalk || m.stride > 0.1) m.settingOff = false;
     if (walking) {
+      const steps = Math.floor(m.stride * 2);
       m.stride += m.useBow && m.drawn ? bowStrides(step, m.heading, atWalk) : heroStrides(step, pace, m.heading, atWalk);
+      // A foot comes down at the start and the middle of every stride.
+      if (Math.floor(m.stride * 2) > steps) footstep(pace === 2 ? 'sprint' : atWalk ? 'walk' : 'run');
       // Turn the legs smoothly when the direction changes.
       let d = Math.atan2(dx, dz) - controller.yaw - m.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -246,9 +252,13 @@ function PlayerModel({ id }: { id: string }) {
     const gather = gathering(p);
     const bandaging = p.cast?.ability === 'bandage';
     const push = opening(p);
+    const beat = gather ? toolBeat(now / 1000, gather) : 0;
+    if (gather && beat > m.beat && m.beat) toolBlow(gather);
+    m.beat = beat;
 
     dressHero(rig, {
       equipment: p.equipment,
+      arrows: p.quiver > 0,
       upgrades: p.upgrades,
       draw: m.draw,
       bow: m.bow,
@@ -297,15 +307,24 @@ function PlayerModel({ id }: { id: string }) {
       rig.point('hand_r', STRING_HAND, arrow.position);
       arrow.lookAt(rig.point('hand_l', BOW_HAND, nockTo));
     }
-    // The amulet at work: a ring of light opens around the hero, who glows and fades.
-    const since = (now - a.mercyAt) / MERCY_MS;
-    if (glow.current) {
-      glow.current.visible = since < 1;
-      if (since < 1) {
-        glow.current.scale.setScalar(0.4 + 2.2 * Math.sqrt(since));
-        (glow.current.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - since);
-      }
-      if (since < 1.2) setEmissive(rig.root, '#3fe0a0', 0.45 * Math.max(0, 1 - since));
+    // The amulet at work: a ring of light opens around the hero and stays for as long as the ward does, flaring when it turns a blow.
+    const ward = p.auras.find((o) => o.id === 'ward');
+    if (ward && ward.expiresAt !== m.wardEnds) {
+      m.wardEnds = ward.expiresAt;
+      m.wardAt = now;
+    }
+    const left = m.wardEnds - Date.now();
+    if (glow.current && m.lit !== left > 0) {
+      m.lit = glow.current.visible = left > 0;
+      if (!m.lit) setEmissive(rig.root, '#3fe0a0', 0);
+    }
+    if (glow.current && m.lit) {
+      const open = Math.min(1, (now - m.wardAt) / WARD_OPENS);
+      const flare = Math.max(0, 1 - (now - a.hitAt) / 300);
+      const strength = open * Math.min(1, left / WARD_FADES) * (0.75 + 0.1 * Math.sin(now / 160));
+      glow.current.scale.setScalar(0.4 + 0.8 * Math.sqrt(open) + 0.35 * flare);
+      (glow.current.material as THREE.MeshBasicMaterial).opacity = Math.min(1, strength * (0.7 + 0.5 * flare));
+      setEmissive(rig.root, '#3fe0a0', strength * (0.14 + 0.3 * flare));
     }
   });
   return (
@@ -485,7 +504,9 @@ function EnemyModel({ id }: { id: string }) {
     const dead = e.state === 'dead';
     const step = jumped ? 0 : Math.hypot(pos.current.x - fromX, pos.current.z - fromZ);
     if (dt > 0) m.speed += (step / dt - m.speed) * smoothing(dt, 8);
+    const steps = Math.floor(m.stride * 2);
     m.stride += step / kind.stride(m.speed);
+    if (isOgre && !dead && Math.floor(m.stride * 2) > steps) heavyStep(e.pos);
     if (a.swingAt > m.swingAt) {
       m.swingAt = a.swingAt;
       m.swings++;

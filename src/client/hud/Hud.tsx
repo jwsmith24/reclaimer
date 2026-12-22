@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { config, sendIntent } from '../store';
 import { loadProgress } from '../scene/assets';
+import { startSound } from '../audio/music';
 import { overlay } from '../overlay';
 import { ActionBar, ActionPrompt, BagPanel, BuildBars, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
 import { Compass } from './Compass';
 import { CombatLog } from './CombatLog';
 import { QuestLog, QuestTracker } from './Quests';
+import { SoundControls } from './SoundControls';
 import { StanceBar } from './StanceBar';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
 
@@ -53,6 +55,7 @@ function Intro() {
   const begin = (e: FormEvent) => {
     e.preventDefault();
     if (leaving) return;
+    startSound();
     sendIntent({ type: 'setName', name });
     // Give the keyboard back to the game right away, not after the fade.
     (document.activeElement as HTMLElement | null)?.blur();
@@ -137,6 +140,7 @@ export function Hud() {
       <HexMap />
       <QuestLog />
       <HelpPanel />
+      <SoundControls />
       <Tooltip />
       <PanelRange />
     </div>

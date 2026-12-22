@@ -40,6 +40,10 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
     case 'missed':
       if (e.text === 'Evade') return { text: `${nameOf(e.targetId)} evades your attack.`, kind: 'miss' };
       return { text: `You avoid ${nameOf(e.sourceId)}'s attack.`, kind: 'miss' };
+    case 'blocked':
+      return { text: `${e.ward ? 'The amulet turns aside' : 'You block'} ${nameOf(e.sourceId)}'s attack.`, kind: 'miss' };
+    case 'warded':
+      return e.entityId === me ? { text: `${e.ability} wraps around you.`, kind: 'heal' } : null;
     case 'castStarted':
       return { text: `${nameOf(e.entityId)} begins casting ${e.name}!${e.interruptible ? ' Kick it!' : ''}`, kind: 'warn' };
     case 'interrupted':

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { bagCount } from '../../core/bag';
+import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, GameState, GearId, ItemId, KeyId, UpgradeId, WorkOutput } from '../../core/types';
 import { ABILITY_ORDER, GEAR, isGear, isMaterial, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
@@ -62,6 +62,8 @@ export const inCombat = (s: GameState) =>
 export function PlayerFrame() {
   const p = useGame((s) => localPlayer(s)!);
   const engaged = useGame(inCombat);
+  const now = useGame((s) => s.now);
+  const ward = p.auras.find((a) => a.id === 'ward');
   return (
     <div className={`unit-frame player-frame ${engaged ? 'in-combat' : ''}`}>
       <div className="portrait">{p.equipment.mainHand ? MAT_ICON[p.equipment.mainHand] : '✊'}</div>
@@ -72,7 +74,7 @@ export function PlayerFrame() {
         </div>
         <Bar value={p.hp} max={p.maxHp} cls="hp" />
         <Bar value={p.energy} max={p.maxEnergy} cls="energy" />
-        <div className="weapon-line">{p.equipment.mainHand ? MAT_NAME[p.equipment.mainHand] : 'Unarmed'}</div>
+        <div className="weapon-line">{p.equipment.mainHand ? MAT_NAME[p.equipment.mainHand] : 'Unarmed'}{ward && <span className="aura ward">{ward.name} {Math.max(0, Math.ceil((ward.expiresAt - now) / 1000))}s</span>}</div>
       </div>
     </div>
   );
@@ -166,7 +168,7 @@ function abilityProblem(s: GameState, id: AbilityId): string | null {
   const ab = config.abilities.abilities[id];
   if (p.energy < ab.energyCost) return 'energy';
   if (ab.herbCost && bagCount(p.bag, 'herb') < ab.herbCost) return 'herb';
-  if (ab.arrowCost && bagCount(p.bag, 'arrow') < ab.arrowCost) return 'arrow';
+  if (ab.arrowCost && arrowsOf(p) < ab.arrowCost) return 'arrow';
   if (ab.needsTarget) {
     const range = ab.range ?? config.player.meleeRange;
     const t = abilityTarget(s, id);
@@ -203,13 +205,13 @@ export function ActionBar() {
             key={id}
             className={`ability ${id} ${problem ? `bad-${problem}` : ''} ${ready ? 'proc' : ''}`}
             onClick={() => sendIntent({ type: 'cast', ability: id })}
-            data-tip={`${ab.name}\n${ab.description}${ab.energyCost ? `\n${ab.energyCost} energy` : ''}${ab.cooldown ? `\n${ab.cooldown >= 120 ? `${ab.cooldown / 60} minute` : `${ab.cooldown}s`} cooldown` : ''}`}
+            data-tip={`${ab.name}\n${ab.description}${id === 'mercy' ? `\nWhile it lasts: ${wardStat()}` : ''}${ab.energyCost ? `\n${ab.energyCost} energy` : ''}${ab.cooldown ? `\nCooldown: ${duration(ab.cooldown)}` : ''}`}
           >
             <span className="ability-icon">{ICONS[id]}</span>
             <span className="ability-key">{ab.key}</span>
             {ab.energyCost > 0 && <span className="ability-cost">{ab.energyCost}</span>}
             {id === 'bandage' && <span className="ability-count">{herbs}</span>}
-            {ab.arrowCost && <span className="ability-count">{bagCount(p.bag, 'arrow')}</span>}
+            {ab.arrowCost && <span className="ability-count">{arrowsOf(p)}</span>}
             {sweep > 0 && <span className="cooldown" style={{ background: `conic-gradient(rgba(0,0,0,0.65) ${sweep}deg, transparent 0)` }} />}
             {cdLeft > 0 && <span className="cooldown-text">{shortTime(cdLeft)}</span>}
             <span className="ability-name">{ab.name}</span>
@@ -433,9 +435,9 @@ export function BagPanel() {
             return (
               <div
                 key={i}
-                className={`bag-slot ${gear ? 'gear' : ''}`}
-                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
-                onClick={gear ? () => sendIntent({ type: 'equip', bagIndex: i }) : undefined}
+                className={`bag-slot ${gear || s?.item === 'arrow' ? 'gear' : ''}`}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
+                onClick={gear || s?.item === 'arrow' ? () => sendIntent({ type: 'equip', bagIndex: i }) : undefined}
               >
                 {s && (
                   <>
@@ -453,16 +455,24 @@ export function BagPanel() {
   );
 }
 
+const duration = (seconds: number) => (seconds >= 120 ? `${+(seconds / 60).toFixed(1)} minutes` : `${seconds} seconds`);
+/** Says what the amulet's power does, from the tuning file. */
+const wardStat = () => {
+  const { wardSeconds = 0, wardBlockChance = 1 } = config.abilities.abilities.mercy;
+  return `${wardBlockChance >= 1 ? 'block every blow' : `${Math.round(wardBlockChance * 100)}% chance to block`} for ${wardSeconds} seconds`;
+};
+
 /** One line saying what a piece of gear does. */
 export const gearStat = (g: GearId) => {
   const gc = config.items.gear[g];
   const stats = [];
   if (gc.damage !== undefined) stats.push(`${gc.damage} weapon damage`);
   if (gc.armor) stats.push(`${Math.round(gc.armor * 100)}% less damage taken`);
+  if (gc.blockChance) stats.push(`${Math.round(gc.blockChance * 100)}% chance to block a blow entirely`);
   if (gc.axeTier) stats.push(`chops tier ${gc.axeTier} trees`);
   if (gc.grants) {
     const ab = config.abilities.abilities[gc.grants];
-    stats.push(gc.grants === 'mercy' ? `grants ${ab.name} (${ab.key}): heal fully, once every ${(ab.cooldown ?? 0) / 60} minutes` : `grants ${ab.name} (${ab.key}): hits from up to ${ab.range} m away, one arrow each`);
+    stats.push(gc.grants === 'mercy' ? `grants ${ab.name} (${ab.key}): ${wardStat()}, once every ${duration(ab.cooldown ?? 0)}` : `grants ${ab.name} (${ab.key}): hits from up to ${ab.range} m away, one arrow each`);
   }
   return stats.join(' · ');
 };
@@ -474,17 +484,27 @@ const gearTip = (g: GearId, action: string) => {
   return `${gc.name}\n${gearStat(g)}\n${gc.description}\n${action}`;
 };
 
-const SLOTS: { slot: EquipSlot; label: string; ghost: ReactNode; empty: string }[] = [
-  { slot: 'mainHand', label: 'Main hand', ghost: '✊', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
-  { slot: 'offHand', label: 'Off hand', ghost: '', empty: 'Off hand: empty\nA shield would go here.' },
-  { slot: 'ranged', label: 'Ranged', ghost: '', empty: 'Ranged: empty\nA bow would go here. There was a hunter at the outpost once.' },
-  { slot: 'head', label: 'Head', ghost: '', empty: 'Head: empty\nThe Tannery can stitch wolf pelts into a hood.' },
-  { slot: 'chest', label: 'Chest', ghost: '', empty: 'Chest: empty\nThe Tannery can stitch wolf pelts into armor.' },
-  { slot: 'neck', label: 'Neck', ghost: '', empty: 'Neck: empty\nNothing you can make goes here. Someone was buried with something, though.' },
+/** Where each piece sits on the figure behind them: the head on top, a hand either side of the chest, and what is slung on the back above the shoulders. */
+const SLOTS: { slot: EquipSlot; label: string; ghost: GearId; empty: string }[] = [
+  { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nThe Tannery can stitch wolf pelts into a hood.' },
+  { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nThere was a hunter at the outpost once.' },
+  { slot: 'neck', label: 'Neck', ghost: 'morvaneAmulet', empty: 'Neck: empty\nNothing you can make goes here. Someone was buried with something, though.' },
+  { slot: 'mainHand', label: 'Main hand', ghost: 'ironBlade', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
+  { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nThe Tannery can stitch wolf pelts into armor.' },
+  { slot: 'offHand', label: 'Off hand', ghost: 'ironShield', empty: 'Off hand: empty\nA shield would go here.' },
 ];
+const QUIVER_HOLDS = stackCap('arrow', config.player.stackSize);
+
+/** The shape of someone standing with their arms out a little, for the slots to sit on. */
+const Figure = () => (
+  <svg className="equip-figure" viewBox="0 0 180 190" preserveAspectRatio="none" aria-hidden>
+    <path d="M90 6c14 0 22 10 22 24 0 12-5 20-11 25v11c20 4 36 9 44 22 8 14 14 40 19 62 2 9-10 13-14 4l-22-46-4 82H56l-4-82-22 46c-4 9-16 5-14-4 5-22 11-48 19-62 8-13 24-18 44-22V55c-6-5-11-13-11-25C68 16 76 6 90 6z" />
+  </svg>
+);
 
 function EquipmentPanel() {
   const equipment = useGame((s) => localPlayer(s)!.equipment);
+  const quiver = useGame((s) => localPlayer(s)!.quiver);
   const mainHand = equipment.mainHand;
   const armor = totalArmor(equipment, config);
   const dmg = mainHand ? (config.items.gear[mainHand].damage ?? config.items.unarmedDamage) : config.items.unarmedDamage;
@@ -497,16 +517,28 @@ function EquipmentPanel() {
         </span>
       </div>
       <div className="equip-grid">
+        <Figure />
+        <div className="equip-cell at-quiver">
+          <div
+            className={`bag-slot gear ${quiver ? '' : 'empty'}`}
+            data-tip={quiver ? `Quiver: ${quiver} of ${QUIVER_HOLDS} arrows\n${config.items.ammo.arrow.description}\nClick to move them to your bag` : `Quiver: empty\nHolds ${QUIVER_HOLDS} arrows. New ones go here first.`}
+            onClick={quiver ? () => sendIntent({ type: 'unequip', slot: 'quiver' }) : undefined}
+          >
+            <span className={quiver ? 'slot-icon' : 'slot-ghost'}>{MAT_ICON.arrow}</span>
+            {quiver > 0 && <span className="slot-count">{quiver}</span>}
+          </div>
+          <span className="equip-label">Quiver</span>
+        </div>
         {SLOTS.map(({ slot, label, ghost, empty }) => {
           const g = equipment[slot];
           return (
-            <div key={slot} className="equip-cell">
+            <div key={slot} className={`equip-cell at-${slot}`}>
               <div
                 className={`bag-slot gear ${g ? '' : 'empty'}`}
                 data-tip={g ? gearTip(g, 'Click to unequip') : empty}
                 onClick={g ? () => sendIntent({ type: 'unequip', slot }) : undefined}
               >
-                {g ? <span className="slot-icon">{MAT_ICON[g]}</span> : <span className="slot-ghost">{ghost}</span>}
+                {g ? <span className="slot-icon">{MAT_ICON[g]}</span> : <span className="slot-ghost">{MAT_ICON[ghost]}</span>}
               </div>
               <span className="equip-label">{label}</span>
             </div>

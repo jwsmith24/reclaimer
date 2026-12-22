@@ -29,7 +29,7 @@ A short scene-setting card greets you once the world loads; sign the charter wit
 | Left click | Select a target, loot nearby corpses, or interact with a node, bag, or building |
 | Shift-click / Shift+E | Take everything from your corpses within 10 m, no window |
 | 1–5 | Strike, Hamstring, Heavy Swing, Bandage, Kick (interrupt) |
-| 6 | Isaude's Mercy: heal fully, once every 30 minutes (while wearing the Morvane Amulet) |
+| 6 | Isaude's Mercy: block every blow for 6 seconds, once every 30 minutes (while wearing the Morvane Amulet) |
 | 7 | Shoot an arrow, up to 22 m (once you have a bow and arrows) |
 | E | Interact with the nearest thing |
 | Esc | Clear target, cancel cast, close panels |
@@ -62,11 +62,19 @@ Tips:
 - You start with a Wooden Sword (10 damage). Unarmed you hit for 4. The Forge's Iron Blade (14 damage) lands in your bag; click it to equip, and the old sword goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake empty-handed. A rumor about it goes up on the board. The pack never expires, and picking it up puts your weapon back in your hand.
 - The campfire makes a new Wooden Sword for 5 wood, so a death never leaves you stuck. Once you have found the hunter it also makes 10 arrows (2 wood, 1 ore), a bowstring (4 spider silk), and the Hunter's Bow (1 bowstring, once). It uses what is in your bag first, then the stash.
-- Shoot takes 1.2 seconds, and moving spoils it. Arrows stack to 30, stay in your bag, and are used up, though each one that hits has a 20% chance to be found whole on the body. With a bow on your back, your blade hangs at your hip. The bow has a slot of its own, so your blade stays ready: the first blow in reach puts the bow away.
+- Shoot takes 1.2 seconds, and moving spoils it. New arrows go in your quiver, which holds 30, then in your bag. They are used up, though each one that hits has a 20% chance to be found whole on the body. With a bow on your back, your blade hangs at your hip. The bow has a slot of its own, so your blade stays ready: the first blow in reach puts the bow away.
 - Mine spiders hang from the roof until you walk under them. Each usually leaves one or two silk.
 - An enemy that gives up the chase can't be hurt until it is back at its post. Then it can be fought again, at full health.
 - The Mine Ogre winds up Crushing Blow every 12 seconds. Watch its cast bar and the red area in front of it, then step out or around. Kick can't stop it.
 - Earthshatter is the ogre's bigger attack. It reaches the whole camp, so there is no dodging it: when the ogre glows gold and its cast bar turns gold, Kick (5) it. Kick has an 8 second cooldown and ignores the global one.
+
+## Sound
+
+The speaker in the top right corner has volumes for music and effects, kept for your next visit. Nothing plays until you sign the charter, because browsers don't allow it before a click or a key press.
+
+- `src/client/audio/music.ts` picks the music: a piece for each of the outpost, the forest, the crypt and the mine, one for any fight that lasts more than a few seconds, and one for the ogre. Rain falls outdoors, and the campfire crackles.
+- `src/client/audio/effects.ts` says which sound goes with what.
+- `art/sounds.py` cuts, levels and packs the recordings. All the short effects are in one file, `effects.mp3`.
 
 ## Tuning
 
@@ -74,7 +82,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 
 | File | Holds |
 | --- | --- |
-| `abilities.json` | Costs, cast times, damage multipliers, GCD |
+| `abilities.json` | Costs, cast times, damage multipliers, GCD, the amulet (`mercy`: `wardSeconds`, `wardBlockChance`, `cooldown`) |
 | `player.json` | Health, energy, regen, speed, sprint, bag size, weapon and auto-attack damage |
 | `items.json` | Gear (weapon damage or armor per item), unarmed damage, campfire recipes |
 | `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, ogre special attacks |
@@ -167,4 +175,4 @@ Then open http://localhost:4173/reclaimer/.
 
 ## Credits
 
-All the models are our own (see World art).
+All the models are our own (see World art). The music and sounds are by others, who gave them to the public domain (CC0): see [public/audio/CREDITS.md](public/audio/CREDITS.md).

@@ -27,9 +27,9 @@
     "heavySwing": {
       "name": "Heavy Swing",
       "key": "3",
-      "description": "A 2 second wind-up for about 2.5x Strike damage. Moving interrupts it. Energy is spent when the swing lands.",
+      "description": "A 1.5 second wind-up for about 2.5x Strike damage. Moving interrupts it. Energy is spent when the swing lands.",
       "energyCost": 60,
-      "castTime": 2,
+      "castTime": 1.5,
       "weaponMultiplier": 7,
       "range": 3.5,
       "needsTarget": true
@@ -61,12 +61,13 @@
     "mercy": {
       "name": "Isaude's Mercy",
       "key": "6",
-      "description": "The amulet closes every wound at once. Yours only while you wear it.",
+      "description": "The amulet turns every blow aside for a few breaths. Yours only while you wear it.",
       "energyCost": 0,
       "castTime": 0,
       "cooldown": 1800,
       "offGcd": true,
-      "healPercent": 1,
+      "wardSeconds": 6,
+      "wardBlockChance": 1,
       "needsTarget": false
     },
     "shoot": {

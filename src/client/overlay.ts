@@ -110,6 +110,9 @@ onGameEvent((e) => {
     case 'missed':
       overlay.spawn(e.targetId, e.text, 'fct-miss');
       return;
+    case 'blocked':
+      overlay.spawn(e.targetId, 'Blocked!', e.ward ? 'fct-heal' : 'fct-miss');
+      return;
     case 'interrupted':
       overlay.spawn(e.targetId, 'Interrupted!', 'fct-interrupt big', 3.6);
       return;

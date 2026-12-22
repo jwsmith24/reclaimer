@@ -20,6 +20,8 @@ export interface GearConfig {
   damage?: number;
   /** Fraction of incoming damage this piece absorbs (armor only). */
   armor?: number;
+  /** Chance to turn a blow aside entirely, specials included (shields only). */
+  blockChance?: number;
   /** Highest tree tier this can fell, equipped or carried (axes only). */
   axeTier?: number;
   /** An ability you have only while wearing this. */
@@ -86,6 +88,9 @@ export interface AbilityConfig {
   slow?: number;
   slowDuration?: number;
   healPercent?: number;
+  /** For this many seconds, blows are blocked with this chance (1 is every one of them), shield or no shield. */
+  wardSeconds?: number;
+  wardBlockChance?: number;
 }
 
 export interface AbilitiesConfig {

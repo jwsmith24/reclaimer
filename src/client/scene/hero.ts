@@ -40,6 +40,8 @@ const OFF_HAND: Partial<Record<GearId, string>> = { ironShield: 'shield' };
 
 export interface Outfit {
   equipment: Record<EquipSlot, GearId | null>;
+  /** Has arrows in the quiver. */
+  arrows: boolean;
   upgrades: UpgradeId[];
   /** How far along drawing the weapon and shield is: 0 put away, 1 in hand. */
   draw: number;
@@ -77,7 +79,7 @@ export function dressHero(rig: Rig, o: Outfit) {
     aiming ? 'bow' : bow && 'bow_back',
     aiming && (o.pulled ? 'bow_drawn' : 'bow_string'),
     // A slung shield would cover the quiver, so then it hangs from the belt.
-    bow && (shield ? 'quiver_hip' : 'quiver'),
+    o.arrows && (shield ? 'quiver_hip' : 'quiver'),
   ]);
   for (const m of rig.meshes) m.visible = show.has(m.name);
 }
@@ -186,6 +188,12 @@ const SWINGS = {
   heavy: blow(LEAP_CLIP, 0.66, 0.71, 0.98, 80, 1050),
   kick: blow(loadClip(kickClip), 0.2, 0.45, 0.9, 170, 720),
 };
+/** Swings of the axe or the pickaxe each second, and where in one it bites. */
+const CHOPS = 0.95;
+const BITES = 0.66;
+/** Counts up by one each time the tool, or the hand picking, comes down. */
+export const toolBeat = (time: number, gather: 'chop' | 'mine' | 'pick') => Math.floor(gather === 'pick' ? (time * 5) / (Math.PI * 2) : time * CHOPS - BITES);
+
 export type Swing = keyof typeof SWINGS;
 /** A plain blow never cuts one of the special ones short. */
 export const stillSwinging = (swing: Swing | null, since: number) => !!swing && swing !== 'forehand' && swing !== 'backhand' && since < SWINGS[swing].ms * 0.8;
@@ -503,7 +511,7 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
 
   if (m.gather === 'chop' || m.gather === 'mine') {
     // Up slowly, down fast, then a beat while the blade bites
-    const c = (m.time * 0.95) % 1;
+    const c = (m.time * CHOPS) % 1;
     const t = c < 0.5 ? 1 - smooth(c, 0, 0.5) : smooth(c, 0.55, 0.7);
     stance(r, 0.8);
     chop(r, t, m.gather === 'mine' ? 1 : 0);

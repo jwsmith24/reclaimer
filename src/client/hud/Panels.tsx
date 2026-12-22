@@ -671,6 +671,10 @@ const DEBUG_FIELDS: { key: DebugKey; label: string; step: number }[] = [
   { key: 'autoAttackMultiplier', label: 'Auto-attack damage ×', step: 0.1 },
   { key: 'enemyDamageMultiplier', label: 'Enemy damage ×', step: 0.1 },
   { key: 'workOrderSpeed', label: 'Work order speed ×', step: 1 },
+  { key: 'shieldBlockChance', label: 'Shield block chance', step: 0.05 },
+  { key: 'wardBlockChance', label: 'Amulet block chance', step: 0.1 },
+  { key: 'wardSeconds', label: 'Amulet seconds', step: 1 },
+  { key: 'wardCooldown', label: 'Amulet cooldown (s)', step: 60 },
 ];
 
 /** Live mouse button state, to diagnose camera and movement input on real hardware. */
@@ -722,6 +726,7 @@ export function DebugPanel() {
             <button onClick={() => sendDebug({ kind: 'killTarget' })}>Kill target</button>
             <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal, reset cooldowns</button>
             <button onClick={() => sendDebug({ kind: 'giveBow' })}>Give bow and arrows</button>
+            <button onClick={() => sendDebug({ kind: 'giveAmulet' })}>Give amulet, ready to use</button>
             <button onClick={() => sendDebug({ kind: 'equipSet', set: 'wolfhide' })}>Equip wolfhide + Iron Blade</button>
             <button onClick={() => sendDebug({ kind: 'equipSet', set: 'iron' })}>Equip full iron</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'ogre' })}>Teleport to ogre</button>
@@ -775,7 +780,7 @@ export function HelpPanel() {
             ['Tab', 'Target enemies in front'],
             ['Click', 'Select target, loot, or interact'],
             ['Shift-click', 'Take all loot from nearby corpses'],
-            ['Click gear', 'Equip or unequip (bag / equipment)'],
+            ['Click gear', 'Equip or unequip (bag / equipment), arrows too'],
             ['1 – 5', 'Abilities (5 kicks: stops gold casts)'],
             ['6', 'Amulet power, once you wear one'],
             ['7', 'Shoot, once you have a bow'],

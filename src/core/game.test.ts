@@ -225,6 +225,30 @@ describe('tannery and armor', () => {
     expect(p().equipment.chest).toBe('wolfhideJerkin');
   });
 
+  it('a shield blocks about one blow in ten, and a blocked blow does nothing', () => {
+    const { game, p } = setup();
+    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    const hit = () => (game as unknown as { damagePlayer(e: EnemyEntity, p: PlayerEntity, n: number, a: string | null): void }).damagePlayer(wolf, p(), 10, 'Crushing Blow');
+    const blocks = () => {
+      let n = 0;
+      for (let i = 0; i < 2000; i++) {
+        p().hp = p().maxHp;
+        game.drainEvents();
+        hit();
+        const events = game.drainEvents();
+        const blocked = events.some((e) => e.type === 'blocked');
+        expect(p().hp < p().maxHp).toBe(!blocked);
+        expect(events.some((e) => e.type === 'damageDealt')).toBe(!blocked);
+        if (blocked) n++;
+      }
+      return n;
+    };
+    expect(blocks()).toBe(0);
+    p().equipment.offHand = 'ironShield';
+    expect(blocks()).toBeGreaterThan(150);
+    expect(blocks()).toBeLessThan(250);
+  });
+
   it('armor cuts the damage enemies deal', () => {
     const { game, p } = setup();
     const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
