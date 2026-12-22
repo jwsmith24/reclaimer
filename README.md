@@ -14,7 +14,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Build the Lumber Yard, saw planks, build the Forge, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
 
-A short scene-setting card greets you once the world loads; sign the charter with your name (or leave it blank to stay the Charter Holder) and press Enter to begin. There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
+A short scene-setting card greets you once the world loads; sign the charter with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
 
 | Input | Action |
 | --- | --- |
