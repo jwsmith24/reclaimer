@@ -6,7 +6,7 @@
       "A generation ago the eastern border gave way, and everyone east of it left in a hurry, or didn\u2019t leave at all. Ask what came over and you\u2019ll hear plague, or bandits, or a sudden change of subject.",
       "Now the crown grants charters to whoever will reclaim the Reach. \u201cA charter,\u201d said the clerk, without looking up, \u201centitles the bearer to everything between the palisade and the ridge. The wolves were not consulted. Sign here.\u201d",
       "Your charter comes with a ruined outpost on the edge of Thornwood. Deep in the forest is an old mine, abandoned almost as soon as it was opened. Something has been living in it since the miners left.",
-      "Clear the mine and get it working again. Before that you will need a better blade than the one you came with, and people who can make one. There are always a few who follow a new charter, looking for work. They will want to see that you mean to stay."
+      "Clear the mine and get it working again. A corporal has walked you out here, to see that you arrive, and a carpenter has come along to see if there is any work. There is."
     ],
     "prompt": "Sign the charter"
   },
@@ -54,16 +54,16 @@
     "lockedMessage": "Locked, and too stout to break. Whoever holds the camp will have the key."
   },
   "cart": {
-    "x": -5.4,
-    "z": 27,
-    "yaw": 0.5,
-    "clear": 5,
+    "x": -52,
+    "z": 28,
+    "yaw": -1.07,
+    "clear": 10,
     "near": 11,
     "shout": "“You there! Mind the trees!” The man by the cart has picked up a hammer.",
     "goblins": [
-      { "id": "cart-goblin-0", "from": { "x": -19, "z": 38 }, "to": { "x": -7.5, "z": 31.5 }, "atSmith": true },
-      { "id": "cart-goblin-1", "from": { "x": -15, "z": 43 }, "to": { "x": -4.5, "z": 32 }, "atSmith": true },
-      { "id": "cart-goblin-2", "from": { "x": 14, "z": 39 }, "to": { "x": -1.8, "z": 30 } }
+      { "id": "cart-goblin-0", "from": { "x": -63.0, "z": 14.4 }, "to": { "x": -56.5, "z": 25.9 }, "atSmith": true },
+      { "id": "cart-goblin-1", "from": { "x": -68.0, "z": 18.4 }, "to": { "x": -57.0, "z": 28.9 }, "atSmith": true },
+      { "id": "cart-goblin-2", "from": { "x": -64.0, "z": 44.4 }, "to": { "x": -55.0, "z": 31.6 } }
     ],
     "smith": { "reach": 2.4, "swingSeconds": 1.9, "damageMin": 2, "damageMax": 4, "leaves": 0.35 }
   },

@@ -223,8 +223,8 @@ function PersonPanel({ id, talk }: { id: string; talk: string }) {
     <Modal title={who.name} onClose={close} low>
       <p className="speech">{text[line]}</p>
       <div className="row buttons">
-        <button className={!last || more ? 'primary' : ''} onClick={goOn}>
-          {!last ? 'Go on' : more ? (said?.reply ?? 'Go on') : 'Leave'}
+        <button className={!last || more || said?.close ? 'primary' : ''} onClick={goOn}>
+          {!last ? 'Go on' : more ? (said?.reply ?? 'Go on') : (said?.close ?? 'Leave')}
         </button>
       </div>
     </Modal>

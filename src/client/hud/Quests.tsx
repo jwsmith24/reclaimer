@@ -1,9 +1,49 @@
+import { useEffect, useState } from 'react';
 import { currentStep, stepDone } from '../../core/quests';
 import type { Quest } from '../../core/types';
-import { setUi, uiStore, useGame, useUi } from '../store';
+import { gameStore, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
 import { FoundClues, Modal } from './Panels';
 
 const count = (s: Quest['steps'][number]) => (s.need > 1 ? ` (${s.have}/${s.need})` : '');
+
+const BANNER_MS = 5000;
+interface Banner {
+  key: string;
+  heading: string;
+  name: string;
+  step?: string;
+}
+
+/** Across the middle of the screen when a quest starts or is done, one at a time, once whoever is talking has finished. */
+export function QuestBanner() {
+  const [waiting, setWaiting] = useState<Banner[]>([]);
+  const busy = useUi((u) => !!u.panel || u.questsOpen || u.mapOpen);
+  useEffect(
+    () =>
+      onGameEvent((e) => {
+        if (e.type !== 'questStarted' && e.type !== 'questCompleted') return;
+        const started = e.type === 'questStarted';
+        const quest = gameStore.get()?.quests.find((q) => q.id === e.questId);
+        const banner = { key: `${e.type} ${e.questId}`, heading: started ? 'New quest' : 'Quest complete', name: e.name, step: started && quest ? quest.steps[currentStep(quest)].text : undefined };
+        setWaiting((w) => [...w, banner]);
+      }),
+    [],
+  );
+  const banner = busy ? undefined : waiting[0];
+  useEffect(() => {
+    if (!banner) return;
+    const t = setTimeout(() => setWaiting((w) => w.slice(1)), BANNER_MS);
+    return () => clearTimeout(t);
+  }, [banner]);
+  if (!banner) return null;
+  return (
+    <div key={banner.key} className="quest-banner" style={{ animationDuration: `${BANNER_MS}ms` }}>
+      <div className="quest-banner-heading">{banner.heading}</div>
+      <div className="quest-banner-name">{banner.name}</div>
+      {banner.step && <div className="quest-banner-step">{banner.step}</div>}
+    </div>
+  );
+}
 
 /** The current step of every quest being tracked, under the player frame. */
 export function QuestTracker() {

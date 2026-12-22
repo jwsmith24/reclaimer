@@ -53,24 +53,31 @@ describe('people of the outpost', () => {
     expect(game.state.entities.anna).toBeUndefined();
   });
 
-  it('brings Edda once there is wood, and shows no plot before there is somebody to use it', () => {
+  it('has Edda from the start, who wants to see wood before she gets to work', () => {
+    const { pos } = game.state.entities.edda;
+    go(pos.x - 1, pos.z - 1);
+    expect(talkTo('edda')).toBe('edda-intro');
+    expect(talkTo('edda')).toMatch(/^\d+$/);
+    p().bag[0] = { item: 'wood', count: 8 };
+    expect(talkTo('edda')).toBe('edda-hello');
+  });
+
+  it('shows no plot before there is somebody to use it', () => {
     const shown = () => Object.values(game.state.entities).flatMap((e) => (e.type === 'structure' && e.plot && !e.spent ? [e.plot] : []));
     outAndBack();
-    expect(shown()).toEqual([]);
-    p().bag[0] = { item: 'wood', count: 8 };
-    outAndBack();
-    expect(game.state.entities.edda).toBeDefined();
     expect(game.state.entities.bess).toBeUndefined();
     expect(shown()).toEqual(['lumberYard']);
     game.state.told.push('joss-saved');
-    go(0, 70); // his cart is by the road
+    go(0, 70);
     run(1.5);
     expect(shown()).toEqual(['lumberYard', 'forge']);
   });
 
   it('builds nothing without the carpenter', () => {
+    delete game.cfg.people.find((w) => w.id === 'edda')!.arrives;
+    game.cfg.people.find((w) => w.id === 'edda')!.leaves = {};
     game.state.told.push('joss-saved');
-    go(0, 70); // his cart is by the road
+    go(0, 70);
     run(1.5);
     const { pos } = game.state.entities['plot-forge'];
     Object.assign(game.state.stash, { plank: 10, ore: 15 });
@@ -214,14 +221,23 @@ describe('people of the outpost', () => {
   });
 });
 
-describe('the smith on the road', () => {
+describe('the smith and his cart', () => {
+  it('is a fair walk from the gate, and out of the way of everything else that bites', () => {
+    const { cart } = game.cfg.zone;
+    expect(dist(cart, { x: 0, z: 0 })).toBeGreaterThan(50);
+    const others = Object.values(game.state.entities).filter((e): e is EnemyEntity => e.type === 'enemy');
+    for (const from of [cart, ...cart.goblins.map((g) => g.from)])
+      for (const e of others) expect(dist(from, e.pos)).toBeGreaterThan(e.enemyType === 'wolf' ? 40 : 12);
+  });
+
   const goblins = () => game.cfg.zone.cart.goblins.map((g) => game.state.entities[g.id] as EnemyEntity);
   const joss = () => game.state.entities.joss as StructureEntity;
   const ambush = () => {
-    go(-1, 14);
+    const { cart } = game.cfg.zone;
+    go(cart.x + 14, cart.z - 2);
     run(1);
     expect(goblins().filter(Boolean)).toHaveLength(0);
-    go(-2, 19);
+    go(cart.x + 9, cart.z - 2);
     run(0.1);
   };
   const strike = (g: EnemyEntity, n: number) => (game as unknown as { damageEnemy(p: PlayerEntity, e: EnemyEntity, n: number, a: null, auto: boolean): void }).damageEnemy(p(), g, n, null, true);
@@ -231,7 +247,7 @@ describe('the smith on the road', () => {
     expect(goblins().every((g) => dist(g.pos, joss().pos) > 12)).toBe(true);
     expect(joss().spent).toBe(true);
     // The player keeps well out of it.
-    go(0, 5);
+    go(joss().pos.x + 26, joss().pos.z - 4);
     run(12);
     const his = goblins().filter((g) => g.targetId === 'joss');
     expect(his).toHaveLength(2);
@@ -262,8 +278,9 @@ describe('the smith on the road', () => {
     expect(talkTo('joss')).toBe('joss-saved');
     expect(talkTo('joss')).toBe('met');
     // Straight home, without looking back
-    for (let z = 27; z > -12; z -= 0.5) {
-      go(-1, z);
+    const from = { ...p().pos };
+    for (let k = 0; k <= 1; k += 0.008) {
+      go(from.x * (1 - k) - k, from.z * (1 - k) - 12 * k);
       run(0.1);
     }
     run(1);

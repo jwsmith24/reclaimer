@@ -576,9 +576,7 @@ export function Messages() {
           ? { text: e.message, tone: e.tone ?? 'info' }
           : e.type === 'rumorAdded'
             ? { text: atOutpost() ? 'There is something new on the rumor board.' : 'Word of this will get back to the outpost. Look at the rumor board when you do.', tone: 'info' }
-            : e.type === 'questStarted' || e.type === 'questCompleted'
-              ? { text: `Quest ${e.type === 'questStarted' ? 'started' : 'complete'}: ${e.name}`, tone: 'good' }
-              : null;
+            : null;
       const id = ++seq;
       // Said once is enough while it is still to be read.
       if (notice) setNotices((l) => (l.some((x) => x.text === notice.text) ? l : [...l, { id, ...notice }]));

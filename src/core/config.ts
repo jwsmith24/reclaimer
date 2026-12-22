@@ -317,7 +317,7 @@ export interface ZoneConfig {
   /** Holds the miners' smithing notes. The ogre carries its key. */
   strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string };
   hunter: HunterConfig;
-  /** A broken cart by the road. Coming within `near` of it brings the goblins out of the trees at `from`; they gather at `to`. */
+  /** A broken cart. Coming within `near` of it brings the goblins out of the trees at `from`; they gather at `to`. */
   cart: { x: number; z: number; yaw: number; clear: number; near: number; shout: string; /** `atSmith`: those that go for the smith until the player hits them. */
     goblins: { id: string; from: Vec2; to: Vec2; atSmith?: boolean }[];
     /** How he fights back. He never takes a goblin below the share of its health in `leaves`. */
@@ -365,8 +365,6 @@ export interface QuestConfig {
   name: string;
   /** What it is about, in the log. */
   lead: string;
-  /** Under way from the start: it comes with the charter. */
-  signed?: boolean;
   inOrder?: boolean;
   steps: { text: string; doneWhen: QuestGoal }[];
 }
@@ -382,12 +380,14 @@ export interface PersonConfig {
   met?: { x: number; z: number; yaw: number; text: string };
   /** Where they stand once their building is up. */
   work?: { building: BuildingId; x: number; z: number; yaw: number };
-  /** They turn up once this holds, while nobody is looking. */
-  arrives: When;
+  /** They turn up once this holds, while nobody is looking. Without it they are there from the start. */
+  arrives?: When;
+  /** And are gone again once this does. */
+  leaves?: When;
   /** Said the first time the player comes back to find them. */
-  arrival: string;
-  /** Each is had once. The first that can be had comes first. `reply` is the button that leads on to the next. */
-  talks: { id: string; when?: When; text: string[]; reply?: string; /** A quest that is taken on by hearing this. */ starts?: string; /** What it costs, from the bag and the stash, what you are given, and what has then happened. */ takes?: Partial<Record<Material, number>>; gives?: GearId; sets?: keyof GameState['flags'] }[];
+  arrival?: string;
+  /** Each is had once. The first that can be had comes first. `reply` is the button that leads on to the next, and `close` the one that ends it. */
+  talks: { id: string; when?: When; text: string[]; reply?: string; close?: string; /** A quest that is taken on by hearing this. */ starts?: string; /** What it costs, from the bag and the stash, what you are given, and what has then happened. */ takes?: Partial<Record<Material, number>>; gives?: GearId; sets?: keyof GameState['flags'] }[];
   /** What they say otherwise, by turns. */
   smallTalk: { when?: When; text: string }[];
 }

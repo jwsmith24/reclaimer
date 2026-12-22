@@ -512,6 +512,60 @@ button.glow {
 .notice.warn {
   color: #ff9a6a;
 }
+/* Below the notices, and above whoever is in the middle of the view */
+.quest-banner {
+  position: absolute;
+  top: max(20%, 132px);
+  left: 50%;
+  width: min(560px, 88vw);
+  transform: translateX(-50%);
+  padding: 14px 24px 16px;
+  text-align: center;
+  text-shadow: 0 1px 3px #000, 0 0 2px #000;
+  background: linear-gradient(90deg, transparent, rgba(12, 10, 8, 0.9) 22%, rgba(12, 10, 8, 0.9) 78%, transparent);
+  border-block: 1px solid;
+  border-image: linear-gradient(90deg, transparent, var(--gold-bright), transparent) 1;
+  pointer-events: none;
+  animation: quest-banner both;
+}
+.quest-banner-heading {
+  font-size: 13px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #cfc4a4;
+}
+.quest-banner-name {
+  margin: 2px 0 6px;
+  font-size: 28px;
+  font-weight: bold;
+  color: var(--gold-bright);
+}
+.quest-banner-step {
+  font-size: 15px;
+  color: #f0e8d0;
+}
+/* The two would lie on top of each other. */
+@media (max-width: 1000px) {
+  .hud:has(.quest-banner) .quest-tracker {
+    visibility: hidden;
+  }
+}
+@keyframes quest-banner {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  8%,
+  88% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;

@@ -30,24 +30,63 @@ function setup() {
   return { game, p, tick, at, readBoard, accept, quest, news };
 }
 
-it('has somebody to give every quest but the first, which comes with the charter', () => {
+it('has somebody to give every quest', () => {
   const { people, quests } = loadConfig();
   const given = new Set(people.flatMap((w) => w.talks.flatMap((t) => t.starts ?? [])));
-  expect([...given, 'charter'].sort()).toEqual(quests.map((q) => q.id).sort());
-  expect(quests.filter((q) => q.signed).map((q) => q.id)).toEqual(['charter']);
+  expect([...given].sort()).toEqual(quests.map((q) => q.id).sort());
 });
 
-it('starts with the charter alone, and an empty board', () => {
-  const { game, readBoard, news } = setup();
-  readBoard();
-  expect(news()).toEqual([]);
+it('starts with a corporal with the charter, who goes once it is handed over', () => {
+  const { game, p, tick, at, readBoard, news } = setup();
+  const wick = () => game.state.entities.wick;
+  const away = () => {
+    at({ x: 0, z: 45 });
+    for (let i = 0; i < 15; i++) tick();
+  };
+  const start = { ...p.pos };
   expect(game.state.rumors).toEqual([]);
-  expect(game.state.quests.filter((q) => q.status !== 'offered').map((q) => q.id)).toEqual(['charter']);
+  expect(game.state.quests.every((q) => q.status === 'offered')).toBe(true);
+  // He waits, however long it takes.
+  away();
+  expect(wick()).toBeDefined();
+  // Within reach of where you start.
+  at(start);
+  game.handle({ type: 'interact', entityId: p.id, targetId: 'wick' });
+  expect(news()).toEqual(['questStarted charter']);
+  for (let i = 0; i < 15; i++) tick();
+  // Not even when you wake up beside him.
+  game.handle({ type: 'debug', entityId: p.id, action: { kind: 'teleport', to: 'base' } });
+  tick();
+  expect(wick()).toBeDefined();
+  away();
+  expect(wick()).toBeUndefined();
+  readBoard();
+  for (let i = 0; i < 15; i++) tick();
+  expect(wick()).toBeUndefined();
+  expect(news()).toEqual([]);
+});
+
+it('still has the corporal waiting in a save from before you spoke to him', () => {
+  const { game, quest } = setup();
+  game.load(game.save());
+  expect(game.state.entities.wick).toBeDefined();
+  expect(quest('charter').status).toBe('offered');
+});
+
+it('goes on with the charter in a save from before there was anybody to hand it over', () => {
+  const { game, quest } = setup();
+  const save = game.save();
+  save.people = [];
+  save.quests = [];
+  game.load(save);
+  expect(quest('charter').status).toBe('active');
+  expect(game.state.entities.wick).toBeUndefined();
 });
 
 it('takes the charter in order, though the smith may be met first', () => {
   const { game, p, tick, quest, news } = setup();
   const at = () => currentStep(quest('charter'));
+  quest('charter').status = 'active';
   game.state.told.push('joss-saved');
   tick();
   expect(at()).toBe(0);
