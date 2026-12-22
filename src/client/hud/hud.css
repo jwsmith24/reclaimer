@@ -926,6 +926,15 @@ button.glow {
   padding: 10px;
   font-size: 12px;
 }
+/* Without the height for both, it stands beside the bag rather than over it. */
+@media (max-height: 960px) {
+  .hud:not(.touch) .help-panel {
+    right: 220px;
+  }
+}
+.hud:not(.touch) .modal {
+  z-index: 6;
+}
 .help-close {
   position: sticky;
   top: 0;
