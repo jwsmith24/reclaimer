@@ -91,6 +91,18 @@
       "description": "Old Ferrow's yew bow, strung again with spider silk. It pulls true."
     }
   },
+  "relics": {
+    "burialBuckle": {
+      "name": "Corroded Buckle",
+      "description": "Morvane work, from when there was money for it. Mostly rust now.",
+      "scrap": { "ore": 1 }
+    },
+    "burialSword": {
+      "name": "Rusted Burial Sword",
+      "description": "Buried with its owner, who had not finished with it. Too far gone to hold an edge.",
+      "scrap": { "ore": 2 }
+    }
+  },
   "keys": {
     "mineKey": {
       "name": "Strongbox Key",

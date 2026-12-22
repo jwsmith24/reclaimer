@@ -63,7 +63,11 @@
       "leashDistance": 30,
       "respawnSeconds": null,
       "wanderRadius": 0,
-      "riseSeconds": 1.6
+      "riseSeconds": 1.6,
+      "loot": [
+        { "item": "burialBuckle", "chance": 0.75, "min": 1, "max": 1 },
+        { "item": "burialSword", "chance": 0.3, "min": 1, "max": 1 }
+      ]
     },
     "spider": {
       "name": "Mine Spider",

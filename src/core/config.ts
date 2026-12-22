@@ -11,7 +11,7 @@ import questsJson from '../config/quests.json';
 import itemsJson from '../config/items.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
-import type { AbilityId, AmmoId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, GameState, GearId, ItemId, KeyId, Material, NodeType, QuestGoal, StructureKind, UpgradeId, WorkOutput } from './types';
+import type { AbilityId, AmmoId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, GameState, GearId, ItemId, KeyId, Material, NodeType, QuestGoal, RelicId, StructureKind, UpgradeId, WorkOutput } from './types';
 
 export interface GearConfig {
   name: string;
@@ -42,6 +42,8 @@ export interface ItemsConfig {
   /** Weapon damage with nothing in the main hand. */
   unarmedDamage: number;
   gear: Record<GearId, GearConfig>;
+  /** Grave goods, and what one gives when broken down at the stash. */
+  relics: Record<RelicId, { name: string; description: string; scrap: Partial<Record<Material, number>> }>;
   keys: Record<KeyId, { name: string; description: string }>;
   ammo: Record<AmmoId, { name: string; description: string }>;
   upgrades: Record<UpgradeId, UpgradeConfig>;

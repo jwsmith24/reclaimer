@@ -4,7 +4,7 @@
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type GameConfig, type NodeConfig } from './config';
 import { createInitialState } from './setup';
-import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, isLootableBy, knownRecipes, nearestInteraction, radiusOf, stockOf, totalArmor, treeGap } from './interact';
+import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, isLootableBy, knownRecipes, nearestInteraction, radiusOf, scrapOf, stockOf, totalArmor, treeGap } from './interact';
 import type {
   AbilityId,
   BagEntity,
@@ -26,7 +26,7 @@ import type {
   Vec2,
 } from './types';
 import { goalProgress, questFor, stepDone } from './quests';
-import { EQUIP_SLOTS, isGear, isMaterial, MATERIALS, type EquipSlot, isUpgrade, type GearId, type ItemId, type WorkOutput } from './types';
+import { EQUIP_SLOTS, isGear, isMaterial, isRelic, MATERIALS, type EquipSlot, isUpgrade, type GearId, type ItemId, type RelicId, type WorkOutput } from './types';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
@@ -1257,13 +1257,16 @@ export class Game {
   }
 
   /** Breaks down a piece of gear from the bag; its materials go straight into the stash. */
-  private scrap(p: PlayerEntity, bagIndex: number, item: GearId) {
+  /** Breaks down what is in a bag slot, the whole stack of it. */
+  private scrap(p: PlayerEntity, bagIndex: number, item: GearId | RelicId) {
     if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the outpost stash');
-    if (!isGear(item) || p.bag[bagIndex]?.item !== item) return;
-    const gc = this.cfg.items.gear[item];
-    if (!gc.scrap) return this.error(p, `The ${gc.name} is not something you break down`);
+    const slot = p.bag[bagIndex];
+    if (!slot || slot.item !== item || !(isGear(item) || isRelic(item))) return;
+    const gc = isGear(item) ? this.cfg.items.gear[item] : this.cfg.items.relics[item];
+    const scrap = scrapOf(item, this.cfg);
+    if (!scrap) return this.error(p, `The ${gc.name} is not something you break down`);
     p.bag[bagIndex] = null;
-    for (const [m, n] of Object.entries(gc.scrap)) this.state.stash[m as Material] += n ?? 0;
+    for (const [m, n] of Object.entries(scrap)) this.state.stash[m as Material] += (n ?? 0) * slot.count;
     this.emit({ type: 'notice', message: `You break down the ${gc.name}. The scraps are in the stash.`, tone: 'good' });
   }
 

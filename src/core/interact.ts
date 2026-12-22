@@ -3,8 +3,8 @@
 // prompt always names the thing E would use.
 import type { GameConfig } from './config';
 import { bagCount } from './bag';
-import type { AbilityId, EnemyEntity, Entity, GameState, Material, PlayerEntity, Vec2 } from './types';
-import { isGear } from './types';
+import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, Vec2 } from './types';
+import { isGear, isRelic } from './types';
 import { dist, isFacing, type World } from './world';
 
 /** Collision radius used for edge-to-edge reach checks. */
@@ -42,6 +42,10 @@ export function hasAbility(equipment: PlayerEntity['equipment'], id: AbilityId, 
   if (!Object.values(cfg.items.gear).some((g) => g.grants === id)) return true;
   return Object.values(equipment).some((g) => g && cfg.items.gear[g].grants === id);
 }
+
+/** What one of an item gives when broken down at the stash, if it can be. */
+export const scrapOf = (item: ItemId, cfg: GameConfig): Partial<Record<Material, number>> | undefined =>
+  isGear(item) ? cfg.items.gear[item].scrap : isRelic(item) ? cfg.items.relics[item].scrap : undefined;
 
 /** How much of a material there is to craft with: the stash and the bag together. */
 export const stockOf = (state: Pick<GameState, 'stash'>, p: PlayerEntity, m: Material) => state.stash[m] + bagCount(p.bag, m);

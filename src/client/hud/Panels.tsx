@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, Material } from '../../core/types';
-import { isGear, isMaterial, isUpgrade, MATERIALS } from '../../core/types';
-import { knownRecipes, stockOf } from '../../core/interact';
+import { isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
+import { knownRecipes, scrapOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
@@ -60,25 +60,28 @@ function Cost({ cost, times = 1, carried = false }: { cost: Partial<Record<Mater
 
 // --------------------------------------------------------------------------
 
-/** Gear in the bag that can be broken down. Each needs a second click, since there is no undo. */
+/** Gear and grave goods in the bag that can be broken down. Each needs a second click, since there is no undo. */
 function ScrapList() {
   const bag = useGame((s) => localPlayer(s)!.bag);
   const [arming, setArming] = useState<string | null>(null);
-  const gear = bag.flatMap((s, bagIndex) => (s && isGear(s.item) && config.items.gear[s.item].scrap ? [{ item: s.item, bagIndex }] : []));
-  if (!gear.length) return <p className="hint">Unwanted gear in your bag can be scrapped here for materials.</p>;
+  const gear = bag.flatMap((s, bagIndex) => (s && (isGear(s.item) || isRelic(s.item)) && scrapOf(s.item, config) ? [{ item: s.item, count: s.count, bagIndex }] : []));
+  if (!gear.length) return <p className="hint">Unwanted gear and grave goods in your bag can be scrapped here for materials.</p>;
   return (
     <div className="scrap-list">
-      <div className="wo-title">Scrap gear from your bag</div>
-      {gear.map(({ item, bagIndex }) => {
+      <div className="wo-title">Scrap from your bag</div>
+      {gear.map(({ item, count, bagIndex }) => {
         const key = `${bagIndex}-${item}`;
         const armed = arming === key;
         return (
           <div key={key} className="stash-row">
             <span className="stash-icon">{MAT_ICON[item]}</span>
-            <span className="stash-name">{MAT_NAME[item]}</span>
+            <span className="stash-name">
+              {MAT_NAME[item]}
+              {count > 1 && ` ×${count}`}
+            </span>
             <span className="hint scrap-yield">
-              {Object.entries(config.items.gear[item].scrap ?? {})
-                .map(([m, n]) => `+${n} ${MAT_NAME[m as Material]}`)
+              {Object.entries(scrapOf(item, config) ?? {})
+                .map(([m, n]) => `+${n * count} ${MAT_NAME[m as Material]}`)
                 .join(', ')}
             </span>
             <span className="stash-actions">

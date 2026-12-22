@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, GameState, GearId, ItemId, KeyId, UpgradeId, WorkOutput } from '../../core/types';
-import { ABILITY_ORDER, GEAR, isGear, isMaterial, UPGRADES } from '../../core/types';
+import { ABILITY_ORDER, GEAR, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, totalArmor } from '../../core/interact';
 import { controller } from '../controller';
@@ -363,6 +363,17 @@ function WolfHoodIcon() {
   );
 }
 
+/** A bent belt buckle, green and brown with age. */
+function BuckleIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M5 6 L18 4.5 L20 17.5 L6.5 19.5 Z" fill="none" stroke="#8a5a3c" strokeWidth="3.4" strokeLinejoin="round" />
+      <path d="M5 6 L18 4.5 M20 17.5 L13 18.5" stroke="#6f8a6c" strokeWidth="1.5" />
+      <path d="M5.8 13 L20.5 10.5" stroke="#a9764e" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function KeyIcon() {
   return (
     <svg viewBox="0 0 24 24" className="sword-icon">
@@ -395,6 +406,8 @@ const MAT_ICON: Record<ItemId | WorkOutput, ReactNode> = {
   wolfhideJerkin: <JerkinIcon />,
   wolfhideSatchel: '🎒',
   morvaneAmulet: <AmuletIcon />,
+  burialBuckle: <BuckleIcon />,
+  burialSword: <SwordIcon blade="#8d5a40" edge="#4a2c1f" />,
   mineKey: <KeyIcon />,
 };
 const MAT_NAME = {
@@ -409,6 +422,7 @@ const MAT_NAME = {
   arrow: config.items.ammo.arrow.name,
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
   ...Object.fromEntries(UPGRADES.map((u) => [u, config.items.upgrades[u].name])),
+  ...Object.fromEntries(RELICS.map((r) => [r, config.items.relics[r].name])),
   mineKey: config.items.keys.mineKey.name,
 } as Record<ItemId | WorkOutput, string>;
 export { MAT_ICON, MAT_NAME };
@@ -438,13 +452,13 @@ export function BagPanel() {
               <div
                 key={i}
                 className={`bag-slot ${gear || s?.item === 'arrow' ? 'gear' : ''}`}
-                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}\nBreak it down at the stash` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
                 onClick={gear || s?.item === 'arrow' ? () => sendIntent({ type: 'equip', bagIndex: i }) : undefined}
               >
                 {s && (
                   <>
                     <span className="slot-icon">{MAT_ICON[s.item]}</span>
-                    {(isMaterial(s.item) || s.item === 'arrow') && <span className="slot-count">{s.count}</span>}
+                    {(isMaterial(s.item) || isRelic(s.item) || s.item === 'arrow') && <span className="slot-count">{s.count}</span>}
                   </>
                 )}
               </div>

@@ -27,11 +27,15 @@ export const EQUIP_SLOTS = ['mainHand', 'offHand', 'ranged', 'head', 'chest', 'n
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 /** Things that open other things. They can't be stashed, worn, or scrapped. */
 export type KeyId = 'mineKey';
+/** Things buried with the dead. No use as they are: they are carried home and broken down at the stash. */
+export const RELICS = ['burialBuckle', 'burialSword'] as const;
+export type RelicId = (typeof RELICS)[number];
 /** Shot from a bow. They stay in the bag: the stash does not take them. */
 export type AmmoId = 'arrow';
-/** Anything a bag slot can hold. Only materials and arrows stack. */
-export type ItemId = Material | GearId | KeyId | AmmoId;
+/** Anything a bag slot can hold. Only materials, relics and arrows stack. */
+export type ItemId = Material | GearId | RelicId | KeyId | AmmoId;
 export const isGear = (item: ItemId | UpgradeId): item is GearId => (GEAR as readonly string[]).includes(item);
+export const isRelic = (item: ItemId | UpgradeId): item is RelicId => (RELICS as readonly string[]).includes(item);
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
@@ -308,7 +312,7 @@ export type Intent =
   /** Pick up a quest from the rumor board. */
   | { type: 'acceptQuest'; entityId: string; questId: string }
   /** Break down gear in the bag. `item` guards against the slot having changed since the click. */
-  | { type: 'scrap'; entityId: string; bagIndex: number; item: GearId }
+  | { type: 'scrap'; entityId: string; bagIndex: number; item: GearId | RelicId }
   | { type: 'withdraw'; entityId: string; material: Material; count: number }
   | { type: 'build'; entityId: string; building: BuildingId }
   | { type: 'workOrder'; entityId: string; building: BuildingId; output: WorkOutput; count: number }
