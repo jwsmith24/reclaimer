@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, Material } from '../../core/types';
-import { isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
+import { isFood, isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
 import { knownRecipes, scrapOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
-import { buildProgress, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
+import { buildProgress, foodStat, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
@@ -65,7 +65,7 @@ function ScrapList() {
   const bag = useGame((s) => localPlayer(s)!.bag);
   const [arming, setArming] = useState<string | null>(null);
   const gear = bag.flatMap((s, bagIndex) => (s && (isGear(s.item) || isRelic(s.item)) && scrapOf(s.item, config) ? [{ item: s.item, count: s.count, bagIndex }] : []));
-  if (!gear.length) return <p className="hint">Unwanted gear and grave goods in your bag can be scrapped here for materials.</p>;
+  if (!gear.length) return null;
   return (
     <div className="scrap-list">
       <div className="wo-title">Scrap from your bag</div>
@@ -88,7 +88,8 @@ function ScrapList() {
               <button
                 className={armed ? 'armed' : ''}
                 onBlur={() => setArming(null)}
-                onPointerLeave={() => setArming(null)}
+                // Lifting a finger counts as leaving, which would undo every first tap.
+                onPointerLeave={(e) => e.pointerType !== 'touch' && setArming(null)}
                 onClick={() => {
                   if (armed) sendIntent({ type: 'scrap', bagIndex, item });
                   setArming(armed ? null : key);
@@ -112,6 +113,8 @@ function StashPanel() {
   return (
     <Modal title="Outpost Stash" onClose={close}>
       <p className="flavor">Anything stored here is safe. It never drops when you fall.</p>
+      {/* First, so it is in sight without scrolling on a phone. */}
+      <ScrapList />
       <div className="stash-grid">
         {MATERIALS.map((m) => (
           <div key={m} className="stash-row">
@@ -137,8 +140,7 @@ function StashPanel() {
       <button className="primary" disabled={!carrying} onClick={() => sendIntent({ type: 'deposit' })}>
         Deposit all resources ({carrying})
       </button>
-      <p className="hint">Herbs fuel Bandage (4). Keep a few in your bag.</p>
-      <ScrapList />
+      <p className="hint">Herbs fuel Bandage (4). Keep a few in your bag. Unwanted gear and grave goods in your bag can be scrapped here for materials.</p>
     </Modal>
   );
 }
@@ -481,6 +483,7 @@ function CampfirePanel() {
               </div>
               <div className="hint">
                 {isGear(r.output) && <>{gearStat(r.output)} · </>}
+                {isFood(r.output) && <div>{foodStat(r.output)}</div>}
                 <Cost cost={r.cost} carried />
               </div>
             </div>

@@ -898,3 +898,51 @@ describe('Wolfhide Satchel', () => {
     expect(p().bag).toHaveLength(9);
   });
 });
+
+describe('Roast Wolf', () => {
+  const eatAt = (g: ReturnType<typeof setup>, bagIndex = 0) => g.game.handle({ type: 'eat', entityId: g.p().id, bagIndex });
+
+  it('is roasted at the campfire, and lifts health and energy for ten minutes', () => {
+    const g = setup();
+    const { game, advance, p, teleport } = g;
+    const food = game.cfg.items.food.roastMeat;
+    const { maxHealth, energyRegenPerSecond } = game.cfg.player;
+    game.state.stash.meat = 4;
+    const fire = Object.values(game.state.entities).find((e) => e.type === 'structure' && e.structure === 'campfire')!;
+    teleport(fire.pos.x, fire.pos.z + 2);
+    for (let i = 0; i < 3; i++) game.handle({ type: 'craft', entityId: p().id, item: 'roastMeat' });
+    expect(p().bag[0]).toEqual({ item: 'roastMeat', count: 2 });
+    expect(game.state.stash.meat).toBe(0);
+    teleport(0, 40);
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') e.state = 'dead';
+    eatAt(g);
+    expect([p().hp, p().maxHp]).toEqual([maxHealth + food.health, maxHealth + food.health]);
+    p().energy = 0;
+    advance(1000);
+    expect(p().energy).toBeCloseTo(energyRegenPerSecond + food.energyPerSecond, 0);
+    // A second helping starts the clock again, and neither stacks nor heals.
+    advance(300_000);
+    p().hp = 100;
+    eatAt(g);
+    expect([p().hp, p().maxHp]).toEqual([100, maxHealth + food.health]);
+    advance(food.seconds * 1000 - 5000);
+    expect(p().maxHp).toBe(maxHealth + food.health);
+    advance(6000);
+    expect([p().hp, p().maxHp]).toEqual([maxHealth, maxHealth]);
+    expect(p().auras).toEqual([]);
+  });
+
+  it('can not be eaten in a fight, and is lost on dying', () => {
+    const g = setup();
+    const { game, p } = g;
+    p().bag[0] = { item: 'roastMeat', count: 2 };
+    eatAt(g);
+    const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    Object.assign(wolf, { state: 'chase', targetId: p().id });
+    eatAt(g);
+    expect(p().bag[0]?.count).toBe(1);
+    expect(errors(game.drainEvents())).toContain("You can't eat in the middle of a fight");
+    (game as unknown as { killPlayer(x: PlayerEntity): void }).killPlayer(p());
+    expect([p().hp, p().maxHp]).toEqual([game.cfg.player.maxHealth, game.cfg.player.maxHealth]);
+  });
+});

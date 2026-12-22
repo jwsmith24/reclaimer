@@ -754,9 +754,9 @@ button.glow {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--panel-edge);
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--panel-edge);
 }
 .scrap-list .stash-actions button {
   width: 60px;
@@ -925,6 +925,15 @@ button.glow {
   border-radius: 6px;
   padding: 10px;
   font-size: 12px;
+}
+/* Without the height for both, it stands beside the bag rather than over it. */
+@media (max-height: 960px) {
+  .hud:not(.touch) .help-panel {
+    right: 220px;
+  }
+}
+.hud:not(.touch) .modal {
+  z-index: 6;
 }
 .help-close {
   position: sticky;
@@ -1716,7 +1725,8 @@ body {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
-.app {
+/* Only the 3D view: Safari would carry this into the panels too, and then they could not be scrolled. */
+.viewport {
   touch-action: none;
 }
 .hud button {
@@ -2073,4 +2083,18 @@ body {
   .touch .rumor-cards {
     grid-template-columns: 1fr;
   }
+}
+
+/* -------------------------------------------------------------- meals */
+
+.player-frame .aura {
+  pointer-events: auto;
+}
+.player-frame .aura.ward {
+  margin-left: 0;
+}
+.aura.fed {
+  color: #ffe3b0;
+  background: #5c3a18;
+  border-color: #c98a3c;
 }

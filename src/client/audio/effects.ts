@@ -70,6 +70,8 @@ onGameEvent((e: GameEvent) => {
       return;
     case 'warded':
       return play('heal', { volume: 0.7 });
+    case 'ate':
+      return play('heal', { volume: 0.4 });
     case 'itemAdded':
       if (e.item === 'wood' && performance.now() - choppedAt < 1500) play('treeFall', { volume: 0.7 });
       return play(e.item === 'ore' || isGear(e.item) ? 'coins' : 'take', { volume: 0.35 });

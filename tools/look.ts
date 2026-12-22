@@ -1,0 +1,44 @@
+// Pictures of places in the game, to check models and scenery by eye.
+//   npm run look                          every view
+//   npm run look -- crypt hero            only these
+//   npm run look -- --at 12,30,1.57       anywhere: x,z and which way to face
+// --gear wolfhide|iron, --hud, --phone
+import { parseArgs } from 'node:util';
+import type { DebugGearSet } from '../src/core/types';
+import zone from '../src/config/zone-forest.json' with { type: 'json' };
+import { OUT, studio, type View } from './studio.ts';
+
+/** Add a view here for each new place. */
+const VIEWS: Record<string, View> = {
+  hero: { x: 0, z: -14, camYaw: Math.PI + 0.5, pitch: 0.15, dist: 4 },
+  outpost: { x: 0, z: -18, pitch: 0.35, dist: 10 },
+  forest: { x: 0, z: 14, dist: 9 },
+  hunter: { x: zone.hunter.x - 2.2, z: zone.hunter.z + 2.8, yaw: 2.4, camYaw: 3, pitch: 0.4, dist: 4.5 },
+  ogre: { x: zone.ogre.x, z: zone.ogre.z - 9, dist: 9 },
+  crypt: { x: 55, z: 66, yaw: Math.PI / 2, dist: 9 },
+  insideCrypt: { x: 300, z: 13, pitch: 0.35, dist: 11 },
+  insideMine: { x: -300, z: 17, pitch: 0.35, dist: 9 },
+};
+
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { at: { type: 'string' }, gear: { type: 'string' }, hud: { type: 'boolean' }, phone: { type: 'boolean' } },
+});
+const chosen = Object.entries(VIEWS).filter(([name]) => (positionals.length ? positionals.includes(name) : !values.at));
+const unknown = positionals.filter((name) => !VIEWS[name]);
+if (unknown.length) throw new Error(`No view called ${unknown.join(', ')}. There are ${Object.keys(VIEWS).join(', ')}.`);
+if (values.at) {
+  const [x, z, yaw = 0] = values.at.split(',').map(Number);
+  chosen.push(['at', { x, z, yaw }]);
+}
+
+await studio(values, async (s) => {
+  if (values.gear) await s.debug({ kind: 'equipSet', set: values.gear as DebugGearSet });
+  for (const [name, view] of chosen) {
+    await s.stand(view);
+    // For the camera to arrive and what is new here to load.
+    await s.page.waitForTimeout(1500);
+    await s.shoot(name);
+    console.log(`${OUT}/${name}.png`);
+  }
+});

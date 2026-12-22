@@ -11,7 +11,7 @@ import questsJson from '../config/quests.json';
 import itemsJson from '../config/items.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
-import type { AbilityId, AmmoId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, GameState, GearId, ItemId, KeyId, Material, NodeType, QuestGoal, RelicId, StructureKind, UpgradeId, WorkOutput } from './types';
+import type { AbilityId, AmmoId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, QuestGoal, RelicId, StructureKind, UpgradeId, WorkOutput } from './types';
 
 export interface GearConfig {
   name: string;
@@ -44,6 +44,8 @@ export interface ItemsConfig {
   gear: Record<GearId, GearConfig>;
   /** Grave goods, and what one gives when broken down at the stash. */
   relics: Record<RelicId, { name: string; description: string; scrap: Partial<Record<Material, number>> }>;
+  /** Meals: what one adds to health and to energy every second, and for how long. Another only starts the time again. */
+  food: Record<FoodId, { name: string; description: string; health: number; energyPerSecond: number; seconds: number }>;
   keys: Record<KeyId, { name: string; description: string }>;
   ammo: Record<AmmoId, { name: string; description: string }>;
   upgrades: Record<UpgradeId, UpgradeConfig>;

@@ -26,7 +26,7 @@ import type {
   Vec2,
 } from './types';
 import { goalProgress, questFor, stepDone } from './quests';
-import { EQUIP_SLOTS, isGear, isMaterial, isRelic, MATERIALS, type EquipSlot, isUpgrade, type GearId, type ItemId, type RelicId, type WorkOutput } from './types';
+import { EQUIP_SLOTS, isFood, isGear, isMaterial, isRelic, MATERIALS, type EquipSlot, isUpgrade, type GearId, type ItemId, type RelicId, type WorkOutput } from './types';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
@@ -145,6 +145,8 @@ export class Game {
         return this.acceptQuest(p, intent.questId);
       case 'deposit':
         return this.deposit(p);
+      case 'eat':
+        return this.eat(p, intent.bagIndex);
       case 'scrap':
         return this.scrap(p, intent.bagIndex, intent.item);
       case 'withdraw':
@@ -272,6 +274,32 @@ export class Game {
     return 'bag';
   }
 
+  private eat(p: PlayerEntity, bagIndex: number) {
+    const item = p.bag[bagIndex]?.item;
+    if (!item || !isFood(item)) return;
+    if (p.cast) return this.error(p, 'You are busy');
+    if (this.isEngaged(p)) return this.error(p, "You can't eat in the middle of a fight");
+    const { name, health, energyPerSecond, seconds } = this.cfg.items.food[item];
+    bagRemove(p.bag, item, 1);
+    const hp = p.hp;
+    const before = p.maxHp;
+    this.endMeal(p);
+    p.maxHp += health;
+    // The new health comes full, but eating again is not a way to heal.
+    p.hp = Math.min(p.maxHp, hp + Math.max(0, p.maxHp - before));
+    p.auras.push({ id: 'fed', name: 'Well Fed', magnitude: 0, meal: { health, energyPerSecond }, expiresAt: this.state.now + seconds * 1000 });
+    this.emit({ type: 'ate', entityId: p.id, item });
+    this.emit({ type: 'notice', message: `You eat the ${name}. +${health} health and +${energyPerSecond} energy a second for ${Math.round(seconds / 60)} minutes.`, tone: 'good' });
+  }
+
+  private endMeal(p: PlayerEntity) {
+    const fed = p.auras.find((a) => a.id === 'fed');
+    if (!fed) return;
+    p.maxHp -= fed.meal?.health ?? 0;
+    p.hp = Math.min(p.hp, p.maxHp);
+    p.auras = p.auras.filter((a) => a !== fed);
+  }
+
   private craft(p: PlayerEntity, item: ItemId) {
     const { items, player } = this.cfg;
     const r = knownRecipes(this.state.flags, this.cfg).find((x) => x.output === item);
@@ -303,8 +331,14 @@ export class Game {
   private updatePlayer(p: PlayerEntity, dt: number) {
     const now = this.state.now;
     const pc = this.cfg.player;
+    const fed = p.auras.find((a) => a.id === 'fed');
+    if (fed && fed.expiresAt <= now) {
+      this.endMeal(p);
+      this.emit({ type: 'notice', message: 'Your meal has worn off.', tone: 'info' });
+    }
     p.auras = p.auras.filter((a) => a.expiresAt > now);
-    p.energy = Math.min(p.maxEnergy, p.energy + pc.energyRegenPerSecond * dt);
+    const energyRegen = pc.energyRegenPerSecond + (p.auras.find((a) => a.id === 'fed')?.meal?.energyPerSecond ?? 0);
+    p.energy = Math.min(p.maxEnergy, p.energy + energyRegen * dt);
     // Sprinting drains energy while actually moving; at zero it stops.
     if (p.sprinting && now - p.lastMoveAt < 250) {
       p.energy -= pc.sprintEnergyPerSecond * dt;
@@ -776,6 +810,7 @@ export class Game {
     }
 
     p.bag = p.bag.map(() => null);
+    this.endMeal(p);
     p.hp = p.maxHp;
     p.energy = p.maxEnergy;
     p.cast = null;
@@ -1517,6 +1552,7 @@ export class Game {
         this.state.stash.herb += 5;
         this.state.stash.pelt += 10;
         this.state.stash.silk += 8;
+        this.state.stash.meat += 4;
         this.emit({ type: 'notice', message: 'Debug: materials added to the stash.', tone: 'info' });
         return;
       case 'killTarget': {

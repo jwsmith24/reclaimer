@@ -1,0 +1,75 @@
+import { expect, test } from './test';
+
+test('the hero is called Reclaimer unless given a name', async ({ play, page }) => {
+  await page.goto('/');
+  await expect(page.locator('#player-name')).toHaveAttribute('placeholder', 'Reclaimer');
+  await play.start();
+  await expect(page.locator('.player-name')).toHaveText('Reclaimer');
+  await play.start('Ash');
+  await expect(page.locator('.player-name')).toHaveText('Ash');
+});
+
+test('scrapping takes two presses, and offers only what is in the bag', async ({ play, page }) => {
+  await play.start();
+  await play.give([{ item: 'ironBlade', count: 1 }]);
+  await play.openBag();
+  // Worn in place of the wooden sword, which goes to the bag.
+  await play.press(page.locator('.bag-grid .gear'));
+  await expect.poll(async () => (await play.state()).mainHand).toBe('ironBlade');
+  await play.openBag();
+  await play.give([{ item: 'woodenSword', count: 1 }, { item: 'burialBuckle', count: 3 }]);
+  await play.use('stash', 'Stash');
+
+  const rows = play.modal.locator('.scrap-list .stash-row');
+  await expect(rows.locator('.stash-name')).toHaveText(['Wooden Sword', 'Corroded Buckle ×3']);
+  // In sight without scrolling.
+  await expect(rows.last()).toBeInViewport({ ratio: 1 });
+
+  await play.press(rows.first().getByRole('button'));
+  await expect(rows.first().getByRole('button')).toHaveText('Confirm');
+  expect((await play.state()).stash.wood).toBe(0);
+  await play.press(rows.first().getByRole('button'));
+  await expect(rows).toHaveCount(1);
+  await play.press(rows.first().getByRole('button'));
+  await play.press(rows.first().getByRole('button'));
+  await expect(rows).toHaveCount(0);
+  expect(await play.state()).toMatchObject({ bag: [], mainHand: 'ironBlade', stash: { wood: 2, ore: 3 } });
+});
+
+test('wolf meat is roasted at the campfire and eaten from the bag', async ({ play, page }) => {
+  await play.start();
+  await play.give([{ item: 'meat', count: 3 }], { meat: 1 });
+  await play.use('campfire', 'Craft');
+  const roast = play.modal.getByRole('button', { name: 'Roast' });
+  await play.press(roast);
+  await play.press(roast);
+  await expect(roast).toBeDisabled();
+  await play.closeModal();
+
+  await play.openBag();
+  const meal = page.locator('.bag-slot', { hasText: '🍖' });
+  if (!play.touch) {
+    await meal.hover();
+    await expect(page.locator('.tooltip')).toContainText('Click to eat');
+  }
+  const before = await play.state();
+  expect(before).toMatchObject({ bag: ['roastMeat 2'], stash: { meat: 0 } });
+  await play.press(meal);
+  await expect(page.locator('.aura.fed')).toContainText('Well Fed');
+  const after = await play.state();
+  expect(after.bag).toEqual(['roastMeat 1']);
+  expect(after.maxHp).toBeGreaterThan(before.maxHp);
+  expect(after.hp).toBe(after.maxHp);
+});
+
+test('gathering is not cut short by the press that started it', async ({ play, page }) => {
+  await play.start();
+  if (play.touch) {
+    // As anyone would have, tap the ground to walk a little. The 3D view ignores stray clicks until then.
+    await page.touchscreen.tap(300, 420);
+    await page.waitForTimeout(1500);
+  }
+  // The button goes as soon as it is pressed. If the press also reached the ground behind, the hero would walk off.
+  await play.use('herb', 'Harvest');
+  await expect.poll(async () => (await play.state()).bag.join()).toMatch(/^herb/);
+});

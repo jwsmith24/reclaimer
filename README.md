@@ -14,7 +14,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Build the Lumber Yard, saw planks, build the Forge, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
 
-A short scene-setting card greets you once the world loads; sign the charter with your name (or leave it blank to stay the Charter Holder) and press Enter to begin. There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
+A short scene-setting card greets you once the world loads; sign the charter with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
 
 | Input | Action |
 | --- | --- |
@@ -64,7 +64,7 @@ Tips:
 - Abilities need your target within melee range and roughly in front of you (a 120° cone). With nothing selected, an ability picks the nearest enemy in range. Auto-attack runs whenever you are in range and facing your target.
 - Moving cancels Shoot, Bandage, and gathering, but not Heavy Swing. Taking damage breaks gathering and Bandage.
 - Bandage costs one herb from your bag. The stash hands back any resource: one, half, or all of it. Depositing never takes your gear. Gear in your bag can also be scrapped there for about half its materials, which go into the stash. So can the buckles and burial swords the Morvane dead leave behind: they are no use as they are, but there is iron in them.
-- Wolves and goblins can drop herbs, wolf pelts, and wolf meat. The crypt's dead drop nothing. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the creature respawns. Meat has no use yet.
+- Wolves and goblins can drop herbs, wolf pelts, and wolf meat. The crypt's dead drop grave goods. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the creature respawns.
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
 - Ore sits in clusters: the eastern rocks, the stony rise, and the creek ford, with two rich veins by the mine in the old ore camp.
 - Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood.
@@ -73,7 +73,7 @@ Tips:
 - At first the Forge knows only the Iron Blade. The rest are in the miners' smithing notes, locked in a strongbox at the old ore camp. Loot its key from the Mine Ogre, then open it to learn an Iron Axe (12 damage, fells old pines), Iron Shield (10% less damage taken), Iron Helmet (10%), and Iron Armor (25%). Armor from every slot adds up. Orders queue and run one at a time.
 - You start with a Wooden Sword (10 damage). Unarmed you hit for 4. The Forge's Iron Blade (14 damage) lands in your bag; click it to equip, and the old sword goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake empty-handed. A rumor about it goes up on the board. The pack never expires, and picking it up puts your weapon back in your hand.
-- The campfire makes a new Wooden Sword for 5 wood, so a death never leaves you stuck. Once you have found the hunter it also makes 10 arrows (2 wood, 1 ore), a bowstring (4 spider silk), and the Hunter's Bow (1 bowstring, once). It uses what is in your bag first, then the stash.
+- The campfire makes a new Wooden Sword for 5 wood, so a death never leaves you stuck. It also roasts 2 wolf meat into a meal: click it in your bag, outside a fight, for more health and faster energy for 10 minutes. Eating again starts the time over, and dying ends it. Once you have found the hunter it also makes 10 arrows (2 wood, 1 ore), a bowstring (4 spider silk), and the Hunter's Bow (1 bowstring, once). It uses what is in your bag first, then the stash.
 - Shoot takes 1.2 seconds, and moving spoils it. New arrows go in your quiver, which holds 30, then in your bag. They are used up, though each one that hits has a 20% chance to be found whole on the body. With a bow on your back, your blade hangs at your hip. The bow has a slot of its own, so your blade stays ready: the first blow in reach puts the bow away.
 - Mine spiders hang from the roof until you walk under them. Each usually leaves one or two silk.
 - An enemy that gives up the chase can't be hurt until it is back at its post. Then it can be fought again, at full health.
@@ -96,7 +96,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | --- | --- |
 | `abilities.json` | Costs, cast times, damage multipliers, GCD, the amulet (`mercy`: `wardSeconds`, `wardBlockChance`, `cooldown`) |
 | `player.json` | Health, energy, regen, speed, sprint, bag size, weapon and auto-attack damage |
-| `items.json` | Gear (weapon damage or armor per item), unarmed damage, campfire recipes |
+| `items.json` | Gear (weapon damage or armor per item), unarmed damage, campfire recipes, meals (health, energy, how long) |
 | `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, ogre special attacks |
 | `nodes.json` | Gather times, yields, respawn times, action prompt verbs |
 | `buildings.json` | Building costs and build times, work orders, work order speed |
@@ -137,8 +137,26 @@ src/
 | --- | --- |
 | `npm run dev` | Start the dev server |
 | `npm test` | Run the core tests (Vitest) |
+| `npm run test:e2e` | Play the game in a browser (Playwright), as described below |
+| `npm run look` | Take pictures of places in the game |
+| `npm run moves -- run` | Lay a movement out frame by frame |
 | `npm run typecheck` | Type-check everything |
 | `npm run build` | Type-check and build to `dist/` |
+
+## Browser tests
+
+The tests in `e2e/` run twice: on a desktop with mouse and keys, and on a phone-sized screen with touch. Anything a player can see or press should be checked both ways. Write each test once with the helpers in `e2e/play.ts`, where `play.press()` is a click or a tap. The phone is Chromium at an iPhone's size, so what only Safari does still needs a real one. They take about a minute without a graphics card, since only `scene.e2e.ts` draws the 3D view: it checks that something is there, not that it looks right.
+
+Once per machine, run `npx playwright install chromium`.
+
+## Checking art by eye
+
+Two tools play the real game and save pictures in `shots/`, which Git ignores:
+
+- `npm run look` pictures every place in its list, or only those named: `npm run look -- crypt hero --gear iron`. Use `--at x,z,facing` for anywhere else, `--phone` for a phone's screen, and `--hud` to keep the HUD.
+- `npm run moves -- heavySwing` puts one movement on a sheet, with the time of each frame. It steps the game's clock, so the timing is exact however slow the computer is. Choose the side with `--from side|front|back`, and the detail with `--every` (ms) and `--frames`.
+
+When you add a place or an animation, add it to the list at the top of `tools/look.ts` or `tools/moves.ts`.
 
 ## World art
 
