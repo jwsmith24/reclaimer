@@ -18,15 +18,11 @@ export interface SoundSettings {
   /** 0 to 1. */
   music: number;
   effects: number;
-  rain: Rain;
   muted: boolean;
 }
 
-export const RAINS = ['soft', 'steady', 'downpour', 'rooftop', 'storm', 'off'] as const;
-export type Rain = (typeof RAINS)[number];
-
 const KEY = 'reclaimer-sound';
-const DEFAULTS: SoundSettings = { music: 0.5, effects: 0.5, rain: 'downpour', muted: false };
+const DEFAULTS: SoundSettings = { music: 0.5, effects: 0.5, muted: false };
 
 function stored(): SoundSettings {
   try {
@@ -35,7 +31,6 @@ function stored(): SoundSettings {
     return {
       music: share(s.music, DEFAULTS.music),
       effects: share(s.effects, DEFAULTS.effects),
-      rain: RAINS.find((r) => r === s.rain) ?? DEFAULTS.rain,
       muted: s.muted === true,
     };
   } catch {
@@ -57,8 +52,6 @@ export function setSound(patch: Partial<SoundSettings>) {
   applyVolume();
   listeners.forEach((l) => l());
 }
-
-export const soundSettings = () => settings;
 
 export const useSound = () =>
   useSyncExternalStore(
@@ -216,22 +209,14 @@ export function play(id: EffectId, { at, volume = 1, pitch = 1, delay = 0 }: Pla
   source.onended = () => pan.disconnect();
 }
 
-export interface Loop {
-  gain: GainNode;
-  pan: StereoPannerNode;
-  /** Whether it has been fetched. */
-  playing: boolean;
-}
-
 /** Something that never stops, like the rain. Its volume follows `gain`. */
-export function playLoop(file: string, seconds: number): Loop | null {
+export function playLoop(file: string, seconds: number): { gain: GainNode; pan: StereoPannerNode } | null {
   if (!mixer) return null;
   const { ctx } = mixer;
   const gain = ctx.createGain();
   gain.gain.value = 0;
   const pan = ctx.createStereoPanner();
   gain.connect(pan).connect(mixer.effects);
-  const loop: Loop = { gain, pan, playing: false };
   fetchSound(ctx, file).then(
     (buffer) => {
       const s = ctx.createBufferSource();
@@ -242,9 +227,8 @@ export function playLoop(file: string, seconds: number): Loop | null {
       s.loopEnd = 0.2 + seconds;
       s.connect(gain);
       s.start(0, 0.2);
-      loop.playing = true;
     },
     (e) => console.warn(`No ${file}:`, e),
   );
-  return loop;
+  return { gain, pan };
 }

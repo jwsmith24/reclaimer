@@ -20,11 +20,7 @@ None of them asks for credit. They have it anyway, with thanks. All were cut, le
 
 | File | Title | Author |
 | --- | --- | --- |
-| `rainSoft.mp3` | [Amb Rain Loop 1](https://opengameart.org/content/amb-rain-loop-1) | Kresiek The Furry |
-| `rainSteady.mp3` | [Amb Rain Loop 2](https://opengameart.org/content/amb-rain-loop-2) | Kresiek The Furry |
-| `rainDownpour.mp3` | [Light rain and heavy rain](https://opengameart.org/content/light-rain-and-heavy-rain) | haruta |
-| `rainRooftop.mp3` | [Rain gutter loop](https://opengameart.org/content/rain-gutter-loop) | Ogrebane |
-| `rainStorm.mp3` | [Rain and thunders](https://opengameart.org/content/rain-and-thunders) | kindland |
+| `rain.mp3` | [Rain and thunders](https://opengameart.org/content/rain-and-thunders) | kindland |
 | `fire.mp3` | [Fireplace Sound Loop](https://opengameart.org/content/fireplace-sound-loop) | PagDev |
 
 ## Effects (`effects.mp3`)

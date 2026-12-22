@@ -410,22 +410,6 @@ button.glow {
   width: 100%;
   accent-color: var(--gold-bright);
 }
-.sound-rain {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-}
-.sound-rain span {
-  grid-column: 1 / -1;
-}
-.sound-rain button {
-  padding: 4px 0;
-  font-size: 11px;
-}
-.sound-rain button[aria-pressed='true'] {
-  border-color: var(--gold-bright);
-  color: var(--gold-bright);
-}
 .sound-panel .panel-title {
   margin-bottom: 0;
 }

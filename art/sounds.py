@@ -118,16 +118,10 @@ MUSIC = {
     'mineBattle': 'x_music/pursuit.wav',
     'ogre': 'Juhani%20Junkala%20-%20Epic%20Boss%20Battle%20%5BSeamlessly%20Looping%5D.wav',
 }
-LOOPS = {'fire': ('fire.wav', 20)}
-# The rains to choose from, as recorded, and where in each to start
-RAINS = {
-    'rainSoft': ('x_rain2/loop1.wav', 5),
-    'rainSteady': ('x_rain2/gopro.ogg', 104),
-    'rainDownpour': ('x_rain2/lightheavy.mp3', 42),
-    'rainRooftop': ('x_rain2/gutter.mp3', 3),
-    'rainStorm': ('x_rain2/darknight.ogg', 20),
+LOOPS = {
+    'rain': dict(file='x_rain2/darknight.ogg', start=20, seconds=30, channels=2, db=-20, kbps=128),
+    'fire': dict(file='fire.wav', seconds=20),
 }
-RAIN_SECONDS = 30
 
 
 def ffmpeg(*args, stdin=None):
@@ -224,11 +218,6 @@ def loop(name, file, seconds, start=0, channels=1, db=-24, kbps=64):
     mp3(level(np.concatenate([y[-pad:], y, y[:pad]]), 0), f'{OUT}/{name}.mp3', kbps, channels)
 
 
-def rain(name):
-    file, start = RAINS[name]
-    loop(name, file, RAIN_SECONDS, start, channels=2, db=-20, kbps=128)
-
-
 def music(name, file):
     first = ''
     if name in ('battle', 'cryptBattle'):
@@ -244,8 +233,7 @@ os.makedirs(OUT, exist_ok=True)
 os.makedirs(f'{ROOT}/src/client/audio', exist_ok=True)
 with ThreadPoolExecutor(8) as pool:
     jobs = [pool.submit(effects)]
-    jobs += [pool.submit(loop, n, *a) for n, a in LOOPS.items()]
-    jobs += [pool.submit(rain, n) for n in RAINS]
+    jobs += [pool.submit(loop, n, **a) for n, a in LOOPS.items()]
     jobs += [pool.submit(music, n, f) for n, f in MUSIC.items()]
     for j in jobs:
         j.result()
