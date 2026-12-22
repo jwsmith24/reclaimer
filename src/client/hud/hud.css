@@ -2075,3 +2075,17 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* -------------------------------------------------------------- meals */
+
+.player-frame .aura {
+  pointer-events: auto;
+}
+.player-frame .aura.ward {
+  margin-left: 0;
+}
+.aura.fed {
+  color: #ffe3b0;
+  background: #5c3a18;
+  border-color: #c98a3c;
+}

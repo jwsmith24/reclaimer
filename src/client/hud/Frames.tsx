@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { arrowsOf, bagCount, stackCap } from '../../core/bag';
-import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, GameState, GearId, ItemId, KeyId, UpgradeId, WorkOutput } from '../../core/types';
-import { ABILITY_ORDER, GEAR, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
+import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, UpgradeId, WorkOutput } from '../../core/types';
+import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, totalArmor } from '../../core/interact';
 import { controller } from '../controller';
@@ -64,7 +64,6 @@ export function PlayerFrame() {
   const p = useGame((s) => localPlayer(s)!);
   const engaged = useGame(inCombat);
   const now = useGame((s) => s.now);
-  const ward = p.auras.find((a) => a.id === 'ward');
   return (
     <div className={`unit-frame player-frame ${engaged ? 'in-combat' : ''}`}>
       <div className="portrait">{p.equipment.mainHand ? MAT_ICON[p.equipment.mainHand] : '✊'}</div>
@@ -75,7 +74,14 @@ export function PlayerFrame() {
         </div>
         <Bar value={p.hp} max={p.maxHp} cls="hp" />
         <Bar value={p.energy} max={p.maxEnergy} cls="energy" />
-        <div className="weapon-line">{p.equipment.mainHand ? MAT_NAME[p.equipment.mainHand] : 'Unarmed'}{ward && <span className="aura ward">{ward.name} {Math.max(0, Math.ceil((ward.expiresAt - now) / 1000))}s</span>}</div>
+        <div className="weapon-line">{p.equipment.mainHand ? MAT_NAME[p.equipment.mainHand] : 'Unarmed'}</div>
+        <div className="auras">
+          {p.auras.map((a) => (
+            <span key={a.id} className={`aura ${a.id}`} data-tip={a.meal && `${a.name}\n${mealStat(a.meal)}`}>
+              {a.name} {shortTime(Math.max(0, a.expiresAt - now))}
+            </span>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -385,13 +391,18 @@ function KeyIcon() {
   );
 }
 
+/** What a meal does while it lasts. */
+const mealStat = (m: { health: number; energyPerSecond: number }) => `+${m.health} health, +${m.energyPerSecond} energy a second`;
+export const foodStat = (f: FoodId) => `${mealStat(config.items.food[f])} for ${Math.round(config.items.food[f].seconds / 60)} minutes`;
+
 const MAT_ICON: Record<ItemId | WorkOutput, ReactNode> = {
   wood: '🪵',
   ore: <OreIcon />,
   herb: '🌿',
   plank: '▤',
   pelt: '🐺',
-  meat: '🍖',
+  meat: '🥩',
+  roastMeat: '🍖',
   silk: '🕸',
   bowstring: <StringIcon />,
   arrow: <ArrowIcon />,
@@ -422,6 +433,7 @@ const MAT_NAME = {
   arrow: config.items.ammo.arrow.name,
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
   ...Object.fromEntries(UPGRADES.map((u) => [u, config.items.upgrades[u].name])),
+  ...Object.fromEntries(FOODS.map((f) => [f, config.items.food[f].name])),
   ...Object.fromEntries(RELICS.map((r) => [r, config.items.relics[r].name])),
   mineKey: config.items.keys.mineKey.name,
 } as Record<ItemId | WorkOutput, string>;
@@ -451,14 +463,14 @@ export function BagPanel() {
             return (
               <div
                 key={i}
-                className={`bag-slot ${gear || s?.item === 'arrow' ? 'gear' : ''}`}
-                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}\nBreak it down at the stash` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
-                onClick={gear || s?.item === 'arrow' ? () => sendIntent({ type: 'equip', bagIndex: i }) : undefined}
+                className={`bag-slot ${gear || s?.item === 'arrow' || (s && isFood(s.item)) ? 'gear' : ''}`}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}\nBreak it down at the stash` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
+                onClick={gear || s?.item === 'arrow' ? () => sendIntent({ type: 'equip', bagIndex: i }) : s && isFood(s.item) ? () => sendIntent({ type: 'eat', bagIndex: i }) : undefined}
               >
                 {s && (
                   <>
                     <span className="slot-icon">{MAT_ICON[s.item]}</span>
-                    {(isMaterial(s.item) || isRelic(s.item) || s.item === 'arrow') && <span className="slot-count">{s.count}</span>}
+                    {(isMaterial(s.item) || isRelic(s.item) || isFood(s.item) || s.item === 'arrow') && <span className="slot-count">{s.count}</span>}
                   </>
                 )}
               </div>

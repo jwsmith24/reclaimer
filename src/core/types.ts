@@ -30,12 +30,16 @@ export type KeyId = 'mineKey';
 /** Things buried with the dead. No use as they are: they are carried home and broken down at the stash. */
 export const RELICS = ['burialBuckle', 'burialSword'] as const;
 export type RelicId = (typeof RELICS)[number];
+/** Cooked at the campfire, carried, and eaten for a while of extra strength. */
+export const FOODS = ['roastMeat'] as const;
+export type FoodId = (typeof FOODS)[number];
 /** Shot from a bow. They stay in the bag: the stash does not take them. */
 export type AmmoId = 'arrow';
-/** Anything a bag slot can hold. Only materials, relics and arrows stack. */
-export type ItemId = Material | GearId | RelicId | KeyId | AmmoId;
+/** Anything a bag slot can hold. Only materials, relics, food and arrows stack. */
+export type ItemId = Material | GearId | RelicId | FoodId | KeyId | AmmoId;
 export const isGear = (item: ItemId | UpgradeId): item is GearId => (GEAR as readonly string[]).includes(item);
 export const isRelic = (item: ItemId | UpgradeId): item is RelicId => (RELICS as readonly string[]).includes(item);
+export const isFood = (item: ItemId | UpgradeId): item is FoodId => (FOODS as readonly string[]).includes(item);
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
@@ -61,11 +65,13 @@ export type BuildingId = 'lumberYard' | 'forge' | 'tannery';
 export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit';
 
 export interface Aura {
-  id: 'slow' | 'ward';
+  id: 'slow' | 'ward' | 'fed';
   name: string;
   expiresAt: number;
   /** How much slower, or the chance to block, from 0 to 1. */
   magnitude: number;
+  /** What a meal adds while it lasts: most health, and energy every second. */
+  meal?: { health: number; energyPerSecond: number };
 }
 
 export interface Cast {
@@ -312,6 +318,7 @@ export type Intent =
   /** Pick up a quest from the rumor board. */
   | { type: 'acceptQuest'; entityId: string; questId: string }
   /** Break down gear in the bag. `item` guards against the slot having changed since the click. */
+  | { type: 'eat'; entityId: string; bagIndex: number }
   | { type: 'scrap'; entityId: string; bagIndex: number; item: GearId | RelicId }
   | { type: 'withdraw'; entityId: string; material: Material; count: number }
   | { type: 'build'; entityId: string; building: BuildingId }
@@ -361,6 +368,7 @@ export type GameEvent =
   | { type: 'healed'; targetId: string; amount: number; ability: string }
   /** A blow caught on the shield, or turned aside by a ward. It did nothing. */
   | { type: 'blocked'; sourceId: string; targetId: string; ward: boolean }
+  | { type: 'ate'; entityId: string; item: FoodId }
   | { type: 'warded'; entityId: string; ability: string }
   | { type: 'missed'; sourceId: string; targetId: string; text: string }
   | { type: 'itemAdded'; entityId: string; item: ItemId; count: number }

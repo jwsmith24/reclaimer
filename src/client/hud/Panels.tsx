@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, Material } from '../../core/types';
-import { isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
+import { isFood, isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
 import { knownRecipes, scrapOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
-import { buildProgress, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
+import { buildProgress, foodStat, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
@@ -483,6 +483,7 @@ function CampfirePanel() {
               </div>
               <div className="hint">
                 {isGear(r.output) && <>{gearStat(r.output)} · </>}
+                {isFood(r.output) && <div>{foodStat(r.output)}</div>}
                 <Cost cost={r.cost} carried />
               </div>
             </div>
