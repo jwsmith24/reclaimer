@@ -1,7 +1,9 @@
 """Shared parts for the Blender art scripts: colors, and a mesh builder that exports glTF."""
+import json
 import math
 import os
 import random
+import struct
 
 import bpy
 import numpy as np
@@ -272,6 +274,42 @@ def export_parts(out, name, parts, bones=None):
         o.data.calc_loop_triangles()
         tris += len(o.data.loop_triangles)
     print(f"ART {name}: {tris} tris, {os.path.getsize(path) // 1024} KB")
+
+
+def compact(path):
+    """Shrinks a big one-mesh glb by a third: normals in 4 bytes and colors in 8, which every loader reads."""
+    raw = open(path, "rb").read()
+    n = struct.unpack("<I", raw[12:16])[0]
+    doc, blob = json.loads(raw[20:20 + n]), raw[28 + n:]
+    out, views = b"", []
+    kinds = {v: k for m in doc["meshes"] for p in m["primitives"] for k, v in p["attributes"].items()}
+    for i, a in enumerate(doc["accessors"]):
+        view = doc["bufferViews"][a["bufferView"]]
+        data = blob[view.get("byteOffset", 0):][:view["byteLength"]]
+        extra = {k: view[k] for k in ("target",) if k in view}
+        kind = kinds.get(i, "")
+        if kind in ("NORMAL", "COLOR_0") and a["componentType"] == 5126:
+            v = np.frombuffer(data, "<f4").reshape(a["count"], -1)[:, :3]
+            if kind == "NORMAL":
+                data = np.pad(np.round(v * 127).astype("i1"), ((0, 0), (0, 1))).tobytes()
+                a["componentType"], extra["byteStride"] = 5120, 4
+            else:
+                full = np.pad(v.clip(0, 1), ((0, 0), (0, 1)), constant_values=1)
+                data = np.round(full * 65535).astype("<u2").tobytes()
+                a["componentType"], a["type"] = 5123, "VEC4"
+            a["normalized"] = True
+            a.pop("min", None), a.pop("max", None)
+        a["bufferView"] = len(views)
+        views.append({"buffer": 0, "byteOffset": len(out), "byteLength": len(data), **extra})
+        out += data + b"\0" * (-len(data) % 4)
+    doc["bufferViews"], doc["buffers"] = views, [{"byteLength": len(out)}]
+    doc["extensionsUsed"] = doc["extensionsRequired"] = ["KHR_mesh_quantization"]
+    head = json.dumps(doc, separators=(",", ":")).encode()
+    head += b" " * (-len(head) % 4)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<4sII", b"glTF", 2, 28 + len(head) + len(out)))
+        f.write(struct.pack("<I4s", len(head), b"JSON") + head + struct.pack("<I4s", len(out), b"BIN\0") + out)
+    print(f"ART compacted {os.path.basename(path)}: {os.path.getsize(path) // 1024} KB")
 
 
 def boulder(b, seed, sx, sy, h, cuts, sub=3, at=(0, 0, 0)):

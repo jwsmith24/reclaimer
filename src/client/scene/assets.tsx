@@ -25,7 +25,7 @@ export const ALL_MODELS = [
     ...['mine', 'mine_cart', 'spoil', 'bones', 'signpost', 'hammer', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
   ...[
-    ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'totem', 'interior', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
+    ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'interior', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
     ...['tomb', 'tomb_lid', 'camp', 'corin', 'spoils', 'hesk', 'maud'],
   ].map((n) => `crypt/${n}.glb`),
 ];
