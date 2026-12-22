@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { EnemyEntity, EnemyType, Entity, NodeEntity, PlayerEntity } from '../../core/types';
+import type { EnemyEntity, EnemyType, Entity, NodeEntity, PlayerEntity, StructureKind } from '../../core/types';
 import type { EnemySpecialConfig } from '../../core/config';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
@@ -53,6 +53,14 @@ function gathering(p: PlayerEntity): 'chop' | 'mine' | 'pick' | null {
   const n = c.targetId ? get(c.targetId) : undefined;
   if (n?.type !== 'node') return null;
   return n.nodeType === 'tree' ? 'chop' : n.nodeType === 'herb' ? 'pick' : 'mine';
+}
+
+/** How much of the opening clip each thing gets: a push for the door, a long heave for the tomb's lid. */
+const OPENING: Partial<Record<StructureKind, [number, number]>> = { cryptDoor: [0.05, 0.42], tomb: [0.05, 0.68] };
+function opening(p: PlayerEntity): number | null {
+  const s = p.cast?.kind === 'gather' && p.cast.targetId ? get(p.cast.targetId) : undefined;
+  const span = s?.type === 'structure' ? OPENING[s.structure] : undefined;
+  return span ? THREE.MathUtils.lerp(...span, castProgress(p.cast!)) : null;
 }
 
 /** The weapon comes out for a fight and goes back over the shoulder a few seconds after it, unless Z drew it. */
@@ -171,12 +179,13 @@ function PlayerModel({ id }: { id: string }) {
     else m.draw = Math.max(0, m.draw - (dt * 1000) / SHEATHE_MS);
     const gather = gathering(p);
     const bandaging = p.cast?.ability === 'bandage';
+    const push = opening(p);
 
     dressHero(rig, {
       equipment: p.equipment,
       upgrades: p.upgrades,
       draw: m.draw,
-      holding: gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather || bandaging ? 'nothing' : undefined,
+      holding: gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather || bandaging || push !== null ? 'nothing' : undefined,
     });
     const float = poseHero(
       rig,
@@ -191,9 +200,10 @@ function PlayerModel({ id }: { id: string }) {
         drawn: m.draw > 0.7,
         draw: m.draw,
         hasShield: p.equipment.offHand === 'ironShield',
-        shield: p.equipment.offHand === 'ironShield' && m.draw > 0.7 && !gather && !bandaging,
+        shield: p.equipment.offHand === 'ironShield' && m.draw > 0.7 && !gather && !bandaging && push === null,
         gather,
         bandaging,
+        opening: push,
         windUp: windingUp ? castProgress(p.cast!) : null,
         swing: m.swing,
         sinceSwing: now - m.swingAt,
@@ -315,6 +325,8 @@ function EnemyModel({ id }: { id: string }) {
   const initial = get(id) as EnemyEntity;
   const isOgre = initial.enemyType === 'ogre';
   const kind = CREATURES[initial.enemyType];
+  // Some of the crypt's dead never knelt.
+  const stands = /[13]$/.test(id);
   const { radius, riseSeconds = 0 } = config.enemies.types[initial.enemyType];
   const pos = useRef(new THREE.Vector3(initial.pos.x, h(initial.pos.x, initial.pos.z), initial.pos.z));
   const yaw = useRef(initial.yaw);
@@ -389,6 +401,7 @@ function EnemyModel({ id }: { id: string }) {
           fighting: e.state === 'chase' || e.state === 'attack',
           fleeing: e.state === 'flee',
           reeling,
+          stands,
           cast: e.cast ? { both: e.cast.ability === 'earthshatter', progress: castProgress(e.cast) } : null,
           sinceSlam: now - m.slamAt,
           bothSlammed: m.slam === 'earthshatter',

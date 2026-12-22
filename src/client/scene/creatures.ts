@@ -1,5 +1,7 @@
 // A rig for our skinned models, and the creatures (art/creatures.py, art/undead.py) posed bone by bone,
 // rather than from recorded clips, so wind-ups can follow the cast bar exactly.
+import { loadClip, play } from './clips';
+import zombieIdleClip from './clips/zombieIdle.json';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -105,6 +107,8 @@ export interface Motion {
   /** Since it got up, for those that wait on their knees: null while they still do. */
   sinceRise: number | null;
   riseTime: number;
+  /** Waits on its feet instead. */
+  stands: boolean;
   sinceDeath: number | null;
   fighting: boolean;
   fleeing: boolean;
@@ -378,11 +382,13 @@ export function poseGoblin(r: Rig, m: Motion, body: THREE.Object3D) {
   body.position.set(0, Math.abs(Math.cos(phase)) * 0.055 * walk + pulse(m.sinceSwing, 300) * 0.16 - 0.03 * run, pulse(m.sinceSwing, 320) * 0.4);
 }
 
-/** Poses the crypt's dead: on their knees until disturbed, then a dragging, lolling walk. */
+const ZOMBIE_IDLE = loadClip(zombieIdleClip);
+
+/** Poses the crypt's dead: on their knees, or swaying where they stand, until disturbed, then a dragging, lolling walk. */
 export function poseZombie(r: Rig, m: Motion, body: THREE.Object3D) {
   // 0 kneeling, 1 on its feet. It comes up in two lurches.
   const t = m.sinceRise === null ? 0 : clamp(m.sinceRise / m.riseTime, 0, 1);
-  const up = 0.35 * smooth(t, 0.1, 0.4) + 0.65 * smooth(t, 0.55, 1);
+  const up = m.stands ? 1 : 0.35 * smooth(t, 0.1, 0.4) + 0.65 * smooth(t, 0.55, 1);
   const down = 1 - up;
   if (m.sinceDeath !== null) {
     // The knees go first, then it falls on its face.
@@ -404,20 +410,24 @@ export function poseZombie(r: Rig, m: Motion, body: THREE.Object3D) {
   const walk = clamp(m.speed / 1, 0, 1) * up;
   const phase = m.stride * Math.PI * 2;
   const step = Math.sin(phase);
+  // On its feet and going nowhere is a clip; the rest of the way up and every step are ours.
+  const idle = up * (1 - walk);
+  const own = 1 - idle;
+  const rise = play(r, ZOMBIE_IDLE, m.time / 4.23, idle) * idle;
   legs(r, phase, 0.42 * walk, 0.6 * walk, 0.55);
   for (const [side, s] of [['l', 1], ['r', -1]] as const) {
     // Kneeling: shins folded back along the floor. Rising, the left foot plants first.
     const fold = side === 'l' ? 1 - smooth(up, 0, 0.75) : down;
-    r.turn(`th_${side}`, -0.22 * fold - (side === 'l' ? 0.9 * pulse(up, 1) : 0) - 0.06, 0, s * 0.06);
-    r.turn(`sh_${side}`, 1.62 * fold + (side === 'l' ? 0.75 * pulse(up, 1) : 0) + 0.12);
+    r.turn(`th_${side}`, -0.22 * fold - (side === 'l' ? 0.9 * pulse(up, 1) : 0) - 0.06 * own, 0, s * 0.06 * own);
+    r.turn(`sh_${side}`, 1.62 * fold + (side === 'l' ? 0.75 * pulse(up, 1) : 0) + 0.12 * own);
     r.turn(`ft_${side}`, 0.35 * fold);
-    r.turn(`ua_${side}`, -0.55 * down - 0.1, 0, s * (0.04 + 0.1 * walk));
-    r.turn(`fa_${side}`, -1.1 * down - 0.25);
+    r.turn(`ua_${side}`, -0.55 * down - 0.1 * own, 0, s * (0.04 * own + 0.1 * walk));
+    r.turn(`fa_${side}`, -1.1 * down - 0.25 * own);
   }
   const sway = Math.sin(m.time * 1.1);
   r.turn('hips', 0, step * 0.12 * walk, Math.cos(phase) * 0.09 * walk);
-  r.turn('spine', 0.18 + 0.3 * down, 0, sway * 0.03);
-  r.turn('chest', 0.14 + 0.3 * down, -step * 0.12 * walk, -0.06);
+  r.turn('spine', 0.18 * own + 0.06 * idle + 0.3 * down, 0, sway * 0.03);
+  r.turn('chest', 0.14 * own + 0.05 * idle + 0.3 * down, -step * 0.12 * walk, -0.06 * own);
   r.turn('neck', -0.1 + 0.3 * down);
   r.turn('head', -0.12 + 0.45 * down + (t > 0 && t < 1 ? Math.sin(m.time * 23) * 0.06 : 0), Math.sin(m.time * 0.7) * 0.12 * up, (0.28 + sway * 0.06) * up);
   r.turn('jaw', 0.08 + 0.3 * up * (0.6 + 0.4 * Math.sin(m.time * 2.1)));
@@ -442,5 +452,5 @@ export function poseZombie(r: Rig, m: Motion, body: THREE.Object3D) {
     r.turn('jaw', 0.4);
   }
   body.rotation.set(0, 0, m.reeling ? Math.sin(m.time * 7) * 0.12 : 0);
-  body.position.set(0, -0.46 * down - 0.01 + Math.abs(Math.cos(phase)) * 0.03 * walk, pulse(m.sinceSwing, 420) * 0.25);
+  body.position.set(0, -0.46 * down - 0.01 * own + rise + Math.abs(Math.cos(phase)) * 0.03 * walk, pulse(m.sinceSwing, 420) * 0.25);
 }

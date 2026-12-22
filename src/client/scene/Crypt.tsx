@@ -157,9 +157,9 @@ function WayOut() {
 function Lantern() {
   const light = useRef<THREE.PointLight>(null);
   useFrame(() => {
-    light.current?.position.set(controller.pos.x + Math.sin(controller.yaw) * 0.5, 2.3, controller.pos.z + Math.cos(controller.yaw) * 0.5);
+    light.current?.position.set(controller.pos.x - Math.sin(controller.yaw) * 0.6, 3, controller.pos.z - Math.cos(controller.yaw) * 0.6);
   });
-  return <pointLight ref={light} color="#ffd2a0" intensity={9} distance={9} decay={1.3} />;
+  return <pointLight ref={light} color="#ffd2a0" intensity={6} distance={10} decay={1} />;
 }
 
 function Rooms() {

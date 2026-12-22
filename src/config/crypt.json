@@ -5,7 +5,7 @@
     { "minX": 69.5, "maxX": 84, "minZ": 62.2, "maxZ": 69.8 },
     { "minX": 72.2, "maxX": 84, "minZ": 55, "maxZ": 77 }
   ],
-  "door": { "x": 70.4, "z": 66, "name": "Morvane Crypt" },
+  "door": { "x": 70.4, "z": 66, "name": "Morvane Crypt", "openSeconds": 1.4 },
   "clearings": [
     { "x": 64, "z": 66, "r": 8.5 },
     { "x": 72, "z": 66, "r": 7 },

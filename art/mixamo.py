@@ -4,6 +4,7 @@ Download the clip from Mixamo as FBX ("without skin" is enough), then from the r
 
     uv run --python 3.13 --with bpy==5.3.1 --with numpy art/mixamo.py path/to/clip.fbx run
 
+A number after the name keeps only every so many frames, enough for slow clips: `idle.fbx idle 4`.
 That writes src/client/scene/clips/run.json. Keep the FBX itself out of the repo: Mixamo's terms
 let a game ship its animations, but not hand out the original files.
 """
@@ -16,7 +17,8 @@ import bpy
 from mathutils import Matrix, Vector as V
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-source, name = sys.argv[-2:]
+source, name, *more = sys.argv[1:]
+STEP = int(more[0]) if more else 1
 
 # Our bone, Mixamo's, and the parent whose turn it builds on
 BONES = [("hips", "Hips", None), ("spine", "Spine1", "hips"), ("chest", "Spine2", "spine"), ("neck", "Neck", "chest"), ("head", "Head", "neck")]
@@ -69,11 +71,12 @@ for f in frames:
     rise.append((at.z / tall - 1) * HIPS)
     travel.append((at.x, -at.y))
 
-# Start as the left foot lands, as our own strides do: the thigh well forward and the knee at its straightest.
+# A gait starts as the left foot lands, as our own strides do: the thigh well forward and the knee at its straightest.
 n = len(frames)
 forward = min(a[0] for a in out["th_l"])
-start = min((i for i in range(n) if out["th_l"][i][0] < forward * 0.6), key=lambda i: out["sh_l"][i][0])
-spin = lambda a: a[start:] + a[:start]
+going = math.dist(travel[0], travel[-1]) > 0.5
+start = 0 if not going else min((i for i in range(n) if out["th_l"][i][0] < forward * 0.6), key=lambda i: out["sh_l"][i][0])
+spin = lambda a: (a[start:] + a[:start])[::STEP]
 clip = {
     "rise": [round(x, 4) for x in spin(rise)],
     "bones": {b: [[round(x, 3) for x in a] for a in spin(v)] for b, v in out.items()},

@@ -111,6 +111,9 @@ describe('the way to the crypt', () => {
       enemy(id).targetId = null;
     }
     use('crypt-door');
+    // It takes a push first.
+    expect(game.world.inCrypt(p().pos)).toBe(false);
+    advance(door.openSeconds * 1000 + 100);
     expect(game.world.inCrypt(p().pos)).toBe(true);
     expect(game.drainEvents().some((e) => e.type === 'travelled')).toBe(true);
     use('crypt-exit');

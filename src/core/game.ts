@@ -477,9 +477,9 @@ export class Game {
     if (c.kind === 'gather') {
       if (now >= c.endsAt) {
         p.cast = null;
-        const tomb = this.entity(c.targetId);
+        const s = this.entity(c.targetId);
         if (c.treeIndex !== undefined) this.finishChop(p, c.treeIndex);
-        else if (tomb?.type === 'structure') this.openTomb(p, tomb);
+        else if (s?.type === 'structure') s.structure === 'cryptDoor' ? this.enterCrypt(p) : this.openTomb(p, s);
         else this.finishGather(p, c.targetId);
       }
       return;
@@ -989,11 +989,11 @@ export class Game {
       return;
     }
     if (this.isEngaged(p)) return this.error(p, 'Not while something is trying to kill you');
-    if (s.structure === 'cryptDoor') return this.enterCrypt(p);
     if (s.spent) return this.error(p, 'The tomb is empty');
     if (p.cast) return this.error(p, 'Another action is in progress');
     const now = this.state.now;
-    p.cast = { kind: 'gather', name: 'Shifting the lid', ability: null, startedAt: now, endsAt: now + interior.tomb.openSeconds * 1000, targetId: s.id };
+    const [name, seconds] = s.structure === 'cryptDoor' ? ['Forcing the door', door.openSeconds] : ['Shifting the lid', interior.tomb.openSeconds];
+    p.cast = { kind: 'gather', name, ability: null, startedAt: now, endsAt: now + seconds * 1000, targetId: s.id };
   }
 
   private enterCrypt(p: PlayerEntity) {

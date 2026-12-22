@@ -194,7 +194,7 @@ export interface CryptConfig {
   building: { x: number; z: number };
   /** The hillside that has taken most of it. Nothing walks here. */
   bank: Rect[];
-  door: { x: number; z: number; name: string };
+  door: { x: number; z: number; name: string; openSeconds: number };
   /** Decor trees are left out here, without disturbing the rest of the forest. */
   clearings: { x: number; z: number; r: number }[];
   goblins: { id: string; pack: string; x: number; z: number; yaw: number }[];

@@ -1,7 +1,12 @@
 // The hero: one skinned model from art/hero.py holding every outfit and weapon. This picks
 // which pieces show and poses the bones, using the same rig as the wolf and the ogre.
 import * as THREE from 'three';
+import { cycle, loadClip, play } from './clips';
+import armedRunClip from './clips/armedRun.json';
+import idleClip from './clips/idle.json';
+import openClip from './clips/open.json';
 import runClip from './clips/run.json';
+import sprintClip from './clips/sprint.json';
 import strafeClip from './clips/strafe.json';
 import type { EquipSlot, GearId, UpgradeId } from '../../core/types';
 import type { Angles, Rig } from './creatures';
@@ -70,6 +75,8 @@ export interface HeroMotion {
   bandaging: boolean;
   /** Progress of a Heavy Swing wind-up from 0 to 1. */
   windUp: number | null;
+  /** Pushing at a door or a lid: where in that clip, or null. */
+  opening: number | null;
   swing: 'down' | 'across' | 'heavy' | 'kick' | null;
   sinceSwing: number;
   sinceHit: number;
@@ -98,49 +105,21 @@ const WALK = [
   [0, 6, -2, -6, -12, -14, -8, 8, 9, 4, 0, -3],
 ];
 
-/** A smooth value from a looping curve. */
-function cycle(c: number[], t: number) {
-  const x = (t - Math.floor(t)) * c.length;
-  const i = Math.floor(x);
-  const u = x - i;
-  const at = (k: number) => c[(i + k + c.length) % c.length];
-  const [a, b, d, e] = [at(-1), at(0), at(1), at(2)];
-  return b + 0.5 * u * (d - a + u * (2 * a - 5 * b + 4 * d - e + u * (3 * (b - d) + e - a)));
-}
-
-interface Clip {
-  rise: number[];
-  tracks: { bone: string; curves: number[][]; mean: number }[];
-}
-
-/** A Mixamo clip baked onto our bones by art/mixamo.py. Clips start as the left foot lands. */
-const loadClip = ({ rise, bones }: { rise: number[]; bones: Record<string, number[][]> }): Clip => ({
-  rise,
-  tracks: Object.entries(bones).map(([bone, keys]) => {
-    const curves = [0, 1, 2].map((axis) => keys.map((k) => k[axis]));
-    return { bone, curves, mean: curves[0].reduce((a, b) => a + b) / keys.length };
-  }),
-});
 const RUN_CLIP = loadClip(runClip);
 /** Running to the right, side on, with the shield arm and the eyes toward the enemy. */
 const STRAFE_CLIP = loadClip(strafeClip);
-
-const otherSide = (bone: string) => (bone.endsWith('_l') ? bone.slice(0, -1) + 'r' : bone.endsWith('_r') ? bone.slice(0, -1) + 'l' : bone);
+const ARMED_RUN_CLIP = loadClip(armedRunClip);
+const SPRINT_CLIP = loadClip(sprintClip);
+const OPEN_CLIP = loadClip(openClip);
+const IDLE_CLIP = loadClip(idleClip);
 
 /**
- * Plays a clip at a weight. The clips are jogs and we cover more ground than that, so `reach`
- * opens the thighs further around their middle. Returns how far the hips ride above their rest.
+ * Where in the idle clip to be. It spends half its four seconds searching the woods to either side,
+ * too much to loop: so mostly the calm start sways back and forth, and now and then it all plays.
  */
-function play(r: Rig, clip: Clip, stride: number, weight: number, reach: number, arms: { l: number; r: number }, mirrored = false) {
-  const t = mirrored ? stride + 0.5 : stride;
-  const flip = mirrored ? -1 : 1;
-  for (const { bone: from, curves, mean } of clip.tracks) {
-    const bone = mirrored ? otherSide(from) : from;
-    const [x, y, z] = curves.map((c) => cycle(c, t));
-    const k = weight * (/^(ua|fa|hand)_/.test(bone) ? arms[bone.endsWith('l') ? 'l' : 'r'] : 1);
-    r.turn(bone, (bone.startsWith('th_') ? mean + (x - mean) * reach : x) * k, y * k * flip, z * k * flip);
-  }
-  return cycle(clip.rise, t);
+function idleAt(time: number) {
+  const u = time % 18;
+  return u < 14 ? 0.03 * Math.sin((u / 14) * Math.PI * 6) : (u - 14) / 4;
 }
 
 /** Where in the draw the hand has hold of the hilt, and the weapon changes from back to hand. */
@@ -197,7 +176,7 @@ const backingUp = (heading: number) => Math.abs(heading) > Math.PI * 0.6;
  * not the eased one: the speed changes at once, and an old stride length would make the legs whirl.
  */
 export const heroStrides = (meters: number, pace: number, heading: number, walk: number) =>
-  backingUp(heading) ? -meters / mix(2.4, 1.2, walk) : meters / mix(mix(3.7, 5.2, clamp(pace - 1, 0, 1)), 1.65, walk);
+  backingUp(heading) ? -meters / mix(2.4, 1.2, walk) : meters / mix(mix(3.7, 5.8, clamp(pace - 1, 0, 1)), 1.65, walk);
 
 /** Both arms and the body for a two-handed blow: 0 is raised over the right shoulder, 1 has landed. */
 function chop(r: Rig, t: number, low: number, k = 1) {
@@ -283,8 +262,8 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   // Running sideways with a weapon out has a clip of its own; to the left it is mirrored.
   const strafe = (m.armed ? smooth(m.draw, 0.5, 0.9) : 0) * smooth(Math.abs(m.heading), 0.95, 1.4) * (back ? 0 : 1);
   const left = m.heading > 0;
-  /** How far the shield is held by our own pose instead of the clip's, which only has it to the right. */
-  const ownShield = left ? 1 : 1 - strafe * run;
+  /** How far the shield is held by our own pose instead of a clip's. Strafing left is mirrored, so has it in the wrong hand. */
+  const ownShield = left ? 1 - run * (1 - strafe) : 1 - run;
   let rise = 0;
   if (run * strafe > 0.01) {
     const k = run * strafe;
@@ -297,17 +276,31 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   }
   if (run * (1 - strafe) > 0.01) {
     const k = run * (1 - strafe);
-    // A drawn weapon or a shield steadies its arm.
-    rise += (1 - strafe) * play(r, RUN_CLIP, m.stride, k, mix(1.2, 1.45, sprint), { l: m.shield ? 0.4 : 1, r: mix(1, 0.45, guard) });
-    r.turn('hips', 0.07 * sprint * k, heading * k);
-    r.turn('spine', 0.05 * sprint * k, -heading * 0.5 * k);
+    const ready = m.armed ? smooth(m.draw, 0.5, 0.9) : 0;
+    const gaits = [
+      [RUN_CLIP, (1 - ready) * (1 - sprint), 1.2],
+      [SPRINT_CLIP, (1 - ready) * sprint, 1.12],
+      [ARMED_RUN_CLIP, ready, mix(1.05, 1.2, sprint)],
+    ] as const;
+    for (const [clip, share, reach] of gaits) if (share > 0.01) rise += (1 - strafe) * share * play(r, clip, m.stride, k * share, reach);
+    r.turn('hips', 0.06 * sprint * ready * k, heading * k);
+    r.turn('spine', 0, -heading * 0.5 * k);
     r.turn('chest', 0, -heading * 0.5 * k);
-    r.turn('head', -0.1 * sprint * k);
-    r.turn('fa_r', -0.6 * guard * k);
   }
   if (run > 0.01) float = mix(-0.2, rise, run);
 
-  // Arms: pumping on the run, easy at rest, blade up in a fight
+  const busy = m.gather || m.bandaging || m.windUp !== null || m.opening !== null;
+  // Standing around with nothing in hand is a clip as well, turned so the hero mostly looks ahead.
+  const rest = guard || busy ? 0 : still;
+  if (rest > 0.01) {
+    play(r, IDLE_CLIP, idleAt(m.time), rest);
+    r.turn('hips', 0, 0.4 * rest);
+  }
+  if (m.opening !== null) play(r, OPEN_CLIP, m.opening, 1);
+  /** How much of the standing pose is left to us. */
+  const own = m.opening !== null ? 0 : still - rest;
+
+  // Arms: pumping on the walk, blade up in a fight
   // Each arm goes with the opposite leg, further back than forward, closing at the elbow in front.
   const pump = Math.cos(phase - 0.3) * moving * (back ? 0.5 : mix(0.72, 1.2, sprint)) * mix(1, 0.7, walk);
   const flop = Math.cos(phase - 0.9) * moving * (back ? 0.5 : mix(0.75, 1, sprint)) * mix(1, 0.45, walk);
@@ -316,18 +309,17 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   // Elbows are held bent on the run and hang nearly straight at a walk.
   const elbow = mix(-1.35, -0.36, walk);
   const out = mix(0.12, 0.04, walk) * moving;
-  const side = 0.05 + mix(0.05, -0.12, walk) * moving;
+  const side = 0.05 * (own + moving) + mix(0.05, -0.12, walk) * moving;
   r.turn('ua_l', pump * 0.7 * loose + out + breath * 0.012, -0.22 * drive * moving * loose, side + breath * 0.008);
-  r.turn('fa_l', elbow * moving + flop * 0.34 * loose - 0.26 * still);
+  r.turn('fa_l', elbow * moving + flop * 0.34 * loose - 0.26 * own);
   r.turn('hand_l', flop * 0.15);
   r.turn('ua_r', -pump * 0.7 * free + out + breath * 0.012, 0.22 * drive * moving * free, -side - breath * 0.008);
-  r.turn('fa_r', mix(elbow, -1.05, guard) * moving - flop * 0.34 * free - 0.26 * still);
+  r.turn('fa_r', mix(elbow, -1.05, guard) * moving - flop * 0.34 * free - 0.26 * own);
   r.turn('chest', breath * 0.012);
   r.turn('head', -breath * 0.01);
 
-  const busy = m.gather || m.bandaging || m.windUp !== null;
   if (guard && !busy) {
-    r.turn('hand_r', -0.4 * pace * (1 - strafe * run));
+    r.turn('hand_r', -0.4 * moving);
     if (still > 0) {
       stance(r, still);
       r.turn('ua_r', -0.5 * still, 0, -0.1 * still);
@@ -343,24 +335,6 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
       r.turn('ua_l', -0.4 * ownShield, -1.1 * ownShield, 0.12 * ownShield);
       r.turn('fa_l', (-1.15 + 0.7 * pace) * ownShield);
     }
-  } else if (!busy) {
-    // Standing around: a slouch, weight rolling slowly from one leg to the other, glancing about
-    const shift = Math.sin(m.time * 0.55) * still;
-    r.turn('hips', 0, shift * 0.05, shift * 0.05);
-    r.turn('spine', 0.07 * still, 0, -shift * 0.05);
-    r.turn('chest', 0.1 * still, 0, -shift * 0.03);
-    r.turn('neck', 0.05 * still);
-    r.turn('head', -0.15 * still, 0, shift * 0.04);
-    r.turn('th_l', -shift * 0.05, 0, -shift * 0.05);
-    r.turn('sh_l', Math.max(0, shift) * 0.14);
-    r.turn('th_r', shift * 0.05, 0, -shift * 0.05);
-    r.turn('sh_r', Math.max(0, -shift) * 0.14);
-    const look = Math.sin(m.time * 0.43) * Math.sin(m.time * 0.19);
-    r.turn('head', 0, look * 0.6 * still);
-    r.turn('chest', 0, look * 0.12 * still);
-    r.turn('th_l', -0.1 * still, 0.12 * still, 0.07 * still);
-    r.turn('sh_l', 0.14 * still);
-    r.turn('th_r', 0.02 * still, -0.1 * still, -0.05 * still);
   }
 
   if (m.gather === 'chop' || m.gather === 'mine') {
@@ -448,8 +422,8 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
 
   if (m.draw > 0 && m.draw < 1 && !busy) drawPose(r, m.draw, m.armed, m.hasShield);
 
-  body.rotation.z = -m.bank * moving;
-  return mix(-1, float, moving);
+  body.rotation.z = -m.bank * pace;
+  return mix(-1, float, pace);
 }
 
 /** Points that can touch the ground, at rest: heel, ball and toe of each foot, and the kneeling knee. */
