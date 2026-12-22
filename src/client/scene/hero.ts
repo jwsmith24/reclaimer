@@ -2,7 +2,7 @@
 // which pieces show and poses the bones, using the same rig as the wolf and the ogre.
 import * as THREE from 'three';
 import type { GearId, UpgradeId } from '../../core/types';
-import type { Rig } from './creatures';
+import type { Angles, Rig } from './creatures';
 
 export type Tool = 'axe' | 'pickaxe';
 
@@ -14,8 +14,8 @@ const OFF_HAND: Partial<Record<GearId, string>> = { ironShield: 'shield' };
 export interface Outfit {
   equipment: Record<'mainHand' | 'offHand' | 'chest' | 'head', GearId | null>;
   upgrades: UpgradeId[];
-  /** Weapon and shield in hand rather than on the back. */
-  drawn: boolean;
+  /** How far along drawing the weapon and shield is: 0 on the back, 1 in hand. */
+  draw: number;
   /** Something other than the weapon to hold: a gathering tool, or nothing at all. */
   holding?: Tool | 'nothing';
 }
@@ -26,13 +26,13 @@ export function dressHero(rig: Rig, o: Outfit) {
   const weapon = mainHand && WEAPONS[mainHand];
   const helmet = head && HEAD[head];
   const shield = offHand && OFF_HAND[offHand];
-  const inHand = o.holding ?? (o.drawn ? weapon : null);
+  const inHand = o.holding ?? (o.draw > GRAB ? weapon : null);
   const show = new Set<string | null | undefined>([
     'face',
     'clothes',
     (chest && CHEST[chest]) ?? 'vest',
     helmet || 'hair',
-    shield && (o.drawn && !o.holding ? shield : `${shield}_back`),
+    shield && (o.draw > GRAB_SHIELD && !o.holding ? shield : `${shield}_back`),
     inHand,
     weapon && inHand !== weapon ? `${weapon}_back` : null,
     weapon && weapon !== 'axe' ? 'scabbard' : null,
@@ -44,7 +44,7 @@ export function dressHero(rig: Rig, o: Outfit) {
 /** What the hero is doing this frame. Times are in milliseconds since the thing happened. */
 export interface HeroMotion {
   time: number;
-  /** 0 standing still, 1 at a run, more when sprinting. */
+  /** 0 standing still, 1 at a run, 2 at a sprint. */
   pace: number;
   /** Strides taken so far, counted from the ground covered. The left foot lands on each whole one. */
   stride: number;
@@ -54,6 +54,10 @@ export interface HeroMotion {
   bank: number;
   armed: boolean;
   drawn: boolean;
+  /** How far along drawing is, from 0 (on the back) to 1 (in hand). Sheathing runs it backward. */
+  draw: number;
+  /** Carrying a shield, on the arm or the back. */
+  hasShield: boolean;
   /** Shield on the arm, not slung on the back. */
   shield: boolean;
   gather: 'chop' | 'mine' | 'pick' | null;
@@ -91,11 +95,43 @@ function cycle(c: number[], t: number) {
   return b + 0.5 * u * (d - a + u * (2 * a - 5 * b + 4 * d - e + u * (3 * (b - d) + e - a)));
 }
 
+/** Where in the draw the hand has hold of the hilt, and the weapon changes from back to hand. */
+const GRAB = 0.46;
+/** The shield goes a little sooner, before the arm behind it would show through. */
+const GRAB_SHIELD = 0.34;
+
+/**
+ * Arm angles for the draw, worked out so the fist closes on the sheathed hilt with the blade in
+ * line, then clears the scabbard over the shoulder. The left arm reaches for the slung shield.
+ */
+const REACH: [string, Angles, Angles][] = [
+  ['ua_r', [-1.65, 0.7, -0.9], [-1.78, 0.92, -0.9]],
+  ['fa_r', [-2.31, 0.7, -0.2], [-0.66, -0.45, -0.19]],
+  ['hand_r', [0.18, -0.1, -0.14], [-0.56, -0.48, -0.19]],
+];
+const REACH_SHIELD: [string, Angles, Angles][] = [
+  ['ua_l', [1.1, -0.4, -0.29], [0.35, 0.1, 0.75]],
+  ['fa_l', [-0.37, 0.75, -1.2], [-0.9, 0.2, -0.2]],
+];
+
+function drawPose(r: Rig, t: number, weapon: boolean, shield: boolean) {
+  const weight = smooth(t, 0, 0.36) * (1 - smooth(t, 0.72, 1));
+  const clear = smooth(t, 0.52, 0.76);
+  const arms = [...(weapon ? REACH : []), ...(shield ? REACH_SHIELD : [])];
+  for (const [bone, grab, out] of arms) {
+    r.aim(bone, [mix(grab[0], out[0], clear), mix(grab[1], out[1], clear), mix(grab[2], out[2], clear)], weight);
+  }
+  if (!weapon) return;
+  // The head dips aside for the elbow, and the shoulders open as the blade comes free.
+  r.turn('head', 0.1 * weight, 0.22 * weight, 0.1 * weight * (1 - clear));
+  r.turn('spine', 0, 0.1 * weight * (1 - 2 * clear));
+}
+
 const backingUp = (heading: number) => Math.abs(heading) > Math.PI * 0.6;
 
 /** Strides taken over some meters of ground: negative when backing up. */
 export const heroStrides = (meters: number, pace: number, heading: number) =>
-  backingUp(heading) ? -meters / 2.4 : meters / mix(5, 5.8, clamp((pace - 1) / 0.6, 0, 1));
+  backingUp(heading) ? -meters / 2.4 : meters / mix(4, 5.8, clamp(pace - 1, 0, 1));
 
 /** Both arms and the body for a two-handed blow: 0 is raised over the right shoulder, 1 has landed. */
 function chop(r: Rig, t: number, low: number, k = 1) {
@@ -126,7 +162,7 @@ function stance(r: Rig, k: number) {
 /** Poses the hero's bones. Returns how high the body rides mid-stride, for `groundHero`. */
 export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   const moving = clamp(m.pace, 0, 1);
-  const sprint = clamp((m.pace - 1) / 0.6, 0, 1);
+  const sprint = clamp(m.pace - 1, 0, 1);
   const still = 1 - moving;
   const breath = Math.sin(m.time * 1.7);
   let float = -1;
@@ -300,6 +336,8 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   const flinch = m.sinceHit < 260 ? Math.sin((m.sinceHit / 260) * Math.PI) : 0;
   r.turn('chest', -0.16 * flinch, 0.1 * flinch);
   r.turn('head', 0.18 * flinch);
+
+  if (m.draw > 0 && m.draw < 1 && !busy) drawPose(r, m.draw, m.armed, m.hasShield);
 
   body.rotation.z = -m.bank * moving;
   return mix(-1, float, moving);

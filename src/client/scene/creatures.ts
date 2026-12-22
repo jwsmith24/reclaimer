@@ -6,7 +6,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { useGltf } from './assets';
 import { forestMaterial } from './Forest';
 
-type Angles = [x: number, y: number, z: number];
+export type Angles = [x: number, y: number, z: number];
 
 /**
  * Turns bones by angles around the creature's own axes, measured from its rest pose:
@@ -54,6 +54,12 @@ export class Rig {
     g[0] += x;
     g[1] += y;
     g[2] += z;
+  }
+
+  /** Moves a bone's pose for this frame toward fixed angles, whatever else has turned it. */
+  aim(name: string, to: Angles, weight: number) {
+    const g = this.bones.get(name)!.goal;
+    for (let i = 0; i < 3; i++) g[i] += (to[i] - g[i]) * weight;
   }
 
   /** Height of the lowest of some points, given where they sit on their bones at rest. */

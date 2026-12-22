@@ -56,6 +56,10 @@ function gathering(p: PlayerEntity): 'chop' | 'mine' | 'pick' | null {
 
 /** The weapon comes out for a fight and goes back over the shoulder a few seconds after it, unless Z drew it. */
 const SHEATHE_AFTER = 6000;
+/** How long drawing and sheathing take. A fight hurries the draw. */
+const DRAW_MS = 750;
+const DRAW_IN_FIGHT_MS = 480;
+const SHEATHE_MS = 950;
 
 /** A soft dark patch underfoot. Under the trees there is no sunlit shadow to tie the hero to the ground. */
 const contactShadow = () => {
@@ -81,7 +85,7 @@ function PlayerModel({ id }: { id: string }) {
   const inner = useRef<THREE.Group>(null);
   const rig = useRig('hero.glb');
   const shadow = useMemo(contactShadow, []);
-  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, byHand: false, facing: false, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, byHand: false, facing: false, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -116,7 +120,7 @@ function PlayerModel({ id }: { id: string }) {
     }
     // Taken from the controls, not measured: uneven frames would make a measured pace jitter.
     // Backing up and being slowed still use full strides, only fewer of them.
-    const pace = !walking ? 0 : controller.sprintingNow ? config.player.sprintMultiplier : 1;
+    const pace = !walking ? 0 : controller.sprintingNow ? 2 : 1;
     m.pace += (pace - m.pace) * smoothing(dt, 9);
 
     // Lean into turns, as far as the speed and the tightness of the turn call for.
@@ -151,14 +155,17 @@ function PlayerModel({ id }: { id: string }) {
     }
     controller.sheathePressed = false;
     m.facing = facingFoe;
-    const { drawn } = m;
+    // A blow can't wait for the draw to finish.
+    if (now - a.swingAt < 100 || windingUp) m.draw = 1;
+    else if (m.drawn) m.draw = Math.min(1, m.draw + (dt * 1000) / (inCombat ? DRAW_IN_FIGHT_MS : DRAW_MS));
+    else m.draw = Math.max(0, m.draw - (dt * 1000) / SHEATHE_MS);
     const gather = gathering(p);
     const bandaging = p.cast?.ability === 'bandage';
 
     dressHero(rig, {
       equipment: p.equipment,
       upgrades: p.upgrades,
-      drawn,
+      draw: m.draw,
       holding: gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather || bandaging ? 'nothing' : undefined,
     });
     const float = poseHero(
@@ -170,8 +177,10 @@ function PlayerModel({ id }: { id: string }) {
         heading: m.heading,
         bank: m.bank,
         armed: !!p.equipment.mainHand,
-        drawn,
-        shield: p.equipment.offHand === 'ironShield' && drawn && !gather && !bandaging,
+        drawn: m.draw > 0.7,
+        draw: m.draw,
+        hasShield: p.equipment.offHand === 'ironShield',
+        shield: p.equipment.offHand === 'ironShield' && m.draw > 0.7 && !gather && !bandaging,
         gather,
         bandaging,
         windUp: windingUp ? castProgress(p.cast!) : null,
