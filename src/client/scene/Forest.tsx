@@ -46,7 +46,14 @@ export function forestMaterial(sway = 0): THREE.MeshLambertMaterial {
   return m;
 }
 
-export const geometryOf = (g: { scene: THREE.Object3D }) => bakedParts(g.scene)[0].geometry;
+const baked = new WeakMap<THREE.Object3D, THREE.BufferGeometry>();
+
+/** A model's shape. Everything that shows the model shares the one copy, so never change it. */
+export function geometryOf({ scene }: { scene: THREE.Object3D }): THREE.BufferGeometry {
+  let geometry = baked.get(scene);
+  if (!geometry) baked.set(scene, (geometry = bakedParts(scene)[0].geometry));
+  return geometry;
+}
 
 type OwnModelProps = { name: string; scale?: number; sway?: number } & Omit<ThreeElements['mesh'], 'scale'>;
 

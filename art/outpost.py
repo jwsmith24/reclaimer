@@ -52,6 +52,21 @@ def wrap(b, c, axis, r, turns=3, color=ROPE, t=0.025):
     b.tube(pts, [t] * len(pts), 4, color)
 
 
+def lashing(b, c, axis, r, width, color=ROPE, coils=2, sides=6):
+    """The same from a distance, for things there are many of: a ridged sleeve, dark between the coils."""
+    a = axis.cross(V((0.3, 1, 0.2))).normalized()
+    o = axis.cross(a)
+    P, C, N = [], [], []
+    for i in range(2 * coils + 1):
+        for k in range(sides):
+            t = k / sides * math.tau
+            n = a * math.cos(t) + o * math.sin(t)
+            P.append(c + axis * width * (i / (2 * coils) - 0.5) + n * (r if i % 2 else r * 0.8))
+            C.append(shade(color, 1.1 if i % 2 else 0.35))
+            N.append(n)
+    b.add(P, C, N, [(i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k) for i in range(2 * coils) for k in range(sides)])
+
+
 def lump(b, c, sx, sy, sz, color, rnd, rough=0.2, rings=5, sides=8):
     """A soft round shape: sacks, coals, skulls, heaps."""
     P, C, N = [], [], []
@@ -176,7 +191,7 @@ def palisade():
     b = Builder()
     b.log(G(-2.05, 0, 0), G(2.05, 0.05, 0), 0.115, 0.095, DARK, 7, 0.18, 4)
     for x in (-1.4, 0.1, 1.5):
-        wrap(b, G(x, 0.02, 0), V((1, 0, 0)), 0.14)
+        lashing(b, G(x, 0.02, 0), V((1, 0, 0)), 0.17, 0.2)
     save(b, "stake_rail", ground=False)
 
 
