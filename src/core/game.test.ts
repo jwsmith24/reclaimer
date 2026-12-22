@@ -92,6 +92,30 @@ describe('combat', () => {
     expect(wolf.hp).toBe(wolf.maxHp);
   });
 
+  it('every enemy finds its way back to its post, and can be fought again', { timeout: 20_000 }, () => {
+    const { game, advance, p, teleport } = setup();
+    const enemies = Object.values(game.state.entities).filter((e): e is EnemyEntity => e.type === 'enemy');
+    const { types } = game.cfg.enemies;
+    for (let a = 0; a < 16; a++) {
+      teleport(0, -20);
+      for (const e of enemies) {
+        const angle = (a / 16) * Math.PI * 2;
+        const far = types[e.enemyType].leashDistance + 1;
+        e.pos = game.world.resolve({ x: e.spawn.x + Math.sin(angle) * far, z: e.spawn.z + Math.cos(angle) * far }, types[e.enemyType].radius);
+        e.state = 'chase';
+        e.targetId = p().id;
+      }
+      advance(100);
+      expect(enemies.filter((e) => e.state !== 'reset')).toEqual([]);
+      advance(20_000);
+      expect(enemies.filter((e) => e.state === 'reset').map((e) => `${e.id} from ${a}`)).toEqual([]);
+    }
+    const ogre = game.state.entities.ogre as EnemyEntity;
+    teleport(ogre.pos.x, ogre.pos.z - 5);
+    advance(200);
+    expect(ogre.targetId).toBe(p().id);
+  });
+
   it('hamstring slows the target', () => {
     const { game, p, teleport } = setup();
     const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;

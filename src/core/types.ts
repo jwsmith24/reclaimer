@@ -131,6 +131,8 @@ export interface EnemyEntity extends BaseEntity {
   respawnAt: number | null;
   packId: string | null;
   fledOnce: boolean;
+  /** On the way back to its post: the closest it has come so far, when it last got closer, and whether it got stuck. */
+  homing: { gap: number; at: number; stuck: boolean } | null;
   fleeUntil: number;
   wanderTarget: Vec2 | null;
   nextWanderAt: number;

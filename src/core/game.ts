@@ -46,6 +46,10 @@ const DEBUG_GEAR_SETS: Record<DebugGearSet, PlayerEntity['equipment']> = {
 
 const ENGAGED_STATES = new Set(['chase', 'attack', 'flee']);
 
+/** Close enough: a last step rounds to a hair's breadth short. */
+const ARRIVED = 0.01;
+/** An enemy going home that gets no closer for this long is stuck on something. */
+const WEDGED_MS = 1500;
 export class Game {
   readonly cfg: GameConfig;
   readonly world: World;
@@ -767,6 +771,7 @@ export class Game {
     e.auras = [];
     e.hp = e.maxHp;
     e.fledOnce = false;
+    e.homing = null;
   }
 
   private updateEnemy(e: EnemyEntity, dt: number) {
@@ -818,7 +823,14 @@ export class Game {
     }
 
     if (e.state === 'reset') {
-      if (!this.stepToward(e, e.spawn, Math.max(speed, ec.speed) * 1.5, dt, 0.3)) {
+      // It can't be fought on the way, so nothing may keep it from getting there: it goes straight through what it can't get round.
+      const gap = dist(e.pos, e.spawn);
+      e.homing ??= { gap, at: now, stuck: false };
+      if (gap < e.homing.gap - 0.2) Object.assign(e.homing, { gap, at: now });
+      if (now - e.homing.at > WEDGED_MS) e.homing.stuck = true;
+      this.stepToward(e, e.spawn, Math.max(speed, ec.speed) * 1.5, dt, 0.3, e.homing.stuck);
+      if (dist(e.pos, e.spawn) <= 0.3 + ARRIVED) {
+        e.homing = null;
         e.state = 'idle';
         e.yaw = e.spawnYaw;
         e.nextWanderAt = now + 2000;
@@ -899,13 +911,19 @@ export class Game {
     }
   }
 
-  /** Move toward a point; returns false once within `stopDist`. Enemies never enter the outpost. */
-  private stepToward(e: EnemyEntity, to: Vec2, speed: number, dt: number, stopDist: number): boolean {
+  /** Move toward a point; returns false once within `stopDist`. Enemies never enter the outpost, nor pass through things unless `through`. */
+  private stepToward(e: EnemyEntity, to: Vec2, speed: number, dt: number, stopDist: number, through = false): boolean {
     const d = dist(e.pos, to);
-    if (d <= stopDist) return false;
+    if (d <= stopDist + ARRIVED) return false;
     const step = Math.min(speed * dt, d - stopDist);
     const yaw = yawTo(e.pos, to);
     const f = forward(yaw);
+    if (through) {
+      e.pos = { x: e.pos.x + f.x * step, z: e.pos.z + f.z * step };
+      e.yaw = yaw;
+      e.moving = true;
+      return true;
+    }
     const r = this.radiusOf(e);
     const others = Object.values(this.state.entities)
       .filter((o): o is EnemyEntity => o.type === 'enemy' && o.id !== e.id && o.state !== 'dead' && dist(o.pos, e.pos) < 4)

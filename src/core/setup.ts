@@ -42,6 +42,7 @@ export function createEnemy(
     respawnAt: null,
     packId,
     fledOnce: false,
+    homing: null,
     fleeUntil: 0,
     wanderTarget: null,
     nextWanderAt: 0,
