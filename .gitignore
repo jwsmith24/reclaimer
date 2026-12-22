@@ -6,3 +6,6 @@ dist
 # Screenshots and debug captures; real assets live under public/
 /*.png
 __pycache__
+
+# What tools/ makes
+/shots

@@ -1,4 +1,5 @@
-import { test as base, expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import type { GameConfig } from '../src/core/config';
 import type { GameState, ItemId, Material, NodeType, PlayerEntity, StructureKind } from '../src/core/types';
 
 type Slot = { item: ItemId; count: number };
@@ -9,7 +10,10 @@ interface Handle {
     state: GameState;
     handle(intent: object): void;
     placePlayer(p: PlayerEntity, pos: { x: number; z: number }, yaw: number): void;
+    cfg: GameConfig;
   };
+  /** Where the client has the hero and the camera, which the tools set directly. */
+  controller: object;
 }
 declare global {
   interface Window {
@@ -19,37 +23,41 @@ declare global {
 
 /** A started game, played with a mouse and keys or with a finger, whichever the project has. */
 export class Play {
-  constructor(
-    readonly page: Page,
-    readonly touch: boolean,
-  ) {}
+  readonly page: Page;
+  readonly touch: boolean;
 
-  /** A real click or tap. It fails if something else is on top. */
-  press(target: Locator) {
-    return this.touch ? target.tap() : target.click();
+  constructor(page: Page, touch: boolean) {
+    this.page = page;
+    this.touch = touch;
   }
 
   /**
-   * A tap that rests before it lifts, which Playwright's own does not. With frames this slow, a button needs
-   * that long to act and be gone. Not for the bag, where holding a finger down shows what a thing is instead.
+   * A real click or tap. It fails if something else is on top. Playwright's own tap lifts at once, but a finger
+   * rests for a moment, in which a button can act and be gone, or change before the click arrives.
    */
-  async rest(target: Locator) {
+  async press(target: Locator) {
+    if (!this.touch) return target.click();
     await target.tap({ trial: true });
     const box = (await target.boundingBox())!;
     const finger = await this.page.context().newCDPSession(this.page);
     await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
-    await this.page.waitForTimeout(350);
+    await this.page.waitForTimeout(100);
     await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await finger.detach();
   }
 
-  async start(name = '') {
-    // Without a graphics card every frame is slow to draw, and drawing flat out starves the page of time to answer.
+  /**
+   * Leaves the 3D view blank. Everything else still runs, taps on the world included. Without a graphics card,
+   * drawing is nearly all of the time a test takes.
+   */
+  async skipDrawing() {
     await this.page.addInitScript(() => {
-      const next = window.requestAnimationFrame.bind(window);
-      window.requestAnimationFrame = (draw) => window.setTimeout(() => next(draw), 150);
-      window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+      const gl = WebGL2RenderingContext.prototype;
+      gl.drawElements = gl.drawArrays = gl.drawElementsInstanced = gl.drawArraysInstanced = () => {};
     });
+  }
+
+  async start(name = '') {
     await this.page.goto('/');
     await this.page.locator('#player-name').fill(name);
     await this.press(this.page.locator('.intro button'));
@@ -80,7 +88,7 @@ export class Play {
     }, kind);
     const prompt = this.page.locator(this.touch ? '.use-button' : '.action-prompt', { hasText: verb });
     await expect(prompt).toBeVisible();
-    if (this.touch) await this.rest(prompt);
+    if (this.touch) await this.press(prompt);
     else await this.page.keyboard.press('e');
   }
 
@@ -112,13 +120,3 @@ export class Play {
     });
   }
 }
-
-export const test = base.extend<{ play: Play }>({
-  play: async ({ page, hasTouch }, use) => {
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    await use(new Play(page, !!hasTouch));
-    expect(errors, 'errors on the page').toEqual([]);
-  },
-});
-export { expect };

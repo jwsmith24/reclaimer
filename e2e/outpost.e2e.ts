@@ -1,4 +1,4 @@
-import { expect, test } from './play';
+import { expect, test } from './test';
 
 test('the hero is called Reclaimer unless given a name', async ({ play, page }) => {
   await page.goto('/');

@@ -138,14 +138,25 @@ src/
 | `npm run dev` | Start the dev server |
 | `npm test` | Run the core tests (Vitest) |
 | `npm run test:e2e` | Play the game in a browser (Playwright), as described below |
+| `npm run look` | Take pictures of places in the game |
+| `npm run moves -- run` | Lay a movement out frame by frame |
 | `npm run typecheck` | Type-check everything |
 | `npm run build` | Type-check and build to `dist/` |
 
 ## Browser tests
 
-The tests in `e2e/` run twice: on a desktop with mouse and keys, and on a phone-sized screen with touch. Anything a player can see or press should be checked both ways. Write each test once with the helpers in `e2e/play.ts`, where `play.press()` is a click or a tap. The phone is Chromium at an iPhone's size, so what only Safari does still needs a real one. They take about a minute and a half without a graphics card.
+The tests in `e2e/` run twice: on a desktop with mouse and keys, and on a phone-sized screen with touch. Anything a player can see or press should be checked both ways. Write each test once with the helpers in `e2e/play.ts`, where `play.press()` is a click or a tap. The phone is Chromium at an iPhone's size, so what only Safari does still needs a real one. They take about a minute without a graphics card, since only `scene.e2e.ts` draws the 3D view: it checks that something is there, not that it looks right.
 
 Once per machine, run `npx playwright install chromium`.
+
+## Checking art by eye
+
+Two tools play the real game and save pictures in `shots/`, which Git ignores:
+
+- `npm run look` pictures every place in its list, or only those named: `npm run look -- crypt hero --gear iron`. Use `--at x,z,facing` for anywhere else, `--phone` for a phone's screen, and `--hud` to keep the HUD.
+- `npm run moves -- heavySwing` puts one movement on a sheet, with the time of each frame. It steps the game's clock, so the timing is exact however slow the computer is. Choose the side with `--from side|front|back`, and the detail with `--every` (ms) and `--frames`.
+
+When you add a place or an animation, add it to the list at the top of `tools/look.ts` or `tools/moves.ts`.
 
 ## World art
 
