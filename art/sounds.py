@@ -62,7 +62,8 @@ EFFECTS = {
     'chop': [c(K + 'chop.ogg'), c(IMP + 'Wood.ogg'), c(K + 'chop.ogg', pitch=0.9)],
     'mine': [c(IMP + 'Stone.ogg', mix=(c(IMP + 'Metal.ogg', pitch=1.2), 0.45)), c(IMP + 'Stone.ogg', pitch=1.1, mix=(c(RD + 'item_stone_04.ogg'), 0.6))],
     'pick': [c(ST + 'leaves01.ogg'), c(ST + 'leaves02.ogg'), c(ST + 'leaves01.ogg', pitch=1.15)],
-    'treeFall': [c(K + 'creak1.ogg', pitch=0.7, mix=(c(RD + 'wood_04.ogg', pitch=0.6), 0.8)), ],
+    # Past the recording's own axe blow: the trunk cracking, then the crash
+    'treeFall': [c('x_tree/chop-tree-fall.ogg', 0.24, high=40)],
     'hammer': [c(RD + 'wood_03.ogg'), c(RD + 'item_wood_01.ogg'), c(RD + 'wood_05.ogg')],
     'smith': [c(K + 'metalPot2.ogg', dur=0.8), c(K + 'metalPot3.ogg', dur=0.8)],
     'sew': [c(K + 'cloth1.ogg'), c(K + 'clothBelt2.ogg')],
