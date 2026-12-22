@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
-import { hasWorker, livesHere } from '../../core/interact';
+import { hasWorker, isWorking, livesHere } from '../../core/interact';
 import { mulberry32 } from '../../core/world';
 import type { BuildingId, GameState } from '../../core/types';
 import { isExplored } from '../chart';
@@ -424,7 +424,7 @@ function GoodsStand({ building, x, z, yaw }: { building: BuildingId; x: number; 
   );
 }
 
-/** What the last people here left behind, and what has moved in since. */
+/** What the last people here left behind, what has moved in since, and what you have all brought with you. */
 function OutpostDressing() {
   const growth = (name: string, x: number, z: number, scale: number, yaw = 0, sink = 0.05) => (
     <ForestModel key={`${name}${x}`} name={name} scale={scale} position={[x, h(x, z) - sink, z]} rotation={[0, yaw, 0]} />
@@ -432,6 +432,10 @@ function OutpostDressing() {
   return (
     <group>
       <Tent name="tent_torn" x={10.6} z={-10.4} yaw={-0.7} />
+      <Tent name="tent" x={-12.6} z={-6.2} yaw={2.2} />
+      <Tent name="tent" x={12.6} z={-14.2} yaw={-1.3} />
+      <Placed name="sacks" x={-8.9} z={-7.9} yaw={2.1} />
+      <Placed name="crate" x={-7.9} z={-8.3} yaw={0.9} scale={0.8} />
       <Placed name="wagon" x={9} z={-4.6} yaw={0.45} />
       <Placed name="log_seat" x={-2.6} z={-16.6} yaw={0.95} />
       <Placed name="log_seat" x={2.7} z={-16.4} yaw={-0.85} />
@@ -520,7 +524,7 @@ function CampFire({ x, z }: { x: number; z: number }) {
 /** The old mill. The goblins leave their mess, and those who come after them a camp of their own. */
 export function Mill() {
   const { shed, yaw, trees } = config.zone.mill;
-  const worked = useGame((s) => livesHere('garrick', s));
+  const worked = useGame((s) => isWorking('garrick', s));
   // From the middle of the shed: to its right as you face out of it, and out in front
   const at = (right: number, out: number) => ({ x: shed.x + Math.cos(yaw) * right + Math.sin(yaw) * out, z: shed.z - Math.sin(yaw) * right + Math.cos(yaw) * out });
   return (
@@ -549,7 +553,7 @@ export function MineCamp() {
   const r = config.zone.ridge;
   const ogreDefeated = useGame((s) => s.flags.ogreDefeated);
   // The miners tidy up when they come back.
-  const worked = useGame((s) => livesHere('tam', s));
+  const worked = useGame((s) => isWorking('tam', s));
   return (
     <group>
       {/* The old mine, dug into the north edge */}

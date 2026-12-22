@@ -30,6 +30,7 @@ function setup() {
   /** Hears Anna out, and has her come along. */
   const setOut = () => {
     if (!anna()) game.handle({ type: 'debug', entityId: p().id, action: { kind: 'settle' } });
+    game.state.buildings.lumberYard.built = true;
     teleport(anna().pos.x + 1, anna().pos.z + 1);
     use('anna');
     use('anna');

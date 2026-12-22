@@ -28,16 +28,25 @@ test('scrapping takes two presses, and offers only what is in the bag', async ({
   expect((await play.state()).stash.wood).toBe(0);
   await play.press(rows.first().getByRole('button'));
   await expect(rows).toHaveCount(1);
-  await play.press(rows.first().getByRole('button'));
-  await play.press(rows.first().getByRole('button'));
+  await play.give([{ item: 'burialBuckle', count: 3 }, { item: 'woodenSword', count: 1 }]);
+  await expect(rows).toHaveCount(2);
+  const all = play.modal.locator('.scrap-list .chest-bar button');
+  await play.press(all);
+  await expect(all).toHaveText('Confirm');
+  await expect(rows).toHaveCount(2);
+  await play.press(all);
   await expect(rows).toHaveCount(0);
-  expect(await play.state()).toMatchObject({ bag: [], mainHand: 'ironBlade', stash: { wood: 2, ore: 3 } });
+  expect(await play.state()).toMatchObject({ bag: [], mainHand: 'ironBlade', stash: { wood: 4, ore: 3 } });
 });
 
 test('wolf meat is roasted at the campfire and eaten from the bag', async ({ play, page }) => {
   await play.start();
-  await play.give([{ item: 'meat', count: 3 }], { meat: 1 });
-  await play.use('campfire', 'Craft');
+  await play.give([{ item: 'meat', count: 1 }], { meat: 1 });
+  // The fire is Bess's, once you know her.
+  await play.use('campfire', 'Talk');
+  await expect(play.modal).toContainText('One pot, ten mouths');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Cook something' }));
   const roast = play.modal.getByRole('button', { name: 'Roast' });
   await play.press(roast);
   await play.press(roast);
@@ -96,14 +105,13 @@ test('the first quest is handed over by the corporal who brought you', async ({ 
   await play.start();
   await expect(page.locator('.tracked')).toHaveCount(0);
   await play.use('wick', 'Talk');
-  await expect(play.modal).toContainText('They did say ruined');
-  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await expect(play.modal).toContainText('They told me it was ruined');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   // Not until he has finished.
   await expect(page.locator('.quest-banner')).toHaveCount(0);
   await play.press(play.modal.getByRole('button', { name: 'Take the charter' }));
   await expect(page.locator('.quest-banner')).toContainText('The Charter');
-  await expect(page.locator('.quest-banner')).toContainText('chop some wood for the carpenter');
+  await expect(page.locator('.quest-banner')).toContainText('Talk to Edda Rusk');
   // Once is enough, even if you go straight on talking.
   await play.use('wick', 'Talk');
   await expect(play.modal).toContainText('“');
@@ -115,18 +123,21 @@ test('the first quest is handed over by the corporal who brought you', async ({ 
 
 test('Anna asks to be taken to the crypt, comes along, and waits when told to', async ({ play, page }) => {
   await play.start();
-  await page.evaluate(() => window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'settle' } }));
+  await page.evaluate(() => {
+    window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'settle' } });
+    window.__reclaimer.game.state.buildings.lumberYard.built = true;
+  });
   const say = (name: string) => play.press(play.modal.getByRole('button', { name, exact: true }));
   const mark = page.locator('.person-plate', { hasText: 'Anna Tiller' }).locator('svg');
   await expect(mark).toHaveCount(1);
   await play.use('anna', 'Talk');
-  await expect(play.modal).toContainText('I study the old families');
+  await expect(play.modal).toContainText("I've made you shorter");
   if (play.touch) await say('Go on');
   else await page.keyboard.press('e');
-  await expect(play.modal).toContainText('Eleven years');
+  await expect(play.modal).toContainText('I write about noble houses');
+  await say('Go on');
   await say('Go on');
   await expect(play.modal).toContainText('north-west of your gate');
-  await say('Go on');
   await say('Go on');
   const done = play.modal.getByRole('button', { name: "I'll say when" });
   await expect(done).toBeInViewport({ ratio: 1 });
@@ -147,7 +158,7 @@ test('Anna asks to be taken to the crypt, comes along, and waits when told to', 
     const p = game.state.entities['player-1'];
     if (p.type === 'player') game.placePlayer(p, { x: 30, z: 32 }, 0.8);
   });
-  await expect(page.locator('.said')).toContainText("Don't mind me");
+  await expect(page.locator('.said')).toContainText("right behind you");
   await play.press(frame.getByRole('button', { name: 'Wait here' }));
   await expect(frame).toContainText('Waiting');
   await play.use('anna', 'Talk');
@@ -195,9 +206,10 @@ test('the tomb takes two, and the amulet gets Anna a place to draw her map', asy
   });
   // She walks to her own spot, and is no longer in your care.
   await expect(page.locator('.companion-frame')).toHaveCount(0, { timeout: 12_000 });
-  await play.use('anna', 'Talk');
-  await play.press(play.modal.getByRole('button', { name: 'Talk (something new)' }));
-  await expect(play.modal).toContainText('May I?');
+  // What she is owed comes before anything else, and there is a mark over her to say so.
+  await expect(page.locator('.person-plate', { hasText: 'Anna Tiller' }).locator('svg')).toHaveCount(1);
+  await play.use('anna', 'Turn in');
+  await expect(play.modal).toContainText('Fever, my arse');
   await play.closeModal();
 
   await page.evaluate(() => {
@@ -229,11 +241,12 @@ test('Joss will have wolf pelts, and makes the first jerkin of them', async ({ p
   };
   await talk();
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
-  await expect(play.modal).toContainText('five wolf pelts');
+  await expect(play.modal).toContainText('Five wolf pelts');
   await play.closeModal();
   await expect(page.locator('.quest-tracker')).toContainText('Get 5 wolf pelts');
   await play.give([{ item: 'pelt', count: 5 }]);
-  await talk();
+  await play.use('joss', 'Turn in');
+  await expect(play.modal).toContainText('This one fought');
   await play.closeModal();
   expect((await play.state()).bag).toEqual([]);
   await play.use('joss', 'Talk');
@@ -258,7 +271,7 @@ test('the forge waits for a smith, who has to be got out of trouble first', asyn
       },
       { x, z },
     );
-  // The way there starts by the road.
+  // The way there starts at his camp.
   await play.use('cart-camp', 'Search');
   await expect(play.modal).toContainText('one mouthful gone');
   await play.closeModal();
@@ -266,11 +279,11 @@ test('the forge waits for a smith, who has to be got out of trouble first', asyn
   await expect(play.modal).toContainText('1 of 3 clues');
   await play.closeModal();
 
-  await stand(-42, 26);
-  await expect(page.locator('.notices')).toContainText('has picked up a hammer');
+  await stand(51, 86.6);
+  await expect(page.locator('.notices')).toContainText('picks up a hammer');
   // As soon as they are dead, which use() sees to.
   await play.use('joss', 'Talk');
-  await expect(play.modal).toContainText('I was letting them get tired');
+  await expect(play.modal).toContainText('I was only getting warm');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Leave' }));
@@ -279,15 +292,13 @@ test('the forge waits for a smith, who has to be got out of trouble first', asyn
   await expect(page.locator('.notices')).toContainText('The smith is here');
   await play.give([{ item: 'wood', count: 8 }]);
   await play.use('edda', 'Talk');
-  await expect(play.modal).toContainText('I go where the charters go');
+  await expect(play.modal).toContainText("I've built for three charters");
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
-  await play.press(play.modal.getByRole('button', { name: 'Show her the wood' }));
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Leave' }));
-  // The ruin and the smith are one thing to use: he asks what you came for.
-  await play.use('plot-forge', 'Talk');
-  await expect(play.modal).toContainText('What do you need?');
-  await play.press(play.modal.getByRole('button', { name: 'Repair the Forge' }));
+  // A ruin is seen to at the ruin.
+  await play.use('plot-forge', 'Repair');
   await play.press(play.modal.getByRole('button', { name: 'Repair Forge' }));
   await expect(play.modal).toContainText('Finished in');
 });
@@ -299,13 +310,12 @@ test('Pell wants the mine put right, and the miners then keep the stash in ore',
     game.state.flags.ogreDefeated = true;
     game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'base' } });
   });
-  await expect.poll(() => page.evaluate(() => 'pell' in window.__reclaimer.game.state.entities)).toBe(true);
   await play.give([{ item: 'plank', count: 4 }]);
   await play.use('pell', 'Talk');
-  await expect(play.modal).toContainText('You signed the charter');
+  await expect(play.modal).toContainText('I keep the accounts');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
-  await play.press(play.modal.getByRole('button', { name: 'Ask what stopped him' }));
-  await expect(play.modal).toContainText('Is it dead?');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await expect(play.modal).toContainText('People have been certain before');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Ask what the mine needs' }));
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
@@ -321,10 +331,11 @@ test('Pell wants the mine put right, and the miners then keep the stash in ore',
     const { state, cfg } = window.__reclaimer.game;
     state.jobs = cfg.jobs.map((j) => j.id);
   });
-  await play.use('pell', 'Talk');
-  await expect(play.modal).toContainText('Nests, timber, cart');
+  await play.use('pell', 'Turn in');
+  await expect(play.modal).toContainText('Nests. Timbers. Cart.');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+  await page.evaluate(() => window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'base' } }));
   await play.use('stash', 'Stash');
   await expect(play.modal).toContainText('The miners send down ore');
 });
@@ -343,7 +354,7 @@ test('Edda wants the old mill put right, and the Holts then keep the stash in wo
   await play.use('edda', 'Talk');
   await expect(play.modal.getByRole('button', { name: 'Order woodwork' })).toBeVisible();
   await play.press(play.modal.getByRole('button', { name: /^Talk/ }));
-  await expect(play.modal).toContainText('It hurts to watch');
+  await expect(play.modal).toContainText('A mule would have learned');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Leave' }));
@@ -361,12 +372,12 @@ test('Edda wants the old mill put right, and the Holts then keep the stash in wo
     const { state, cfg } = window.__reclaimer.game;
     state.jobs = cfg.jobs.map((j) => j.id);
   });
-  await play.use('edda', 'Talk');
-  await play.press(play.modal.getByRole('button', { name: /^Talk/ }));
-  await expect(play.modal).toContainText('You mended the saw?');
+  await play.use('edda', 'Turn in');
+  await expect(play.modal).toContainText('You mended the saw');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Leave' }));
-  await expect.poll(() => page.evaluate(() => 'garrick' in window.__reclaimer.game.state.entities)).toBe(true);
+  await page.evaluate(() => window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'base' } }));
+  await expect.poll(() => page.evaluate(() => { const g = window.__reclaimer.game.state.entities.garrick; return g.type === 'structure' && g.working; })).toBe(true);
   await play.use('garrick', 'Talk');
   await expect(play.modal).toContainText('It goes up and down');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
@@ -420,14 +431,9 @@ test('the smithing notes from the ore camp are for Joss, who then makes what is 
   await play.press(page.getByRole('button', { name: /^Quests/ }));
   await expect(play.modal).toContainText("Take the miners' smithing notes to Joss");
   await play.closeModal();
-  await play.use('plot-forge', 'Talk');
-  await play.press(play.modal.getByRole('button', { name: 'Forge something' }));
-  await expect(play.modal).toContainText('Iron Blade');
-  await expect(play.modal).not.toContainText('Iron Axe');
-  await play.closeModal();
-  await play.use('joss', 'Talk');
-  await play.press(play.modal.getByRole('button', { name: 'Talk (something new)' }));
-  await expect(play.modal).toContainText('Who writes a thing like this down');
+  // Nothing else until he has had them, wherever in the forge you come up to him.
+  await play.use('plot-forge', 'Turn in');
+  await expect(play.modal).toContainText('locks it in a box');
   await play.closeModal();
   await expect(page.locator('.notices')).toContainText('Joss can now make: Iron Axe');
   await play.use('plot-forge', 'Talk');

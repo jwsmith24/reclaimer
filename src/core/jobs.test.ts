@@ -73,10 +73,7 @@ describe('reopening the mine', () => {
     expect(quest()?.status).toBe('active');
   });
 
-  it('brings Pell once the ogre is dead, if not before, and hearing him out starts the quest', () => {
-    go(0, 60);
-    run(2);
-    expect(game.state.entities.pell).toBeUndefined();
+  it('has Pell ask for the mine once the ogre is dead, and hearing him out starts the quest', () => {
     hearPell();
     expect(quest()?.status).toBe('active');
     expect(events.some((e) => e.type === 'questStarted' && e.questId === 'reopen')).toBe(true);
@@ -122,10 +119,11 @@ describe('reopening the mine', () => {
     expect(game.state.jobs).toHaveLength(JOBS.length);
     expect(p().bag.some((s) => s?.item === 'plank' || s?.item === 'ore')).toBe(false);
     use('pell');
+    go(0, 60);
     run(1.5);
     expect(quest()?.status).toBe('done');
-    expect(game.state.entities.tam).toBeDefined();
-    expect(game.state.entities.hob).toBeDefined();
+    expect(game.state.entities.tam).toMatchObject({ working: true });
+    expect(game.state.entities.hob).toMatchObject({ working: true });
 
     const { seconds, upTo } = game.cfg.supplies[0];
     expect(game.state.stash.ore).toBe(0);
@@ -144,6 +142,7 @@ describe('reopening the mine', () => {
     hearPell();
     doJobs();
     use('pell');
+    go(0, 60);
     run(2);
     const save = readSave(JSON.parse(JSON.stringify(game.save())), game.cfg);
     if (typeof save === 'string') throw new Error(save);
@@ -152,7 +151,7 @@ describe('reopening the mine', () => {
     later.load(save);
     later.tick();
     expect(later.state.jobs).toEqual(game.state.jobs);
-    expect(later.state.entities.tam).toBeDefined();
+    expect(later.state.entities.tam).toMatchObject({ working: true });
     expect(later.state.quests.find((q) => q.id === 'reopen')?.status).toBe('done');
     expect(later.state.stash.ore).toBe(10);
   });
@@ -226,10 +225,11 @@ describe('the old mill', () => {
     go(0, -8);
     run(0.2);
     use('edda');
+    go(0, 40);
     run(1.5);
     expect(game.state.quests.find((q) => q.id === 'mill')?.status).toBe('done');
-    expect(game.state.entities.garrick).toBeDefined();
-    expect(game.state.entities.nessa).toBeDefined();
+    expect(game.state.entities.garrick).toMatchObject({ working: true });
+    expect(game.state.entities.nessa).toMatchObject({ working: true });
     const { wood } = game.state.stash;
     run(31);
     expect(game.state.stash.wood).toBe(wood + 1);

@@ -4,7 +4,7 @@ import type { BuildingId, EnemyType, Entity, GameEvent } from '../../core/types'
 import { isGear } from '../../core/types';
 import { controller } from '../controller';
 import { config, gameStore, localPlayer, onGameEvent, uiStore, world } from '../store';
-import { play, type EffectId } from './sound';
+import { play, playFanfare, type EffectId } from './sound';
 
 const { kick, shoot, heavySwing } = config.abilities.abilities;
 /** From the start of a blow until it lands, as the hero's swings are timed (seconds). */
@@ -89,7 +89,7 @@ onGameEvent((e: GameEvent) => {
     case 'jobDone':
       return play(config.jobs.find((j) => j.id === e.jobId)!.look === 'nest' ? 'slam' : 'latch', { volume: 0.6 });
     case 'questStarted':
-      return play('quest', { volume: 0.55 });
+      return playFanfare();
     case 'questCompleted':
       return play('done', { volume: 0.5 });
     case 'travelled':

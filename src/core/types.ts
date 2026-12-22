@@ -183,9 +183,10 @@ export interface StructureEntity extends BaseEntity {
   plot?: BuildingId;
   /** Nothing to do here, or not yet: an opened tomb or strongbox, a table with nothing on it, somebody too frightened to talk, a job nobody has asked for. */
   spent?: boolean;
-  /** For people: which way they face, and whether they live at the outpost now. */
+  /** For people: which way they face, whether they are one of the outpost's now, and whether they are at their work. */
   yaw?: number;
   settled?: boolean;
+  working?: boolean;
   moving?: boolean;
   /** While they are out with you: coming along or waiting, how much more they can take, and whether something has knocked them down. */
   escort?: { following: boolean; hp: number; maxHp: number; down: boolean; /** Something is too close for comfort. */ afraid: boolean };
@@ -231,6 +232,9 @@ export interface When {
   jobs?: string[];
   /** People who don't live here yet. */
   notHere?: string[];
+  /** People who have gone to where their work is, and people who have not yet. */
+  working?: string[];
+  idle?: string[];
   /** Not once any of these has happened. */
   unless?: (keyof GameState['flags'])[];
   /** And at least one of these. */
@@ -317,7 +321,7 @@ export interface GameState {
   rumors: Rumor[];
   quests: Quest[];
   map: MapState;
-  flags: { ogreDefeated: boolean; recipesFound: boolean; notesRead: boolean; ironBladeCrafted: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean; roasted: boolean; cartAmbushed: boolean; smithSaved: boolean; leatherwork: boolean };
+  flags: { ogreDefeated: boolean; recipesFound: boolean; notesRead: boolean; ironBladeCrafted: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean; cartAmbushed: boolean; smithSaved: boolean; leatherwork: boolean };
   /** Ids of the clues read so far, in the order they were found. */
   cluesFound: string[];
   /** Ids of the talks had so far, in people.json. Those who have come to the outpost are among the entities. */

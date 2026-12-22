@@ -112,6 +112,7 @@ The menu in the top right corner has volumes for music and effects, kept for you
 
 - `src/client/audio/music.ts` picks the music: a piece for each of the outpost, the forest, the crypt and the mine, one each for fights in the open, in the crypt and in the mine that last more than a few seconds, and one for the ogre. Rain falls outdoors, and the campfire crackles.
 - `src/client/audio/effects.ts` says which sound goes with what.
+- `art/fanfares.py` holds the fanfare for a new quest, and a few others to choose from.
 - `art/sounds.py` cuts, levels and packs the recordings. All the short effects are in one file, `effects.mp3`.
 
 ## Tuning
@@ -235,4 +236,4 @@ Then open http://localhost:4173/reclaimer/.
 
 ## Credits
 
-All the models are our own (see World art). The music and sounds are by others, who gave them to the public domain (CC0): see [public/audio/CREDITS.md](public/audio/CREDITS.md).
+All the models are our own (see World art). The music and sounds are by others, who gave them to the public domain (CC0), except for the quest fanfare, which is ours: see [public/audio/CREDITS.md](public/audio/CREDITS.md).

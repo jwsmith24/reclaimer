@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { loadConfig } from './config';
 import { Game } from './game';
 import { currentStep } from './quests';
+import { readSave } from './save';
 import type { EnemyEntity, PlayerEntity } from './types';
 
 function setup() {
@@ -90,17 +91,26 @@ it('takes the charter in order, though the smith may be met first', () => {
   game.state.told.push('joss-saved');
   tick();
   expect(at()).toBe(0);
+  game.state.told.push('edda-intro');
+  tick();
+  expect(at()).toBe(1);
   p.bag[0] = { item: 'wood', count: 8 };
   tick();
   p.bag[0] = null;
   tick();
-  expect(at()).toBe(1);
+  expect(at()).toBe(2);
+  // A save from before there was a step for going to see her
+  const old = JSON.parse(JSON.stringify(game.save()));
+  const [charter] = old.quests.filter((q: { id: string }) => q.id === 'charter');
+  charter.have.shift();
+  const read = readSave(old, game.cfg);
+  expect(typeof read === 'object' && read.quests.find((q) => q.id === 'charter')!.have.slice(0, 3)).toEqual([1, 8, 0]);
   game.state.told.push('edda-hello');
   tick();
-  expect(at()).toBe(2);
+  expect(at()).toBe(3);
   game.state.buildings.lumberYard.built = true;
   tick();
-  expect(at()).toBe(4);
+  expect(at()).toBe(5);
   game.state.buildings.forge.built = true;
   game.state.flags.ironBladeCrafted = true;
   tick();
@@ -145,6 +155,7 @@ it('says nothing, on opening an older save, of a charter that is long since done
 it('moves on past steps that were skipped', () => {
   const { game, p, tick, quest } = setup();
   game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
+  game.state.buildings.lumberYard.built = true;
   const { pos } = game.state.entities.anna;
   Object.assign(p.pos, { x: pos.x + 1, z: pos.z + 1 });
   for (let i = 0; i < 2; i++) game.handle({ type: 'chat', entityId: p.id, targetId: 'anna' });

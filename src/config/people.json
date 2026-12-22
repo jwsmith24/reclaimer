@@ -16,18 +16,17 @@
         "starts": "charter",
         "close": "Take the charter",
         "text": [
-          "“Well. This is it.” The corporal looks at the outpost, and at his paper, and at the outpost again. “They did say ruined. I thought they were being modest.”",
-          "“I'm to see you here, read you this, and go. So.” He clears his throat. “The bearer shall hold all ground from the palisade to the ridge. The bearer shall raise it up, and shall have the old mine working. It goes on. There's a great deal of ‘shall’.”",
-          "“You've got a carpenter, at least. Rusk, there. She walked out with us, and she hasn't said a hopeful word the whole way, so I expect she knows her trade. She'll want timber before she can do anything. The trees are out through that gate.” He gives you the paper. “So are the wolves.”"
+          "“There it is. They told me it was ruined. They didn't say how much.”",
+          "“Everything from the palisade to the ridge is yours, by grace of a crown that couldn't hold it. Wolves included. So is this lot.” He hands you the paper. “Start with Rusk, the carpenter. Nobody sleeps dry until she has wood. I've nine miles to walk back, and I don't care to walk them in the dark.”"
         ]
       }
     ],
     "smallTalk": [
       {
-        "text": "“I'm only getting my breath. It's nine miles back, and it'll be uphill. I don't know how. It was uphill coming.”"
+        "text": "“Eleven charters I've walked out here. Two I walked home again.”"
       },
       {
-        "text": "“I've walked eleven of you out to places like this. I walked two of them home.”"
+        "text": "“Still here? So am I. It's the feet.”"
       }
     ]
   },
@@ -46,22 +45,21 @@
     "trade": {
       "at": "plot-lumberYard",
       "ask": "Order woodwork",
-      "greeting": "“I can listen and saw. What is it?”"
+      "greeting": "“What do you want sawn?”"
     },
     "talks": [
       {
         "id": "edda-intro",
         "text": [
-          "“Edda Rusk, carpenter. I go where the charters go. Somebody signs for a ruin, and sooner or later they want a roof on it.” She looks round at what there is. “Sooner, I'd say.”",
-          "“I've brought the tools. I didn't bring the trees. Eight good lengths will do to begin with, and then I'll know if you mean to stay.”"
-        ],
-        "reply": "Show her the wood"
+          "“I've built for three charters. Coffins, in the end. Good coffins.”",
+          "“On the road they told me this one had roofs. Bring me eight lengths of wood, and we'll see if I unpack.”"
+        ]
       },
       {
         "id": "edda-hello",
         "text": [
-          "She picks out a length and looks along it. “Straight enough. Most of them bring me whatever has fallen over.”",
-          "“All right. Put twenty in the stash, and I'll have that yard fit to work in. People will come and look at a new charter. They stay if there are planks.”"
+          "“Straight. No rot. So you've held an axe before.”",
+          "“Twenty in the stash, and we can put that yard back up. Then I'll have planks for you.”"
         ],
         "when": {
           "told": [
@@ -95,8 +93,8 @@
           ]
         },
         "text": [
-          "She takes the bow out of your hands and turns it to the light. “Yew. Whoever had this looked after it.” You tell her where it was, and she is quiet for a moment, and then she tries the bend of it against her knee.",
-          "“The stave's sound. It only wants a string, and gut won't stand a pull like that. Silk would. There are spiders in that old mine, by all accounts. Bring me four hanks of what they make, and I'll have it shooting again.”"
+          "She tries the stave across her knee. “Yew. Somebody took better care of this than of themselves.”",
+          "“It wants silk. There are spiders in the old mine, they say, big as calves. Four hanks. Don't ask them nicely.”"
         ],
         "starts": "hunter"
       },
@@ -119,8 +117,8 @@
         "gives": "huntersBow",
         "sets": "bowMended",
         "text": [
-          "She has the string twisted before you have finished telling her about the spiders. She bends the bow, loops it, and lets it hum.",
-          "“There. It would be a waste to leave that in the woods.” She hands it to you. “Bring me planks and silk, and I can make you another to the same pattern. And let me do your arrows. I've seen yours.”"
+          "She loops the string, draws, and lets it hum. “There. Now it can kill again.”",
+          "“If you want another, bring planks and silk. And let me make your arrows. Yours fly like drunk geese.”"
         ]
       },
       {
@@ -137,8 +135,8 @@
           ]
         },
         "text": [
-          "“Somebody had a fire by the road, just outside the gate. I went over to say good morning, and there was nobody to say it to. There was a supper with one bite out of it. Who leaves a supper?”",
-          "“And there are ruts, going off into the trees. Something heavy, with iron in it, by the depth. Whoever was pulling it had never pulled a cart before.” She picks up her saw. “I'd see where they go. If he's who I think he is, we could do with him. There aren't many people who carry that much iron about for pleasure.”"
+          "“Hadley never came in. He was at the back, with the cart. He'll have stopped to eat. He always stops to eat.”",
+          "“There was smoke in the trees last night, north-west of the gate. There's none this morning. He has our only anvil on that cart. Go and see if he's alive.”"
         ]
       },
       {
@@ -154,9 +152,9 @@
           ]
         },
         "text": [
-          "“A yard and a forge, and you've carried every stick of it here on your back. I've been watching. It hurts to watch.”",
-          "“There was a mill out past the eastern rocks. Father used to tell us about the saw, twice as tall as he was. I walked out to see it. The saw's in bits, the roof's half gone, and some goblins have put up a pole with skulls on it, to say it's theirs.” She thinks about it. “It's quite a well made pole.”",
-          "“Burn that and they'll go, they won't stay where their luck's been burnt. Then clear the way in, and mend what wants mending. I know a brother and sister who'd run it. They'd send you more wood than you could carry.”"
+          "“You've carried half the forest in on your back. A mule would have learned by now.”",
+          "“The Holts went looking for timber, past the eastern rocks. They found a mill. They found goblins in it, too, and a totem, skulls and all. Burn it and they'll run. Bad luck scares them more than steel does.”",
+          "“Then clear the road and mend the saw. Garrick and Nessa can work it. They never stop shouting, but they cut straight.”"
         ]
       },
       {
@@ -174,8 +172,8 @@
           ]
         },
         "text": [
-          "“You mended the saw? You?” She makes you tell her how, and only winces once. “That'll hold. That'll probably hold.”",
-          "“I'll get word to the Holts. Garrick and Nessa. They've argued in every wood from here to the coast, so they'll be glad of a new one. Look for the wood in the stash.”"
+          "“You mended the saw. Hm.” From her, that is a ballad.",
+          "“Garrick! Nessa! Shut up and fetch your axes.” They are already arguing about who carries what."
         ]
       }
     ],
@@ -186,10 +184,10 @@
             "lumberYard"
           ]
         },
-        "text": "“It's a good gate. It's the only thing here that is. The trees are on the other side of it.”"
+        "text": "“The gate's sound. It's the only thing here that is.”"
       },
       {
-        "text": "“Measure twice, cut once, and blame the wood.”"
+        "text": "“Wood doesn't lie to you. That's why I work with wood.”"
       },
       {
         "when": {
@@ -200,7 +198,7 @@
             "edda-hello"
           ]
         },
-        "text": "“Twenty wood, and I can start on the yard. I'd do it with less, but you'd have to be the bench.”"
+        "text": "“Twenty wood. I can count, so don't bring eighteen.”"
       },
       {
         "when": {
@@ -208,7 +206,7 @@
             "lumberYard"
           ]
         },
-        "text": "“This is good pine. It's been standing here for two hundred years, waiting to be a shelf.”"
+        "text": "“Two hundred years this pine stood. Now it's a shelf. There's a lesson in that, and I don't care for it.”"
       },
       {
         "when": {
@@ -216,7 +214,7 @@
             "joss"
           ]
         },
-        "text": "“Joss wants the forge roof higher. I said I could make him shorter.”"
+        "text": "“The smith wants a higher roof. I offered to take a bit off the smith.”"
       },
       {
         "when": {
@@ -224,23 +222,15 @@
             "bowMended"
           ]
         },
-        "text": "“Keep it dry, and unstring it when you sleep. It has waited long enough for somebody who would.”"
+        "text": "“Unstring it at night. Keep anything bent for long enough and it breaks.”"
       },
       {
         "when": {
-          "here": [
+          "working": [
             "garrick"
           ]
         },
-        "text": "“The Holts are good. I had them for one winter. I've never known two people disagree so much about which way is down.”"
-      },
-      {
-        "when": {
-          "notHere": [
-            "bess"
-          ]
-        },
-        "text": "“There's wolf out there, if you've the stomach for it, and a fire to roast it on. Don't ask me to cook. People ask me not to.”"
+        "text": "“The Holts have gone up to the mill. Listen to that. Nothing.”"
       }
     ]
   },
@@ -250,32 +240,26 @@
     "x": -0.55,
     "z": -16.0,
     "yaw": 0.5,
-    "arrives": {
-      "flags": [
-        "roasted"
-      ]
-    },
-    "arrival": "Someone is at the campfire, stirring your pot.",
     "trade": {
       "at": "campfire",
       "ask": "Cook something",
-      "greeting": "“Hungry, or just cold? Sit down either way.”"
+      "greeting": "“Sit. You look like something I'd throw out.”"
     },
     "talks": [
       {
         "id": "bess-hello",
         "text": [
-          "“You'll be the one with the charter. I smelled that meat from the road, and thought, somebody there needs help.”",
-          "“I'm Bess. I cooked at the inn, nine miles back, until the new landlord told me what was wrong with my pastry. So I was on the road, and here you are.” She tries the pot. “I'll see to the fire. Bring me meat, and I'll get a meal out of every piece, which is one more than you were getting.”"
+          "“One pot, ten mouths, and not a thank-you since the crossroads.”",
+          "“I cooked at an inn, till the landlord found fault with my pastry. He's mending. Bring me wolf. They say nobody ever made it taste of anything. We'll see.”"
         ]
       }
     ],
     "smallTalk": [
       {
-        "text": "“Eat before you go out. Nobody was ever sorry they had.”"
+        "text": "“Eat. Nobody ever fought better for being hungry.”"
       },
       {
-        "text": "“Wolf is mostly a matter of patience. You have to outlast it.”"
+        "text": "“The secret of wolf is onions. We have no onions.”"
       },
       {
         "when": {
@@ -283,7 +267,7 @@
             "ogreDefeated"
           ]
         },
-        "text": "“They say the ogre is dead, and that there'll be miners. Nobody has said who will be cooking for them, but I can guess.”"
+        "text": "“The miners were off their food with nerves. Dead, is it? Good. Then they'll eat.”"
       }
     ]
   },
@@ -299,23 +283,17 @@
       "z": -12.62,
       "yaw": 0
     },
-    "arrives": {
-      "built": [
-        "lumberYard"
-      ]
-    },
-    "arrival": "A woman is standing just inside the gate with a satchel full of paper, drawing your palisade.",
     "trade": {
       "at": "plot-study",
       "ask": "See the map",
-      "greeting": "“Mind the ink. Have you been somewhere new? Tell me you've been somewhere new.”"
+      "greeting": "“Mind the ink. Where have you been, and what tried to eat you?”"
     },
     "talks": [
       {
         "id": "anna-intro",
         "text": [
-          "“Don't move. No, you can move, I've done you.” She turns the page round. You are quite small, and the palisade is very good. “Anna Tiller. I study the old families of the Reach. There's nobody left to mind.”",
-          "“I walked up as soon as I heard there was a charter. Eleven years I've been reading about this valley, and I'd never once stood in it. It's wetter than they say.”"
+          "“Hold still. Never mind, I've made you shorter.”",
+          "“I write about noble houses. Dead ones. They're more polite, and they can't sue. One of them used to own all this.”"
         ]
       },
       {
@@ -327,12 +305,15 @@
           ],
           "unless": [
             "amuletFound"
+          ],
+          "built": [
+            "lumberYard"
           ]
         },
         "text": [
-          "“There's a crypt north-west of your gate. The Morvanes owned all this, right up until they didn't, and nobody wrote down why.” She lowers her voice, though there is only the fire to hear. “I think they did. I think it's on the walls down there.”",
-          "“They buried the last of them, Isaude, with an amulet that was meant to turn a blade. I'd like to see it. You can keep it. I only want to draw it.”",
-          "“The trouble is that there are goblins at the door, and the people inside are said to be restless. I can read four dead languages, and I've never hit anything in my life.” She looks at your sword. “So I thought we might go together. Say when.”"
+          "“The Morvanes held this valley for two hundred years. Then, one winter, there were none. The chronicles say fever. Chronicles always say fever when somebody has paid.”",
+          "“They had a crypt, the stories say, somewhere north-west of your gate. I've found nobody who has seen the inside of it. If the truth's written down anywhere, it's in there. Anything that glitters is yours.”",
+          "“I read four dead languages, and I've never won a fight. You look as though you can hit things. Say when.”"
         ],
         "close": "I'll say when"
       },
@@ -348,9 +329,8 @@
           ]
         },
         "text": [
-          "“May I?” She holds the amulet up to the light and draws it, front and back, and then hands it over as if it were hot. “Isaude Morvane. ‘I set them to keep the door, and they will not stop.’ That's what it says. She wasn't buried with it. She was hiding behind it.”",
-          "“I can't go home now. I'd only sit there thinking about what else is up here.” She has already turned to look at the old paper store by the wall. “I want that. I'll need a roof, and a table, and somebody to have a word with the pigeons.”",
-          "“You do the walking, and I'll do the drawing. There isn't a true map of the Reach anywhere. We could make one.”"
+          "She draws both sides of the amulet before she says a word. “‘I set them to keep the door, and they will not stop.’ Fever, my arse.”",
+          "“I'm staying. That old paper store will do, once it has a roof and fewer pigeons. You walk, I draw. There isn't an honest map of the Reach anywhere.”"
         ]
       },
       {
@@ -364,14 +344,14 @@
           ]
         },
         "text": [
-          "“It's perfect. It smells of birds.” The table takes up most of the room, and the map takes up most of the table. So far it is mostly table.",
-          "“Everywhere you've walked, I'll ink in: what it's called, what grows there, what bites. When you look at your own map out there, it'll be a copy of mine. Go on. Go and be somewhere I haven't drawn.”"
+          "“It stinks of pigeon. It's perfect.”",
+          "“Walk, and I'll mark it. What it's called, what grows there, what kills you.”"
         ]
       }
     ],
     "smallTalk": [
       {
-        "text": "“People say the past is dead. I've been down to look, and I'm not so sure.”",
+        "text": "“‘The past is dead.’ Whoever wrote that never opened a crypt.”",
         "when": {
           "flags": [
             "amuletFound"
@@ -379,7 +359,7 @@
         }
       },
       {
-        "text": "“Everyone writes about the great houses. Nobody ever writes down where the privies were. That's what you really want to know.”"
+        "text": "“Every chronicle has the battles in it. Not one says where they dug the privies. That's how you can tell they're lying.”"
       },
       {
         "when": {
@@ -387,7 +367,7 @@
             "amuletFound"
           ]
         },
-        "text": "“I've read that the Morvane dead only mind being woken. I've also read that the moon is a cheese, by the same man.”"
+        "text": "“A crypt's the safest place there is. Everybody in it has already died.”"
       },
       {
         "when": {
@@ -395,7 +375,7 @@
             "study"
           ]
         },
-        "text": "“The pigeons came back. I've given them the top row. It seemed simplest.”"
+        "text": "“The pigeons and I have signed a treaty. They've already broken it.”"
       },
       {
         "when": {
@@ -403,10 +383,10 @@
             "ogreDefeated"
           ]
         },
-        "text": "“An ogre! What did it eat? What did it sleep on? No, nobody ever asks. They just hit it.”"
+        "text": "“You killed an ogre, and you didn't measure it? Barbarian.”"
       },
       {
-        "text": "“I had a post once, at a school. They asked me to stop bringing in bones.”"
+        "text": "“I taught at a school once. They wanted kings and dates. I brought bones.”"
       }
     ]
   },
@@ -417,10 +397,10 @@
     "z": -19.6,
     "yaw": 0.9,
     "met": {
-      "x": -54.7,
-      "z": 29.8,
-      "yaw": -0.37,
-      "text": "“You go on ahead. I'll be right behind you. I want to get my breath, and have a word with the axle.”"
+      "x": 55.1,
+      "z": 95.2,
+      "yaw": 2.2,
+      "text": "“Go on ahead. I've a few words to say to this axle.”"
     },
     "work": {
       "building": "forge",
@@ -433,11 +413,11 @@
         "joss-saved"
       ]
     },
-    "arrival": "The smith is here. He is looking at what is left of your forge, and shaking his head.",
+    "arrival": "The smith is here. He looks at what is left of your forge, and spits.",
     "trade": {
       "at": "plot-forge",
       "ask": "Forge something",
-      "greeting": "“If it's bent, I didn't make it. What do you need?”"
+      "greeting": "“If it's broken, I didn't make it. What do you need?”"
     },
     "talks": [
       {
@@ -448,9 +428,9 @@
           ]
         },
         "text": [
-          "“That was the last of them?” It was. He wipes the hammer on his apron and looks at it. “I had them, you know. I was letting them get tired.”",
-          "“Joss Hadley. Smith. I heard there was a new charter up here, and thought, there's a place where nobody will be fussy. It was late, so I stopped by the road. I didn't like to knock. I'd just sat down to my supper, and I looked up, and the cart was leaving.”",
-          "“I told them they could have the cart. I only wanted the anvil. They seem to think it's an egg.” He gives it a pat. “It can stay where it is for now. If they can lift it, they've earned it. You'll be needing a smith, and I need a wall to sleep behind.”"
+          "“Was that the last of them? Pity. I was only getting warm.” He sits down, hard, on his own anvil.",
+          "“I took a wrong turn in the dark. I stop for one night, I sit down to eat, and the little bastards steal the cart. With the supper still hot.”",
+          "“You came back for me. Or for the anvil. Don't tell me which. Is there a forge in that ruin, or did they lie about that as well?”"
         ]
       },
       {
@@ -468,8 +448,8 @@
         },
         "sets": "notesRead",
         "text": [
-          "He turns the pages with the backs of his fingers, so as not to mark them. “Where was this? Who writes a thing like this down and then puts it in a box?” He reads the next page twice.",
-          "“An axe that'll go through old pine. A shield, a helmet, a proper coat of iron. They'd worked it all out. They couldn't spell any of it.” He tucks the notes into his apron. “Bring me the ore. I can make you all of these.”"
+          "His lips move as he reads. Then they stop. “Who writes this down and locks it in a box? Axes, shields, plate. The man was a genius. He spelled like a goat.”",
+          "“Bring me ore. I'll make the lot.”"
         ]
       },
       {
@@ -486,7 +466,7 @@
           ]
         },
         "text": [
-          "“She draws well. Whoever laid that hearth knew what they were doing, and whoever burned it down didn't.” He tries the hammer in his hand. “Bring me ore, and tell me what you want hitting.”"
+          "“She draws well. Whoever built that hearth knew his trade. So did whoever burned it. Bring me ore, and we'll talk.”"
         ]
       },
       {
@@ -501,8 +481,8 @@
         },
         "starts": "pelts",
         "text": [
-          "“Is that what you go out in?” He takes hold of your sleeve and lets go of it again. “That's a shirt. I've seen what's in those woods. It ate my supper.”",
-          "“My mother did leather and my father did iron, and they never agreed which was the trade. Bring me five wolf pelts, and I'll make you something a tooth has to think about.”"
+          "“You fight in that? That's a shirt. People get buried in better.”",
+          "“Five wolf pelts. My mother was a tanner. I'll make you something that gives you a chance.”"
         ]
       },
       {
@@ -524,17 +504,17 @@
         "gives": "wolfhideJerkin",
         "sets": "leatherwork",
         "text": [
-          "He goes over the pelts with his thumbs. “This one put up a fight. This one ran away. You can tell from the back end.” He has a needle out of his apron before he has finished talking.",
-          "It takes him most of the afternoon, and he sings, which is worse than the wolves. “There. First one's yours. There's a hood in it if you bring me more, and a bigger bag. And I'll want hide for the iron as well, once we get to iron. You never put plate on bare skin. You only do it once.”"
+          "He turns the pelts over. “This one fought. This one ran. Same skin, in the end.”",
+          "“There. It smells like wet dog and it turns a tooth. Bring more, and there's a hood in it, or a bag. And I'll want hide under any plate I make you. Iron on bare skin takes the skin off with it.”"
         ]
       }
     ],
     "smallTalk": [
       {
-        "text": "“Everything's a nail if you're patient. I'm not, so most things are hinges.”"
+        "text": "“Swords, always swords. Nobody ever wrote a ballad about a hinge.”"
       },
       {
-        "text": "“I only had one mouthful of that supper. I'd like that remembered, when they come to write it all down.”"
+        "text": "“One mouthful. I had one mouthful of that supper. I remember their faces.”"
       },
       {
         "when": {
@@ -542,15 +522,10 @@
             "notesRead"
           ]
         },
-        "text": "“These notes from the mine are good work. Bad spelling. You can have one or the other in a smith.”"
+        "text": "“Everything in those notes is right. I've checked. It's very annoying.”"
       },
       {
-        "when": {
-          "here": [
-            "bess"
-          ]
-        },
-        "text": "“Bess says I hold a spoon like a hammer. I said I hold everything like a hammer.”"
+        "text": "“I've eaten through two sieges. Bess's stew would have shortened both.”"
       },
       {
         "when": {
@@ -558,7 +533,7 @@
             "leatherwork"
           ]
         },
-        "text": "“Never tell anybody I can sew. They'll have me doing curtains.”"
+        "text": "“Tell anybody I can sew, and I'll deny it. Then I'll hit you.”"
       }
     ]
   },
@@ -568,28 +543,12 @@
     "x": 4.7,
     "z": -5.2,
     "yaw": -1.1,
-    "arrives": {
-      "any": [
-        {
-          "built": [
-            "forge"
-          ]
-        },
-        {
-          "flags": [
-            "ogreDefeated"
-          ]
-        }
-      ]
-    },
-    "arrival": "A man in a town coat has come in at the gate, out of breath. He is writing something down, and crossing it out.",
     "talks": [
       {
         "id": "pell-hello",
-        "reply": "Ask what stopped him",
         "text": [
-          "“You signed the charter. Good. Good.” There is a good deal of forest on his coat. “J. Pell, of the Thornwood Mining Company. The old mine was ours, in my father's time. When your charter went through, they sent me ahead to look it over. I was to count the timbers that hold the roof up.”",
-          "“I did not get as far as the timbers.”"
+          "“Pell. I keep the accounts. Everything we own is in this book. It is not a long book.”",
+          "“The crown paid for one year. After that the mine pays, or nobody does. It says so in your charter, on the page people don't read. Come and see me when the forge stands.”"
         ]
       },
       {
@@ -601,11 +560,14 @@
           ],
           "unless": [
             "ogreDefeated"
+          ],
+          "built": [
+            "forge"
           ]
         },
         "text": [
-          "“There's something living in the ore camp. I took it for a hut. Then it stood up.” He looks at his notes. “I have written ‘large’. I seem to have written it three times.”",
-          "“There is a strongbox up there, with everything our smiths knew about iron. I saw it. I believe the key is on its belt. It has a belt.” He shuts the book. “It's far to the north-east. Take the best blade you have. I'll be here, and if anybody asks, I'm still counting.”"
+          "“I went up to see the mine, since it is to feed us. There was a hut. Then the hut stood up.”",
+          "“It has a key on its belt. The old miners left a strongbox up there, with everything their smiths knew about iron. The old ore camp, far to the north-east. Take a better blade than that one.”"
         ]
       },
       {
@@ -620,8 +582,8 @@
           ]
         },
         "text": [
-          "“Is it dead? I should like to write down that it is dead.” It is dead. He writes it down, and underlines it.",
-          "“Then the company will want its mine open. I did get a look in at the door, on my way past. Quickly.”"
+          "“Dead? You're certain? People have been certain before.”",
+          "“Then we have a mine. I have entered it under ‘assets’. I had to start the page.”"
         ]
       },
       {
@@ -633,8 +595,8 @@
           ]
         },
         "text": [
-          "“I have a list. It was my father's. Spiders, in the near galleries. A nest burns well, I am told, and nothing hatches from ash. The roof wanted new timber in three places then, and I doubt it has mended itself. And somebody has thrown the ore cart over. I think we can guess who.”",
-          "“Do that, and I can send for miners. They would work the mine, and you would have a share of the ore, brought to your door. The company calls that generous. I have seen what the company calls things. But it is a good deal of ore.”"
+          "“Burn the nests in the near galleries. Shore up the roof, in three places. Put the ore cart back on its wheels. Then Brock and the old man can dig.”",
+          "“The planks and the ore come out of your own bag. I shall write it down as an investment.”"
         ]
       },
       {
@@ -654,8 +616,8 @@
           ]
         },
         "text": [
-          "“Nests, timber, cart.” He ticks them off one at a time, and seems sorry to reach the end. “Then I'll send the letter tonight.”",
-          "“They won't be long. They are at an inn two valleys over, telling each other what their grandfathers saw here. Your share comes down to the stash as they dig it.” He closes the book. “I may stay a while. Nobody has written to me here.”"
+          "“Nests. Timbers. Cart.” He ticks each of them twice. “We are solvent. Barely. Don't tell the cook.”",
+          "“I'll send Brock and the old man up. They have been under everybody's feet since we came. The ore goes to the stash, and I shall be counting it.”"
         ]
       },
       {
@@ -665,171 +627,323 @@
           "told": [
             "pell-done"
           ],
-          "here": [
+          "working": [
             "tam"
           ]
         },
         "text": [
-          "“There's a pass behind the ore camp. It's open, now that nothing is sitting in front of it. The company's map has a road going over the ridge and down the far side.”",
-          "“Nobody has walked it since before I was born, so I can't tell you where it comes out, or whether it still does. They'll send a surveyor when they remember. You might like to see it before it has a number.”"
+          "“There's a pass behind the ore camp. The crown's map shows a road over it, and then the map stops. So did the man who drew it.”",
+          "“Your charter ends at the ridge. I am obliged to say so. I am not obliged to look.”"
         ]
       }
     ],
     "smallTalk": [
       {
-        "text": "“I had a desk, you know. It had a window. I used to look out of it and think about places like this.”"
+        "text": "“I had a desk once, with a window. I used to look out of it and wish for adventure. Idiot.”"
       },
       {
         "when": {
+          "told": [
+            "pell-ogre"
+          ],
           "unless": [
             "ogreDefeated"
           ]
         },
-        "text": "“I keep thinking about the hut. It had smoke coming out of it. I think that was its breath.”"
+        "text": "“There was smoke coming out of it. A hearth, I thought. It was breathing.”"
       },
       {
         "when": {
           "told": [
             "pell-work"
           ],
-          "notHere": [
+          "idle": [
             "tam"
           ]
         },
-        "text": "“No hurry. The company has waited thirty years. It only sent four reminders.”"
+        "text": "“Take your time. We have flour until the autumn. Not the end of the autumn.”"
       },
       {
         "when": {
-          "here": [
+          "working": [
             "tam"
           ]
         },
-        "text": "“Ore in, letters out. I have written ‘satisfactory’ twice this week. They will think I have been taken ill.”"
+        "text": "“Ore in, debts out. I wrote ‘satisfactory’. My hand shook.”"
       },
       {
-        "when": {
-          "here": [
-            "bess"
-          ]
-        },
-        "text": "“I asked what was in the stew. I have decided not to write it down.”"
+        "text": "“I asked what was in the stew. She asked if I really wanted to know. We left it there.”"
       }
     ]
   },
   {
     "id": "tam",
     "name": "Tam Brock",
-    "x": -47.23,
-    "z": 139.04,
-    "yaw": -2.45,
-    "arrives": {
-      "told": [
-        "pell-done"
-      ]
-    },
-    "arrival": "There is hammering from the mine, and somebody singing, badly.",
+    "x": 3.7,
+    "z": -17.8,
+    "yaw": -0.92,
     "talks": [
       {
-        "id": "tam-hello",
+        "id": "tam-camp",
+        "when": {
+          "idle": [
+            "tam"
+          ]
+        },
         "text": [
-          "“You're the one who did for it?” He puts out a hand, sees the state of it, and takes it back. “Tam Brock. My grandad worked this seam. He always said they didn't run. They left quickly.”",
-          "“First of the ore's gone down to you already. We'll keep it coming until you've no room to walk round it. And whoever wedged that roof, tell them it's not bad. Tell them it's crooked, but it's not bad.”"
+          "“Tam Brock. Miner. At present I dig latrines.”",
+          "“My grandad worked the mine here, till he left it at a run. He never would say what from. Find that out for me, would you? Before I go down it.”"
+        ]
+      },
+      {
+        "id": "tam-hello",
+        "when": {
+          "working": [
+            "tam"
+          ]
+        },
+        "text": [
+          "“You killed it? You?” He looks you up and down. “Well. Plague's small, too.”",
+          "“It's a good seam. He didn't lie about that, at least. The first of the ore's on its way down to you.”"
         ]
       }
     ],
     "smallTalk": [
       {
-        "text": "“You get so you can hear good iron. Hob says that's my ears going.”"
+        "when": {
+          "idle": [
+            "tam"
+          ]
+        },
+        "text": "“Grandad said the ore up there glows. He also said he never drank.”"
       },
       {
-        "text": "“There's spiders down the far end. We've an understanding. We don't go down there.”"
+        "text": "“You can hear good iron, if you listen. Hob says it's my ears going.”",
+        "when": {
+          "working": [
+            "tam"
+          ]
+        }
       },
       {
-        "text": "“Grandad left a good pair of boots here the night they went. He never stopped going on about them. I found them. Somebody very large has tried them on.”"
+        "text": "“Spiders have the deep end. We have this end. Nobody's signed anything, but I've seen kings keep worse peace.”",
+        "when": {
+          "working": [
+            "tam"
+          ]
+        }
+      },
+      {
+        "text": "“Grandad left his boots here the night they ran. Never shut up about them. I found them. Something's been chewing.”",
+        "when": {
+          "working": [
+            "tam"
+          ]
+        }
       }
-    ]
+    ],
+    "work": {
+      "when": {
+        "told": [
+          "pell-done"
+        ]
+      },
+      "x": -47.23,
+      "z": 139.04,
+      "yaw": -2.45,
+      "arrival": "Hammering from the mine, and somebody singing. Badly."
+    }
   },
   {
     "id": "hob",
     "name": "Old Hob",
-    "x": -43.65,
-    "z": 136.97,
-    "yaw": -2.4,
-    "arrives": {
-      "told": [
-        "pell-done"
-      ]
-    },
-    "arrival": "There is hammering from the mine, and somebody singing, badly.",
+    "x": 2.0,
+    "z": -18.5,
+    "yaw": -0.52,
     "talks": [],
     "smallTalk": [
       {
-        "text": "“Forty years under one hill or another. Not one of them's ever said thank you.”"
+        "when": {
+          "idle": [
+            "hob"
+          ]
+        },
+        "text": "“Something ate the last lot, they say. They always say that. It's usually damp.”"
       },
       {
-        "text": "“I never sing. That's Tam. I tell the ogres it's Tam.”"
+        "text": "“Forty years I've been going down holes. You know what's at the bottom? More hole.”",
+        "when": {
+          "working": [
+            "hob"
+          ]
+        }
       },
       {
-        "text": "“That's a good cart, now. Pulls left. I pull right. We manage.”"
+        "text": "“That's not me singing. If anything asks, it's Tam.”",
+        "when": {
+          "working": [
+            "hob"
+          ]
+        }
+      },
+      {
+        "text": "“The cart pulls left. My back pulls right. Between us we go straight.”",
+        "when": {
+          "working": [
+            "hob"
+          ]
+        }
       }
-    ]
+    ],
+    "work": {
+      "when": {
+        "told": [
+          "pell-done"
+        ]
+      },
+      "x": -43.65,
+      "z": 136.97,
+      "yaw": -2.4,
+      "arrival": "Hammering from the mine, and somebody singing. Badly."
+    }
   },
   {
     "id": "garrick",
     "name": "Garrick Holt",
-    "x": -64.08,
-    "z": 55.16,
-    "yaw": -1.67,
-    "arrives": {
-      "told": [
-        "edda-milldone"
-      ]
-    },
-    "arrival": "There is an axe going at the old mill, and another one trying to go faster.",
+    "x": -8.6,
+    "z": -5.4,
+    "yaw": -2.28,
     "talks": [
       {
-        "id": "garrick-hello",
+        "id": "garrick-camp",
+        "when": {
+          "idle": [
+            "garrick"
+          ]
+        },
         "text": [
-          "“Edda says you mended the saw.” He looks at the saw, and then at you, for about as long. “It goes up and down. That's most of it.”",
-          "“Garrick Holt. That's my sister. We've not been out this far before, nobody has. Our gran had a song about these woods. It was a warning, I think, but it had a good tune. Your share's on its way to the stash.”"
+          "“Garrick Holt. The loud one's my sister. Whatever she tells you, I felled it.”",
+          "“Find us a saw and a stream, and you'll have more wood than you can burn.”"
+        ]
+      },
+      {
+        "id": "garrick-hello",
+        "when": {
+          "working": [
+            "garrick"
+          ]
+        },
+        "text": [
+          "“You mended the saw?” He watches it for a while. “Well. It goes up and down.”",
+          "“Your share goes to the stash. If it's ever short, that's her.”"
         ]
       }
     ],
     "smallTalk": [
       {
-        "text": "“Nessa says she's felled more than me. She counts the small ones.”"
+        "when": {
+          "idle": [
+            "garrick"
+          ]
+        },
+        "text": "“They say these woods walk at night. Good. Saves us carrying them.”"
       },
       {
-        "text": "“I always say sorry to the tree. Not out loud. She'd never let me forget it.”"
+        "text": "“Nessa says she's felled more than me. She counts shrubs.”",
+        "when": {
+          "working": [
+            "garrick"
+          ]
+        }
       },
       {
-        "text": "“Something watched me eat my dinner yesterday. I moved round so it could see better.”"
+        "text": "“I say sorry to the tree. Don't tell her.”",
+        "when": {
+          "working": [
+            "garrick"
+          ]
+        }
+      },
+      {
+        "text": "“Something watched me eat yesterday. I left it the crust. You never know who you'll need.”",
+        "when": {
+          "working": [
+            "garrick"
+          ]
+        }
       }
-    ]
+    ],
+    "work": {
+      "when": {
+        "told": [
+          "edda-milldone"
+        ]
+      },
+      "x": -64.08,
+      "z": 55.16,
+      "yaw": -1.67,
+      "arrival": "Two axes at the old mill, and two people shouting over them."
+    }
   },
   {
     "id": "nessa",
     "name": "Nessa Holt",
-    "x": -54.91,
-    "z": 66.85,
-    "yaw": 0.11,
-    "arrives": {
-      "told": [
-        "edda-milldone"
-      ]
-    },
-    "arrival": "There is an axe going at the old mill, and another one trying to go faster.",
+    "x": -10.0,
+    "z": -6.6,
+    "yaw": 0.86,
     "talks": [],
     "smallTalk": [
       {
-        "text": "“Did he say he's felled more than me? He counts the ones that fell on their own.”"
+        "when": {
+          "idle": [
+            "nessa"
+          ]
+        },
+        "text": "“They say there are trees in there nobody dares to cut. We'll see who's scared of whom.”"
       },
       {
-        "text": "“Stand there and you'll be fine. No. There. No, he's right, stand over there.”"
+        "when": {
+          "idle": [
+            "nessa"
+          ]
+        },
+        "text": "“Garrick snores. If the wolves come, that's why.”"
       },
       {
-        "text": "“The goblins left a stew. Garrick had some before I could ask what was in it. He says he'd rather not know now.”"
+        "text": "“He counts the ones that fell over by themselves.”",
+        "when": {
+          "working": [
+            "nessa"
+          ]
+        }
+      },
+      {
+        "text": "“Stand there. No. There. If it lands on you, you stood wrong.”",
+        "when": {
+          "working": [
+            "nessa"
+          ]
+        }
+      },
+      {
+        "text": "“The goblins left a stew. Garrick ate it. Then he found the ear.”",
+        "when": {
+          "working": [
+            "nessa"
+          ]
+        }
       }
-    ]
+    ],
+    "work": {
+      "when": {
+        "told": [
+          "edda-milldone"
+        ]
+      },
+      "x": -54.91,
+      "z": 66.85,
+      "yaw": 0.11,
+      "arrival": "Two axes at the old mill, and two people shouting over them."
+    }
   }
 ]

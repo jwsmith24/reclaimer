@@ -2,33 +2,34 @@
   {
     "id": "charter",
     "name": "The Charter",
-    "lead": "You signed for a ruined outpost and an old mine. The mine will need better iron than you came with, and the outpost will need people.",
+    "lead": "A ruined outpost and a dead mine, signed for in your own hand. Nine people walked out here with you, and they'll need roofs and iron.",
     "inOrder": true,
     "steps": [
-      {"text": "Go out through the gate and chop some wood for the carpenter", "doneWhen": {"type": "carrying", "item": "wood", "count": 8}},
+      {"text": "Talk to Edda Rusk, the carpenter, inside the outpost", "doneWhen": {"type": "told", "talk": "edda-intro"}},
+      {"text": "Go out through the gate and chop some wood for Edda", "doneWhen": {"type": "carrying", "item": "wood", "count": 8}},
       {"text": "Show Edda the wood", "doneWhen": {"type": "told", "talk": "edda-hello"}},
-      {"text": "Put 20 wood in the stash, and have Edda repair the lumber yard", "doneWhen": {"type": "built", "building": "lumberYard"}},
-      {"text": "Follow the ruts that leave the road outside the gate, and find out whose cart it was", "doneWhen": {"type": "told", "talk": "joss-saved"}},
-      {"text": "Have the forge repaired, with 10 planks and 15 iron ore", "doneWhen": {"type": "built", "building": "forge"}},
+      {"text": "Put 20 wood in the stash, and repair the ruined lumber yard", "doneWhen": {"type": "built", "building": "lumberYard"}},
+      {"text": "Find Joss Hadley, the smith, who never came in. There was smoke in the woods, a good way north-west of the gate", "doneWhen": {"type": "told", "talk": "joss-saved"}},
+      {"text": "Repair the ruined forge, with 10 planks and 15 iron ore in the stash", "doneWhen": {"type": "built", "building": "forge"}},
       {"text": "Have Joss forge you an Iron Blade", "doneWhen": {"type": "flag", "flag": "ironBladeCrafted"}}
     ]
   },
   {
     "id": "mine",
     "name": "The Old Mine",
-    "lead": "The Thornwood Mining Company sent J. Pell ahead to look over its old mine. He got as far as the ore camp, and something stood up.",
+    "lead": "The charter says the mine pays for everything. An ogre has it.",
     "steps": [
       {"text": "Find the old ore camp, far to the north-east of the gate", "doneWhen": {"type": "near", "place": "camp", "range": 18}},
       {"text": "Defeat the Mine Ogre", "doneWhen": {"type": "flag", "flag": "ogreDefeated"}},
       {"text": "Loot the key from the ogre's body", "doneWhen": {"type": "carrying", "item": "mineKey"}},
       {"text": "Unlock the miners' strongbox in the camp", "doneWhen": {"type": "flag", "flag": "recipesFound"}},
-      {"text": "Take the miners' smithing notes to Joss, the smith. If you haven't met him, follow the ruts that leave the road outside the gate", "doneWhen": {"type": "flag", "flag": "notesRead"}}
+      {"text": "Take the miners' smithing notes to Joss, the smith. If he is still missing, look for his camp in the woods north-west of the gate", "doneWhen": {"type": "flag", "flag": "notesRead"}}
     ]
   },
   {
     "id": "reopen",
     "name": "Reopening the Mine",
-    "lead": "Pell will send for miners once the mine is fit to stand in: fire for the nests, timber for the roof, and the ore cart back on its wheels.",
+    "lead": "No miner will go under that roof as it is.",
     "steps": [
       {"text": "Burn the spider nests in the near galleries of the mine", "doneWhen": {"type": "jobs", "ids": ["nest-hall", "nest-side", "nest-seam"]}},
       {"text": "Shore up the cracked timbers that hold the mine's roof. Each takes 4 planks, carried in your bag", "doneWhen": {"type": "jobs", "ids": ["prop-tunnel", "prop-hall", "prop-seam"]}},
@@ -39,7 +40,7 @@
   {
     "id": "mill",
     "name": "The Old Mill",
-    "lead": "Edda's father used to talk about a mill in the woods. Put it right, and she knows two people who would run it.",
+    "lead": "Goblins hold the old mill. Edda wants the saw working.",
     "steps": [
       {"text": "Set fire to the goblins' totem at the old mill, north-east of the gate beyond the eastern rocks", "doneWhen": {"type": "jobs", "ids": ["mill-totem"]}},
       {"text": "Chop up the pines that have come down across the way to the mill", "doneWhen": {"type": "jobs", "ids": ["trunk-bend", "trunk-road"]}},
@@ -51,7 +52,7 @@
   {
     "id": "pelts",
     "name": "Something to Wear",
-    "lead": "Joss won't hear of anybody going up to the old mine in a shirt. He can work leather, if somebody brings him the wolves.",
+    "lead": "Joss won't let you go up to the mine in a shirt.",
     "steps": [
       {"text": "Get 5 wolf pelts from the wolves of the Thornwood. The nearest are in the meadow, north of the gate", "doneWhen": {"type": "carrying", "item": "pelt", "count": 5}},
       {"text": "Take the pelts to Joss, the smith", "doneWhen": {"type": "told", "talk": "joss-jerkin"}}
@@ -60,19 +61,19 @@
   {
     "id": "escort",
     "name": "The Morvane Crypt",
-    "lead": "Anna Tiller has read everything that was ever written about the Morvanes, and wants to read what they wrote themselves. It is on the walls of their crypt. Something has been getting up in there.",
+    "lead": "A noble house died out in one winter, and Anna Tiller doesn't believe the chronicles. The answer may be in their crypt.",
     "steps": [
       {"text": "Set out with Anna for the Morvane crypt, north-west of the gate", "doneWhen": {"type": "escorted", "who": "anna", "to": "door"}},
       {"text": "Clear the goblins from the door, and take Anna inside", "doneWhen": {"type": "escorted", "who": "anna", "to": "inside"}},
-      {"text": "Keep the dead off Anna, and open the tomb at the far end together", "doneWhen": {"type": "flag", "flag": "amuletFound"}},
+      {"text": "Keep Anna alive, and see what lies at the far end of the crypt", "doneWhen": {"type": "flag", "flag": "amuletFound"}},
       {"text": "See Anna safely back to the outpost, and hear what she makes of the amulet", "doneWhen": {"type": "told", "talk": "anna-back"}},
-      {"text": "Have Edda repair the old paper store for Anna's research station, with 10 wood and 5 planks", "doneWhen": {"type": "built", "building": "study"}}
+      {"text": "Repair the old paper store for Anna's research station, with 10 wood and 5 planks in the stash", "doneWhen": {"type": "built", "building": "study"}}
     ]
   },
   {
     "id": "hunter",
     "name": "The Weathered Bow",
-    "lead": "A dead ranger in the woods north-east of the gate had a good yew bow across their knees, and nothing to say who they were. The bow wants a string.",
+    "lead": "A dead ranger's bow. The wood is sound, and the string is gone.",
     "steps": [
       {"text": "Take the bow from the dead ranger", "doneWhen": {"type": "flag", "flag": "hunterFound"}},
       {"text": "Show the bow to Edda, the carpenter", "doneWhen": {"type": "told", "talk": "edda-bow"}},
@@ -84,7 +85,7 @@
   {
     "id": "ridge",
     "name": "Beyond the Ridge",
-    "lead": "The company's map has a road over the ridge behind the ore camp. Nobody has walked it since before Pell was born.",
+    "lead": "The crown's map shows a road over the ridge. Then the map stops.",
     "steps": [
       {"text": "Walk to the pass past the old ore camp", "doneWhen": {"type": "near", "place": "ridge", "range": 8}}
     ]

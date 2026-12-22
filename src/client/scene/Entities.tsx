@@ -20,10 +20,10 @@ const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
 
 /** Timestamps of recent hits and swings per entity, for simple reactive animation. */
-const anim = new Map<string, { hitAt: number; swingAt: number; shotAt: number; howlAt: number; ability: string | null }>();
+const anim = new Map<string, { hitAt: number; hitBy: string | null; swingAt: number; shotAt: number; howlAt: number; ability: string | null }>();
 const animOf = (id: string) => {
   let a = anim.get(id);
-  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, shotAt: -1e9, howlAt: -1e9, ability: null }));
+  if (!a) anim.set(id, (a = { hitAt: -1e9, hitBy: null, swingAt: -1e9, shotAt: -1e9, howlAt: -1e9, ability: null }));
   return a;
 };
 onGameEvent((e) => {
@@ -35,7 +35,7 @@ onGameEvent((e) => {
     Object.assign(animOf(e.sourceId), { swingAt: performance.now(), ability: null });
   }
   if (e.type === 'damageDealt') {
-    animOf(e.targetId).hitAt = performance.now();
+    Object.assign(animOf(e.targetId), { hitAt: performance.now(), hitBy: e.ability });
     // The arrow left the bow a moment ago.
     if (e.ability === shoot.name) return;
     const src = animOf(e.sourceId);
@@ -135,7 +135,7 @@ function PlayerModel({ id }: { id: string }) {
   const shadow = useMemo(contactShadow, []);
   const arrow = useArrow();
   const glow = useRef<THREE.Mesh>(null);
-  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'], beat: 0, wardAt: 0, wardEnds: 0, lit: false });
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, kneltAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'], beat: 0, wardAt: 0, wardEnds: 0, lit: false });
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -256,6 +256,7 @@ function PlayerModel({ id }: { id: string }) {
     const gather = gathering(p);
     const bandaging = p.cast?.ability === 'bandage';
     const push = opening(p);
+    if (gather === 'pick' || bandaging) m.kneltAt = now;
     const beat = gather ? toolBeat(now / 1000, gather) : 0;
     if (gather && beat > m.beat && m.beat) toolBlow(gather);
     m.beat = beat;
@@ -289,6 +290,7 @@ function PlayerModel({ id }: { id: string }) {
         opening: push,
         settingOff: m.settingOff,
         sinceStop: now - m.stoppedAt,
+        sinceKnelt: now - m.kneltAt,
         leftAhead: m.leftAhead,
         windUp: windingUp ? castProgress(p.cast!) : null,
         bow: gather || bandaging || push !== null ? 0 : m.bow,
@@ -357,6 +359,8 @@ interface Creature {
   /** Meters per stride at a speed. */
   /** Points on the soles of its feet, for those whose clips were made for another build. */
   soles: [string, THREE.Vector3][] | null;
+  /** Its deaths are clips, which end with it on the ground beside where it stood. */
+  falls?: boolean;
   /** How tightly its bones follow the pose: high for quick feet, low for weight. */
   settle: number;
   stride: (speed: number) => number;
@@ -371,11 +375,11 @@ interface Creature {
 const BRUTE = 1.5;
 const CREATURES: Record<EnemyType, Creature> = {
   wolf: { pose: poseWolf, stride: wolfStride, soles: null, settle: 140, hit: { y: 0.75, size: [0.7, 1.3, 2.2] }, sparkle: 1.1 },
-  ogre: { pose: poseOgre, stride: () => OGRE_STRIDE, soles: OGRE_SOLES, settle: 22, hit: { y: 2.05, size: [3, 4.1, 2.2] }, sparkle: 2.4 },
-  goblin: { pose: poseGoblin, stride: goblinStride, soles: GOBLIN_SOLES, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
-  brute: { pose: poseGoblin, scale: BRUTE, stride: (speed) => goblinStride(speed / BRUTE) * BRUTE, soles: GOBLIN_SOLES, settle: 26, hit: { y: 0.95, size: [1.3, 1.95, 1.3] }, sparkle: 1.2 },
+  ogre: { pose: poseOgre, stride: () => OGRE_STRIDE, soles: OGRE_SOLES, falls: true, settle: 22, hit: { y: 2.05, size: [3, 4.1, 2.2] }, sparkle: 2.4 },
+  goblin: { pose: poseGoblin, stride: goblinStride, soles: GOBLIN_SOLES, falls: true, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
+  brute: { pose: poseGoblin, scale: BRUTE, stride: (speed) => goblinStride(speed / BRUTE) * BRUTE, soles: GOBLIN_SOLES, falls: true, settle: 26, hit: { y: 0.95, size: [1.3, 1.95, 1.3] }, sparkle: 1.2 },
   spider: { pose: poseSpider, stride: spiderStride, soles: null, settle: 70, hit: { y: 0.6, size: [1.9, 1.2, 2] }, sparkle: 1.1 },
-  zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
+  zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, falls: true, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
 };
 
 const TELEGRAPH_LIFT = 0.1;
@@ -437,6 +441,8 @@ function Telegraph({ sp, radius, name, color = '#ff3a20' }: { sp: EnemySpecialCo
 /** Where a spider's thread ends, up in the dark. */
 const ROOF = 7;
 
+/** A body is down by then, and what is on it can be marked. */
+const FALLS_MS = 1500;
 /** How long a hit's red glow takes to fade. */
 const HIT_GLOW_MS = 220;
 
@@ -454,8 +460,9 @@ function EnemyModel({ id }: { id: string }) {
   const initial = get(id) as EnemyEntity;
   const isOgre = initial.enemyType === 'ogre';
   const thread = useRef<THREE.Mesh>(null);
+  const hitBox = useRef<THREE.Mesh>(null);
   const kind = CREATURES[initial.enemyType];
-  // Some of the crypt's dead never knelt.
+  // Some of the crypt's dead never lay down.
   const stands = /[13]$/.test(id);
   const { radius, riseSeconds = 0, specials = [] } = config.enemies.types[initial.enemyType];
   const pos = useRef(new THREE.Vector3(initial.pos.x, h(initial.pos.x, initial.pos.z), initial.pos.z));
@@ -472,6 +479,12 @@ function EnemyModel({ id }: { id: string }) {
     offset: Math.abs(initial.pos.x * 7.3 + initial.pos.z * 3.1) % 20,
     roseAt: initial.state === 'idle' ? null : (-1e9 as number | null),
     diedAt: initial.state === 'dead' ? -1e9 : null as number | null,
+    felled: false,
+    noticedAt: -1e9,
+    calm: initial.state === 'idle',
+    /** How long it has lain without getting up, in seconds, and how high that puts it. */
+    lain: 0,
+    lies: 0,
     cast: null as string | null,
     slamAt: -1e9,
     slam: null as string | null,
@@ -522,8 +535,13 @@ function EnemyModel({ id }: { id: string }) {
       m.swings++;
     }
     if (!dead) m.diedAt = null;
-    else m.diedAt ??= now;
-    // The crypt's dead kneel until someone comes near, and the core holds them still while they get up.
+    else if (m.diedAt === null) {
+      m.diedAt = now;
+      m.felled = a.hitBy === heavySwing.name;
+    }
+    if (m.calm && (e.state === 'chase' || e.state === 'attack')) m.noticedAt = now;
+    m.calm = e.state === 'idle';
+    // The crypt's dead lie still until someone comes near, and the core holds them still while they get up.
     if (e.state === 'idle') m.roseAt = null;
     else m.roseAt ??= now;
     const sinceRise = m.roseAt === null ? null : now - m.roseAt;
@@ -547,9 +565,11 @@ function EnemyModel({ id }: { id: string }) {
           sinceSwing: now - a.swingAt,
           swings: m.swings,
           sinceHowl: now - a.howlAt,
+          sinceRoar: now - m.noticedAt,
           sinceRise,
           riseTime: riseSeconds * 1000,
           sinceDeath: m.diedAt === null ? null : now - m.diedAt,
+          felled: m.felled,
           fighting: e.state === 'chase' || e.state === 'attack',
           fleeing: e.state === 'flee',
           reeling,
@@ -569,6 +589,20 @@ function EnemyModel({ id }: { id: string }) {
         }
       }
       // Feet meet the ground, whatever the clip had in mind for longer or shorter legs.
+      if (kind.falls && (dead || (riseSeconds > 0 && !stands && (sinceRise === null || rising)))) {
+        // On its back and not on its feet, so all of it counts. Once it has come to rest there is nothing new to measure.
+        m.lain = rising ? 0 : m.lain + dt;
+        const size = kind.scale ?? 1;
+        if (m.lain < 4) m.lies = -rig.lowestSkin() * size;
+        inner.current.position.y = m.lies + (dead ? inner.current.position.y * size : 0);
+        if (dead) inner.current.position.z *= size;
+      } else m.lain = 0;
+      if (kind.falls && hitBox.current) {
+        // The box to click lies down with it.
+        const flat = dead || (riseSeconds > 0 && !stands && sinceRise === null);
+        hitBox.current.rotation.x = flat ? -Math.PI / 2 : 0;
+        hitBox.current.position.y = flat ? kind.hit.size[2] / 2 - inner.current.position.y : kind.hit.y;
+      }
       if (kind.soles && !dead) inner.current.position.y = Math.max(-rig.lowest(kind.soles) * (kind.scale ?? 1), inner.current.position.y);
     }
     // Posed even when out of sight, so it is never caught up in something long past when it comes into view.
@@ -590,9 +624,11 @@ function EnemyModel({ id }: { id: string }) {
     const sparkle = g.getObjectByName('sparkle');
     if (sparkle) {
       const s = gameStore.get();
-      sparkle.visible = dead && e.loot.length > 0 && e.lootOwnerId === s?.playerId;
+      sparkle.visible = dead && (!kind.falls || now - m.diedAt! > FALLS_MS) && e.loot.length > 0 && e.lootOwnerId === s?.playerId;
       if (sparkle.visible) {
         sparkle.rotation.y = now / 400;
+        // Over the body, which may have been thrown some way.
+        sparkle.position.z = kind.falls ? (inner.current?.position.z ?? 0) : 0;
         sparkle.position.y = kind.sparkle + Math.sin(now / 300) * 0.12;
       }
     }
@@ -624,7 +660,7 @@ function EnemyModel({ id }: { id: string }) {
         <group scale={kind.scale ?? 1}>
           <primitive object={rig.root} />
         </group>
-        <mesh position={[0, kind.hit.y, 0.1]} visible={false}>
+        <mesh ref={hitBox} position={[0, kind.hit.y, 0.1]} visible={false}>
           <boxGeometry args={kind.hit.size} />
         </mesh>
       </group>

@@ -3,8 +3,8 @@ import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, UpgradeId, WorkOutput } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
-import { autoTarget, canFellOldTrees, canPay, costText, escortOf, hasAbility, hasStrongboxKey, hasWorker, nearestInteraction, nextTalk, totalArmor } from '../../core/interact';
-import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { autoTarget, canFellOldTrees, canPay, costText, escortOf, hasAbility, hasStrongboxKey, hasWorker, nearestInteraction, newsOf, nextTalk, turnsIn, totalArmor } from '../../core/interact';
+import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, CheckIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, QuestIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -472,7 +472,7 @@ export function Nameplates() {
   );
 }
 
-/** The names of people nearby, marked if they have something new to say. */
+/** The names of people nearby, with a mark over them if there is a reason to go and talk to them. */
 export function PersonPlates() {
   const near = useGame((s) => {
     const p = localPlayer(s)!;
@@ -480,15 +480,20 @@ export function PersonPlates() {
       .flatMap((who) => {
         const e = s.entities[who.id];
         if (e?.type !== 'structure') return [];
-        const news = !e.spent && !!nextTalk(who, s);
-        return dist(e.pos, p.pos) < (news ? 40 : 14) ? [`${who.id}${news ? '!' : ''}`] : [];
+        const news = e.spent ? null : newsOf(who, s);
+        return dist(e.pos, p.pos) < (news ? 40 : 14) ? [`${who.id} ${news ?? ''}`] : [];
       })
       .join();
   });
-  return (near ? near.split(',') : []).map((n) => <PersonPlate key={n.replace('!', '')} id={n.replace('!', '')} news={n.endsWith('!')} />);
+  return (near ? near.split(',') : []).map((n) => {
+    const [id, news] = n.split(' ');
+    return <PersonPlate key={id} id={id} news={news as keyof typeof NEWS_ICON | ''} />;
+  });
 }
 
-function PersonPlate({ id, news }: { id: string; news: boolean }) {
+const NEWS_ICON = { turnIn: <CheckIcon />, quest: <QuestIcon />, talk: <TalkIcon /> };
+
+function PersonPlate({ id, news }: { id: string; news: keyof typeof NEWS_ICON | '' }) {
   const ref = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState<string | null>(null);
   useEffect(() => onGameEvent((e) => e.type === 'said' && e.entityId === id && setSaid(e.text)), [id]);
@@ -504,7 +509,7 @@ function PersonPlate({ id, news }: { id: string; news: boolean }) {
   return (
     <div ref={ref} className="nameplate person-plate">
       {said && <div className="said">{said}</div>}
-      {news && <TalkIcon />}
+      {news && NEWS_ICON[news]}
       <div className="np-name">{config.people.find((who) => who.id === id)!.name}</div>
     </div>
   );
@@ -877,6 +882,7 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };
   if (e.type === 'structure') {
     if (e.escort?.down) return { verb: 'Help up', icon: <BandageIcon /> };
+    if (e.structure === 'person' && turnsIn(nextTalk(config.people.find((who) => who.id === e.id)!, s), s)) return { verb: 'Turn in', icon: <CheckIcon /> };
     if (e.structure === 'plot' && e.plot) {
       if (s.buildings[e.plot].built) return BUILDING_ACTION[e.plot];
       return { verb: !s.buildings[e.plot].construction && hasWorker(config.buildings.buildings[e.plot], s) ? 'Repair' : 'Look', icon: <HammerIcon /> };

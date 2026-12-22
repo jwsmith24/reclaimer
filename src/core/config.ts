@@ -62,8 +62,6 @@ export interface RecipeConfig {
   /** What making it is called, such as "Whittle". */
   verb: string;
   cost: Partial<Record<Material, number>>;
-  /** What it takes instead while somebody is there to do the cooking. */
-  cooked?: { by: string; cost: Partial<Record<Material, number>> };
   /** Unknown until this flag is set. */
   requires?: keyof GameState['flags'];
 }
@@ -367,8 +365,9 @@ export interface ZoneConfig {
   mine: MineConfig;
   ridge: { x: number; z: number; message: string };
   /** `clear: false` where the trees are left out some other way. */
-  /** The way a stream runs, from where it comes up. It is shallow enough to wade. */
+  /** The way a stream runs, from high on the ridge down to its pond. It is shallow enough to wade. */
   stream: [number, number][];
+  pond: { x: number; z: number; r: number };
   areas: { name: string; x: number; z: number; clear?: boolean }[];
   decor: {
     /** Shown when you try to fell a decor tree without a good enough axe. */
@@ -404,18 +403,18 @@ export interface PersonConfig {
   yaw: number;
   /** Where they are met, for those who are somewhere else to begin with, and what they say there once there is nothing new. */
   met?: { x: number; z: number; yaw: number; text: string };
-  /** Where they stand once their building is up. */
-  work?: { building: BuildingId; x: number; z: number; yaw: number };
+  /** Where they stand once their building is up, or this holds, and what you hear the first time you find them there. */
+  work?: { building?: BuildingId; when?: When; x: number; z: number; yaw: number; arrival?: string };
   /** What they do for you: at which structure, the button that asks for it, and what they say when you come up to them. */
   trade?: { at: string; ask: string; greeting: string };
-  /** They turn up once this holds, while nobody is looking. Without it they are there from the start. */
+  /** They turn up once this holds, while nobody is looking. Without it they came with the player, and are there from the start. */
   arrives?: When;
   /** And are gone again once this does. */
   leaves?: When;
   /** Said the first time the player comes back to find them. */
   arrival?: string;
   /** Each is had once. The first that can be had comes first. `reply` is the button that leads on to the next, and `close` the one that ends it. */
-  talks: { id: string; when?: When; text: string[]; reply?: string; close?: string; /** A quest that is taken on by hearing this. */ starts?: string; /** What it costs, from the bag and the stash, what you are given, and what has then happened. */ takes?: Partial<Record<Material, number>>; gives?: GearId; sets?: keyof GameState['flags'] }[];
+  talks: { id: string; when?: When; text: string[]; reply?: string; close?: string; /** A quest that is taken on by hearing this. */ starts?: string; /** What it costs, from the bag and the stash, what you are given, and what has then happened. */ takes?: Partial<Record<Material, number>>; gives?: GearId; sets?: keyof GameState['flags']; /** Quests that wait for it. Worked out from their steps on loading. */ turnsIn?: string[] }[];
   /** What they say otherwise, by turns. */
   smallTalk: { when?: When; text: string }[];
 }
@@ -470,6 +469,12 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 /** A fresh, mutable copy of the tuning files. */
 export function loadConfig(): GameConfig {
+  const quests = clone(questsJson) as QuestConfig[];
+  const people = clone(peopleJson) as PersonConfig[];
+  // The first thing somebody says is only getting to know them, even if a quest sent you.
+  for (const who of people)
+    for (const t of who.talks.slice(1))
+      t.turnsIn = quests.filter((q) => q.steps.some(({ doneWhen: g }) => (g.type === 'told' && g.talk === t.id) || (g.type === 'flag' && g.flag === t.sets))).map((q) => q.id);
   return {
     abilities: clone(abilitiesJson) as AbilitiesConfig,
     player: clone(playerJson),
@@ -479,8 +484,8 @@ export function loadConfig(): GameConfig {
     buildings: clone(buildingsJson) as BuildingsConfig,
     zone: clone({ ...zoneJson, crypt: cryptJson, mine: mineJson }) as ZoneConfig,
     rumors: clone(rumorsJson) as RumorsConfig,
-    quests: clone(questsJson) as QuestConfig[],
-    people: clone(peopleJson) as PersonConfig[],
+    quests,
+    people,
     jobs: clone(jobsJson.jobs) as JobConfig[],
     supplies: clone(jobsJson.supplies) as SupplyConfig[],
   };

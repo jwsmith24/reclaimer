@@ -38,3 +38,7 @@ None of them asks for credit. They have it anyway, with thanks. All were cut, le
 | [Tree chop, fall, thud](https://opengameart.org/content/tree-chop-fall-thud) | kheetor |
 | [20 Sword Sound Effects (Attacks and Clashes)](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas |
 | [Medieval Sound Effects: Weapon Textures](https://opengameart.org/content/medieval-sound-effects-weapon-textures) | Still North Media, shared by MedicineStorm |
+
+## Fanfare (`quest.mp3`)
+
+Written for the game in `art/fanfares.py`, and played with the samples of [FluidR3 GM](https://packages.debian.org/stable/fluid-soundfont-gm) by Frank Wen, under the MIT license.

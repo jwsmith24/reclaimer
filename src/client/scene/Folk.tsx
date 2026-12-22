@@ -1,4 +1,4 @@
-// The people of the outpost (art/folk.py). They are there once the core says they have come. Each stands at one
+// The people of the outpost (art/folk.py). They are there once the core says so. Each stands at one
 // spot, busy with something, and looks round when you come near. Who they are is in people.json. The smith is
 // met out in the forest, by his cart, and has goblins to see to first. The scholar can be walked to the crypt and back.
 import { useMemo, useRef } from 'react';
@@ -19,7 +19,7 @@ import { clickable, smoothing, view } from './common';
 import { useRig, type Rig } from './creatures';
 import { contactShadow } from './Entities';
 import { sawing } from './Outpost';
-import { chop, heroStrides, stance, toolBeat, toolSwing } from './hero';
+import { chop, heroStrides, KNEEL_UP_CLIP, stance, toolBeat, toolSwing } from './hero';
 import { Trail } from './trail';
 
 const IDLE = loadClip(idleClip);
@@ -152,18 +152,14 @@ function poseAnna(r: Rig, m: Mood, g: Going, working: boolean) {
     }
     rise -= 0.07 * hide;
   }
-  if (g.down > 0.01) {
-    for (const s of ['l', 'r'] as const) {
-      const side = s === 'l' ? 1 : -1;
-      r.turn(`th_${s}`, -0.22 * g.down, 0, side * 0.06 * g.down);
-      r.turn(`sh_${s}`, 1.62 * g.down);
-      r.turn(`ft_${s}`, 0.35 * g.down);
-      reach(r, s, wrist.set(0.2 * side, 0.78, 0.38), DOWN, dir.set(0.1 * side, -1, 0.25), 0.75, g.down);
-    }
-    r.turn('spine', 0.4 * g.down);
-    r.turn('chest', 0.35 * g.down);
-    r.turn('head', 0.35 * g.down + Math.sin(m.time * 2.6) * 0.03);
-    rise -= 0.42 * g.down;
+  if (g.down > 0) {
+    // On one knee, getting her breath; the clip is of getting up from there.
+    const k = THREE.MathUtils.smoothstep(g.down, 0, 0.3);
+    const spent = THREE.MathUtils.smoothstep(g.down, 0.7, 1);
+    rise = THREE.MathUtils.lerp(rise, play(r, KNEEL_UP_CLIP, (1 - g.down) * 0.75, k, { over: true }), k);
+    r.turn('spine', 0.2 * spent);
+    r.turn('chest', (0.18 + Math.sin(m.time * 2.6) * 0.03) * spent);
+    r.turn('head', 0.25 * spent);
   }
   r.root.position.y = rise;
   if (calm < 0.01) return;
@@ -294,6 +290,17 @@ function poseDigging(r: Rig, m: Mood, id: string, at: { x: number; z: number }) 
   look(r, { ...m, heed: m.heed * m.talk }, 0);
 }
 
+/** Stands about with nothing to dig or cut yet, shifting from one foot to the other. */
+function poseWaiting(r: Rig, m: Mood, id: string) {
+  const own = (id.charCodeAt(0) % 7) * 0.31;
+  play(r, IDLE, m.time / (8 + own) + own, 0.9);
+  // Looks round at the place from time to time, or at whoever is shouting
+  const gaze = Math.sin(m.time * 0.23 + own * 4) * 0.45 * (1 - m.heed);
+  r.turn('chest', 0, gaze * 0.25);
+  r.turn('head', 0, gaze);
+  look(r, m, 0.15);
+}
+
 /** Sewn, not beaten. */
 const isLeather = (output: string) => output.startsWith('wolfhide');
 
@@ -338,7 +345,8 @@ function Person({ who }: { who: PersonConfig }) {
     if (dt > 0) g.speed += (step / dt - g.speed) * smoothing(dt, 8);
     g.stride += heroStrides(step / size, 1, 0, 1 - THREE.MathUtils.smoothstep(g.speed, 2.6, 4.2));
     g.afraid += (+!!e.escort?.afraid - g.afraid) * smoothing(dt, 6);
-    g.down += (+!!e.escort?.down - g.down) * smoothing(dt, 5);
+    // Down in a moment, and up in her own time.
+    g.down = THREE.MathUtils.clamp(g.down + (e.escort?.down ? 3 : -0.75) * dt, 0, 1);
     group.current!.position.copy(g.at);
     overlay.setPosition(who.id, x, y, z);
     const seen = view.sees(x, y + 0.9, z, 1.4);
@@ -365,7 +373,10 @@ function Person({ who }: { who: PersonConfig }) {
     else if (who.id === 'edda') poseEdda(rig, now, who.work?.x === x && state.buildings.lumberYard.queue.length > 0, size);
     else if (who.id === 'wick') poseWick(rig, now);
     else if (who.id === 'pell') posePell(rig, now);
-    else if (who.id !== 'joss') poseDigging(rig, now, who.id, { x, z });
+    else if (who.id !== 'joss') {
+      if (e.working) poseDigging(rig, now, who.id, { x, z });
+      else poseWaiting(rig, now, who.id);
+    }
     else {
       const { flags, buildings } = state;
       const fighting = flags.cartAmbushed && !flags.smithSaved;

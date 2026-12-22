@@ -198,7 +198,6 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       amuletFound: flags.amuletFound === true,
       hunterFound: flags.hunterFound === true,
       bowMended: flags.bowMended === true,
-      roasted: flags.roasted === true,
       cartAmbushed: flags.cartAmbushed === true,
       smithSaved: flags.smithSaved === true,
       // Leather used to have a workshop of its own.
@@ -213,7 +212,8 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
     quests: arr(s.quests).flatMap((v) => {
       const q = obj(v);
       const status = q.status;
-      return has(['offered', 'active', 'done'] as const, status) ? [{ id: str(q.id), status, have: arr(q.have).map((n) => int(n)) }] : [];
+      // The charter used to start with the wood, before anybody had asked for it.
+      return has(['offered', 'active', 'done'] as const, status) ? [{ id: str(q.id), status, have: [...(q.id === 'charter' && arr(q.have).length === 6 ? [1] : []), ...arr(q.have).map((n) => int(n))] }] : [];
     }),
     packs: arr(s.packs, 100).flatMap((v) => {
       const b = obj(v);

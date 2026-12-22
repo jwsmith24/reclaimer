@@ -693,7 +693,7 @@ def kerchief(c, w, d, r, y, color, folds=0.0):
 
 
 def pell():
-    """The company's man: sixty, narrow, a long town coat, spectacles, and a ledger that he is never without."""
+    """The clerk: sixty, narrow, a long town coat, spectacles, and a ledger that he is never without."""
     who = Looks(skin=(0.345, 0.215, 0.160), flush=(0.330, 0.130, 0.105), stubble=None, hair=(0.250, 0.240, 0.225), iris=(0.090, 0.105, 0.115), scar=False, seed=9,
                 neck=0.88, jaw=0.92, brow=0.75, nose=1.12, slim=0.90, lips=0.7, chin=0.9, hollows=0.9, cheeks=0.15, lines=0.9, brows=90)
     coat, waist, linen = (0.040, 0.046, 0.058), (0.105, 0.052, 0.040), (0.330, 0.315, 0.280)

@@ -5,8 +5,8 @@
     "paragraphs": [
       "A generation ago the eastern border gave way, and everyone east of it left in a hurry, or didn\u2019t leave at all. Ask what came over and you\u2019ll hear plague, or bandits, or a sudden change of subject.",
       "Now the crown grants charters to whoever will reclaim the Reach. \u201cA charter,\u201d said the clerk, without looking up, \u201centitles the bearer to everything between the palisade and the ridge. The wolves were not consulted. Sign here.\u201d",
-      "Your charter comes with a ruined outpost on the edge of Thornwood. Deep in the forest is an old mine, abandoned almost as soon as it was opened. Something has been living in it since the miners left.",
-      "Clear the mine and get it working again. A corporal has walked you out here, to see that you arrive, and a carpenter has come along to see if there is any work. There is."
+      "Your charter comes with a ruined outpost on the edge of Thornwood. Deep in the forest is an old mine, abandoned almost as soon as it was opened. They say something has been living in it since.",
+      "Nobody walks out here alone. Behind you come a carpenter, a cook, a scholar, two miners, two woodcutters, a clerk to count the money, and a smith, who has fallen behind with the cart. None of them has ever seen the place. All of them have heard about it."
     ],
     "prompt": "Sign the charter"
   },
@@ -54,38 +54,38 @@
     "lockedMessage": "Locked, and too stout to break. Whoever holds the camp will have the key."
   },
   "cart": {
-    "x": -52,
-    "z": 28,
-    "yaw": -1.07,
+    "x": 57,
+    "z": 93,
+    "yaw": 0.75,
     "clear": 10,
     "near": 11,
-    "shout": "“They're coming back! Mind the trees!” The man by the cart has picked up a hammer.",
-    "ruts": [[-5.6, 14.2], [-9, 15.6], [-14, 15.2], [-21, 16.4], [-28, 14.5], [-35, 14.6], [-41.5, 19], [-49.5, 26.6]],
+    "shout": "“They're coming back!” Joss picks up a hammer.",
+    "ruts": [[25.2, 47.6], [30, 52.5], [34.5, 60], [41, 66], [43.5, 74.5], [49.5, 81.5], [54.5, 90.6]],
     "clues": [
       {
-        "id": "cart-camp", "look": "roadCamp", "x": -4.6, "z": 12.4, "yaw": 0.4, "name": "A Camp by the Road", "verb": "Search",
-        "text": "Somebody stopped here for the night, close enough to see your gate. The fire is cold. A blanket has been thrown back, and there is a pan of supper with one mouthful gone. Two deep ruts start beside it and go off into the trees, to the east. There are no hoofprints in front of them, only a great many small feet.",
-        "leadsTo": "cart-tongs", "heading": "east"
+        "id": "cart-camp", "look": "roadCamp", "x": 24, "z": 46, "yaw": 0.4, "name": "A Camp in the Woods", "verb": "Search",
+        "text": "A dead fire. A blanket thrown back, and a pan of supper with one mouthful gone. Two deep ruts lead off between the trees, to the north-west. No hoofprints. Only small feet, a great many of them.",
+        "leadsTo": "cart-tongs", "heading": "north-west"
       },
       {
-        "id": "cart-tongs", "look": "tongs", "x": -20.6, "z": 17.7, "yaw": 1.1, "name": "Things Shaken Loose", "verb": "Search",
-        "text": "Smith's tongs, two horseshoes and a scatter of nails, all good work. The ruts go from side to side here, as if whoever was pulling could not agree which way was forward. On top of the small footprints is one pair of large boots, going the same way, and running."
+        "id": "cart-tongs", "look": "tongs", "x": 35.6, "z": 59.4, "yaw": 1.1, "name": "Things Shaken Loose", "verb": "Search",
+        "text": "Smith's tongs, two horseshoes, a scatter of nails. The ruts weave about, as if whoever was pulling couldn't agree on the way. Over the small prints goes one pair of large boots, running."
       },
       {
-        "id": "cart-block", "look": "anvilBlock", "x": -38.6, "z": 15.5, "yaw": 0.7, "name": "An Oak Block", "verb": "Search",
-        "text": "The block that an anvil stands on. It must have taken two men to get it on to the cart. It got off by itself. The ruts go on without it, much deeper on one side than the other. One of the wheels is not going to last."
+        "id": "cart-block", "look": "anvilBlock", "x": 44.8, "z": 74.3, "yaw": 0.7, "name": "An Oak Block", "verb": "Search",
+        "text": "The block an anvil stands on. It fell off here, and nobody stopped for it. One of the ruts is much deeper than the other. That wheel won't last."
       }
     ],
     "goblins": [
-      { "id": "cart-goblin-0", "from": { "x": -63.0, "z": 14.4 }, "to": { "x": -56.5, "z": 25.9 }, "atSmith": true },
-      { "id": "cart-goblin-1", "from": { "x": -68.0, "z": 18.4 }, "to": { "x": -57.0, "z": 28.9 }, "atSmith": true },
-      { "id": "cart-goblin-2", "from": { "x": -64.0, "z": 44.4 }, "to": { "x": -55.0, "z": 31.6 } }
+      { "id": "cart-goblin-0", "from": { "x": 68.5, "z": 106.5 }, "to": { "x": 61.6, "z": 95.3 }, "atSmith": true },
+      { "id": "cart-goblin-1", "from": { "x": 63.0, "z": 110.5 }, "to": { "x": 58.6, "z": 98.0 }, "atSmith": true },
+      { "id": "cart-goblin-2", "from": { "x": 42.0, "z": 95.5 }, "to": { "x": 53.0, "z": 96.8 } }
     ],
     "smith": { "reach": 2.4, "swingSeconds": 1.9, "damageMin": 2, "damageMax": 4, "leaves": 0.35 }
   },
   "hunter": {
     "x": -27, "z": 21, "yaw": 0.5, "clear": 4.2, "name": "Dead Ranger",
-    "text": "A ranger, by the cloak, sat down against this log a long time ago and did not get up. There is nothing on them to say who they were. The knife has been oiled, and the boots patched more than once. Across their knees is a bow of good yew, weathered grey, with a stub of string at each end. The arrows beside it are all snapped, but the way they were made is plain enough to copy."
+    "text": "A ranger, by the cloak. They sat down against this log years ago and never got up. No name, no letter, no coin. Across the knees is a bow of good yew, its string long rotted. The arrows are snapped, but you can see how they were made."
   },
   "mill": {
     "x": -60.34, "z": 62.32, "yaw": 2.4,
@@ -119,7 +119,8 @@
       {"x": -64.69, "z": 63.08, "r": 0.6}
     ]
   },
-  "stream": [[-52.5, 82.5], [-55.2, 79.9], [-57.2, 76.9], [-60.2, 74.9], [-63.73, 71.95], [-69.63, 66.55], [-72.2, 63.2], [-74, 60.4], [-77.5, 58.8], [-82, 58.6], [-88, 57]],
+  "stream": [[-111, 91.5], [-105, 90], [-99.5, 85], [-95, 84.5], [-91.5, 88.5], [-88, 92], [-83.5, 91.5], [-79, 88.5], [-75.5, 87], [-71.5, 86.5], [-67, 84], [-63.3, 80.3], [-60.8, 76.8], [-61.2, 74.1], [-63.73, 71.95], [-69.63, 66.55], [-72.2, 63.2], [-73, 59.4], [-71.8, 55.4], [-69.5, 50.5]],
+  "pond": { "x": -69.5, "z": 50.5, "r": 4.2 },
   "ridge": { "x": -68, "z": 146, "message": "The path beyond the ridge is uncharted. That's the end for now." },
   "areas": [
     { "name": "the outpost gate", "x": 0, "z": 8 },

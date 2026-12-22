@@ -4,7 +4,7 @@
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type GameConfig, type NodeConfig, type PersonConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
-import { autoTarget, canFellOldTrees, canPay, costText, escortOf, hasAbility, hasStrongboxKey, hasWorker, holds, isLootableBy, knownRecipes, livesHere, nearestInteraction, nextTalk, radiusOf, recipeCost, scrapOf, stockOf, totalArmor, tenderOf, treeGap } from './interact';
+import { autoTarget, canAskOf, canFellOldTrees, canPay, costText, escortOf, hasAbility, hasStrongboxKey, hasWorker, holds, isLootableBy, isWorking, knownRecipes, livesHere, nearestInteraction, nextTalk, radiusOf, scrapOf, stockOf, totalArmor, tenderOf, turnsIn, treeGap } from './interact';
 import type {
   AbilityId,
   BagEntity,
@@ -58,6 +58,8 @@ const ENGAGED_STATES = new Set(['chase', 'attack', 'flee']);
 
 /** How far off the player has to be, in meters, for somebody new to come unseen. */
 const ARRIVE_BEYOND = 45;
+/** After a meal, before there is any use in the same again. */
+const FULL_SECONDS = 60;
 /** Less will do for somebody who comes to the outpost, behind its palisade. */
 const ARRIVE_HOME = 34;
 /** And for somebody to be gone from the road, and already here. */
@@ -248,7 +250,7 @@ export class Game {
       };
     }
 
-    for (const who of this.cfg.people) if (save.people.includes(who.id)) this.settle(who);
+    for (const who of this.cfg.people) if (!(who.arrives || who.leaves) || save.people.includes(who.id)) this.settle(who);
     this.makeRoom();
     if (save.flags.cartAmbushed) this.addCartGoblins();
     if (save.flags.smithSaved) this.saveSmith();
@@ -430,6 +432,9 @@ export class Game {
     if (p.cast) return this.error(p, 'You are busy');
     if (this.isEngaged(p)) return this.error(p, "You can't eat in the middle of a fight");
     const { name, health, energyPerSecond, seconds } = this.cfg.items.food[item];
+    // Another one starts the time over, so one straight after the last would be wasted.
+    const fed = p.auras.find((a) => a.id === 'fed' && a.meal?.item === item);
+    if (fed && fed.expiresAt - this.state.now > (seconds - FULL_SECONDS) * 1000) return this.error(p, 'You are too full to eat another yet');
     bagRemove(p.bag, item, 1);
     const hp = p.hp;
     const before = p.maxHp;
@@ -460,7 +465,7 @@ export class Game {
     const r = knownRecipes(this.state.flags, this.cfg).find((x) => x.output === item);
     if (!r) return;
     if (!this.atWork(p, 'campfire')) return this.error(p, 'You need to be at the campfire');
-    const cost = Object.entries(recipeCost(r, this.state.entities)) as [Material, number][];
+    const cost = Object.entries(r.cost) as [Material, number][];
     if (cost.some(([m, n]) => stockOf(this.state, p, m) < n)) return this.error(p, 'Not enough materials');
     // Taken from the bag first, which may be what makes room for the result.
     const bag = p.bag.map((s) => s && { ...s });
@@ -475,7 +480,6 @@ export class Game {
       this.emit({ type: 'notice', message: `${name} made. ${where}`, tone: 'good' });
     } else {
       stow(p, item, r.count, player.stackSize);
-      if (isFood(item)) this.state.flags.roasted = true;
       this.emit({ type: 'itemAdded', entityId: p.id, item, count: r.count });
     }
   }
@@ -1267,8 +1271,10 @@ export class Game {
   /** Where somebody who lives here is to be found: at their work, once there is a place for it. */
   private settle(who: PersonConfig) {
     const { id, name } = who;
-    const { x, z, yaw } = who.work && this.state.buildings[who.work.building].built ? who.work : who;
-    this.state.entities[id] = { id, type: 'structure', structure: 'person', name, pos: { x, z }, yaw, settled: true };
+    const { work } = who;
+    const working = !!work && (work.building ? this.state.buildings[work.building].built : holds(work.when, this.state));
+    const { x, z, yaw } = working ? work : who;
+    this.state.entities[id] = { id, type: 'structure', structure: 'person', name, pos: { x, z }, yaw, settled: true, working };
     this.makeRoom();
   }
 
@@ -1285,7 +1291,7 @@ export class Game {
     return !!who.leaves && holds(who.leaves, this.state);
   }
 
-  /** Nobody appears out of the air, or goes into it: they come while the player is away, and are there on the way back. */
+  /** Nobody appears out of the air, or goes into it: they come, and go off to work, while the player is away. */
   private updatePeople() {
     const p = this.player(this.state.playerId);
     if (!p || (this.state.tick % 10 && !this.jumped)) return;
@@ -1304,7 +1310,15 @@ export class Game {
         if (!unseen || !holds(who.arrives, this.state)) continue;
         this.settle(who);
         this.newcomers.add(who.id);
-      } else if (gap < 20 && this.newcomers.delete(who.id) && who.arrival) this.emit({ type: 'notice', message: who.arrival, tone: 'info' });
+      } else if (who.work?.when && !isWorking(who.id, this.state)) {
+        if (!unseen || (!jumped && dist(p.pos, who.work) < ARRIVE_BEYOND) || !holds(who.work.when, this.state)) continue;
+        this.settle(who);
+        this.newcomers.add(who.id);
+      } else if (this.newcomers.has(who.id) && dist(p.pos, this.state.entities[who.id].pos) < 20) {
+        this.newcomers.delete(who.id);
+        const news = isWorking(who.id, this.state) ? (who.work?.arrival ?? who.arrival) : who.arrival;
+        if (news) this.emit({ type: 'notice', message: news, tone: 'info' });
+      }
     }
   }
 
@@ -1533,7 +1547,8 @@ export class Game {
   /** Somebody with a trade asks what it is you want, once you have met. */
   private greet(p: PlayerEntity, s: StructureEntity) {
     const who = this.cfg.people.find((x) => x.id === s.id)!;
-    if (!who.trade || !s.settled || !who.talks.some((t) => this.state.told.includes(t.id))) return this.talk(p, s);
+    const { state } = this;
+    if (!canAskOf(who, state, this.cfg) || turnsIn(nextTalk(who, state), state) || !who.talks.some((t) => state.told.includes(t.id))) return this.talk(p, s);
     this.newcomers.delete(who.id);
     this.emit({ type: 'openPanel', entityId: p.id, panel: 'person', structureId: s.id });
   }
@@ -2170,7 +2185,11 @@ export class Game {
           const at = { x: hunter.x + 7, z: hunter.z - 5 };
           return this.placePlayer(p, at, yawTo(at, hunter));
         }
-        if (a.to === 'cart') return this.placePlayer(p, { x: this.cfg.zone.cart.x + 18, z: this.cfg.zone.cart.z - 4 }, -Math.PI / 2);
+        if (a.to === 'cart') {
+          const { cart } = this.cfg.zone;
+          const at = { x: cart.x - 10, z: cart.z - 15 };
+          return this.placePlayer(p, at, yawTo(at, cart));
+        }
         // On the trail to the crypt, short of its goblins.
         if (a.to === 'crypt') return this.placePlayer(p, { x: 50, z: 50 }, yawTo({ x: 50, z: 50 }, this.cfg.zone.crypt.door));
         // In front of the ogre's post on the outpost side, just outside his notice.

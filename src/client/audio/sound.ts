@@ -75,6 +75,7 @@ interface Mixer {
 }
 let mixer: Mixer | null = null;
 let effects: AudioBuffer | null = null;
+let fanfare: AudioBuffer | null = null;
 
 /** Sliders feel even when loudness follows the square. */
 const loud = (v: number) => v * v;
@@ -139,6 +140,10 @@ export function startAudio(): Mixer | null {
   fetchSound(ctx, 'effects').then(
     (b) => (effects = b),
     (e) => console.warn('No sound effects:', e),
+  );
+  fetchSound(ctx, 'quest').then(
+    (b) => (fanfare = b),
+    (e) => console.warn('No fanfare:', e),
   );
   // Quiet while the tab is out of sight.
   document.addEventListener('visibilitychange', () => void (document.hidden ? ctx.suspend() : ctx.resume()));
@@ -207,6 +212,23 @@ export function play(id: EffectId, { at, volume = 1, pitch = 1, delay = 0 }: Pla
   // The gap between effects is wider than this, so a decoder that starts late still plays all of it.
   source.start(when, start - 0.01, length + 0.06);
   source.onended = () => pan.disconnect();
+}
+
+/** The fanfare for a new quest. The music makes way for it. */
+export function playFanfare() {
+  if (!mixer || !fanfare || mixer.ctx.state !== 'running') return;
+  const { ctx, music } = mixer;
+  const s = ctx.createBufferSource();
+  s.buffer = fanfare;
+  const g = ctx.createGain();
+  g.gain.value = 0.9;
+  s.connect(g).connect(mixer.effects);
+  s.start();
+  music.gain.setTargetAtTime(loud(settings.music) * 0.25, ctx.currentTime, 0.08);
+  s.onended = () => {
+    g.disconnect();
+    music.gain.setTargetAtTime(loud(settings.music), ctx.currentTime, 0.5);
+  };
 }
 
 /** Something that never stops, like the rain. Its volume follows `gain`. */
