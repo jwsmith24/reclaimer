@@ -554,12 +554,16 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   const swing = m.swing && SWINGS[m.swing];
   const swinging = !!swing && m.sinceSwing < swing.ms;
   if (m.windUp !== null) {
-    strike(LEAP_CLIP, windUpAt(m.windUp), smooth(m.windUp, 0, 0.18), still);
+    const coil = smooth(m.windUp, 0, 0.18);
+    strike(LEAP_CLIP, windUpAt(m.windUp), coil * still, 1);
+    // The leap needs its legs. On the move the blade is held back for a cut instead, let go as it ends.
+    const { clip, from } = SWINGS.forehand;
+    strike(clip, from, coil * (1 - still), 0);
     if (m.windUp > 0.5 && m.windUp < 0.8) r.turn('chest', Math.sin(m.time * 40) * 0.012);
   } else if (swing && swinging) {
     // On the move the special blows would lose their footwork, so they become plain ones.
-    const plain = m.swing !== 'kick' && m.swing !== 'heavy' && pace > 0.5;
-    const b = plain && swing.clip !== SLASH_CLIP ? SWINGS[m.swing === 'spin' ? 'forehand' : 'backhand'] : swing;
+    const plain = m.swing !== 'kick' && pace > 0.5;
+    const b = plain && swing.clip !== SLASH_CLIP ? SWINGS[m.swing === 'spin' || m.swing === 'heavy' ? 'forehand' : 'backhand'] : swing;
     const s = m.sinceSwing;
     const t = s < b.landsMs ? mix(b.from, b.lands, s / b.landsMs) : mix(b.lands, b.to, clamp((s - b.landsMs) / (b.ms - b.landsMs), 0, 1));
     const from = m.swing === 'heavy' ? 1 : smooth(s, -20, 60);
