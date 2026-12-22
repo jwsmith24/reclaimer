@@ -55,7 +55,7 @@
       },
       "buildSeconds": 30,
       "worker": "joss",
-      "wantedHint": "A forge is no use without a smith. One was expected, by the road north of the gate, with a cart. That was a while ago.",
+      "wantedHint": "A forge is no use without a smith. There is one on the road, north of the gate, with a cart that has stopped being a cart.",
       "maxQueued": 5,
       "workOrders": [
         {

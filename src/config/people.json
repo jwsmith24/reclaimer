@@ -51,7 +51,8 @@
           "“Where did you get that?” She takes the bow out of your hands and turns it to the light, looking for something, and finds it. “That's my father's mark. He made bows for people out here, before I was born.” You tell her whose it was.",
           "“Ferrow. He was a story in our house. The man who never finished paying, and was always on at Father to string it with silk instead of gut.” She runs a thumb down the wood. “The stave's sound. It only wants a string.”",
           "“There are spiders in that old mine, by all accounts. Bring me four hanks of their silk, and we'll find out which of them was right.”"
-        ]
+        ],
+        "starts": "hunter"
       },
       {
         "id": "edda-strung",
@@ -74,6 +75,24 @@
         "text": [
           "She has the string twisted before you have finished telling her about the spiders. She bends the bow, loops it, and lets it hum.",
           "“Well. It was Ferrow. Father would have been sick.” She hands it to you. “Call it paid for. Bring me planks and silk, and I can make you another to the same pattern. And let me do your arrows. I've seen yours.”"
+        ]
+      },
+      {
+        "id": "edda-smith",
+        "when": {
+          "told": [
+            "edda-hello"
+          ],
+          "built": [
+            "lumberYard"
+          ],
+          "unless": [
+            "smithSaved"
+          ]
+        },
+        "text": [
+          "“You'll be wanting a smith next. I passed one on my way in, on the road just north of the gate. He had a very big cart and not enough wheels. He said he was managing.”",
+          "“He wasn't managing. I'd go and look, if I were you. I don't like how quiet it was up there.”"
         ]
       },
       {
@@ -158,6 +177,14 @@
           ]
         },
         "text": "“The Holts are good. I had them for one winter. I've never known two people disagree so much about which way is down.”"
+      },
+      {
+        "when": {
+          "notHere": [
+            "bess"
+          ]
+        },
+        "text": "“There's wolf out there, if you've the stomach for it, and a fire to roast it on. Don't ask me to cook. People ask me not to.”"
       }
     ]
   },
@@ -199,7 +226,8 @@
         ]
       },
       {
-        "id": "bess-notice",
+        "id": "bess-gran",
+        "starts": "hunter",
         "when": {
           "told": [
             "bess-hello"
@@ -209,7 +237,8 @@
           ]
         },
         "text": [
-          "“There's a notice on that board in my gran's hand, about old Ferrow. I'm named for her, so it gave me a turn. Nobody ever did tell her. If you find out, you could tell me.”"
+          "“Gran had a story about a man called Ferrow. He went out after deer in the first snow, with his good yew bow, and said he'd be back by dark. He only ever hunted the near woods, north-east of the gate, this side of the rocks.”",
+          "“He owed her for two pies. She put a bowl by for him all that winter, and she never did hear.” She stirs for a bit. “You're out that way more than I am. If you see anything, I'd like to know how it ends.”"
         ]
       }
     ],
@@ -260,11 +289,6 @@
           "clues": [
             "clue-maud"
           ]
-        },
-        {
-          "told": [
-            "anna-ask"
-          ]
         }
       ]
     },
@@ -291,7 +315,7 @@
         "text": [
           "“I found the camp. It's in the western grove, north-west of your gate. The fire was out and the beds were still made. I left it all as it was, in case she comes back for it.” She holds her hands out to the fire. “There were three of them. They meant to open the Morvane crypt, for an amulet. I told her not to.”",
           "“Their trail goes on north. I followed it until I heard goblins, and then I'm afraid I came back. You've a sword. I make coats.” She looks at yours. “I made hers. It's blue, and the pockets are too deep, because she asked for that. If you find it, I'd want to know. You can keep the amulet.”",
-          "“I'm not going home without hearing. I'll pin up a notice, in case anybody else comes by, and I'll wait. Bring me hides while I'm at it. I'd sooner have something in my hands.”"
+          "“I'm not going home without hearing. I'll wait here, if nobody minds. Bring me hides while I'm at it. I'd sooner have something in my hands.”"
         ]
       },
       {
@@ -322,7 +346,7 @@
         "text": [
           "You tell her. She wants to know how far Maud got, so you tell her that too: past the others, all the way to the tomb, with one hand on the lid.",
           "“She'd have been pleased with that,” says Anna. “She'd have been unbearable.”",
-          "She looks at the amulet, and then stops looking at it. “Keep it. I said so, and I put it in writing. And I'll stay on, if it's all the same to you. They have coats enough at home.”"
+          "She looks at the amulet, and then stops looking at it. “Keep it. I said so, and I meant it. And I'll stay on, if it's all the same to you. They have coats enough at home.”"
         ]
       }
     ],
@@ -444,26 +468,67 @@
     "z": -5.2,
     "yaw": -1.1,
     "arrives": {
-      "flags": [
-        "ogreDefeated"
+      "any": [
+        {
+          "built": [
+            "forge"
+          ]
+        },
+        {
+          "flags": [
+            "ogreDefeated"
+          ]
+        }
       ]
     },
-    "arrival": "A man in a town coat is standing by the gate, writing down what he sees.",
+    "arrival": "A man in a town coat has come in at the gate, out of breath. He is writing something down, and crossing it out.",
     "talks": [
       {
         "id": "pell-hello",
+        "reply": "Ask what stopped him",
         "text": [
-          "“Is it dead? My father's notice said one thing, and big. I should like to write down that it is dead.” It is dead. He writes it down, and underlines it.",
-          "“J. Pell. I answer letters for the Thornwood Mining Company, as my father did, and since every letter about this mine has been the same letter, they sent me to look at it. I had only ever seen the map. They would like it open again.”"
-        ],
-        "reply": "Ask what it needs"
+          "“You signed the charter. Good. Good.” There is a good deal of forest on his coat. “J. Pell, of the Thornwood Mining Company. The old mine was ours, in my father's time. When your charter went through, they sent me ahead to look it over. I was to count the props.”",
+          "“I did not get as far as the props.”"
+        ]
+      },
+      {
+        "id": "pell-ogre",
+        "starts": "mine",
+        "when": {
+          "told": [
+            "pell-hello"
+          ],
+          "unless": [
+            "ogreDefeated"
+          ]
+        },
+        "text": [
+          "“There's something living in the ore camp. I took it for a hut. Then it stood up.” He looks at his notes. “I have written ‘large’. I seem to have written it three times.”",
+          "“There is a strongbox up there, with everything our smiths knew about iron. I saw it. I believe the key is on its belt. It has a belt.” He shuts the book. “It's far to the north-east. Take the best blade you have. I'll be here, and if anybody asks, I'm still counting.”"
+        ]
+      },
+      {
+        "id": "pell-dead",
+        "reply": "Ask what the mine needs",
+        "when": {
+          "told": [
+            "pell-hello"
+          ],
+          "flags": [
+            "ogreDefeated"
+          ]
+        },
+        "text": [
+          "“Is it dead? I should like to write down that it is dead.” It is dead. He writes it down, and underlines it.",
+          "“Then the company will want its mine open. I did get a look in at the door, on my way past. Quickly.”"
+        ]
       },
       {
         "id": "pell-work",
         "starts": "reopen",
         "when": {
           "told": [
-            "pell-hello"
+            "pell-dead"
           ]
         },
         "text": [
@@ -491,11 +556,35 @@
           "“Nests, timber, cart.” He ticks them off one at a time, and seems sorry to reach the end. “Then I'll send the letter tonight.”",
           "“They won't be long. They are at an inn two valleys over, telling each other what their grandfathers saw here. Your share comes down to the stash as they dig it.” He closes the book. “I may stay a while. Nobody has written to me here.”"
         ]
+      },
+      {
+        "id": "pell-ridge",
+        "starts": "ridge",
+        "when": {
+          "told": [
+            "pell-done"
+          ],
+          "here": [
+            "tam"
+          ]
+        },
+        "text": [
+          "“There's a pass behind the ore camp. It's open, now that nothing is sitting in front of it. The company's map has a road going over the ridge and down the far side.”",
+          "“Nobody has walked it since before I was born, so I can't tell you where it comes out, or whether it still does. They'll send a surveyor when they remember. You might like to see it before it has a number.”"
+        ]
       }
     ],
     "smallTalk": [
       {
         "text": "“I had a desk, you know. It had a window. I used to look out of it and think about places like this.”"
+      },
+      {
+        "when": {
+          "unless": [
+            "ogreDefeated"
+          ]
+        },
+        "text": "“I keep thinking about the hut. It had smoke coming out of it. I think that was its breath.”"
       },
       {
         "when": {

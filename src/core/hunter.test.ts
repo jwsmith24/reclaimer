@@ -137,16 +137,10 @@ describe('the old hunter', () => {
     expect(game.state.stash).toMatchObject({ wood: 2, ore: 1 });
   });
 
-  it('runs the whole quest from the board to the finished bow', () => {
+  it('runs the whole quest from the story Bess tells to the finished bow', () => {
     const { game, findHunter, advance, stand, use, p } = setup();
     const quest = () => game.state.quests.find((q) => q.id === 'hunter')!;
     const have = () => quest().steps.map((s) => s.have);
-    const board = game.state.entities['board'].pos;
-    stand(board.x, board.z - 1.8);
-    game.handle({ type: 'acceptQuest', entityId: p.id, questId: 'hunter' });
-    findHunter();
-    advance(100);
-    expect(have()).toEqual([1, 0, 0, 0, 0, 0]);
     game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
     const { bess, edda } = game.state.entities;
     const see = (who: typeof bess) => {
@@ -154,6 +148,13 @@ describe('the old hunter', () => {
       use(who.id);
       advance(100);
     };
+    see(bess); // who says who she is first
+    expect(quest().status).toBe('offered');
+    see(bess);
+    expect(quest().status).toBe('active');
+    findHunter();
+    advance(100);
+    expect(have()).toEqual([1, 0, 0, 0, 0, 0]);
     see(edda); // who says who she is first
     see(edda);
     expect(have()).toEqual([1, 1, 0, 0, 0, 0]);
@@ -171,9 +172,7 @@ describe('the old hunter', () => {
     see(edda);
     expect(quest().status).toBe('active');
     see(bess);
-    see(bess);
     expect(quest().status).toBe('done');
-    expect(game.state.rumors.some((r) => r.id === 'rumor-hunter')).toBe(false);
   });
 });
 

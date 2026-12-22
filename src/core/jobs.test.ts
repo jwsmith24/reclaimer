@@ -34,6 +34,7 @@ const hearPell = () => {
   run(1.5);
   use('pell');
   use('pell');
+  use('pell');
 };
 const doJobs = () => {
   p().bag[0] = { item: 'plank', count: 16 };
@@ -52,11 +53,28 @@ beforeEach(() => {
 });
 
 describe('reopening the mine', () => {
-  it('brings Pell once the ogre is dead, and hearing him out starts the quest', () => {
+  it('sends Pell back from the mine in a hurry once there is a forge, with word of what is in it', () => {
+    const mine = () => game.state.quests.find((q) => q.id === 'mine')?.status;
+    game.state.buildings.forge.built = true;
+    go(0, 60);
+    run(1.5);
+    use('pell');
+    expect(mine()).toBe('offered');
+    use('pell');
+    expect(mine()).toBe('active');
+    use('pell');
+    expect(game.state.told).toEqual(['pell-hello', 'pell-ogre']);
+    game.state.flags.ogreDefeated = true;
+    use('pell');
+    use('pell');
+    expect(game.state.told).toEqual(['pell-hello', 'pell-ogre', 'pell-dead', 'pell-work']);
+    expect(quest()?.status).toBe('active');
+  });
+
+  it('brings Pell once the ogre is dead, if not before, and hearing him out starts the quest', () => {
     go(0, 60);
     run(2);
     expect(game.state.entities.pell).toBeUndefined();
-    expect(game.state.rumors.some((r) => r.id === 'rumor-reopen')).toBe(false);
     hearPell();
     expect(quest()?.status).toBe('active');
     expect(events.some((e) => e.type === 'questStarted' && e.questId === 'reopen')).toBe(true);
@@ -104,7 +122,6 @@ describe('reopening the mine', () => {
     use('pell');
     run(1.5);
     expect(quest()?.status).toBe('done');
-    expect(game.state.rumors.some((r) => r.id === 'rumor-reopen')).toBe(false);
     expect(game.state.entities.tam).toBeDefined();
     expect(game.state.entities.hob).toBeDefined();
 
@@ -135,7 +152,6 @@ describe('reopening the mine', () => {
     expect(later.state.jobs).toEqual(game.state.jobs);
     expect(later.state.entities.tam).toBeDefined();
     expect(later.state.quests.find((q) => q.id === 'reopen')?.status).toBe('done');
-    expect(later.state.rumors.some((r) => r.id === 'rumor-reopen')).toBe(false);
     expect(later.state.stash.ore).toBe(10);
   });
 
@@ -161,7 +177,7 @@ describe('the old mill', () => {
     go(0, 60);
     run(1.5);
     use('edda');
-    game.state.buildings.lumberYard.built = game.state.buildings.forge.built = true;
+    game.state.buildings.lumberYard.built = game.state.buildings.forge.built = game.state.flags.smithSaved = true;
     run(1.5);
     use('edda');
   };
@@ -174,7 +190,7 @@ describe('the old mill', () => {
     use('edda');
     expect(game.state.told).toEqual(['edda-hello']);
     expect(thing('mill-roof').spent).toBe(true);
-    game.state.buildings.lumberYard.built = game.state.buildings.forge.built = true;
+    game.state.buildings.lumberYard.built = game.state.buildings.forge.built = game.state.flags.smithSaved = true;
     use('edda');
     run(0.2);
     expect(game.state.told).toContain('edda-mill');

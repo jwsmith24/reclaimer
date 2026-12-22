@@ -30,39 +30,52 @@ function setup() {
   return { game, p, tick, at, readBoard, accept, quest, news };
 }
 
-it('gives every scripted lead a quest', () => {
-  const { rumors, quests } = loadConfig();
-  expect(quests.map((q) => q.lead).sort()).toEqual(rumors.scripted.map((r) => r.id).sort());
+it('has somebody to give every quest but the first, which comes with the charter', () => {
+  const { people, quests } = loadConfig();
+  const given = new Set(people.flatMap((w) => w.talks.flatMap((t) => t.starts ?? [])));
+  expect([...given, 'charter'].sort()).toEqual(quests.map((q) => q.id).sort());
+  expect(quests.filter((q) => q.signed).map((q) => q.id)).toEqual(['charter']);
 });
 
-it('starts a quest only when it is accepted at the board', () => {
-  const { game, p, at, quest, readBoard, accept, news } = setup();
+it('starts with the charter alone, and an empty board', () => {
+  const { game, readBoard, news } = setup();
   readBoard();
   expect(news()).toEqual([]);
-  expect(game.state.quests.every((q) => q.status === 'offered')).toBe(true);
-  at({ x: 0, z: 10 });
-  game.handle({ type: 'acceptQuest', entityId: p.id, questId: 'mine' });
-  expect(quest('mine').status).toBe('offered');
-  accept('mine');
-  accept('mine');
-  expect(news()).toEqual(['questStarted mine']);
-  expect(quest('hunter').status).toBe('offered');
+  expect(game.state.rumors).toEqual([]);
+  expect(game.state.quests.filter((q) => q.status !== 'offered').map((q) => q.id)).toEqual(['charter']);
 });
 
-it('counts earlier progress on accepting, keeps the lead pinned until then, and never undoes a step', () => {
-  const { game, p, tick, at, accept, quest, news } = setup();
+it('takes the charter in order, though the smith may be met first', () => {
+  const { game, p, tick, quest, news } = setup();
+  const at = () => currentStep(quest('charter'));
+  game.state.told.push('joss-saved');
+  tick();
+  expect(at()).toBe(0);
+  p.bag[0] = { item: 'wood', count: 8 };
+  tick();
+  p.bag[0] = null;
+  tick();
+  expect(at()).toBe(1);
+  game.state.told.push('edda-hello');
+  tick();
+  expect(at()).toBe(2);
+  game.state.buildings.lumberYard.built = true;
+  tick();
+  expect(at()).toBe(4);
+  game.state.buildings.forge.built = true;
+  game.state.flags.ironBladeCrafted = true;
+  tick();
+  expect(news()).toEqual(['questCompleted charter']);
+});
+
+it('counts earlier progress, never undoes a step, and says nothing of what was over before it was asked for', () => {
+  const { game, p, tick, at, quest, news } = setup();
   const { camp, ridge } = game.cfg.zone;
-  const pinned = () => game.state.rumors.map((r) => r.id);
   at({ x: camp.x, z: camp.z - 14 });
   p.targetId = 'ogre';
   game.handle({ type: 'debug', entityId: p.id, action: { kind: 'killTarget' } });
   tick();
-  expect(news()).toEqual([]);
-  expect(pinned()).toContain('rumor-miners');
-  accept('mine');
   expect(currentStep(quest('mine'))).toBe(2);
-  tick();
-  expect(pinned()).not.toContain('rumor-miners');
   p.bag[0] = { item: 'mineKey', count: 1 };
   tick();
   p.bag[0] = null;
@@ -70,12 +83,21 @@ it('counts earlier progress on accepting, keeps the lead pinned until then, and 
   expect(currentStep(quest('mine'))).toBe(3);
   game.state.flags.recipesFound = true;
   tick();
-  expect(news()).toEqual(['questStarted mine', 'questCompleted mine']);
-  // Finishing one that was never picked up leaves no trace
   at(ridge);
   expect(news()).toEqual([]);
+  expect(quest('mine')).toBeUndefined();
   expect(quest('ridge')).toBeUndefined();
-  expect(pinned()).toEqual(['rumor-hunter']);
+});
+
+it('says nothing, on opening an older save, of a charter that is long since done', () => {
+  const { game, tick, quest, news } = setup();
+  game.state.flags.ironBladeCrafted = true;
+  const save = game.save();
+  save.quests = [];
+  game.load(save);
+  tick();
+  expect(news()).toEqual([]);
+  expect(quest('charter')).toBeUndefined();
 });
 
 it('counts clues, and moves on past the ones that were skipped', () => {

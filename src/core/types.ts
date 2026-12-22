@@ -200,24 +200,12 @@ export interface BuildingState {
   ready: WorkOutput[];
 }
 
-export type RumorClear =
-  | { type: 'entityDead'; entityId: string }
-  | { type: 'entityRemoved'; entityId: string }
-  /** Cleared once this has happened. */
-  | { type: 'flag'; flag: keyof GameState['flags'] }
-  /** Cleared once somebody has been told, by the id of the talk. */
-  | { type: 'told'; talk: string }
-  | { type: 'never' };
-
+/** Word on the board: for now, only of packs that somebody has seen lying about. */
 export interface Rumor {
   id: string;
   text: string;
-  /** Who pinned it up. Talk has nobody's name to it. */
-  by?: string;
-  /** World entity id, or a pseudo-id such as "hex:ridge". */
+  /** World entity id. It comes down once that is gone. */
   pointsTo: string;
-  clearWhen: RumorClear;
-  source: 'scripted' | 'death';
   createdAt: number;
 }
 
@@ -258,6 +246,7 @@ export type QuestGoal =
   | { type: 'told'; talk: string }
   /** Once these are done, in jobs.json. */
   | { type: 'jobs'; ids: string[] }
+  | { type: 'built'; building: BuildingId }
   | { type: 'recovered'; entityId: string };
 
 /** The places under the ground. */
@@ -274,10 +263,13 @@ export interface QuestStep {
 export interface Quest {
   id: string;
   name: string;
-  /** The rumor that opened it, and its words, which outlast the card on the board. */
-  leadId: string;
+  /** What it is about. */
   lead: string;
-  /** Offered until the player picks it up at the board. Steps count even before that. */
+  /** The rumor it is picked up from, for those that are. */
+  leadId?: string;
+  /** Do the steps in turn, even if a later one is already done. */
+  inOrder?: boolean;
+  /** Offered until the player has heard somebody out, or picks it up at the board. Steps count even before that. */
   status: 'offered' | 'active' | 'done';
   steps: QuestStep[];
 }

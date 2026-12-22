@@ -16,7 +16,7 @@ export function QuestTracker() {
       <button className="quest-toggle" onClick={() => setUi({ questsOpen: !uiStore.get().questsOpen, panel: null, mapOpen: false })}>
         Quests (J){active.length > 0 && ` ${active.length}`}
       </button>
-      {active.length === 0 && <div className="quest-hint">Pick up quests from the rumor board at the outpost.</div>}
+      {active.length === 0 && <div className="quest-hint">Talk to the people at the outpost.</div>}
       {shown.map((q) => {
         const step = q.steps[currentStep(q)];
         return (
@@ -83,10 +83,12 @@ export function QuestLog() {
   const done = quests.filter((q) => q.status === 'done');
   return (
     <Modal title="Quest Log" onClose={() => setUi({ questsOpen: false })} wide>
-      {active.length === 0 && <p className="dim">No quests yet. Pick one up from the rumor board at the outpost.</p>}
+      {active.length === 0 && <p className="dim">Nothing to do for anybody. Talk to the people at the outpost.</p>}
       {active.map((q) => (
         <QuestEntry key={q.id} q={q} />
       ))}
+      {/* Found before anybody asked */}
+      {quests.some((q) => q.id === 'crypt' && q.status === 'offered') && <FoundClues />}
       {done.length > 0 && <div className="quest-divider">Completed</div>}
       {done.map((q) => (
         <QuestEntry key={q.id} q={q} />

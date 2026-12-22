@@ -22,13 +22,14 @@ import type {
   Material,
   NodeEntity,
   PlayerEntity,
+  Quest,
   Rumor,
   StructureEntity,
   Vec2,
 } from './types';
-import { goalProgress, questFor, stepDone } from './quests';
+import { goalProgress, packQuest, stepDone, stepNeeds } from './quests';
 import { EQUIP_SLOTS, isFood, isGear, isMaterial, isRelic, MATERIALS, type EquipSlot, type FoodId, isUpgrade, type GearId, type ItemId, type RelicId, type WorkOutput } from './types';
-import { makeSave, triggeredRumors, type Save } from './save';
+import { makeSave, type Save } from './save';
 import { dist, forward, inRect, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
@@ -57,6 +58,8 @@ const ENGAGED_STATES = new Set(['chase', 'attack', 'flee']);
 
 /** How far off the player has to be, in meters, for somebody new to come unseen. */
 const ARRIVE_BEYOND = 45;
+/** Less will do for somebody who comes to the outpost, behind its palisade. */
+const ARRIVE_HOME = 34;
 /** And for somebody to be gone from the road, and already here. */
 const OUT_OF_SIGHT = 21;
 
@@ -84,22 +87,11 @@ export class Game {
     this.rand = mulberry32(opts.seed ?? 42);
     this.world = new World(this.cfg.zone, this.cfg.jobs);
     this.state = this.newState();
-    this.postRumors();
     this.exploreAround(this.player(this.state.playerId)!.pos);
   }
 
   private newState() {
     return createInitialState(this.cfg, this.clock());
-  }
-
-  /** Puts up every scripted lead whose time has come. */
-  private postRumors() {
-    for (const id of triggeredRumors(this.cfg, this.state)) this.addScriptedRumor(id);
-  }
-
-  /** And those whose time has just come. The ones taken down since stay down. */
-  private postNewRumors(before: string[]) {
-    for (const id of triggeredRumors(this.cfg, this.state)) if (!before.includes(id)) this.addScriptedRumor(id);
   }
 
   // ------------------------------------------------------------------------
@@ -258,12 +250,10 @@ export class Game {
       state.entities[id] = { id, type: 'bag', name: 'Your Dropped Pack', pos, items, droppedAt, ownerId: p.id };
       this.addPackRumor(id, rumor);
     }
-    this.postRumors();
-    const cleared = new Set(save.clearedRumors);
-    state.rumors = state.rumors.filter((r) => !cleared.has(r.id));
-    // A quest that was finished without ever being picked up is not in the save. One that is new to the game isn't either.
+    // One that is not in the save is new to the game, or was over before anybody asked. If it is over, there is no news in that.
     const saved = new Map(save.quests.map((q) => [q.id, q]));
-    state.quests = state.quests.filter((q) => saved.has(q.id) || !cleared.has(q.leadId));
+    const over = (q: Quest) => stepNeeds(q.steps.at(-1)!.goal) <= goalProgress(q.steps.at(-1)!.goal, state, p, this.cfg, this.world);
+    state.quests = state.quests.filter((q) => saved.has(q.id) || !over(q));
     for (const q of state.quests) {
       const was = saved.get(q.id);
       if (!was) continue;
@@ -898,13 +888,11 @@ export class Game {
 
   private onOgreDefeated() {
     if (this.state.flags.ogreDefeated) return;
-    const before = triggeredRumors(this.cfg, this.state);
     this.state.flags.ogreDefeated = true;
     const ridge = this.state.map.hexes.find((h) => h.id === 'ridge');
     if (ridge) ridge.status = 'teaser';
     this.emit({ type: 'notice', message: 'The mine is yours. With the ogre gone, the old seams can be worked again.', tone: 'good' });
     this.emit({ type: 'notice', message: 'An iron key hangs from the ogre\'s belt. Something in this camp was worth locking up.', tone: 'info' });
-    this.postNewRumors(before);
   }
 
   private killPlayer(p: PlayerEntity) {
@@ -1260,7 +1248,7 @@ export class Game {
       const gap = dist(p.pos, who);
       if (!livesHere(who.id, this.state)) {
         // The palisade hides those who only have to walk up the road.
-        const unseen = jumped || (who.met ? Math.min(gap, dist(p.pos, who.met)) > OUT_OF_SIGHT : gap > ARRIVE_BEYOND);
+        const unseen = jumped || (who.met ? Math.min(gap, dist(p.pos, who.met)) > OUT_OF_SIGHT : gap > (this.world.inOutpost(who) ? ARRIVE_HOME : ARRIVE_BEYOND));
         if (!unseen || !holds(who.arrives, this.state)) continue;
         this.settle(who);
         this.newcomers.add(who.id);
@@ -1348,12 +1336,10 @@ export class Game {
     if (!next && met && !s.settled) return this.emit({ type: 'openPanel', entityId: p.id, panel: 'person', structureId: s.id, talk: 'met' });
     if (next) {
       if (next.gives && p.equipment[this.cfg.items.gear[next.gives].slot] && bagSpaceFor(p.bag, next.gives, 1) < 1) return this.error(p, 'Bag full');
-      const before = triggeredRumors(this.cfg, this.state);
       this.state.told.push(next.id);
       for (const [m, n] of Object.entries(next.takes ?? {}) as [Material, number][]) this.state.stash[m] -= n - bagRemove(p.bag, m, n);
       if (next.gives) this.giveGear(p, next.gives);
       if (next.sets) this.state.flags[next.sets] = true;
-      this.postNewRumors(before);
       if (next.starts) this.beginQuest(next.starts);
     }
     const small = who.smallTalk.flatMap((t, i) => (holds(t.when, this.state) ? [i] : []));
@@ -1762,27 +1748,11 @@ export class Game {
   // ------------------------------------------------------------------------
   // Rumors and map
 
-  private addScriptedRumor(id: string) {
-    const r = this.cfg.rumors.scripted.find((s) => s.id === id);
-    if (!r || this.state.rumors.some((x) => x.id === id)) return;
-    this.addRumor({
-      id: r.id,
-      text: r.text,
-      by: r.by,
-      pointsTo: r.pointsTo,
-      clearWhen: r.clearWhen,
-      source: 'scripted',
-      createdAt: this.state.now,
-    });
-  }
-
   private addPackRumor(bagId: string, text: string) {
     this.addRumor({
       id: `rumor-${bagId}`,
       text,
       pointsTo: bagId,
-      clearWhen: { type: 'entityRemoved', entityId: bagId },
-      source: 'death',
       createdAt: this.state.now,
     });
   }
@@ -1790,8 +1760,7 @@ export class Game {
   private addRumor(r: Rumor) {
     this.state.rumors.push(r);
     this.emit({ type: 'rumorAdded', rumorId: r.id });
-    const quest = questFor(r, this.cfg);
-    if (quest) this.state.quests.push(quest);
+    this.state.quests.push(packQuest(r));
   }
 
   private acceptQuest(p: PlayerEntity, id: string) {
@@ -1821,31 +1790,17 @@ export class Game {
       if (accepted) this.emit({ type: 'questCompleted', questId: q.id, name: q.name });
       // One never picked up goes quietly, and recovered packs would only pile up in the log.
       if (!accepted || q.steps[0].goal.type === 'recovered') state.quests = state.quests.filter((x) => x !== q);
-      if (state.rumors.some((r) => r.id === q.leadId)) {
-        state.rumors = state.rumors.filter((r) => r.id !== q.leadId);
-        this.emit({ type: 'rumorCleared', rumorId: q.leadId });
-      }
     }
   }
 
+  /** Word of a pack comes down once the pack is gone. */
   private updateRumors() {
-    const keep: Rumor[] = [];
-    for (const r of this.state.rumors) {
-      const c = r.clearWhen;
-      let clear = false;
-      if (c.type === 'entityRemoved') clear = !this.state.entities[c.entityId];
-      if (c.type === 'entityDead') {
-        const e = this.state.entities[c.entityId];
-        clear = !e || (e.type === 'enemy' && e.state === 'dead');
-      }
-      if (c.type === 'flag') clear = this.state.flags[c.flag];
-      if (c.type === 'told') clear = this.state.told.includes(c.talk);
-      // A lead stays pinned until its quest has been picked up.
-      if (this.state.quests.some((q) => q.leadId === r.id && q.status === 'offered')) clear = false;
-      if (clear) this.emit({ type: 'rumorCleared', rumorId: r.id });
-      else keep.push(r);
+    const { state } = this;
+    for (const r of state.rumors) {
+      if (state.entities[r.pointsTo]) continue;
+      state.rumors = state.rumors.filter((x) => x !== r);
+      this.emit({ type: 'rumorCleared', rumorId: r.id });
     }
-    this.state.rumors = keep;
   }
 
   private exploreAround(pos: Vec2) {

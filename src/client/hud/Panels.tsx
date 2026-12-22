@@ -259,15 +259,15 @@ function RumorBoardPanel() {
   const quests = useGame((s) => s.quests);
   return (
     <Modal title="Rumor Board" onClose={close} wide>
-      <p className="flavor">Whoever passes through leaves word here. Some of it is old, and not all of it is right.</p>
-      {rumors.length === 0 && <p className="dim">The board is bare. For now.</p>}
+      <p className="flavor">Whoever passes through leaves word here, and not all of it is right.</p>
+      {rumors.length === 0 && <p className="dim">Nobody has pinned anything up. Lose something out there, and somebody will have seen it.</p>}
       <div className="rumor-cards">
         {rumors.map((r) => {
           const quest = quests.find((q) => q.leadId === r.id);
           return (
-            <div key={r.id} className={`rumor-card ${r.source}`}>
-              <div className="rumor-text">{r.source === 'death' ? `“${r.text}”` : r.text}</div>
-              <div className="rumor-meta">{r.by ?? 'Overheard at the campfire'}</div>
+            <div key={r.id} className="rumor-card death">
+              <div className="rumor-text">“{r.text}”</div>
+              <div className="rumor-meta">Overheard at the campfire</div>
               {quest && (
                 <div className="rumor-quest">
                   <strong>{quest.name}</strong>
@@ -284,7 +284,6 @@ function RumorBoardPanel() {
           );
         })}
       </div>
-      <FoundClues />
     </Modal>
   );
 }
@@ -862,7 +861,7 @@ export function HelpPanel() {
           ))}
         </tbody>
       </table>
-      <p className="hint">The outpost is safe ground. The rumor board is the only source of leads.</p>
+      <p className="hint">The outpost is safe ground. The people who come to it will have work for you.</p>
     </div>
   );
 }

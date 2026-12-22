@@ -175,9 +175,12 @@ test('Pell wants the mine put right, and the miners then keep the stash in ore',
   await expect.poll(() => page.evaluate(() => 'pell' in window.__reclaimer.game.state.entities)).toBe(true);
   await play.give([{ item: 'plank', count: 4 }]);
   await play.use('pell', 'Talk');
+  await expect(play.modal).toContainText('You signed the charter');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Ask what stopped him' }));
   await expect(play.modal).toContainText('Is it dead?');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
-  await play.press(play.modal.getByRole('button', { name: 'Ask what it needs' }));
+  await play.press(play.modal.getByRole('button', { name: 'Ask what the mine needs' }));
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Leave' }));
   const done = () => page.evaluate(() => window.__reclaimer.game.state.jobs);
@@ -205,7 +208,7 @@ test('Edda wants the old mill put right, and the Holts then keep the stash in wo
     const { state } = window.__reclaimer.game;
     state.stash.wood = 8;
     state.told.push('edda-hello');
-    state.buildings.lumberYard.built = state.buildings.forge.built = true;
+    state.buildings.lumberYard.built = state.buildings.forge.built = state.flags.smithSaved = true;
     window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'base' } });
   });
   await expect.poll(() => page.evaluate(() => 'edda' in window.__reclaimer.game.state.entities)).toBe(true);

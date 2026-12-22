@@ -46,7 +46,7 @@ function underWay() {
   if (node.type === 'node') node.readyAt = START + 40_000;
   const wolf = state.entities['pack-a-wolf-0'] as EnemyEntity;
   Object.assign(wolf, { state: 'dead', hp: 0, respawnAt: START + 90_000, loot: [{ item: 'pelt', count: 1 }], lootOwnerId: p.id });
-  state.quests.find((q) => q.leadId === 'rumor-hunter')!.status = 'active';
+  state.quests.find((q) => q.id === 'hunter')!.status = 'active';
   game.tick();
   return { game, clock, node };
 }
@@ -95,19 +95,18 @@ describe('saving', () => {
     expect(later.state.entities[node.id]).toMatchObject({ readyAt: 0 });
   });
 
-  it('keeps the ogre dead, his key on him, and the lead that came of it', () => {
+  it('keeps the ogre dead, his key on him, and the quest that far along', () => {
     const { game } = at(START);
     const ogre = game.state.entities.ogre as EnemyEntity;
     (game as unknown as { onOgreDefeated(): void }).onOgreDefeated();
     Object.assign(ogre, { state: 'dead', hp: 0, respawnAt: null, loot: [{ item: 'mineKey', count: 1 }], lootOwnerId: 'player-1' });
-    game.state.quests.find((q) => q.leadId === 'rumor-miners')!.status = 'active';
+    game.state.quests.find((q) => q.id === 'mine')!.status = 'active';
     game.tick();
-    const leads = game.state.rumors.map((r) => r.id);
-    expect(leads).not.toContain('rumor-miners');
+    const quests = structuredClone(game.state.quests);
     const { game: later } = reopen(game.save(), START + 86_400_000);
     later.tick();
     expect(later.state.entities.ogre).toMatchObject({ state: 'dead', loot: [{ item: 'mineKey', count: 1 }] });
-    expect(later.state.rumors.map((r) => r.id)).toEqual(leads);
+    expect(later.state.quests).toEqual(quests);
     expect(later.state.map.hexes.find((h) => h.id === 'ridge')!.status).toBe('teaser');
   });
 

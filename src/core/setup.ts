@@ -1,4 +1,5 @@
 // Builds the initial game state from the zone layout.
+import { storyQuests } from './quests';
 import type { GameConfig } from './config';
 import type {
   EnemyEntity,
@@ -162,7 +163,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     },
     felledTrees: {},
     rumors: [],
-    quests: [],
+    quests: storyQuests(cfg),
     map: {
       hexes: [
         { id: 'outpost', name: zone.outpost.name, q: 0, r: 1, status: 'revealed' },

@@ -357,23 +357,17 @@ export interface ZoneConfig {
 }
 
 export interface RumorsConfig {
-  scripted: {
-    id: string;
-    text: string;
-    by: string;
-    /** It goes up once this holds, or at the start. Only `flags` and `told` are looked at. */
-    when?: Pick<When, 'flags' | 'told'>;
-    pointsTo: string;
-    clearWhen: { type: 'entityDead' | 'entityRemoved'; entityId: string } | { type: 'flag'; flag: keyof GameState['flags'] } | { type: 'told'; talk: string } | { type: 'never' };
-  }[];
   death: { templates: string[] };
 }
 
 export interface QuestConfig {
   id: string;
-  /** The scripted rumor that opens it. */
-  lead: string;
   name: string;
+  /** What it is about, in the log. */
+  lead: string;
+  /** Under way from the start: it comes with the charter. */
+  signed?: boolean;
+  inOrder?: boolean;
   steps: { text: string; doneWhen: QuestGoal }[];
 }
 
