@@ -66,8 +66,6 @@ export interface RecipeConfig {
   cooked?: { by: string; cost: Partial<Record<Material, number>> };
   /** Unknown until this flag is set. */
   requires?: keyof GameState['flags'];
-  /** Can only be made once, and sets this flag. */
-  once?: keyof GameState['flags'];
 }
 
 export interface AbilityConfig {
@@ -181,6 +179,8 @@ export interface WorkOrderConfig {
   input: Partial<Record<Material, number>>;
   /** Unique within a building; intents name a work order by its output. */
   output: WorkOutput;
+  /** How many come of one order, if more than one. */
+  count?: number;
   seconds: number;
   /** The recipe stays undiscovered until this flag is set. */
   requires?: keyof GameState['flags'];
@@ -194,9 +194,9 @@ export interface BuildingConfig {
   /** From paying for it until it stands. */
   buildSeconds: number;
   maxQueued: number;
-  /** Who does the work, by their id in people.json. Nothing is built or made here without them. */
+  /** Who does the work, by their id in people.json. The plot is not there until they are, and nothing is made without them. */
   worker?: string;
-  /** Shown while they are not here. */
+  /** Shown while they are not here, as in a save from before they were needed. */
   wantedHint?: string;
   workOrders: WorkOrderConfig[];
   /** Shown while some recipes are still undiscovered. */
@@ -205,6 +205,9 @@ export interface BuildingConfig {
 
 export interface BuildingsConfig {
   workOrderSpeed: number;
+  /** Who puts the buildings up, and what is said of a plot while they are not here. */
+  builder: string;
+  builderHint: string;
   buildings: Record<BuildingId, BuildingConfig>;
 }
 
@@ -375,7 +378,7 @@ export interface PersonConfig {
   /** Said the first time the player comes back to find them. */
   arrival: string;
   /** Each is had once. The first that can be had comes first. `reply` is the button that leads on to the next. */
-  talks: { id: string; when?: When; text: string[]; reply?: string; /** A quest that is taken on by hearing this. */ starts?: string }[];
+  talks: { id: string; when?: When; text: string[]; reply?: string; /** A quest that is taken on by hearing this. */ starts?: string; /** What it costs, from the bag and the stash, what you are given, and what has then happened. */ takes?: Partial<Record<Material, number>>; gives?: GearId; sets?: keyof GameState['flags'] }[];
   /** What they say otherwise, by turns. */
   smallTalk: { when?: When; text: string }[];
 }

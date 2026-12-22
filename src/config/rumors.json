@@ -2,7 +2,7 @@
   "scripted": [
     {
       "id": "rumor-miners",
-      "text": "Strong arm wanted, to look in at the old ore camp, far to the north-east of the gate. Our men cleared out in one night and left their wages behind, which miners do not do. The two who would talk about it said it was one thing, not several, and that it was big. The company makes no claim on the iron. It would only like to know it can stop paying for candles.",
+      "text": "Strong arm wanted, to look in at the old ore camp, far to the north-east of the gate. In my father's time our men cleared out of it in one night and left their wages behind, which miners do not do. The two who would talk about it said it was one thing, not several, and that it was big. The company makes no claim on the iron. It would only like to know it can stop paying for candles.",
       "by": "J. Pell, for the Thornwood Mining Company",
       "pointsTo": "ogre",
       "clearWhen": {
@@ -23,7 +23,7 @@
     {
       "id": "rumor-hunter",
       "text": "Has anyone seen Ferrow? He went out after deer in the first snow and said he would be back by dark. He only ever hunts the near woods, north-east of the gate, this side of the rocks. He has his good yew bow with him. He owes me for two pies, and I would let him off.",
-      "by": "Bess, from the cookhouse. The paper is several winters old.",
+      "by": "Bess, from the cookhouse. The paper is older than you are.",
       "pointsTo": "hunter",
       "clearWhen": {
         "type": "flag",

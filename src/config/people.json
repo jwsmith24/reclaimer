@@ -1,5 +1,121 @@
 [
   {
+    "id": "edda",
+    "name": "Edda Rusk",
+    "x": 5.1,
+    "z": -19.2,
+    "yaw": -0.95,
+    "work": {
+      "building": "lumberYard",
+      "x": 9.45,
+      "z": -21.1,
+      "yaw": 3.14
+    },
+    "arrives": {
+      "any": [
+        {
+          "have": {
+            "wood": 8
+          }
+        },
+        {
+          "built": [
+            "lumberYard"
+          ]
+        }
+      ]
+    },
+    "arrival": "Somebody is pacing out the ground by the south wall, counting under her breath.",
+    "talks": [
+      {
+        "id": "edda-hello",
+        "text": [
+          "“That was you chopping? I heard it from the road. I thought somebody was beating a cow.” She holds out a hand, and there is sawdust in every line of it.",
+          "“Edda Rusk. Carpenter. I make bows too, when there's anybody left who wants one. You have a good spot here, and nothing standing on it. Put wood in the stash and I'll have the yard up. After that, whoever you bring here, I'll give them a roof to work under.”"
+        ]
+      },
+      {
+        "id": "edda-bow",
+        "when": {
+          "told": [
+            "edda-hello"
+          ],
+          "flags": [
+            "hunterFound"
+          ],
+          "unless": [
+            "bowMended"
+          ]
+        },
+        "text": [
+          "“Where did you get that?” She takes the bow out of your hands and turns it to the light, looking for something, and finds it. “That's my father's mark. He made bows for people out here, before I was born.” You tell her whose it was.",
+          "“Ferrow. He was a story in our house. The man who never finished paying, and was always on at Father to string it with silk instead of gut.” She runs a thumb down the wood. “The stave's sound. It only wants a string.”",
+          "“There are spiders in that old mine, by all accounts. Bring me four hanks of their silk, and we'll find out which of them was right.”"
+        ]
+      },
+      {
+        "id": "edda-strung",
+        "when": {
+          "told": [
+            "edda-bow"
+          ],
+          "have": {
+            "silk": 4
+          },
+          "unless": [
+            "bowMended"
+          ]
+        },
+        "takes": {
+          "silk": 4
+        },
+        "gives": "huntersBow",
+        "sets": "bowMended",
+        "text": [
+          "She has the string twisted before you have finished telling her about the spiders. She bends the bow, loops it, and lets it hum.",
+          "“Well. It was Ferrow. Father would have been sick.” She hands it to you. “Call it paid for. Bring me planks and silk, and I can make you another to the same pattern. And let me do your arrows. I've seen yours.”"
+        ]
+      }
+    ],
+    "smallTalk": [
+      {
+        "text": "“Measure twice, cut once, and blame the wood.”"
+      },
+      {
+        "when": {
+          "notBuilt": [
+            "lumberYard"
+          ]
+        },
+        "text": "“Twenty wood, and I can start on the yard. I'd do it with less, but you'd have to hold it up.”"
+      },
+      {
+        "when": {
+          "built": [
+            "lumberYard"
+          ]
+        },
+        "text": "“This is good pine. It's been standing here for two hundred years, waiting to be a shelf.”"
+      },
+      {
+        "when": {
+          "here": [
+            "joss"
+          ]
+        },
+        "text": "“Joss wants the forge roof higher. I said I could make him shorter.”"
+      },
+      {
+        "when": {
+          "flags": [
+            "bowMended"
+          ]
+        },
+        "text": "“Keep it dry, keep it unstrung, and don't lend it to anybody called Ferrow.”"
+      }
+    ]
+  },
+  {
     "id": "bess",
     "name": "Bess",
     "x": -0.55,
@@ -24,16 +140,16 @@
           ]
         },
         "text": [
-          "“That's Ferrow's bow. He never let anybody carry that bow.”",
-          "You tell her where he is. She asks about his boots, and you say they were patched, and that the knife was oiled. She nods for some time.",
-          "“Sat down for a minute, then. That's him. He'd have been annoyed about the string.” She goes back to the pot. “He's let off the pies. You keep the bow. It wants using.”"
+          "“Is that Ferrow's bow?” You ask how she knows. “Yew, and nobody was ever let carry it. My gran told it the same way every winter.”",
+          "You tell her where he is. She asks about his boots, and you say they were patched, and that the knife had been oiled. She nods for some time.",
+          "“Sat down for a minute, then. That's how Gran said it would be.” She goes back to the pot. “She always said he owed her for two pies, and that she'd have let him off. I'll do it for her. You keep the bow. It wants using.”"
         ]
       },
       {
         "id": "bess-hello",
         "text": [
           "“You'll be the one with the charter. I smelled that meat from the road, and thought, somebody there needs help.”",
-          "“I'm Bess. I ran the cookhouse here, when there was a here. I'll see to the fire. Bring me meat, and I'll get a meal out of every piece, which is one more than you were getting.”"
+          "“I'm Bess. My gran ran the cookhouse here, when there was a here. I've heard about this place all my life, and never set foot in it. It's smaller.” She tries the pot. “I'll see to the fire. Bring me meat, and I'll get a meal out of every piece, which is one more than you were getting.”"
         ]
       },
       {
@@ -47,7 +163,7 @@
           ]
         },
         "text": [
-          "“That's my notice on the board, about Ferrow. It has been up for some years. I could take it down, but then somebody would have to tell me why.”"
+          "“There's a notice on that board in my gran's hand, about old Ferrow. I'm named for her, so it gave me a turn. Nobody ever did tell her. If you find out, you could tell me.”"
         ]
       }
     ],
@@ -64,7 +180,7 @@
             "ogreDefeated"
           ]
         },
-        "text": "“They say the ogre is dead. Nobody has said who will be cooking for the miners, but I can guess.”"
+        "text": "“They say the ogre is dead, and that there'll be miners. Nobody has said who will be cooking for them, but I can guess.”"
       },
       {
         "when": {
@@ -265,7 +381,7 @@
         "id": "pell-hello",
         "text": [
           "“Is it dead? The notice said one thing, and big. I should like to write down that it is dead.” It is dead. He writes it down, and underlines it.",
-          "“J. Pell. I answer letters for the Thornwood Mining Company, and since the letters about this mine have all been the same letter, they sent me. They would like it open again.”"
+          "“J. Pell. I answer letters for the Thornwood Mining Company, as my father did, and since every letter about this mine has been the same letter, they sent me to look at it. I had only ever seen the map. They would like it open again.”"
         ],
         "reply": "Ask what it needs"
       },
@@ -278,7 +394,7 @@
           ]
         },
         "text": [
-          "“I have a list. The men say spiders, in the near galleries. A nest burns well, I am told, and nothing hatches from ash. They say the roof wants new timber in three places. And somebody has thrown the ore cart over. I think we can guess who.”",
+          "“I have a list. It was my father's. Spiders, in the near galleries. A nest burns well, I am told, and nothing hatches from ash. The roof wanted new timber in three places then, and I doubt it has mended itself. And somebody has thrown the ore cart over. I think we can guess who.”",
           "“Do that, and I can send for miners. They would work the mine, and you would have a share of the ore, brought to your door. The company calls that generous. I have seen what the company calls things. But it is a good deal of ore.”"
         ]
       },
@@ -300,7 +416,7 @@
         },
         "text": [
           "“Nests, timber, cart.” He ticks them off one at a time, and seems sorry to reach the end. “Then I'll send the letter tonight.”",
-          "“They won't be long. They have been sitting in an inn two valleys over since they ran, telling everybody they were not frightened. Your share comes down to the stash as they dig it.” He closes the book. “I may stay a while. Nobody has written to me here.”"
+          "“They won't be long. They are at an inn two valleys over, telling each other what their grandfathers saw here. Your share comes down to the stash as they dig it.” He closes the book. “I may stay a while. Nobody has written to me here.”"
         ]
       }
     ],
@@ -317,7 +433,7 @@
             "tam"
           ]
         },
-        "text": "“No hurry. The company has waited eleven years. It only sent four reminders.”"
+        "text": "“No hurry. The company has waited thirty years. It only sent four reminders.”"
       },
       {
         "when": {
@@ -353,7 +469,7 @@
       {
         "id": "tam-hello",
         "text": [
-          "“You're the one who did for it?” He puts out a hand, sees the state of it, and takes it back. “Tam Brock. We didn't run, whatever Pell's told you. We left quickly.”",
+          "“You're the one who did for it?” He puts out a hand, sees the state of it, and takes it back. “Tam Brock. My grandad worked this seam. He always said they didn't run. They left quickly.”",
           "“First of the ore's gone down to you already. We'll keep it coming until you've no room to walk round it. And whoever wedged that roof, tell them it's not bad. Tell them it's crooked, but it's not bad.”"
         ]
       }
@@ -363,10 +479,10 @@
         "text": "“You get so you can hear good iron. Hob says that's my ears going.”"
       },
       {
-        "text": "“There's still spiders down the far end. We've an understanding. We don't go down there.”"
+        "text": "“There's spiders down the far end. We've an understanding. We don't go down there.”"
       },
       {
-        "text": "“I left a good pair of boots here the night we went. Somebody very large has tried them on.”"
+        "text": "“Grandad left a good pair of boots here the night they went. He never stopped going on about them. I found them. Somebody very large has tried them on.”"
       }
     ]
   },
@@ -385,7 +501,7 @@
     "talks": [],
     "smallTalk": [
       {
-        "text": "“Forty years under this hill. It's never once said thank you.”"
+        "text": "“Forty years under one hill or another. Not one of them's ever said thank you.”"
       },
       {
         "text": "“I never sing. That's Tam. I tell the ogres it's Tam.”"

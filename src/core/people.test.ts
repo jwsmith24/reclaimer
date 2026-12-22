@@ -53,6 +53,33 @@ describe('people of the outpost', () => {
     expect(game.state.entities.anna).toBeUndefined();
   });
 
+  it('brings Edda once there is wood, and shows no plot before there is somebody to use it', () => {
+    const shown = () => Object.values(game.state.entities).flatMap((e) => (e.type === 'structure' && e.plot && !e.spent ? [e.plot] : []));
+    outAndBack();
+    expect(shown()).toEqual([]);
+    p().bag[0] = { item: 'wood', count: 8 };
+    outAndBack();
+    expect(game.state.entities.edda).toBeDefined();
+    expect(game.state.entities.bess).toBeUndefined();
+    expect(shown()).toEqual(['lumberYard']);
+    game.state.told.push('joss-saved');
+    go(0, 70); // his cart is by the road
+    run(1.5);
+    expect(shown()).toEqual(['lumberYard', 'forge']);
+  });
+
+  it('builds nothing without the carpenter', () => {
+    game.state.told.push('joss-saved');
+    go(0, 70); // his cart is by the road
+    run(1.5);
+    const { pos } = game.state.entities['plot-forge'];
+    Object.assign(game.state.stash, { plank: 10, ore: 15 });
+    go(pos.x, pos.z + 3);
+    game.handle({ type: 'build', entityId: p().id, building: 'forge' });
+    expect(game.drainEvents()).toContainEqual(expect.objectContaining({ message: 'There is nobody here to build it' }));
+    expect(game.state.buildings.forge.construction).toBeNull();
+  });
+
   it('brings Bess after the first roast, while you are away', () => {
     p().bag[0] = { item: 'meat', count: 2 };
     go(0, -12.6);

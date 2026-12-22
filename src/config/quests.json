@@ -41,10 +41,10 @@
     "name": "Ferrow's Bow",
     "steps": [
       { "text": "Find old Ferrow in the woods north-east of the gate, before the rocks", "doneWhen": { "type": "flag", "flag": "hunterFound" } },
+      { "text": "Show the bow to Edda, the carpenter. She comes to the outpost once you have 8 wood", "doneWhen": { "type": "told", "talk": "edda-bow" } },
       { "text": "Get into the old mine, past whatever guards the ore camp", "doneWhen": { "type": "inside", "place": "mine" } },
       { "text": "Cut silk from the spiders in the mine", "doneWhen": { "type": "carrying", "item": "silk", "count": 4 } },
-      { "text": "Twist the silk into a bowstring at the campfire", "doneWhen": { "type": "carrying", "item": "bowstring" } },
-      { "text": "Restring the bow at the campfire", "doneWhen": { "type": "flag", "flag": "bowMended" } },
+      { "text": "Bring the silk to Edda, to string the bow", "doneWhen": { "type": "flag", "flag": "bowMended" } },
       { "text": "Tell Bess about Ferrow. If she isn't here yet, roast some meat and let the smell travel", "doneWhen": { "type": "told", "talk": "bess-ferrow" } }
     ]
   },

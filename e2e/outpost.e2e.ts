@@ -124,10 +124,9 @@ test('people at the outpost have something to say, and one thing leads to anothe
 test('the forge waits for a smith, who has to be got out of trouble first', async ({ play, page }) => {
   await play.start();
   await play.give([], { plank: 20, ore: 40 });
-  await play.use('plot-forge', 'Build');
-  await expect(play.modal).toContainText('no use without a smith');
-  await expect(play.modal.getByRole('button', { name: 'Build Forge' })).toHaveCount(0);
-  await play.closeModal();
+  const plots = () =>
+    page.evaluate(() => Object.values(window.__reclaimer.game.state.entities).flatMap((e) => (e.type === 'structure' && e.plot && !e.spent ? [e.plot] : [])));
+  expect(await plots()).toEqual([]);
 
   const stand = (x: number, z: number) =>
     page.evaluate(
@@ -149,6 +148,18 @@ test('the forge waits for a smith, who has to be got out of trouble first', asyn
 
   await stand(0, -11);
   await expect(page.locator('.notices')).toContainText('The smith is here');
+  await play.use('plot-forge', 'Build');
+  await expect(play.modal).toContainText('Nobody here can put up a building');
+  await play.closeModal();
+
+  // The carpenter has heard you chopping.
+  await play.give([{ item: 'wood', count: 8 }]);
+  await stand(0, 60);
+  await expect.poll(plots).toEqual(['lumberYard', 'forge']);
+  await play.use('edda', 'Talk');
+  await expect(play.modal).toContainText('beating a cow');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
   await play.use('plot-forge', 'Build');
   await play.press(play.modal.getByRole('button', { name: 'Build Forge' }));
   await expect(play.modal).toContainText('Finished in');

@@ -153,7 +153,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     startedAt: now,
     playerId: player.id,
     entities,
-    stash: { wood: 0, ore: 0, herb: 0, plank: 0, pelt: 0, meat: 0, silk: 0, bowstring: 0 },
+    stash: { wood: 0, ore: 0, herb: 0, plank: 0, pelt: 0, meat: 0, silk: 0 },
     buildings: {
       lumberYard: { built: false, construction: null, queue: [], ready: [] },
       forge: { built: false, construction: null, queue: [], ready: [] },

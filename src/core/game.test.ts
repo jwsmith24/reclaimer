@@ -157,7 +157,9 @@ describe('death and the dropped bag', () => {
 
 describe('outpost', () => {
   it('stashes, builds, and runs timestamped work orders', () => {
-    const { game, advance, p, teleport } = setup();
+    const { game, advance, p, teleport, settle } = setup();
+    settle();
+    delete game.state.entities.tam; // who would bring ore
     const stash = game.state.entities['stash'];
     teleport(stash.pos.x + 2, stash.pos.z);
     p().bag[0] = { item: 'wood', count: 10 };

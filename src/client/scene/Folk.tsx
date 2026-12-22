@@ -17,6 +17,7 @@ import { clickable, smoothing, view } from './common';
 import { useRig, type Rig } from './creatures';
 import { contactShadow } from './Entities';
 import { OwnModel } from './Forest';
+import { sawing } from './Outpost';
 import { chop, stance, toolBeat, toolSwing } from './hero';
 
 const IDLE = loadClip(idleClip);
@@ -167,6 +168,27 @@ function poseJoss(r: Rig, m: Mood, doing: 'fighting' | 'forging' | null, at: { x
   reach(r, 'l', wrist.set(0.21, 1.0, 0.42), DOWN, dir.set(-0.45, -0.25, 0.9), bow, work);
 }
 
+/** Works the frame saw while there is wood to be cut, and otherwise looks at what is wrong with everything. */
+function poseEdda(r: Rig, m: Mood, busy: boolean, size: number) {
+  play(r, IDLE, m.time / 9 + 0.55, 0.8);
+  if (busy) {
+    const up = sawing.up;
+    const bow = 0.16 - 0.35 * up;
+    r.turn('spine', bow * 0.5);
+    r.turn('chest', bow * 0.5);
+    look(r, { ...m, heed: m.heed * m.talk }, 0.6);
+    const y = (1.42 + up) / size;
+    reach(r, 'l', wrist.set(0.055, y - 0.10, 0.44), AHEAD, dir.set(-0.5, 0.35, 0.8), bow, 1);
+    reach(r, 'r', wrist.set(-0.055, y + 0.02, 0.44), AHEAD, dir.set(0.5, 0.35, 0.8), bow, 1);
+    return;
+  }
+  look(r, m, 0.1);
+  // Hands on her hips, until she has a point to make
+  const g = m.talk * Math.max(0, Math.sin(m.time * 1.1)) ** 0.7;
+  reach(r, 'l', wrist.set(0.225, 1.085, 0.03), DOWN, dir.set(-0.75, -0.45, 0.45), 0, 1);
+  reach(r, 'r', wrist.set(-0.225 + 0.02 * g, 1.085 + 0.12 * g, 0.03 + 0.32 * g), DOWN, dir.set(0.75 - 0.9 * g, -0.45 + 0.5 * g, 0.45 + 0.5 * g), 0, 1);
+}
+
 /** Writes in the ledger, and looks up from it for you. */
 function posePell(r: Rig, m: Mood) {
   play(r, IDLE, m.time / 9 + 0.2, 0.7);
@@ -196,7 +218,7 @@ function poseMiner(r: Rig, m: Mood, id: string, at: { x: number; z: number }) {
   look(r, { ...m, heed: m.heed * m.talk }, 0);
 }
 
-const SIZE: Record<string, number> = { bess: 0.94, anna: 0.93, joss: 1.03, pell: 1.0, tam: 1.02, hob: 0.97 };
+const SIZE: Record<string, number> = { edda: 0.96, bess: 0.94, anna: 0.93, joss: 1.03, pell: 1.0, tam: 1.02, hob: 0.97 };
 
 function Person({ who }: { who: PersonConfig }) {
   const rig = useRig(`folk/${who.id}.glb`);
@@ -241,6 +263,7 @@ function Person({ who }: { who: PersonConfig }) {
     const now = { ...m, time: clock.elapsedTime, dt };
     if (who.id === 'bess') poseBess(rig, now, pot);
     else if (who.id === 'anna') poseAnna(rig, now);
+    else if (who.id === 'edda') poseEdda(rig, now, who.work?.x === x && state.buildings.lumberYard.queue.length > 0, size);
     else if (who.id === 'pell') posePell(rig, now);
     else if (who.id !== 'joss') poseMiner(rig, now, who.id, { x, z });
     else {

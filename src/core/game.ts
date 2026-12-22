@@ -2,7 +2,7 @@
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
-import { loadConfig, type GameConfig, type NodeConfig, type PersonConfig } from './config';
+import { loadConfig, type BuildingConfig, type GameConfig, type NodeConfig, type PersonConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
 import { autoTarget, canFellOldTrees, canPay, costText, hasAbility, hasStrongboxKey, hasWorker, holds, isLootableBy, knownRecipes, livesHere, nearestInteraction, nextTalk, radiusOf, recipeCost, scrapOf, stockOf, totalArmor, treeGap } from './interact';
 import type {
@@ -135,7 +135,7 @@ export class Game {
     this.updateBuildings();
     this.updateRumors();
     this.updateCart();
-    this.updateJobs();
+    this.updateSites();
     this.updateSupplies();
     this.updatePeople();
     this.updateQuests();
@@ -294,6 +294,7 @@ export class Game {
       this.placePlayer(p, there ? hero.pos : this.cfg.zone.respawnPoint, there ? hero.yaw : 0);
       this.emit({ type: 'travelled', entityId: p.id });
     }
+    this.updateSites();
     this.exploreAround(p.pos);
     // Putting everything back is not news. Only where the hero now stands is.
     this.events = this.events.filter((e) => e.type === 'correction' || e.type === 'travelled');
@@ -446,7 +447,6 @@ export class Game {
     if (!wear && spaceFor({ bag, quiver: p.quiver }, item, player.stackSize) < r.count) return this.error(p, 'Bag full');
     p.bag = bag;
     for (const [m, n] of owed) this.state.stash[m] -= n;
-    if (r.once) this.state.flags[r.once] = true;
     if (isGear(item)) {
       const { name } = items.gear[item];
       const where = this.giveGear(p, item) === 'equipped' ? 'It is ready to use.' : 'It is in your bag.';
@@ -1347,8 +1347,12 @@ export class Game {
     const { met } = who;
     if (!next && met && !s.settled) return this.emit({ type: 'openPanel', entityId: p.id, panel: 'person', structureId: s.id, talk: 'met' });
     if (next) {
+      if (next.gives && p.equipment[this.cfg.items.gear[next.gives].slot] && bagSpaceFor(p.bag, next.gives, 1) < 1) return this.error(p, 'Bag full');
       const before = triggeredRumors(this.cfg, this.state);
       this.state.told.push(next.id);
+      for (const [m, n] of Object.entries(next.takes ?? {}) as [Material, number][]) this.state.stash[m] -= n - bagRemove(p.bag, m, n);
+      if (next.gives) this.giveGear(p, next.gives);
+      if (next.sets) this.state.flags[next.sets] = true;
       this.postNewRumors(before);
       if (next.starts) this.beginQuest(next.starts);
     }
@@ -1360,8 +1364,13 @@ export class Game {
   // ------------------------------------------------------------------------
   // Jobs: things to be put right, and what people then bring in
 
-  private updateJobs() {
+  private updateSites() {
     const { state } = this;
+    // There is no plot to see until somebody has come who could use what is built on it.
+    for (const [id, b] of Object.entries(this.cfg.buildings.buildings) as [BuildingId, BuildingConfig][]) {
+      const { built, construction } = state.buildings[id];
+      (state.entities[`plot-${id}`] as StructureEntity).spent = !built && !construction && !hasWorker(b, state);
+    }
     for (const j of this.cfg.jobs) (state.entities[j.id] as StructureEntity).spent = state.jobs.includes(j.id) || !holds(j.when, state);
   }
 
@@ -1435,13 +1444,13 @@ export class Game {
   // ------------------------------------------------------------------------
   // The old hunter, and the mine
 
-  /** You take his bow, and see how he made what he used. The bow is no use until it is mended, so it takes up no room. */
+  /** You take his bow, and see how he made his arrows. The bow is no use until it is mended, so it takes up no room. */
   private findHunter() {
     if (this.state.flags.hunterFound) return;
     this.state.flags.hunterFound = true;
     this.emit({
       type: 'notice',
-      message: 'You take the weathered bow. New campfire recipes: Arrows, Bowstring, and restringing the bow.',
+      message: 'You take the weathered bow. New campfire recipe: Arrows. The bow is no use without a string, and that is work for somebody who knows bows.',
       tone: 'good',
     });
   }
@@ -1640,6 +1649,7 @@ export class Game {
     if (bs.built) return this.error(p, 'Already built');
     if (bs.construction) return this.error(p, 'Already being built');
     if (!hasWorker(bc, this.state)) return this.error(p, 'There is nobody here to work it');
+    if (!livesHere(this.cfg.buildings.builder, this.state)) return this.error(p, 'There is nobody here to build it');
     if (!this.hasCost(bc.cost)) return this.error(p, 'Not enough materials in the stash');
     this.payCost(bc.cost);
     const { now } = this.state;
@@ -1690,6 +1700,14 @@ export class Game {
       this.emit({ type: 'notice', message: `You fit the ${uc.name}. Your bag holds ${uc.bagSlots} more stacks.`, tone: 'good' });
       return;
     }
+    if (out === 'arrow') {
+      const count = this.cfg.buildings.buildings[id].workOrders.find((w) => w.output === out)?.count ?? 1;
+      const { stackSize } = this.cfg.player;
+      if (spaceFor(p, out, stackSize) < count) return this.error(p, 'Bag full');
+      bs.ready.splice(i, 1);
+      stow(p, out, count, stackSize);
+      return this.emit({ type: 'itemAdded', entityId: p.id, item: out, count });
+    }
     if (!isGear(out)) {
       bs.ready.splice(i, 1);
       this.state.stash[out] += 1;
@@ -1727,12 +1745,13 @@ export class Game {
       while (bs.queue.length && bs.queue[0].endsAt <= now) {
         const out = bs.queue.shift()!.output;
         const wo = bc.workOrders.find((w) => w.output === out);
-        if (wo?.autoCollect && !isGear(out) && !isUpgrade(out)) this.state.stash[out] += 1;
+        if (wo?.autoCollect && isMaterial(out as ItemId)) this.state.stash[out as Material] += 1;
         else bs.ready.push(out);
         if (isGear(out) || isUpgrade(out)) {
           const name = this.outputName(out);
           this.emit({ type: 'notice', message: `The ${name} is ready at the ${bc.name}.`, tone: 'good' });
-        } else if (!bs.queue.length) {
+        } else if (out === 'arrow') this.emit({ type: 'notice', message: `${wo?.count} arrows are ready at the ${bc.name}.`, tone: 'good' });
+        else if (!bs.queue.some((q) => q.output === out)) {
           this.emit({ type: 'notice', message: 'Lumber Yard: all planks are sawn and stacked in the stash.', tone: 'info' });
         }
       }

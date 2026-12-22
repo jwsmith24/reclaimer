@@ -12,7 +12,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Build the Lumber Yard, saw planks, build the Forge, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
+You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. The sound of chopping brings a carpenter, who puts up the Lumber Yard and saws planks. Find a smith, have the Forge built, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
 
 A short scene-setting card greets you once the world loads; sign the charter with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. If you have played before in this browser, it offers to continue instead. There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
 
@@ -55,17 +55,18 @@ A compass along the top of the screen shows which way you are looking. North is 
 
 The rumor board has a lead that suits a new arrival better than the ogre does: three people went looking for a crypt in the western woods and never came back. Start from where they were last seen, search what they left behind, and follow the directions. Clues you find are kept on the rumor board and marked on the map.
 
-Closer to home, an old hunter lies in the woods to the east. What is left beside him teaches you to make arrows, a bowstring, and a working bow out of his weathered one, all at the campfire. The string takes spider silk, and the spiders live in the old mine, whose mouth the ogre keeps closed until it is dead. The mine also has the richest ore in Thornwood.
+Closer to home, an old hunter lies in the woods to the east. What is left beside him teaches you to make arrows at the campfire. Show his weathered bow to Edda, the carpenter, and she will string it for you. That takes spider silk, and the spiders live in the old mine, whose mouth the ogre keeps closed until it is dead. The mine also has the richest ore in Thornwood.
 
-Nobody lives at the outpost to begin with, and most things can only be made by somebody who knows how. People turn up while you are out:
+Nobody lives at the outpost to begin with, and most things can only be made by somebody who knows how. There is no plot to build on until the person who would work there has come. None of them has been here before: what they know of the place is what their parents and grandparents told them. They turn up while you are out:
 
+- **Edda Rusk** is the carpenter. She comes once you have 8 wood, and puts up every building. She works the Lumber Yard, strings Ferrow's bow, and after that makes Hunter's Bows (4 planks, 4 silk) and arrows, twice as many for the same wood and ore as you get at the campfire.
 - **Bess** cooks. She comes once you have roasted your first meat, because of the smell, and gets a meal out of 1 wolf meat instead of 2.
 - **Anna Tiller** works leather, so the Tannery needs her. She comes once you have picked up her notice from the board.
 - **Joss Hadley** is the smith, so the Forge needs him. He is stuck by the road north of the gate with a broken cart, and goblins come for him as you get near. He keeps two of them busy until you hit them, but he won't finish one off.
 - **J. Pell** speaks for the mining company. He comes once the ogre is dead, and has a list: burn the spider nests in the near galleries, shore up three cracked props (4 planks each) and mend the ore cart (4 planks, 8 ore). Planks and ore for these come out of your bag.
-- **Tam Brock and Old Hob**, the miners, come back to the mine once Pell hears it is ready. They send 1 ore to the stash every 30 seconds, also while the game is closed, until there are 60. No more spiders hatch in the near galleries, but the deep one still has them, and their silk.
+- **Tam Brock and Old Hob**, the miners, come to the mine once Pell hears it is ready. They send 1 ore to the stash every 30 seconds, also while the game is closed, until there are 60. No more spiders hatch in the near galleries, but the deep one still has them, and their silk.
 
-Walk up and press Talk. A speech mark over somebody's head means they have something new to say, and the crypt and hunter quests end by telling Anna and Bess what you found. With nobody's help you can still saw planks and use the campfire.
+Walk up and press Talk. A speech mark over somebody's head means they have something new to say, and the crypt and hunter quests end by telling Anna and Bess what you found. With nobody's help you can still use the campfire.
 
 Every lead offers a quest. Pick it up with Accept quest on the board; nothing goes in the log until you do. A lead stays pinned until then, and anything you have already done for it counts. Dying pins one too, for getting your pack back. The current step of each tracked quest shows under your health, and the quest log (J) has every step so far. Untick Track there to keep a quest off the screen. Quests live in `src/config/quests.json`.
 
@@ -126,7 +127,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `crypt.json` | The Morvane crypt: clues, goblins, rooms, zombies, tomb, and where it all stands |
 | `mine.json` | The old mine: rooms, timbers, fungus, cocoons, ore, and spiders |
 | `jobs.json` | Things to put right, such as the nests and props in the mine: where, what each costs and how long it takes. Also what the miners bring, how fast, and when they stop |
-| `people.json` | Who comes to live at the outpost: where they stand, what brings them, everything they say and in what order. Which building needs whom is `worker` in `buildings.json`, and the fight at the cart is `cart` in `zone-forest.json` |
+| `people.json` | Who comes to live at the outpost: where they stand, what brings them, everything they say and in what order. Which building needs whom is `worker` in `buildings.json`, who puts them up is `builder` there, and the fight at the cart is `cart` in `zone-forest.json` |
 | `rumors.json` | Scripted rumors and the death rumor templates |
 
 The debug panel (backtick) edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you the bow with arrows, and teleport you to the ogre, the crypt, the old hunter, the mine, or back to base. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.

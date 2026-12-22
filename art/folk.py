@@ -475,6 +475,98 @@ def breeches(c, wool, boot, top=0.40):
         c.lump((s * 0.115, 0.016, 0.045), (0.054, 0.016, 0.130), shade(boot, 0.5), f"ft_{side}", 4, 14)
 
 
+def edda():
+    """The carpenter: forty, strong in the arm, a leather apron full of tools, her hair tied up out of the saw."""
+    who = Looks(skin=(0.310, 0.180, 0.122), flush=(0.300, 0.110, 0.080), stubble=None, hair=(0.170, 0.112, 0.056), iris=(0.066, 0.070, 0.050), scar=False, seed=22,
+                neck=0.98, jaw=0.98, brow=0.45, nose=0.86, slim=0.86, lips=1.05, chin=0.85, hollows=0.3, cheeks=0.35, lines=0.35, lids=0.5, mouth=0.84, brows=80)
+    shirt, wool, hide = (0.128, 0.120, 0.092), (0.064, 0.050, 0.036), (0.105, 0.062, 0.034)
+    big = 1.12
+    parts = torso() + arms(0.0, big) + hero.leg_parts() + hero.head_parts()
+    for side, s in (("l", 1), ("r", -1)):
+        parts.append(Lump(f"hand_{side}", (s * 0.335, 0.87, 0.045), (0.037, 0.05, 0.05)))
+    c = Creature(BONES, parts, 0.018)
+    rnd = random.Random(51)
+    hero.face(who, c)
+    breeches(c, wool, (0.058, 0.036, 0.022), 0.38)
+    skin_of(c, torso(0.004), 0.0125, 3, 1200, cloth(wool, 0.6), keep=lambda p: min(1.02 - p.z, p.z - 0.90))
+    skin_of(c, [q for q in arms(0.002, big) if q.bone.startswith("fa")], 0.0105, 3, 1200, lambda p, n: shade(who.skin, 0.95 + 0.25 * noise.noise(p * 26)), keep=lambda p: 1.215 - p.z)
+    vee = lambda p: abs(p.x) - (p.z - 1.41) * 0.42 if -p.y > 0 and p.z > 1.41 else 1
+    crease = lambda p, n: (0.005 + 0.008 * math.sin(p.z * 70 + 3 * noise.noise(p * 11)) * (0.4 + noise.noise(p * 8)) if abs(p.x) > 0.19 else 0.006 * noise.noise(V((p.x * 16, p.y * 16, p.z * 9))))
+    skin_of(c, torso(0.005) + arms(0.009, big), 0.0120, 3, 4600, cloth(shirt, 0.5), crease, keep=lambda p: min(p.z - 0.985, 1.550 - p.z, vee(p), p.z - 1.180 if abs(p.x) > 0.235 else 1))
+    skin_of(c, torso(-0.001), 0.0115, 4, 900, lambda p, n: shade(who.skin, 1.0 + 0.2 * noise.noise(p * 20)), keep=lambda p: min(p.z - 1.38, 1.560 - p.z, -p.y))
+    for side in "lr":
+        sleeve(c, side, -0.12, 0.08, 0.060, 0.055, shade(shirt, 0.9))
+    kerchief(c, 0.074, 0.070, 0.014, 1.535, (0.060, 0.082, 0.086), 0.12)
+    hands(c, who.skin)
+
+    # The apron, from the breast to the knee, with pockets across it
+    solid = torso(0.015) + hero.leg_parts(0.020) + [Lump("hips", (0, 1.000, -0.005), (0.180, 0.135, 0.135))]
+
+    def front(x, y):
+        z = 0.34
+        while z > 0 and min(q.distance(G(x, y, z)) for q in solid) > 0.004:
+            z -= 0.003
+        return z
+
+    def apron(u, v):
+        y = 1.400 - 0.830 * v
+        wide = 0.092 + 0.085 * min(1, v * 2.6) + 0.015 * v
+        x = (0.5 - u) * 2 * wide
+        if y > 1.0:
+            return G(x, y, front(x, y))
+        z = max(front(x, h) for h in (1.0, 0.92, 0.84) if h >= y - 0.05 or h == 1.0)
+        return G(x, y, z + 0.006 * math.sin(u * 14) * (1.0 - y) * 2 + 0.02 * (1.0 - y))
+    worn = lambda u, v: mix(shade(hide, 1.4), (0.170, 0.125, 0.075), min(0.7, max(0, noise.noise(V((u * 4, v * 7, 3))) * 1.1 + 0.1)))
+    n0 = len(c.b.v)
+    c.b.sheet(apron, 18, 32, worn, 0.5)
+    c.tie()
+    for k in range(n0, len(c.b.v)):
+        if c.b.v[k].z < 1.0:
+            c.weights[k] = follow(c.b.v[k])
+    A = [k / 32 * math.tau for k in range(33)]
+    around = lambda a: G(math.sin(a) * 0.178, 1.060, math.cos(a) * 0.140 + 0.004)
+    band(c, [around(a) for a in A], [G(math.sin(a), 0, math.cos(a)) for a in A], 0.036, shade(hide, 0.7), "hips", UP)
+    for s in (-1, 1):
+        strap = [(s * 0.080, 1.395, front(0.080, 1.395) + 0.003), (s * 0.094, 1.470, 0.070), (s * 0.094, 1.522, 0.010), (s * 0.076, 1.500, -0.080)]
+        c.b.tube([G(*p) for p in strap], [0.009] * 4, 6, shade(hide, 0.85))
+    c.tie("chest")
+    for x, tool in ((-0.095, "chisel"), (-0.055, "chisel"), (0.050, "rule"), (0.100, "mallet")):
+        z = front(x, 1.02) + 0.014
+        c.b.box(G(x, 0.945, z + 0.004), G(x, 1.035, z + 0.002), 0.036, 0.018, shade(hide, 0.9), 1)
+        if tool == "chisel":
+            c.b.tube([G(x, 1.030, z), G(x, 1.050, z), G(x, 1.095, z + 0.003)], [0.007, 0.0125, 0.010], 7, WOODEN)
+        elif tool == "rule":
+            c.b.box(G(x, 0.96, z), G(x, 1.125, z + 0.004), 0.018, 0.006, (0.260, 0.180, 0.090), 1)
+        else:
+            c.b.tube([G(x, 0.80, z + 0.012), G(x, 1.075, z)], [0.011, 0.011], 7, WOODEN)
+            c.b.box(G(x - 0.052, 1.100, z), G(x + 0.052, 1.100, z), 0.062, 0.060, (0.150, 0.092, 0.048), 1)
+    c.tie("hips")
+
+    # Hair drawn up into a knot, a rolled scarf round it, and a pencil behind the ear
+    tone = who.hair
+    line = lambda p: 0.080 - max(0, 1.804 - (1.61 + (p.z - 1.61) / 1.1)) * 1.05 + p.y / 1.1
+    skin_of(c, scalp(0.006), 0.0085, 2, 1700, lambda p, n: shade(tone, 1 + 0.9 * noise.noise(V((p.x * 60, p.y * 12, p.z * 16)))), keep=lambda p: min(line(p), p.z - 1.675 - max(0, -p.y) * 0.4), bone="head")
+    locks(c, tone, rnd, 420, (0.0, 1.830, -0.090), lambda p: line(p) > 0.006)
+    knot = headed((0, 1.822, -0.112))
+    for k in range(5):
+        a = k * 1.3
+        ring = [(knot[0] + math.cos(a + t / 8 * 4.6) * 0.030, knot[1] + math.sin(a + t / 8 * 4.6) * 0.030, knot[2] - 0.010 - 0.010 * math.sin(t / 8 * 3.1) * (k % 2)) for t in range(9)]
+        strand(c, ring, [0.006] + [0.0165] * 7 + [0.004], shade(tone, rnd.uniform(0.85, 1.4)), 7)
+    rim = []
+    for k in range(33):
+        a = -math.pi + k / 32 * math.tau
+        x, y, z = head_point(a, 1.812 - 0.026 * (1 - math.cos(a)) / 2 * 2)
+        rim.append(G(*headed((x * 1.10, y, z * 1.10))))
+    c.b.tube(rim, [0.0125 * (1 + 0.15 * math.sin(k * 1.9)) for k in range(33)], 7, (0.060, 0.082, 0.086), 0.1)
+    for s in (-1, 1):
+        q = headed((s * 0.066, 1.775, 0.036))
+        strand(c, [q, (q[0] + s * 0.009, q[1] - 0.03, q[2] + 0.004), (q[0] + s * 0.008, q[1] - 0.075, q[2] + 0.002)], [0.003, 0.0034, 0.0006], shade(tone, 1.3), 4)
+    p, d = G(*headed((-0.083, 1.765, 0.012))), G(-0.08, 0.10, 1).normalized()
+    c.b.tube([p - d * 0.075, p + d * 0.055, p + d * 0.072], [0.0042, 0.0042, 0.0008], 6, (0.200, 0.090, 0.034))
+    c.tie("head")
+    finish(c, "edda", 0.044)
+
+
 def kerchief(c, w, d, r, y, color, folds=0.0):
     """Cloth wound round the neck, lower in front."""
     A = [k / 26 * math.tau for k in range(27)]
@@ -636,6 +728,6 @@ def hob():
 
 
 noise.seed_set(1)
-for make in (bess, anna, joss, pell, tam, hob):
+for make in (edda, bess, anna, joss, pell, tam, hob):
     if len(sys.argv) < 2 or make.__name__ in sys.argv[1:]:
         make()

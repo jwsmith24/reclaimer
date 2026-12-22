@@ -7,8 +7,8 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'plank' | 'pelt' | 'meat' | 'silk' | 'bowstring';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'plank', 'pelt', 'meat', 'silk', 'bowstring'];
+export type Material = 'wood' | 'ore' | 'herb' | 'plank' | 'pelt' | 'meat' | 'silk';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'plank', 'pelt', 'meat', 'silk'];
 
 export const GEAR = [
   'woodenSword',
@@ -47,7 +47,7 @@ export const UPGRADES = ['wolfhideSatchel'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: WorkOutput): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
 /** Anything a work order can make. */
-export type WorkOutput = Material | GearId | UpgradeId;
+export type WorkOutput = Material | AmmoId | GearId | UpgradeId;
 
 export interface BagSlot {
   item: ItemId;
@@ -181,7 +181,7 @@ export interface StructureEntity extends BaseEntity {
   structure: StructureKind;
   name: string;
   plot?: BuildingId;
-  /** Nothing to do here, or not yet: an opened tomb or strongbox, somebody too frightened to talk, a job nobody has asked for. */
+  /** Nothing to do here, or not yet: a plot nobody is here to use, an opened tomb or strongbox, somebody too frightened to talk, a job nobody has asked for. */
   spent?: boolean;
   /** For people: which way they face, and whether they live at the outpost now. */
   yaw?: number;
@@ -230,6 +230,10 @@ export interface When {
   quests?: string[];
   /** Buildings that stand. */
   built?: BuildingId[];
+  /** Buildings that don't stand yet. */
+  notBuilt?: BuildingId[];
+  /** In the bag and the stash together. */
+  have?: Partial<Record<Material, number>>;
   /** People who live at the outpost. */
   here?: string[];
   /** Jobs that are done, in jobs.json. */

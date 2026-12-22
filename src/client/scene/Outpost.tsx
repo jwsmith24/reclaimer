@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { livesHere } from '../../core/interact';
 import { mulberry32 } from '../../core/world';
 import type { BuildingId } from '../../core/types';
-import { config, gameStore, useGame, world } from '../store';
+import { config, gameStore, uiStore, useGame, world } from '../store';
 import { useGltf } from './assets';
 import { controller } from '../controller';
 import { clickable, smoothing } from './common';
@@ -223,14 +223,20 @@ function RumorBoard({ id, x, z }: { id: string; x: number; z: number }) {
   );
 }
 
+/** How far up or down the saw is, for the one who holds it. */
+export const sawing = { up: 0 };
+
 function LumberYard() {
   const planks = useGame((s) => Math.min(10, s.stash.plank));
   const busy = useGame((s) => s.buildings.lumberYard.queue.length > 0);
   const saw = useRef<THREE.Group>(null);
   const stroke = useRef(0);
   useFrame((_, dt) => {
-    if (busy) stroke.current += dt * 7;
-    if (saw.current) saw.current.position.y = 1.45 + Math.sin(stroke.current) * 0.3;
+    // It stops while she talks.
+    const { panel } = uiStore.get();
+    if (busy && !(panel?.kind === 'person' && panel.structureId === 'edda')) stroke.current += dt * 7;
+    sawing.up = Math.sin(stroke.current) * 0.3;
+    if (saw.current) saw.current.position.y = 1.45 + sawing.up;
   });
   return (
     <group>
@@ -332,6 +338,13 @@ function BuildMarker({ x, z, working }: { x: number; z: number; working: boolean
 function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: number; z: number }) {
   const built = useGame((s) => s.buildings[building].built);
   const working = useGame((s) => !!s.buildings[building].construction);
+  // Nothing to see until somebody is here who could use it.
+  const there = useGame((s) => {
+    const e = s.entities[id];
+    return e?.type === 'structure' && !e.spent;
+  });
+  const builder = useGame((s) => livesHere(config.buildings.builder, s));
+  if (!there) return building === 'forge' ? <group position={[x, h(x, z), z]}><ForgeGlow /></group> : null;
   return (
     <group position={[x, h(x, z), z]} {...clickable(id, 'interact')}>
       {/* Unseen, but it makes the whole plot clickable */}
@@ -340,7 +353,7 @@ function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: num
       </mesh>
       {building === 'forge' && <ForgeGlow />}
       {!built && <Prop name="foundation" />}
-      {!built && <BuildMarker x={x} z={z} working={working} />}
+      {!built && builder && <BuildMarker x={x} z={z} working={working} />}
       {built && (
         <SeeThrough key={building} size={[8, 4.2, 7]}>
           {building === 'lumberYard' && <LumberYard />}

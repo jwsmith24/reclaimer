@@ -4,7 +4,7 @@ import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, FoodI
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
 import { autoTarget, canFellOldTrees, canPay, costText, hasAbility, hasStrongboxKey, nearestInteraction, nextTalk, totalArmor } from '../../core/interact';
-import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, HideIcon, JerkinIcon, KeyIcon, LanternIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, StringIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, HideIcon, JerkinIcon, KeyIcon, LanternIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -249,7 +249,6 @@ const MAT_ICON: Record<ItemId | WorkOutput, ReactNode> = {
   meat: <MeatIcon />,
   roastMeat: <RoastIcon />,
   silk: <SilkIcon />,
-  bowstring: <StringIcon />,
   arrow: <ArrowIcon />,
   huntersBow: <BowIcon />,
   woodenSword: <SwordIcon blade="#b9894f" edge="#6b4a2b" />,
@@ -274,7 +273,6 @@ const MAT_NAME = {
   pelt: 'Wolf Pelt',
   meat: 'Wolf Meat',
   silk: 'Spider Silk',
-  bowstring: 'Bowstring',
   arrow: config.items.ammo.arrow.name,
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
   ...Object.fromEntries(UPGRADES.map((u) => [u, config.items.upgrades[u].name])),

@@ -133,7 +133,7 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
     return isItem(item) && int(count) > 0 ? { item, count: Math.min(int(count), stackCap(item, cfg.player.stackSize)) } : null;
   };
   const slots = (v: unknown) => arr(v, 100).map(slot).filter((x) => x !== null);
-  const isOutput = (v: unknown): v is WorkOutput => typeof v === 'string' && (isMaterial(v as ItemId) || isGear(v as ItemId) || has(UPGRADES, v));
+  const isOutput = (v: unknown): v is WorkOutput => typeof v === 'string' && (isMaterial(v as ItemId) || v === 'arrow' || isGear(v as ItemId) || has(UPGRADES, v));
 
   const h = obj(s.hero);
   const equipment = obj(h.equipment);
@@ -170,7 +170,8 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       cooldowns: Object.fromEntries(Object.entries(times(h.cooldowns)).filter(([id]) => has(ABILITY_ORDER, id))),
       meal: has(FOODS, meal.item) ? { item: meal.item, msLeft: num(meal.msLeft, 0, 0, cfg.items.food[meal.item].seconds * 1000) } : null,
     },
-    stash: Object.fromEntries(MATERIALS.map((m) => [m, int(stash[m])])) as Save['stash'],
+    // Bowstrings used to be made by hand, of 4 silk each.
+    stash: Object.fromEntries(MATERIALS.map((m) => [m, int(stash[m]) + (m === 'silk' ? 4 * int(stash.bowstring) : 0)])) as Save['stash'],
     buildings: Object.fromEntries(
       (Object.keys(cfg.buildings.buildings) as BuildingId[]).map((id) => {
         const b = obj(obj(s.buildings)[id]);

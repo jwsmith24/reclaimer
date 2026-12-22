@@ -88,7 +88,7 @@
       "slot": "ranged",
       "damage": 12,
       "grants": "shoot",
-      "description": "Old Ferrow's yew bow, strung again with spider silk. It pulls true."
+      "description": "Yew, strung with spider silk, as old Ferrow always wanted. It pulls true."
     }
   },
   "relics": {
@@ -128,9 +128,7 @@
   "campfireRecipes": [
     { "output": "woodenSword", "count": 1, "verb": "Whittle", "cost": { "wood": 5 } },
     { "output": "roastMeat", "count": 1, "verb": "Roast", "cost": { "meat": 2 }, "cooked": { "by": "bess", "cost": { "meat": 1 } } },
-    { "output": "arrow", "count": 10, "verb": "Fletch", "cost": { "wood": 2, "ore": 1 }, "requires": "hunterFound" },
-    { "output": "bowstring", "count": 1, "verb": "Twist", "cost": { "silk": 4 }, "requires": "hunterFound" },
-    { "output": "huntersBow", "count": 1, "verb": "Restring", "cost": { "bowstring": 1 }, "requires": "hunterFound", "once": "bowMended" }
+    { "output": "arrow", "count": 10, "verb": "Fletch", "cost": { "wood": 2, "ore": 1 }, "requires": "hunterFound" }
   ],
   "upgrades": {
     "wolfhideSatchel": {

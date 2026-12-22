@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, Material } from '../../core/types';
 import { isFood, isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
-import { hasWorker, holds, knownRecipes, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
+import { hasWorker, holds, knownRecipes, livesHere, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
@@ -331,7 +331,9 @@ function GearOrders({ building }: { building: BuildingId }) {
   const stash = useGame((s) => s.stash);
   const flags = useGame((s) => s.flags);
   const upgrades = useGame((s) => localPlayer(s)!.upgrades);
-  const known = bc.workOrders.filter((w) => !w.requires || flags[w.requires]);
+  // Planks have their own part of the panel.
+  const orders = bc.workOrders.filter((w) => !w.autoCollect);
+  const known = orders.filter((w) => !w.requires || flags[w.requires]);
   const full = bs.queue.length >= bc.maxQueued;
   const row = (wo: WorkOrderConfig) => {
     const g = wo.output;
@@ -345,9 +347,10 @@ function GearOrders({ building }: { building: BuildingId }) {
         <div className="craft-info">
           <div className="loot-name">
             {MAT_NAME[g]}
+            {wo.count && ` ×${wo.count}`}
             {queued > 0 && <span className="dim"> · {queued > 1 ? `${queued} ` : ''}in the works</span>}
           </div>
-          <div className="hint">{isUpgrade(g) ? upgradeStat(g) : isGear(g) && gearStat(g)}</div>
+          <div className="hint">{isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : g === 'arrow' && 'A better use of the wood than making them yourself'}</div>
           <div className="hint">
             <Cost cost={wo.input} /> · {wo.seconds / config.buildings.workOrderSpeed}s
           </div>
@@ -361,7 +364,7 @@ function GearOrders({ building }: { building: BuildingId }) {
             disabled={full || owned || (isUpgrade(g) && queued > 0) || !canPay(stash, wo.input)}
             onClick={() => sendIntent({ type: 'workOrder', building, output: g, count: 1 })}
           >
-            {owned ? 'Owned' : building === 'tannery' ? 'Stitch' : 'Forge'}
+            {owned ? 'Owned' : { lumberYard: 'Make', tannery: 'Stitch', forge: 'Forge' }[building]}
           </button>
         )}
       </div>
@@ -376,7 +379,7 @@ function GearOrders({ building }: { building: BuildingId }) {
         </span>
       </div>
       {known.map(row)}
-      {known.length < bc.workOrders.length && bc.lockedHint && <p className="hint">{bc.lockedHint}</p>}
+      {known.length < orders.length && bc.lockedHint && <p className="hint">{bc.lockedHint}</p>}
     </>
   );
 }
@@ -387,6 +390,7 @@ function BuildingPanel({ building }: { building: BuildingId }) {
   const stash = useGame((s) => s.stash);
   const now = useFrameNow(bs.queue.length > 0 || !!bs.construction);
   const wanting = useGame((s) => !hasWorker(bc, s));
+  const builder = useGame((s) => livesHere(config.buildings.builder, s));
   const work = bs.construction && buildProgress(bs.construction, now);
   const queued = bs.queue.length;
   const next = bs.queue[0];
@@ -406,7 +410,8 @@ function BuildingPanel({ building }: { building: BuildingId }) {
         </>
       )}
       {wanting && <p className="clue-text">{bc.wantedHint}</p>}
-      {!bs.built && !work && !wanting && (
+      {!bs.built && !work && !wanting && !builder && <p className="clue-text">{config.buildings.builderHint}</p>}
+      {!bs.built && !work && !wanting && builder && (
         <>
           <div className="row">
             Cost: <Cost cost={bc.cost} />
@@ -428,9 +433,8 @@ function BuildingPanel({ building }: { building: BuildingId }) {
                 affordable={Math.min(bc.maxQueued - queued, Math.floor(stash.wood / (bc.workOrders[0].input.wood ?? 1)))}
               />
             </>
-          ) : (
-            <GearOrders building={building} />
-          )}
+          ) : null}
+          {!wanting && <GearOrders building={building} />}
           {next && last && (
             <>
               <div className="bar wo">
