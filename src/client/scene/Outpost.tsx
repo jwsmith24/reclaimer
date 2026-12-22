@@ -76,11 +76,12 @@ const Tent = ({ name, x, z, yaw }: { name: 'tent' | 'tent_torn'; x: number; z: n
 );
 
 // --------------------------------------------------------------------------
-// Palisade: rows of sharpened logs, some broken, around the outpost
+// Palisade: an uneven ring of sharpened logs, leaning, gapped, and down altogether in places
 
-const STAKES = ['stake_a', 'stake_b', 'stake_c', 'stake_broken', 'stake_rail'];
+const STAKES = ['stake_a', 'stake_b', 'stake_c', 'stake_broken', 'stake_rail', 'ivy'];
 const BROKEN = 3;
 const RAIL = 4;
+const IVY = 5;
 /** Length of one cross rail, in meters. */
 const RAIL_LENGTH = 4;
 
@@ -91,44 +92,63 @@ function Palisade() {
     const placed: THREE.Matrix4[][] = STAKES.map(() => []);
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
-    const o = config.zone.outpost;
-    const mid = { x: (o.minX + o.maxX) / 2, z: (o.minZ + o.maxZ) / 2 };
-    for (const b of world.palisade) {
-      const alongX = b.maxX - b.minX > b.maxZ - b.minZ;
-      const len = alongX ? b.maxX - b.minX : b.maxZ - b.minZ;
-      const at = (t: number) => ({
-        x: alongX ? b.minX + t * len : (b.minX + b.maxX) / 2,
-        z: alongX ? (b.minZ + b.maxZ) / 2 : b.minZ + t * len,
-      });
+    const { breaches } = config.zone.outpost;
+    const put = (kind: number, x: number, y: number, z: number, s: THREE.Vector3) => placed[kind].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromEuler(e), s));
+    world.palisade.forEach(({ a, b }, wall) => {
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      const along = Math.atan2(-(b.z - a.z), b.x - a.x);
+      // The corners run clockwise seen from above, west to the left, so this side of each wall is the inner one.
+      const inward = { x: (b.z - a.z) / len, z: -(b.x - a.x) / len };
+      const at = (t: number, off = 0) => ({ x: a.x + (b.x - a.x) * t + inward.x * off, z: a.z + (b.z - a.z) * t + inward.z * off });
+      const down = (t: number) => breaches.some((g) => g.wall === wall && t > g.from && t < g.to);
       const count = Math.floor(len / 0.55);
       for (let i = 0; i <= count; i++) {
-        const { x, z } = at(i / count);
-        const kind = rand() < 0.1 ? BROKEN : Math.floor(rand() * BROKEN);
-        e.set((rand() - 0.5) * 0.09, rand() * Math.PI * 2, (rand() - 0.5) * 0.09);
+        const t = i / count;
+        const { x, z } = at(t, (rand() - 0.5) * 0.12);
         const s = 0.95 + rand() * 0.12;
-        placed[kind].push(
-          new THREE.Matrix4().compose(new THREE.Vector3(x, h(x, z), z), q.setFromEuler(e), new THREE.Vector3(s, 0.93 + rand() * 0.14, s)),
-        );
+        const kind = Math.floor(rand() * BROKEN);
+        if (down(t)) {
+          // Here and there a stump or a stake about to go; the rest lie where they fell.
+          if (rand() < 0.45) {
+            e.set((rand() - 0.5) * 0.5, rand() * Math.PI * 2, (rand() - 0.5) * 0.5);
+            put(BROKEN, x, h(x, z) - rand() * 0.3, z, new THREE.Vector3(s, 0.9, s));
+          } else if (rand() < 0.75) {
+            const f = at(t, (rand() - 0.35) * 1.6);
+            e.set(Math.PI / 2 - 0.06 - rand() * 0.22, along + (rand() < 0.65 ? Math.PI : 0) + (rand() - 0.5) * 1.3, 0, 'YXZ');
+            put(kind, f.x, h(f.x, f.z) + 0.2 + rand() * 0.25, f.z, new THREE.Vector3(s, 0.8, s));
+          }
+          e.order = 'XYZ';
+          continue;
+        }
+        if (rand() < 0.05) continue;
+        // Neighbours have settled together, so whole runs of the wall lean one way.
+        const lean = 0.1 * Math.sin((x + z) * 0.5) + (rand() - 0.5) * 0.12;
+        e.set(inward.z * lean, rand() * Math.PI * 2, -inward.x * lean + (rand() - 0.5) * 0.07, 'XZY');
+        put(rand() < 0.14 ? BROKEN : kind, x, h(x, z) - rand() * rand() * 0.7, z, new THREE.Vector3(s, 0.93 + rand() * 0.14, s));
+        e.order = 'XYZ';
       }
       // Two rows of rails on the inner face hold it together.
       const rails = Math.max(1, Math.round(len / RAIL_LENGTH));
       for (let i = 0; i < rails; i++) {
-        const { x, z } = at((i + 0.5) / rails);
-        const inX = alongX ? x : x + Math.sign(mid.x - x) * 0.36;
-        const inZ = alongX ? z + Math.sign(mid.z - z) * 0.36 : z;
+        const t = (i + 0.5) / rails;
+        const { x, z } = at(t, 0.36);
         for (const y of [0.9, 2.35]) {
-          if (rand() < 0.12) continue;
-          e.set(0, (alongX ? 0 : Math.PI / 2) + (rand() < 0.5 ? Math.PI : 0), (rand() - 0.5) * 0.04);
-          placed[RAIL].push(
-            new THREE.Matrix4().compose(
-              new THREE.Vector3(inX, h(x, z) + y + rand() * 0.12, inZ),
-              q.setFromEuler(e),
-              new THREE.Vector3(len / rails / RAIL_LENGTH, 1, 1),
-            ),
-          );
+          const fallen = down(t);
+          if (rand() < (fallen ? 0.6 : 0.15)) continue;
+          e.set(0, along + (rand() < 0.5 ? Math.PI : 0), fallen ? 0.35 : (rand() - 0.5) * 0.07);
+          put(RAIL, x, h(x, z) + (fallen ? 0.5 : y + rand() * 0.12), z, new THREE.Vector3(len / rails / RAIL_LENGTH, 1, 1));
         }
       }
-    }
+      // Ivy, on both faces
+      for (let d = 0.8 + rand() * 2; d < len - 0.8; d += 1.8 + rand() * 4.5) {
+        const side = rand() < 0.65 ? 1 : -1;
+        const { x, z } = at(d / len, side * 0.34);
+        if (down(d / len)) continue;
+        const s = 0.75 + rand() * 0.4;
+        e.set(0, along + (side > 0 ? Math.PI : 0), 0);
+        put(IVY, x, h(x, z), z, new THREE.Vector3(s, s, s));
+      }
+    });
     const material = forestMaterial();
     const group = new THREE.Group();
     placed.forEach((matrices, k) => {
@@ -327,23 +347,38 @@ function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: num
   );
 }
 
-/** What the last people here left behind. */
+/** What the last people here left behind, and what has moved in since. */
 function OutpostDressing() {
+  const growth = (name: string, x: number, z: number, scale: number, yaw = 0, sink = 0.05) => (
+    <ForestModel key={`${name}${x}`} name={name} scale={scale} position={[x, h(x, z) - sink, z]} rotation={[0, yaw, 0]} />
+  );
   return (
     <group>
-      <Placed name="ruin_a" x={-20} z={-8} />
-      <Placed name="ruin_b" x={-21} z={-14} yaw={Math.PI / 2} />
-      <Placed name="ruin_a" x={2} z={-41} yaw={0.1} />
-      <Placed name="ruin_b" x={21.5} z={-8} yaw={Math.PI / 2} />
-      <Tent name="tent" x={16} z={-16} yaw={-0.9} />
-      <Placed name="wagon" x={13} z={-5} yaw={0.35} />
-      <Placed name="log_seat" x={-2.6} z={-29.6} yaw={0.95} />
-      <Placed name="log_seat" x={2.7} z={-29.4} yaw={-0.85} />
-      <Placed name="crate" x={-5} z={-31} yaw={0.3} />
-      <Placed name="crate_open" x={-4} z={-32.8} yaw={1.1} />
-      <Placed name="barrel" x={5.5} z={-26.5} />
-      <Placed name="sacks" x={6.2} z={-27.6} yaw={0.8} />
-      <Placed name="crate" x={18.6} z={-19.4} yaw={0.7} scale={0.9} />
+      <Placed name="ruin_a" x={0.8} z={-25.8} yaw={0.1} />
+      <Placed name="ruin_b" x={14.4} z={-11.6} yaw={Math.PI / 2 + 0.12} />
+      <Tent name="tent_torn" x={10.6} z={-10.4} yaw={-0.7} />
+      <Placed name="wagon" x={9} z={-4.6} yaw={0.45} />
+      <Placed name="log_seat" x={-2.6} z={-16.6} yaw={0.95} />
+      <Placed name="log_seat" x={2.7} z={-16.4} yaw={-0.85} />
+      <Placed name="crate" x={-4} z={-18.4} yaw={0.3} />
+      <Placed name="crate_open" x={-2.8} z={-19.8} yaw={1.1} />
+      <Placed name="barrel" x={6.9} z={-14.2} />
+      <Placed name="sacks" x={5.4} z={-15.2} yaw={0.8} />
+      <Placed name="crate" x={13.2} z={-15.8} yaw={0.7} scale={0.9} />
+      {/* In the gaps, where the forest has come through */}
+      {growth('rock_b', 17.1, -11.9, 1.3, 0.6, 0.3)}
+      {growth('bramble', 16.4, -10.4, 1.4, 1)}
+      {growth('bramble', 16.8, -13, 1.2, 2.4)}
+      {growth('rock_a', -7.3, -29.4, 1.5, 2, 0.35)}
+      {growth('deadwood', -6.4, -27.6, 1.3, 0.4)}
+      {growth('bramble', -8.5, -28.8, 1.3, 0.2)}
+      {growth('bramble', -5.6, -28.4, 1.1, 2)}
+      {growth('young_pine', -5.4, -27.4, 0.45, 1)}
+      {growth('rock_c', -16.4, -8.2, 1.2, 1, 0.25)}
+      {growth('bramble', -16, -9.4, 1.3, 0.8)}
+      {growth('bramble', -15.6, -7, 1, 2.2)}
+      {growth('young_pine', 14.2, -26.4, 0.55, 2)}
+      {growth('young_pine', 12.8, -4.9, 0.35, 0.5)}
     </group>
   );
 }
@@ -419,8 +454,6 @@ export function MineCamp() {
       ))}
       <group position={[r.x - 4, h(r.x - 4, r.z - 3), r.z - 3]} rotation={[0, -0.7, 0]}>
         {ogreDefeated && <Prop name="signpost" />}
-        {/* Dark until then, for the same reason as the forge's */}
-        <pointLight position={[0, 2.2, 0.4]} color="#ffd27a" intensity={ogreDefeated ? 8 : 0} distance={8} />
       </group>
     </group>
   );

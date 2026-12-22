@@ -252,7 +252,8 @@ describe('the amulet', () => {
     wear(g);
     g.game.handle({ type: 'unequip', entityId: g.p().id, slot: 'neck' });
     const i = g.p().bag.findIndex((s) => s?.item === 'morvaneAmulet');
-    g.teleport(8, -22);
+    const stash = g.game.state.entities['stash'].pos;
+    g.teleport(stash.x, stash.z + 2);
     g.game.handle({ type: 'scrap', entityId: g.p().id, bagIndex: i, item: 'morvaneAmulet' });
     expect(g.p().bag[i]?.item).toBe('morvaneAmulet');
   });

@@ -195,6 +195,30 @@ def palisade():
     save(b, "stake_rail", ground=False)
 
 
+def ivy():
+    """Ivy to hang on the palisade: vines feeling their way up from the ground, thick with leaves low down."""
+    b, rnd = Builder(), random.Random(77)
+    tones = [(0.055, 0.085, 0.03), (0.075, 0.11, 0.04), (0.045, 0.065, 0.028), (0.1, 0.12, 0.05)]
+    for x0, top in ((-0.95, 1.7), (-0.45, 2.9), (0.05, 2.2), (0.5, 3.15), (1.0, 1.9)):
+        pts, x, y = [], x0, -0.05
+        while y < top:
+            pts.append(G(x, y, 0.03 + 0.05 * math.sin(y * 3 + x0)))
+            x += rnd.uniform(-0.17, 0.17)
+            y += rnd.uniform(0.2, 0.32)
+        b.tube(pts, [0.02 * (1 - 0.7 * i / len(pts)) for i in range(len(pts))], 3, DARK)
+        for i, p in enumerate(pts):
+            up = i / len(pts)
+            for _ in range(round(9 * (1 - 0.75 * up))):
+                c = p + G(rnd.gauss(0, 0.17), rnd.uniform(-0.16, 0.16), rnd.uniform(0.0, 0.13))
+                s = rnd.uniform(0.055, 0.1)
+                turn = rnd.uniform(-0.9, 0.9)
+                across, down = G(math.cos(turn), math.sin(turn), rnd.uniform(-0.4, 0.4)) * s, G(math.sin(turn) * 0.6, -1, rnd.uniform(0.1, 0.7)) * s
+                tone = shade(rnd.choice(tones), rnd.uniform(0.8, 1.25))
+                n = (G(0, 0.45, 1) + G(rnd.uniform(-0.4, 0.4), 0, 0)).normalized()
+                b.add([c - down * 0.6, c + across, c + down * 1.2, c - across], [shade(tone, 0.75), tone, shade(tone, 1.15), tone], [n] * 4, [(0, 1, 2, 3)])
+    save(b, "ivy", ground=False)
+
+
 def gate():
     g = 4.3
     b, rnd = Builder(), random.Random(5)
@@ -840,11 +864,12 @@ def strongbox():
         c = shade(DARK, 1.1)
         quad = [G(-0.71, y0, z0), G(0.71, y0, z0), G(0.71, y1, z1), G(-0.71, y1, z1)]
         b.add(quad, [c, shade(c, 1.2), c, shade(c, 0.8)], [n] * 4, [(0, 1, 2, 3)])
-        b.add(quad, [shade(c, 0.6)] * 4, [-n] * 4, [(3, 2, 1, 0)])
-        for x in (-0.7, 0.7):
+        # The inside, a board's width further in: both sides of every face are drawn, so two in one place would flicker.
+        within = [G(sx * 0.67, y * 0.88, 0.46 + (z - 0.46) * 0.92) for sx, y, z in ((-1, y0, z0), (1, y0, z0), (1, y1, z1), (-1, y1, z1))]
+        b.add(within, [shade(c, 0.6)] * 4, [-n] * 4, [(3, 2, 1, 0)])
+        for x in (-0.71, 0.71):
             ends = [G(x, 0, 0.46), G(x, y0, z0), G(x, y1, z1)]
             b.add(ends, [DARK] * 3, [G(x, 0, 0)] * 3, [(0, 1, 2)])
-            b.add(ends, [DARK] * 3, [G(-x, 0, 0)] * 3, [(2, 1, 0)])
         for x in (-0.66, -0.24, 0.24, 0.66):
             f = 1.045
             b.add([G(x + dx, y * f, 0.46 + (z - 0.46) * f) for dx, y, z in ((-0.055, y0, z0), (0.055, y0, z0), (0.055, y1, z1), (-0.055, y1, z1))], [IRON] * 4, [n] * 4, [(0, 1, 2, 3)])
@@ -854,5 +879,5 @@ def strongbox():
 
 
 noise.seed_set(1)
-for make in (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, tents, foundation, lumber_yard, forge, tannery, mine, mine_cart, spoil, bones, signpost, hammer, strongbox):
+for make in (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, tents, foundation, lumber_yard, forge, tannery, mine, mine_cart, spoil, bones, signpost, hammer, strongbox, ivy):
     make()

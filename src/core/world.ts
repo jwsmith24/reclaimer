@@ -11,6 +11,14 @@ export interface Circle {
 
 export interface Box extends Rect {}
 
+/** A straight stretch of palisade. */
+export interface Wall {
+  a: Vec2;
+  b: Vec2;
+}
+/** From the middle of a wall to its face. */
+const WALL_HALF = 0.5;
+
 export interface DecorTree {
   x: number;
   z: number;
@@ -72,6 +80,14 @@ function distToRect(x: number, z: number, r: Rect) {
   return Math.hypot(dx, dz);
 }
 
+/** The point on a wall closest to p. */
+function nearestOn({ a, b }: Wall, p: Vec2): Vec2 {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
+  return { x: a.x + dx * t, z: a.z + dz * t };
+}
+
 const inRect = (p: Vec2, r: Rect) => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ;
 
 // --------------------------------------------------------------------------
@@ -82,24 +98,19 @@ export class World {
   readonly circles: Circle[] = [];
   readonly boxes: Box[] = [];
   readonly trees: DecorTree[] = [];
-  readonly palisade: Box[] = [];
+  readonly palisade: Wall[] = [];
+  /** The walls and the line across the gate, which close the ring. */
+  private readonly ring: Wall[];
 
   constructor(zone: ZoneConfig) {
     this.zone = zone;
     const o = zone.outpost;
     const g = o.gateHalfWidth;
-    this.walkable = [zone.forest, o, { minX: -g, maxX: g, minZ: -1, maxZ: 1 }, ...zone.crypt.interior.rooms, ...zone.mine.interior.rooms];
+    this.walkable = [zone.forest, { minX: -g, maxX: g, minZ: -1, maxZ: 1 }, ...zone.crypt.interior.rooms, ...zone.mine.interior.rooms];
 
-    // Palisade: four walls with a gate gap in the north wall.
-    const t = 0.5;
-    this.palisade.push(
-      { minX: o.minX - t, maxX: -g, minZ: o.maxZ - t, maxZ: o.maxZ + t },
-      { minX: g, maxX: o.maxX + t, minZ: o.maxZ - t, maxZ: o.maxZ + t },
-      { minX: o.minX - t, maxX: o.maxX + t, minZ: o.minZ - t, maxZ: o.minZ + t },
-      { minX: o.minX - t, maxX: o.minX + t, minZ: o.minZ, maxZ: o.maxZ },
-      { minX: o.maxX - t, maxX: o.maxX + t, minZ: o.minZ, maxZ: o.maxZ },
-    );
-    this.boxes.push(...this.palisade);
+    const corners = o.corners.map(([x, z]) => ({ x, z }));
+    for (let i = 1; i < corners.length; i++) this.palisade.push({ a: corners[i - 1], b: corners[i] });
+    this.ring = [...this.palisade, { a: corners[corners.length - 1], b: corners[0] }];
 
     // Structures get small colliders so the player walks around them.
     for (const s of zone.structures) {
@@ -160,8 +171,8 @@ export class World {
     }
     // Dense border rows frame the zone and the outpost.
     const s = decor.borderTreeSpacing;
-    const border = (x: number, z: number) => {
-      for (let row = 0; row < 3; row++) {
+    const border = (x: number, z: number, deep = 3) => {
+      for (let row = 0; row < deep; row++) {
         const jx = (rand() - 0.5) * 2.5;
         const jz = (rand() - 0.5) * 2.5;
         this.trees.push({ x: x + jx, z: z + jz, scale: 0.9 + rand() * 0.7, border: true });
@@ -175,8 +186,27 @@ export class World {
       border(forest.minX - 3 - rand() * 6, z);
       border(forest.maxX + 3 + rand() * 6, z);
     }
-    const o = this.zone.outpost;
-    for (let x = o.minX - 4; x <= o.maxX + 4; x += s) border(x, o.minZ - 4 - rand() * 4);
+    // They press close around the palisade, but not in front of it, where the forest begins.
+    for (const { a, b } of this.palisade) {
+      const len = dist(a, b);
+      for (let d = s / 2; d < len; d += s) {
+        const out = 4.5 + rand() * 4;
+        const x = a.x + ((b.x - a.x) * d - (b.z - a.z) * out) / len;
+        const z = a.z + ((b.z - a.z) * d + (b.x - a.x) * out) / len;
+        if (z < -4) border(x, z, 1);
+      }
+    }
+  }
+
+  /** How far outside the palisade a point is, and 0 within it. */
+  private outsideOutpost(x: number, z: number): number {
+    const p = { x, z };
+    return this.inOutpost(p) ? 0 : Math.min(...this.ring.map((w) => dist(nearestOn(w, p), p)));
+  }
+
+  /** How far it is to the nearest wall of the palisade, from either side. */
+  toPalisade(p: Vec2): number {
+    return Math.min(...this.palisade.map((w) => dist(nearestOn(w, p), p)));
   }
 
   /** Gentle rolling terrain, flat inside the outpost, rising past the zone edges. */
@@ -197,18 +227,22 @@ export class World {
       1.4 * Math.sin(x * 0.045 + 1) * Math.cos(z * 0.038) +
       0.7 * Math.sin((x + z) * 0.07) +
       0.3 * Math.sin(x * 0.16 - z * 0.13);
-    const dOut = distToRect(x, z, this.zone.outpost);
+    const dOut = this.outsideOutpost(x, z);
     h *= smoothstep(0, 14, dOut);
     const c = this.zone.camp;
     const dCamp = Math.hypot(x - c.x, z - c.z);
     h = h * (0.4 + 0.6 * smoothstep(c.radius * 0.5, c.radius * 1.2, dCamp));
-    const outside = Math.min(...this.walkable.map((r) => distToRect(x, z, r)));
+    const outside = Math.min(dOut, ...this.walkable.map((r) => distToRect(x, z, r)));
     if (outside > 1) h += (outside - 1) * 0.55 + Math.sin(x * 0.3) * Math.cos(z * 0.27) * Math.min(outside * 0.2, 1.5);
     return h;
   }
 
   inOutpost(p: Vec2): boolean {
-    return inRect(p, this.zone.outpost);
+    if (!inRect(p, this.zone.outpost)) return false;
+    // Inside if a line to the side crosses the ring an odd number of times.
+    let inside = false;
+    for (const { a, b } of this.ring) if (a.z > p.z !== b.z > p.z && p.x < a.x + ((p.z - a.z) / (b.z - a.z)) * (b.x - a.x)) inside = !inside;
+    return inside;
   }
 
   /** Which place under the ground this is in, if any. The crypt's rooms lie well west of anything else, the mine's well east. */
@@ -233,9 +267,15 @@ export class World {
 
   /** Clamp a point onto the walkable area (outpost, forest, and the gate between). */
   clampWalkable(p: Vec2): Vec2 {
-    if (this.walkable.some((r) => inRect(p, r))) return p;
+    if (this.inOutpost(p) || this.walkable.some((r) => inRect(p, r))) return p;
     let best = p;
     let bestD = Infinity;
+    for (const w of this.ring) {
+      const c = nearestOn(w, p);
+      if (dist(c, p) >= bestD) continue;
+      bestD = dist(c, p);
+      best = c;
+    }
     for (const r of this.walkable) {
       const c = { x: Math.min(r.maxX, Math.max(r.minX, p.x)), z: Math.min(r.maxZ, Math.max(r.minZ, p.z)) };
       const d = dist(c, p);
@@ -292,6 +332,18 @@ export class World {
         }
         x = cx + (dx / d) * radius;
         z = cz + (dz / d) * radius;
+      }
+      for (const w of this.palisade) {
+        const n = nearestOn(w, { x, z });
+        const d = dist(n, { x, z });
+        const min = WALL_HALF + radius;
+        if (d >= min) continue;
+        // Right on the line, step back to whichever side it was coming from.
+        const back = d < 1e-4 ? dist(n, p) : d;
+        if (back < 1e-4) continue;
+        const from = d < 1e-4 ? p : { x, z };
+        x = n.x + ((from.x - n.x) / back) * min;
+        z = n.z + ((from.z - n.z) / back) * min;
       }
       const c = this.clampWalkable({ x, z });
       x = c.x;

@@ -582,11 +582,8 @@ export function HexMap() {
         </text>
         {/* Outpost hex */}
         <polygon points={hexPoints(oc.x, oc.y)} className="hex revealed" fill="#6d5c42" />
-        <rect
-          x={toOutpost(o.maxX, 0).x}
-          y={toOutpost(0, o.maxZ).y}
-          width={(o.maxX - o.minX) * oScale}
-          height={(o.maxZ - o.minZ) * oScale}
+        <polyline
+          points={o.corners.map(([x, z]) => toOutpost(x, z)).map((c) => `${c.x},${c.y}`).join(' ')}
           fill="none"
           stroke="#c9a36a"
           strokeWidth={2}

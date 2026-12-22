@@ -1157,8 +1157,8 @@ button.glow {
   inset: -2px 6px 2px;
   width: calc(100% - 12px);
   height: 100%;
-  fill: rgba(214, 190, 140, 0.09);
-  stroke: rgba(214, 190, 140, 0.16);
+  fill: rgba(214, 190, 140, 0.16);
+  stroke: rgba(214, 190, 140, 0.3);
   pointer-events: none;
 }
 .at-head { grid-area: head; }
@@ -1181,6 +1181,11 @@ button.glow {
 }
 .equip-cell .slot-icon {
   font-size: 18px;
+}
+.equip-cell .slot-count {
+  font-size: 10px;
+  right: 2px;
+  bottom: 0;
 }
 .equip-label {
   font-size: 8px;

@@ -634,6 +634,18 @@ function EnemyModel({ id }: { id: string }) {
 // --------------------------------------------------------------------------
 // Gathering nodes
 
+/** Iron ore: near-black and heavy, with a cold shine on its broken faces that tells it from plain rock, and rust where the rain gets at it. */
+const ironOre = (color: string, shine: string) => {
+  const m = new THREE.MeshPhongMaterial({ color, specular: shine, shininess: 9, flatShading: true });
+  m.userData.fixed = true;
+  return m;
+};
+const IRON = ironOre('#45464a', '#2c2e32');
+/** The rich veins below ground are purer. */
+const IRON_RICH = ironOre('#7d8086', '#46494f');
+const IRON_RUST = ironOre('#3a2a22', '#0e0c0b');
+const ORE_LUMPS = [0.21, 0.27].map((r) => new THREE.DodecahedronGeometry(r));
+
 function NodeModel({ id }: { id: string }) {
   const node = get(id) as NodeEntity;
   const group = useRef<THREE.Group>(null);
@@ -646,13 +658,13 @@ function NodeModel({ id }: { id: string }) {
   const rot = ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) * Math.PI * 2;
   useEffect(() => overlay.setPosition(id, x, y, z), [id, x, y, z]);
   useLayoutEffect(() => {
-    // Drop each ore crystal straight down onto the rock so none float.
+    // Drop each lump of ore straight down onto the rock so none float.
     const r = rocks.current;
     const parent = full.current;
     if (!r || !parent) return;
     parent.updateMatrixWorld(true);
     const ray = new THREE.Raycaster();
-    for (const c of parent.children.filter((o) => o.name === 'crystal')) {
+    for (const c of parent.children.filter((o) => o.name === 'lump')) {
       const from = parent.localToWorld(new THREE.Vector3(c.position.x, 10, c.position.z));
       ray.set(from, new THREE.Vector3(0, -1, 0));
       const hit = ray.intersectObject(r, true)[0];
@@ -687,25 +699,18 @@ function NodeModel({ id }: { id: string }) {
               <ForestModel name="rock_a" rotation={[0, rot, 0]} />
               <ForestModel name="rock_b" position={[0.7, 0, -0.8]} rotation={[0, rot + 1, 0]} />
             </group>
-            {/* Ore crystals; their height is snapped onto the rock surface after load. */}
-            {/* Bright, chunky ore so a deposit reads apart from plain rock at a distance. */}
+            {/* Lumps of ore; their height is snapped onto the rock surface after load. */}
             {Array.from({ length: node.nodeType === 'richOre' ? 12 : 9 }, (_, i) => (
               <mesh
                 key={i}
-                name="crystal"
+                name="lump"
                 position={[Math.sin(i * 2.4 + rot) * (0.3 + (i % 3) * 0.32), 0, Math.cos(i * 2.4 + rot) * (0.3 + (i % 3) * 0.32)]}
                 rotation={[i, i * 0.5, 0.4]}
-                scale={[1, 1.6, 1]}
+                scale={[1, 1.25, 0.9]}
+                geometry={ORE_LUMPS[i % 2]}
+                material={i % 5 === 3 ? IRON_RUST : node.nodeType === 'richOre' ? IRON_RICH : IRON}
                 castShadow
-              >
-                <octahedronGeometry args={[0.2 + (i % 2) * 0.06]} />
-                <meshLambertMaterial
-                  color={node.nodeType === 'richOre' ? '#d9ab3c' : '#b8703a'}
-                  emissive={node.nodeType === 'richOre' ? '#7a5208' : '#6a3210'}
-                  emissiveIntensity={0.9}
-                  userData={{ fixed: true }}
-                />
-              </mesh>
+              />
             ))}
           </group>
           <group ref={depleted}>

@@ -11,15 +11,19 @@
     "prompt": "Sign the charter"
   },
   "forest": { "minX": -75, "maxX": 75, "minZ": 0, "maxZ": 150 },
-  "outpost": { "minX": -25, "maxX": 25, "minZ": -45, "maxZ": 0, "gateHalfWidth": 4, "name": "Ruined Outpost" },
-  "respawnPoint": { "x": 0, "z": -24 },
+  "outpost": {
+    "minX": -17.5, "maxX": 17, "minZ": -30.5, "maxZ": 0, "gateHalfWidth": 4, "name": "Ruined Outpost",
+    "corners": [[4, 0], [10.5, -1.5], [15.5, -6.5], [17, -16], [15.5, -27], [6, -30.5], [-4, -28.5], [-11, -30], [-16.5, -25.5], [-17.5, -14], [-15.5, -5], [-9.5, -1], [-4, 0]],
+    "breaches": [{ "wall": 2, "from": 0.35, "to": 0.75 }, { "wall": 6, "from": 0.2, "to": 0.65 }, { "wall": 9, "from": 0.5, "to": 0.8 }]
+  },
+  "respawnPoint": { "x": 0, "z": -11.5 },
   "structures": [
-    { "id": "campfire", "structure": "campfire", "x": 0, "z": -28, "name": "Campfire" },
-    { "id": "stash", "structure": "stash", "x": 8, "z": -24, "name": "Outpost Stash" },
-    { "id": "board", "structure": "board", "x": -7, "z": -18, "name": "Rumor Board" },
-    { "id": "plot-lumberYard", "structure": "plot", "plot": "lumberYard", "x": 14, "z": -36, "name": "Building Plot (Lumber Yard)" },
-    { "id": "plot-forge", "structure": "plot", "plot": "forge", "x": -14, "z": -36, "name": "Building Plot (Forge)" },
-    { "id": "plot-tannery", "structure": "plot", "plot": "tannery", "x": -15, "z": -24, "name": "Building Plot (Tannery)" }
+    { "id": "campfire", "structure": "campfire", "x": 0, "z": -15, "name": "Campfire" },
+    { "id": "stash", "structure": "stash", "x": 5.5, "z": -12.5, "name": "Outpost Stash" },
+    { "id": "board", "structure": "board", "x": -4.5, "z": -6, "name": "Rumor Board" },
+    { "id": "plot-lumberYard", "structure": "plot", "plot": "lumberYard", "x": 10, "z": -21.5, "name": "Building Plot (Lumber Yard)" },
+    { "id": "plot-forge", "structure": "plot", "plot": "forge", "x": -10, "z": -22.5, "name": "Building Plot (Forge)" },
+    { "id": "plot-tannery", "structure": "plot", "plot": "tannery", "x": -11, "z": -12, "name": "Building Plot (Tannery)" }
   ],
   "nodes": [
     { "type": "tree", "x": 30, "z": 15 }, { "type": "tree", "x": 38, "z": 24 }, { "type": "tree", "x": 22, "z": 30 },
