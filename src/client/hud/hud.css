@@ -1026,6 +1026,12 @@ button.glow {
     bottom: 98px;
   }
 }
+/* Narrower still, the log would cover the first abilities. */
+@media (max-width: 1100px) {
+  .combat-log {
+    bottom: 98px;
+  }
+}
 .stance {
   position: relative;
   display: flex;
