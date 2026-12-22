@@ -762,7 +762,10 @@ export function HelpPanel() {
   return (
     <div className="help-panel" onPointerDown={(e) => e.stopPropagation()}>
       <div className="panel-title">
-        Controls <span className="dim">H to hide</span>
+        Controls
+        <button className="help-close" title="Hide (H)" aria-label="Hide controls" onMouseDown={(e) => e.preventDefault()} onClick={() => setUi({ helpOpen: false })}>
+          ×
+        </button>
       </div>
       <table>
         <tbody>

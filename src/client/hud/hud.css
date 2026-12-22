@@ -410,6 +410,22 @@ button.glow {
   width: 100%;
   accent-color: var(--gold-bright);
 }
+.sound-rain {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.sound-rain span {
+  grid-column: 1 / -1;
+}
+.sound-rain button {
+  padding: 4px 0;
+  font-size: 11px;
+}
+.sound-rain button[aria-pressed='true'] {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+}
 .sound-panel .panel-title {
   margin-bottom: 0;
 }
@@ -915,6 +931,8 @@ button.glow {
 
 .help-panel {
   position: absolute;
+  max-height: calc(100vh - 70px);
+  overflow-y: auto;
   top: 56px;
   right: 14px;
   width: 250px;
@@ -923,6 +941,15 @@ button.glow {
   border-radius: 6px;
   padding: 10px;
   font-size: 12px;
+}
+.help-close {
+  position: sticky;
+  top: 0;
+  margin: -4px -4px 0 0;
+  padding: 0;
+  width: 24px;
+  height: 24px;
+  line-height: 1;
 }
 .help-panel table {
   border-collapse: collapse;

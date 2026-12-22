@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { setSound, useSound } from '../audio/sound';
+import { RAINS, setSound, useSound } from '../audio/sound';
 
 /** The speaker in the corner: how loud the music and the effects are, and a mute. */
 export function SoundControls() {
-  const { music, effects, muted } = useSound();
+  const { music, effects, rain, muted } = useSound();
   const [open, setOpen] = useState(false);
   const slider = (label: string, value: number, set: (v: number) => void) => (
     <label>
@@ -30,6 +30,14 @@ export function SoundControls() {
           <div className="panel-title">Sound</div>
           {slider('Music', music, (v) => setSound({ music: v, muted: false }))}
           {slider('Effects', effects, (v) => setSound({ effects: v, muted: false }))}
+          <div className="sound-rain" role="group" aria-label="Rain">
+            <span>Rain</span>
+            {RAINS.map((r) => (
+              <button key={r} aria-pressed={r === rain} onMouseDown={(e) => e.preventDefault()} onClick={() => setSound({ rain: r })}>
+                {r[0].toUpperCase() + r.slice(1)}
+              </button>
+            ))}
+          </div>
           <button onMouseDown={(e) => e.preventDefault()} onClick={() => setSound({ muted: !muted })}>
             {muted ? 'Unmute' : 'Mute all'}
           </button>

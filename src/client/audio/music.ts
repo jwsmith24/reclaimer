@@ -4,7 +4,7 @@
 import type { EnemyEntity } from '../../core/types';
 import { controller } from '../controller';
 import { config, gameStore, localPlayer, world } from '../store';
-import { audioUrl, getMixer, heardFrom, playLoop, startAudio } from './sound';
+import { audioUrl, getMixer, heardFrom, playLoop, soundSettings, startAudio, type Loop, type Rain } from './sound';
 
 type Piece = 'outpost' | 'forest' | 'crypt' | 'mine' | 'battle' | 'cryptBattle' | 'mineBattle' | 'ogre';
 const VOLUME: Record<Piece, number> = { outpost: 0.55, forest: 0.6, crypt: 0.7, mine: 0.75, battle: 0.7, cryptBattle: 0.7, mineBattle: 0.7, ogre: 0.75 };
@@ -95,17 +95,33 @@ function conduct(now: number) {
   }
 }
 
+/** How long each round is, as cut by art/sounds.py (seconds). */
+const FIRE_SECONDS = 20;
+const RAIN_SECONDS = 30;
+const RAIN_VOLUME = 0.9;
+/** The rains chosen so far. Each is fetched the first time. */
+const rains = new Map<Rain, Loop>();
+let raining: Rain = 'off';
+
+function rainOn(t: number) {
+  const { rain } = soundSettings();
+  if (rain !== 'off' && !rains.has(rain)) rains.set(rain, playLoop(`rain${rain[0].toUpperCase()}${rain.slice(1)}`, RAIN_SECONDS)!);
+  // The last one falls on until the next is there to take over.
+  if (rain === 'off' || rains.get(rain)!.playing) raining = rain;
+  const below = world.below(controller.pos);
+  for (const [r, loop] of rains) loop.gain.gain.setTargetAtTime(r === raining && loop.playing && !below ? RAIN_VOLUME : 0, t, 0.5);
+}
+
 /** Starts everything. Call it from the click or key press that begins the game. */
 export function startSound() {
   if (getMixer() || !startAudio()) return;
   const { ctx } = getMixer()!;
-  const rain = playLoop('rain')!;
-  const fire = playLoop('fire')!;
+  const fire = playLoop('fire', FIRE_SECONDS)!;
   const campfire = config.zone.structures.find((s) => s.structure === 'campfire')!;
   setInterval(() => {
     if (!localPlayer() || document.hidden) return;
     const t = ctx.currentTime;
-    rain.gain.gain.setTargetAtTime(world.below(controller.pos) ? 0 : 0.5, t, 0.5);
+    rainOn(t);
     const from = heardFrom(campfire);
     fire.gain.gain.setTargetAtTime(from.volume * 1.1, t, 0.2);
     fire.pan.pan.setTargetAtTime(from.side, t, 0.2);
