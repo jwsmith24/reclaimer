@@ -33,9 +33,8 @@ function useBelow() {
 
 /** Runs input and prediction first, then places the orbit camera. */
 function CameraRig() {
-  const { camera, size } = useThree();
+  const { camera } = useThree();
   const target = useRef(new THREE.Vector3());
-  const feet = useRef(new THREE.Vector3());
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     controller.update(dt);
@@ -58,9 +57,6 @@ function CameraRig() {
     camera.position.copy(cam);
     camera.lookAt(target.current);
     view.update(camera);
-    feet.current.set(x, ground, z).project(camera);
-    controller.feet.x = ((feet.current.x + 1) / 2) * size.width;
-    controller.feet.y = ((1 - feet.current.y) / 2) * size.height;
   });
   return null;
 }
