@@ -258,3 +258,35 @@ describe('the amulet', () => {
     expect(g.p().bag[i]?.item).toBe('morvaneAmulet');
   });
 });
+
+describe('grave goods', () => {
+  it('come only from the dead, and never as herbs', () => {
+    const { types } = setup().game.cfg.enemies;
+    expect(types.zombie.loot!.map((l) => l.item)).toEqual(['burialBuckle', 'burialSword']);
+    for (const t of [types.wolf, types.goblin, types.spider, types.ogre]) for (const l of t.loot ?? []) expect(l.item).not.toMatch(/^burial/);
+  });
+
+  it('stack in the bag, are no use to wear or stash, and break down into iron at the stash', () => {
+    const { game, p, teleport, enemy } = setup();
+    const send = (i: object) => game.handle({ entityId: p().id, ...i } as Parameters<typeof game.handle>[0]);
+    const dead = Object.values(game.state.entities).filter((e): e is EnemyEntity => e.type === 'enemy' && e.enemyType === 'zombie').slice(0, 3);
+    for (const { id } of dead) {
+      const z = enemy(id);
+      Object.assign(z, { state: 'dead', lootOwnerId: p().id, loot: [{ item: 'burialBuckle', count: 1 }] });
+      teleport(z.pos.x, z.pos.z - 1.5);
+      send({ type: 'takeLoot', sourceId: id, item: 'burialBuckle' });
+    }
+    expect(p().bag.filter(Boolean)).toEqual([{ item: 'burialBuckle', count: 3 }]);
+    const stash = game.state.entities['stash'].pos;
+    teleport(stash.x, stash.z + 2);
+    send({ type: 'deposit' });
+    send({ type: 'equip', bagIndex: 0 });
+    expect(p().bag[0]).toEqual({ item: 'burialBuckle', count: 3 });
+    p().bag[1] = { item: 'burialSword', count: 1 };
+    const ore = game.state.stash.ore;
+    send({ type: 'scrap', bagIndex: 0, item: 'burialBuckle' });
+    send({ type: 'scrap', bagIndex: 1, item: 'burialSword' });
+    expect(game.state.stash.ore - ore).toBe(5);
+    expect(p().bag.every((x) => !x)).toBe(true);
+  });
+});

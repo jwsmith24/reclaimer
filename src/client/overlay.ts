@@ -3,7 +3,7 @@
 // overlay projects registered HTML elements onto the canvas.
 import * as THREE from 'three';
 import { config, gameStore, onGameEvent } from './store';
-import { isGear, isMaterial } from '../core/types';
+import { isGear, isMaterial, isRelic } from '../core/types';
 
 interface Anchor {
   el: HTMLElement;
@@ -117,7 +117,7 @@ onGameEvent((e) => {
       overlay.spawn(e.targetId, 'Interrupted!', 'fct-interrupt big', 3.6);
       return;
     case 'itemAdded':
-      overlay.spawn(e.entityId, e.item === 'arrow' ? `+${e.count} Arrows` : isMaterial(e.item) ? `+${e.count} ${LABEL[e.item] ?? e.item}` : `+ ${isGear(e.item) ? config.items.gear[e.item].name : config.items.keys[e.item].name}`, 'fct-loot', 2.5);
+      overlay.spawn(e.entityId, e.item === 'arrow' ? `+${e.count} Arrows` : isMaterial(e.item) ? `+${e.count} ${LABEL[e.item] ?? e.item}` : `+ ${isGear(e.item) ? config.items.gear[e.item].name : (isRelic(e.item) ? config.items.relics[e.item] : config.items.keys[e.item]).name}`, 'fct-loot', 2.5);
       return;
     case 'howl': {
       const who = s.entities[e.entityId];
