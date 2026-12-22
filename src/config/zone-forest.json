@@ -45,7 +45,7 @@
   ],
   "ogre": { "id": "ogre", "x": -54, "z": 130, "yaw": -3.6 },
   "camp": { "x": -51, "z": 127, "radius": 16, "name": "the old ore camp" },
-  "ridge": { "x": -68, "z": 146, "message": "The path beyond the ridge is uncharted. That's the end of this slice, for now." },
+  "ridge": { "x": -68, "z": 146, "message": "The path beyond the ridge is uncharted. That's the end for now." },
   "areas": [
     { "name": "the outpost gate", "x": 0, "z": 8 },
     { "name": "the western grove", "x": 36, "z": 26 },

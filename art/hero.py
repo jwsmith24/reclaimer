@@ -1,0 +1,836 @@
+"""Builds the hero, everything they can wear, and everything they can hold. Run from the repo root:
+
+    uv run --python 3.13 --with bpy==5.3.1 --with numpy art/hero.py
+
+Writes public/models/hero.glb: many meshes on one skeleton. The game shows the ones that match
+the hero's equipment, and src/client/scene/creatures.ts poses the bones by name.
+"""
+import math
+import random
+
+import bpy  # noqa: F401  (must load before mathutils)
+from mathutils import Vector as V, noise
+
+from body import Capsule, Creature, G, Lump, fuse
+from kit import UP, export_parts, mix, out_dir, shade
+
+BONES = [
+    ("hips", None, (0, 0.98, 0), (0, 1.10, 0)),
+    ("spine", "hips", (0, 1.10, 0), (0, 1.28, 0)),
+    ("chest", "spine", (0, 1.28, 0), (0, 1.50, -0.01)),
+    ("neck", "chest", (0, 1.50, -0.015), (0, 1.61, 0.0)),
+    ("head", "neck", (0, 1.61, 0.0), (0, 1.86, 0.0)),
+]
+for side, s in (("l", 1), ("r", -1)):
+    BONES += [
+        (f"ua_{side}", "chest", (s * 0.195, 1.45, -0.01), (s * 0.27, 1.19, -0.02)),
+        (f"fa_{side}", f"ua_{side}", (s * 0.27, 1.19, -0.02), (s * 0.325, 0.95, 0.03)),
+        (f"hand_{side}", f"fa_{side}", (s * 0.325, 0.95, 0.03), (s * 0.335, 0.85, 0.05)),
+        (f"th_{side}", "hips", (s * 0.095, 0.96, 0), (s * 0.105, 0.52, 0.01)),
+        (f"sh_{side}", f"th_{side}", (s * 0.105, 0.52, 0.01), (s * 0.11, 0.09, -0.03)),
+        (f"ft_{side}", f"sh_{side}", (s * 0.11, 0.09, -0.03), (s * 0.115, 0.03, 0.11)),
+    ]
+
+# Linear RGB
+SKIN, FLUSH, STUBBLE = (0.330, 0.195, 0.130), (0.300, 0.120, 0.080), (0.130, 0.090, 0.068)
+HAIR = (0.038, 0.027, 0.020)
+LINEN, WOOL = (0.150, 0.132, 0.104), (0.046, 0.043, 0.040)
+LEATHER, OLD_LEATHER = (0.070, 0.042, 0.026), (0.120, 0.076, 0.046)
+PADDED = (0.062, 0.050, 0.043)
+STEEL, DARK_STEEL, BRASS = (0.108, 0.109, 0.112), (0.046, 0.046, 0.048), (0.200, 0.140, 0.055)
+WOOD = (0.135, 0.088, 0.052)
+BACK, FLANK, PALE = (0.046, 0.046, 0.049), (0.150, 0.150, 0.152), (0.300, 0.290, 0.270)  # as the wolves
+
+
+def headed(c):
+    """Head shapes are drawn at life size, then grown a little so the face reads from the camera."""
+    return (c[0] * 1.1, 1.61 + (c[1] - 1.61) * 1.1, c[2] * 1.1)
+
+
+def torso_parts(o=0.0):
+    e = lambda *r: tuple(x + o for x in r)
+    parts = [
+        Lump("chest", (0, 1.36, 0.0), e(0.170, 0.165, 0.112)),
+        Lump("spine", (0, 1.19, 0.005), e(0.142, 0.155, 0.095)),
+        Lump("hips", (0, 1.01, -0.005), e(0.156, 0.120, 0.108)),
+    ]
+    for s in (-1, 1):
+        parts += [
+            Capsule("chest", (s * 0.040, 1.532, -0.018), 0.050 + o, (s * 0.185, 1.462, -0.012), 0.058 + o),
+            Lump("chest", (s * 0.070, 1.390, 0.045), e(0.090, 0.075, 0.056)),
+            Lump("hips", (s * 0.075, 0.955, -0.045), e(0.082, 0.085, 0.072)),
+        ]
+    return parts
+
+
+def arm_parts(o=0.0, upper=True, lower=True):
+    parts = []
+    for side, s in (("l", 1), ("r", -1)):
+        if upper:
+            parts += [
+                Lump(f"ua_{side}", (s * 0.208, 1.435, -0.01), (0.068 + o, 0.078 + o, 0.068 + o)),
+                Capsule(f"ua_{side}", (s * 0.215, 1.40, -0.01), 0.055 + o, (s * 0.27, 1.19, -0.02), 0.042 + o),
+            ]
+        if lower:
+            parts += [
+                Capsule(f"fa_{side}", (s * 0.27, 1.19, -0.02), 0.043 + o, (s * 0.325, 0.95, 0.03), 0.030 + o),
+                Lump(f"fa_{side}", (s * 0.285, 1.12, -0.005), (0.047 + o, 0.075 + o, 0.047 + o)),
+            ]
+    return parts
+
+
+def leg_parts(o=0.0):
+    parts = []
+    for side, s in (("l", 1), ("r", -1)):
+        parts += [
+            Capsule(f"th_{side}", (s * 0.092, 0.93, 0.0), 0.092 + o, (s * 0.105, 0.52, 0.01), 0.060 + o),
+            Capsule(f"sh_{side}", (s * 0.105, 0.52, 0.01), 0.060 + o, (s * 0.11, 0.10, -0.03), 0.044 + o),
+            Lump(f"sh_{side}", (s * 0.112, 0.37, -0.028), (0.058 + o, 0.115 + o, 0.060 + o)),
+            Lump(f"ft_{side}", (s * 0.115, 0.050, 0.045), (0.050 + o, 0.046, 0.128)),
+            Lump(f"ft_{side}", (s * 0.112, 0.055, -0.030), (0.044 + o, 0.052, 0.058)),
+        ]
+    return parts
+
+
+def head_parts(o=0.0):
+    lump = lambda c, r: Lump("head", headed(c), tuple(x * 1.1 + o for x in r))
+    parts = [
+        lump((0, 1.755, -0.010), (0.076, 0.092, 0.097)),
+        lump((0, 1.694, 0.026), (0.064, 0.066, 0.066)),
+        lump((0, 1.644, 0.060), (0.034, 0.022, 0.028)),
+        lump((0, 1.768, 0.074), (0.058, 0.013, 0.018)),
+        lump((0, 1.677, 0.076), (0.027, 0.018, 0.017)),
+        Capsule("head", headed((0, 1.755, 0.086)), 0.009 + o, headed((0, 1.713, 0.110)), 0.014 + o),
+        Capsule("neck", (0, 1.49, -0.018), 0.066 + o, (0, 1.67, -0.004), 0.060 + o),
+    ]
+    for s in (-1, 1):
+        parts += [
+            lump((s * 0.041, 1.718, 0.054), (0.024, 0.017, 0.026)),
+            lump((s * 0.036, 1.660, 0.030), (0.024, 0.024, 0.040)),
+            lump((s * 0.080, 1.725, -0.008), (0.011, 0.030, 0.018)),
+        ]
+    return parts
+
+
+BODY = torso_parts() + arm_parts() + leg_parts() + head_parts()
+for side, s in (("l", 1), ("r", -1)):
+    BODY.append(Lump(f"hand_{side}", (s * 0.335, 0.87, 0.045), (0.035, 0.05, 0.05)))
+TORSO = torso_parts()
+
+PIECES = {}
+
+
+def piece(name):
+    PIECES[name] = Creature(BONES, BODY, 0.016)
+    return PIECES[name]
+
+
+def cut(P, N, F, keep):
+    """Trims triangles cleanly along the line where `keep` crosses zero."""
+    g = [keep(p) for p in P]
+    P, N, made, out = list(P), list(N), {}, []
+
+    def edge(i, j):
+        k = (min(i, j), max(i, j))
+        if k not in made:
+            t = g[k[0]] / (g[k[0]] - g[k[1]])
+            made[k] = len(P)
+            P.append(P[k[0]].lerp(P[k[1]], t))
+            N.append(N[k[0]].lerp(N[k[1]], t))
+        return made[k]
+    for f in F:
+        ring_ = []
+        for i, j in zip(f, f[1:] + f[:1]):
+            if g[i] > 0:
+                ring_.append(i)
+            if (g[i] > 0) != (g[j] > 0):
+                ring_.append(edge(i, j))
+        out += [(ring_[0], ring_[k], ring_[k + 1]) for k in range(1, len(ring_) - 1)]
+    used = sorted({i for f in out for i in f})
+    at = {i: k for k, i in enumerate(used)}
+    return [P[i] for i in used], [N[i] for i in used], [tuple(at[i] for i in f) for f in out]
+
+
+def neckline(p, low, slope, wide=0.074):
+    """Positive outside a round neck hole with a V down the front."""
+    hole = math.hypot(p.x / wide, (p.y - 0.012) / 0.072) - 1 if p.z > 1.47 else 1
+    vee = (abs(p.x) - (p.z - low) * slope) if -p.y > 0.0 and p.z > low else 1
+    return min(hole * 0.07, vee)
+
+
+def skin_of(c, parts, voxel, smooth, tris, color, dent=None, keep=None, bone=None):
+    """Fuses parts into a colored surface on a piece, pushed in or out by `dent` and cut by `keep`."""
+    P, N, F = fuse(parts, voxel, smooth, tris)
+    if dent:
+        P = [p + n * dent(p, n) for p, n in zip(P, N)]
+    if keep:
+        P, N, F = cut(P, N, F, keep)
+    s = len(c.b.v)
+    c.b.add(P, [color(p, n) for p, n in zip(P, N)], N, F)
+    c.tie(bone)
+    return P, N, c.weights[s:]
+
+
+def ring(y, a, o):
+    """The point `o` outside the torso at height y, facing angle a (0 is the front, + is the left)."""
+    d = G(math.sin(a), 0, math.cos(a))
+    p = G(0, y, 0)
+    r = 0.45
+    while r > 0.02 and min(q.distance(p + d * r) for q in TORSO) > o:
+        r -= 0.004
+    return p + d * r
+
+
+def band(c, points, normals, width, color, bone=None, axis=None):
+    """A flat strap along points."""
+    P, C, N = [], [], []
+    for i, (p, n) in enumerate(zip(points, normals)):
+        d = points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]
+        w = (axis or n.cross(d)).normalized() * width / 2
+        q = shade(color, 0.9 + 0.5 * noise.noise(p * 21))
+        P += [p - w, p + n * 0.006, p + w]
+        N += [n - w.normalized() * 0.5, n, n + w.normalized() * 0.5]
+        C += [shade(q, 0.65), q, shade(q, 0.65)]
+    F = [(3 * i + k, 3 * i + k + 1, 3 * i + k + 4, 3 * i + k + 3) for i in range(len(points) - 1) for k in (0, 1)]
+    c.b.add(P, C, N, F)
+    c.tie(bone)
+
+
+def belt(c, y, o, width, color, tilt=0.0):
+    A = [k / 32 * math.tau for k in range(33)]
+    pts = [ring(y + tilt * math.sin(a), a, o) for a in A]
+    band(c, pts, [G(math.sin(a), 0, math.cos(a)) for a in A], width, color, axis=UP)
+
+
+def baldric(c, o, width, color):
+    """A strap over the right shoulder to the left hip and up the back."""
+    A = [k / 40 * math.tau for k in range(41)]
+    pts, nrm = [], []
+    for a in A:
+        y = 1.29 - 0.245 * math.sin(a)
+        x = 0.150 * math.sin(a) + (0.03 * max(0, -math.sin(a)) ** 4)
+        front = math.cos(a)
+        z = 0.3
+        while z > 0 and min(q.distance(G(x, y, math.copysign(z, front))) for q in TORSO) > o:
+            z -= 0.003
+        z = z * min(1, abs(front) * 6)
+        pts.append(G(x, y, math.copysign(z, front)))
+        nrm.append(G(math.sin(a) * 0.3 if a else 0, 0.8 * max(0, -math.sin(a)) ** 3, math.copysign(min(1, abs(front) * 3), front)))
+    band(c, pts, [n.normalized() for n in nrm], width, color)
+
+
+def buckle(c, p, n, size, color, bone=None):
+    side = n.cross(UP).normalized()
+    up = side.cross(n)
+    r = [p + n * 0.012 + side * sx * size * 0.5 + up * sy * size * 0.62 for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]
+    c.b.tube(r, [size * 0.10] * 5, 5, color)
+    c.tie(bone)
+
+
+def swing(top, bottom, most):
+    """Skirts follow the hips at the belt and the thighs lower down."""
+    def w(p):
+        t = min(most, max(0, (top - p.z) / (top - bottom)) * most)
+        k = min(1, max(0, 0.5 + p.x * 5))
+        return {b: x for b, x in (("hips", 1 - t), ("th_l", t * k), ("th_r", t * (1 - k))) if x > 0.01} or {"hips": 1}
+    return w
+
+
+def skirt(c, y, length, o, flare, color, panels, most=0.75, blotch=0.5, ragged=0.0, rnd=None):
+    """Cloth or hide hanging from the belt in panels, split so the legs can move."""
+    for k in range(panels):
+        a0, wide = k / panels * math.tau + math.pi / panels, math.tau / panels
+        cut = (rnd or random).uniform(0, 9) if ragged else 0
+        L = length * (rnd.uniform(0.85, 1.1) if ragged else 1)
+
+        def f(u, v):
+            a = a0 + (0.5 - u) * wide * 1.06
+            p = ring(y, a, o + (0.004 if k % 2 else 0))
+            out = G(math.sin(a), 0, math.cos(a))
+            fold = 0.010 * math.sin(u * 9 + k * 2) * v
+            return p + out * (flare * v + fold) - UP * L * v * (1 - ragged * abs(math.sin(u * 8 + cut)))
+        c.b.sheet(f, 5, 6, color, blotch)
+    c.tie(swing(y, y - length, most))
+
+
+def coat(p, n):
+    c = mix(FLANK, BACK, min(1, max(0, 0.25 + 0.4 * n.z + 1.1 * noise.noise(p * 9))))
+    return shade(c, 0.95 + 0.6 * noise.noise(p * 26))
+
+
+def fur(c, P, N, W, count, length, rnd, flow=(0, -1, 0), lift=0.35, color=coat):
+    """Tufts lying along `flow`, tied like the skin they grow from."""
+    for i in (rnd.randrange(len(P)) for _ in range(count)):
+        p, n = P[i], N[i]
+        d = G(*flow) if not callable(flow) else flow(p)
+        d = d - n * d.dot(n)
+        if d.length < 0.15:
+            continue
+        d = (d.normalized() + n * lift).normalized()
+        L = length * rnd.uniform(0.7, 1.3)
+        side = d.cross(n).normalized() * L * 0.17
+        q = color(p, n)
+        c.b.add([p - n * 0.006 - side, p - n * 0.006 + side, p + d * L], [shade(q, 0.8)] * 2 + [shade(q, rnd.uniform(1.1, 1.6))], [n + d * 0.2] * 3, [(0, 1, 2)])
+        c.tie(lambda _, k=W[i]: k)
+
+
+# --------------------------------------------------------------------------
+# The person
+
+# The head from chin to crown, at life size: height, half width, depth in front, depth behind
+PROFILE = [
+    (1.627, 0.012, 0.058, -0.030), (1.631, 0.027, 0.074, 0.000), (1.640, 0.039, 0.081, 0.030), (1.655, 0.050, 0.083, 0.038),
+    (1.677, 0.058, 0.084, 0.058), (1.700, 0.064, 0.084, 0.080), (1.720, 0.068, 0.083, 0.095), (1.742, 0.070, 0.081, 0.100),
+    (1.765, 0.072, 0.083, 0.102), (1.790, 0.073, 0.082, 0.101), (1.815, 0.067, 0.071, 0.092), (1.835, 0.052, 0.052, 0.071),
+    (1.847, 0.030, 0.029, 0.041), (1.852, 0.002, 0.002, 0.002),
+]
+EYE = (0.0315, 1.7425, 0.0600)
+
+
+def along(y, k):
+    """A smooth curve through one column of the profile."""
+    P = PROFILE
+    i = max(0, min(len(P) - 2, next((n for n in range(len(P) - 1) if y <= P[n + 1][0]), len(P) - 2)))
+    slope = lambda n: (P[min(n + 1, len(P) - 1)][k] - P[max(n - 1, 0)][k]) / (P[min(n + 1, len(P) - 1)][0] - P[max(n - 1, 0)][0])
+    d = P[i + 1][0] - P[i][0]
+    t = min(1, max(0, (y - P[i][0]) / d))
+    return ((2 * t ** 3 - 3 * t * t + 1) * P[i][k] + (t ** 3 - 2 * t * t + t) * d * slope(i)
+            + (3 * t * t - 2 * t ** 3) * P[i + 1][k] + (t ** 3 - t * t) * d * slope(i + 1))
+
+
+def features(x, y):
+    """How far the face stands out from the plain head at a point, in meters."""
+    x = abs(x)
+    g = lambda cx, cy, sx, sy: math.exp(-((x - cx) / sx) ** 2 - ((y - cy) / sy) ** 2)
+    ease = lambda a, b, t: (k := min(1, max(0, (t - a) / (b - a)))) * k * (3 - 2 * k)
+    bridge = ease(1.770, 1.713, y) * ease(1.694, 1.709, y)
+    nose = (0.004 + 0.019 * bridge) * bridge ** 0.5 * math.exp(-(x / (0.0075 + 0.0045 * bridge)) ** 2) if bridge > 0 else 0
+    return (
+        nose
+        + 0.0060 * g(0.0125, 1.7055, 0.0055, 0.0055)  # nostrils
+        - 0.0110 * g(0.0310, 1.7430, 0.0170, 0.0105)  # sockets
+        + 0.0035 * g(0.0270, 1.7630, 0.0220, 0.0060)  # brow
+        + 0.0040 * g(0.0460, 1.7190, 0.0150, 0.0120)  # cheekbones
+        - 0.0030 * g(0.0420, 1.6880, 0.0130, 0.0150)  # hollows below them
+        + 0.0042 * g(0.0000, 1.6815, 0.0190, 0.0050)  # lips
+        + 0.0046 * g(0.0000, 1.6715, 0.0160, 0.0048)
+        - 0.0036 * g(0.0000, 1.6765, 0.0220, 0.0017)
+        - 0.0040 * g(0.0000, 1.6620, 0.0200, 0.0045)
+        + 0.0060 * g(0.0000, 1.6460, 0.0150, 0.0100)  # chin
+    )
+
+
+def head_point(a, y):
+    """A point on the head: angle a (0 is the nose, + the left) and height y, at life size."""
+    w = along(y, 1)
+    sx, cz = math.sin(a), math.cos(a)
+    n = 2 / 2.25
+    x = math.copysign(abs(sx) ** n, sx) * w
+    z = math.copysign(abs(cz) ** n, cz) * (along(y, 2) if cz > 0 else along(y, 3))
+    if cz > 0:
+        z += features(x, y) * min(1, cz * 2.2)
+    return x, y, z
+
+
+def face():
+    """Sculpted from contours rather than fused lumps, so the features stay crisp."""
+    c = piece("face")
+
+    def color(x, y, z):
+        q = shade(SKIN, 1 + 0.10 * noise.noise(V((x * 30, y * 30, z * 30))))
+        g = lambda cx, cy, sx, sy: math.exp(-((abs(x) - cx) / sx) ** 2 - ((y - cy) / sy) ** 2)
+        if z > 0.02:
+            q = mix(q, FLUSH, 0.16 * g(0.044, 1.710, 0.016, 0.014) + 0.20 * g(0, 1.711, 0.012, 0.010))
+            q = shade(q, 1 - 0.38 * g(0.031, 1.744, 0.017, 0.010))
+            lip = min(1, g(0, 1.6765, 0.0230, 0.0085) * 1.5) * (abs(x) < 0.027)
+            q = mix(q, shade(FLUSH, 0.85), 0.6 * lip)
+            q = shade(q, 1 - 0.65 * g(0, 1.6765, 0.0230, 0.0020))
+        else:
+            lip = 0
+        cheek = 1.690 - 0.012 * max(0, 1 - abs(x) / 0.05) + 0.6 * max(0, 0.02 - z) * (abs(x) > 0.05)
+        beard = min(1, max(0, (cheek + 0.010 - y) / 0.018)) * (z > -0.02)
+        under_nose = math.exp(-(x / 0.026) ** 2 - ((y - 1.6900) / 0.006) ** 2)
+        return mix(q, STUBBLE, (1 - lip) * max(0.74 * beard, 0.66 * under_nose))
+
+    nu, nv = 60, 58
+
+    def at(u, v):
+        t = (0.5 - u) * 2  # crowd the columns toward the front
+        a = math.pi * (0.55 * t + 0.45 * t ** 3)
+        # and the rows toward the eyes, nose and mouth
+        y = 1.852 - 0.225 * (v + 0.16 * math.sin(v * math.tau) / math.tau * 2.4)
+        return head_point(a, min(1.852, max(1.627, y)))
+    s0 = len(c.b.v)
+    c.b.sheet(lambda u, v: G(*headed(at(u, v))), nu, nv, SKIN, 0)
+    for k in range((nu + 1) * (nv + 1)):
+        c.b.c[s0 + k] = color(*at((k % (nu + 1)) / nu, (k // (nu + 1)) / nv))
+    c.tie("head")
+    neck = [((0, 1.49, -0.022), 0.066), ((0, 1.54, -0.018), 0.060), ((0, 1.60, -0.010), 0.056), ((0, 1.69, -0.006), 0.056)]
+    c.b.tube([G(*p) for p, _ in neck], [r for _, r in neck], 18, shade(SKIN, 0.88))
+    c.tie()
+
+    dark, white, iris = (0.010, 0.008, 0.008), (0.300, 0.280, 0.250), (0.070, 0.075, 0.050)
+    rnd = random.Random(9)
+    ex, ey, ez = EYE
+    for s in (-1, 1):
+        o = (s * ex, ey, ez)
+        ball = lambda d, r: headed((o[0] + d[0] * r, o[1] + d[1] * r, o[2] + d[2] * r))
+        look = lambda az, el: (math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el))
+        c.lump(headed(o), (0.0136,) * 3, white, "head", 8, 12)
+        for r, size, tone in ((0.0103, 0.0060, iris), (0.0116, 0.0031, dark)):
+            c.lump(ball(look(0, 0), r), (size, size, 0.0024), tone, "head", 6, 10)
+        # Lids: shells over the eyeball, leaving an almond open
+        for up in (1, -1):
+            def lid(u, v, up=up):
+                az = (0.5 - u) * 2.9
+                arch = (0.21 if up > 0 else 0.27) * math.cos(az * 1.05) - 0.03 + 0.05 * az * s * up
+                el = arch + (1.25 - arch) * v
+                return G(*ball(look(az, up * el), 0.0135))
+            n0 = len(c.b.v)
+            c.b.sheet(lid, 12, 4, lambda u, v: mix(shade(SKIN, 0.30 if up > 0 else 0.55), shade(SKIN, 0.72), min(1, v * 4)), 0)
+            for k in range(n0, len(c.b.v)):
+                c.b.n[k] = (c.b.v[k] - G(*headed(o))).normalized()
+        c.tie("head")
+        for k in range(90):  # brows, hair by hair
+            t = rnd.random()
+            x, y = 0.012 + 0.040 * t, 1.7580 + 0.0075 * math.sin(min(1, t * 1.25) * 2.2) - 0.004 * t + rnd.uniform(-0.0022, 0.0022) * (1.2 - t)
+            here = lambda dx, dy: (lambda a: G(*headed(head_point(a, y + dy))))(s * math.asin(min(1, ((x + dx) / along(y, 1)) ** (2.25 / 2))))
+            p, q = here(0, 0), here(0.0085, 0.0022 - 0.004 * t)
+            n = G(s * 0.3, 0.1, 1).normalized()
+            w = UP * 0.0016
+            c.b.add([p + n * 0.0006 - w, p + n * 0.0006 + w, q + n * 0.0022], [shade(HAIR, 1.1)] * 3, [n] * 3, [(0, 1, 2)])
+        # Ears: a rim, a lobe and the hollow inside
+        rim = [(0.0700, 1.733, 0.004), (0.0775, 1.747, 0.000), (0.0830, 1.752, -0.010), (0.0850, 1.742, -0.021), (0.0820, 1.724, -0.019), (0.0755, 1.710, -0.009), (0.0700, 1.708, 0.000)]
+        c.b.tube([G(*headed((s * x, y, z))) for x, y, z in rim], [0.0030, 0.0038, 0.0040, 0.0040, 0.0042, 0.0052, 0.0030], 7, shade(SKIN, 0.95))
+        c.tie("head")
+        c.lump(headed((s * 0.0755, 1.729, -0.009)), (0.0055, 0.0200, 0.0125), shade(SKIN, 0.62), "head", 6, 10)
+    # An old scar through the left brow and down the cheek
+    scar = [G(*headed(head_point(math.asin((x / along(y, 1)) ** (2.25 / 2)), y))) + G(0, 0, 0.0004) for x, y in ((0.034, 1.785), (0.038, 1.768), (0.043, 1.726), (0.045, 1.708), (0.046, 1.694))]
+    for seg in (scar[:2], scar[2:]):
+        c.b.tube(seg, [0.0012] * (len(seg) - 1) + [0.0005], 5, mix(SKIN, FLUSH, 0.45))
+    c.tie("head")
+
+
+def hair():
+    """Swept back and tied. Hidden under any headgear."""
+    c = piece("hair")
+    rnd = random.Random(3)
+    tone = lambda p, n: shade(HAIR, 1 + 0.9 * noise.noise(V((p.x * 60, p.y * 8, p.z * 8))))
+    line = lambda x, y, z: 0.076 - max(0, 1.812 - y) * 1.45 - 0.010 * math.cos(x * 60) - z
+    keep = lambda p: min(line(p.x / 1.1, 1.61 + (p.z - 1.61) / 1.1, -p.y / 1.1), p.z - 1.655 - max(0, -p.y) * 0.4)
+    cap = [Lump("head", headed((0, 1.762, -0.014)), (0.099, 0.113, 0.124)), Lump("head", headed((0, 1.70, -0.045)), (0.076, 0.080, 0.075))]
+    P, N, W = skin_of(c, cap, 0.009, 2, 1100, tone, keep=keep, bone="head")
+    back = G(*headed((0, 1.735, -0.118)))
+    for k in range(300):  # locks drawn toward the tie
+        i = rnd.randrange(len(P))
+        p, n = P[i], N[i]
+        d = back - p
+        d = d - n * d.dot(n)
+        if d.length < 0.02:
+            continue
+        L = min(d.length, rnd.uniform(0.05, 0.10))
+        d = d.normalized()
+        side = d.cross(n).normalized() * rnd.uniform(0.004, 0.009)
+        q = shade(HAIR, rnd.uniform(0.7, 2.1))
+        o = p + n * 0.002
+        c.b.add([o - side, o + side, o + d * L * 0.5 + n * 0.009 + side, o + d * L * 0.5 + n * 0.009 - side, o + d * L], [q, q, shade(q, 1.25), shade(q, 1.25), q], [n] * 5, [(0, 1, 2, 3), (3, 2, 4)])
+    c.b.tube([back + G(0, 0.004, 0.012), back + G(0, 0, -0.016)], [0.020, 0.018], 8, LEATHER)
+    c.tie("head")
+    for k in range(16):  # the tail
+        a = rnd.uniform(0, math.tau)
+        o = G(math.cos(a) * 0.011, math.sin(a) * 0.011, 0)
+        w = rnd.uniform(0.6, 1.5)
+        end = rnd.uniform(0.12, 0.19)
+        c.b.tube([back + o, back + o * 1.7 + G(0, -0.012, -0.040), back + o * w * 1.5 + G(0, -end * 0.55, -0.045), back + o * w + G(0, -end, -0.030)], [0.009, 0.013, 0.010, 0.001], 5, shade(HAIR, rnd.uniform(0.7, 1.9)))
+    for s in (-1, 1):  # loose strands at the temples
+        for k in range(3):
+            q = G(*headed((s * (0.066 + 0.004 * k), 1.80 - 0.012 * k, 0.040 - 0.012 * k)))
+            c.b.tube([q, q + G(s * 0.012, -0.035, 0.010), q + G(s * 0.010, -0.085 - 0.012 * k, 0.004)], [0.004, 0.0036, 0.0006], 4, shade(HAIR, 1.5))
+    c.tie("head")
+
+
+def clothes():
+    """Linen shirt, wool trousers, tall boots, gloves, belt and pouches: always worn."""
+    c = piece("clothes")
+
+    def color(p, n):
+        x, y = abs(p.x), p.z
+        if y < 0.47 + 0.02 * noise.noise(p * 9):
+            q = mix(LEATHER, OLD_LEATHER, min(1, max(0, 0.3 + noise.noise(p * 13))))
+            return mix(q, (0.05, 0.042, 0.032), min(0.8, max(0, (0.20 - y) * 5)))
+        if y < 1.06 and x < 0.215:
+            return shade(WOOL, 1.0 + 0.6 * noise.noise(p * 8) + (0.3 if y < 0.60 else 0))
+        return shade(LINEN, 0.95 + 0.55 * noise.noise(p * 7) + 0.35 * noise.noise(p * 24))
+
+    def folds(p, n):
+        x, y = abs(p.x), p.z
+        if y < 0.47:  # slouched boot leather at the ankle
+            return 0.006 + 0.007 * max(0, math.sin(y * 105 + 2 * noise.noise(p * 14))) * (0.09 < y < 0.24)
+        if x > 0.17 and y > 0.93:  # sleeves bunch at the elbow and wrist
+            return 0.007 + 0.007 * math.sin(y * 72 + 3 * noise.noise(p * 10)) * (0.5 + noise.noise(p * 8))
+        return 0.004 + 0.008 * noise.noise(V((p.x * 16, p.y * 16, p.z * 9)))
+
+    skin_of(c, torso_parts() + arm_parts() + leg_parts(0.004), 0.0125, 3, 5200, color, folds, keep=lambda p: 1.553 - p.z)
+    for side, s in (("l", 1), ("r", -1)):
+        # Boot cuff, straps and sole
+        circle = lambda y, r, z=0.0, x=0.107: [G(s * x + math.sin(a) * r, y, z + math.cos(a) * r) for a in [k / 14 * math.tau for k in range(15)]]
+        out = [G(math.sin(a), 0, math.cos(a)) for a in [k / 14 * math.tau for k in range(15)]]
+        band(c, circle(0.462, 0.076, 0.004), out, 0.062, OLD_LEATHER, f"sh_{side}", UP)
+        band(c, circle(0.395, 0.080, -0.016, 0.110), out, 0.020, shade(LEATHER, 0.7), f"sh_{side}", UP)
+        band(c, circle(0.165, 0.061, -0.024, 0.111), out, 0.020, shade(LEATHER, 0.7), f"sh_{side}", UP)
+        buckle(c, G(s * 0.188, 0.395, -0.016), G(s, 0, 0), 0.024, BRASS, f"sh_{side}")
+        c.lump((s * 0.115, 0.016, 0.045), (0.055, 0.016, 0.133), (0.022, 0.018, 0.015), f"ft_{side}", 4, 14)
+        # Bracers and gloves
+        A, B = G(s * 0.27, 1.19, -0.02), G(s * 0.325, 0.95, 0.03)
+        at = lambda t: A.lerp(B, t)
+        c.b.tube([at(0.34), at(0.36), at(0.65), at(0.97), at(1.0)], [0.046, 0.054, 0.049, 0.042, 0.036], 12, LEATHER, 0.05)
+        for t in (0.46, 0.66, 0.86):
+            c.b.tube([at(t - 0.03), at(t), at(t + 0.03)], [0.050, 0.055 - t * 0.008, 0.047], 12, OLD_LEATHER)
+        c.tie(f"fa_{side}")
+        hand = f"hand_{side}"
+        parts = [Lump(hand, (s * 0.332, 0.893, 0.045), (0.030, 0.050, 0.046)), Capsule(hand, (s * 0.325, 0.955, 0.03), 0.030, (s * 0.33, 0.91, 0.042), 0.032)]
+        for k in range(4):
+            z = 0.010 + k * 0.0235
+            r = 0.0125 - 0.001 * abs(k - 1.5)
+            parts += [Capsule(hand, (s * 0.356, 0.880, z), r, (s * 0.355, 0.838, z), r), Capsule(hand, (s * 0.355, 0.838, z), r, (s * 0.318, 0.828, z), r), Capsule(hand, (s * 0.318, 0.828, z), r, (s * 0.310, 0.852, z), r)]
+        parts += [Capsule(hand, (s * 0.312, 0.90, 0.070), 0.016, (s * 0.303, 0.862, 0.088), 0.013), Capsule(hand, (s * 0.303, 0.862, 0.088), 0.013, (s * 0.322, 0.826, 0.092), 0.011)]
+        skin_of(c, parts, 0.0065, 2, 700, lambda p, n: shade(LEATHER, 1.15 + 0.6 * noise.noise(p * 40)), bone=hand)
+    # Shirt collar, open at the throat
+    c.b.sheet(lambda u, v: G(math.sin((0.5 - u) * 5.4 + math.pi) * (0.070 + 0.012 * v), 1.600 - 0.105 * v - 0.012 * math.cos((0.5 - u) * 5.4), math.cos((0.5 - u) * 5.4 + math.pi) * (0.066 + 0.014 * v) - 0.012), 16, 2, LINEN, 0.5)
+    c.tie("chest")
+    belt(c, 1.045, 0.016, 0.046, LEATHER)
+    buckle(c, ring(1.045, 0, 0.020), G(0, 0, 1), 0.050, BRASS, "hips")
+    for a, w, tall in ((1.05, 0.050, 0.085), (2.25, 0.065, 0.10), (-1.15, 0.045, 0.075)):
+        q = ring(1.005, a, 0.030)
+        out = G(math.sin(a), 0, math.cos(a))
+        side = out.cross(UP)
+        c.b.box(q - UP * tall * 0.55, q + UP * tall * 0.45, w, 0.040, OLD_LEATHER, 3, 0.006, 0.92, math.atan2(side.y, side.x))
+        c.b.box(q + UP * tall * 0.10 + out * 0.004, q + UP * tall * 0.52, w * 1.06, 0.046, LEATHER, 1, 0.0, 1, math.atan2(side.y, side.x))
+        c.tie("hips")
+
+
+def vest():
+    """The padded vest everyone starts in."""
+    c = piece("vest")
+    parts = torso_parts(0.017) + [Lump(f"ua_{k}", (s * 0.206, 1.446, -0.01), (0.090, 0.084, 0.088)) for k, s in (("l", 1), ("r", -1))]
+    turn = lambda p: math.atan2(p.x, -p.y)
+
+    def color(p, n):
+        seam = abs(math.sin(turn(p) * 9)) if p.z < 1.44 else 1
+        q = shade(PADDED, 0.95 + 0.6 * noise.noise(p * 10))
+        return shade(q, 0.45 + 0.75 * seam)
+
+    keep = lambda p: min(p.z - 1.03, 0.236 - abs(p.x), neckline(p, 1.40, 0.42))
+    skin_of(c, parts, 0.0105, 6, 6000, color, lambda p, n: 0.005 * abs(math.sin(turn(p) * 9)) * (p.z < 1.44), keep)
+    skirt(c, 1.075, 0.30, 0.020, 0.055, PADDED, 6)
+    for k in range(5):  # toggles down the front
+        y = 1.15 + k * 0.055
+        q = ring(y, 0.0, 0.026)
+        c.b.tube([q + G(0.026, 0, 0), q + G(-0.026, 0, 0)], [0.006, 0.006], 5, WOOD)
+    c.tie()
+    belt(c, 1.075, 0.027, 0.050, LEATHER)
+    buckle(c, ring(1.075, 0, 0.031), G(0, 0, 1), 0.052, BRASS, "hips")
+
+
+def jerkin():
+    """Wolfhide: the whole animal, more or less, over the shoulders."""
+    c = piece("jerkin")
+    rnd = random.Random(5)
+    parts = torso_parts(0.024) + [Lump(f"ua_{k}", (s * 0.212, 1.448, -0.01), (0.088, 0.078, 0.088)) for k, s in (("l", 1), ("r", -1))]
+    keep = lambda p: min(p.z - 1.02, neckline(p, 1.38, 0.40))
+    P, N, W = skin_of(c, parts, 0.012, 3, 2600, coat, lambda p, n: 0.010 * noise.noise(p * 14), keep)
+    fur(c, P, N, W, 1500, 0.045, rnd)
+    top = [i for i in range(len(P)) if P[i].z > 1.42]
+    fur(c, [P[i] for i in top], [N[i] for i in top], [W[i] for i in top], 900, 0.085, rnd, lambda p: G(p.x * 4, -0.55, -p.y * 2 - 0.25), 0.5)
+    skirt(c, 1.075, 0.27, 0.026, 0.060, lambda u, v: shade(mix(FLANK, BACK, 0.8 * (1 - v)), 0.75), 7, 0.75, 0.7, 0.30, rnd)
+    belt(c, 1.075, 0.036, 0.054, LEATHER)
+    buckle(c, ring(1.075, 0, 0.040), G(0, 0, 1), 0.052, BRASS, "hips")
+    for k in range(4):  # laced across the chest
+        y = 1.16 + k * 0.055
+        a, b = ring(y, 0.20, 0.036), ring(y + 0.035, -0.20, 0.036)
+        m = ring(y + 0.018, 0, 0.044)
+        c.b.tube([a, m, b], [0.0045] * 3, 5, OLD_LEATHER)
+    c.tie()
+
+
+def plate():
+    """Iron armor: a dented breastplate, lames over the hips and shoulders, bracers and greaves."""
+    c = piece("plate")
+
+    def steel(p, n):
+        q = shade(STEEL, 0.85 + 0.55 * noise.noise(p * 6) + 0.35 * noise.noise(p * 27) + 0.25 * max(0, n.z))
+        return mix(q, (0.075, 0.045, 0.028), min(0.55, max(0, noise.noise(p * 8 + V((3, 0, 0))) - 0.22) * 2.2))
+
+    keep = lambda p: min(p.z - 1.09, 0.196 - abs(p.x), neckline(p, 1.46, 0.9, 0.092))
+    ridge = lambda p, n: 0.016 * max(0, 1 - abs(p.x) / 0.05) * (-p.y > 0.05) * min(1, max(0, (1.48 - p.z) * 8))
+    skin_of(c, torso_parts(0.026), 0.0115, 5, 2600, steel, ridge, keep)
+    A = [k / 32 * math.tau for k in range(33)]
+    rolled = lambda y, o, r: c.b.tube([ring(y, a, o) for a in A], [r] * 33, 6, shade(STEEL, 1.15))
+    rolled(1.095, 0.030, 0.008)
+    c.tie()
+    collar = [G(math.sin(a) * 0.096, 1.515 - 0.030 * math.cos(a), math.cos(a) * 0.088 - 0.008) for a in A]
+    c.b.tube(collar, [0.010] * 33, 6, shade(STEEL, 1.15))
+    c.tie("chest")
+    for k in range(3):  # fauld
+        y = 1.095 - k * 0.050
+        c.b.sheet(lambda u, v: ring(max(0.93, y), -u * math.tau, 0.026 + k * 0.009 + v * 0.014) - UP * (0.062 * v + max(0, 0.93 - y)), 28, 2, shade(STEEL, 0.9 + 0.12 * k), 0.4)
+        c.tie(swing(1.10, 0.90, 0.30))
+    skirt(c, 1.00, 0.235, 0.022, 0.045, DARK_STEEL, 8, 0.8, 0.9)  # mail below it
+    rivet = lambda q, bone: c.lump((q.x, q.z, -q.y), (0.007, 0.007, 0.007), BRASS, bone, 4, 6)
+    for a in (-0.75, 0.75, 2.4, -2.4):
+        rivet(ring(1.46, a * 0.55 if abs(a) < 1 else a, 0.034), None)
+    for side, s in (("l", 1), ("r", -1)):
+        bone = f"ua_{side}"
+        for k in range(4):  # shoulder lames, biggest on top
+            y, r = 1.462 - k * 0.040, 0.101 - k * 0.007
+            x = 0.205 + k * 0.011
+            c.b.sheet(lambda u, v: G(s * (x - 0.012) + s * math.sin(v * 1.35 + 0.22) * math.sin(math.pi * (0.04 + 0.92 * u)) * r * 1.02, y + math.cos(v * 1.35 + 0.22) * r * 0.78 - 0.010, -s * math.cos(math.pi * (0.04 + 0.92 * u)) * math.sin(v * 0.95 + 0.62) * r - 0.01), 12, 4, shade(STEEL, 1.06 - 0.09 * k), 0.45)
+            c.tie(bone)
+        P0, P1 = G(s * 0.27, 1.19, -0.02), G(s * 0.325, 0.95, 0.03)
+        at = lambda t: P0.lerp(P1, t)
+        c.b.tube([at(0.24), at(0.26), at(0.5), at(0.94), at(0.98)], [0.054, 0.062, 0.058, 0.047, 0.050], 14, STEEL, 0.03)
+        c.tie(f"fa_{side}")
+        c.lump((s * 0.274, 1.195, -0.028), (0.054, 0.050, 0.054), steel, f"fa_{side}", 7, 12)
+        c.lump((s * 0.106, 0.525, 0.034), (0.066, 0.064, 0.056), steel, f"sh_{side}", 8, 12)
+        turn = lambda u: (0.5 - u) * 4.0
+        c.b.sheet(lambda u, v: G(s * 0.110 + math.sin(turn(u)) * (0.089 - 0.026 * v), 0.485 - 0.345 * v, 0.004 - 0.030 * v + math.cos(turn(u)) * (0.090 - 0.022 * v) + 0.012 * max(0, math.cos(turn(u) * 2))), 12, 6, STEEL, 0.5)
+        c.tie(f"sh_{side}")
+        c.b.sheet(lambda u, v: G(s * 0.100 + math.sin(turn(u)) * (0.107 - 0.030 * v), 0.80 - 0.23 * v, 0.004 + math.cos(turn(u)) * (0.107 - 0.026 * v)), 12, 4, shade(STEEL, 0.92), 0.5)
+        c.tie(f"th_{side}")
+    belt(c, 1.080, 0.040, 0.044, LEATHER)
+    buckle(c, ring(1.080, 0, 0.050), G(0, 0, 1), 0.048, BRASS, "hips")
+
+
+# --------------------------------------------------------------------------
+# Headgear
+
+def hood():
+    """A wolf's scalp, ears and all, with the ruff left on."""
+    c = piece("hood")
+    rnd = random.Random(8)
+    parts = [Lump("head", headed((0, 1.765, -0.016)), (0.111, 0.124, 0.130)), Lump("head", headed((0, 1.69, -0.022)), (0.102, 0.105, 0.108)), Lump("head", headed((0, 1.822, 0.055)), (0.066, 0.034, 0.060))]
+    keep = lambda p: min(p.z - 1.60, max(0.030 + p.y, p.z - 1.812))
+    P, N, W = skin_of(c, parts, 0.0115, 3, 1500, coat, keep=keep, bone="head")
+    flow = lambda p: G(p.x * 3, -0.5, -0.8)
+    fur(c, P, N, W, 850, 0.038, rnd, flow, 0.3)
+    edge = [i for i in range(len(P)) if 0.0 < -P[i].y < 0.055 and P[i].z < 1.84 or P[i].z < 1.63]
+    fur(c, [P[i] for i in edge], [N[i] for i in edge], [W[i] for i in edge], 420, 0.055, rnd, lambda p: G(p.x * 2, -0.9, 0.2), 0.55, lambda p, n: shade(PALE, 0.55 + 0.4 * noise.noise(p * 20)))
+    # The mantle: lies on the shoulders, tied to the chest
+    s0 = len(c.b.v)
+    cape = lambda u, v: G(math.sin((0.5 - u) * 5.7 + math.pi) * (0.098 + 0.135 * v ** 0.8), 1.640 - 0.135 * v ** 1.5 - 0.02 * v * math.cos((0.5 - u) * 11), math.cos((0.5 - u) * 5.7 + math.pi) * (0.100 + 0.052 * v) - 0.018)
+    c.b.sheet(cape, 26, 6, lambda u, v: mix(BACK, FLANK, 0.3 + 0.7 * v), 0.6)
+    c.tie(lambda p: {"head": max(0.0, min(1.0, (p.z - 1.60) * 25)), "chest": 1 - max(0.0, min(1.0, (p.z - 1.60) * 25))})
+    P2, N2, W2 = c.b.v[s0:], c.b.n[s0:], c.weights[s0:]
+    fur(c, list(P2), list(N2), list(W2), 900, 0.062, rnd, lambda p: G(p.x * 3, -0.9, -p.y * 2), 0.4)
+    for s in (-1, 1):
+        a, b, back = G(s * 0.040, 1.878, 0.020), G(s * 0.102, 1.842, 0.010), G(s * 0.075, 1.858, -0.030)
+        tip = G(s * 0.098, 1.968, -0.012)
+        for p, q, col in ((a, b, (0.075, 0.050, 0.043)), (b, back, FLANK), (back, a, FLANK)):
+            n = (q - p).cross(tip - p)
+            n = n if n.dot((p + q) / 2 - (a + b + back) / 3) > 0 else -n
+            c.b.add([p, q, tip], [shade(col, 0.8), shade(col, 0.8), shade(BACK, 1.2)], [n] * 3, [(0, 1, 2)])
+        c.tie("head")
+
+
+def helm():
+    """An iron helm with a nose guard, cheek plates and a mail curtain."""
+    c = piece("helm")
+    cz = -0.014
+    A = [k / 24 * math.tau for k in range(25)]
+    dome = lambda u, v: G(math.sin(-u * math.tau) * 0.108 * math.sin(v * math.pi / 2), 1.800 + 0.128 * math.cos(v * math.pi / 2) ** 0.92, cz + math.cos(-u * math.tau) * 0.126 * math.sin(v * math.pi / 2))
+    c.b.sheet(dome, 24, 8, STEEL, 0.55)
+    rim = lambda y, o: [G(math.sin(a) * (0.108 + o), y, cz + math.cos(a) * (0.126 + o)) for a in A]
+    out = [G(math.sin(a), 0, math.cos(a)) for a in A]
+    band(c, rim(1.800, 0.004), out, 0.034, shade(STEEL, 0.75), "head", UP)
+    for turn in (0, math.pi / 2):  # straps over the crown
+        arc = [G(math.sin(t) * 0.111 * math.sin(turn), 1.800 + 0.131 * math.cos(t), cz + math.sin(t) * 0.129 * math.cos(turn)) for t in [(-0.5 + k / 14) * math.pi for k in range(15)]]
+        nr = [(p - G(0, 1.79, cz)).normalized() for p in arc]
+        band(c, arc, nr, 0.026, shade(STEEL, 0.75), "head")
+    for k in range(12):
+        a = k / 12 * math.tau
+        c.lump((math.sin(a) * 0.115, 1.800, cz + math.cos(a) * 0.133), (0.0055, 0.0055, 0.0055), BRASS, "head", 4, 6)
+    c.b.box(G(0, 1.805, 0.118), G(0, 1.728, 0.139), 0.024, 0.007, STEEL, 3, 0, 0.8)
+    for s in (-1, 1):
+        cheek = lambda u, v: G(s * (0.106 - 0.022 * v), 1.787 - 0.125 * v, 0.012 + 0.060 * (1 - 0.35 * v) * (1 - 2 * u) * s + 0.020 * v)
+        c.b.sheet(cheek, 4, 5, shade(STEEL, 0.95), 0.5)
+    c.tie("head")
+    mail = lambda u, v: G(math.sin((0.5 - u) * 4.3 + math.pi) * (0.106 + 0.050 * v * v), 1.790 - 0.235 * v, cz + math.cos((0.5 - u) * 4.3 + math.pi) * (0.118 + 0.012 * v))
+    c.b.sheet(mail, 22, 12, lambda u, v: shade(DARK_STEEL, 1.5 if int(v * 12 + 0.5) % 2 else 0.6), 0.5)
+    c.tie(lambda p: {"head": 1 - (t := max(0.0, min(0.7, (1.68 - p.z) * 7))), "chest": t})
+
+
+# --------------------------------------------------------------------------
+# Things to hold. Each is drawn once along its own axes, then placed in the fist and on the back.
+
+class Held:
+    """x: the edge or striking side; y: along the grip toward the head; z: the flat."""
+
+    def __init__(self, name, bone, at, along, edge):
+        self.c, self.bone, self.o = piece(name), bone, G(*at)
+        self.Y = G(*along).normalized()
+        self.X = (G(*edge) - self.Y * G(*edge).dot(self.Y)).normalized()
+        self.Z = self.X.cross(self.Y)
+
+    def P(self, x, y, z=0.0):
+        return self.o + self.X * x + self.Y * y + self.Z * z
+
+    def rod(self, pts, rads, color, sides=8, rough=0.0):
+        self.c.b.tube([self.P(*p) for p in pts], rads, sides, color, rough)
+
+    def solid(self, outline, thick, color, bevel=0.0, light=1.0):
+        """A flat shape from (x, y) points, `thick` in the middle and thinner by `bevel` at the rim."""
+        n = len(outline)
+        mx, my = (sum(p[k] for p in outline) / n for k in (0, 1))
+        for s in (-1, 1):
+            pts = [self.P(x, y, s * thick * (1 - bevel)) for x, y in outline] + [self.P(mx, my, s * thick)]
+            nrm = [self.Z * s + (self.P(x, y) - self.P(mx, my)).normalized() * 0.5 * bevel for x, y in outline] + [self.Z * s]
+            col = [shade(color, light * (1.0 + 0.5 * noise.noise(p * 30))) for p in pts[:-1]] + [shade(color, 0.8)]
+            self.c.b.add(pts, col, nrm, [(k, (k + 1) % n, n) for k in range(n)])
+        for k in range(n):
+            a, b = outline[k], outline[(k + 1) % n]
+            q = [self.P(*a, -thick * (1 - bevel)), self.P(*b, -thick * (1 - bevel)), self.P(*b, thick * (1 - bevel)), self.P(*a, thick * (1 - bevel))]
+            m = self.P((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) - self.P(mx, my)
+            e = (q[1] - q[0]).cross(q[3] - q[0])
+            self.c.b.add(q, [shade(color, 1.25 * light)] * 4, [e if e.dot(m) > 0 else -e] * 4, [(0, 1, 2, 3)])
+
+    def done(self):
+        self.c.tie(self.bone)
+
+
+FIST = dict(bone="hand_r", at=(-0.332, 0.853, 0.045), along=(0, 0, 1), edge=(0, -1, 0))
+SLUNG = dict(bone="chest", at=(-0.150, 1.575, -0.172), along=(0.42, -0.90, -0.02), edge=(0.9, 0.42, 0))
+
+
+def blade(h, length, wide, thick, color, fuller):
+    n = 8
+    for s in (-1, 1):
+        P, N, C = [], [], []
+        for k in range(n + 1):
+            y = 0.10 + length * k / n
+            w = wide * (1 - 0.30 * k / n) * (1 if k < n - 1 else 0.62 if k == n - 1 else 0.02)
+            for x, z in ((-w, 0.0005), (-w * 0.28, thick), (0, thick * fuller), (w * 0.28, thick), (w, 0.0005)):
+                P.append(h.P(x, y, s * z))
+                N.append(h.Z * s + h.X * x / wide * 0.7)
+                C.append(shade(color, (1.45 if abs(x) >= w * 0.9 else 0.62 if x == 0 else 0.95) + 0.35 * noise.noise(P[-1] * 26)))
+        h.c.b.add(P, C, N, [(5 * k + j, 5 * k + j + 1, 5 * k + j + 6, 5 * k + j + 5) for k in range(n) for j in range(4)])
+
+
+def wooden_sword(place, name):
+    h = Held(name, **place)
+    blade(h, 0.68, 0.030, 0.010, WOOD, 0.95)
+    h.rod([(0, -0.10), (0, 0.10)], [0.016, 0.016], shade(WOOD, 0.8))
+    h.rod([(0, y) for y in (-0.055, -0.05, 0.045, 0.05)], [0.017, 0.020, 0.020, 0.017], OLD_LEATHER)
+    h.rod([(-0.085, 0.085), (0.085, 0.085)], [0.013, 0.013], shade(WOOD, 0.9))
+    for s in (-1, 1):
+        h.rod([(-0.02, 0.062, 0.017 * s), (0.02, 0.108, 0.017 * s)], [0.005, 0.005], (0.21, 0.165, 0.095))
+    h.done()
+
+
+def iron_blade(place, name):
+    h = Held(name, **place)
+    blade(h, 0.80, 0.027, 0.0060, (0.240, 0.247, 0.258), 0.35)
+    h.rod([(0, y) for y in (-0.115, -0.03, 0.09)], [0.013, 0.017, 0.015], LEATHER)
+    for k in range(6):
+        h.rod([(0, -0.095 + k * 0.033), (0, -0.083 + k * 0.033)], [0.0185, 0.0185], shade(LEATHER, 0.55))
+    h.rod([(-0.105, 0.108), (-0.09, 0.097), (0, 0.092), (0.09, 0.097), (0.105, 0.108)], [0.007, 0.011, 0.013, 0.011, 0.007], DARK_STEEL)
+    h.rod([(0, -0.155), (0, -0.147), (0, -0.128), (0, -0.112)], [0.010, 0.023, 0.023, 0.010], DARK_STEEL, 10)
+    h.done()
+
+
+def axe(place, name):
+    h = Held(name, **place)
+    h.rod([(-0.006, -0.17), (0, -0.05), (0.004, 0.2), (0, 0.45), (0, 0.555)], [0.019, 0.016, 0.015, 0.017, 0.018], WOOD, 8, 0.05)
+    h.rod([(0, -0.06), (0, 0.06)], [0.021, 0.021], OLD_LEATHER)
+    h.solid([(-0.045, 0.445), (0.03, 0.450), (0.085, 0.405), (0.135, 0.375), (0.152, 0.45), (0.148, 0.53), (0.128, 0.585), (0.075, 0.540), (0.03, 0.520), (-0.045, 0.525)], 0.021, STEEL, 0.55, 1.1)
+    h.done()
+
+
+def pickaxe():
+    h = Held("pickaxe", **FIST)
+    h.rod([(0, -0.20), (0, 0.2), (0, 0.60)], [0.018, 0.016, 0.020], WOOD, 8, 0.05)
+    h.rod([(0, 0.50), (0, 0.585)], [0.032, 0.034], DARK_STEEL)
+    for s in (-1, 1):
+        h.rod([(0, 0.545), (s * 0.12, 0.550), (s * 0.22, 0.520), (s * 0.30, 0.460)], [0.030, 0.024, 0.017, 0.003], STEEL, 6)
+    h.done()
+
+
+def scabbard():
+    """On the back whenever a sword is carried, with the strap that holds it."""
+    h = Held("scabbard", **SLUNG)
+    ring_ = lambda y, w, t: [h.P(math.cos(a) * w, y, math.sin(a) * t) for a in [k / 10 * math.tau for k in range(10)]]
+    rows = [(0.115, 0.036, 0.017), (0.13, 0.038, 0.018), (0.45, 0.033, 0.016), (0.85, 0.028, 0.014), (0.915, 0.014, 0.010)]
+    bits = [(a, b, DARK_STEEL if a[0] < 0.12 or a[0] > 0.8 else shade(LEATHER, 0.8)) for a, b in zip(rows, rows[1:])]
+    bits += [((y, 0.042, 0.022), (y + 0.028, 0.041, 0.021), OLD_LEATHER) for y in (0.19, 0.59)]
+    for (y0, w0, t0), (y1, w1, t1), col in bits:
+        a, b = ring_(y0, w0, t0), ring_(y1, w1, t1)
+        n = [(p - h.P(0, y0)).normalized() for p in a]
+        h.c.b.add(a + b, [col] * 20, n + n, [(k, (k + 1) % 10, (k + 1) % 10 + 10, k + 10) for k in range(10)])
+    h.done()
+    baldric(h.c, 0.046, 0.036, LEATHER)
+
+
+def shield(place, name):
+    """Planks, an iron rim and boss, and a good many cuts."""
+    h = Held(name, **place)
+    R, rnd = 0.285, random.Random(4)
+    bulge = lambda x, y: 0.045 * (1 - (x * x + y * y) / (R * R))
+    for k in range(7):
+        x0, x1 = (-R + k * 2 * R / 7 + 0.0015, -R + (k + 1) * 2 * R / 7 - 0.0015)
+        tone = shade((0.092, 0.060, 0.038), rnd.uniform(0.75, 1.3))
+        for s, off in ((1, 0), (-1, -0.016)):
+            P, C = [], []
+            for j in range(9):
+                for x in (x0, x1):
+                    y = math.sqrt(max(0, R * R - min(R, abs(x)) ** 2)) * (j / 4 - 1)
+                    P.append(h.P(x, y, bulge(x, y) + off))
+                    C.append(shade(tone, (1 if s > 0 else 0.6) * (0.9 + 0.6 * noise.noise(V((x * 60, y * 7, k))))))
+            h.c.b.add(P, C, [h.Z * s] * len(P), [(2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2) for j in range(8)])
+    T = [k / 28 * math.tau for k in range(29)]
+    h.rod([(math.cos(t) * R, math.sin(t) * R, -0.006) for t in T], [0.014] * 29, shade(STEEL, 0.75), 6)
+    for t in (0, math.pi / 2):
+        L = [-R + k * R / 6 for k in range(13)]
+        pts = [(math.cos(t) * r, math.sin(t) * r) for r in L]
+        band(h.c, [h.P(x, y, bulge(x, y) + 0.004) for x, y in pts], [h.Z] * 13, 0.034, shade(STEEL, 0.7), h.bone)
+    for i in range(5):
+        a0, a1 = i / 5 * math.pi / 2, (i + 1) / 5 * math.pi / 2
+        for k in range(14):
+            q = lambda a, t: h.P(math.cos(t) * math.cos(a) * 0.072, math.sin(t) * math.cos(a) * 0.072, 0.042 + math.sin(a) * 0.050)
+            t0, t1 = k / 14 * math.tau, (k + 1) / 14 * math.tau
+            pts = [q(a0, t0), q(a0, t1), q(a1, t1), q(a1, t0)]
+            h.c.b.add(pts, [shade(STEEL, 0.9 + 0.3 * a1)] * 4, [p - h.P(0, 0, 0.03) for p in pts], [(0, 1, 2, 3)])
+    for k in range(9):  # sword cuts
+        x, y, a = rnd.uniform(-0.18, 0.18), rnd.uniform(-0.18, 0.18), rnd.uniform(0, 3)
+        d = (math.cos(a) * 0.045, math.sin(a) * 0.045)
+        h.rod([(x - d[0], y - d[1], bulge(x, y) + 0.000), (x, y, bulge(x, y) + 0.001), (x + d[0], y + d[1], bulge(x, y))], [0.0005, 0.004, 0.0005], (0.24, 0.17, 0.11), 4)
+    h.done()
+
+
+def satchel():
+    """The wolfhide satchel from the tannery, low on the back."""
+    c = piece("satchel")
+    rnd = random.Random(6)
+    P, N, W = skin_of(c, [Lump("hips", (0.0, 1.03, -0.205), (0.150, 0.092, 0.068)), Lump("hips", (0.0, 0.995, -0.195), (0.140, 0.075, 0.075))], 0.012, 3, 800, coat, bone="hips")
+    flap = [i for i in range(len(P)) if P[i].z > 1.0 or P[i].y > 0.24]
+    fur(c, [P[i] for i in flap], [N[i] for i in flap], [W[i] for i in flap], 420, 0.045, rnd)
+    for s in (-1, 1):
+        x = s * 0.075
+        pts = [G(x, 1.075, -0.120), G(x, 1.130, -0.190), G(x, 1.085, -0.268), G(x, 0.99, -0.284), G(x, 0.94, -0.262)]
+        band(c, pts, [G(0, 0.6, 1), G(0, 1, -0.2), G(0, 0.6, -1), G(0, 0, -1), G(0, -0.5, -1)], 0.026, LEATHER, "hips")
+        buckle(c, G(x, 0.995, -0.287), G(0, 0, -1), 0.030, BRASS, "hips")
+
+
+noise.seed_set(1)
+for make in (face, hair, clothes, vest, jerkin, plate, hood, helm):
+    make()
+for make, name in ((wooden_sword, "wooden_sword"), (iron_blade, "iron_blade"), (axe, "axe")):
+    make(FIST, name)
+    make(SLUNG, f"{name}_back")
+pickaxe()
+scabbard()
+shield(dict(bone="fa_l", at=(0.365, 1.055, 0.015), along=(0.0, 1, 0), edge=(0, 0, -1)), "shield")
+shield(dict(bone="chest", at=(0.0, 1.345, -0.232), along=(0, 1, 0), edge=(-1, 0, 0)), "shield_back")
+satchel()
+for name, c in PIECES.items():
+    assert len(c.weights) == len(c.b.v), name
+    c.b.occlude(ground=False, reach=0.22, floor=0.5)
+export_parts(out_dir(""), "hero", {k: (c.b, c.weights) for k, c in PIECES.items()}, BONES)

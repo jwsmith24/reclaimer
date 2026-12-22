@@ -35,7 +35,7 @@ def shade(c, q):
     return tuple(x * q for x in c)
 
 
-def attach_skeleton(o, bones, weights):
+def attach_skeleton(objects, bones):
     rig = bpy.data.objects.new("rig", bpy.data.armatures.new("rig"))
     bpy.context.scene.collection.objects.link(rig)
     bpy.context.view_layer.objects.active = rig
@@ -47,12 +47,13 @@ def attach_skeleton(o, bones, weights):
         if parent:
             e.parent = rig.data.edit_bones[parent]
     bpy.ops.object.mode_set(mode="OBJECT")
-    groups = {b[0]: o.vertex_groups.new(name=b[0]) for b in bones}
-    for i, w in enumerate(weights):
-        for bone, x in w.items():
-            groups[bone].add([i], x, "REPLACE")
-    o.parent = rig
-    o.modifiers.new("rig", "ARMATURE").object = rig
+    for o, weights in objects:
+        groups = {b[0]: o.vertex_groups.new(name=b[0]) for b in bones}
+        for i, w in enumerate(weights):
+            for bone, x in w.items():
+                groups[bone].add([i], x, "REPLACE")
+        o.parent = rig
+        o.modifiers.new("rig", "ARMATURE").object = rig
 
 
 class Builder:
@@ -217,9 +218,8 @@ class Builder:
                 open_ += w if hit[0] is None else w * (hit[3] / reach) ** 1.5
             self.c[i] = shade(self.c[i], floor + (1 - floor) * (open_ / total if total else 1))
 
-    def export(self, out, name, skin=None):
-        """Writes a glb. `skin` is (bones, weights): (name, parent, head, tail) in game axes, and a {bone: weight} per vertex."""
-        bpy.ops.wm.read_factory_settings(use_empty=True)
+    def mesh_object(self, name):
+        """The collected mesh as an object in the scene, colored per vertex."""
         me = bpy.data.meshes.new(name)
         me.from_pydata(self.v, [], self.f)
         me.update()
@@ -228,23 +228,50 @@ class Builder:
         me.color_attributes.active_color = ca
         me.shade_smooth()
         me.normals_split_custom_set_from_vertices(self.n)
-        m = bpy.data.materials.new("forest")
-        m.use_nodes = True
-        nodes = m.node_tree.nodes
-        bsdf = next(x for x in nodes if x.type == "BSDF_PRINCIPLED")
-        vc = nodes.new("ShaderNodeVertexColor")
-        vc.layer_name = "Color"
-        m.node_tree.links.new(vc.outputs[0], bsdf.inputs["Base Color"])
-        me.materials.append(m)
+        me.materials.append(painted())
         o = bpy.data.objects.new(name, me)
         bpy.context.scene.collection.objects.link(o)
         o.select_set(True)
-        if skin:
-            attach_skeleton(o, *skin)
-        path = f"{out}/{name}.glb"
-        bpy.ops.export_scene.gltf(filepath=path, use_selection=True)
-        me.calc_loop_triangles()
-        print(f"ART {name}: {len(me.loop_triangles)} tris, {os.path.getsize(path) // 1024} KB")
+        return o
+
+    def export(self, out, name, skin=None):
+        """Writes a glb. `skin` is (bones, weights): see `export_parts`."""
+        bones, weights = skin or (None, None)
+        export_parts(out, name, {name: (self, weights)}, bones)
+
+
+def painted():
+    """The one material: it shows the vertex colors."""
+    m = bpy.data.materials.get("forest")
+    if m:
+        return m
+    m = bpy.data.materials.new("forest")
+    m.use_nodes = True
+    nodes = m.node_tree.nodes
+    bsdf = next(x for x in nodes if x.type == "BSDF_PRINCIPLED")
+    vc = nodes.new("ShaderNodeVertexColor")
+    vc.layer_name = "Color"
+    m.node_tree.links.new(vc.outputs[0], bsdf.inputs["Base Color"])
+    return m
+
+
+def export_parts(out, name, parts, bones=None):
+    """Writes one glb of named meshes: {name: (builder, weights)}.
+
+    With `bones`, (name, parent, head, tail) in game axes, the meshes share one skeleton;
+    weights are a {bone: weight} per vertex.
+    """
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    objects = [(b.mesh_object(part), weights) for part, (b, weights) in parts.items()]
+    if bones:
+        attach_skeleton(objects, bones)
+    path = f"{out}/{name}.glb"
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True)
+    tris = 0
+    for o, _ in objects:
+        o.data.calc_loop_triangles()
+        tris += len(o.data.loop_triangles)
+    print(f"ART {name}: {tris} tris, {os.path.getsize(path) // 1024} KB")
 
 
 def boulder(b, seed, sx, sy, h, cuts, sub=3, at=(0, 0, 0)):

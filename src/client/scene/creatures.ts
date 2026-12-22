@@ -1,4 +1,4 @@
-// The wolf and the ogre: skinned models from art/creatures.py, posed bone by bone here
+// A rig for our skinned models, and the wolf and ogre (art/creatures.py) posed bone by bone,
 // rather than from recorded clips, so wind-ups can follow the cast bar exactly.
 import { useMemo } from 'react';
 import * as THREE from 'three';
@@ -14,6 +14,7 @@ type Angles = [x: number, y: number, z: number];
  */
 export class Rig {
   readonly root: THREE.Object3D;
+  readonly meshes: THREE.SkinnedMesh[] = [];
   private bones = new Map<string, { bone: THREE.Object3D; rest: THREE.Quaternion; world: THREE.Quaternion; now: Angles; goal: Angles }>();
   private e = new THREE.Euler();
   private q = new THREE.Quaternion();
@@ -34,6 +35,7 @@ export class Rig {
       }
       const m = o as THREE.SkinnedMesh;
       if (!m.isMesh) return;
+      this.meshes.push(m);
       m.material = forestMaterial();
       m.castShadow = true;
       m.receiveShadow = true;
@@ -51,6 +53,11 @@ export class Rig {
     g[2] += z;
   }
 
+  /** How far a bone is pitched right now. */
+  pitch(name: string) {
+    return this.bones.get(name)!.now[0];
+  }
+
   /** Eases every bone toward the pose asked for this frame, then clears it. */
   settle(k: number) {
     for (const b of this.bones.values()) {
@@ -64,8 +71,8 @@ export class Rig {
   }
 }
 
-export function useRig(name: 'wolf' | 'ogre'): Rig {
-  const { scene } = useGltf(`creatures/${name}.glb`);
+export function useRig(path: string): Rig {
+  const { scene } = useGltf(path);
   return useMemo(() => new Rig(scene), [scene]);
 }
 

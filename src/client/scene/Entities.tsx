@@ -1,24 +1,24 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { EnemyEntity, Entity, GearId, NodeEntity, PlayerEntity } from '../../core/types';
+import type { EnemyEntity, Entity, NodeEntity, PlayerEntity } from '../../core/types';
 import type { EnemySpecialConfig } from '../../core/config';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, uiStore, world } from '../store';
 import { clickable, smoothing, useEntityIds } from './common';
-import { cloneRigged, cloneStatic, repaint, useGltf } from './assets';
 import { poseOgre, poseWolf, useRig } from './creatures';
 import { ForestModel, MIST_END } from './Forest';
+import { dressHero, poseHero, type HeroMotion } from './hero';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
 
 /** Timestamps of recent hits and swings per entity, for simple reactive animation. */
-const anim = new Map<string, { hitAt: number; swingAt: number; howlAt: number; kicked: boolean }>();
+const anim = new Map<string, { hitAt: number; swingAt: number; howlAt: number; ability: string | null }>();
 const animOf = (id: string) => {
   let a = anim.get(id);
-  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, howlAt: -1e9, kicked: false }));
+  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, howlAt: -1e9, ability: null }));
   return a;
 };
 onGameEvent((e) => {
@@ -27,7 +27,7 @@ onGameEvent((e) => {
     animOf(e.targetId).hitAt = performance.now();
     const src = animOf(e.sourceId);
     src.swingAt = performance.now();
-    src.kicked = e.ability === config.abilities.abilities.kick.name;
+    src.ability = e.ability ?? null;
   }
 });
 
@@ -44,254 +44,100 @@ function setEmissive(group: THREE.Object3D, color: THREE.ColorRepresentation, in
 // --------------------------------------------------------------------------
 // Player
 
-/** KayKit Rogue scale: the model is ~2.4 units tall; this gives a ~1.9 m character. */
-const CHAR_SCALE = 0.8;
-/** The Rogue's own kit (knives, crossbows, cape) stays hidden: you arrive with only a sword. */
-const CHAR_HIDDEN = ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Knife', 'Throwable', 'Rogue_Cape'];
-/** Body parts that take the chest armor's look. */
-const TORSO = ['Rogue_Body', 'Rogue_ArmLeft', 'Rogue_ArmRight'];
-const HEAD = 'Rogue_Head';
-/** The palette's green cloth, and its brown leather (skin is brighter, so it stays out). */
-const isCloth = (h: number, s: number) => h > 130 && h < 205 && s > 0.6;
-const isLeather = (h: number, s: number, v: number) => h < 30 && s > 0.42 && v < 0.85;
-/** Same grays as the wolves. */
-const FUR = ['#36383b', '#7f8286'] as const;
-const STEEL = ['#66717e', '#d3dbe4'] as const;
-const SWORD_TINT: Record<string, string> = { woodenSword: '#c08a52', ironBlade: '#ffffff' };
-/** Combat swings play once over the base loop. The chop clip is not one of them: gathering loops it. */
-const KICK = 'Unarmed_Melee_Attack_Kick';
-const SWINGS = ['1H_Melee_Attack_Slice_Diagonal', '1H_Melee_Attack_Slice_Horizontal'];
-/** Offset inside the right hand slot, as the Adventurers rig carries its one-handed weapons. */
-const IN_HAND = { y: 0.0333, rotY: Math.PI };
-
-/** A low-poly pickaxe in the KayKit style (the packs have none): ash handle, iron head. */
-function makePickaxe(): THREE.Object3D {
-  const g = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: '#8a5a32', flatShading: true });
-  const iron = new THREE.MeshStandardMaterial({ color: '#8d949c', metalness: 0.3, roughness: 0.6, flatShading: true });
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.15, 6), wood);
-  handle.position.y = 0.32;
-  const collar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), iron);
-  collar.position.y = 0.86;
-  g.add(handle, collar);
-  // Two tapered picks curving down from the collar.
-  for (const side of [-1, 1]) {
-    const pick = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.55, 5), iron);
-    pick.position.set(side * 0.3, 0.8, 0);
-    pick.rotation.z = -side * (Math.PI / 2 + 0.35);
-    g.add(pick);
-  }
-  g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
-  return g;
-}
-
-/** A round iron-rimmed shield, built to hang on the left hand slot. */
-function makeShield(): THREE.Object3D {
-  const g = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: '#6b4a2b', flatShading: true });
-  const iron = new THREE.MeshStandardMaterial({ color: '#aab4c0', metalness: 0.3, roughness: 0.5, flatShading: true });
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.08, 16), wood);
-  disc.rotation.x = Math.PI / 2;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 6, 16), iron);
-  const boss = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6), iron);
-  boss.position.z = 0.05;
-  g.add(disc, rim, boss);
-  for (const r of [0, Math.PI / 2]) {
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.09, 0.03), iron);
-    band.position.z = 0.05;
-    band.rotation.z = r;
-    g.add(band);
-  }
-  // Out past the knuckles, so the fist stays behind it.
-  g.position.z = 0.2;
-  g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
-  return g;
-}
-
-/** An open-faced iron helmet, sized to sit over the hood on the head bone. */
-function makeHelmet(): THREE.Object3D {
-  const g = new THREE.Group();
-  const iron = new THREE.MeshStandardMaterial({ color: '#b4bec9', metalness: 0.3, roughness: 0.5, flatShading: true, side: THREE.DoubleSide });
-  const trim = new THREE.MeshStandardMaterial({ color: '#7d8896', metalness: 0.3, roughness: 0.6, flatShading: true });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.64, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), iron);
-  // Sides and back only: the face (+z) stays open.
-  const gap = 1.9;
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.6, 0.42, 14, 1, true, gap / 2, Math.PI * 2 - gap), iron);
-  skirt.position.y = -0.2;
-  const brow = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.05, 6, 20), trim);
-  brow.rotation.x = Math.PI / 2;
-  const crest = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.05, 6, 12, Math.PI), trim);
-  crest.rotation.y = Math.PI / 2;
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.3, 0.06), trim);
-  nose.position.set(0, -0.14, 0.64);
-  g.add(dome, skirt, brow, crest, nose);
-  g.position.y = 0.6;
-  g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
-  return g;
-}
-
-/** Wolf ears for the fur hood. */
-function makeEars(): THREE.Object3D {
-  const g = new THREE.Group();
-  const fur = new THREE.MeshStandardMaterial({ color: '#8a8d92', flatShading: true });
-  const inner = new THREE.MeshStandardMaterial({ color: '#4e5054', flatShading: true });
-  for (const side of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 4), fur);
-    const dark = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 4), inner);
-    dark.position.set(0, -0.03, 0.07);
-    ear.add(dark);
-    ear.position.set(side * 0.33, 0.98, 0.05);
-    ear.rotation.z = -side * 0.3;
-    g.add(ear);
-  }
-  g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
-  return g;
-}
-
-type HandItem = 'sword' | 'axe' | 'pickaxe' | null;
-
-/** What the right hand holds this frame: the gathering tool while gathering, else the weapon. */
-function handItem(p: PlayerEntity): HandItem {
+/** What the hero is gathering, if anything. */
+function gathering(p: PlayerEntity): 'chop' | 'mine' | 'pick' | null {
   const c = p.cast;
-  if (c?.kind === 'gather') {
-    if (c.treeIndex !== undefined) return 'axe';
-    const n = c.targetId ? get(c.targetId) : undefined;
-    if (n?.type === 'node') return n.nodeType === 'tree' ? 'axe' : n.nodeType === 'herb' ? null : 'pickaxe';
-  }
-  const w = p.equipment.mainHand;
-  return !w ? null : config.items.gear[w].axeTier ? 'axe' : 'sword';
+  if (c?.kind !== 'gather') return null;
+  if (c.treeIndex !== undefined) return 'chop';
+  const n = c.targetId ? get(c.targetId) : undefined;
+  if (n?.type !== 'node') return null;
+  return n.nodeType === 'tree' ? 'chop' : n.nodeType === 'herb' ? 'pick' : 'mine';
 }
 
-/** Picks the looping base animation for this frame. */
-function characterLoop(p: PlayerEntity): string {
-  const c = p.cast;
-  if (c?.kind === 'gather') return c.name.startsWith('Pick') ? 'Interact' : '1H_Melee_Attack_Chop';
-  if (c?.ability === 'bandage') return 'Use_Item';
-  if (c?.ability === 'heavySwing') return 'Block';
-  if (controller.moving) {
-    if (controller.moveFwd < 0) return 'Walking_Backwards';
-    if (!controller.moveFwd && controller.moveStrafe) return controller.moveStrafe > 0 ? 'Running_Strafe_Right' : 'Running_Strafe_Left';
-    return 'Running_A';
-  }
-  return 'Idle';
-}
+/** The weapon comes out for a fight and goes back over the shoulder a few seconds after it. */
+const SHEATHE_AFTER = 6000;
 
 function PlayerModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
-  const gltf = useGltf('Rogue.glb');
-  const swordGltf = useGltf('gear/sword_1handed.gltf');
-  const axeGltf = useGltf('gear/axe_1handed.gltf');
-  const rig = useMemo(() => {
-    const root = cloneRigged(gltf.scene);
-    const torso: THREE.MeshStandardMaterial[] = [];
-    const heads: THREE.MeshStandardMaterial[] = [];
-    let hand: THREE.Object3D | undefined;
-    let offHand: THREE.Object3D | undefined;
-    let headBone: THREE.Object3D | undefined;
-    root.traverse((o) => {
-      if (CHAR_HIDDEN.includes(o.name)) o.visible = false;
-      // GLTFLoader drops the dot from node names: handslot.r arrives as handslotr.
-      if (o.name === 'handslotr' || o.name === 'handslot.r') hand = o;
-      if (o.name === 'handslotl' || o.name === 'handslot.l') offHand = o;
-      if (o.name === 'head') headBone = o;
-      if (o.name === HEAD) heads.push((o as THREE.Mesh).material as THREE.MeshStandardMaterial);
-      if (TORSO.includes(o.name)) torso.push((o as THREE.Mesh).material as THREE.MeshStandardMaterial);
-    });
-    const held: Record<Exclude<HandItem, null>, THREE.Object3D> = {
-      sword: cloneStatic(swordGltf.scene),
-      axe: cloneStatic(axeGltf.scene),
-      pickaxe: makePickaxe(),
-    };
-    for (const o of Object.values(held)) {
-      o.position.set(0, IN_HAND.y, 0);
-      o.rotation.set(0, IN_HAND.rotY, 0);
-      o.visible = false;
-      hand?.add(o);
-    }
-    // Worn pieces, shown while their gear is equipped.
-    const worn: Partial<Record<GearId, THREE.Object3D>> = {
-      ironShield: makeShield(),
-      ironHelmet: makeHelmet(),
-      wolfhideHelmet: makeEars(),
-    };
-    offHand?.add(worn.ironShield!);
-    headBone?.add(worn.ironHelmet!, worn.wolfhideHelmet!);
-    const plain = torso[0].map!;
-    const looks = {
-      plain,
-      fur: repaint(plain, isCloth, ...FUR),
-      steel: repaint(plain, isCloth, ...STEEL),
-      furHood: repaint(plain, isLeather, ...FUR),
-    };
-    const swordMats: THREE.MeshStandardMaterial[] = [];
-    held.sword.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) swordMats.push((o as THREE.Mesh).material as THREE.MeshStandardMaterial);
-    });
-    const mixer = new THREE.AnimationMixer(root);
-    const actions = new Map(gltf.animations.map((a) => [a.name, mixer.clipAction(a)]));
-    for (const name of [...SWINGS, KICK]) {
-      const a = actions.get(name);
-      if (a) {
-        a.setLoop(THREE.LoopOnce, 1);
-        a.clampWhenFinished = true;
-      }
-    }
-    return { root, held, worn, looks, swordMats, torso, heads, mixer, actions };
-  }, [gltf, swordGltf, axeGltf]);
-  const current = useRef<THREE.AnimationAction | null>(null);
-  const swingSeen = useRef(-1e9);
-  const swingUntil = useRef(0);
-  const swingIdx = useRef(0);
-
-  const play = (name: string, fade = 0.18) => {
-    const next = rig.actions.get(name);
-    if (!next || next === current.current) return;
-    next.reset().setEffectiveWeight(1).fadeIn(fade).play();
-    current.current?.fadeOut(fade);
-    current.current = next;
-  };
+  const inner = useRef<THREE.Group>(null);
+  const rig = useRig('hero.glb');
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, traveled: 0, pace: 0, heading: 0, fightAt: -1e9, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
 
   useFrame((_, dt) => {
     const g = group.current;
     const p = get(id);
-    if (!g || !p || p.type !== 'player') return;
+    if (!g || !inner.current || !p || p.type !== 'player') return;
     const { x, z } = controller.pos;
     const y = h(x, z);
     g.position.set(x, y, z);
     g.rotation.y = controller.yaw;
     overlay.setPosition(id, x, y, z);
 
-    const { chest, head } = p.equipment;
-    for (const m of rig.torso) m.map = chest === 'ironArmor' ? rig.looks.steel : chest === 'wolfhideJerkin' ? rig.looks.fur : rig.looks.plain;
-    for (const m of rig.heads) m.map = head === 'wolfhideHelmet' ? rig.looks.furHood : rig.looks.plain;
-    const wearing = Object.values(p.equipment);
-    for (const [g, o] of Object.entries(rig.worn)) o.visible = wearing.includes(g as GearId);
-
-    const w = p.equipment.mainHand;
-    const item = handItem(p);
-    for (const [k, o] of Object.entries(rig.held)) o.visible = k === item;
-    if (w) for (const m of rig.swordMats) m.color.set(SWORD_TINT[w] ?? '#ffffff');
-
-    // Melee swings play once over the base loop; running keeps the legs going.
+    const m = track.current;
     const now = performance.now();
-    const swingAt = animOf(id).swingAt;
-    if (swingAt > swingSeen.current) {
-      swingSeen.current = swingAt;
-      const name = animOf(id).kicked ? KICK : SWINGS[swingIdx.current++ % 2];
-      const clip = rig.actions.get(name)?.getClip();
-      swingUntil.current = now + (clip ? clip.duration * 1000 * 0.85 : 600);
-      rig.actions.get(name)?.reset();
-      play(name, 0.08);
-    } else if (now > swingUntil.current) {
-      play(characterLoop(p));
+    const a = animOf(id);
+    const dx = x - m.x;
+    const dz = z - m.z;
+    m.x = x;
+    m.z = z;
+    const step = Math.hypot(dx, dz);
+    const walking = controller.moving && step < 3;
+    if (walking) {
+      m.traveled += step;
+      // Turn the legs smoothly when the direction changes.
+      let d = Math.atan2(dx, dz) - controller.yaw - m.heading;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      m.heading += d * smoothing(dt, 14);
     }
-    const a = current.current;
-    if (a) a.timeScale = a.getClip().name === 'Running_A' && controller.sprintingNow ? 1.35 : 1;
-    rig.mixer.update(Math.min(dt, 0.1));
+    const pace = walking && dt > 0 ? Math.min(1.6, step / dt / config.player.runSpeed) : 0;
+    // Backing up and being slowed still use full strides, only fewer of them.
+    m.pace += ((pace > 0 ? Math.max(1, pace) : 0) - m.pace) * smoothing(dt, 12);
+
+    if (a.swingAt > m.swingAt) {
+      m.swingAt = a.swingAt;
+      const { kick, heavySwing } = config.abilities.abilities;
+      m.swing = a.ability === kick.name ? 'kick' : a.ability === heavySwing.name ? 'heavy' : m.swings++ % 2 ? 'across' : 'down';
+    }
+    const target = p.targetId ? get(p.targetId) : undefined;
+    const facingFoe = target?.type === 'enemy' && target.state !== 'dead' && Math.hypot(target.pos.x - x, target.pos.z - z) < 12;
+    const windingUp = p.cast?.ability === 'heavySwing';
+    if (facingFoe || windingUp || now - a.swingAt < 100 || now - a.hitAt < 100) m.fightAt = now;
+    const drawn = now - m.fightAt < SHEATHE_AFTER;
+    const gather = gathering(p);
+    const bandaging = p.cast?.ability === 'bandage';
+
+    dressHero(rig, {
+      equipment: p.equipment,
+      upgrades: p.upgrades,
+      drawn,
+      holding: gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather || bandaging ? 'nothing' : undefined,
+    });
+    poseHero(
+      rig,
+      {
+        time: now / 1000,
+        pace: m.pace,
+        traveled: m.traveled,
+        heading: m.heading,
+        armed: !!p.equipment.mainHand,
+        drawn,
+        shield: p.equipment.offHand === 'ironShield' && drawn && !gather && !bandaging,
+        gather,
+        bandaging,
+        windUp: windingUp ? castProgress(p.cast!) : null,
+        swing: m.swing,
+        sinceSwing: now - m.swingAt,
+        sinceHit: now - a.hitAt,
+      },
+      inner.current,
+    );
+    rig.settle(smoothing(dt, 26));
   });
   return (
     <group ref={group}>
-      <primitive object={rig.root} scale={CHAR_SCALE} />
+      <group ref={inner}>
+        <primitive object={rig.root} />
+      </group>
     </group>
   );
 }
@@ -357,6 +203,9 @@ function Telegraph({ sp, radius }: { sp: EnemySpecialConfig; radius: number }) {
   );
 }
 
+/** How long a hit's red glow takes to fade. */
+const HIT_GLOW_MS = 220;
+
 const castProgress = (c: { startedAt: number; endsAt: number }) =>
   Math.min(1, Math.max(0, (Date.now() - c.startedAt) / (c.endsAt - c.startedAt)));
 
@@ -368,7 +217,7 @@ function EnemyModel({ id }: { id: string }) {
   const radius = config.enemies.types[initial.enemyType].radius;
   const pos = useRef(new THREE.Vector3(initial.pos.x, h(initial.pos.x, initial.pos.z), initial.pos.z));
   const yaw = useRef(initial.yaw);
-  const rig = useRig(isOgre ? 'ogre' : 'wolf');
+  const rig = useRig(isOgre ? 'creatures/ogre.glb' : 'creatures/wolf.glb');
   // What the pose needs to remember between frames
   const track = useRef({
     speed: 0,
@@ -439,9 +288,14 @@ function EnemyModel({ id }: { id: string }) {
       );
       rig.settle(smoothing(dt, 20));
     }
-    const hover = uiStore.get().hoverId === id;
-    if (now - a.hitAt < 120 && !dead) setEmissive(g, '#ff2a1a', 0.5);
-    else if (hover && !dead) setEmissive(g, '#ffffff', 0.18);
+    // A faint glow invites a click, so what is already targeted goes without: in a fight the
+    // enemy keeps passing under the pointer, and would flicker.
+    const player = get(gameStore.get()!.playerId);
+    const targeted = player?.type === 'player' && player.targetId === id;
+    const hover = uiStore.get().hoverId === id && !targeted;
+    const sting = 1 - (now - a.hitAt) / HIT_GLOW_MS;
+    if (sting > 0 && !dead) setEmissive(g, '#c01408', 0.16 * sting);
+    else if (hover && !dead) setEmissive(g, '#ffe9c8', 0.045);
     else setEmissive(g, '#000000', 0);
 
     const sparkle = g.getObjectByName('sparkle');
@@ -461,7 +315,7 @@ function EnemyModel({ id }: { id: string }) {
       if (c && !dead) {
         const t = castProgress(c);
         // Gold, like the cast bar: there is no safe ground, so Kick it.
-        if (quake && now - a.hitAt >= 120) setEmissive(g, '#ffb020', 0.04 + 0.17 * t + 0.05 * Math.sin(now / 70));
+        if (quake) setEmissive(g, '#ffb020', 0.04 + 0.17 * t + 0.05 * Math.sin(now / 70));
         if (tele) {
           tele.visible = !quake;
           (tele.material as THREE.MeshBasicMaterial).opacity = 0.15 + 0.45 * t;
