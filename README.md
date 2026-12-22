@@ -43,9 +43,9 @@ On a phone or tablet the controls switch to touch, upright or sideways:
 
 | Touch | Action |
 | --- | --- |
-| Drag on the left half | Move, with a thumbstick wherever your thumb lands |
-| Drag on the right half | Orbit the camera; pinch there to zoom |
 | Tap the ground | Go there, around whatever is in the way |
+| Hold and drag | Run toward your finger; hold below yourself to back away |
+| Two fingers | Drag to orbit the camera, pinch to zoom |
 | Tap a node, body or building | Go to it and use it |
 | Tap an enemy | Select it; tap it again to close in |
 | Ability buttons | Turn to face the enemy and use the ability |
@@ -119,7 +119,7 @@ src/
   config/    Tuning JSON
   client/    React app: react-three-fiber scene and HTML HUD in one tree
     controller.ts  Input, local movement prediction, orbit camera
-    touch.ts       Fingers: thumbstick, camera, pinch and taps
+    touch.ts       Fingers: taps, running toward one, camera and zoom
     store.ts       Latest snapshot, event bus, UI state
     scene/         Terrain, forest, outpost, entities
     hud/           Frames, action bar, bag, nameplates, panels, map, debug

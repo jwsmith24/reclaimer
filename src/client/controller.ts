@@ -8,8 +8,10 @@ import { config, game, gameStore, localPlayer, onGameEvent, sendIntent, setUi, u
 const TURN_SPEED = 2.6; // radians per second for arrow-key turning
 const SEND_INTERVAL = 50;
 const DOUBLE_TAP_MS = 300;
-/** How fast the hero comes round to where a thumb or a tap sends them (radians per second). */
+/** How fast the hero comes round to where a finger sends them (radians per second). */
 const SWING_ROUND = 13;
+/** A finger this close to the hero's feet (CSS pixels) has him stand still. */
+const FINGER_REST = 22;
 /** Give up on a tapped destination after this long without getting nearer. */
 const STUCK_MS = 1500;
 /** Ways to try around something in the path, in radians off the straight line, nearest first. */
@@ -53,8 +55,9 @@ export const controller = {
   sprintRequested: false,
   lastForwardTapAt: 0,
   lastSentSprint: false,
-  /** The thumbstick, right and up positive, while a thumb is on it. Only its direction counts. */
-  stick: null as { x: number; y: number } | null,
+  /** The finger the hero is running toward, and where his feet are, both in CSS pixels on screen. */
+  finger: null as { x: number; y: number } | null,
+  feet: { x: 0, y: 0 },
   /** A finger is turning the camera. */
   looking: false,
   goal: null as Goal | null,
@@ -96,6 +99,15 @@ export const controller = {
       }
     }
     sendIntent({ type: 'cast', ability });
+  },
+
+  /** The way from the hero's feet to the finger, or null while it is right on top of him. */
+  courseToFinger(f: { x: number; y: number }): number | null {
+    const across = f.x - this.feet.x;
+    const up = this.feet.y - f.y;
+    if (Math.hypot(across, up) < FINGER_REST) return null;
+    // The ground is seen at a slant, which squashes it from top to bottom.
+    return this.camYaw - Math.atan2(across, up / Math.max(0.35, Math.sin(this.camPitch)));
   },
 
   /** The heading nearest to `course` with nothing in the way for the next few steps. */
@@ -146,6 +158,7 @@ export const controller = {
     }
     if (left > 0 && now - this.goalNearedAt < STUCK_MS) return this.wayAround(yawTo(this.pos, at), Math.min(1.4, dist(this.pos, at)));
     this.goal = null;
+    this.sprintRequested = false;
     if (left <= 0) this.onArrival = arrived;
     return null;
   },
@@ -170,9 +183,9 @@ export const controller = {
     let strafeIn = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
     let course: number | null = null;
     if (fwdIn || strafeIn || turn) this.goal = null;
-    else if (this.stick) {
+    else if (this.finger) {
       this.goal = null;
-      course = this.camYaw - Math.atan2(this.stick.x, this.stick.y);
+      course = this.courseToFinger(this.finger);
     } else course = this.courseToGoal(s);
     const foe = uiStore.get().touch ? livingTarget(s, p) : null;
     // Keep facing the enemy through a swing, and when standing near one. Otherwise face the way we go.
@@ -219,7 +232,7 @@ export const controller = {
     }
     // The camera swings back behind the character while running forward.
     if (course !== null || (foe && facing !== null)) {
-      // With a thumbstick it follows less the more you come toward it, or running back would spin it.
+      // It follows less the more you come toward it, or running back would spin it.
       const d = angleDiff(this.camYaw, facing!);
       if (!this.looking) this.camYaw += d * Math.min(1, dt * 0.9 * (1 + Math.cos(d)));
     } else if (!this.lmb && !this.rmb && (fwdIn > 0 || turn)) {
