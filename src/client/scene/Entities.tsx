@@ -61,7 +61,7 @@ function PlayerModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
   const rig = useRig('hero.glb');
-  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, heading: 0, fightAt: -1e9, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, heading: 0, course: 0, bank: 0, fightAt: -1e9, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -89,9 +89,17 @@ function PlayerModel({ id }: { id: string }) {
       d = Math.atan2(Math.sin(d), Math.cos(d));
       m.heading += d * smoothing(dt, 14);
     }
-    const pace = walking && dt > 0 ? Math.min(1.6, step / dt / config.player.runSpeed) : 0;
+    // Taken from the controls, not measured: uneven frames would make a measured pace jitter.
     // Backing up and being slowed still use full strides, only fewer of them.
-    m.pace += ((pace > 0 ? Math.max(1, pace) : 0) - m.pace) * smoothing(dt, 12);
+    const pace = !walking ? 0 : controller.sprintingNow ? config.player.sprintMultiplier : 1;
+    m.pace += (pace - m.pace) * smoothing(dt, 9);
+
+    // Lean into turns, as far as the speed and the tightness of the turn call for.
+    const course = controller.yaw + m.heading;
+    const bend = Math.atan2(Math.sin(course - m.course), Math.cos(course - m.course));
+    m.course = course;
+    const bank = dt > 0 ? THREE.MathUtils.clamp((bend / dt) * 0.07 * m.pace, -0.24, 0.24) : 0;
+    m.bank += (bank - m.bank) * smoothing(dt, 7);
 
     if (a.swingAt > m.swingAt) {
       m.swingAt = a.swingAt;
@@ -119,6 +127,7 @@ function PlayerModel({ id }: { id: string }) {
         pace: m.pace,
         stride: m.stride,
         heading: m.heading,
+        bank: m.bank,
         armed: !!p.equipment.mainHand,
         drawn,
         shield: p.equipment.offHand === 'ironShield' && drawn && !gather && !bandaging,
