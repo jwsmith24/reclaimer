@@ -179,7 +179,7 @@ describe('outpost', () => {
     game.drainEvents();
     game.handle({ type: 'build', entityId: p().id, building: 'lumberYard' });
     game.handle({ type: 'workOrder', entityId: p().id, building: 'lumberYard', output: 'plank', count: 1 });
-    expect(errors(game.drainEvents())).toEqual(['Already being built', 'Build the Lumber Yard first']);
+    expect(errors(game.drainEvents())).toEqual(['Already being repaired', 'Repair the Lumber Yard first']);
     expect(game.state.stash.wood).toBe(23);
     game.state.stash.wood -= 20;
     advance(100);

@@ -181,7 +181,7 @@ export interface StructureEntity extends BaseEntity {
   structure: StructureKind;
   name: string;
   plot?: BuildingId;
-  /** Nothing to do here, or not yet: a plot nobody is here to use, an opened tomb or strongbox, somebody too frightened to talk, a job nobody has asked for. */
+  /** Nothing to do here, or not yet: an opened tomb or strongbox, somebody too frightened to talk, a job nobody has asked for. */
   spent?: boolean;
   /** For people: which way they face, and whether they live at the outpost now. */
   yaw?: number;
@@ -340,6 +340,8 @@ export type Intent =
    * `treeIndex` is a decor tree (world.trees), which takes an Iron Axe to chop.
    */
   | { type: 'interact'; entityId: string; targetId?: string; lootAll?: boolean; treeIndex?: number }
+  /** Hear what somebody has to say. Interacting with one who has a trade only asks what you came for. */
+  | { type: 'chat'; entityId: string; targetId: string }
   | { type: 'takeLoot'; entityId: string; sourceId: string; item: ItemId }
   | { type: 'equip'; entityId: string; bagIndex: number }
   /** Taking off the quiver tips its arrows into the bag. */

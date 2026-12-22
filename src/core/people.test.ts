@@ -28,6 +28,10 @@ const has = (item: string) => p().bag.some((s) => s?.item === item);
 const talkTo = (id: string) => {
   game.handle({ type: 'interact', entityId: p().id, targetId: id });
   run(0.1);
+  // One with a trade asks what you came for first.
+  const asked = events.at(-1);
+  if (asked?.type === 'openPanel' && !asked.talk) game.handle({ type: 'chat', entityId: p().id, targetId: id });
+  run(0.1);
   const last = events.filter((e) => e.type === 'openPanel').at(-1);
   return last?.type === 'openPanel' ? last.talk : undefined;
 };
@@ -62,18 +66,44 @@ describe('people of the outpost', () => {
     expect(talkTo('edda')).toBe('edda-hello');
   });
 
-  it('shows no plot before there is somebody to use it', () => {
-    const shown = () => Object.values(game.state.entities).flatMap((e) => (e.type === 'structure' && e.plot && !e.spent ? [e.plot] : []));
-    outAndBack();
-    expect(game.state.entities.bess).toBeUndefined();
-    expect(shown()).toEqual(['lumberYard']);
+  it('leaves a building in ruins before there is somebody to use it, but lets you look', () => {
+    const { pos } = game.state.entities['plot-forge'];
+    Object.assign(game.state.stash, { plank: 10, ore: 15 });
+    go(pos.x, pos.z + 3);
+    game.drainEvents();
+    game.handle({ type: 'interact', entityId: p().id, targetId: 'plot-forge' });
+    expect(game.drainEvents()).toContainEqual(expect.objectContaining({ type: 'openPanel', panel: 'plot' }));
+    game.handle({ type: 'build', entityId: p().id, building: 'forge' });
+    expect(game.drainEvents()).toContainEqual(expect.objectContaining({ message: 'There is nobody here to work it' }));
+    expect(game.state.buildings.forge.construction).toBeNull();
+  });
+
+  it('makes a workshop and the one who works it a single thing to use, which asks what you came for', () => {
     game.state.told.push('joss-saved');
     go(0, 70);
     run(1.5);
-    expect(shown()).toEqual(['lumberYard', 'forge']);
+    const forge = game.state.entities['plot-forge'].pos;
+    for (const [dx, dz] of [[0, 3], [-3, 2], [4.2, 2.9]]) {
+      go(forge.x + dx, forge.z + dz);
+      events = [];
+      game.handle({ type: 'interact', entityId: p().id });
+      run(0.1);
+      const [opened] = events.filter((e) => e.type === 'openPanel');
+      expect(opened).toMatchObject({ panel: 'person', structureId: 'joss' });
+      expect(opened).not.toHaveProperty('talk');
+    }
+    // Asking is not hearing him out.
+    expect(game.state.told).toEqual(['joss-saved']);
+    // What he makes can be had from wherever he is standing.
+    game.state.buildings.forge.built = true;
+    game.state.stash.ore = 10;
+    const { pos } = game.state.entities.joss;
+    go(pos.x + 1, pos.z + 1);
+    game.handle({ type: 'workOrder', entityId: p().id, building: 'forge', output: 'ironBlade', count: 1 });
+    expect(game.state.buildings.forge.queue).toHaveLength(1);
   });
 
-  it('builds nothing without the carpenter', () => {
+  it('repairs nothing without the carpenter', () => {
     delete game.cfg.people.find((w) => w.id === 'edda')!.arrives;
     game.cfg.people.find((w) => w.id === 'edda')!.leaves = {};
     game.state.told.push('joss-saved');
@@ -83,7 +113,7 @@ describe('people of the outpost', () => {
     Object.assign(game.state.stash, { plank: 10, ore: 15 });
     go(pos.x, pos.z + 3);
     game.handle({ type: 'build', entityId: p().id, building: 'forge' });
-    expect(game.drainEvents()).toContainEqual(expect.objectContaining({ message: 'There is nobody here to build it' }));
+    expect(game.drainEvents()).toContainEqual(expect.objectContaining({ message: 'There is nobody here to repair it' }));
     expect(game.state.buildings.forge.construction).toBeNull();
   });
 

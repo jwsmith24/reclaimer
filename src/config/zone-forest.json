@@ -21,9 +21,9 @@
     { "id": "campfire", "structure": "campfire", "x": 0, "z": -15, "name": "Campfire" },
     { "id": "stash", "structure": "stash", "x": 5.5, "z": -12.5, "name": "Outpost Stash" },
     { "id": "board", "structure": "board", "x": -6.3, "z": -1.9, "name": "Rumor Board" },
-    { "id": "plot-lumberYard", "structure": "plot", "plot": "lumberYard", "x": 10, "z": -21.5, "name": "Building Plot (Lumber Yard)" },
-    { "id": "plot-forge", "structure": "plot", "plot": "forge", "x": -10, "z": -22.5, "name": "Building Plot (Forge)" },
-    { "id": "plot-tannery", "structure": "plot", "plot": "tannery", "x": -11, "z": -12, "name": "Building Plot (Tannery)" }
+    { "id": "plot-lumberYard", "structure": "plot", "plot": "lumberYard", "x": 10, "z": -21.5, "name": "Lumber Yard" },
+    { "id": "plot-forge", "structure": "plot", "plot": "forge", "x": -10, "z": -22.5, "name": "Forge" },
+    { "id": "plot-tannery", "structure": "plot", "plot": "tannery", "x": -11, "z": -12, "name": "Tannery" }
   ],
   "nodes": [
     { "type": "tree", "x": 30, "z": 15 }, { "type": "tree", "x": 38, "z": 24 }, { "type": "tree", "x": 22, "z": 30 },

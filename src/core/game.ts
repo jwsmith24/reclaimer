@@ -2,9 +2,9 @@
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
-import { clueTrails, loadConfig, type BuildingConfig, type GameConfig, type NodeConfig, type PersonConfig } from './config';
+import { clueTrails, loadConfig, type GameConfig, type NodeConfig, type PersonConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
-import { autoTarget, canFellOldTrees, canPay, costText, hasAbility, hasStrongboxKey, hasWorker, holds, isLootableBy, knownRecipes, livesHere, nearestInteraction, nextTalk, radiusOf, recipeCost, scrapOf, stockOf, totalArmor, treeGap } from './interact';
+import { autoTarget, canFellOldTrees, canPay, costText, hasAbility, hasStrongboxKey, hasWorker, holds, isLootableBy, knownRecipes, livesHere, nearestInteraction, nextTalk, radiusOf, recipeCost, scrapOf, stockOf, totalArmor, tenderOf, treeGap } from './interact';
 import type {
   AbilityId,
   BagEntity,
@@ -151,6 +151,12 @@ export class Game {
       case 'interact':
         if (intent.treeIndex !== undefined) return this.chopTree(p, intent.treeIndex);
         return this.interact(p, intent.targetId, !!intent.lootAll);
+      case 'chat': {
+        const who = this.entity(intent.targetId);
+        if (who?.type !== 'structure' || who.structure !== 'person' || who.spent) return;
+        if (!this.near(p, who.id)) return this.error(p, 'Too far away');
+        return this.talk(p, who);
+      }
       case 'takeLoot':
         this.takeLoot(p, intent.sourceId, intent.item);
         return;
@@ -436,7 +442,7 @@ export class Game {
     const { items, player } = this.cfg;
     const r = knownRecipes(this.state.flags, this.cfg).find((x) => x.output === item);
     if (!r) return;
-    if (!this.near(p, 'campfire')) return this.error(p, 'You need to be at the campfire');
+    if (!this.atWork(p, 'campfire')) return this.error(p, 'You need to be at the campfire');
     const cost = Object.entries(recipeCost(r, this.state.entities)) as [Material, number][];
     if (cost.some(([m, n]) => stockOf(this.state, p, m) < n)) return this.error(p, 'Not enough materials');
     // Taken from the bag first, which may be what makes room for the result.
@@ -1194,6 +1200,7 @@ export class Game {
       if (!t) return;
       if (t.type === 'enemy' && t.state !== 'dead') return this.setTarget(p, t.id);
       if (this.gap(p, t) > range) return this.error(p, 'Too far away');
+      t = tenderOf(t, this.state, this.cfg) ?? t;
     } else {
       const near = nearestInteraction(this.state, this.world, this.cfg, p.id, p.pos);
       if (!near) return this.error(p, 'Nothing to interact with nearby');
@@ -1211,7 +1218,7 @@ export class Game {
       const { structure } = t;
       if (structure === 'cryptDoor' || structure === 'cryptExit' || structure === 'tomb') return this.useCrypt(p, t);
       if (structure === 'mineDoor' || structure === 'mineExit') return this.useMine(p, t);
-      if (structure === 'person') return this.talk(p, t);
+      if (structure === 'person') return this.greet(p, t);
       if (structure === 'hunter') this.findHunter();
       if (structure === 'strongbox') return this.tryStrongbox(p, t);
       if (structure === 'job') return this.startJob(p, t);
@@ -1347,6 +1354,14 @@ export class Game {
     if (smith?.type === 'structure') smith.spent = false;
   }
 
+  /** Somebody with a trade asks what it is you want, once you have met. */
+  private greet(p: PlayerEntity, s: StructureEntity) {
+    const who = this.cfg.people.find((x) => x.id === s.id)!;
+    if (!who.trade || !s.settled || !who.talks.some((t) => this.state.told.includes(t.id))) return this.talk(p, s);
+    this.newcomers.delete(who.id);
+    this.emit({ type: 'openPanel', entityId: p.id, panel: 'person', structureId: s.id });
+  }
+
   private talk(p: PlayerEntity, s: StructureEntity) {
     const who = this.cfg.people.find((x) => x.id === s.id)!;
     this.newcomers.delete(who.id);
@@ -1371,11 +1386,6 @@ export class Game {
 
   private updateSites() {
     const { state } = this;
-    // There is no plot to see until somebody has come who could use what is built on it.
-    for (const [id, b] of Object.entries(this.cfg.buildings.buildings) as [BuildingId, BuildingConfig][]) {
-      const { built, construction } = state.buildings[id];
-      (state.entities[`plot-${id}`] as StructureEntity).spent = !built && !construction && !hasWorker(b, state);
-    }
     for (const j of this.cfg.jobs) (state.entities[j.id] as StructureEntity).spent = state.jobs.includes(j.id) || !holds(j.when, state);
   }
 
@@ -1597,6 +1607,11 @@ export class Game {
   // ------------------------------------------------------------------------
   // Outpost: stash, buildings, work orders
 
+  /** Close enough to have something made there, or to ask the one who makes it. */
+  private atWork(p: PlayerEntity, structureId: string) {
+    return this.near(p, structureId) || this.cfg.people.some((who) => who.trade?.at === structureId && livesHere(who.id, this.state) && this.near(p, who.id));
+  }
+
   private near(p: PlayerEntity, structureId: string, range = 8) {
     const s = this.entity(structureId);
     return !!s && dist(s.pos, p.pos) <= range;
@@ -1651,11 +1666,11 @@ export class Game {
     const bc = this.cfg.buildings.buildings[id];
     const bs = this.state.buildings[id];
     if (!bc || !bs) return;
-    if (!this.near(p, `plot-${id}`)) return this.error(p, 'You need to be at the building plot');
-    if (bs.built) return this.error(p, 'Already built');
-    if (bs.construction) return this.error(p, 'Already being built');
+    if (!this.atWork(p, `plot-${id}`)) return this.error(p, 'You need to be at the building');
+    if (bs.built) return this.error(p, 'Already repaired');
+    if (bs.construction) return this.error(p, 'Already being repaired');
     if (!hasWorker(bc, this.state)) return this.error(p, 'There is nobody here to work it');
-    if (!livesHere(this.cfg.buildings.builder, this.state)) return this.error(p, 'There is nobody here to build it');
+    if (!livesHere(this.cfg.buildings.builder, this.state)) return this.error(p, 'There is nobody here to repair it');
     if (!this.hasCost(bc.cost)) return this.error(p, 'Not enough materials in the stash');
     this.payCost(bc.cost);
     const { now } = this.state;
@@ -1666,8 +1681,8 @@ export class Game {
     const bc = this.cfg.buildings.buildings[id];
     const bs = this.state.buildings[id];
     if (!bc || !bs) return;
-    if (!this.near(p, `plot-${id}`)) return this.error(p, 'You need to be at the building');
-    if (!bs.built) return this.error(p, `Build the ${bc.name} first`);
+    if (!this.atWork(p, `plot-${id}`)) return this.error(p, 'You need to be at the building');
+    if (!bs.built) return this.error(p, `Repair the ${bc.name} first`);
     if (!hasWorker(bc, this.state)) return this.error(p, 'There is nobody here to work it');
     const wo = bc.workOrders.find((w) => w.output === output);
     if (!wo) return;
@@ -1694,7 +1709,7 @@ export class Game {
   private collect(p: PlayerEntity, id: BuildingId, out: WorkOutput) {
     const bs = this.state.buildings[id];
     if (!bs) return;
-    if (!this.near(p, `plot-${id}`)) return this.error(p, 'You need to be at the building');
+    if (!this.atWork(p, `plot-${id}`)) return this.error(p, 'You need to be at the building');
     const i = bs.ready.indexOf(out);
     if (i < 0) return this.error(p, 'Nothing is ready yet');
     if (isUpgrade(out)) {

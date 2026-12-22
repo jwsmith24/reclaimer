@@ -144,7 +144,7 @@ it('counts clues, and moves on past the ones that were skipped', () => {
   game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
   const { pos } = game.state.entities.anna;
   Object.assign(p.pos, { x: pos.x + 1, z: pos.z + 1 });
-  for (let i = 0; i < 2; i++) game.handle({ type: 'interact', entityId: p.id, targetId: 'anna' });
+  for (let i = 0; i < 2; i++) game.handle({ type: 'chat', entityId: p.id, targetId: 'anna' });
   expect(quest('crypt').status).toBe('active');
   game.state.cluesFound.push('clue-spoils');
   tick();

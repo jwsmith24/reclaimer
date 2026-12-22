@@ -3,6 +3,8 @@ import { Game } from './game';
 import { readSave } from './save';
 import type { EnemyEntity, GameEvent, PlayerEntity, StructureEntity } from './types';
 
+const isPerson = (g: Game, id: string) => g.cfg.people.some((who) => who.id === id);
+
 let game: Game;
 let events: GameEvent[];
 let now: number;
@@ -19,7 +21,7 @@ const run = (seconds: number) => {
 const use = (id: string) => {
   const { pos } = thing(id);
   go(pos.x, pos.z - 1.6);
-  game.handle({ type: 'interact', entityId: p().id, targetId: id });
+  game.handle({ type: isPerson(game, id) ? 'chat' : 'interact', entityId: p().id, targetId: id });
   run(0.1);
 };
 const quiet = () => {

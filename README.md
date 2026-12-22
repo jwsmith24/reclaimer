@@ -12,7 +12,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Hear out the corporal by the gate, then chop some wood for Edda, the carpenter who has come with you. She puts up the Lumber Yard and saws planks. Find a smith, have the Forge built, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
+You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Hear out the corporal by the gate, then chop some wood for Edda, the carpenter who has come with you. She repairs the Lumber Yard and saws planks. Find a smith, have the Forge built, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
 
 A short scene-setting card greets you once the world loads; sign the charter with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. If you have played before in this browser, it offers to continue instead. The corporal who brought you then hands it over, which starts the first quest, and that leads as far as the Iron Blade. Everything after that comes from people: they turn up at the outpost, and each has something for you to do. The rumor board is for word of what has been lost, such as your pack when you die.
 
@@ -57,9 +57,9 @@ Anna, who comes once the Lumber Yard stands, has a lead that suits a new arrival
 
 Closer to home, Bess used to cook at an inn named after the supper of a hunter who never came back. He lies in the woods to the east. What is left beside him teaches you to make arrows at the campfire. Show his weathered bow to Edda, the carpenter, and she will string it for you. That takes spider silk, and the spiders live in the old mine, whose mouth the ogre keeps closed until it is dead. The mine also has the richest ore in Thornwood.
 
-Most things can only be made by somebody who knows how. There is no plot to build on until the person who would work there has come. None of them has been here before: what they know of the place is what they have been told. The others turn up while you are out. The first person you meet is **Corporal Wick**, who has walked you there and stands by the gate with your charter. Hearing him out starts the first quest, and then he goes home. The carpenter has come with you:
+Most things can only be made by somebody who knows how. The outpost's three old buildings are still standing, just about, and each stays a ruin until the person who would work there has come. To have something made, go up to whoever makes it, or anywhere in their workshop: they ask whether you want something done or want to talk. None of them has been here before: what they know of the place is what they have been told. The others turn up while you are out. The first person you meet is **Corporal Wick**, who has walked you there and stands by the gate with your charter. Hearing him out starts the first quest, and then he goes home. The carpenter has come with you:
 
-- **Edda Rusk** is the carpenter. She is there from the start, wants to see 8 wood before anything else, and puts up every building. She works the Lumber Yard, strings Ferrow's bow, and after that makes Hunter's Bows (4 planks, 4 silk) and arrows, twice as many for the same wood and ore as you get at the campfire.
+- **Edda Rusk** is the carpenter. She is there from the start, wants to see 8 wood before anything else, and repairs every building. She works the Lumber Yard, strings Ferrow's bow, and after that makes Hunter's Bows (4 planks, 4 silk) and arrows, twice as many for the same wood and ore as you get at the campfire.
 - **Bess** cooks. She comes once you have roasted your first meat, because of the smell, and gets a meal out of 1 wolf meat instead of 2.
 - **Anna Tiller** works leather, so the Tannery needs her. She is out looking for her sister, and sees your fire: once the Lumber Yard stands, or you have found the missing three's camp. She asks you to find out what happened at the crypt.
 - **Joss Hadley** is the smith, so the Forge needs him. Goblins dragged his cart into the woods while he had his supper, and he went after his anvil. Two ruts lead from his camp by the road, just outside the gate, to where he is, some 60 m east, with three things to find on the way, and goblins come for him as you get near. He keeps two of them busy until you hit them, but he won't finish one off.
@@ -81,8 +81,8 @@ Tips:
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
 - Ore sits in clusters: the eastern rocks, the stony rise, and the creek ford, with two rich veins by the mine in the old ore camp.
 - Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood.
-- A building takes 30 seconds to go up once paid for, with a bar over its hammer. The work goes on while you are away.
-- Build the Tannery (10 wood, 5 planks) and stash 5 wolf pelts to stitch a Wolfhide Jerkin. Worn in the chest slot, it cuts damage taken by 15%. Three pelts make a Wolfhide Helmet (5%), and six make a Wolfhide Satchel: 3 more bag slots, kept for good even if you die.
+- A building takes 30 seconds to repair once paid for, with a bar over its hammer. The work goes on while you are away.
+- Repair the Tannery (10 wood, 5 planks) and stash 5 wolf pelts to stitch a Wolfhide Jerkin. Worn in the chest slot, it cuts damage taken by 15%. Three pelts make a Wolfhide Helmet (5%), and six make a Wolfhide Satchel: 3 more bag slots, kept for good even if you die.
 - At first the Forge knows only the Iron Blade. The rest are in the miners' smithing notes, locked in a strongbox at the old ore camp. Loot its key from the Mine Ogre, then open it to learn an Iron Axe (12 damage, fells old pines), Iron Shield (10% less damage taken), Iron Helmet (10%), and Iron Armor (25%). Armor from every slot adds up. Orders queue and run one at a time.
 - You start with a Wooden Sword (10 damage). Unarmed you hit for 4. The Forge's Iron Blade (14 damage) lands in your bag; click it to equip, and the old sword goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake empty-handed. A rumor about it goes up on the board. The pack never expires, and picking it up puts your weapon back in your hand.
@@ -124,12 +124,12 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `items.json` | Gear (weapon damage or armor per item), unarmed damage, campfire recipes, meals (health, energy, how long) |
 | `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, ogre special attacks |
 | `nodes.json` | Gather times, yields, respawn times, action prompt verbs |
-| `buildings.json` | Building costs and build times, work orders, work order speed |
+| `buildings.json` | What repairing each building costs and how long it takes, how it looks before, work orders, work order speed |
 | `zone-forest.json` | Intro text; outpost, node, pack, camp, and area positions; decor and fog settings |
 | `crypt.json` | The Morvane crypt: clues, goblins, rooms, zombies, tomb, and where it all stands |
 | `mine.json` | The old mine: rooms, timbers, fungus, cocoons, ore, and spiders |
 | `jobs.json` | Things to put right, such as the nests and props in the mine: where, what each costs and how long it takes. Also what the miners bring, how fast, and when they stop |
-| `people.json` | Who comes to live at the outpost: where they stand, what brings them, everything they say and in what order. Which building needs whom is `worker` in `buildings.json`, who puts them up is `builder` there, and the fight at the cart is `cart` in `zone-forest.json` |
+| `people.json` | Who comes to live at the outpost: where they stand, what brings them, everything they say and in what order. `trade` is what they make things at, and what they say when you come up to them. Which building needs whom is `worker` in `buildings.json`, who repairs them is `builder` there, and the fight at the cart is `cart` in `zone-forest.json` |
 | `rumors.json` | What the board says of a pack you dropped |
 
 The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you the bow with arrows, and teleport you to the ogre, the crypt, the old hunter, the mine, or back to base. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.

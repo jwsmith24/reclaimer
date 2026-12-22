@@ -7,9 +7,9 @@
     "steps": [
       {"text": "Go out through the gate and chop some wood for the carpenter", "doneWhen": {"type": "carrying", "item": "wood", "count": 8}},
       {"text": "Show Edda the wood", "doneWhen": {"type": "told", "talk": "edda-hello"}},
-      {"text": "Put 20 wood in the stash, and have Edda raise the lumber yard", "doneWhen": {"type": "built", "building": "lumberYard"}},
+      {"text": "Put 20 wood in the stash, and have Edda repair the lumber yard", "doneWhen": {"type": "built", "building": "lumberYard"}},
       {"text": "Follow the ruts that leave the road outside the gate, and find out whose cart it was", "doneWhen": {"type": "told", "talk": "joss-saved"}},
-      {"text": "Have the forge raised, with 10 planks and 15 iron ore", "doneWhen": {"type": "built", "building": "forge"}},
+      {"text": "Have the forge repaired, with 10 planks and 15 iron ore", "doneWhen": {"type": "built", "building": "forge"}},
       {"text": "Have Joss forge you an Iron Blade", "doneWhen": {"type": "flag", "flag": "ironBladeCrafted"}}
     ]
   },

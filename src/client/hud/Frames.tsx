@@ -3,7 +3,7 @@ import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, UpgradeId, WorkOutput } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
-import { autoTarget, canFellOldTrees, canPay, costText, hasAbility, hasStrongboxKey, nearestInteraction, nextTalk, totalArmor } from '../../core/interact';
+import { autoTarget, canFellOldTrees, canPay, costText, hasAbility, hasStrongboxKey, hasWorker, nearestInteraction, nextTalk, totalArmor } from '../../core/interact';
 import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, HideIcon, JerkinIcon, KeyIcon, LanternIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
@@ -482,7 +482,7 @@ export function buildProgress({ startedAt, endsAt }: { startedAt: number; endsAt
   return { done: Math.max(0, Math.min(1, (now - startedAt) / (endsAt - startedAt))), left: Math.max(0, Math.ceil((endsAt - now) / 1000)) };
 }
 
-/** Over the hammer of each building that is going up. */
+/** Over the hammer of each building being repaired. */
 export function BuildBars() {
   const going = useGame((s) => {
     const p = localPlayer(s)!;
@@ -799,7 +799,10 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   if (e.type === 'enemy') return { verb: 'Loot', icon: <PurseIcon /> };
   if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };
   if (e.type === 'structure') {
-    if (e.structure === 'plot' && e.plot) return s.buildings[e.plot].built ? BUILDING_ACTION[e.plot] : { verb: s.buildings[e.plot].construction ? 'Check' : 'Build', icon: <HammerIcon /> };
+    if (e.structure === 'plot' && e.plot) {
+      if (s.buildings[e.plot].built) return BUILDING_ACTION[e.plot];
+      return { verb: !s.buildings[e.plot].construction && hasWorker(config.buildings.buildings[e.plot], s) ? 'Repair' : 'Look', icon: <HammerIcon /> };
+    }
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
     if (e.structure === 'job') {

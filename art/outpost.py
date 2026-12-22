@@ -590,31 +590,216 @@ def tents():
 # Building plots
 
 
-def foundation():
-    """An unbuilt plot: footings of the last building, burned timbers, survey stakes and string."""
-    b, rnd = Builder(), random.Random(15)
-    low = lambda seed: lambda x: 0.42 + 0.5 * max(0, noise.noise(V((x * 0.9, seed, 0))) + 0.25)
-    masonry(b, rnd, -2.9, 2.9, -2.75, -2.25, low(1), 0.7)
-    masonry(b, rnd, -2.9, -0.9, 1.35, 1.8, low(2), 0.7)
-    for x in (-2.75, 2.7):
-        z = -2.2
-        while z < 1.4:
-            s = rnd.uniform(0.4, 0.62)
-            for y in range(1 + (rnd.random() < 0.45)):
-                b.block(G(x, 0.16 + y * 0.3, z + s / 2), (0.5, s, 0.33), STONE, rnd, 0, 0.09, 0.7)
-            z += s
-    b.log(G(-2.3, 0.15, -1.6), G(1.6, 0.75, 0.6), 0.15, 0.11, CHAR, 7, 0.3, 5, CHAR)
-    b.log(G(1.9, 0.1, -1.9), G(0.2, 0.32, 1.1), 0.12, 0.1, CHAR, 7, 0.3, 4, CHAR)
-    b.log(G(-2.35, -0.1, -2.1), G(-2.2, 1.9, -2.0), 0.15, 0.06, CHAR, 7, 0.3, 4, CHAR)
+GRAY = (0.120, 0.106, 0.088)  # wood nobody has oiled in sixty years
+
+
+def broken_post(b, x, z, h, lean=(0.0, 0.0), r=0.14):
+    """A post that has rotted through or been knocked askew, splintered at the top."""
+    top = G(x + lean[0], h, z + lean[1])
+    b.log(G(x, -0.15, z), top, r * 1.1, r * 0.9, GRAY, 7, 0.2, 3, moss_to=1.3)
+    for k in range(4):
+        a = k * 1.7 + x
+        q = top + G(math.cos(a) * r * 0.5, 0, math.sin(a) * r * 0.5)
+        b.tube([q - UP * 0.1, q + UP * (0.10 + 0.07 * (k % 3))], [r * 0.4, 0.008], 4, shade(CUT, 0.6))
+
+
+def rubble(b, rnd, x, z, spread, n, big=0.36):
+    for _ in range(n):
+        s = rnd.uniform(0.14, big)
+        b.block(G(x + rnd.gauss(0, spread), s * 0.28, z + rnd.gauss(0, spread)), (s * 1.3, s, s * 0.75), STONE, rnd, rnd.uniform(0, 3), 0.14, 0.6)
+
+
+def litter(b, rnd, x0, x1, z0, z1, n, color=GRAY):
+    """Boards lying where they came down."""
+    for _ in range(n):
+        x, z, a, L = rnd.uniform(x0, x1), rnd.uniform(z0, z1), rnd.uniform(0, 3.1), rnd.uniform(0.35, 0.8)
+        d = G(math.cos(a) * L, rnd.uniform(-0.03, 0.16), math.sin(a) * L)
+        c = G(x, 0.09, z)
+        b.box(c - d, c + d, rnd.uniform(0.18, 0.3), 0.035, shade(color, rnd.uniform(0.7, 1.2)), 2, 0.02)
+
+
+def shop_sign(b, kind, x, z, h, old=False):
+    """A post with a painted board hanging from it: a saw, an anvil or a hide, for those who can't read. An old one hangs by a corner."""
+    wood = GRAY if old else WOOD
+    paint = mix(BONE, wood, 0.55) if old else mix(BONE, wood, 0.15)
+    top = G(x + (0.12 if old else 0.0), h, z)
+    b.log(G(x, -0.15, z), top, 0.10, 0.085, wood, 7, 0.14, 3, moss_to=1.0 if old else 0.3)
+    b.log(top - UP * 0.16 - V((0.15, 0, 0)), top - UP * 0.16 + V((1.15, 0, 0)), 0.055, 0.05, wood, 6)
+    b.log(top - UP * 0.65, top - UP * 0.2 + V((0.45, 0, 0)), 0.04, 0.04, wood, 5)
+    tilt = 0.5 if old else 0.0
+    hook = top + V((0.22, 0, -0.22))
+    right, down = V((math.cos(tilt), 0, -math.sin(tilt))), V((-math.sin(tilt), 0, -math.cos(tilt)))
+    at = lambda u, v, out=0.0: hook + right * u + down * (v + 0.1) + G(0, 0, out)
+    for u in ((0.06,) if old else (0.06, 0.74)):
+        b.tube([at(u, -0.2) if not old else hook + UP * 0.1, at(u, 0.02)], [0.012, 0.012], 4, IRON)
+    for k in range(3):
+        b.box(at(0, 0.11 + k * 0.21), at(0.8, 0.11 + k * 0.21), 0.05, 0.205, shade(wood, 0.8 + 0.2 * (k % 2)), 3, 0.004)
+    shapes = {
+        "saw": [[(0.10, 0.22), (0.56, 0.16), (0.56, 0.42), (0.10, 0.34)], [(0.56, 0.18), (0.72, 0.16), (0.72, 0.46), (0.56, 0.42)]]
+        + [[(0.12 + k * 0.074, 0.345 + k * 0.012), (0.18 + k * 0.074, 0.355 + k * 0.012), (0.14 + k * 0.074, 0.43 + k * 0.012)] for k in range(6)],
+        "anvil": [[(0.26, 0.16), (0.70, 0.16), (0.70, 0.28), (0.26, 0.28)], [(0.08, 0.18), (0.27, 0.16), (0.27, 0.26)], [(0.38, 0.27), (0.58, 0.27), (0.56, 0.42), (0.40, 0.42)], [(0.28, 0.41), (0.68, 0.41), (0.68, 0.50), (0.28, 0.50)]],
+        "hide": [[(0.30, 0.12), (0.50, 0.12), (0.56, 0.32), (0.50, 0.46), (0.30, 0.46), (0.24, 0.32)], [(0.12, 0.14), (0.20, 0.09), (0.34, 0.20), (0.27, 0.28)], [(0.68, 0.14), (0.60, 0.09), (0.46, 0.20), (0.53, 0.28)],
+                 [(0.12, 0.50), (0.22, 0.55), (0.34, 0.42), (0.26, 0.34)], [(0.68, 0.50), (0.58, 0.55), (0.46, 0.42), (0.54, 0.34)], [(0.36, 0.45), (0.44, 0.45), (0.41, 0.60)]],
+    }
+    for shape in shapes[kind]:
+        n = len(shape)
+        for out in (0.032, -0.032):
+            b.add([at(u, v, out) for u, v in shape], [paint] * n, [G(0, 0, 1 if out > 0 else -1)] * n, [tuple(range(n))])
+
+
+def lumber_yard_ruin():
+    """The yard as it was left: half the roof on the ground, and a log still waiting to be sawn."""
+    b, rnd = Builder(), random.Random(41)
+    post(b, -3.3, -2.7, 2.6, color=GRAY)
+    broken_post(b, -0.4, -2.7, 2.45, (0.12, 0.05))
+    broken_post(b, 2.4, -2.7, 1.5, (0.1, -0.1))
+    broken_post(b, -3.3, 1.2, 3.4, (0.35, 0.15))
+    broken_post(b, 2.4, 1.2, 0.8)
+    rail(b, G(-3.6, 2.55, -2.7), G(-0.1, 2.45, -2.65), 0.1, GRAY)
+    rail(b, G(-3.3, 2.5, -3.0), G(-2.95, 3.45, 1.6), 0.09, GRAY)
+    rail(b, G(-1.7, 2.45, -3.0), G(-1.3, 3.0, -0.4), 0.08, GRAY)
+    rail(b, G(-3.2, 3.35, 1.3), G(0.6, 0.12, 2.1), 0.12, GRAY)  # the front beam, down at one end
+    boards(b, rnd, -3.8, -0.9, (2.6, -3.3), (3.35, -0.2), 4, GRAY, 0.3, 0.42)
+    boards(b, rnd, -0.2, 3.0, (0.12, 1.5), (1.75, -2.5), 6, GRAY, 0.2, 0.42)  # and the other half of the roof
+    for x in (0.3, 2.5):
+        rail(b, G(x, 1.65, -2.6), G(x + 0.1, 0.05, 1.7), 0.08, GRAY)
+    for k in range(6):  # the back wall
+        if k != 3:
+            b.box(G(-3.4, 0.25 + k * 0.29, -2.85), G(-0.4 - rnd.uniform(0, 1.3), 0.25 + k * 0.29 - (0.25 if k == 4 else 0), -2.85), 0.05, 0.27, GRAY, 4, 0.02)
+    # One trestle stands. The log has rolled off the other, and gone green.
+    for s in (-1, 1):
+        b.log(G(-2.3, 0, -0.4 + s * 0.65), G(-2.3, 1.35, -0.4 - s * 0.25), 0.08, 0.07, GRAY, 6)
+    b.log(G(-2.3, 0.75, -0.95), G(-2.3, 0.75, 0.15), 0.07, 0.07, GRAY, 6)
+    b.log(G(-2.9, 1.25, -0.35), G(-0.2, 0.2, 0.75), 0.31, 0.27, mix(BARK, MOSS, 0.35), 10, 0.25, 6)
+    b.log(G(-1.0, 0.1, 1.6), G(-0.5, 0.12, 2.8), 0.08, 0.07, GRAY, 6)
+    # The frame saw against the wall, red with rust
+    for x in (-3.0, -2.35):
+        b.box(G(x, 0.0, -2.3), G(x, 1.45, -2.72), 0.07, 0.07, GRAY, 2)
+    for y, z in ((0.05, -2.31), (1.4, -2.71)):
+        b.box(G(-3.12, y, z), G(-2.22, y, z), 0.09, 0.08, GRAY, 2)
+    b.box(G(-2.67, 0.05, -2.31), G(-2.67, 1.4, -2.71), 0.16, 0.014, RUST, 2)
+    for x, y in ((0, 0.2), (0.52, 0.18), (0.2, 0.55)):  # what is left of the log pile
+        b.log(G(-3.9 + x, y, 2.0), G(-3.8 + x, y - 0.03, 3.7), 0.23, 0.19, mix(BARK, MOSS, 0.45), 9, 0.25, 3)
+    litter(b, rnd, -2.6, 3.2, 1.2, 3.0, 11)
+    # A great log on its rollers, bitten half through, with the wedge still in it
+    b.log(G(-1.4, 0.42, 3.0), G(1.9, 0.40, 3.35), 0.33, 0.29, mix(BARK, MOSS, 0.3), 11, 0.2, 6)
+    for x in (-0.9, 1.3):
+        b.log(G(x, 0.08, 2.5), G(x + 0.1, 0.08, 3.8), 0.09, 0.08, GRAY, 6)
+    b.box(G(0.2, 0.66, 3.1), G(0.23, 0.92, 3.13), 0.16, 0.05, RUST, 1)
+    shop_sign(b, "saw", 3.0, 3.0, 2.3, old=True)
+    save(b, "lumber_yard_ruin")
+
+
+def forge_ruin():
+    """The hearth would outlast anything. What was over it has not."""
+    b, rnd = Builder(), random.Random(42)
+    post(b, -3.1, -2.7, 2.75, 0.17, GRAY)
+    broken_post(b, 3.1, -2.7, 2.6, (-0.2, 0.1), 0.17)
+    broken_post(b, -3.1, 1.5, 2.6, (0.5, -0.25), 0.17)
+    broken_post(b, 3.1, 1.5, 1.05, (0.05, 0.05), 0.17)
+    rail(b, G(-3.5, 2.75, -2.7), G(3.2, 2.6, -2.65), 0.12, GRAY)
+    rail(b, G(-3.1, 2.7, -3.1), G(-2.65, 2.6, 1.6), 0.12, GRAY)
+    for x, y in ((-3.1, 4.25), (-2.35, 4.1), (0.6, 3.75)):
+        rail(b, G(x, 2.75, -3.1), G(x + 0.1, y, -0.75), 0.09, GRAY)
+    rail(b, G(-3.6, 4.35, -0.65), G(0.9, 3.8, -0.75), 0.11, GRAY)
+    boards(b, rnd, -3.7, -2.2, (2.7, -3.3), (4.25, -0.75), 5, shade(GRAY, 0.9), 0.25)
+    boards(b, rnd, -0.3, 1.1, (2.7, -3.3), (3.5, -1.5), 3, shade(GRAY, 0.9), 0.4)
+    # Stone on three sides, where fire was kept: the back and one end still stand, the other has slid into the yard.
+    masonry(b, rnd, 0.1, 3.3, -3.0, -2.6, lambda x: 2.3 - 0.5 * abs(x - 1.2) + 0.5 * noise.noise(V((x * 1.3, 2, 0))), 0.6)
+    for z in range(9):
+        z0 = -2.6 + z * 0.45
+        masonry(b, rnd, 2.95, 3.35, z0, z0 + 0.46, max(0.3, 1.9 - z * 0.2 + 0.4 * noise.noise(V((z * 0.8, 5, 0)))), 0.6)
+        if z < 6:
+            masonry(b, rnd, -3.4, -3.0, z0, z0 + 0.46, max(0.3, 1.1 - z * 0.12 + 0.6 * noise.noise(V((z * 0.9, 9, 0)))), 0.7)
+    rubble(b, rnd, 2.5, 1.7, 0.5, 14, 0.45)
+    # The ridge beam, burned through the middle
+    b.log(G(-2.6, 2.5, 1.2), G(0.3, 0.9, 1.9), 0.13, 0.11, CHAR, 7, 0.3, 5, CHAR)
+    b.log(G(0.9, 0.12, 1.2), G(2.4, 0.9, -0.6), 0.13, 0.1, CHAR, 7, 0.3, 4, CHAR)
+    # The hearth, cold, with its chimney broken off short
+    hx = -1.2
+    masonry(b, rnd, hx - 1.15, hx + 1.15, -2.5, -0.95, 0.9, 0.5)
+    masonry(b, rnd, hx - 1.15, hx + 1.15, -2.55, -2.2, 1.5, 0.2, y0=0.9)
+    masonry(b, rnd, hx - 1.16, hx - 0.8, -2.2, -1.1, 0.9, 0.3, y0=0.9)
+    masonry(b, rnd, hx + 0.8, hx + 1.16, -2.2, -1.1, 0.4, 0.6, y0=0.9)
+    for k in range(4):
+        w, z1 = 2.2 - k * 0.36, -1.35 - k * 0.12
+        masonry(b, rnd, hx - w / 2, hx + w / 2 - 0.3, -2.55, z1, 0.3, 0.3, y0=1.8 + k * 0.3)
+    masonry(b, rnd, hx - 0.52, hx + 0.52, -2.5, -1.6, lambda x: 1.75 - 0.9 * (x - hx), 0.8, y0=3.0)
     for _ in range(14):
-        s = rnd.uniform(0.14, 0.34)
-        b.block(G(rnd.uniform(-2.3, 2.3), s * 0.3, rnd.uniform(-1.9, 2.6)), (s, s, s * 0.7), STONE, rnd, rnd.uniform(0, 3), 0.17, 0.4)
-    corners = [(-3.8, -3.3), (3.8, -3.3), (3.8, 3.3), (-3.8, 3.3)]
-    for (x, z), (x2, z2) in zip(corners, corners[1:] + corners[:1]):
-        b.log(G(x, -0.1, z), G(x + 0.04, 0.85, z), 0.055, 0.05, SAWN, 5)
-        b.tube([G(x, 0.7, z), G((x + x2) / 2, 0.55, (z + z2) / 2), G(x2, 0.7, z2)], [0.012] * 3, 3, ROPE)
-    noise.random()  # a sign stood here; skipping its number keeps every later model as it was
-    save(b, "foundation")
+        lump(b, G(hx + rnd.uniform(-0.62, 0.62), 0.93, rnd.uniform(-2.0, -1.15)), 0.14, 0.12, 0.06, mix(CHAR, SOIL, 0.6), rnd, 0.4, 3, 5)
+    rubble(b, rnd, 0.35, -1.3, 0.5, 16, 0.42)
+    rubble(b, rnd, -1.0, -0.2, 0.45, 9)
+    # Slag, and tools nobody came back for
+    for _ in range(9):
+        lump(b, G(-2.4 + rnd.gauss(0, 0.4), 0.05, 0.6 + rnd.gauss(0, 0.35)), 0.24, 0.2, 0.13, shade(IRON, 0.6), rnd, 0.5, 4, 6)
+    for x, z, a in ((0.2, 0.8, 0.4), (1.5, 0.7, 2.2), (0.9, 1.4, 1.2)):
+        d = G(math.cos(a) * 0.4, 0, math.sin(a) * 0.4)
+        b.tube([G(x, 0.06, z) - d, G(x, 0.07, z) + d], [0.022, 0.02], 5, RUST)
+        b.box(G(x, 0.08, z) + d * 0.85, G(x, 0.08, z) + d * 1.25, 0.24, 0.11, RUST, 1)
+    # The stump the anvil stood on, and the trough with a side gone
+    b.log(G(0.7, -0.05, 0.1), G(0.7, 0.5, 0.1), 0.36, 0.33, mix(BARK, MOSS, 0.4), 10, 0.25)
+    b.box(G(2.0, 0.32, -1.6), G(2.0, 0.3, 0.1), 0.08, 0.5, GRAY, 3)
+    b.box(G(2.5, 0.05, -1.5), G(2.75, 0.07, 0.15), 0.5, 0.07, GRAY, 3)
+    b.box(G(2.0, 0.32, -1.6), G(2.6, 0.32, -1.6), 0.08, 0.5, GRAY, 1)
+    for k in (0, 1, 3):  # a few boards of the back wall
+        b.box(G(0.6, 1.2 + k * 0.28, -2.85), G(3.1 - rnd.uniform(0, 0.8), 1.2 + k * 0.28 - (0.3 if k == 3 else 0), -2.85), 0.05, 0.26, GRAY, 4, 0.02)
+    litter(b, rnd, -3.0, 0.4, 0.8, 2.8, 8)
+    shop_sign(b, "anvil", -3.8, 3.1, 2.35, old=True)
+    save(b, "forge_ruin")
+
+
+def tannery_ruin():
+    """Thatch lasts about twenty years. This has been left for three times that."""
+    b, rnd = Builder(), random.Random(43)
+    old = mix(shade(THATCH, 0.5), MOSS, 0.3)
+    post(b, -3.7, -3.0, 2.55, color=GRAY)
+    post(b, 0, -3.0, 2.45, color=GRAY)
+    broken_post(b, 3.7, -3.0, 1.3, (0.15, 0))
+    broken_post(b, -3.7, -0.35, 3.15, (0.15, 0.1))
+    broken_post(b, 0, -0.35, 2.7, (0.3, 0.1))
+    broken_post(b, 3.7, -0.35, 0.7)
+    rail(b, G(-4.0, 2.5, -3.0), G(0.4, 2.45, -3.0), 0.1, GRAY)
+    rail(b, G(0.1, 2.4, -3.0), G(3.9, 0.9, -2.7), 0.1, GRAY)
+    rail(b, G(-4.0, 3.1, -0.3), G(0.5, 2.7, -0.25), 0.1, GRAY)
+    for x, y in ((-3.7, 3.2), (-2.4, 3.1), (-1.2, 2.95), (0.05, 2.8)):
+        rail(b, G(x, 2.45, -3.3), G(x + 0.1, y, 0.05), 0.07, GRAY)
+    thatch(b, rnd, -4.1, -2.5, (2.5, -3.5), (3.35, 0.25), 7, old, 0.6)
+    thatch(b, rnd, -2.5, -0.9, (2.5, -3.5), (2.95, -1.6), 4, old, 0.8)
+    # The other half has come down in one piece, and things grow on it.
+    thatch(b, rnd, 0.6, 4.1, (0.22, 0.7), (1.15, -2.6), 6, mix(old, MOSS, 0.35), 0.5)
+    for _ in range(9):
+        lump(b, G(rnd.uniform(0.3, 3.8), 0.05, rnd.uniform(0.4, 1.2)), rnd.uniform(0.3, 0.6), rnd.uniform(0.2, 0.4), 0.14, old, rnd, 0.5, 4, 8)
+    # A drying frame with nothing on it, going over
+    for x in (-3.2, -1.2):
+        b.log(G(x, -0.1, -1.3), G(x + 0.3, 2.2, -1.75), 0.08, 0.065, GRAY, 7, 0.15, 3)
+    b.log(G(-3.3, 0.35, -1.4), G(-0.9, 0.38, -1.4), 0.06, 0.055, GRAY, 6)
+    b.log(G(-3.05, 1.95, -1.7), G(-0.75, 1.75, -1.65), 0.06, 0.055, GRAY, 6)
+    b.sheet(lambda u, v: G(-2.9 + u * 0.5, 1.85 - v * (0.7 + 0.25 * math.sin(u * 9)), -1.66 + 0.05 * math.sin(u * 7 + v * 3)), 6, 5, shade(WOLF, 0.4), 0.5)
+    # The soaking tub, burst: staves in a ring, and lying about
+    for k in range(14):
+        a = k / 14 * math.tau
+        c, out = G(2.4 + math.cos(a) * 0.76, 0, 2.2 + math.sin(a) * 0.76), G(math.cos(a), 0, math.sin(a))
+        side = out.cross(UP) * 0.02
+        if k in (1, 2, 3, 4):
+            b.box(c + out * 0.15 + UP * 0.04, c + out * 1.05 + UP * 0.06 + side, 0.3, 0.05, shade(GRAY, 0.8), 2, 0.02)
+        else:
+            b.box(c, c + out * rnd.uniform(0.08, 0.22) + UP * rnd.uniform(0.55, 0.95), 0.32, 0.05, shade(GRAY, rnd.uniform(0.7, 1.1)), 2, 0.02)
+    b.tube([G(2.4 + math.cos(k / 16 * math.tau) * 0.86, 0.06 + 0.16 * (k % 16 > 8), 2.3 + math.sin(k / 16 * math.tau) * 0.86) for k in range(17)], [0.022] * 17, 4, RUST)
+    # The bench, on three of its legs
+    b.box(G(-2.35, 0.55, 1.65), G(-0.05, 0.3, 1.65), 0.38, 0.09, GRAY, 4, 0.02)
+    b.box(G(-2.35, 0.55, 2.04), G(-0.9, 0.42, 2.04), 0.36, 0.09, GRAY, 3, 0.02)
+    for x, z in ((-2.1, 1.55), (-2.1, 2.1), (-0.3, 1.6)):
+        b.log(G(x, 0, z), G(x, 0.5 if x < -1 else 0.3, z), 0.055, 0.06, GRAY, 6)
+    litter(b, rnd, -3.4, 0.4, -0.4, 1.2, 6)
+    # Two more frames out in front, one with half a hide still laced to it
+    for x, turn, h in ((-3.2, 0.25, 2.0), (-0.6, -0.2, 1.75)):
+        for s in (-0.75, 0.75):
+            b.log(G(x + s, -0.1, 2.9 + s * turn), G(x + s + 0.12, h - 0.15 * (s > 0), 2.8 + s * turn), 0.075, 0.06, GRAY, 7, 0.15, 3)
+        for y in (0.35, h - 0.3):
+            b.log(G(x - 0.95, y, 2.88 - 0.95 * turn), G(x + 1.0, y - 0.06, 2.86 + 1.0 * turn), 0.055, 0.05, GRAY, 6)
+    b.sheet(lambda u, v: G(-3.85 + u * 1.25, 1.66 - v * (0.75 + 0.35 * abs(math.sin(u * 7))), 2.72 + (u * 1.25 - 0.62) * 0.25 + 0.05 * math.sin(u * 6 + v * 3)), 9, 6, shade(WOLF, 0.62), 0.5)
+    shop_sign(b, "hide", 2.9, 3.35, 2.2, old=True)
+    save(b, "tannery_ruin")
 
 
 def lumber_yard():
@@ -642,6 +827,7 @@ def lumber_yard():
     for x, y in ((0, 0.24), (0.5, 0.24), (1.0, 0.24), (0.25, 0.67), (0.75, 0.67), (0.5, 1.1)):  # the log pile
         dz = rnd.uniform(-0.15, 0.15)
         b.log(G(-3.9 + x, y, 1.9 + dz), G(-3.85 + x, y, 3.9 + dz), 0.24, 0.22, BARK, 9, 0.2, 3)
+    shop_sign(b, "saw", 3.0, 3.0, 2.4)
     save(b, "lumber_yard")
     # The frame saw; it works up and down in code while planks are being cut.
     b = Builder()
@@ -715,6 +901,7 @@ def forge():
         x = 1.0 + k * 0.45
         b.box(G(x, 2.3 - h, -2.76), G(x, 2.3, -2.76), 0.04, 0.03, IRON, 1)
         b.box(G(x - 0.1, 2.3 - h, -2.75), G(x + 0.1, 2.3 - h, -2.75), 0.06, 0.09, IRON, 1)
+    shop_sign(b, "anvil", -3.8, 3.1, 2.45)
     save(b, "forge")
 
     b = Builder()  # weapon rack
@@ -804,6 +991,7 @@ def tannery():
     b.log(G(0.55, 0.15, 2.9), G(0.75, 1.05, 1.5), 0.2, 0.18, SAWN, 9, 0.1)
     b.log(G(0.5, 0, 1.65), G(0.72, 0.9, 1.7), 0.05, 0.05, DARK, 5)
     b.log(G(1.0, 0, 1.65), G(0.78, 0.9, 1.7), 0.05, 0.05, DARK, 5)
+    shop_sign(b, "hide", 2.9, 3.35, 2.3)
     save(b, "tannery")
 
     b = Builder()
@@ -1169,7 +1357,7 @@ def strongbox():
     save(b, "strongbox_lid", floor=0.6, ground=False)
 
 
-ALL = (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, smith_cart, road_camp, tongs, anvil_block, tents, foundation, lumber_yard, forge, tannery, mine, mine_cart, mill, spoil, bones, signpost, hammer, strongbox, ivy)
+ALL = (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, smith_cart, road_camp, tongs, anvil_block, tents, lumber_yard_ruin, forge_ruin, tannery_ruin, lumber_yard, forge, tannery, mine, mine_cart, mill, spoil, bones, signpost, hammer, strongbox, ivy)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

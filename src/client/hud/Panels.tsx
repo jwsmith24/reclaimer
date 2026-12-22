@@ -201,16 +201,55 @@ function HunterPanel() {
   );
 }
 
+/** What to press for what somebody does, and where it leads. While their workshop is in ruins, it is that which wants seeing to. */
+function useTrade(id: string) {
+  const { trade } = config.people.find((p) => p.id === id)!;
+  const ruin = useGame((s) => {
+    const at = trade && s.entities[trade.at];
+    return at?.type === 'structure' && at.plot && !s.buildings[at.plot].built ? at.plot : null;
+  });
+  const lives = useGame((s) => livesHere(id, s));
+  if (!trade || !lives) return null;
+  return {
+    greeting: trade.greeting,
+    ask: ruin ? `Repair the ${config.buildings.buildings[ruin].name}` : trade.ask,
+    open: () => setUi({ panel: { kind: trade.at === 'campfire' ? 'campfire' : 'plot', structureId: trade.at } }),
+  };
+}
+
+/** Somebody with a trade, asking what you came for. */
+function TradePanel({ id }: { id: string }) {
+  const who = config.people.find((p) => p.id === id)!;
+  const trade = useTrade(id);
+  const news = useGame((s) => !!nextTalk(who, s));
+  if (!trade) return null;
+  return (
+    <Modal title={who.name} onClose={close} low>
+      <p className="speech">{trade.greeting}</p>
+      <div className="row buttons">
+        <button className={news ? '' : 'primary'} onClick={trade.open}>
+          {trade.ask}
+        </button>
+        <button className={news ? 'primary' : ''} onClick={() => sendIntent({ type: 'chat', targetId: id })}>
+          {news ? 'Talk (something new)' : 'Talk'}
+        </button>
+        <button onClick={close}>Leave</button>
+      </div>
+    </Modal>
+  );
+}
+
 /** Somebody at the outpost, saying one thing at a time. */
 function PersonPanel({ id, talk }: { id: string; talk: string }) {
   const who = config.people.find((p) => p.id === id)!;
   const said = who.talks.find((t) => t.id === talk);
   // As it was on opening: somebody may arrive meanwhile, and the button must not change under a finger.
   const [more] = useState(() => !!said && !!nextTalk(who, gameStore.get()!));
+  const trade = useTrade(id);
   const [line, setLine] = useState(0);
   const text = said?.text ?? [talk === 'met' ? who.met!.text : who.smallTalk[Number(talk)].text];
   const last = line === text.length - 1;
-  const goOn = !last ? () => setLine(line + 1) : more ? () => sendIntent({ type: 'interact', targetId: id }) : close;
+  const goOn = !last ? () => setLine(line + 1) : more ? () => sendIntent({ type: 'chat', targetId: id }) : close;
   // E goes on as well, rather than starting to talk afresh.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -228,6 +267,7 @@ function PersonPanel({ id, talk }: { id: string; talk: string }) {
         <button className={!last || more || said?.close ? 'primary' : ''} onClick={goOn}>
           {!last ? 'Go on' : more ? (said?.reply ?? 'Go on') : (said?.close ?? 'Leave')}
         </button>
+        {last && !more && trade && <button onClick={trade.open}>{trade.ask}</button>}
       </div>
     </Modal>
   );
@@ -399,8 +439,8 @@ function BuildingPanel({ building }: { building: BuildingId }) {
   const nextOrder = next && bc.workOrders.find((w) => w.output === next.output);
   const dur = ((nextOrder?.seconds ?? 1) * 1000) / config.buildings.workOrderSpeed;
   return (
-    <Modal title={bs.built ? bc.name : `Building Plot: ${bc.name}`} onClose={close}>
-      <p className="flavor">{bc.description}</p>
+    <Modal title={bs.built ? bc.name : `${bc.name}, in ruins`} onClose={close}>
+      <p className="flavor">{bs.built ? bc.description : bc.ruin}</p>
       {work && (
         <>
           <div className="bar wo">
@@ -414,12 +454,13 @@ function BuildingPanel({ building }: { building: BuildingId }) {
       {!bs.built && !work && !wanting && !builder && <p className="clue-text">{config.buildings.builderHint}</p>}
       {!bs.built && !work && !wanting && builder && (
         <>
+          <p>{bc.description}</p>
           <div className="row">
             Cost: <Cost cost={bc.cost} />
           </div>
-          <p className="hint">Materials come from the stash, not your bag. Building takes {bc.buildSeconds} seconds.</p>
+          <p className="hint">Materials come from the stash, not your bag. Repairs take {bc.buildSeconds} seconds.</p>
           <button className="primary" disabled={!canPay(stash, bc.cost)} onClick={() => sendIntent({ type: 'build', building })}>
-            Build {bc.name}
+            Repair {bc.name}
           </button>
         </>
       )}
@@ -557,6 +598,7 @@ export function StructurePanels() {
   if (panel.kind === 'campfire') return <CampfirePanel />;
   if (panel.kind === 'clue') return <CluePanel id={panel.structureId} />;
   if (panel.kind === 'hunter') return <HunterPanel />;
+  if (panel.kind === 'person' && !panel.talk) return <TradePanel id={panel.structureId} />;
   if (panel.kind === 'person') return <PersonPanel key={panel.talk} id={panel.structureId} talk={panel.talk!} />;
   if (panel.kind === 'board') return <RumorBoardPanel />;
   if (panel.kind === 'plot' && plot) return <BuildingPanel building={plot} />;

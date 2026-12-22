@@ -3,6 +3,8 @@ import { Game } from './game';
 import type { EnemyEntity, GameEvent, PlayerEntity, StructureEntity } from './types';
 import { direction, heading, yawTo } from './world';
 
+const isPerson = (g: Game, id: string) => g.cfg.people.some((who) => who.id === id);
+
 function setup() {
   let t = 1_000_000;
   const game = new Game({ clock: () => t, seed: 1 });
@@ -18,7 +20,7 @@ function setup() {
     p().pos = { x, z };
     p().yaw = yaw;
   };
-  const use = (targetId: string) => game.handle({ type: 'interact', entityId: p().id, targetId });
+  const use = (targetId: string) => game.handle({ type: isPerson(game, targetId) ? 'chat' : 'interact', entityId: p().id, targetId });
   const enemy = (id: string) => game.state.entities[id] as EnemyEntity;
   const clearCrypt = () => {
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && e.enemyType === 'zombie') e.state = 'dead';

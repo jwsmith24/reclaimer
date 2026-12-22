@@ -43,6 +43,11 @@
       "z": -21.1,
       "yaw": 3.14
     },
+    "trade": {
+      "at": "plot-lumberYard",
+      "ask": "Order woodwork",
+      "greeting": "“I can listen and saw. What is it?”"
+    },
     "talks": [
       {
         "id": "edda-intro",
@@ -56,7 +61,7 @@
         "id": "edda-hello",
         "text": [
           "She picks out a length and looks along it. “Straight enough. Most of them bring me whatever has fallen over.”",
-          "“All right. Put twenty in the stash, and I'll have a lumber yard up. People will come and look at a new charter. They stay if there's a roof to work under.”"
+          "“All right. Put twenty in the stash, and I'll have the roof back on that lumber yard. People will come and look at a new charter. They stay if there's a roof to work under.”"
         ],
         "when": {
           "told": [
@@ -197,7 +202,7 @@
             "edda-hello"
           ]
         },
-        "text": "“Twenty wood, and I can start on the yard. I'd do it with less, but you'd have to hold it up.”"
+        "text": "“Twenty wood, and I can start on the yard. I'd do it with less, but you'd have to hold the roof up.”"
       },
       {
         "when": {
@@ -253,6 +258,11 @@
       ]
     },
     "arrival": "Someone is at the campfire, stirring your pot.",
+    "trade": {
+      "at": "campfire",
+      "ask": "Cook something",
+      "greeting": "“Hungry, or just cold? Sit down either way.”"
+    },
     "talks": [
       {
         "id": "bess-ferrow",
@@ -346,6 +356,11 @@
       ]
     },
     "arrival": "A woman is standing just inside the gate, muddy to the knees, looking at your fire.",
+    "trade": {
+      "at": "plot-tannery",
+      "ask": "Order leatherwork",
+      "greeting": "“Is it leather you want, or company? I can do one of them well.”"
+    },
     "talks": [
       {
         "id": "anna-hello",
@@ -457,6 +472,11 @@
       ]
     },
     "arrival": "The smith is here. He is looking at what is left of your forge, and shaking his head.",
+    "trade": {
+      "at": "plot-forge",
+      "ask": "Forge something",
+      "greeting": "“If it's bent, I didn't make it. What do you need?”"
+    },
     "talks": [
       {
         "id": "joss-saved",

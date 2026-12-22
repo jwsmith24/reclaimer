@@ -190,11 +190,13 @@ export interface WorkOrderConfig {
 export interface BuildingConfig {
   name: string;
   description: string;
+  /** What there is to see before it is repaired. */
+  ruin: string;
   cost: Partial<Record<Material, number>>;
   /** From paying for it until it stands. */
   buildSeconds: number;
   maxQueued: number;
-  /** Who does the work, by their id in people.json. The plot is not there until they are, and nothing is made without them. */
+  /** Who does the work, by their id in people.json. It stays in ruins until they come, and nothing is made without them. */
   worker?: string;
   /** Shown while they are not here, as in a save from before they were needed. */
   wantedHint?: string;
@@ -205,7 +207,7 @@ export interface BuildingConfig {
 
 export interface BuildingsConfig {
   workOrderSpeed: number;
-  /** Who puts the buildings up, and what is said of a plot while they are not here. */
+  /** Who puts the buildings right, and what is said at one while they are not here. */
   builder: string;
   builderHint: string;
   buildings: Record<BuildingId, BuildingConfig>;
@@ -390,6 +392,8 @@ export interface PersonConfig {
   met?: { x: number; z: number; yaw: number; text: string };
   /** Where they stand once their building is up. */
   work?: { building: BuildingId; x: number; z: number; yaw: number };
+  /** What they do for you: at which structure, the button that asks for it, and what they say when you come up to them. */
+  trade?: { at: string; ask: string; greeting: string };
   /** They turn up once this holds, while nobody is looking. Without it they are there from the start. */
   arrives?: When;
   /** And are gone again once this does. */
