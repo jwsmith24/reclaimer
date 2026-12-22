@@ -75,6 +75,8 @@ export interface AbilityConfig {
   /** Uses the weapon in this slot instead of the one in the main hand. */
   weaponSlot?: EquipSlot;
   castTime: number;
+  /** Moving doesn't break it. */
+  castWhileMoving?: boolean;
   /** Seconds before this ability can be used again, on top of the GCD. */
   cooldown?: number;
   /** Neither waits for nor triggers the global cooldown. */

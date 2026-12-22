@@ -554,7 +554,7 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   const swing = m.swing && SWINGS[m.swing];
   const swinging = !!swing && m.sinceSwing < swing.ms;
   if (m.windUp !== null) {
-    strike(LEAP_CLIP, windUpAt(m.windUp), smooth(m.windUp, 0, 0.18), 1);
+    strike(LEAP_CLIP, windUpAt(m.windUp), smooth(m.windUp, 0, 0.18), still);
     if (m.windUp > 0.5 && m.windUp < 0.8) r.turn('chest', Math.sin(m.time * 40) * 0.012);
   } else if (swing && swinging) {
     // On the move the special blows would lose their footwork, so they become plain ones.

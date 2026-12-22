@@ -629,6 +629,52 @@ describe('auto-targeting', () => {
   });
 });
 
+describe('moving while casting', () => {
+  const start = (ability: 'heavySwing' | 'bandage') => {
+    const s = setup();
+    const wolf = s.game.state.entities['pack-a-wolf-0'] as EnemyEntity;
+    wolf.hp = wolf.maxHp = 10_000;
+    s.p().maxHp = 10_000;
+    s.p().hp = 9_000;
+    s.p().bag[0] = { item: 'herb', count: 1 };
+    s.teleport(wolf.pos.x, wolf.pos.z - 2.5, 0);
+    s.game.handle({ type: 'target', entityId: s.p().id, targetId: wolf.id });
+    s.game.handle({ type: 'cast', entityId: s.p().id, ability });
+    expect(s.p().cast?.ability).toBe(ability);
+    const step = (dx: number, dz: number, yaw = 0) => {
+      s.advance(200);
+      s.game.handle({ type: 'move', entityId: s.p().id, pos: { x: s.p().pos.x + dx, z: s.p().pos.z + dz }, yaw });
+    };
+    return { ...s, step };
+  };
+
+  it('Heavy Swing carries on, and lands', () => {
+    const { game, advance, p, step } = start('heavySwing');
+    step(0.4, 0);
+    step(-0.4, 0);
+    expect(p().cast?.ability).toBe('heavySwing');
+    advance(1000);
+    expect(game.drainEvents().some((e) => e.type === 'damageDealt' && e.ability === 'Heavy Swing')).toBe(true);
+  });
+
+  it('Heavy Swing still needs its target in reach at the end, and costs nothing without', () => {
+    const { game, advance, p, step } = start('heavySwing');
+    for (let i = 0; i < 4; i++) step(0, -1.1, Math.PI);
+    const events = () => game.drainEvents();
+    advance(400);
+    const seen = events();
+    expect(p().cast).toBeNull();
+    expect(seen.some((e) => e.type === 'damageDealt' && e.ability === 'Heavy Swing')).toBe(false);
+    expect(p().energy).toBe(p().maxEnergy);
+  });
+
+  it('Bandage still breaks', () => {
+    const { p, step } = start('bandage');
+    step(0.4, 0);
+    expect(p().cast).toBeNull();
+  });
+});
+
 describe('interrupting the ogre', () => {
   function fight() {
     const s = setup();

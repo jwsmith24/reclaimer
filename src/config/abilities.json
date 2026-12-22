@@ -27,9 +27,10 @@
     "heavySwing": {
       "name": "Heavy Swing",
       "key": "3",
-      "description": "A 1 second wind-up for about 2.5x Strike damage. Moving interrupts it. Energy is spent when the swing lands.",
+      "description": "A 1 second wind-up for about 2.5x Strike damage. You can keep moving, but be in reach and facing your target at the end. Energy is spent when the swing lands.",
       "energyCost": 60,
       "castTime": 1,
+      "castWhileMoving": true,
       "weaponMultiplier": 7,
       "range": 3.5,
       "needsTarget": true

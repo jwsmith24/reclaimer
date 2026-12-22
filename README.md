@@ -50,7 +50,7 @@ Every lead offers a quest. Pick it up with Accept quest on the board; nothing go
 Tips:
 
 - Abilities need your target within melee range and roughly in front of you (a 120° cone). With nothing selected, an ability picks the nearest enemy in range. Auto-attack runs whenever you are in range and facing your target.
-- Moving cancels casts, channels, and gathering. Taking damage breaks gathering and Bandage.
+- Moving cancels Shoot, Bandage, and gathering, but not Heavy Swing. Taking damage breaks gathering and Bandage.
 - Bandage costs one herb from your bag. The stash hands back any resource: one, half, or all of it. Depositing never takes your gear. Gear in your bag can also be scrapped there for about half its materials, which go into the stash.
 - Wolves and goblins can drop herbs, wolf pelts, and wolf meat. The crypt's dead drop nothing. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the creature respawns. Meat has no use yet.
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
