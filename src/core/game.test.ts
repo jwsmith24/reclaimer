@@ -861,6 +861,19 @@ describe('scrapping gear', () => {
     expect(p().equipment.mainHand).toBe('woodenSword');
   });
 
+  it('takes worn gear as well, leaving its place empty', () => {
+    const { game, p, teleport } = setup();
+    const stash = game.state.entities['stash'];
+    teleport(stash.pos.x + 2, stash.pos.z);
+    const scrap = (item: 'woodenSword' | 'ironBlade') => game.handle({ type: 'scrap', entityId: p().id, bagIndex: null, item });
+    scrap('ironBlade'); // not what is worn
+    expect(p().equipment.mainHand).toBe('woodenSword');
+    scrap('woodenSword');
+    scrap('woodenSword');
+    expect(p().equipment.mainHand).toBeNull();
+    expect(game.state.stash.wood).toBe(2);
+  });
+
   it('never gives back more than the item cost', () => {
     const { items, buildings } = loadConfig();
     const costs = [
