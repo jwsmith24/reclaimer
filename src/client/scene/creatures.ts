@@ -85,6 +85,11 @@ export class Rig {
     b.share *= 1 - amount;
   }
 
+  /** The same for the whole body. */
+  fadeAll(amount: number) {
+    for (const name of this.bones.keys()) this.fade(name, amount);
+  }
+
   /** Mixes a recorded pose into a bone for this frame. What `turn` adds goes on top. */
   blend(name: string, q: THREE.Quaternion, weight: number) {
     const b = this.bones.get(name)!;
@@ -100,6 +105,13 @@ export class Rig {
     for (let i = 0; i < 3; i++) b.goal[i] += (to[i] - b.goal[i]) * weight;
     b.mix.multiplyScalar(1 - weight);
     b.share *= 1 - weight;
+  }
+
+  /** Where a point that sits on a bone at rest is now, in the world. */
+  point(name: string, rest: THREE.Vector3, out: THREE.Vector3) {
+    const b = this.bones.get(name)!;
+    b.bone.updateWorldMatrix(true, false);
+    return out.copy(rest).applyMatrix4(b.unbind).applyMatrix4(b.bone.matrixWorld);
   }
 
   /** Height of the lowest of some points, given where they sit on their bones at rest. */

@@ -1,4 +1,4 @@
-"""Builds the wolf and the Mine Ogre in Blender, headless. Run from the repo root:
+"""Builds the wolf, the mine spider and the Mine Ogre in Blender, headless. Run from the repo root:
 
     uv run --python 3.13 --with bpy==5.3.1 --with numpy art/creatures.py
 
@@ -343,6 +343,110 @@ def ogre():
     o.export(OUT, "ogre", 0.9, 0.42)
 
 
+# --------------------------------------------------------------------------
+# Mine Spider: pale and hairy, about as big as a wolf, and most of that is leg.
+
+SPIDER_BONES = [
+    ("body", None, (0, 0.62, 0.0), (0, 0.62, 0.40)),
+    ("belly", "body", (0, 0.66, -0.12), (0, 0.80, -0.95)),
+    ("jaw_l", "body", (0.075, 0.58, 0.40), (0.075, 0.36, 0.50)),
+    ("jaw_r", "body", (-0.075, 0.58, 0.40), (-0.075, 0.36, 0.50)),
+]
+# Each leg's direction from straight ahead, and how far out its knee, ankle and toe are
+SPIDER_LEGS = [(math.radians(a), knee, ankle, toe) for a, knee, ankle, toe in ((28, 0.66, 1.12, 1.42), (66, 0.58, 0.98, 1.24), (108, 0.56, 0.96, 1.22), (150, 0.70, 1.16, 1.50))]
+
+
+def spider_leg(s, i):
+    a, *out = SPIDER_LEGS[i]
+    hip = (s * 0.17, 0.60, 0.20 - i * 0.11)
+    at = lambda r, y: (hip[0] + s * math.sin(a) * r, y, hip[2] + math.cos(a) * r)
+    return hip, at(out[0] - 0.12, 1.08), at(out[1] - 0.12, 0.46), at(out[2] - 0.12, 0.0)
+
+
+for side, s in (("l", 1), ("r", -1)):
+    for i in range(4):
+        hip, knee, ankle, toe = spider_leg(s, i)
+        SPIDER_BONES += [(f"a{i}_{side}", "body", hip, knee), (f"b{i}_{side}", f"a{i}_{side}", knee, ankle), (f"c{i}_{side}", f"b{i}_{side}", ankle, toe)]
+
+
+def spider():
+    parts = [
+        Lump("body", (0, 0.63, 0.10), (0.215, 0.135, 0.27)),
+        Lump("body", (0, 0.68, 0.26), (0.13, 0.11, 0.17)),
+        Capsule("body", (0, 0.64, -0.10), 0.075, (0, 0.67, -0.22), 0.07),
+        Lump("belly", (0, 0.80, -0.58), (0.36, 0.33, 0.45)),
+        Lump("belly", (0, 0.74, -0.92), (0.16, 0.15, 0.16)),
+        Lump("jaw_l", (0.075, 0.53, 0.41), (0.066, 0.12, 0.075)),
+        Lump("jaw_r", (-0.075, 0.53, 0.41), (0.066, 0.12, 0.075)),
+    ]
+    for side, s in (("l", 1), ("r", -1)):
+        for i in range(4):
+            hip, knee, ankle, toe = spider_leg(s, i)
+            mid = tuple(p + (q - p) * 0.5 for p, q in zip(hip, knee))
+            thick = 0.062 if i in (0, 3) else 0.055
+            parts += [
+                Capsule(f"a{i}_{side}", hip, 0.052, mid, thick),
+                Capsule(f"a{i}_{side}", mid, thick, knee, 0.042),
+                Capsule(f"b{i}_{side}", knee, 0.044, ankle, 0.028),
+                Capsule(f"c{i}_{side}", ankle, 0.027, toe, 0.012),
+            ]
+    rnd = random.Random(9)
+    hide_, dark, pale = (0.100, 0.082, 0.066), (0.030, 0.025, 0.022), (0.230, 0.205, 0.165)
+
+    def hide(p, n):
+        x, y, z = p.x, p.z, -p.y
+        c = mix(hide_, dark, min(1, max(0, 0.35 + 1.4 * noise.noise(p * 4))))
+        if z < -0.2 and math.hypot(x, y - 0.8) < 0.42:  # a pale, broken pattern down the back of the belly
+            t = (z + 0.55) / 0.42
+            row = abs(((t * 3.2 + 0.5 * abs(x) * 4) % 1) - 0.5)
+            c = mix(c, pale, max(0, n.z) * (0.85 if row < 0.17 else 0.12) * max(0, 1 - abs(x) * 3.2))
+            c = mix(c, pale, 0.35 * max(0, -n.z))
+        else:
+            r = math.hypot(x, z)
+            if r > 0.42:  # banded legs
+                c = mix(c, pale, 0.55 * max(0, math.sin(r * 21)) ** 2)
+            elif n.z > 0.3 and abs(x) > 0.05:
+                c = mix(c, pale, 0.3)
+        return shade(c, 0.95 + 0.6 * noise.noise(p * 15))
+
+    o = Creature(SPIDER_BONES, parts, 0.018)
+    P, N, F = fuse(parts, 0.0135, 4, 7000)
+    o.b.add(P, [hide(p, n) for p, n in zip(P, N)], N, F)
+    o.tie()
+    # Bristles: standing off the legs, lying back along the belly
+    order = list(range(len(P)))
+    rnd.shuffle(order)
+    for i in order[:2600]:
+        p, n = P[i], N[i]
+        belly = -p.y < -0.2 and math.hypot(p.x, p.z - 0.8) < 0.45
+        away = V((p.x, p.y, 0)).normalized() if not belly else G(0, -0.15, -1)
+        flow = (n * (0.55 if belly else 0.95) + away * 0.6 + G(rnd.uniform(-0.3, 0.3), 0, rnd.uniform(-0.3, 0.3))).normalized()
+        L = rnd.uniform(0.6, 1.3) * (0.085 if belly else 0.055)
+        side = flow.cross(n)
+        if side.length < 0.05:
+            continue
+        side = side.normalized() * L * 0.075
+        c = hide(p, n)
+        o.b.add([p - side - n * 0.004, p + side - n * 0.004, p + flow * L], [shade(c, 0.9)] * 2 + [shade(c, 1.9)], [n] * 3, [(0, 1, 2)])
+        o.tie(lambda _, k=o.weights[i]: k)
+    # Eight eyes that catch whatever light there is
+    eye = (0.62, 0.70, 0.60)
+    for s in (-1, 1):
+        for x, y, z, r in ((0.040, 0.715, 0.418, 0.030), (0.092, 0.735, 0.375, 0.022), (0.052, 0.770, 0.375, 0.017), (0.125, 0.700, 0.330, 0.016)):
+            o.lump((s * x, y, z), (r, r, r), (0.010, 0.010, 0.011), "body", 6, 9)
+            o.lump((s * x + r * 0.25, y + r * 0.35, z + r * 0.75), (r * 0.34, r * 0.34, r * 0.3), eye, "body", 4, 6)
+        jaw = "jaw_l" if s > 0 else "jaw_r"
+        o.spike(G(s * 0.075, 0.44, 0.455), G(s * 0.040, 0.265, 0.435), 0.022, (0.016, 0.010, 0.010), jaw, 7, G(s * 0.015, 0, 0.045))
+        # Feelers
+        a, b, c = G(s * 0.13, 0.58, 0.33), G(s * 0.20, 0.62, 0.56), G(s * 0.17, 0.30, 0.68)
+        o.b.tube([a, a.lerp(b, 0.5) + G(0, 0.06, 0), b, b.lerp(c, 0.6) + G(0, 0, 0.03), c], [0.028, 0.030, 0.026, 0.024, 0.018], 7, hide_, 0.2)
+        o.tie("body")
+    for s in (-1, 1):
+        o.spike(G(s * 0.05, 0.74, -1.04), G(s * 0.075, 0.76, -1.17), 0.030, dark, "belly", 7)
+    o.export(OUT, "spider", 0.5, 0.45)
+
+
 noise.seed_set(1)
 wolf()
 ogre()
+spider()

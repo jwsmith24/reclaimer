@@ -15,6 +15,13 @@
       "clearWhen": { "type": "flag", "flag": "amuletFound" }
     },
     {
+      "id": "rumor-hunter",
+      "text": "Old Ferrow kept this outpost in venison until the winter he didn't come back. He never went far, only to the woods north-east of the gate, this side of the rocks. He had a fine bow. Nobody has found him, and it has to be said that nobody has looked very hard.",
+      "trigger": "gameStart",
+      "pointsTo": "hunter",
+      "clearWhen": { "type": "flag", "flag": "bowMended" }
+    },
+    {
       "id": "rumor-ridge",
       "text": "Scouts report a path beyond the ridge, past the old ore camp. No one has walked it in a generation.",
       "trigger": "ogreDefeated",

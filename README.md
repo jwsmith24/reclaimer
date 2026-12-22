@@ -30,6 +30,7 @@ A short scene-setting card greets you once the world loads; sign the charter wit
 | Shift-click / Shift+E | Take everything from your corpses within 10 m, no window |
 | 1–5 | Strike, Hamstring, Heavy Swing, Bandage, Kick (interrupt) |
 | 6 | Isaude's Mercy: heal fully, once every 30 minutes (while wearing the Morvane Amulet) |
+| 7 | Shoot an arrow, up to 22 m (once you have a bow and arrows) |
 | E | Interact with the nearest thing |
 | Esc | Clear target, cancel cast, close panels |
 | M | Hex map |
@@ -41,6 +42,8 @@ A short scene-setting card greets you once the world loads; sign the charter wit
 A compass along the top of the screen shows which way you are looking. North is straight out of the outpost gate, and the map (M) is drawn north up.
 
 The rumor board has a lead that suits a new arrival better than the ogre does: three people went looking for a crypt in the western woods and never came back. Start from where they were last seen, search what they left behind, and follow the directions. Clues you find are kept on the rumor board and marked on the map.
+
+Closer to home, an old hunter lies in the woods to the east. What is left beside him teaches you to make arrows, a bowstring, and a working bow out of his weathered one, all at the campfire. The string takes spider silk, and the spiders live in the old mine, whose mouth the ogre keeps closed until it is dead. The mine also has the richest ore in Thornwood.
 
 Every lead offers a quest. Pick it up with Accept quest on the board; nothing goes in the log until you do. A lead stays pinned until then, and anything you have already done for it counts. Dying pins one too, for getting your pack back. The current step of each tracked quest shows under your health, and the quest log (J) has every step so far. Untick Track there to keep a quest off the screen. Quests live in `src/config/quests.json`.
 
@@ -57,7 +60,10 @@ Tips:
 - At first the Forge knows only the Iron Blade. The rest are in the miners' smithing notes, locked in a strongbox at the old ore camp. Loot its key from the Mine Ogre, then open it to learn an Iron Axe (12 damage, fells old pines), Iron Shield (10% less damage taken), Iron Helmet (10%), and Iron Armor (25%). Armor from every slot adds up. Orders queue and run one at a time.
 - You start with a Wooden Sword (10 damage). Unarmed you hit for 4. The Forge's Iron Blade (14 damage) lands in your bag; click it to equip, and the old sword goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake empty-handed. A rumor about it goes up on the board. The pack never expires, and picking it up puts your weapon back in your hand.
-- The campfire whittles a new Wooden Sword for 5 wood from the stash, so a death never leaves you stuck.
+- The campfire makes a new Wooden Sword for 5 wood, so a death never leaves you stuck. Once you have found the hunter it also makes 10 arrows (2 wood, 1 ore), a bowstring (4 spider silk), and the Hunter's Bow (1 bowstring, once). It uses what is in your bag first, then the stash.
+- Shoot takes 1.2 seconds, and moving spoils it. Arrows stack to 30, stay in your bag, and are used up. The bow has a slot of its own, so your blade stays ready: the first blow in reach puts the bow away.
+- Mine spiders hang from the roof until you walk under them. Each usually leaves one or two silk.
+- An enemy that gives up the chase can't be hurt until it is back at its post. Then it can be fought again, at full health.
 - The Mine Ogre winds up Crushing Blow every 12 seconds. Watch its cast bar and the red area in front of it, then step out or around. Kick can't stop it.
 - Earthshatter is the ogre's bigger attack. It reaches the whole camp, so there is no dodging it: when the ogre glows gold and its cast bar turns gold, Kick (5) it. Kick has an 8 second cooldown and ignores the global one.
 
@@ -75,9 +81,10 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `buildings.json` | Building costs, work orders, work order speed |
 | `zone-forest.json` | Intro text; outpost, node, pack, camp, and area positions; decor and fog settings |
 | `crypt.json` | The Morvane crypt: clues, goblins, rooms, zombies, tomb, and where it all stands |
+| `mine.json` | The old mine: rooms, timbers, fungus, cocoons, ore, and spiders |
 | `rumors.json` | Scripted rumors and the death rumor templates |
 
-The debug panel (backtick) edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), and teleport you to the ogre or back to base. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
+The debug panel (backtick) edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you the bow with arrows, and teleport you to the ogre, the crypt, the old hunter, the mine, or back to base. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
 
 ## Architecture
 
@@ -113,7 +120,7 @@ src/
 
 ## World art
 
-Everything is our own, built in Blender by six scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, soil), `art/outpost.py` (the outpost, its buildings, and the old ore camp), `art/creatures.py` (the wolves and the ogre), `art/undead.py` (the goblins and the crypt's dead), `art/crypt.py` (the crypt inside and out, and what its visitors left) and `art/hero.py` (the hero, with every outfit and weapon). They share `art/kit.py` and `art/body.py`. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
+Everything is our own, built in Blender by seven scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, soil), `art/outpost.py` (the outpost, its buildings, and the old ore camp), `art/creatures.py` (the wolves, the ogre and the spiders), `art/undead.py` (the goblins and the crypt's dead), `art/crypt.py` (the crypt inside and out, and what its visitors left), `art/mine.py` (the mine, the old hunter and his arrows) and `art/hero.py` (the hero, with every outfit and weapon). They share `art/kit.py` and `art/body.py`. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/forest.py
@@ -121,12 +128,13 @@ uv run --python 3.13 --with bpy==5.3.1 --with numpy art/outpost.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/creatures.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/undead.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/crypt.py
+uv run --python 3.13 --with bpy==5.3.1 --with numpy art/mine.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/hero.py
 ```
 
-They write to `public/models/forest`, `outpost`, `crypt` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance. The hero and creatures have skeletons, mostly posed in code by `src/client/scene/hero.ts` and `creatures.ts`. `src/client/scene/Outpost.tsx` places the outpost and camp; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`. `Crypt.tsx` places the crypt.
+They write to `public/models/forest`, `outpost`, `crypt`, `mine` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance. The hero and creatures have skeletons, mostly posed in code by `src/client/scene/hero.ts` and `creatures.ts`. `src/client/scene/Outpost.tsx` places the outpost and camp; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`. `Crypt.tsx` places the crypt, and `Mine.tsx` the mine and the hunter.
 
-The hero's idles, walk, runs, sprint, armed strafe, attacks, block and door-opening, and the way the crypt's dead stand and walk, are [Mixamo](https://www.mixamo.com) clips, baked onto our skeleton as JSON in `src/client/scene/clips`. To add or replace one, download it as FBX and run: Goblins and the ogre borrow the hero's clips. Mixamo has nothing on four legs, so the wolf's walk, trot and gallop are worked out in `src/client/scene/wolf.ts`, which plants each paw and bends the leg to reach it.
+The hero's idles, walk, runs, sprint, armed strafe, attacks, block, door-opening and everything with the bow, and the way the crypt's dead stand and walk, are [Mixamo](https://www.mixamo.com) clips, baked onto our skeleton as JSON in `src/client/scene/clips`. To add or replace one, download it as FBX and run: Goblins and the ogre borrow the hero's clips. Mixamo has nothing on four legs, so the wolf's walk, trot and gallop are worked out in `src/client/scene/wolf.ts`, which plants each paw and bends the leg to reach it. The spider's eight legs are worked out the same way in `spider.ts`.
 
 ```bash
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/mixamo.py path/to/clip.fbx run

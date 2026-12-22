@@ -11,28 +11,36 @@ import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseGoblin, poseOg
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
 import { ForestModel, MIST_END } from './Forest';
-import { backingUp, dressHero, groundHero, heroStrides, poseHero, stillSwinging, WALK_LEAD, type HeroMotion, type Swing } from './hero';
+import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Swing } from './hero';
+import { poseSpider, spiderStride } from './spider';
+import { Arrows, useArrow } from './Arrows';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
 
 /** Timestamps of recent hits and swings per entity, for simple reactive animation. */
-const anim = new Map<string, { hitAt: number; swingAt: number; howlAt: number; mercyAt: number; ability: string | null }>();
+const anim = new Map<string, { hitAt: number; swingAt: number; shotAt: number; howlAt: number; mercyAt: number; ability: string | null }>();
 const animOf = (id: string) => {
   let a = anim.get(id);
-  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, howlAt: -1e9, mercyAt: -1e9, ability: null }));
+  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, shotAt: -1e9, howlAt: -1e9, mercyAt: -1e9, ability: null }));
   return a;
 };
 onGameEvent((e) => {
   if (e.type === 'howl') animOf(e.entityId).howlAt = performance.now();
   if (e.type === 'healed' && e.ability === config.abilities.abilities.mercy.name) animOf(e.targetId).mercyAt = performance.now();
+  if (e.type === 'shot') animOf(e.sourceId).shotAt = performance.now();
   if (e.type === 'damageDealt') {
     animOf(e.targetId).hitAt = performance.now();
+    // The arrow left the bow a moment ago.
+    if (e.ability === shoot.name) return;
     const src = animOf(e.sourceId);
     src.swingAt = performance.now();
     src.ability = e.ability ?? null;
   }
 });
+
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const nockTo = new THREE.Vector3();
 
 function setEmissive(group: THREE.Object3D, color: THREE.ColorRepresentation, intensity: number) {
   group.traverse((o) => {
@@ -58,7 +66,7 @@ function gathering(p: PlayerEntity): 'chop' | 'mine' | 'pick' | null {
 }
 
 /** The blow each ability strikes, by its name in the combat events. Anything else is a plain slash. */
-const { strike, hamstring, heavySwing, kick } = config.abilities.abilities;
+const { strike, hamstring, heavySwing, kick, shoot } = config.abilities.abilities;
 const SWINGS_OF: Record<string, Swing[] | undefined> = {
   [strike.name]: ['combo', 'lunge', 'spin'],
   [hamstring.name]: ['low'],
@@ -73,7 +81,7 @@ function pickSwing(ability: string, last: Swing | undefined): Swing | undefined 
 }
 
 /** How much of the opening clip each thing gets: a push for the door, a long heave for the tomb's lid. */
-const OPENING: Partial<Record<StructureKind, [number, number]>> = { cryptDoor: [0.05, 0.42], tomb: [0.05, 0.68], strongbox: [0.05, 0.42] };
+const OPENING: Partial<Record<StructureKind, [number, number]>> = { cryptDoor: [0.05, 0.42], tomb: [0.05, 0.68], strongbox: [0.05, 0.42], mineDoor: [0.05, 0.42] };
 function opening(p: PlayerEntity): number | null {
   const s = p.cast?.kind === 'gather' && p.cast.targetId ? get(p.cast.targetId) : undefined;
   const span = s?.type === 'structure' ? OPENING[s.structure] : undefined;
@@ -86,6 +94,11 @@ const SHEATHE_AFTER = 6000;
 const DRAW_MS = 750;
 const DRAW_IN_FIGHT_MS = 480;
 const SHEATHE_MS = 950;
+/** The same for the bow. */
+const BOW_OUT_MS = 700;
+const BOW_AWAY_MS = 850;
+/** The part of the cast that goes to fetching the bow, when it is still on the back. */
+const FETCH = 0.36;
 /** How long the amulet's light lasts. */
 const MERCY_MS = 1300;
 
@@ -113,8 +126,9 @@ function PlayerModel({ id }: { id: string }) {
   const inner = useRef<THREE.Group>(null);
   const rig = useRig('hero.glb');
   const shadow = useMemo(contactShadow, []);
+  const arrow = useArrow();
   const glow = useRef<THREE.Mesh>(null);
-  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'] });
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'] });
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -158,7 +172,7 @@ function PlayerModel({ id }: { id: string }) {
     m.going = walking;
     if (!atWalk || m.stride > 0.1) m.settingOff = false;
     if (walking) {
-      m.stride += heroStrides(step, pace, m.heading, atWalk);
+      m.stride += m.useBow && m.drawn ? bowStrides(step, m.heading, atWalk) : heroStrides(step, pace, m.heading, atWalk);
       // Turn the legs smoothly when the direction changes.
       let d = Math.atan2(dx, dz) - controller.yaw - m.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -189,10 +203,11 @@ function PlayerModel({ id }: { id: string }) {
     const target = p.targetId ? get(p.targetId) : undefined;
     const facingFoe = target?.type === 'enemy' && target.state !== 'dead' && Math.hypot(target.pos.x - x, target.pos.z - z) < 12;
     const windingUp = p.cast?.ability === 'heavySwing';
+    const shooting = p.cast?.ability === 'shoot';
     const inCombat = Object.values(gameStore.get()!.entities).some(
       (e) => e.type === 'enemy' && e.targetId === id && e.state !== 'dead' && e.state !== 'reset',
     );
-    if (inCombat || windingUp || now - a.swingAt < 100 || now - a.hitAt < 100 || (facingFoe && !m.facing)) {
+    if (inCombat || windingUp || shooting || now - a.swingAt < 100 || now - a.hitAt < 100 || (facingFoe && !m.facing)) {
       m.fightAt = now;
       m.drawn = true;
       m.byHand = false;
@@ -207,8 +222,25 @@ function PlayerModel({ id }: { id: string }) {
     controller.sheathePressed = false;
     m.facing = facingFoe;
     if (uiStore.get().drawn !== m.drawn) setUi({ drawn: m.drawn });
+    // Shooting brings out the bow, and the first blow struck by hand puts the blade back in it.
+    const blow = now - a.swingAt < 100 || windingUp;
+    const onlyBow = m.byHand && m.drawn && !p.equipment.mainHand && !!p.equipment.ranged;
+    if (shooting || now - a.shotAt < 100 || (onlyBow && !blow)) m.useBow = true;
+    else if (blow || !p.equipment.ranged || (!m.drawn && m.bow === 0)) m.useBow = false;
+    if (shooting && p.cast!.startedAt !== m.castAt) {
+      m.castAt = p.cast!.startedAt;
+      m.fetching = m.bow < 0.8;
+    }
+    const drawing = shooting ? castProgress(p.cast!) : 0;
+    const bowOut = m.useBow && m.drawn;
+    if (blow) m.bow = 0;
+    else if (shooting) m.bow = m.fetching ? Math.max(m.bow, Math.min(1, drawing / FETCH)) : 1;
+    else if (bowOut) m.bow = Math.min(1, m.bow + (dt * 1000) / BOW_OUT_MS);
+    else m.bow = Math.max(0, m.bow - (dt * 1000) / BOW_AWAY_MS);
+    const aim = !shooting ? null : m.fetching ? Math.max(0, (drawing - FETCH) / (1 - FETCH)) : 0.08 + 0.92 * drawing;
     // A blow can't wait for the draw to finish.
-    if (now - a.swingAt < 100 || windingUp) m.draw = 1;
+    if (m.useBow || m.bow > 0) m.draw = 0;
+    else if (blow) m.draw = 1;
     else if (m.drawn) m.draw = Math.min(1, m.draw + (dt * 1000) / (inCombat ? DRAW_IN_FIGHT_MS : DRAW_MS));
     else m.draw = Math.max(0, m.draw - (dt * 1000) / SHEATHE_MS);
     const gather = gathering(p);
@@ -219,6 +251,8 @@ function PlayerModel({ id }: { id: string }) {
       equipment: p.equipment,
       upgrades: p.upgrades,
       draw: m.draw,
+      bow: m.bow,
+      pulled: stringHeld(aim),
       holding: gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather || bandaging || push !== null ? 'nothing' : undefined,
     });
     const float = poseHero(
@@ -230,7 +264,7 @@ function PlayerModel({ id }: { id: string }) {
         stride: m.stride,
         heading: m.heading,
         bank: m.bank,
-        armed: !!p.equipment.mainHand,
+        armed: !!p.equipment.mainHand && m.bow === 0,
         drawn: m.draw > 0.7,
         draw: m.draw,
         hasShield: p.equipment.offHand === 'ironShield',
@@ -242,6 +276,11 @@ function PlayerModel({ id }: { id: string }) {
         sinceStop: now - m.stoppedAt,
         leftAhead: m.leftAhead,
         windUp: windingUp ? castProgress(p.cast!) : null,
+        bow: gather || bandaging || push !== null ? 0 : m.bow,
+        bowComing: bowOut,
+        aim: aim === null ? null : Math.min(1, aim),
+        sinceShot: now - a.shotAt,
+        bearing: target ? wrapAngle(Math.atan2(target.pos.x - x, target.pos.z - z) - controller.yaw) : 0,
         swing: m.swing,
         sinceSwing: now - m.swingAt,
         sinceHit: now - a.hitAt,
@@ -251,6 +290,12 @@ function PlayerModel({ id }: { id: string }) {
     // Running legs are already smooth, and easing them any more would only make them lag.
     rig.settle(smoothing(dt, 26 + 50 * Math.min(1, m.pace)));
     groundHero(rig, inner.current, float);
+    // The arrow lies between the hand on the string and the hand on the bow.
+    arrow.visible = arrowShows(aim) && !gather;
+    if (arrow.visible) {
+      rig.point('hand_r', STRING_HAND, arrow.position);
+      arrow.lookAt(rig.point('hand_l', BOW_HAND, nockTo));
+    }
     // The amulet at work: a ring of light opens around the hero, who glows and fades.
     const since = (now - a.mercyAt) / MERCY_MS;
     if (glow.current) {
@@ -263,6 +308,8 @@ function PlayerModel({ id }: { id: string }) {
     }
   });
   return (
+    <>
+    <primitive object={arrow} />
     <group ref={group}>
       <primitive object={shadow} />
       <mesh ref={glow} position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false} raycast={() => null}>
@@ -273,6 +320,7 @@ function PlayerModel({ id }: { id: string }) {
         <primitive object={rig.root} />
       </group>
     </group>
+    </>
   );
 }
 
@@ -280,7 +328,8 @@ function PlayerModel({ id }: { id: string }) {
 // Enemies
 
 interface Creature {
-  pose: (r: Rig, m: Motion, body: THREE.Object3D) => void;
+  /** Returns how high up its thread begins, for one that hangs from it. */
+  pose: (r: Rig, m: Motion, body: THREE.Object3D) => void | number | null;
   /** Meters per stride at a speed. */
   /** Points on the soles of its feet, for those whose clips were made for another build. */
   soles: [string, THREE.Vector3][] | null;
@@ -296,6 +345,7 @@ const CREATURES: Record<EnemyType, Creature> = {
   wolf: { pose: poseWolf, stride: wolfStride, soles: null, settle: 140, hit: { y: 0.75, size: [0.7, 1.3, 2.2] }, sparkle: 1.1 },
   ogre: { pose: poseOgre, stride: () => OGRE_STRIDE, soles: OGRE_SOLES, settle: 22, hit: { y: 2.05, size: [3, 4.1, 2.2] }, sparkle: 2.4 },
   goblin: { pose: poseGoblin, stride: goblinStride, soles: GOBLIN_SOLES, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
+  spider: { pose: poseSpider, stride: spiderStride, soles: null, settle: 70, hit: { y: 0.6, size: [1.9, 1.2, 2] }, sparkle: 1.1 },
   zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
 };
 
@@ -354,6 +404,9 @@ function Telegraph({ sp, radius }: { sp: EnemySpecialConfig; radius: number }) {
   );
 }
 
+/** Where a spider's thread ends, up in the dark. */
+const ROOF = 7;
+
 /** How long a hit's red glow takes to fade. */
 const HIT_GLOW_MS = 220;
 
@@ -365,6 +418,7 @@ function EnemyModel({ id }: { id: string }) {
   const inner = useRef<THREE.Group>(null);
   const initial = get(id) as EnemyEntity;
   const isOgre = initial.enemyType === 'ogre';
+  const thread = useRef<THREE.Mesh>(null);
   const kind = CREATURES[initial.enemyType];
   // Some of the crypt's dead never knelt.
   const stands = /[13]$/.test(id);
@@ -445,7 +499,7 @@ function EnemyModel({ id }: { id: string }) {
     }
     m.cast = e.cast?.ability ?? null;
     if (inner.current) {
-      kind.pose(
+      const spun = kind.pose(
         rig,
         {
           time: now / 1000 + m.offset,
@@ -470,6 +524,13 @@ function EnemyModel({ id }: { id: string }) {
         inner.current,
       );
       rig.settle(smoothing(dt, dead ? 20 : kind.settle));
+      if (thread.current) {
+        thread.current.visible = typeof spun === 'number';
+        if (typeof spun === 'number') {
+          thread.current.position.set(inner.current.position.x, (spun + ROOF) / 2, inner.current.position.z);
+          thread.current.scale.y = Math.max(0.01, ROOF - spun);
+        }
+      }
       // Feet meet the ground, whatever the clip had in mind for longer or shorter legs.
       if (kind.soles && !dead) inner.current.position.y = Math.max(-rig.lowest(kind.soles), inner.current.position.y);
     }
@@ -518,6 +579,12 @@ function EnemyModel({ id }: { id: string }) {
           <boxGeometry args={kind.hit.size} />
         </mesh>
       </group>
+      {initial.enemyType === 'spider' && (
+        <mesh ref={thread} raycast={() => null}>
+          <cylinderGeometry args={[0.012, 0.012, 1, 4]} />
+          <meshLambertMaterial color="#c9c7bb" userData={{ fixed: true }} />
+        </mesh>
+      )}
       <mesh name="sparkle" visible={false} raycast={() => null}>
         <octahedronGeometry args={[0.18, 0]} />
         <meshBasicMaterial color="#ffd54a" toneMapped={false} />
@@ -713,6 +780,7 @@ export function Entities() {
       {bags.map((id) => (
         <BagModel key={id} id={id} />
       ))}
+      <Arrows />
       <TargetRing />
     </group>
   );

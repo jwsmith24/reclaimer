@@ -339,3 +339,18 @@ def boulder(b, seed, sx, sy, h, cuts, sub=3, at=(0, 0, 0)):
         moss = max(0, n.z - 0.45) * max(0, 0.45 + 1.3 * noise.noise(c * 1.3 - off)) * 2.2
         tone = mix(mix(tone, MOSS, min(0.85, moss)), (0.05, 0.045, 0.035), max(0, 0.45 - c.z / h))
         b.add([p + at for p in tri], [tone] * 3, [n] * 3, [(0, 1, 2)])
+
+
+def stave(b, at, along, back, color, wrap, half=0.68, wear=0.0):
+    """A yew bow without its string: `along` is up the bow, `back` faces what it is aimed at."""
+    n = 16
+    pts, rads = [], []
+    for i in range(n + 1):
+        t = i / n * 2 - 1
+        bend = -0.17 * abs(t) ** 1.8 + 0.055 * max(0, abs(t) - 0.86) / 0.14
+        pts.append(at + along * t * half + back * bend)
+        rads.append(0.019 * (1 - 0.55 * abs(t) ** 1.5))
+    b.tube(pts, rads, 7, color, wear)
+    g = [at + along * y for y in (-0.075, -0.06, 0.06, 0.075)]
+    b.tube(g, [0.019, 0.024, 0.024, 0.019], 8, wrap)
+    return pts[0], pts[-1]

@@ -5,6 +5,17 @@ import { cycle, loadClip, play, type Clip } from './clips';
 import armedRunClip from './clips/armedRun.json';
 import armedIdleClip from './clips/armedIdle.json';
 import blockClip from './clips/block.json';
+import bowAwayClip from './clips/bowAway.json';
+import bowBackClip from './clips/bowBack.json';
+import bowDrawClip from './clips/bowDraw.json';
+import bowEquipClip from './clips/bowEquip.json';
+import bowIdleClip from './clips/bowIdle.json';
+import bowLeftClip from './clips/bowLeft.json';
+import bowRightClip from './clips/bowRight.json';
+import bowRunClip from './clips/bowRun.json';
+import bowShootClip from './clips/bowShoot.json';
+import bowWalkLeftClip from './clips/bowWalkLeft.json';
+import bowWalkRightClip from './clips/bowWalkRight.json';
 import idleClip from './clips/idle.json';
 import kickClip from './clips/kick.json';
 import leapClip from './clips/leap.json';
@@ -32,29 +43,39 @@ export interface Outfit {
   upgrades: UpgradeId[];
   /** How far along drawing the weapon and shield is: 0 on the back, 1 in hand. */
   draw: number;
+  /** How far along bringing out the bow is, the same way. */
+  bow: number;
   /** Something other than the weapon to hold: a gathering tool, or nothing at all. */
   holding?: Tool | 'nothing';
+  /** The string is held back. */
+  pulled: boolean;
 }
 
 /** Shows the pieces that match what the hero wears and holds. */
 export function dressHero(rig: Rig, o: Outfit) {
-  const { mainHand, offHand, chest, head, neck } = o.equipment;
+  const { mainHand, offHand, ranged, chest, head, neck } = o.equipment;
   const body = (chest && CHEST[chest]) ?? 'vest';
   const weapon = mainHand && WEAPONS[mainHand];
   const helmet = head && HEAD[head];
   const shield = offHand && OFF_HAND[offHand];
-  const inHand = o.holding ?? (o.draw > GRAB ? weapon : null);
-  const show = new Set<string | null | undefined>([
+  const bow = ranged === 'huntersBow';
+  const aiming = bow && !o.holding && o.bow > GRAB_BOW;
+  const inHand = o.holding ?? (o.draw > GRAB && !aiming ? weapon : null);
+  const show = new Set<string | null | undefined | false>([
     'face',
     'clothes',
     body,
     neck && `amulet_${body}`,
     helmet || 'hair',
-    shield && (o.draw > GRAB_SHIELD && !o.holding ? shield : `${shield}_back`),
+    shield && (o.draw > GRAB_SHIELD && !o.holding && !aiming ? shield : `${shield}_back`),
     inHand,
     weapon && inHand !== weapon ? `${weapon}_back` : null,
     weapon && weapon !== 'axe' ? 'scabbard' : null,
     o.upgrades.includes('wolfhideSatchel') ? 'satchel' : null,
+    aiming ? 'bow' : bow && 'bow_back',
+    aiming && (o.pulled ? 'bow_drawn' : 'bow_string'),
+    // A slung shield would cover the quiver, so then it hangs from the belt.
+    bow && (shield ? 'quiver_hip' : 'quiver'),
   ]);
   for (const m of rig.meshes) m.visible = show.has(m.name);
 }
@@ -92,6 +113,15 @@ export interface HeroMotion {
   leftAhead: boolean;
   /** Pushing at a door or a lid: where in that clip, or null. */
   opening: number | null;
+  /** How far along bringing out the bow is, from 0 (on the back) to 1 (in hand), and whether it is on its way out. */
+  bow: number;
+  bowComing: boolean;
+  /** Progress of drawing an arrow and taking aim, from 0 to 1, or null. */
+  aim: number | null;
+  /** Since the last arrow was let go. */
+  sinceShot: number;
+  /** Which way the target is from the way they face: + is to their left. */
+  bearing: number;
   swing: Swing | null;
   sinceSwing: number;
   sinceHit: number;
@@ -158,6 +188,34 @@ export const stillSwinging = (swing: Swing | null, since: number) => !!swing && 
 
 /** The wind-up for the heavy blow coils for most of its time, then leaps, to come down as it ends. */
 const windUpAt = (t: number) => (t < 0.8 ? mix(0.36, 0.47, t / 0.8) : mix(0.47, 0.66, (t - 0.8) / 0.2));
+
+// The bow, which has a set of its own.
+const BOW = {
+  idle: loadClip(bowIdleClip),
+  run: loadClip(bowRunClip),
+  back: loadClip(bowBackClip),
+  left: loadClip(bowLeftClip),
+  right: loadClip(bowRightClip),
+  walkLeft: loadClip(bowWalkLeftClip),
+  walkRight: loadClip(bowWalkRightClip),
+  equip: loadClip(bowEquipClip),
+  away: loadClip(bowAwayClip),
+  /** Reaching over the shoulder for an arrow, and drawing it to the cheek. */
+  draw: loadClip(bowDrawClip),
+  shoot: loadClip(bowShootClip),
+};
+/** Where in bringing out the bow the hand has hold of it. */
+const GRAB_BOW = 0.36;
+/** Where in the draw the arrow is out of the quiver, and where it is on the string. */
+const [ARROW_OUT, ARROW_NOCKED] = [0.42, 0.62];
+/** The part of the shooting clip after the string is let go, and how long that takes. */
+const LOOSED = [0.625, 0.95] as const;
+const LOOSED_MS = 950;
+export const arrowShows = (aim: number | null) => aim !== null && aim > ARROW_OUT;
+export const stringHeld = (aim: number | null) => aim !== null && aim > ARROW_NOCKED;
+/** The nock and the grip at rest, from art/hero.py. */
+export const STRING_HAND = new THREE.Vector3(-0.332, 0.853, 0.045);
+export const BOW_HAND = new THREE.Vector3(0.332, 0.853, 0.045);
 
 /** How long the shield stays up after taking a blow. */
 const BLOCK_MS = 520;
@@ -237,6 +295,20 @@ function legAngles(pelvis: Angles, toward: number, swing: number, splay: number)
 }
 
 export const backingUp = (heading: number) => Math.abs(heading) > Math.PI * 0.6;
+
+/** Strides over some meters with the bow in hand, whose clips go every way there is. */
+export function bowStrides(meters: number, heading: number, walk: number) {
+  const { ahead, behind, aside } = shares(heading);
+  return meters / mix(3.7 * ahead + 2.3 * behind + 2.75 * aside, 1.85 * ahead + 1.15 * behind + 1.86 * aside, walk);
+}
+
+/** How much of a step is forward, backward and sideways. */
+function shares(heading: number) {
+  const off = Math.abs(heading);
+  const ahead = 1 - smooth(off, 0.5, 1.15);
+  const behind = smooth(off, 1.95, 2.6);
+  return { ahead, behind, aside: 1 - ahead - behind };
+}
 
 /**
  * Strides taken over some meters of ground: negative when backing up. Takes the gait being moved to,
@@ -479,7 +551,61 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   if (m.draw > 0 && m.draw < 1 && !busy) drawPose(r, m.draw, m.armed, m.hasShield);
 
   body.rotation.z = -m.bank * pace;
-  return float;
+  return m.bow > 0 ? poseBow(r, m, float) : float;
+}
+
+/** Everything done with the bow in hand, over whatever the rest of the body was doing. */
+function poseBow(r: Rig, m: HeroMotion, float: number): number {
+  const pace = clamp(m.pace, 0, 1);
+  const sprint = clamp(m.pace - 1, 0, 1);
+  /** How far the bow has taken over. The clips for fetching it and putting it away start and end empty-handed. */
+  const all = smooth(m.bow, 0, 0.18);
+  const { ahead, behind, aside } = shares(m.heading);
+  const left = m.heading > 0;
+  r.fadeAll(all);
+  let rise = 0;
+  const layer = (clip: Clip, t: number, share: number, how?: Parameters<typeof play>[4]) => {
+    if (share > 0.01) rise += share * play(r, clip, t, all * share, how);
+  };
+  const still = 1 - pace;
+  const run = pace * (1 - m.walk);
+  const walk = pace * m.walk;
+  layer(BOW.idle, m.time / 5.1, still);
+  layer(BOW.run, m.stride, run * ahead, { reach: mix(1.15, 1.35, sprint) });
+  layer(BOW.back, m.stride, pace * behind, { reach: mix(1.2, 0.6, m.walk) });
+  layer(left ? BOW.left : BOW.right, m.stride, run * aside, { reach: 1.15 });
+  layer(left ? BOW.walkLeft : BOW.walkRight, m.stride, walk * aside);
+  // There is no clip for walking ahead with a bow, so the legs walk and the arms stand.
+  layer(WALK_CLIP, m.stride, walk * ahead, { arms: { l: 0.35, r: 0.6 } });
+  // What the clip's own direction leaves over is made up by the hips, and taken back by the chest.
+  const round = (h: number) => Math.atan2(Math.sin(h), Math.cos(h));
+  const over = all * pace * (ahead * m.heading + behind * round(m.heading - Math.PI) + aside * (m.heading - (left ? 1 : -1) * (Math.PI / 2)));
+  r.turn('hips', 0, over);
+  r.turn('spine', 0, -over * 0.5);
+  r.turn('chest', 0, -over * 0.5);
+
+  /** Something done with the arms: with the whole body standing, from the waist up on the move. */
+  const act = (clip: Clip, t: number, weight: number) => {
+    if (still > 0.01) rise = mix(rise, play(r, clip, t, weight * still, { over: true }), weight * still);
+    if (still < 0.99) play(r, clip, t, weight * (1 - still), { over: true, upper: true });
+  };
+  if (m.bow < 1) act(m.bowComing ? BOW.equip : BOW.away, m.bowComing ? m.bow : 1 - m.bow, all * (m.bowComing ? 1 - smooth(m.bow, 0.9, 1) : 1));
+  const drawn = m.aim === null ? 0 : smooth(m.aim, 0, 0.12);
+  const loosed = m.sinceShot < LOOSED_MS ? 1 - smooth(m.sinceShot, LOOSED_MS * 0.55, LOOSED_MS) : 0;
+  if (loosed > 0) act(BOW.shoot, mix(...LOOSED, m.sinceShot / LOOSED_MS), loosed);
+  if (m.aim !== null) act(BOW.draw, m.aim, drawn);
+  // Turn at the waist to face the target.
+  const face = clamp(m.bearing, -1.1, 1.1) * (m.aim === null ? loosed : smooth(m.aim, 0.45, 0.85));
+  r.turn('hips', 0, face * 0.3);
+  r.turn('spine', 0, face * 0.35);
+  r.turn('chest', 0, face * 0.35);
+
+  // The limbs give as the string comes back, and shiver when it goes.
+  const pull = m.aim === null ? 0 : smooth(m.aim, ARROW_NOCKED, 1);
+  const bend = 0.17 * pull + (m.sinceShot < 260 ? 0.05 * Math.sin(m.sinceShot / 14) * (1 - m.sinceShot / 260) : 0);
+  r.turn('bow_t', -bend);
+  r.turn('bow_b', bend);
+  return mix(float, mix(rise, -0.2, walk), all);
 }
 
 /** Points that can touch the ground, at rest: heel, ball and toe of each foot, and the kneeling knee. */

@@ -65,6 +65,22 @@
       "wanderRadius": 0,
       "riseSeconds": 1.6
     },
+    "spider": {
+      "name": "Mine Spider",
+      "health": 95,
+      "damageMin": 7,
+      "damageMax": 11,
+      "swingIntervalSeconds": 1.7,
+      "speed": 5,
+      "radius": 0.8,
+      "attackRange": 1.5,
+      "aggroRadius": 7.5,
+      "leashDistance": 26,
+      "respawnSeconds": 240,
+      "wanderRadius": 0,
+      "riseSeconds": 1,
+      "loot": [{ "item": "silk", "chance": 0.85, "min": 1, "max": 2 }]
+    },
     "ogre": {
       "name": "Mine Ogre",
       "health": 600,

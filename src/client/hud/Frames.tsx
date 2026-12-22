@@ -166,12 +166,14 @@ function abilityProblem(s: GameState, id: AbilityId): string | null {
   const ab = config.abilities.abilities[id];
   if (p.energy < ab.energyCost) return 'energy';
   if (ab.herbCost && bagCount(p.bag, 'herb') < ab.herbCost) return 'herb';
+  if (ab.arrowCost && bagCount(p.bag, 'arrow') < ab.arrowCost) return 'arrow';
   if (ab.needsTarget) {
     const range = ab.range ?? config.player.meleeRange;
     const t = abilityTarget(s, id);
     if (!t) return 'target';
     const r = config.enemies.types[t.enemyType].radius + config.player.radius;
     if (dist(controller.pos, t.pos) - r > range) return 'range';
+    if (id === 'shoot' && !world.clearShot(controller.pos, t.pos)) return 'range';
     if (!isFacing(controller.pos, controller.yaw, t.pos, config.abilities.facingConeDegrees)) return 'facing';
   }
   return null;
@@ -207,6 +209,7 @@ export function ActionBar() {
             <span className="ability-key">{ab.key}</span>
             {ab.energyCost > 0 && <span className="ability-cost">{ab.energyCost}</span>}
             {id === 'bandage' && <span className="ability-count">{herbs}</span>}
+            {ab.arrowCost && <span className="ability-count">{bagCount(p.bag, 'arrow')}</span>}
             {sweep > 0 && <span className="cooldown" style={{ background: `conic-gradient(rgba(0,0,0,0.65) ${sweep}deg, transparent 0)` }} />}
             {cdLeft > 0 && <span className="cooldown-text">{shortTime(cdLeft)}</span>}
             <span className="ability-name">{ab.name}</span>
@@ -217,7 +220,7 @@ export function ActionBar() {
   );
 }
 
-const ICONS: Record<AbilityId, ReactNode> = { strike: '⚔', hamstring: '🦵', heavySwing: '💥', bandage: '✚', kick: '🥾', mercy: <AmuletIcon /> };
+const ICONS: Record<AbilityId, ReactNode> = { strike: '⚔', hamstring: '🦵', heavySwing: '💥', bandage: '✚', kick: '🥾', mercy: <AmuletIcon />, shoot: <BowIcon /> };
 
 // --------------------------------------------------------------------------
 
@@ -243,6 +246,44 @@ function AmuletIcon() {
       <circle cx="12" cy="16" r="6.2" fill="#c79a45" stroke="#6b4c1a" strokeWidth="1" />
       <ellipse cx="12" cy="16" rx="3" ry="3.7" fill="#3fd69a" stroke="#1c5a42" strokeWidth="0.8" />
       <ellipse cx="11" cy="14.6" rx="0.9" ry="1.2" fill="#d6fff0" />
+    </svg>
+  );
+}
+
+/** A strung bow with an arrow across it. */
+function BowIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M5 2 Q21 3 22 19" fill="none" stroke="#8a5a32" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M5 2 L22 19" stroke="#ded8c4" strokeWidth="0.9" />
+      <path d="M5 19 L17.5 6.5" stroke="#c9a36a" strokeWidth="1.5" />
+      <polygon points="20,4 18.6,8.2 15.8,5.4" fill="#c3ccd6" />
+      <path d="M4 17 L4 20 L7 20" fill="none" stroke="#e8e2d0" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M4 20 L18 6" stroke="#b98f5a" strokeWidth="1.8" />
+      <polygon points="22,2 20,8.4 15.6,4" fill="#c3ccd6" stroke="#5d6875" strokeWidth="0.7" />
+      <path d="M2.5 17 L6 13.5 M5 19 L8.5 15.5 M7 21.5 L10.5 18" stroke="#e8e2d0" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+/** A coil of line. */
+function StringIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <g fill="none" stroke="#e4decb" strokeWidth="1.3">
+        <ellipse cx="11" cy="11" rx="8" ry="6.4" />
+        <ellipse cx="11.6" cy="11.8" rx="6.2" ry="4.8" />
+        <ellipse cx="11" cy="11.2" rx="7.2" ry="5.4" />
+        <path d="M18 14 Q21 17 18.5 21" strokeLinecap="round" />
+      </g>
+      <rect x="9.6" y="3.6" width="2.6" height="5" rx="1" fill="#8a7347" />
     </svg>
   );
 }
@@ -336,6 +377,10 @@ const MAT_ICON: Record<ItemId | WorkOutput, ReactNode> = {
   plank: '▤',
   pelt: '🐺',
   meat: '🍖',
+  silk: '🕸',
+  bowstring: <StringIcon />,
+  arrow: <ArrowIcon />,
+  huntersBow: <BowIcon />,
   woodenSword: <SwordIcon blade="#b9894f" edge="#6b4a2b" />,
   ironBlade: <SwordIcon blade="#dfe6ef" edge="#7d8896" />,
   ironAxe: <AxeIcon />,
@@ -355,6 +400,9 @@ const MAT_NAME = {
   plank: 'Planks',
   pelt: 'Wolf Pelt',
   meat: 'Wolf Meat',
+  silk: 'Spider Silk',
+  bowstring: 'Bowstring',
+  arrow: config.items.ammo.arrow.name,
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
   ...Object.fromEntries(UPGRADES.map((u) => [u, config.items.upgrades[u].name])),
   mineKey: config.items.keys.mineKey.name,
@@ -386,13 +434,13 @@ export function BagPanel() {
               <div
                 key={i}
                 className={`bag-slot ${gear ? 'gear' : ''}`}
-                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
                 onClick={gear ? () => sendIntent({ type: 'equip', bagIndex: i }) : undefined}
               >
                 {s && (
                   <>
                     <span className="slot-icon">{MAT_ICON[s.item]}</span>
-                    {isMaterial(s.item) && <span className="slot-count">{s.count}</span>}
+                    {(isMaterial(s.item) || s.item === 'arrow') && <span className="slot-count">{s.count}</span>}
                   </>
                 )}
               </div>
@@ -414,7 +462,7 @@ export const gearStat = (g: GearId) => {
   if (gc.axeTier) stats.push(`chops tier ${gc.axeTier} trees`);
   if (gc.grants) {
     const ab = config.abilities.abilities[gc.grants];
-    stats.push(`grants ${ab.name} (${ab.key}): heal fully, once every ${(ab.cooldown ?? 0) / 60} minutes`);
+    stats.push(gc.grants === 'mercy' ? `grants ${ab.name} (${ab.key}): heal fully, once every ${(ab.cooldown ?? 0) / 60} minutes` : `grants ${ab.name} (${ab.key}): hits from up to ${ab.range} m away, one arrow each`);
   }
   return stats.join(' · ');
 };
@@ -429,6 +477,7 @@ const gearTip = (g: GearId, action: string) => {
 const SLOTS: { slot: EquipSlot; label: string; ghost: ReactNode; empty: string }[] = [
   { slot: 'mainHand', label: 'Main hand', ghost: '✊', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
   { slot: 'offHand', label: 'Off hand', ghost: '', empty: 'Off hand: empty\nA shield would go here.' },
+  { slot: 'ranged', label: 'Ranged', ghost: '', empty: 'Ranged: empty\nA bow would go here. There was a hunter at the outpost once.' },
   { slot: 'head', label: 'Head', ghost: '', empty: 'Head: empty\nThe Tannery can stitch wolf pelts into a hood.' },
   { slot: 'chest', label: 'Chest', ghost: '', empty: 'Chest: empty\nThe Tannery can stitch wolf pelts into armor.' },
   { slot: 'neck', label: 'Neck', ghost: '', empty: 'Neck: empty\nNothing you can make goes here. Someone was buried with something, though.' },
@@ -470,11 +519,11 @@ function EquipmentPanel() {
 
 // --------------------------------------------------------------------------
 
-/** Still on its knees in the crypt: no name over it to give it away. */
+/** Still on its knees in the crypt, or up under the roof of the mine: no name over it to give it away. */
 const waiting = (e: EnemyEntity) => e.state === 'idle' && !!config.enemies.types[e.enemyType].riseSeconds;
 
 /** Height of the name over each creature. */
-const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, zombie: 2.25 };
+const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, zombie: 2.25, spider: 1.75 };
 
 export function Nameplates() {
   const plates = useGame((s) => {
@@ -575,12 +624,14 @@ export function Messages() {
 }
 
 const CRYPT_NAME = config.zone.crypt.name.replace(/^the/, 'The');
+const MINE_NAME = config.zone.mine.name.replace(/^the/, 'The').replace(' old mine', ' Old Mine');
 
 export function ZoneLabel() {
   const where = useGame((s) => {
     const p = localPlayer(s)!;
     const z = config.zone;
-    if (world.inCrypt(p.pos)) return CRYPT_NAME;
+    const below = world.below(p.pos);
+    if (below) return below === 'crypt' ? CRYPT_NAME : MINE_NAME;
     if (p.pos.z < 0) return z.outpost.name;
     const c = z.camp;
     if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < c.radius) return `${z.name}: The Old Ore Camp`;
@@ -621,6 +672,7 @@ function worldTip(e: Entity | undefined, tree: number | null): { title: string; 
       const p = localPlayer();
       return { title: e.name, lines: [e.spent ? 'Empty' : p && hasStrongboxKey(p) ? 'Click or press E to unlock' : 'Locked. Needs a key.'] };
     }
+    if (e.type === 'structure' && e.structure === 'mineDoor' && !gameStore.get()?.flags.ogreDefeated) return { title: e.name, lines: ['The ogre dens across the way in.'] };
     if (e.type === 'structure') return { title: e.name, lines: ['Click or press E'] };
   }
   if (tree !== null) {
@@ -688,11 +740,14 @@ export function Tooltip() {
 const STRUCTURE_ACTION: Record<string, { verb: string; icon: string }> = {
   stash: { verb: 'Stash', icon: '📦' },
   board: { verb: 'Read', icon: '📜' },
-  campfire: { verb: 'Whittle', icon: '🔥' },
+  campfire: { verb: 'Craft', icon: '🔥' },
   cryptDoor: { verb: 'Enter', icon: '🚪' },
   cryptExit: { verb: 'Leave', icon: '🚪' },
   tomb: { verb: 'Open', icon: '⚰' },
   clue: { verb: 'Search', icon: '🔍' },
+  hunter: { verb: 'Search', icon: '🔍' },
+  mineDoor: { verb: 'Enter', icon: '⛏' },
+  mineExit: { verb: 'Leave', icon: '🚪' },
 };
 const BUILDING_ACTION: Record<BuildingId, { verb: string; icon: string }> = {
   lumberYard: { verb: 'Saw', icon: '🪚' },
@@ -714,6 +769,7 @@ function promptFor(s: GameState): { verb: string; icon: string; locked?: boolean
   if (e.type === 'structure') {
     if (e.structure === 'plot' && e.plot) return s.buildings[e.plot].built ? BUILDING_ACTION[e.plot] : { verb: 'Build', icon: '🔨' };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: '🗝', locked: !hasStrongboxKey(p) };
+    if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
     return STRUCTURE_ACTION[e.structure] ?? null;
   }
   return null;

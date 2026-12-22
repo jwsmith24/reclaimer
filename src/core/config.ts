@@ -10,7 +10,8 @@ import rumorsJson from '../config/rumors.json';
 import questsJson from '../config/quests.json';
 import itemsJson from '../config/items.json';
 import cryptJson from '../config/crypt.json';
-import type { AbilityId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, GameState, GearId, ItemId, KeyId, Material, NodeType, QuestGoal, StructureKind, UpgradeId, WorkOutput } from './types';
+import mineJson from '../config/mine.json';
+import type { AbilityId, AmmoId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, GameState, GearId, ItemId, KeyId, Material, NodeType, QuestGoal, StructureKind, UpgradeId, WorkOutput } from './types';
 
 export interface GearConfig {
   name: string;
@@ -40,9 +41,23 @@ export interface ItemsConfig {
   unarmedDamage: number;
   gear: Record<GearId, GearConfig>;
   keys: Record<KeyId, { name: string; description: string }>;
+  ammo: Record<AmmoId, { name: string; description: string }>;
   upgrades: Record<UpgradeId, UpgradeConfig>;
-  /** Gear you can make at the campfire, paid from the stash. */
-  campfireRecipes: Partial<Record<GearId, { cost: Partial<Record<Material, number>> }>>;
+  /** What you can make at the campfire, paid from the stash and the bag together. */
+  campfireRecipes: RecipeConfig[];
+}
+
+export interface RecipeConfig {
+  /** Unique among the recipes; intents name a recipe by its output. */
+  output: ItemId;
+  count: number;
+  /** What making it is called, such as "Whittle". */
+  verb: string;
+  cost: Partial<Record<Material, number>>;
+  /** Unknown until this flag is set. */
+  requires?: keyof GameState['flags'];
+  /** Can only be made once, and sets this flag. */
+  once?: keyof GameState['flags'];
 }
 
 export interface AbilityConfig {
@@ -51,6 +66,10 @@ export interface AbilityConfig {
   description: string;
   energyCost: number;
   herbCost?: number;
+  /** Arrows used up with each shot. */
+  arrowCost?: number;
+  /** Uses the weapon in this slot instead of the one in the main hand. */
+  weaponSlot?: EquipSlot;
   castTime: number;
   /** Seconds before this ability can be used again, on top of the GCD. */
   cooldown?: number;
@@ -115,7 +134,7 @@ export interface EnemyConfig {
   howlRadius?: number;
   /** Attacking or alerting one brings its whole pack. */
   packAggro?: boolean;
-  /** Lies still until someone comes close, then takes this long to get up. */
+  /** Keeps still and out of sight until someone comes close, then takes this long to join the fight. */
   riseSeconds?: number;
   specials?: EnemySpecialConfig[];
   /** Minimum breather between the end of one special and the start of the next. */
@@ -216,6 +235,38 @@ export interface CryptConfig {
   clues: ClueConfig[];
 }
 
+/** The mine beyond the ore camp. Like the crypt's, its tunnels sit far off the forest's own map. */
+export interface MineConfig {
+  name: string;
+  door: { x: number; z: number; name: string; openSeconds: number; lockedMessage: string };
+  interior: {
+    rooms: Rect[];
+    entry: { x: number; z: number };
+    exit: { x: number; z: number; name: string };
+    /** Timbers holding up the roof. */
+    props: { x: number; z: number }[];
+    /** Clumps of glowing fungus, the only light there is. */
+    glows: { x: number; z: number }[];
+    /** What the spiders are saving for later. */
+    cocoons: { x: number; z: number; r: number; stands?: boolean }[];
+    nodes: { type: NodeType; x: number; z: number }[];
+    spiders: { x: number; z: number; yaw: number }[];
+  };
+}
+
+/** What is left of the old hunter, and the bow beside him. */
+export interface HunterConfig {
+  x: number;
+  z: number;
+  yaw: number;
+  /** Decor trees are left out this far around. */
+  clear: number;
+  name: string;
+  text: string;
+  quote: string;
+  by: string;
+}
+
 export interface ZoneConfig {
   name: string;
   /** Scene-setting text shown once the world has loaded. */
@@ -230,8 +281,11 @@ export interface ZoneConfig {
   camp: { x: number; z: number; radius: number; name: string };
   /** Holds the miners' smithing notes. The ogre carries its key. */
   strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string };
+  hunter: HunterConfig;
   /** From crypt.json. */
   crypt: CryptConfig;
+  /** From mine.json. */
+  mine: MineConfig;
   ridge: { x: number; z: number; message: string };
   areas: { name: string; x: number; z: number }[];
   decor: {
@@ -288,7 +342,7 @@ export function loadConfig(): GameConfig {
     enemies: clone(enemiesJson) as EnemiesConfig,
     nodes: clone(nodesJson) as Record<NodeType, NodeConfig>,
     buildings: clone(buildingsJson) as BuildingsConfig,
-    zone: clone({ ...zoneJson, crypt: cryptJson }) as ZoneConfig,
+    zone: clone({ ...zoneJson, crypt: cryptJson, mine: mineJson }) as ZoneConfig,
     rumors: clone(rumorsJson) as RumorsConfig,
     quests: clone(questsJson) as QuestConfig[],
   };

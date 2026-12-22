@@ -7,8 +7,8 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'plank' | 'pelt' | 'meat';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'plank', 'pelt', 'meat'];
+export type Material = 'wood' | 'ore' | 'herb' | 'plank' | 'pelt' | 'meat' | 'silk' | 'bowstring';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'plank', 'pelt', 'meat', 'silk', 'bowstring'];
 
 export const GEAR = [
   'woodenSword',
@@ -20,14 +20,17 @@ export const GEAR = [
   'wolfhideHelmet',
   'wolfhideJerkin',
   'morvaneAmulet',
+  'huntersBow',
 ] as const;
 export type GearId = (typeof GEAR)[number];
-export const EQUIP_SLOTS = ['mainHand', 'offHand', 'head', 'chest', 'neck'] as const;
+export const EQUIP_SLOTS = ['mainHand', 'offHand', 'ranged', 'head', 'chest', 'neck'] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 /** Things that open other things. They can't be stashed, worn, or scrapped. */
 export type KeyId = 'mineKey';
-/** Anything a bag slot can hold. Only materials stack. */
-export type ItemId = Material | GearId | KeyId;
+/** Shot from a bow. They stay in the bag: the stash does not take them. */
+export type AmmoId = 'arrow';
+/** Anything a bag slot can hold. Only materials and arrows stack. */
+export type ItemId = Material | GearId | KeyId | AmmoId;
 export const isGear = (item: ItemId | UpgradeId): item is GearId => (GEAR as readonly string[]).includes(item);
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
@@ -43,15 +46,15 @@ export interface BagSlot {
   count: number;
 }
 
-export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'mercy'] as const;
+export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'mercy', 'shoot'] as const;
 export type AbilityId = (typeof ABILITY_ORDER)[number];
 export type EnemySpecialId = 'crushingBlow' | 'earthshatter';
 
 /** `oldTree` is the decor forest (world.trees); it never appears as a node entity. */
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
-export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'zombie';
+export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'zombie' | 'spider';
 export type BuildingId = 'lumberYard' | 'forge' | 'tannery';
-export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox';
+export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit';
 
 export interface Aura {
   id: 'slow';
@@ -198,10 +201,14 @@ export interface Rumor {
 export type QuestGoal =
   | { type: 'flag'; flag: keyof GameState['flags'] }
   | { type: 'clues'; ids: string[] }
-  | { type: 'carrying'; item: ItemId }
+  /** In the bag, or for materials in the stash too. */
+  | { type: 'carrying'; item: ItemId; count?: number }
   | { type: 'near'; place: 'camp' | 'ridge'; range: number }
-  | { type: 'inCrypt' }
+  | { type: 'inside'; place: Below }
   | { type: 'recovered'; entityId: string };
+
+/** The places under the ground. */
+export type Below = 'crypt' | 'mine';
 
 export interface QuestStep {
   text: string;
@@ -260,7 +267,7 @@ export interface GameState {
   rumors: Rumor[];
   quests: Quest[];
   map: MapState;
-  flags: { ogreDefeated: boolean; recipesFound: boolean; ironBladeCrafted: boolean; amuletFound: boolean };
+  flags: { ogreDefeated: boolean; recipesFound: boolean; ironBladeCrafted: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean };
   /** Ids of the clues read so far, in the order they were found. */
   cluesFound: string[];
   stats: Stats;
@@ -285,7 +292,7 @@ export type Intent =
   | { type: 'takeLoot'; entityId: string; sourceId: string; item: ItemId }
   | { type: 'equip'; entityId: string; bagIndex: number }
   | { type: 'unequip'; entityId: string; slot: EquipSlot }
-  | { type: 'craft'; entityId: string; item: GearId }
+  | { type: 'craft'; entityId: string; item: ItemId }
   /** Blank names are ignored, keeping the current one. */
   | { type: 'setName'; entityId: string; name: string }
   | { type: 'cancel'; entityId: string }
@@ -306,7 +313,9 @@ export type DebugAction =
   | { kind: 'killTarget' }
   | { kind: 'fullHeal' }
   | { kind: 'equipSet'; set: DebugGearSet }
-  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' };
+  /** The mended bow and a full quiver. */
+  | { kind: 'giveBow' }
+  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'hunter' | 'insideMine' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
 export type DebugGearSet = 'wolfhide' | 'iron';
@@ -320,7 +329,7 @@ export type DebugKey =
 // ---------------------------------------------------------------------------
 // Events: core -> client
 
-export type PanelId = 'stash' | 'board' | 'plot' | 'loot' | 'campfire' | 'clue';
+export type PanelId = 'stash' | 'board' | 'plot' | 'loot' | 'campfire' | 'clue' | 'hunter';
 
 export type GameEvent =
   | {
@@ -339,7 +348,9 @@ export type GameEvent =
   | { type: 'notice'; message: string; tone?: 'good' | 'info' | 'warn' }
   | { type: 'died'; entityId: string }
   | { type: 'howl'; entityId: string }
-  /** The player went through the crypt's door, one way or the other. */
+  /** An arrow leaves the bow. It lands, and does its damage, `flightMs` later. */
+  | { type: 'shot'; sourceId: string; targetId: string; flightMs: number }
+  /** The player went into the crypt or the mine, or came out again. */
   | { type: 'travelled'; entityId: string }
   | { type: 'castStarted'; entityId: string; name: string; interruptible: boolean }
   | { type: 'interrupted'; sourceId: string; targetId: string; name: string }

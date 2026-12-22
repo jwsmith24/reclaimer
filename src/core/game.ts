@@ -4,7 +4,7 @@
 import { bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor } from './bag';
 import { loadConfig, type GameConfig, type NodeConfig } from './config';
 import { createInitialState } from './setup';
-import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, isLootableBy, nearestInteraction, radiusOf, totalArmor, treeGap } from './interact';
+import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, isLootableBy, knownRecipes, nearestInteraction, radiusOf, stockOf, totalArmor, treeGap } from './interact';
 import type {
   AbilityId,
   BagEntity,
@@ -38,18 +38,21 @@ export interface GameOptions {
   seed?: number;
 }
 
-const DEBUG_GEAR_SETS: Record<DebugGearSet, PlayerEntity['equipment']> = {
-  // The best you can wear before the ogre falls.
-  wolfhide: { mainHand: 'ironBlade', offHand: null, head: 'wolfhideHelmet', chest: 'wolfhideJerkin', neck: null },
-  iron: { mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor', neck: null },
-};
-
-const ENGAGED_STATES = new Set(['chase', 'attack', 'flee']);
-
+/** How fast an arrow flies, in meters per second. */
 /** Close enough: a last step rounds to a hair's breadth short. */
 const ARRIVED = 0.01;
 /** An enemy going home that gets no closer for this long is stuck on something. */
 const WEDGED_MS = 1500;
+const ARROW_SPEED = 42;
+
+const DEBUG_GEAR_SETS: Record<DebugGearSet, Omit<PlayerEntity['equipment'], 'neck' | 'ranged'>> = {
+  // The best you can wear before the ogre falls.
+  wolfhide: { mainHand: 'ironBlade', offHand: null, head: 'wolfhideHelmet', chest: 'wolfhideJerkin' },
+  iron: { mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor' },
+};
+
+const ENGAGED_STATES = new Set(['chase', 'attack', 'flee']);
+
 export class Game {
   readonly cfg: GameConfig;
   readonly world: World;
@@ -59,6 +62,8 @@ export class Game {
   private readonly rand: () => number;
   private bagSeq = 0;
   private lastRidgeNoticeAt = 0;
+  /** Arrows in the air. */
+  private shots: { landsAt: number; from: PlayerEntity; to: EnemyEntity; damage: number; ability: string }[] = [];
 
   constructor(opts: GameOptions = {}) {
     this.cfg = opts.config ?? loadConfig();
@@ -87,6 +92,9 @@ export class Game {
     for (const e of Object.values(this.state.entities)) {
       if (e.type === 'player') this.updatePlayer(e, dt);
     }
+    const landed = this.shots.filter((s) => now >= s.landsAt);
+    this.shots = this.shots.filter((s) => now < s.landsAt);
+    for (const s of landed) this.damageEnemy(s.from, s.to, s.damage, s.ability, false);
     for (const e of Object.values(this.state.entities)) {
       if (e.type === 'enemy') this.updateEnemy(e, dt);
       else if (e.type === 'node' && e.readyAt && now >= e.readyAt) e.readyAt = 0;
@@ -207,8 +215,8 @@ export class Game {
     );
   }
 
-  private weaponDamage(p: PlayerEntity) {
-    const w = p.equipment.mainHand;
+  private weaponDamage(p: PlayerEntity, slot: EquipSlot = 'mainHand') {
+    const w = p.equipment[slot];
     return w ? (this.cfg.items.gear[w].damage ?? this.cfg.items.unarmedDamage) : this.cfg.items.unarmedDamage;
   }
 
@@ -249,21 +257,29 @@ export class Game {
     return 'bag';
   }
 
-  private craft(p: PlayerEntity, g: GearId) {
-    const r = this.cfg.items.campfireRecipes[g];
+  private craft(p: PlayerEntity, item: ItemId) {
+    const { items, player } = this.cfg;
+    const r = knownRecipes(this.state.flags, this.cfg).find((x) => x.output === item);
     if (!r) return;
     if (!this.near(p, 'campfire')) return this.error(p, 'You need to be at the campfire');
-    if (!this.hasCost(r.cost)) return this.error(p, 'Not enough materials in the stash');
-    const slot = this.cfg.items.gear[g].slot;
-    if (p.equipment[slot] && !bagSpaceFor(p.bag, g, this.cfg.player.stackSize)) return this.error(p, 'Bag full');
-    this.payCost(r.cost);
-    const where = this.giveGear(p, g);
-    const name = this.cfg.items.gear[g].name;
-    this.emit({
-      type: 'notice',
-      message: where === 'equipped' ? `You whittle a ${name} and take it in hand.` : `You whittle a ${name}. It is in your bag.`,
-      tone: 'good',
-    });
+    const cost = Object.entries(r.cost) as [Material, number][];
+    if (cost.some(([m, n]) => stockOf(this.state, p, m) < n)) return this.error(p, 'Not enough materials');
+    // Taken from the bag first, which may be what makes room for the result.
+    const bag = p.bag.map((s) => s && { ...s });
+    const owed = cost.map(([m, n]) => [m, n - bagRemove(bag, m, n)] as const);
+    const wear = isGear(item) && !p.equipment[items.gear[item].slot];
+    if (!wear && bagSpaceFor(bag, item, player.stackSize) < r.count) return this.error(p, 'Bag full');
+    p.bag = bag;
+    for (const [m, n] of owed) this.state.stash[m] -= n;
+    if (r.once) this.state.flags[r.once] = true;
+    if (isGear(item)) {
+      const { name } = items.gear[item];
+      const where = this.giveGear(p, item) === 'equipped' ? 'It is ready to use.' : 'It is in your bag.';
+      this.emit({ type: 'notice', message: `${name} made. ${where}`, tone: 'good' });
+    } else {
+      bagAdd(p.bag, item, r.count, player.stackSize);
+      this.emit({ type: 'itemAdded', entityId: p.id, item, count: r.count });
+    }
   }
 
   // ------------------------------------------------------------------------
@@ -296,7 +312,7 @@ export class Game {
 
     // Auto-attack while in melee range and facing a live hostile target.
     const t = this.entity(p.targetId);
-    const busy = p.cast && (p.cast.kind === 'gather' || p.cast.kind === 'channel');
+    const busy = p.cast && (p.cast.kind === 'gather' || p.cast.kind === 'channel' || p.cast.ability === 'shoot');
     if (t && t.type === 'enemy' && t.state !== 'dead' && !busy && now >= p.swingReadyAt) {
       if (
         this.gap(p, t) <= pc.meleeRange &&
@@ -412,9 +428,11 @@ export class Game {
       // Refuse up front rather than burn the cooldown on a cast it cannot stop.
       if (ab.interrupts && t.cast && !t.cast.interruptible)
         return this.error(p, `${t.cast.name} can't be interrupted. Get clear!`);
+      if (ab.arrowCost && !this.world.clearShot(p.pos, t.pos)) return this.error(p, 'There is no clear shot');
     }
     if (p.energy < ab.energyCost) return this.error(p, 'Not enough energy');
     if (ab.herbCost && bagCount(p.bag, 'herb') < ab.herbCost) return this.error(p, 'You need a herb in your bag');
+    if (ab.arrowCost && bagCount(p.bag, 'arrow') < ab.arrowCost) return this.error(p, 'You are out of arrows');
     if (ab.healPercent && p.hp >= p.maxHp) return this.error(p, 'You are already at full health');
 
     if (!ab.offGcd) {
@@ -445,7 +463,14 @@ export class Game {
     if (ab.healPercent) return this.healPlayer(p, Math.round(ab.healPercent * p.maxHp), ab.name);
     const t = this.entity(p.targetId);
     if (!t || t.type !== 'enemy') return;
-    const dmg = Math.round(this.variance(this.weaponDamage(p) * (ab.weaponMultiplier ?? 0)));
+    const dmg = Math.round(this.variance(this.weaponDamage(p, ab.weaponSlot) * (ab.weaponMultiplier ?? 0)));
+    if (ab.arrowCost) {
+      bagRemove(p.bag, 'arrow', ab.arrowCost);
+      const flightMs = Math.round((dist(p.pos, t.pos) / ARROW_SPEED) * 1000);
+      this.shots.push({ landsAt: this.state.now + flightMs, from: p, to: t, damage: dmg, ability: ab.name });
+      this.emit({ type: 'shot', sourceId: p.id, targetId: t.id, flightMs });
+      return;
+    }
     if (ab.slow && ab.slowDuration && t.state !== 'reset') {
       t.auras = t.auras.filter((a) => a.id !== 'slow');
       t.auras.push({ id: 'slow', name: 'Slowed', magnitude: ab.slow, expiresAt: this.state.now + ab.slowDuration * 1000 });
@@ -511,6 +536,7 @@ export class Game {
       if (this.gap(p, t) > (ab.range ?? this.cfg.player.meleeRange)) return this.error(p, 'Out of range');
       if (!isFacing(p.pos, p.yaw, t.pos, this.cfg.abilities.facingConeDegrees))
         return this.error(p, 'You are not facing your target');
+      if (ab.arrowCost && !this.world.clearShot(p.pos, t.pos)) return this.error(p, 'There is no clear shot');
       if (p.energy < ab.energyCost) return this.error(p, 'Not enough energy');
       p.energy -= ab.energyCost;
       p.targetId = t.id;
@@ -979,6 +1005,8 @@ export class Game {
     if (t.type === 'structure') {
       const { structure } = t;
       if (structure === 'cryptDoor' || structure === 'cryptExit' || structure === 'tomb') return this.useCrypt(p, t);
+      if (structure === 'mineDoor' || structure === 'mineExit') return this.useMine(p, t);
+      if (structure === 'hunter') this.findHunter();
       if (structure === 'strongbox') return this.tryStrongbox(p, t);
       if (structure === 'clue') this.findClue(t.id);
       this.emit({ type: 'openPanel', entityId: p.id, panel: structure, structureId: t.id });
@@ -987,6 +1015,7 @@ export class Game {
 
   private finishOpening(p: PlayerEntity, s: StructureEntity) {
     if (s.structure === 'cryptDoor') this.enterCrypt(p);
+    else if (s.structure === 'mineDoor') this.enterMine(p);
     else if (s.structure === 'tomb') this.openTomb(p, s);
     else if (s.structure === 'strongbox') this.openStrongbox(p, s);
   }
@@ -1018,6 +1047,41 @@ export class Game {
       message: `Inside are the miners' smithing notes. New Forge recipes: ${learned.join(', ')}.`,
       tone: 'good',
     });
+  }
+
+  // ------------------------------------------------------------------------
+  // The old hunter, and the mine
+
+  /** You take his bow, and see how he made what he used. The bow is no use until it is mended, so it takes up no room. */
+  private findHunter() {
+    if (this.state.flags.hunterFound) return;
+    this.state.flags.hunterFound = true;
+    this.emit({
+      type: 'notice',
+      message: 'You take the weathered bow. New campfire recipes: Arrows, Bowstring, and restringing the bow.',
+      tone: 'good',
+    });
+  }
+
+  private useMine(p: PlayerEntity, s: StructureEntity) {
+    const { door } = this.cfg.zone.mine;
+    if (s.structure === 'mineExit') {
+      this.shakeOffEnemies(p);
+      this.placePlayer(p, { x: door.x, z: door.z - 3.5 }, Math.PI);
+      this.emit({ type: 'travelled', entityId: p.id });
+      return;
+    }
+    if (!this.state.flags.ogreDefeated) return this.error(p, door.lockedMessage);
+    if (this.isEngaged(p)) return this.error(p, 'Not while something is trying to kill you');
+    if (p.cast) return this.error(p, 'Another action is in progress');
+    const now = this.state.now;
+    p.cast = { kind: 'gather', name: 'Ducking under the boards', ability: null, startedAt: now, endsAt: now + door.openSeconds * 1000, targetId: s.id };
+  }
+
+  private enterMine(p: PlayerEntity) {
+    if (p.cast) this.cancelCast(p, null);
+    this.placePlayer(p, this.cfg.zone.mine.interior.entry, 0);
+    this.emit({ type: 'travelled', entityId: p.id });
   }
 
   // ------------------------------------------------------------------------
@@ -1399,6 +1463,7 @@ export class Game {
         this.state.stash.plank += 10;
         this.state.stash.herb += 5;
         this.state.stash.pelt += 10;
+        this.state.stash.silk += 8;
         this.emit({ type: 'notice', message: 'Debug: materials added to the stash.', tone: 'info' });
         return;
       case 'killTarget': {
@@ -1415,8 +1480,12 @@ export class Game {
         p.cooldowns = {};
         return;
       case 'equipSet':
-        // Replaces weapon and armor, so the fight is tested in exactly this set. The amulet and the bag are untouched.
-        p.equipment = { ...DEBUG_GEAR_SETS[a.set], neck: p.equipment.neck };
+        // Replaces weapon and armor, so the fight is tested in exactly this set. The amulet, the bow and the bag are untouched.
+        p.equipment = { ...p.equipment, ...DEBUG_GEAR_SETS[a.set] };
+        return;
+      case 'giveBow':
+        p.equipment.ranged = 'huntersBow';
+        bagAdd(p.bag, 'arrow', 30 - bagCount(p.bag, 'arrow'), cfg.player.stackSize);
         return;
       case 'teleport': {
         if (p.cast) this.cancelCast(p, null);
@@ -1425,6 +1494,12 @@ export class Game {
         const base = this.cfg.zone.respawnPoint;
         if (a.to === 'base') return this.placePlayer(p, base, 0);
         if (a.to === 'insideCrypt') return this.enterCrypt(p);
+        if (a.to === 'insideMine') return this.enterMine(p);
+        if (a.to === 'hunter') {
+          const { hunter } = this.cfg.zone;
+          const at = { x: hunter.x + 7, z: hunter.z - 5 };
+          return this.placePlayer(p, at, yawTo(at, hunter));
+        }
         // On the trail to the crypt, short of its goblins.
         if (a.to === 'crypt') return this.placePlayer(p, { x: 50, z: 50 }, yawTo({ x: 50, z: 50 }, this.cfg.zone.crypt.door));
         // In front of the ogre's post on the outpost side, just outside his notice.

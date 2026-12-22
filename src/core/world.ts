@@ -1,7 +1,7 @@
 // Static world geometry shared by the core (authoritative validation, AI) and
 // the client (movement prediction, rendering). No Three.js imports here.
 import type { Rect, ZoneConfig } from './config';
-import type { Vec2 } from './types';
+import type { Below, Vec2 } from './types';
 
 export interface Circle {
   x: number;
@@ -88,7 +88,7 @@ export class World {
     this.zone = zone;
     const o = zone.outpost;
     const g = o.gateHalfWidth;
-    this.walkable = [zone.forest, o, { minX: -g, maxX: g, minZ: -1, maxZ: 1 }, ...zone.crypt.interior.rooms];
+    this.walkable = [zone.forest, o, { minX: -g, maxX: g, minZ: -1, maxZ: 1 }, ...zone.crypt.interior.rooms, ...zone.mine.interior.rooms];
 
     // Palisade: four walls with a gate gap in the north wall.
     const t = 0.5;
@@ -115,8 +115,12 @@ export class World {
     for (const p of interior.rubble) this.circles.push({ x: p.x, z: p.z, r: p.look === 'slide' ? p.r * 0.7 : p.r });
     for (const f of interior.braziers) for (const s of [-1, 1]) this.circles.push({ x: f.x + s * f.side, z: f.z, r: 0.4 });
     this.boxes.push({ minX: interior.tomb.x - 1, maxX: interior.tomb.x + 1, minZ: interior.tomb.z - 1.6, maxZ: interior.tomb.z + 1.6 });
+    this.circles.push({ x: zone.hunter.x, z: zone.hunter.z, r: 0.7 });
+    const mine = zone.mine.interior;
+    for (const p of mine.props) this.circles.push({ x: p.x, z: p.z, r: 0.35 });
+    for (const c of mine.cocoons) this.circles.push({ x: c.x, z: c.z, r: c.r });
     // Gatherable trees and rocks block movement; herbs do not.
-    for (const n of zone.nodes) {
+    for (const n of [...zone.nodes, ...mine.nodes]) {
       if (n.type === 'tree') this.circles.push({ x: n.x, z: n.z, r: 0.6 });
       if (n.type === 'rock') this.circles.push({ x: n.x, z: n.z, r: 0.9 });
       if (n.type === 'richOre') this.circles.push({ x: n.x, z: n.z, r: 1.2 });
@@ -134,6 +138,8 @@ export class World {
       ...this.zone.areas.map((a) => ({ x: a.x, z: a.z, r: 3 })),
       { x: this.zone.ridge.x, z: this.zone.ridge.z, r: 8 },
     ];
+    const { hunter } = this.zone;
+    const cleared = [...this.zone.crypt.clearings, { x: hunter.x, z: hunter.z, r: hunter.clear }];
     const spots: Vec2[] = [];
     let attempts = 0;
     let placed = 0;
@@ -148,7 +154,7 @@ export class World {
       spots.push({ x, z });
       placed++;
       // Dropped only now, so clearing ground here leaves every other tree where it was.
-      if (this.zone.crypt.clearings.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)) continue;
+      if (cleared.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)) continue;
       this.trees.push({ x, z, scale, border: false });
       this.circles.push({ x, z, r: decor.treeRadius * scale });
     }
@@ -175,7 +181,7 @@ export class World {
 
   /** Gentle rolling terrain, flat inside the outpost, rising past the zone edges. */
   heightAt(x: number, z: number): number {
-    if (this.inCrypt({ x, z })) return 0;
+    if (this.below({ x, z })) return 0;
     // Level ground at the crypt's door, and a hillside that has slid down over the rest of it.
     const b = this.zone.crypt.building;
     const d = Math.hypot(x - b.x, z - b.z);
@@ -205,9 +211,20 @@ export class World {
     return inRect(p, this.zone.outpost);
   }
 
-  /** Under the crypt, whose rooms lie well west of anything else. */
-  inCrypt(p: Vec2): boolean {
-    return p.x > 200;
+  /** Which place under the ground this is in, if any. The crypt's rooms lie well west of anything else, the mine's well east. */
+  below(p: Vec2): Below | null {
+    return p.x > 200 ? 'crypt' : p.x < -200 ? 'mine' : null;
+  }
+
+  /** Whether an arrow can fly from one point to another without a wall in between. Woods are open enough. */
+  clearShot(a: Vec2, b: Vec2): boolean {
+    if (!this.below(a)) return true;
+    const steps = Math.ceil(dist(a, b) / 0.5);
+    for (let i = 1; i < steps; i++) {
+      const p = { x: a.x + ((b.x - a.x) * i) / steps, z: a.z + ((b.z - a.z) * i) / steps };
+      if (!this.walkable.some((r) => inRect(p, r))) return false;
+    }
+    return true;
   }
 
   inForest(p: Vec2): boolean {
@@ -285,8 +302,9 @@ export class World {
 
   /** Name of the closest named area, used to word vague rumors. */
   nearestAreaName(p: Vec2): string {
-    const { crypt, areas } = this.zone;
-    if (this.inCrypt(p)) return `the tombs under ${crypt.name}`;
+    const { crypt, mine, areas } = this.zone;
+    const below = this.below(p);
+    if (below) return below === 'crypt' ? `the tombs under ${crypt.name}` : `the tunnels of ${mine.name}`;
     let best = areas[0];
     for (const a of [...areas, { ...crypt.door, name: crypt.name }]) if (dist(a, p) < dist(best, p)) best = a;
     if (this.inOutpost(p)) return 'the outpost';

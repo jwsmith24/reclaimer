@@ -1,11 +1,11 @@
 import { isMaterial, type BagSlot, type ItemId } from './types';
 
-/** Only materials stack. */
-const cap = (item: ItemId, stackSize: number) => (isMaterial(item) ? stackSize : 1);
+/** Materials stack, a quiver holds three stacks' worth of arrows, and nothing else stacks at all. */
+export const stackCap = (item: ItemId, stackSize: number) => (item === 'arrow' ? stackSize * 3 : isMaterial(item) ? stackSize : 1);
 
 /** How many of `item` fit in the bag. */
 export function bagSpaceFor(bag: (BagSlot | null)[], item: ItemId, stackSize: number): number {
-  const max = cap(item, stackSize);
+  const max = stackCap(item, stackSize);
   let space = 0;
   for (const s of bag) {
     if (!s) space += max;
@@ -16,7 +16,7 @@ export function bagSpaceFor(bag: (BagSlot | null)[], item: ItemId, stackSize: nu
 
 /** Adds up to `count`, topping up existing stacks first. Returns the number added. */
 export function bagAdd(bag: (BagSlot | null)[], item: ItemId, count: number, stackSize: number): number {
-  const max = cap(item, stackSize);
+  const max = stackCap(item, stackSize);
   let left = count;
   for (const s of bag) {
     if (left <= 0) break;

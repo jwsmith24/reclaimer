@@ -13,7 +13,7 @@ from mathutils import Vector as V, noise
 from mathutils.bvhtree import BVHTree
 
 from body import Capsule, Creature, G, Lump, fuse
-from kit import UP, Builder, export_parts, mix, out_dir, shade
+from kit import UP, Builder, export_parts, mix, out_dir, shade, stave
 
 BONES = [
     ("hips", None, (0, 0.98, 0), (0, 1.10, 0)),
@@ -31,6 +31,9 @@ for side, s in (("l", 1), ("r", -1)):
         (f"sh_{side}", f"th_{side}", (s * 0.105, 0.52, 0.01), (s * 0.11, 0.09, -0.03)),
         (f"ft_{side}", f"sh_{side}", (s * 0.11, 0.09, -0.03), (s * 0.115, 0.03, 0.11)),
     ]
+
+# The limbs of the bow bend as it is drawn
+BONES += [("bow_t", "hand_l", (0.336, 0.853, 0.145), (0.366, 0.853, 0.725)), ("bow_b", "hand_l", (0.328, 0.853, -0.055), (0.298, 0.853, -0.635))]
 
 # Linear RGB
 SKIN, FLUSH, STUBBLE = (0.330, 0.195, 0.130), (0.300, 0.120, 0.080), (0.130, 0.090, 0.068)
@@ -842,6 +845,58 @@ def amulet(over):
     c.lump((m.x, m.z, -m.y + 0.008), (0.017, 0.021, 0.012), (0.10, 0.62, 0.40), "chest", 6, 10)
 
 
+# The bow. In hand it stands upright, aimed ahead, when the arm is where a full draw puts it.
+AIMED = dict(at=(0.332, 0.853, 0.045), along=(0.05, 0, 1), edge=(0.53, -0.85, 0))
+# On the back the limbs curve in around the shoulders, and the string lies next to the body.
+WORN = dict(at=(0.02, 1.30, -0.335), along=(-0.42, 0.91, 0.0), edge=(0, 0, -1))
+NEW_YEW, HEMP = (0.190, 0.112, 0.058), (0.330, 0.310, 0.260)
+
+
+def bow():
+    """The bow with and without its string, which is either straight or held back by the right hand."""
+    h = Held("bow", None, **AIMED)
+    lo, hi = stave(h.c.b, h.o, h.Y, h.X, NEW_YEW, LEATHER)
+    for e in (lo, hi):
+        h.c.b.tube([e - h.X * 0.008, e + h.X * 0.012], [0.011, 0.006], 6, (0.36, 0.33, 0.26))
+    limb = lambda p: "bow_t" if (p - h.o).dot(h.Y) > 0 else "bow_b"
+
+    def bends(p):
+        k = max(0.0, min(1.0, (abs((p - h.o).dot(h.Y)) - 0.08) / 0.16))
+        return {"hand_l": 1 - k, limb(p): k}
+
+    h.c.tie(bends)
+    for name, mid, held in (("bow_string", (lo + hi) / 2, "hand_l"), ("bow_drawn", G(-0.332, 0.853, 0.045), "hand_r")):
+        c = piece(name)
+        for tip in (lo, hi):
+            c.b.tube([tip, mid], [0.0035, 0.0035], 4, HEMP)
+        c.tie(lambda p: {held if (p - mid).length < 0.02 else limb(p): 1.0})
+    w = Held("bow_back", "chest", **WORN)
+    lo, hi = stave(w.c.b, w.o, w.Y, w.X, NEW_YEW, LEATHER)
+    w.c.b.tube([lo, hi], [0.0035, 0.0035], 4, HEMP)
+    w.done()
+
+
+def quiver(name, bone, at, along, edge):
+    h = Held(name, bone, at, along, edge)
+    rnd = random.Random(14)
+    h.rod([(0, 0), (0, 0.03), (0, 0.42), (0, 0.45)], [0.036, 0.046, 0.054, 0.052], OLD_LEATHER, 10, 0.05)
+    h.rod([(0, 0.447), (0, 0.30)], [0.048, 0.03], (0.012, 0.010, 0.009), 10)
+    for y in (0.07, 0.38):
+        h.rod([(0, y), (0, y + 0.025)], [0.053, 0.056], shade(LEATHER, 0.7), 10)
+    for k in range(7):
+        a, r = k * 2.4, 0.012 * math.sqrt(k + 0.5)
+        x, z, top = math.cos(a) * r, math.sin(a) * r, rnd.uniform(0.60, 0.66)
+        h.rod([(x, 0.35, z), (x * 1.6, top, z * 1.6)], [0.0055, 0.0055], WOOD, 5)
+        for q in range(3):
+            t = q * 2.1 + k
+            u, v = math.cos(t) * 0.024, math.sin(t) * 0.024
+            pts = [h.P(x * 1.5, top - 0.11, z * 1.5), h.P(x * 1.5 + u, top - 0.085, z * 1.5 + v), h.P(x * 1.6 + u, top - 0.015, z * 1.6 + v), h.P(x * 1.6, top - 0.01, z * 1.6)]
+            n = (pts[1] - pts[0]).cross(pts[2] - pts[0])
+            for s in (1, -1):
+                h.c.b.add(pts, [shade((0.27, 0.255, 0.225), rnd.uniform(0.7, 1.1))] * 4, [n * s] * 4, [(0, 1, 2, 3)[::s]])
+    h.done()
+
+
 noise.seed_set(1)
 for make in (face, hair, clothes, vest, jerkin, plate, hood, helm):
     make()
@@ -853,6 +908,9 @@ scabbard()
 shield(dict(bone="fa_l", at=(0.365, 1.055, 0.015), along=(0.0, 1, 0), edge=(0, 0, -1)), "shield")
 shield(dict(bone="chest", at=(0.0, 1.345, -0.232), along=(0, 1, 0), edge=(-1, 0, 0)), "shield_back")
 satchel()
+bow()
+quiver("quiver", "chest", (0.105, 1.135, -0.262), (-0.32, 0.95, 0.03), (1, 0, 0))
+quiver("quiver_hip", "hips", (-0.205, 0.79, -0.02), (0.10, 0.90, -0.38), (1, 0, 0))
 for worn in ("vest", "jerkin", "plate"):
     amulet(worn)
 for name, c in PIECES.items():

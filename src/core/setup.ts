@@ -75,7 +75,7 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     sprinting: false,
     sprintWanted: false,
     bag: Array.from({ length: p.bagSlots }, () => null),
-    equipment: { mainHand: 'woodenSword', offHand: null, head: null, chest: null, neck: null },
+    equipment: { mainHand: 'woodenSword', offHand: null, ranged: null, head: null, chest: null, neck: null },
     upgrades: [],
     auras: [],
     deaths: 0,
@@ -104,16 +104,19 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     add(st);
   }
 
-  const { crypt } = zone;
+  const { crypt, mine } = zone;
   const place = (id: string, structure: StructureKind, at: { x: number; z: number; name: string }) =>
     add({ id, type: 'structure', structure, name: at.name, pos: { x: at.x, z: at.z } });
   place('strongbox', 'strongbox', zone.strongbox);
+  place('hunter', 'hunter', zone.hunter);
+  place('mine-door', 'mineDoor', mine.door);
+  place('mine-exit', 'mineExit', mine.interior.exit);
   place('crypt-door', 'cryptDoor', crypt.door);
   place('crypt-exit', 'cryptExit', crypt.interior.exit);
   place('crypt-tomb', 'tomb', crypt.interior.tomb);
   for (const c of crypt.clues) place(c.id, 'clue', c);
 
-  zone.nodes.forEach((n, i) => {
+  [...zone.nodes, ...mine.interior.nodes].forEach((n, i) => {
     const node: NodeEntity = {
       id: `node-${n.type}-${i}`,
       type: 'node',
@@ -134,6 +137,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
 
   for (const g of crypt.goblins) add(createEnemy(cfg, g.id, 'goblin', { x: g.x, z: g.z }, g.yaw, g.pack));
   crypt.interior.zombies.forEach((z, i) => add(createEnemy(cfg, `zombie-${i}`, 'zombie', { x: z.x, z: z.z }, z.yaw, null)));
+  mine.interior.spiders.forEach((s, i) => add(createEnemy(cfg, `spider-${i}`, 'spider', { x: s.x, z: s.z }, s.yaw, null)));
 
   const cellSize = zone.fog.cellSize;
   const cols = Math.ceil((zone.forest.maxX - zone.forest.minX) / cellSize);
@@ -145,7 +149,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     startedAt: now,
     playerId: player.id,
     entities,
-    stash: { wood: 0, ore: 0, herb: 0, plank: 0, pelt: 0, meat: 0 },
+    stash: { wood: 0, ore: 0, herb: 0, plank: 0, pelt: 0, meat: 0, silk: 0, bowstring: 0 },
     buildings: {
       lumberYard: { built: false, queue: [], ready: [] },
       forge: { built: false, queue: [], ready: [] },
@@ -165,7 +169,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, recipesFound: false, ironBladeCrafted: false, amuletFound: false },
+    flags: { ogreDefeated: false, recipesFound: false, ironBladeCrafted: false, amuletFound: false, hunterFound: false, bowMended: false },
     cluesFound: [],
     stats: { autoAttackDamage: 0, abilityDamage: 0, enemiesKilled: 0, bagsRecovered: 0 },
     tuning: {

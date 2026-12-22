@@ -275,9 +275,9 @@ describe('equipment', () => {
     const bag = structuredClone(p().bag);
     const equip = (set: 'wolfhide' | 'iron') => game.handle({ type: 'debug', entityId: p().id, action: { kind: 'equipSet', set } });
     equip('iron');
-    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor', neck: null });
+    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor', neck: null, ranged: null });
     equip('wolfhide');
-    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: null, head: 'wolfhideHelmet', chest: 'wolfhideJerkin', neck: null });
+    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: null, head: 'wolfhideHelmet', chest: 'wolfhideJerkin', neck: null, ranged: null });
     expect(p().bag).toEqual(bag);
   });
 
@@ -325,7 +325,7 @@ describe('equipment', () => {
     const fire = game.state.entities['campfire'];
     teleport(fire.pos.x, fire.pos.z + 2);
     game.handle({ type: 'craft', entityId: p().id, item: 'woodenSword' });
-    expect(errors(game.drainEvents())).toContain('Not enough materials in the stash');
+    expect(errors(game.drainEvents())).toContain('Not enough materials');
     game.state.stash.wood = 7;
     game.handle({ type: 'craft', entityId: p().id, item: 'woodenSword' });
     expect(p().equipment.mainHand).toBe('woodenSword');
@@ -350,7 +350,7 @@ describe('the Mine Ogre', () => {
     advance(200);
     expect(game.state.flags.ogreDefeated).toBe(true);
     expect(game.state.map.hexes.find((h) => h.id === 'ridge')!.status).toBe('teaser');
-    expect(game.state.rumors.map((r) => r.id)).toEqual(['rumor-miners', 'rumor-crypt', 'rumor-ridge']);
+    expect(game.state.rumors.map((r) => r.id)).toEqual(['rumor-miners', 'rumor-crypt', 'rumor-hunter', 'rumor-ridge']);
   });
 });
 
@@ -534,7 +534,7 @@ describe('forge and tannery work orders', () => {
     advance(120_000);
     for (const output of ['ironArmor', 'ironShield', 'ironHelmet'] as const)
       game.handle({ type: 'collect', entityId: p().id, building: 'forge', output });
-    expect(p().equipment).toEqual({ mainHand: 'woodenSword', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor', neck: null });
+    expect(p().equipment).toEqual({ mainHand: 'woodenSword', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor', neck: null, ranged: null });
     expect(game.state.buildings.forge.ready).toEqual([]);
     const before = p().hp;
     const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
@@ -754,7 +754,7 @@ describe('scrapping gear', () => {
     const { items, buildings } = loadConfig();
     const costs = [
       ...Object.values(buildings.buildings).flatMap((b) => b.workOrders.map((w) => [w.output, w.input] as const)),
-      ...Object.entries(items.campfireRecipes).map(([g, r]) => [g, r.cost] as const),
+      ...items.campfireRecipes.map((r) => [r.output, r.cost] as const),
     ];
     for (const [out, cost] of costs) {
       const scrap = items.gear[out as keyof typeof items.gear]?.scrap ?? {};

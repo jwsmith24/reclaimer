@@ -323,11 +323,13 @@ button.glow {
   }
 }
 .ability.bad-energy,
-.ability.bad-herb {
+.ability.bad-herb,
+.ability.bad-arrow {
   filter: saturate(0.3);
 }
 .ability.bad-energy::after,
-.ability.bad-herb::after {
+.ability.bad-herb::after,
+.ability.bad-arrow::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -1095,8 +1097,8 @@ button.glow {
 }
 .equip-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 2px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px 2px;
 }
 .equip-cell {
   display: flex;

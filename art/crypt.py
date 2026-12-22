@@ -1151,5 +1151,6 @@ def maud():
 
 
 noise.seed_set(1)
-for make in (crypt, paving, headstones, fallen_rocks, totem, interior, arches, pillar, pillar_broken, brazier, tomb, camp, corin, spoils, hesk, maud):
-    make()
+if __name__ == "__main__":  # mine.py borrows from here
+    for make in (crypt, paving, headstones, fallen_rocks, totem, interior, arches, pillar, pillar_broken, brazier, tomb, camp, corin, spoils, hesk, maud):
+        make()

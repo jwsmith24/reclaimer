@@ -68,6 +68,18 @@
       "offGcd": true,
       "healPercent": 1,
       "needsTarget": false
+    },
+    "shoot": {
+      "name": "Shoot",
+      "key": "7",
+      "description": "Draw and loose an arrow at something up to 22 meters off. Moving spoils the shot. Uses 1 arrow.",
+      "energyCost": 15,
+      "arrowCost": 1,
+      "castTime": 1.2,
+      "weaponSlot": "ranged",
+      "weaponMultiplier": 2.4,
+      "range": 22,
+      "needsTarget": true
     }
   }
 }
