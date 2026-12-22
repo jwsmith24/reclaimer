@@ -8,6 +8,7 @@ import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
 import { clickable, smoothing, useEntityIds } from './common';
 import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseGoblin, poseOgre, poseZombie, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
+import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
 import { ForestModel, MIST_END } from './Forest';
 import { backingUp, dressHero, groundHero, heroStrides, poseHero, stillSwinging, WALK_LEAD, type HeroMotion, type Swing } from './hero';
@@ -298,8 +299,6 @@ const CREATURES: Record<EnemyType, Creature> = {
   zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
 };
 
-/** A little over a tick of the core, so a late one doesn't leave them standing. */
-const GLIDE_MS = 115;
 const TELEGRAPH_LIFT = 0.1;
 const tv = new THREE.Vector3();
 
@@ -378,9 +377,7 @@ function EnemyModel({ id }: { id: string }) {
     speed: 0,
     stride: 0,
     turning: 0,
-    from: { ...initial.pos },
-    to: { ...initial.pos },
-    sentAt: 0,
+    trail: new Trail(),
     swingAt: -1e9,
     swings: 0,
     offset: Math.abs(initial.pos.x * 7.3 + initial.pos.z * 3.1) % 20,
@@ -399,23 +396,21 @@ function EnemyModel({ id }: { id: string }) {
     const fromZ = pos.current.z;
     // Snap after respawns or big jumps instead of sliding across the map.
     const jumped = Math.hypot(pos.current.x - e.pos.x, pos.current.z - e.pos.z) > 8;
-    // The core moves in steps, ten a second. Glide from each to the next at an even pace.
     if (jumped) {
       pos.current.set(e.pos.x, 0, e.pos.z);
-      m.from = { ...e.pos };
-      m.to = { ...e.pos };
-    } else if (m.to.x !== e.pos.x || m.to.z !== e.pos.z) {
-      m.from = { x: pos.current.x, z: pos.current.z };
-      m.to = { ...e.pos };
-      m.sentAt = performance.now();
+      m.trail.clear();
     }
-    const along = Math.min(1, (performance.now() - m.sentAt) / GLIDE_MS);
-    pos.current.x = m.from.x + (m.to.x - m.from.x) * along;
-    pos.current.z = m.from.z + (m.to.z - m.from.z) * along;
+    m.trail.add(gameStore.get()!.now, e.pos.x, e.pos.z);
+    const at = m.trail.at(Date.now());
+    // Softens setting off and pulling up, which the core does at once.
+    const soft = smoothing(dt, 14);
+    pos.current.x += (at.x - pos.current.x) * soft;
+    pos.current.z += (at.z - pos.current.z) * soft;
     pos.current.y = h(pos.current.x, pos.current.z);
     let d = e.yaw - yaw.current;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    const turn = d * smoothing(dt, 10);
+    // Unhurried when nothing is happening.
+    const turn = d * smoothing(dt, e.state === 'idle' ? 4 : 10);
     yaw.current += turn;
     if (dt > 0) m.turning += (turn / dt - m.turning) * smoothing(dt, 6);
     g.position.copy(pos.current);

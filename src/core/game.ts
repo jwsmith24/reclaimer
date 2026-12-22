@@ -807,9 +807,13 @@ export class Game {
       }
       if (ec.wanderRadius > 0) {
         if (now >= e.nextWanderAt) {
-          const a = this.rand() * Math.PI * 2;
-          const r = this.rand() * ec.wanderRadius;
-          e.wanderTarget = { x: e.spawn.x + Math.sin(a) * r, z: e.spawn.z + Math.cos(a) * r };
+          // Somewhere worth the walk: a step or two and a halt looks like a stutter.
+          for (let i = 0; i < 5; i++) {
+            const a = this.rand() * Math.PI * 2;
+            const r = Math.sqrt(this.rand()) * ec.wanderRadius;
+            e.wanderTarget = { x: e.spawn.x + Math.sin(a) * r, z: e.spawn.z + Math.cos(a) * r };
+            if (dist(e.pos, e.wanderTarget) > ec.wanderRadius * 0.8) break;
+          }
           e.nextWanderAt = now + 4000 + this.rand() * 6000;
         }
         if (e.wanderTarget) {
