@@ -630,6 +630,8 @@ export function HelpPanel() {
           {[
             ['W A S D', 'Move and strafe'],
             ['Double-tap W', 'Sprint (drains energy)'],
+            ['Z', 'Draw or sheathe your weapon (out of combat)'],
+            ['X', 'Walk or run'],
             ['Right-drag', 'Orbit camera and turn'],
             ['Left-drag', 'Orbit camera'],
             ['Wheel', 'Zoom'],

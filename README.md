@@ -19,7 +19,9 @@ A short scene-setting card greets you once the world loads; sign the charter wit
 | Input | Action |
 | --- | --- |
 | W A S D | Move and strafe (arrow keys also turn) |
-| Double-tap W | Sprint while held; drains energy |
+| Double-tap W | Sprint while held, even when set to walk; drains energy |
+| Z | Draw or sheathe your weapon, out of combat |
+| X | Switch between walking and running |
 | Right mouse drag | Orbit the camera and turn your character |
 | Left mouse drag | Orbit the camera only |
 | Mouse wheel | Zoom |
@@ -103,15 +105,16 @@ src/
 
 ## World art
 
-Everything except the hero and gear is our own, built in Blender by three scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, soil), `art/outpost.py` (the outpost, its buildings, and the old ore camp) and `art/creatures.py` (the wolves and the ogre). They share `art/kit.py`. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
+Everything is our own, built in Blender by four scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, soil), `art/outpost.py` (the outpost, its buildings, and the old ore camp), `art/creatures.py` (the wolves and the ogre) and `art/hero.py` (the hero, with every outfit and weapon). They share `art/kit.py` and `art/body.py`. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/forest.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/outpost.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/creatures.py
+uv run --python 3.13 --with bpy==5.3.1 --with numpy art/hero.py
 ```
 
-They write to `public/models/forest`, `outpost` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance. The creatures have skeletons but no recorded animations: `src/client/scene/creatures.ts` poses them in code. `src/client/scene/Outpost.tsx` places the outpost and camp; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`.
+They write to `public/models/forest`, `outpost` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance. The hero and creatures have skeletons but no recorded animations: `src/client/scene/hero.ts` and `creatures.ts` pose them in code. `src/client/scene/Outpost.tsx` places the outpost and camp; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`.
 
 ## Not in this slice
 
@@ -131,4 +134,4 @@ Then open http://localhost:4173/reclaimer/.
 
 ## Credits
 
-The world and its creatures are our own (see World art). The hero and gear are from KayKit by Kay Lousberg (www.kaylousberg.com), released under CC0: the Adventurers Character Pack's Rogue, plus its one-handed sword and axe in `public/models/gear`. The pickaxe is built in code. `public/models/env` holds props from their Medieval Hexagon Pack that the game no longer uses.
+All the models are our own (see World art).

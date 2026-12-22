@@ -29,6 +29,8 @@ RED = (0.170, 0.020, 0.016)
 WOLF = (0.158, 0.143, 0.126)  # reads as wolf gray once the blue sky light is on it
 BONE = (0.400, 0.360, 0.270)
 CHAR = (0.016, 0.015, 0.014)
+GOLD = (0.620, 0.370, 0.070)
+GOLD_DARK = (0.300, 0.150, 0.030)
 SOIL = (0.075, 0.060, 0.044)
 
 
@@ -443,8 +445,7 @@ def foundation():
     for (x, z), (x2, z2) in zip(corners, corners[1:] + corners[:1]):
         b.log(G(x, -0.1, z), G(x + 0.04, 0.85, z), 0.055, 0.05, SAWN, 5)
         b.tube([G(x, 0.7, z), G((x + x2) / 2, 0.55, (z + z2) / 2), G(x2, 0.7, z2)], [0.012] * 3, 3, ROPE)
-    b.log(G(0, -0.1, 3.3), G(0, 1.35, 3.3), 0.07, 0.06, WOOD, 6)
-    b.box(G(-0.65, 1.12, 3.38), G(0.65, 1.08, 3.38), 0.05, 0.36, SAWN, 3, 0.01)
+    noise.random()  # a sign stood here; skipping its number keeps every later model as it was
     save(b, "foundation")
 
 
@@ -776,6 +777,20 @@ def signpost():
     save(b, "signpost")
 
 
+def hammer():
+    """The marker over an unbuilt plot, centered on the origin so it can hover."""
+    b = Builder()
+    b.log(G(0, -0.78, 0), G(0, 0.62, 0), 0.062, 0.05, GOLD_DARK, 10, 0.03, 4, GOLD_DARK)
+    for y in (-0.72, -0.62, -0.52, -0.42):  # grip
+        b.log(G(0, y, 0), G(0, y + 0.05, 0), 0.075, 0.075, GOLD, 10, 0, 1, GOLD)
+    b.box(G(-0.3, 0.45, 0), G(0.3, 0.45, 0), 0.25, 0.27, GOLD, 2)
+    for s in (-1, 1):  # a collar, then a wider striking face
+        b.box(G(s * 0.29, 0.45, 0), G(s * 0.34, 0.45, 0), 0.2, 0.22, GOLD_DARK, 1)
+        b.box(G(s * 0.34, 0.45, 0), G(s * 0.5, 0.45, 0), 0.33, 0.35, GOLD, 1)
+    b.box(G(0, 0.56, 0), G(0, 0.66, 0), 0.17, 0.17, GOLD_DARK, 1)
+    save(b, "hammer", floor=0.7, ground=False)
+
+
 noise.seed_set(1)
-for make in (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, tents, foundation, lumber_yard, forge, tannery, mine, mine_cart, spoil, bones, signpost):
+for make in (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, tents, foundation, lumber_yard, forge, tannery, mine, mine_cart, spoil, bones, signpost, hammer):
     make()

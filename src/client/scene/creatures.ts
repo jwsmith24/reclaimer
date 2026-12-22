@@ -1,4 +1,4 @@
-// The wolf and the ogre: skinned models from art/creatures.py, posed bone by bone here
+// A rig for our skinned models, and the wolf and ogre (art/creatures.py) posed bone by bone,
 // rather than from recorded clips, so wind-ups can follow the cast bar exactly.
 import { useMemo } from 'react';
 import * as THREE from 'three';
@@ -6,7 +6,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { useGltf } from './assets';
 import { forestMaterial } from './Forest';
 
-type Angles = [x: number, y: number, z: number];
+export type Angles = [x: number, y: number, z: number];
 
 /**
  * Turns bones by angles around the creature's own axes, measured from its rest pose:
@@ -14,10 +14,13 @@ type Angles = [x: number, y: number, z: number];
  */
 export class Rig {
   readonly root: THREE.Object3D;
-  private bones = new Map<string, { bone: THREE.Object3D; rest: THREE.Quaternion; world: THREE.Quaternion; now: Angles; goal: Angles }>();
+  readonly meshes: THREE.SkinnedMesh[] = [];
+  private bones = new Map<string, { bone: THREE.Object3D; rest: THREE.Quaternion; world: THREE.Quaternion; unbind: THREE.Matrix4; now: Angles; goal: Angles }>();
   private e = new THREE.Euler();
   private q = new THREE.Quaternion();
   private inv = new THREE.Quaternion();
+  private home = new THREE.Matrix4();
+  private v = new THREE.Vector3();
 
   constructor(scene: THREE.Object3D) {
     this.root = cloneSkinned(scene);
@@ -28,12 +31,14 @@ export class Rig {
           bone: o,
           rest: o.quaternion.clone(),
           world: o.getWorldQuaternion(new THREE.Quaternion()),
+          unbind: o.matrixWorld.clone().invert(),
           now: [0, 0, 0],
           goal: [0, 0, 0],
         });
       }
       const m = o as THREE.SkinnedMesh;
       if (!m.isMesh) return;
+      this.meshes.push(m);
       m.material = forestMaterial();
       m.castShadow = true;
       m.receiveShadow = true;
@@ -51,6 +56,25 @@ export class Rig {
     g[2] += z;
   }
 
+  /** Moves a bone's pose for this frame toward fixed angles, whatever else has turned it. */
+  aim(name: string, to: Angles, weight: number) {
+    const g = this.bones.get(name)!.goal;
+    for (let i = 0; i < 3; i++) g[i] += (to[i] - g[i]) * weight;
+  }
+
+  /** Height of the lowest of some points, given where they sit on their bones at rest. */
+  lowest(points: [string, THREE.Vector3][]) {
+    this.root.updateMatrixWorld(true);
+    this.home.copy(this.root.matrixWorld).invert();
+    let low = Infinity;
+    for (const [name, at] of points) {
+      const b = this.bones.get(name)!;
+      this.v.copy(at).applyMatrix4(b.unbind).applyMatrix4(b.bone.matrixWorld).applyMatrix4(this.home);
+      low = Math.min(low, this.v.y);
+    }
+    return low;
+  }
+
   /** Eases every bone toward the pose asked for this frame, then clears it. */
   settle(k: number) {
     for (const b of this.bones.values()) {
@@ -64,8 +88,8 @@ export class Rig {
   }
 }
 
-export function useRig(name: 'wolf' | 'ogre'): Rig {
-  const { scene } = useGltf(`creatures/${name}.glb`);
+export function useRig(path: string): Rig {
+  const { scene } = useGltf(path);
   return useMemo(() => new Rig(scene), [scene]);
 }
 
@@ -73,9 +97,9 @@ export function useRig(name: 'wolf' | 'ogre'): Rig {
 export interface Motion {
   /** Seconds, offset per creature so a pack doesn't breathe in step. */
   time: number;
-  /** Meters per second, and meters covered in total, so feet keep pace with the ground. */
+  /** Meters per second, and strides taken so far, so feet keep pace with the ground. */
   speed: number;
-  traveled: number;
+  stride: number;
   sinceSwing: number;
   sinceHowl: number;
   sinceDeath: number | null;
@@ -95,6 +119,11 @@ const smooth = (t: number, a = 0, b = 1) => THREE.MathUtils.smoothstep(t, a, b);
 /** 0 to 1 and back over a span. */
 const pulse = (t: number, length: number) => (t >= 0 && t < length ? Math.sin((t / length) * Math.PI) : 0);
 
+/** Meters per stride. Count strides as they happen: the wolf's lengthens as it speeds up. */
+export const OGRE_STRIDE = 3.1;
+export const wolfStride = (speed: number) => mix(1.35, 2.6, running(speed));
+const running = (speed: number) => clamp((speed - 2.5) / 3, 0, 1);
+
 /** Poses the wolf's bones, and moves `body` for bobbing, lunging and falling over. */
 export function poseWolf(r: Rig, m: Motion, body: THREE.Object3D) {
   if (m.sinceDeath !== null) {
@@ -112,8 +141,8 @@ export function poseWolf(r: Rig, m: Motion, body: THREE.Object3D) {
     return;
   }
   const walk = clamp(m.speed / 1.2, 0, 1);
-  const run = clamp((m.speed - 2.5) / 3, 0, 1);
-  const phase = (m.traveled * Math.PI * 2) / mix(1.35, 2.6, run);
+  const run = running(m.speed);
+  const phase = m.stride * Math.PI * 2;
   const reach = walk * mix(0.4, 0.78, run);
   // Diagonal pairs at a walk, front pair then hind pair at a gallop.
   const legs: [string, string, number][] = [
@@ -196,7 +225,7 @@ export function poseOgre(r: Rig, m: Motion, body: THREE.Object3D) {
     return;
   }
   const walk = clamp(m.speed / 1.5, 0, 1);
-  const phase = (m.traveled * Math.PI * 2) / 3.1;
+  const phase = m.stride * Math.PI * 2;
   const step = Math.sin(phase);
   for (const [side, s] of [['l', 1], ['r', -1]] as const) {
     r.turn(`th_${side}`, -step * s * 0.48 * walk);

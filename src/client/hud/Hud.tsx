@@ -4,9 +4,10 @@ import { loadProgress } from '../scene/assets';
 import { overlay } from '../overlay';
 import { ActionBar, ActionPrompt, BagPanel, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, ZoneLabel } from './Frames';
 import { CombatLog } from './CombatLog';
+import { StanceBar } from './StanceBar';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
 
-/** Covers the world until the KayKit models have downloaded. */
+/** Covers the world until the models have downloaded. */
 function LoadingOverlay() {
   const { loaded, total, done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
   return (
@@ -124,6 +125,7 @@ export function Hud() {
         <ActionBar />
       </div>
       <CombatLog />
+      <StanceBar />
       <BagPanel />
       <StructurePanels />
       <HexMap />
