@@ -32,7 +32,7 @@ export const controller = {
   moveFwd: 0,
   moveStrafe: 0,
   sprintingNow: false,
-  /** Z was pressed: draw or sheathe on the next frame. Only for show, so the core never hears of it. */
+  /** Asked to draw or sheathe, by key or button: draw or sheathe on the next frame. Only for show, so the core never hears of it. */
   sheathePressed: false,
   /** Double-tapped forward and still holding it. The core decides if it actually sprints. */
   sprintRequested: false,
@@ -73,7 +73,7 @@ export const controller = {
       // Predict sprint only once the core confirms it, so energy-outs stay in sync.
       const sprinting = fwdIn > 0 && this.sprintRequested && p.sprinting;
       const speed =
-        config.player.runSpeed *
+        (uiStore.get().walking && !sprinting ? config.player.walkSpeed : config.player.runSpeed) *
         slow *
         (fwdIn < 0 ? config.player.backpedalMultiplier : 1) *
         (sprinting ? config.player.sprintMultiplier : 1);
@@ -177,6 +177,9 @@ export function installKeyboard() {
         return;
       case 'KeyZ':
         controller.sheathePressed = true;
+        return;
+      case 'KeyX':
+        setUi({ walking: !ui.walking });
         return;
       case 'KeyM':
         setUi({ mapOpen: !ui.mapOpen, panel: null });

@@ -5,7 +5,7 @@ import type { EnemyEntity, Entity, NodeEntity, PlayerEntity } from '../../core/t
 import type { EnemySpecialConfig } from '../../core/config';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
-import { config, gameStore, onGameEvent, uiStore, world } from '../store';
+import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
 import { clickable, smoothing, useEntityIds } from './common';
 import { OGRE_STRIDE, poseOgre, poseWolf, useRig, wolfStride } from './creatures';
 import { ForestModel, MIST_END } from './Forest';
@@ -85,7 +85,7 @@ function PlayerModel({ id }: { id: string }) {
   const inner = useRef<THREE.Group>(null);
   const rig = useRig('hero.glb');
   const shadow = useMemo(contactShadow, []);
-  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, byHand: false, facing: false, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, byHand: false, facing: false, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -112,7 +112,7 @@ function PlayerModel({ id }: { id: string }) {
     const step = Math.hypot(dx, dz);
     const walking = controller.moving && step < 3;
     if (walking) {
-      m.stride += heroStrides(step, m.pace, m.heading);
+      m.stride += heroStrides(step, m.pace, m.heading, m.walk);
       // Turn the legs smoothly when the direction changes.
       let d = Math.atan2(dx, dz) - controller.yaw - m.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -121,13 +121,16 @@ function PlayerModel({ id }: { id: string }) {
     // Taken from the controls, not measured: uneven frames would make a measured pace jitter.
     // Backing up and being slowed still use full strides, only fewer of them.
     const pace = !walking ? 0 : controller.sprintingNow ? 2 : 1;
+    // Setting off from rest, start in the right gait instead of easing into it.
+    const atWalk = uiStore.get().walking && !controller.sprintingNow ? 1 : 0;
+    m.walk += (atWalk - m.walk) * (m.pace < 0.05 ? 1 : smoothing(dt, 7));
     m.pace += (pace - m.pace) * smoothing(dt, 9);
 
     // Lean into turns, as far as the speed and the tightness of the turn call for.
     const course = controller.yaw + m.heading;
     const bend = Math.atan2(Math.sin(course - m.course), Math.cos(course - m.course));
     m.course = course;
-    const bank = dt > 0 ? THREE.MathUtils.clamp((bend / dt) * 0.07 * m.pace, -0.24, 0.24) : 0;
+    const bank = dt > 0 ? THREE.MathUtils.clamp((bend / dt) * 0.07 * m.pace * (1 - 0.7 * m.walk), -0.24, 0.24) : 0;
     m.bank += (bank - m.bank) * smoothing(dt, 7);
 
     if (a.swingAt > m.swingAt) {
@@ -155,6 +158,7 @@ function PlayerModel({ id }: { id: string }) {
     }
     controller.sheathePressed = false;
     m.facing = facingFoe;
+    if (uiStore.get().drawn !== m.drawn) setUi({ drawn: m.drawn });
     // A blow can't wait for the draw to finish.
     if (now - a.swingAt < 100 || windingUp) m.draw = 1;
     else if (m.drawn) m.draw = Math.min(1, m.draw + (dt * 1000) / (inCombat ? DRAW_IN_FIGHT_MS : DRAW_MS));
@@ -173,6 +177,7 @@ function PlayerModel({ id }: { id: string }) {
       {
         time: now / 1000,
         pace: m.pace,
+        walk: m.walk,
         stride: m.stride,
         heading: m.heading,
         bank: m.bank,

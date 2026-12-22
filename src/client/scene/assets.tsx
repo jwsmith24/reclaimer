@@ -20,7 +20,7 @@ export const ALL_MODELS = [
     ...['stake_a', 'stake_b', 'stake_c', 'stake_broken', 'stake_rail', 'gate', 'campfire', 'log_seat', 'chest', 'board'],
     ...['barrel', 'crate', 'crate_open', 'sacks', 'ruin_a', 'ruin_b', 'wagon', 'tent', 'tent_torn', 'foundation'],
     ...['lumber_yard', 'saw', 'plank', 'forge', 'weapon_rack', 'tannery', 'tan_frame', 'hide_wolf', 'hide_scraped', 'pelt'],
-    ...['mine', 'mine_cart', 'spoil', 'bones', 'signpost'],
+    ...['mine', 'mine_cart', 'spoil', 'bones', 'signpost', 'hammer'],
   ].map((n) => `outpost/${n}.glb`),
 ];
 

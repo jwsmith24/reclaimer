@@ -302,6 +302,23 @@ function Tannery() {
   );
 }
 
+/** Bright enough to read as gold under a gray sky. */
+const goldMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#b8791c', emissiveIntensity: 0.42 });
+
+/** Marks a plot that can be built on: a golden hammer bobbing over the middle, always broadside to the camera. */
+function BuildMarker({ x, z }: { x: number; z: number }) {
+  const ref = useRef<THREE.Mesh>(null);
+  const gltf = useGltf(model('hammer'));
+  const geometry = useMemo(() => geometryOf(gltf), [gltf]);
+  useFrame(({ clock, camera }) => {
+    const m = ref.current;
+    if (!m) return;
+    m.position.y = 2.5 + Math.abs(Math.sin(clock.elapsedTime * 2.2)) * 0.22;
+    m.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
+  });
+  return <mesh ref={ref} geometry={geometry} material={goldMaterial} rotation={[0, 0, -0.45, 'YXZ']} castShadow />;
+}
+
 function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: number; z: number }) {
   const built = useGame((s) => s.buildings[building].built);
   return (
@@ -311,6 +328,7 @@ function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: num
         <planeGeometry args={[8, 7]} />
       </mesh>
       {!built && <Prop name="foundation" />}
+      {!built && <BuildMarker x={x} z={z} />}
       {built && (
         <SeeThrough key={building} size={[8, 4.2, 7]}>
           {building === 'lumberYard' && <LumberYard />}

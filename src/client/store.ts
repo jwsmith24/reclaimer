@@ -73,6 +73,10 @@ export interface UiState {
   mapOpen: boolean;
   debugOpen: boolean;
   helpOpen: boolean;
+  /** Moving at a walk rather than a run. Sprinting overrides it. */
+  walking: boolean;
+  /** Weapon in hand, or on its way there. The hero's model decides; this is for the HUD. */
+  drawn: boolean;
   hoverId: string | null;
   /** A decor tree under the cursor (index into world.trees). */
   hoverTree: number | null;
@@ -84,6 +88,8 @@ export const uiStore = createStore<UiState>({
   mapOpen: false,
   debugOpen: false,
   helpOpen: true,
+  walking: false,
+  drawn: false,
   hoverId: null,
   hoverTree: null,
 });

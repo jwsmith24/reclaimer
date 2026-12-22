@@ -52,11 +52,13 @@ function CastProgress({ cast, cls = '' }: { cast: Cast; cls?: string }) {
 
 // --------------------------------------------------------------------------
 
+/** Something is after the player. */
+export const inCombat = (s: GameState) =>
+  Object.values(s.entities).some((e) => e.type === 'enemy' && e.targetId === s.playerId && e.state !== 'dead' && e.state !== 'reset');
+
 export function PlayerFrame() {
   const p = useGame((s) => localPlayer(s)!);
-  const engaged = useGame((s) =>
-    Object.values(s.entities).some((e) => e.type === 'enemy' && e.targetId === s.playerId && e.state !== 'dead' && e.state !== 'reset'),
-  );
+  const engaged = useGame(inCombat);
   return (
     <div className={`unit-frame player-frame ${engaged ? 'in-combat' : ''}`}>
       <div className="portrait">{p.equipment.mainHand ? MAT_ICON[p.equipment.mainHand] : '✊'}</div>
@@ -75,9 +77,7 @@ export function PlayerFrame() {
 
 /** Flashes a red vignette around the screen edge the moment something aggroes you. */
 export function CombatFlash() {
-  const engaged = useGame((s) =>
-    Object.values(s.entities).some((e) => e.type === 'enemy' && e.targetId === s.playerId && e.state !== 'dead' && e.state !== 'reset'),
-  );
+  const engaged = useGame(inCombat);
   const [flashKey, setFlashKey] = useState(0);
   const was = useRef(engaged);
   useEffect(() => {
