@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from 'react';
 import { createLocalChannel, type Channel } from '../core/channel';
 import { Game } from '../core/game';
-import type { DebugAction, GameEvent, GameState, Intent, PanelId, PlayerEntity } from '../core/types';
+import type { DebugAction, GameEvent, GameState, Intent, ItemId, PanelId, PlayerEntity, StackPlace } from '../core/types';
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 export type LocalIntent = DistributiveOmit<Intent, 'entityId'>;
@@ -84,6 +84,8 @@ export interface UiState {
   walking: boolean;
   /** Weapon in hand, or on its way there. The hero's model decides; this is for the HUD. */
   drawn: boolean;
+  /** A stack being dragged from one slot to another. */
+  held: { from: StackPlace; item: ItemId; count: number; x: number; y: number } | null;
   hoverId: string | null;
   /** A decor tree under the cursor (index into world.trees). */
   hoverTree: number | null;
@@ -103,6 +105,7 @@ export const uiStore = createStore<UiState>({
   touch: touchFirst,
   walking: false,
   drawn: false,
+  held: null,
   hoverId: null,
   hoverTree: null,
 });

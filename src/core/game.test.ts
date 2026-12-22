@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from './config';
 import { Game } from './game';
-import type { EnemyEntity, GameEvent, NodeEntity, PlayerEntity } from './types';
+import type { EnemyEntity, GameEvent, Material, NodeEntity, PlayerEntity } from './types';
 
 function setup() {
   let t = 1_000_000;
@@ -152,6 +152,62 @@ describe('death and the dropped bag', () => {
     advance(100);
     expect(game.state.entities[bag.id]).toBeUndefined();
     expect(game.state.rumors.find((r) => r.pointsTo === bag.id)).toBeUndefined();
+  });
+});
+
+describe('moving stacks', () => {
+  let { game, p, teleport } = setup();
+  const move = (from: number | Material, to: number | Material, count = 99) => {
+    game.handle({ type: 'moveStack', entityId: p().id, from, to, count });
+    return game.drainEvents().flatMap((e) => (e.type === 'error' ? [e.message] : []));
+  };
+  const slots = () => p().bag.map((s) => (s ? `${s.item} ${s.count}` : '-')).join(', ');
+  beforeEach(() => {
+    ({ game, p, teleport } = setup());
+    const { pos } = game.state.entities.stash;
+    teleport(pos.x, pos.z + 1.5);
+    p().bag = [{ item: 'wood', count: 8 }, { item: 'wood', count: 5 }, { item: 'ore', count: 4 }, { item: 'ironBlade', count: 1 }, null, null];
+    Object.assign(game.state.stash, { wood: 25, ore: 0 });
+    game.drainEvents();
+  });
+
+  it('splits, tops up and swaps within the bag, wherever you are', () => {
+    teleport(0, 60);
+    move(0, 4, 3);
+    expect(slots()).toBe('wood 5, wood 5, ore 4, ironBlade 1, wood 3, -');
+    move(1, 0);
+    move(4, 0);
+    // Full: nothing more goes on.
+    expect(slots()).toBe('wood 10, -, ore 4, ironBlade 1, wood 3, -');
+    move(2, 3);
+    expect(slots()).toBe('wood 10, -, ironBlade 1, ore 4, wood 3, -');
+    expect(move(0, 3, 5)).toEqual(['There is something else there']);
+    expect(slots()).toBe('wood 10, -, ironBlade 1, ore 4, wood 3, -');
+  });
+
+  it('goes between the bag and the stash a stack at a time, and loses nothing', () => {
+    move('wood', 4);
+    expect(slots()).toBe('wood 8, wood 5, ore 4, ironBlade 1, wood 10, -');
+    expect(game.state.stash.wood).toBe(15);
+    // On top of other resources, which go in the stash instead.
+    move('wood', 2, 2);
+    expect(slots()).toBe('wood 8, wood 5, wood 2, ironBlade 1, wood 10, -');
+    expect(game.state.stash).toMatchObject({ wood: 13, ore: 4 });
+    // Whichever place it is dropped on
+    move(1, 'ore', 3);
+    expect(game.state.stash).toMatchObject({ wood: 16, ore: 4 });
+    expect(move(3, 'wood')).toEqual(['Only resources go in the stash']);
+    expect(move('wood', 3)).toEqual(['There is something else there']);
+    expect(game.state.stash.wood).toBe(16);
+  });
+
+  it('refuses what makes no sense', () => {
+    const before = slots();
+    for (const [from, to, count] of [[0, 0, 1], [0, 6, 1], [-1, 0, 1], [5, 0, 1], [0, 4, 0], [0, 4, -3], [0, 4, NaN], ['wood', 'ore', 1]] as const) move(from, to, count);
+    expect(slots()).toBe(before);
+    expect(game.state.stash).toMatchObject({ wood: 25, ore: 0 });
+    teleport(0, 60);
+    expect(move(0, 'wood')).toEqual(['You need to be at the outpost stash']);
   });
 });
 

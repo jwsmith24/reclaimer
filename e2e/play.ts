@@ -46,6 +46,24 @@ export class Play {
     await finger.detach();
   }
 
+  /** Drags one thing onto another, by the middle. */
+  async drag(from: Locator, to: Locator) {
+    const [a, b] = await Promise.all([from, to].map(async (l) => (await l.boundingBox())!));
+    const steps = [0, 0.2, 0.6, 1].map((t) => ({ x: a.x + a.width / 2 + (b.x + b.width / 2 - a.x - a.width / 2) * t, y: a.y + a.height / 2 + (b.y + b.height / 2 - a.y - a.height / 2) * t }));
+    if (!this.touch) {
+      const { mouse } = this.page;
+      await mouse.move(steps[0].x, steps[0].y);
+      await mouse.down();
+      for (const p of steps) await mouse.move(p.x, p.y);
+      return mouse.up();
+    }
+    const finger = await this.page.context().newCDPSession(this.page);
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [steps[0]] });
+    for (const p of steps) await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] });
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await finger.detach();
+  }
+
   /**
    * Leaves the 3D view blank. Everything else still runs, taps on the world included. Without a graphics card,
    * drawing is nearly all of the time a test takes.

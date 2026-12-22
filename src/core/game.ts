@@ -28,7 +28,7 @@ import type {
   Vec2,
 } from './types';
 import { goalProgress, packQuest, stepDone, stepNeeds } from './quests';
-import { EQUIP_SLOTS, isFood, isGear, isMaterial, isRelic, MATERIALS, type EquipSlot, type FoodId, isUpgrade, type GearId, type ItemId, type RelicId, type WorkOutput } from './types';
+import { EQUIP_SLOTS, isFood, isGear, isMaterial, isRelic, MATERIALS, type EquipSlot, type FoodId, isUpgrade, type GearId, type ItemId, type RelicId, type StackPlace, type WorkOutput } from './types';
 import { makeSave, type Save } from './save';
 import { dist, forward, inRect, isFacing, mulberry32, World, yawTo } from './world';
 
@@ -179,6 +179,8 @@ export class Game {
         return this.eat(p, intent.bagIndex);
       case 'scrap':
         return this.scrap(p, intent.bagIndex, intent.item);
+      case 'moveStack':
+        return this.moveStack(p, intent.from, intent.to, intent.count);
       case 'withdraw':
         return this.withdraw(p, intent.material, intent.count);
       case 'build':
@@ -1642,6 +1644,50 @@ export class Game {
     p.bag[bagIndex] = null;
     for (const [m, n] of Object.entries(scrap)) this.state.stash[m as Material] += (n ?? 0) * slot.count;
     this.emit({ type: 'notice', message: `You break down the ${gc.name}. The scraps are in the stash.`, tone: 'good' });
+  }
+
+  private moveStack(p: PlayerEntity, from: StackPlace, to: StackPlace, wanted: number) {
+    const { bag } = p;
+    const { stash } = this.state;
+    const known = (at: StackPlace) => (typeof at === 'number' ? at in bag : MATERIALS.includes(at));
+    if (from === to || !known(from) || !known(to)) return;
+    const atStash = typeof from === 'string' || typeof to === 'string';
+    if (atStash && !this.near(p, 'stash')) return this.error(p, 'You need to be at the outpost stash');
+    const source = typeof from === 'number' ? bag[from] : { item: from, count: stash[from] };
+    const count = Math.min(Math.floor(wanted), source?.count ?? 0);
+    if (!source || !(count > 0)) return;
+    const { item } = source;
+    const take = (n: number) => {
+      if (typeof from === 'string') stash[from] -= n;
+      else bag[from] = source.count > n ? { item, count: source.count - n } : null;
+    };
+    if (typeof to === 'string') {
+      // Wherever in the stash it is put down, it goes with its own kind.
+      if (!isMaterial(item)) return this.error(p, 'Only resources go in the stash');
+      if (typeof from === 'string') return;
+      take(count);
+      stash[item] += count;
+      return;
+    }
+    const there = bag[to];
+    const max = stackCap(item, this.cfg.player.stackSize);
+    if (!there || there.item === item) {
+      const n = Math.min(count, max - (there?.count ?? 0));
+      if (n <= 0) return;
+      take(n);
+      bag[to] = { item, count: (there?.count ?? 0) + n };
+    } else if (typeof from === 'number') {
+      // Only a whole stack can change places with another.
+      if (count < source.count) return this.error(p, 'There is something else there');
+      bag[from] = there;
+      bag[to] = source;
+    } else {
+      if (!isMaterial(there.item)) return this.error(p, 'There is something else there');
+      const n = Math.min(count, max);
+      take(n);
+      stash[there.item] += there.count;
+      bag[to] = { item, count: n };
+    }
   }
 
   private withdraw(p: PlayerEntity, material: Material, count: number) {

@@ -470,6 +470,67 @@ button.glow {
   font-size: 12px;
 }
 
+/* What can be dragged is not also scrolled by. */
+[data-slot][data-full] {
+  cursor: grab;
+  touch-action: none;
+}
+.bag-slot.over,
+.equip-panel.over {
+  border-color: var(--gold);
+  background-color: rgba(200, 160, 70, 0.18);
+}
+.held-stack {
+  position: fixed;
+  z-index: 100;
+  left: -26px;
+  top: -26px;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px #000);
+}
+.chest {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 60px);
+  gap: 6px;
+}
+.chest .bag-slot {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+}
+.chest-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.chest-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 12px 0 6px;
+}
+.chest-bar .wo-title {
+  margin: 0;
+}
+.amounts {
+  display: flex;
+}
+.amounts button {
+  margin: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 0;
+}
+.amounts button.on {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
 /* ---------------------------------------------------------- messages */
 
 .errors {
@@ -791,11 +852,6 @@ button.glow {
   gap: 10px;
 }
 
-.stash-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
 .stash-row {
   display: flex;
   align-items: center;
@@ -810,11 +866,6 @@ button.glow {
 }
 .stash-name {
   flex: 1;
-}
-.stash-count {
-  font-weight: bold;
-  width: 40px;
-  text-align: right;
 }
 .stash-actions {
   display: flex;
@@ -832,9 +883,9 @@ button.glow {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-bottom: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--panel-edge);
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--panel-edge);
 }
 .scrap-list .stash-actions button {
   width: 60px;

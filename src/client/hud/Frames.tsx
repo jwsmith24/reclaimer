@@ -8,6 +8,7 @@ import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIc
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
+import { slotProps } from './Slots';
 import { press } from './Touch';
 
 /** Re-renders every animation frame while `active`. */
@@ -306,9 +307,10 @@ export function BagPanel() {
             return (
               <div
                 key={i}
+                {...slotProps(i, s)}
                 className={`bag-slot ${gear || s?.item === 'arrow' || (s && isFood(s.item)) ? 'gear' : ''}`}
                 aria-label={s ? MAT_NAME[s.item] : 'Empty'}
-                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}\nBreak it down at the stash` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\nDrag to move it${s.count > 1 ? ', with the right button for half' : ''}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}\nBreak it down at the stash` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
                 onClick={gear || s?.item === 'arrow' ? () => sendIntent({ type: 'equip', bagIndex: i }) : s && isFood(s.item) ? () => sendIntent({ type: 'eat', bagIndex: i }) : undefined}
               >
                 {s && (
@@ -381,7 +383,7 @@ function EquipmentPanel() {
   const armor = totalArmor(equipment, config);
   const dmg = mainHand ? (config.items.gear[mainHand].damage ?? config.items.unarmedDamage) : config.items.unarmedDamage;
   return (
-    <div className="equip-panel">
+    <div className="equip-panel" data-slot="worn">
       <div className="panel-title">
         Equipment{' '}
         <span className="dim">

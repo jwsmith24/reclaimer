@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { clueTrails, type WorkOrderConfig } from '../../core/config';
-import type { BuildingId, DebugKey, Material } from '../../core/types';
+import type { BagSlot, BuildingId, DebugKey, Material, StackPlace } from '../../core/types';
 import { isFood, isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
 import { hasWorker, holds, knownRecipes, livesHere, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
+import { amountOf, slotProps, type Amount } from './Slots';
 import { buildProgress, foodStat, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
 
 export function Modal({ title, onClose, children, wide, low }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; low?: boolean }) {
@@ -105,49 +106,83 @@ function ScrapList() {
   );
 }
 
+const AMOUNTS: { amount: Amount; label: string }[] = [
+  { amount: 'stack', label: 'Stack' },
+  { amount: 'half', label: 'Half' },
+  { amount: 'one', label: 'One' },
+];
+
+/** What is stored over what is carried. A tap sends some of a stack across, and dragging puts it where you want it. */
 function StashPanel() {
   const stash = useGame((s) => s.stash);
   const bag = useGame((s) => localPlayer(s)!.bag);
+  const touch = useUi((u) => u.touch);
+  const [amount, setAmount] = useState<Amount>('stack');
   const bringing = useGame((s) => config.supplies.filter((x) => holds(x.when, s)).map((x) => x.id).join());
   const supplies = config.supplies.filter((x) => bringing.split(',').includes(x.id));
   // Gear stays with you: only resources go into the stash.
   const carrying = bag.reduce((n, s) => n + (s && isMaterial(s.item) ? s.count : 0), 0);
+  const across = (from: StackPlace, stack: BagSlot, some: Amount) => {
+    const count = amountOf(stack, some);
+    if (typeof from === 'string') sendIntent({ type: 'withdraw', material: from, count });
+    else if (isMaterial(stack.item)) sendIntent({ type: 'moveStack', from, to: stack.item, count });
+  };
   return (
     <Modal title="Outpost Stash" onClose={close}>
       <p className="flavor">Anything stored here is safe. It never drops when you fall.</p>
-      {supplies.map((s) => (
-        <p key={s.id} className="hint">
-          {s.note.replace('{upTo}', String(s.upTo))}
-        </p>
-      ))}
-      {/* First, so it is in sight without scrolling on a phone. */}
-      <ScrapList />
-      <div className="stash-grid">
-        {MATERIALS.map((m) => (
-          <div key={m} className="stash-row">
-            <span className="stash-icon">{MAT_ICON[m]}</span>
-            <span className="stash-name">{MAT_NAME[m]}</span>
-            <span className="stash-count">{stash[m]}</span>
-            <span className="stash-actions">
-              {(
-                [
-                  ['Take 1', 1],
-                  ['Take ½', Math.ceil(stash[m] / 2)],
-                  ['Take all', stash[m]],
-                ] as const
-              ).map(([label, count]) => (
-                <button key={label} disabled={!stash[m]} onClick={() => sendIntent({ type: 'withdraw', material: m, count })}>
-                  {label}
-                </button>
-              ))}
-            </span>
-          </div>
+      <div className="chest">
+        {MATERIALS.map((m) => {
+          const stack = stash[m] ? { item: m, count: stash[m] } : null;
+          return (
+            <div key={m} className="chest-cell">
+              <button
+                className={`bag-slot ${stack ? 'gear' : 'empty'}`}
+                aria-label={`${MAT_NAME[m]} in the stash`}
+                {...slotProps(m, stack, { amount, onRightClick: () => stack && across(m, stack, 'half') })}
+                onClick={() => stack && across(m, stack, amount)}
+              >
+                <span className={stack ? 'slot-icon' : 'slot-ghost'}>{MAT_ICON[m]}</span>
+                {stack && <span className="slot-count">{stack.count}</span>}
+              </button>
+              <span className="equip-label">{MAT_NAME[m]}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="chest-bar">
+        <span className="wo-title">Your bag</span>
+        <span className="amounts" role="group" aria-label="How much to move">
+          {AMOUNTS.map((a) => (
+            <button key={a.amount} className={a.amount === amount ? 'on' : ''} aria-pressed={a.amount === amount} onClick={() => setAmount(a.amount)}>
+              {a.label}
+            </button>
+          ))}
+        </span>
+      </div>
+      <div className="chest">
+        {bag.map((s, i) => (
+          <button
+            key={i}
+            className={`bag-slot ${s ? 'gear' : 'empty'}`}
+            aria-label={s ? `${MAT_NAME[s.item]} in the bag` : 'Empty'}
+            {...slotProps(i, s, { amount, onRightClick: () => s && across(i, s, 'half') })}
+            onClick={() => s && across(i, s, amount)}
+          >
+            {s && <span className="slot-icon">{MAT_ICON[s.item]}</span>}
+            {s && s.count > 1 && <span className="slot-count">{s.count}</span>}
+          </button>
         ))}
       </div>
       <button className="primary" disabled={!carrying} onClick={() => sendIntent({ type: 'deposit' })}>
         Deposit all resources ({carrying})
       </button>
-      <p className="hint">Herbs fuel Bandage (4). Keep a few in your bag. Unwanted gear and grave goods in your bag can be scrapped here for materials.</p>
+      <p className="hint">{touch ? 'Tap a stack to send it across, or drag it to a slot.' : 'Click a stack to send it across, or drag it to a slot. The right button takes half.'}</p>
+      <ScrapList />
+      {supplies.map((s) => (
+        <p key={s.id} className="hint">
+          {s.note.replace('{upTo}', String(s.upTo))}
+        </p>
+      ))}
     </Modal>
   );
 }

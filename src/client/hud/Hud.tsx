@@ -14,6 +14,7 @@ import { CogIcon } from './icons';
 import { Menu } from './Menu';
 import { StanceBar } from './StanceBar';
 import { MoveButtons, Stick, TouchMenu, UseButton } from './Touch';
+import { HeldStack } from './Slots';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
 
 /** Covers the world until the models have downloaded. */
@@ -282,6 +283,7 @@ export function Hud() {
       )}
       <BagPanel />
       <StructurePanels />
+      <HeldStack />
       <HexMap />
       <QuestLog />
       <HelpPanel />

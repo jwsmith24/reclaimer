@@ -275,3 +275,32 @@ test('Edda wants the old mill put right, and the Holts then keep the stash in wo
   await play.use('stash', 'Stash');
   await expect(play.modal).toContainText('The mill sends down wood');
 });
+
+test('stacks are tapped across to and from the stash, and dragged to where they should be', async ({ play, page }) => {
+  await play.start();
+  await play.give([{ item: 'ore', count: 7 }], { wood: 25 });
+  await play.use('stash', 'Stash');
+  const stored = play.modal.getByRole('button', { name: 'Wood in the stash' });
+  const slot = (i: number) => play.modal.locator(`[data-slot="${i}"]`);
+  await play.press(stored);
+  expect(await play.state()).toMatchObject({ bag: ['ore 7', 'wood 10'], stash: { wood: 15 } });
+  await play.press(play.modal.getByRole('button', { name: 'One' }));
+  await play.press(play.modal.getByRole('button', { name: 'Iron Ore in the bag' }));
+  expect(await play.state()).toMatchObject({ bag: ['ore 6', 'wood 10'], stash: { ore: 1 } });
+
+  await play.press(play.modal.getByRole('button', { name: 'Half' }));
+  await play.drag(slot(1), slot(4));
+  const at = () => page.evaluate(() => {
+    const p = window.__reclaimer.game.state.entities['player-1'];
+    return p.type === 'player' ? p.bag.map((s) => (s ? `${s.item} ${s.count}` : '')) : [];
+  });
+  expect(await at()).toEqual(['ore 6', 'wood 5', '', '', 'wood 5', '']);
+  await play.press(play.modal.getByRole('button', { name: 'Stack' }));
+  await play.drag(slot(4), slot(1));
+  await play.drag(slot(0), stored);
+  expect(await at()).toEqual(['', 'wood 10', '', '', '', '']);
+  expect((await play.state()).stash).toMatchObject({ ore: 7, wood: 15 });
+  if (play.touch) return;
+  await stored.click({ button: 'right' });
+  expect(await at()).toEqual(['wood 5', 'wood 10', '', '', '', '']);
+});

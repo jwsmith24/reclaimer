@@ -329,6 +329,9 @@ export interface GameState {
 // ---------------------------------------------------------------------------
 // Intents: client -> core
 
+/** Where a stack can be: a slot of the bag, by its number, or a material's place in the stash. */
+export type StackPlace = number | Material;
+
 export type Intent =
   | { type: 'move'; entityId: string; pos: Vec2; yaw: number; sprint?: boolean }
   | { type: 'target'; entityId: string; targetId: string | null }
@@ -356,6 +359,8 @@ export type Intent =
   /** Break down gear in the bag. `item` guards against the slot having changed since the click. */
   | { type: 'eat'; entityId: string; bagIndex: number }
   | { type: 'scrap'; entityId: string; bagIndex: number; item: GearId | RelicId }
+  /** Puts some of a stack somewhere else: on more of the same, in an empty slot, or in place of what is there. */
+  | { type: 'moveStack'; entityId: string; from: StackPlace; to: StackPlace; count: number }
   | { type: 'withdraw'; entityId: string; material: Material; count: number }
   | { type: 'build'; entityId: string; building: BuildingId }
   | { type: 'workOrder'; entityId: string; building: BuildingId; output: WorkOutput; count: number }
