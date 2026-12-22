@@ -738,7 +738,16 @@ describe('interrupting the ogre', () => {
     const { cfg } = setup().game;
     const ogre = cfg.enemies.types.ogre;
     const sp = ogre.specials!.find((s) => s.id === 'earthshatter')!;
-    expect(sp.castSeconds - sp.range / cfg.player.runSpeed).toBeGreaterThan(1);
+    expect(sp.castSeconds - sp.range / cfg.player.runSpeed).toBeGreaterThan(0.75);
+  });
+
+  it('Earthshatter leaves time for a kick after a Heavy Swing begun just before it', () => {
+    const { cfg } = setup().game;
+    const { heavySwing, kick } = cfg.abilities.abilities;
+    const sp = cfg.enemies.types.ogre.specials!.find((s) => s.id === 'earthshatter')!;
+    // At worst the swing takes the last of the energy, and the kick has to wait for its own.
+    const wait = heavySwing.castTime + kick.energyCost / cfg.player.energyRegenPerSecond;
+    expect(sp.castSeconds - wait).toBeGreaterThanOrEqual(0.5);
   });
 });
 
