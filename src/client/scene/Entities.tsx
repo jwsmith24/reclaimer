@@ -9,7 +9,7 @@ import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store'
 import { clickable, smoothing, useEntityIds } from './common';
 import { GOBLIN_STRIDE, OGRE_STRIDE, poseGoblin, poseOgre, poseWolf, poseZombie, useRig, wolfStride, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
 import { ForestModel, MIST_END } from './Forest';
-import { backingUp, dressHero, groundHero, heroStrides, poseHero, WALK_LEAD, type HeroMotion } from './hero';
+import { backingUp, dressHero, groundHero, heroStrides, poseHero, stillSwinging, WALK_LEAD, type HeroMotion, type Swing } from './hero';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
@@ -55,6 +55,10 @@ function gathering(p: PlayerEntity): 'chop' | 'mine' | 'pick' | null {
   return n.nodeType === 'tree' ? 'chop' : n.nodeType === 'herb' ? 'pick' : 'mine';
 }
 
+/** The blow each ability strikes, by its name in the combat events. Anything else is a plain slash. */
+const { strike, hamstring, heavySwing, kick } = config.abilities.abilities;
+const SWING_OF: Record<string, Swing | undefined> = { [strike.name]: 'spin', [hamstring.name]: 'low', [heavySwing.name]: 'heavy', [kick.name]: 'kick' };
+
 /** How much of the opening clip each thing gets: a push for the door, a long heave for the tomb's lid. */
 const OPENING: Partial<Record<StructureKind, [number, number]>> = { cryptDoor: [0.05, 0.42], tomb: [0.05, 0.68] };
 function opening(p: PlayerEntity): number | null {
@@ -97,7 +101,7 @@ function PlayerModel({ id }: { id: string }) {
   const rig = useRig('hero.glb');
   const shadow = useMemo(contactShadow, []);
   const glow = useRef<THREE.Mesh>(null);
-  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, byHand: false, facing: false, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -160,10 +164,13 @@ function PlayerModel({ id }: { id: string }) {
     const bank = dt > 0 ? THREE.MathUtils.clamp((bend / dt) * 0.07 * m.pace * (1 - 0.7 * m.walk), -0.24, 0.24) : 0;
     m.bank += (bank - m.bank) * smoothing(dt, 7);
 
-    if (a.swingAt > m.swingAt) {
-      m.swingAt = a.swingAt;
-      const { kick, heavySwing } = config.abilities.abilities;
-      m.swing = a.ability === kick.name ? 'kick' : a.ability === heavySwing.name ? 'heavy' : m.swings++ % 2 ? 'across' : 'down';
+    if (a.swingAt > m.seenSwingAt) {
+      m.seenSwingAt = a.swingAt;
+      const special = a.ability ? SWING_OF[a.ability] : undefined;
+      if (special || !stillSwinging(m.swing, now - m.swingAt)) {
+        m.swingAt = a.swingAt;
+        m.swing = special ?? (m.swings++ % 2 ? 'backhand' : 'forehand');
+      }
     }
     const target = p.targetId ? get(p.targetId) : undefined;
     const facingFoe = target?.type === 'enemy' && target.state !== 'dead' && Math.hypot(target.pos.x - x, target.pos.z - z) < 12;

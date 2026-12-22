@@ -1,11 +1,17 @@
 // The hero: one skinned model from art/hero.py holding every outfit and weapon. This picks
 // which pieces show and poses the bones, using the same rig as the wolf and the ogre.
 import * as THREE from 'three';
-import { cycle, loadClip, play } from './clips';
+import { cycle, loadClip, play, type Clip } from './clips';
 import armedRunClip from './clips/armedRun.json';
+import armedIdleClip from './clips/armedIdle.json';
+import blockClip from './clips/block.json';
 import idleClip from './clips/idle.json';
+import kickClip from './clips/kick.json';
+import leapClip from './clips/leap.json';
 import openClip from './clips/open.json';
 import runClip from './clips/run.json';
+import slashClip from './clips/slash.json';
+import spinClip from './clips/spin.json';
 import sprintClip from './clips/sprint.json';
 import strafeClip from './clips/strafe.json';
 import walkClip from './clips/walk.json';
@@ -53,6 +59,7 @@ export function dressHero(rig: Rig, o: Outfit) {
   for (const m of rig.meshes) m.visible = show.has(m.name);
 }
 
+
 /** What the hero is doing this frame. Times are in milliseconds since the thing happened. */
 export interface HeroMotion {
   time: number;
@@ -85,12 +92,10 @@ export interface HeroMotion {
   leftAhead: boolean;
   /** Pushing at a door or a lid: where in that clip, or null. */
   opening: number | null;
-  swing: 'down' | 'across' | 'heavy' | 'kick' | null;
+  swing: Swing | null;
   sinceSwing: number;
   sinceHit: number;
 }
-
-export const SWING_MS = { down: 520, across: 520, heavy: 800, kick: 560 };
 
 const { clamp, lerp: mix, smoothstep: smooth } = THREE.MathUtils;
 const RAD = Math.PI / 180;
@@ -120,10 +125,37 @@ const ARMED_RUN_CLIP = loadClip(armedRunClip);
 const SPRINT_CLIP = loadClip(sprintClip);
 const OPEN_CLIP = loadClip(openClip);
 const IDLE_CLIP = loadClip(idleClip);
+const ARMED_IDLE_CLIP = loadClip(armedIdleClip);
+const BLOCK_CLIP = loadClip(blockClip);
+const LEAP_CLIP = loadClip(leapClip);
 const WALK_CLIP = loadClip(walkClip);
 const WALK_START_CLIP = loadClip(walkStartClip);
 /** From the last step to standing. It is the right foot that is ahead when it begins. */
 const WALK_STOP_CLIP = loadClip(walkStopClip);
+
+/**
+ * Blows: the part of a clip to play, and when in it the blade lands. Damage has already been dealt
+ * when a blow starts, so the way to `lands` is hurried and the rest takes its time.
+ */
+const blow = (clip: Clip, from: number, lands: number, to: number, landsMs: number, ms: number) => ({ clip, from, lands, to, landsMs, ms });
+const SLASH_CLIP = loadClip(slashClip);
+const SWINGS = {
+  forehand: blow(SLASH_CLIP, 0.22, 0.4, 0.56, 150, 520),
+  backhand: blow(SLASH_CLIP, 0.42, 0.55, 0.8, 130, 560),
+  spin: blow(loadClip(spinClip), 0.2, 0.44, 0.9, 280, 950),
+  low: blow(LEAP_CLIP, 0.14, 0.25, 0.43, 170, 680),
+  heavy: blow(LEAP_CLIP, 0.66, 0.71, 0.98, 80, 1050),
+  kick: blow(loadClip(kickClip), 0.2, 0.45, 0.9, 170, 720),
+};
+export type Swing = keyof typeof SWINGS;
+/** A plain blow never cuts one of the special ones short. */
+export const stillSwinging = (swing: Swing | null, since: number) => !!swing && swing !== 'forehand' && swing !== 'backhand' && since < SWINGS[swing].ms * 0.8;
+
+/** The wind-up for the heavy blow coils for most of its time, then leaps, to come down as it ends. */
+const windUpAt = (t: number) => (t < 0.8 ? mix(0.36, 0.47, t / 0.8) : mix(0.47, 0.66, (t - 0.8) / 0.2));
+
+/** How long the shield stays up after taking a blow. */
+const BLOCK_MS = 520;
 
 /** Ground covered by one stride of the walk. */
 const WALK_STRIDE = 1.85;
@@ -294,7 +326,7 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   const strafe = (m.armed ? smooth(m.draw, 0.5, 0.9) : 0) * smooth(Math.abs(m.heading), 0.95, 1.4) * (back ? 0 : 1);
   const left = m.heading > 0;
   /** How far the shield is held by our own pose instead of a clip's. Strafing left is mirrored, so has it in the wrong hand. */
-  const ownShield = left ? 1 - run * (1 - strafe) : 1 - run;
+  const ownShield = moving + stroll + (left ? strafe * run : 0);
   let rise = 0;
   if (run * strafe > 0.01) {
     const k = run * strafe;
@@ -319,6 +351,7 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
     r.turn('chest', 0, -heading * 0.5 * k);
   }
   if (run > 0.01) float = mix(-0.2, rise, run);
+  float = mix(-1, float, pace);
   if (stroll > 0.01) {
     const arms = { l: m.shield ? 0.4 : 1, r: mix(1, 0.35, guard) };
     // The first step from standing leads into the walk without the feet slipping.
@@ -334,6 +367,8 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   const busy = m.gather || m.bandaging || m.windUp !== null || m.opening !== null;
   // Standing around with nothing in hand is a clip as well, turned so the hero mostly looks ahead.
   const rest = guard || busy ? 0 : still;
+  const onGuard = guard && (!busy || m.windUp !== null) ? still : 0;
+  if (onGuard > 0.01) play(r, ARMED_IDLE_CLIP, m.time / 2.53, onGuard);
   if (rest > 0.01) {
     // Coming to a stop, the foot left behind is brought in first.
     const stopping = 1 - smooth(m.sinceStop, STOP_MS * 0.65, STOP_MS);
@@ -343,7 +378,7 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   }
   if (m.opening !== null) play(r, OPEN_CLIP, m.opening, 1);
   /** How much of the standing pose is left to us. */
-  const own = m.opening !== null ? 0 : still - rest;
+  const own = m.opening !== null || m.windUp !== null ? 0 : still - rest - onGuard;
 
   // Arms: pumping on the walk, blade up in a fight
   // Each arm goes with the opposite leg, further back than forward, closing at the elbow in front.
@@ -365,16 +400,6 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
 
   if (guard && !busy) {
     r.turn('hand_r', -0.4 * (moving + stroll));
-    if (still > 0) {
-      stance(r, still);
-      r.turn('ua_r', -0.5 * still, 0, -0.1 * still);
-      r.turn('fa_r', -0.8 * still, 0.25 * still);
-      r.turn('hand_r', 0.45 * still + breath * 0.02);
-      if (!m.shield) {
-        r.turn('ua_l', -0.25 * still, 0, 0.18 * still);
-        r.turn('fa_l', -0.85 * still, -0.35 * still);
-      }
-    }
     if (m.shield) {
       // Forearm across the body, so the face of the shield points ahead
       r.turn('ua_l', -0.4 * ownShield, -1.1 * ownShield, 0.12 * ownShield);
@@ -413,53 +438,34 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
       r.turn('ua_r', -1.3 + work * 0.1, 0, 0.12);
       r.turn('fa_r', -0.2 - work * 0.1, 0.2);
     }
-  } else if (m.windUp !== null) {
-    stance(r, 1);
-    const t = smooth(m.windUp, 0, 0.8);
-    const strain = m.windUp > 0.6 ? Math.sin(m.time * 40) * 0.012 : 0;
-    chop(r, 0, 0, t);
-    r.turn('chest', -0.12 * t + strain, -0.2 * t);
-    r.turn('hand_r', -0.35 * t);
   }
 
-  const t = m.swing ? m.sinceSwing / SWING_MS[m.swing] : 1;
-  if (m.swing && t < 1) {
-    // Damage has already landed when a swing starts, so the wind-up is only a flicker.
-    const hit = smooth(t, 0.12, 0.42);
-    const ease = 1 - smooth(t, 0.62, 1);
-    if (m.swing === 'kick') {
-      const out = smooth(t, 0.15, 0.35) * (1 - smooth(t, 0.5, 0.75));
-      r.turn('hips', -0.12 * ease, 0.25 * ease);
-      r.turn('spine', -0.28 * ease);
-      r.turn('head', 0.2 * ease);
-      r.turn('th_r', mix(-1.35, -1.6, out) * ease);
-      r.turn('sh_r', mix(1.5, 0.05, out) * ease - 0.3 * ease);
-      r.turn('ft_r', -0.45 * ease);
-      r.turn('ua_l', -0.3 * ease, 0, 0.55 * ease);
-      r.turn('ua_r', 0.2 * ease, 0, -0.4 * ease);
-    } else if (m.swing === 'heavy') {
-      chop(r, smooth(t, 0, 0.25), 0.8, ease);
-      r.turn('th_l', -0.4 * ease * still);
-      r.turn('sh_l', 0.4 * ease * still);
-    } else {
-      const down = m.swing === 'down';
-      const a = down ? 1 : -1;
-      r.turn('hips', 0, mix(-0.12, 0.25, hit) * a * ease * still);
-      r.turn('spine', 0.1 * hit * ease, mix(-0.2, 0.3, hit) * a * ease);
-      r.turn('chest', 0.1 * hit * ease, mix(-0.45, 0.45, hit) * a * ease);
-      r.turn('head', 0, mix(0.45, -0.6, hit) * a * ease);
-      if (down) {
-        // From above the right shoulder to the left hip
-        r.turn('ua_r', mix(-1.9, -0.45, hit) * ease, mix(0, 0.4, hit) * ease, mix(-0.45, 0.35, hit) * ease);
-        r.turn('fa_r', mix(-0.6, 0.35, hit) * ease, mix(0, 0.45, hit) * ease);
-        r.turn('hand_r', mix(-0.3, 0.7, hit) * ease);
-      } else {
-        // Backhand, level, left to right
-        r.turn('ua_r', mix(-1.0, -0.75, hit) * ease, mix(1.0, -0.6, hit) * ease, mix(0.35, -0.55, hit) * ease);
-        r.turn('fa_r', mix(-0.6, 0.65, hit) * ease, mix(0.9, -0.3, hit) * ease);
-        r.turn('hand_r', mix(0.3, 0.6, hit) * ease);
-      }
-    }
+  /** Plays a blow over whatever else is going on: all of the body at a standstill, only from the waist up on the move. */
+  const strike = (clip: Clip, t: number, weight: number, whole: number) => {
+    if (whole > 0.01) float = mix(float, play(r, clip, t, weight * whole, { over: true }), weight * whole);
+    if (whole > 0.99) return;
+    const k = weight * (1 - whole);
+    play(r, clip, t, k, { over: true, upper: true });
+    // Straight ahead, however far the hips have turned to run.
+    r.turn('spine', 0, -(heading * (stroll + run * (1 - strafe)) + (left ? 1.34 : -1.34) * strafe * run + veer) * k);
+  };
+  const swing = m.swing && SWINGS[m.swing];
+  const swinging = !!swing && m.sinceSwing < swing.ms;
+  if (m.windUp !== null) {
+    strike(LEAP_CLIP, windUpAt(m.windUp), smooth(m.windUp, 0, 0.18), 1);
+    if (m.windUp > 0.5 && m.windUp < 0.8) r.turn('chest', Math.sin(m.time * 40) * 0.012);
+  } else if (swing && swinging) {
+    // On the move the special blows would lose their footwork, so they become plain ones.
+    const plain = m.swing !== 'kick' && m.swing !== 'heavy' && pace > 0.5;
+    const b = plain && swing.clip !== SLASH_CLIP ? SWINGS.forehand : swing;
+    const s = m.sinceSwing;
+    const t = s < b.landsMs ? mix(b.from, b.lands, s / b.landsMs) : mix(b.lands, b.to, clamp((s - b.landsMs) / (b.ms - b.landsMs), 0, 1));
+    const from = m.swing === 'heavy' ? 1 : smooth(s, -20, 60);
+    strike(b.clip, t, from * (1 - smooth(s, b.ms * 0.72, b.ms)), m.swing === 'kick' ? 1 : still);
+  } else if (m.shield && !busy && m.sinceHit < BLOCK_MS) {
+    // The shield comes up to meet what hit it.
+    const u = m.sinceHit / BLOCK_MS;
+    strike(BLOCK_CLIP, mix(0.3, 0.75, smooth(u, 0, 0.35)), smooth(u, 0, 0.15) * (1 - smooth(u, 0.55, 1)), still);
   }
   const flinch = m.sinceHit < 260 ? Math.sin((m.sinceHit / 260) * Math.PI) : 0;
   r.turn('chest', -0.16 * flinch, 0.1 * flinch);
@@ -468,7 +474,7 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   if (m.draw > 0 && m.draw < 1 && !busy) drawPose(r, m.draw, m.armed, m.hasShield);
 
   body.rotation.z = -m.bank * pace;
-  return mix(-1, float, pace);
+  return float;
 }
 
 /** Points that can touch the ground, at rest: heel, ball and toe of each foot, and the kneeling knee. */

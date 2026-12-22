@@ -5,6 +5,7 @@ Download the clip from Mixamo as FBX ("without skin" is enough), then from the r
     uv run --python 3.13 --with bpy==5.3.1 --with numpy art/mixamo.py path/to/clip.fbx run
 
 A number after the name keeps only every so many frames, enough for slow clips: `idle.fbx idle 4`.
+The word `once` keeps a clip from being treated as a loop even if it ends as it began: attacks, say.
 That writes src/client/scene/clips/run.json. Keep the FBX itself out of the repo: Mixamo's terms
 let a game ship its animations, but not hand out the original files.
 """
@@ -18,7 +19,8 @@ from mathutils import Matrix, Vector as V
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 source, name, *more = sys.argv[1:]
-STEP = int(more[0]) if more else 1
+ONCE = "once" in more
+STEP = next((int(m) for m in more if m.isdigit()), 1)
 
 # Our bone, Mixamo's, and the parent whose turn it builds on
 BONES = [("hips", "Hips", None), ("spine", "Spine1", "hips"), ("chest", "Spine2", "spine"), ("neck", "Neck", "chest"), ("head", "Head", "neck")]
@@ -74,7 +76,7 @@ for f in frames:
     travel.append((at.x, -at.y))
 
 # A loop ends where it began, and that last frame would only repeat the first.
-loops = max(a.rotation_difference(z).angle % math.tau for a, z in seam.values()) < 0.15
+loops = not ONCE and max(a.rotation_difference(z).angle % math.tau for a, z in seam.values()) < 0.15
 if loops:
     for a in (rise, travel, *out.values()):
         a.pop()

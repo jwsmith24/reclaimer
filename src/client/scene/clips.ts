@@ -31,6 +31,8 @@ export function loadClip({ rise, travel, bones }: { rise: number[]; travel?: num
 
 const otherSide = (bone: string) => (bone.endsWith('_l') ? bone.slice(0, -1) + 'r' : bone.endsWith('_r') ? bone.slice(0, -1) + 'l' : bone);
 const pose = new THREE.Quaternion();
+const hips = new THREE.Quaternion();
+const UPPER = /^(spine|chest|neck|head|ua_|fa_|hand_)/;
 
 interface Playing {
   /** We cover more ground than the clips do: opens the thighs further around their middle. */
@@ -38,10 +40,14 @@ interface Playing {
   /** How much of each arm follows the clip. */
   arms?: { l: number; r: number };
   mirrored?: boolean;
+  /** Takes over from whatever is playing already, instead of sharing with it. */
+  over?: boolean;
+  /** Leaves the hips and legs alone, turning the chest as far as the hips would have. */
+  upper?: boolean;
 }
 
 /** Plays a clip at a weight, `t` counting times through it. Returns how far the hips ride above their rest. */
-export function play(r: Rig, clip: Clip, t: number, weight: number, { reach = 1, arms = { l: 1, r: 1 }, mirrored = false }: Playing = {}) {
+export function play(r: Rig, clip: Clip, t: number, weight: number, { reach = 1, arms = { l: 1, r: 1 }, mirrored = false, over = false, upper = false }: Playing = {}) {
   const n = clip.rise.length;
   // Looping clips wrap around, half a stride later in the mirror. The others stop at their last frame.
   const once = !!clip.travel;
@@ -51,9 +57,13 @@ export function play(r: Rig, clip: Clip, t: number, weight: number, { reach = 1,
   const u = at - Math.floor(at);
   for (const { bone: from, keys, swing, mean } of clip.tracks) {
     const bone = mirrored ? otherSide(from) : from;
+    if (upper && bone === 'hips') hips.slerpQuaternions(keys[i], keys[j], u);
+    if (upper && !UPPER.test(bone)) continue;
     pose.slerpQuaternions(keys[i], keys[j], u);
+    if (upper && bone === 'spine') pose.premultiply(hips);
     if (mirrored) pose.set(pose.x, -pose.y, -pose.z, pose.w);
     const k = weight * (/^(ua|fa|hand)_/.test(bone) ? arms[bone.endsWith('l') ? 'l' : 'r'] : 1);
+    if (over) r.fade(bone, k);
     r.blend(bone, pose, k);
     if (reach !== 1 && bone.startsWith('th_')) r.turn(bone, (THREE.MathUtils.lerp(swing[i], swing[j], u) - mean) * (reach - 1) * k);
   }

@@ -62,6 +62,14 @@ export class Rig {
     g[2] += z;
   }
 
+  /** Lets go of part of a bone's pose so far this frame, to make room for something else. */
+  fade(name: string, amount: number) {
+    const b = this.bones.get(name)!;
+    for (let i = 0; i < 3; i++) b.goal[i] *= 1 - amount;
+    b.mix.multiplyScalar(1 - amount);
+    b.share *= 1 - amount;
+  }
+
   /** Mixes a recorded pose into a bone for this frame. What `turn` adds goes on top. */
   blend(name: string, q: THREE.Quaternion, weight: number) {
     const b = this.bones.get(name)!;
