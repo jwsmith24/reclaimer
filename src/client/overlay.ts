@@ -84,6 +84,12 @@ export const overlay = {
 
 const LABEL: Record<string, string> = { wood: 'Wood', ore: 'Ore', herb: 'Herb', plank: 'Plank', pelt: 'Wolf Pelt', meat: 'Wolf Meat' };
 
+/**
+ * Health regenerates in fractions, so a killing blow or a heal to full can be worth a fraction too.
+ * Players only ever see whole numbers, and a hit never reads as 0.
+ */
+export const hitAmount = (amount: number) => Math.max(1, Math.round(amount));
+
 // Floating combat text from core events.
 onGameEvent((e) => {
   const s = gameStore.get();
@@ -94,12 +100,12 @@ onGameEvent((e) => {
       const onMe = e.targetId === me;
       const big = !!e.ability && !e.auto && e.amount >= 40;
       const cls = onMe ? 'fct-taken' : e.auto ? 'fct-auto' : 'fct-ability';
-      overlay.spawn(e.targetId, onMe ? `-${e.amount}` : String(e.amount), big ? `${cls} big` : cls);
+      overlay.spawn(e.targetId, onMe ? `-${hitAmount(e.amount)}` : String(hitAmount(e.amount)), big ? `${cls} big` : cls);
       if (onMe && e.ability) overlay.spawn(me, e.ability, 'fct-taken small', 2.7);
       return;
     }
     case 'healed':
-      if (e.amount > 0) overlay.spawn(e.targetId, `+${e.amount}`, 'fct-heal');
+      if (Math.round(e.amount) > 0) overlay.spawn(e.targetId, `+${Math.round(e.amount)}`, 'fct-heal');
       return;
     case 'missed':
       overlay.spawn(e.targetId, e.text, 'fct-miss');

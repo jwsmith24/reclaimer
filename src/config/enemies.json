@@ -45,9 +45,9 @@
       "fleeSpeedMultiplier": 0.85,
       "howlRadius": 15,
       "loot": [
-        { "item": "ore", "chance": 0.5, "min": 1, "max": 2 },
         { "item": "herb", "chance": 0.4, "min": 1, "max": 1 },
-        { "item": "wood", "chance": 0.3, "min": 1, "max": 2 }
+        { "item": "pelt", "chance": 0.35, "min": 1, "max": 1 },
+        { "item": "meat", "chance": 0.35, "min": 1, "max": 1 }
       ]
     },
     "zombie": {
@@ -63,10 +63,7 @@
       "leashDistance": 30,
       "respawnSeconds": null,
       "wanderRadius": 0,
-      "riseSeconds": 1.6,
-      "loot": [
-        { "item": "herb", "chance": 0.5, "min": 1, "max": 1 }
-      ]
+      "riseSeconds": 1.6
     },
     "ogre": {
       "name": "Mine Ogre",

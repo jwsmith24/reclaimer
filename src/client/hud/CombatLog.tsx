@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameEvent } from '../../core/types';
+import { hitAmount } from '../overlay';
 import { gameStore, onGameEvent } from '../store';
 import { MAT_NAME } from './Frames';
 
@@ -32,10 +33,10 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
       const dst = e.targetId === me ? 'you' : nameOf(e.targetId);
       const what = e.ability ? `${src === 'You' ? 'Your' : `${src}'s`} ${e.ability}` : src;
       const verb = e.ability || src !== 'You' ? 'hits' : 'hit';
-      return { text: `${what} ${verb} ${dst} for ${e.amount}.`, kind: e.targetId === me ? 'in' : 'out' };
+      return { text: `${what} ${verb} ${dst} for ${hitAmount(e.amount)}.`, kind: e.targetId === me ? 'in' : 'out' };
     }
     case 'healed':
-      return e.amount > 0 ? { text: `Your ${e.ability} heals you for ${e.amount}.`, kind: 'heal' } : null;
+      return Math.round(e.amount) > 0 ? { text: `Your ${e.ability} heals you for ${Math.round(e.amount)}.`, kind: 'heal' } : null;
     case 'missed':
       if (e.text === 'Evade') return { text: `${nameOf(e.targetId)} evades your attack.`, kind: 'miss' };
       return { text: `You avoid ${nameOf(e.sourceId)}'s attack.`, kind: 'miss' };
