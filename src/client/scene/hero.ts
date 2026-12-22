@@ -136,9 +136,27 @@ function drawPose(r: Rig, t: number, weapon: boolean, shield: boolean) {
   r.turn('spine', 0, 0.1 * weight * (1 - 2 * clear));
 }
 
+const legQ = new THREE.Quaternion();
+const pelvisQ = new THREE.Quaternion();
+const euler = new THREE.Euler();
+
+/**
+ * Thigh angles that undo the pelvis exactly. Just subtracting its angles is not enough: with the
+ * leg raised, what is left over swings the knee and foot from side to side.
+ */
+function legAngles(pelvis: Angles, toward: number, swing: number, splay: number): Angles {
+  pelvisQ.setFromEuler(euler.set(...pelvis, 'XYZ')).invert();
+  legQ.setFromEuler(euler.set(-swing, toward, splay, 'YXZ')).premultiply(pelvisQ);
+  euler.setFromQuaternion(legQ, 'XYZ');
+  return [euler.x, euler.y, euler.z];
+}
+
 const backingUp = (heading: number) => Math.abs(heading) > Math.PI * 0.6;
 
-/** Strides taken over some meters of ground: negative when backing up. */
+/**
+ * Strides taken over some meters of ground: negative when backing up. Takes the gait being moved to,
+ * not the eased one: the speed changes at once, and an old stride length would make the legs whirl.
+ */
 export const heroStrides = (meters: number, pace: number, heading: number, walk: number) =>
   backingUp(heading) ? -meters / mix(2.4, 1.2, walk) : meters / mix(mix(4, 5.8, clamp(pace - 1, 0, 1)), 1.65, walk);
 
@@ -186,11 +204,12 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   const phase = m.stride * Math.PI * 2;
   const bend = back ? 0.65 : mix(1, 1.28, sprint);
   if (moving > 0.01) {
+    const hips: number[] = [];
     for (const [side, offset] of [['l', 0], ['r', 0.5]] as const) {
       const [hip, knee, ankle] = RUN.map(
         (c, i) => mix(cycle(c, m.stride + offset) * bend, cycle(WALK[i], m.stride + offset) * (back ? 0.7 : 1), walk) * RAD * moving,
       );
-      r.turn(`th_${side}`, -hip);
+      hips.push(hip);
       r.turn(`sh_${side}`, knee);
       r.turn(`ft_${side}`, ankle);
     }
@@ -203,10 +222,11 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
     const sway = Math.sin(phase + 0.5) * moving;
     const give = Math.cos((m.stride - 0.16) * Math.PI * 4) * moving * drive;
     const swing = twist * mix(0.1, 0.16, sprint);
-    r.turn('hips', lean, veer - swing, sway * 0.04);
-    // The legs stay in their own lanes: they take none of the lean, turn or roll of the hips.
-    r.turn('th_l', -lean, swing, 0.03 * moving - sway * 0.04);
-    r.turn('th_r', -lean, swing, -0.03 * moving - sway * 0.04);
+    const pelvis: Angles = [lean, veer - swing, sway * 0.04];
+    r.turn('hips', ...pelvis);
+    // The legs swing straight along the heading, whatever the pelvis is doing.
+    r.turn('th_l', ...legAngles(pelvis, veer, hips[0], 0.03 * moving));
+    r.turn('th_r', ...legAngles(pelvis, veer, hips[1], -0.03 * moving));
     r.turn('spine', (back ? 0.04 : mix(0.11, 0.17, sprint)) * drive * moving + give * 0.03, -veer * 0.5 + counter * 0.16, -sway * 0.05);
     r.turn('chest', (back ? 0.04 : mix(0.12, 0.16, sprint)) * drive * moving + give * 0.035, -veer * 0.5 + counter * 0.22, -sway * 0.05);
     r.turn('neck', -mix(0.06, 0.12, sprint) * drive * moving, -counter * 0.1);
@@ -227,10 +247,11 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   // Elbows are held bent on the run and hang nearly straight at a walk.
   const elbow = mix(-1.35, -0.36, walk);
   const out = mix(0.12, 0.04, walk) * moving;
-  r.turn('ua_l', pump * 0.7 * loose + out + breath * 0.012, -0.22 * drive * moving * loose, 0.05 + 0.05 * moving + breath * 0.008);
+  const side = 0.05 + mix(0.05, -0.12, walk) * moving;
+  r.turn('ua_l', pump * 0.7 * loose + out + breath * 0.012, -0.22 * drive * moving * loose, side + breath * 0.008);
   r.turn('fa_l', elbow * moving + flop * 0.34 * loose - 0.26 * still);
   r.turn('hand_l', flop * 0.15);
-  r.turn('ua_r', -pump * 0.7 * free + out + breath * 0.012, 0.22 * drive * moving * free, -0.05 - 0.05 * moving - breath * 0.008);
+  r.turn('ua_r', -pump * 0.7 * free + out + breath * 0.012, 0.22 * drive * moving * free, -side - breath * 0.008);
   r.turn('fa_r', mix(elbow, -1.05, guard) * moving - flop * 0.34 * free - 0.26 * still);
   r.turn('chest', breath * 0.012);
   r.turn('head', -breath * 0.01);

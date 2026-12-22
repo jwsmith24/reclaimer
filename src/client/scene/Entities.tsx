@@ -111,18 +111,18 @@ function PlayerModel({ id }: { id: string }) {
     m.z = z;
     const step = Math.hypot(dx, dz);
     const walking = controller.moving && step < 3;
+    // Taken from the controls, not measured: uneven frames would make a measured pace jitter.
+    // Backing up and being slowed still use full strides, only fewer of them.
+    const pace = !walking ? 0 : controller.sprintingNow ? 2 : 1;
+    const atWalk = uiStore.get().walking && !controller.sprintingNow ? 1 : 0;
     if (walking) {
-      m.stride += heroStrides(step, m.pace, m.heading, m.walk);
+      m.stride += heroStrides(step, pace, m.heading, atWalk);
       // Turn the legs smoothly when the direction changes.
       let d = Math.atan2(dx, dz) - controller.yaw - m.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       m.heading += d * smoothing(dt, 14);
     }
-    // Taken from the controls, not measured: uneven frames would make a measured pace jitter.
-    // Backing up and being slowed still use full strides, only fewer of them.
-    const pace = !walking ? 0 : controller.sprintingNow ? 2 : 1;
     // Setting off from rest, start in the right gait instead of easing into it.
-    const atWalk = uiStore.get().walking && !controller.sprintingNow ? 1 : 0;
     m.walk += (atWalk - m.walk) * (m.pace < 0.05 ? 1 : smoothing(dt, 7));
     m.pace += (pace - m.pace) * smoothing(dt, 9);
 
