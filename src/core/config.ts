@@ -7,11 +7,12 @@ import nodesJson from '../config/nodes.json';
 import buildingsJson from '../config/buildings.json';
 import zoneJson from '../config/zone-forest.json';
 import rumorsJson from '../config/rumors.json';
+import peopleJson from '../config/people.json';
 import questsJson from '../config/quests.json';
 import itemsJson from '../config/items.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
-import type { AbilityId, AmmoId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, QuestGoal, RelicId, StructureKind, UpgradeId, WorkOutput } from './types';
+import type { AbilityId, AmmoId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, QuestGoal, RelicId, StructureKind, UpgradeId, When, WorkOutput } from './types';
 
 export interface GearConfig {
   name: string;
@@ -60,6 +61,8 @@ export interface RecipeConfig {
   /** What making it is called, such as "Whittle". */
   verb: string;
   cost: Partial<Record<Material, number>>;
+  /** What it takes instead while somebody is there to do the cooking. */
+  cooked?: { by: string; cost: Partial<Record<Material, number>> };
   /** Unknown until this flag is set. */
   requires?: keyof GameState['flags'];
   /** Can only be made once, and sets this flag. */
@@ -343,6 +346,23 @@ export interface QuestConfig {
   steps: { text: string; doneWhen: QuestGoal }[];
 }
 
+/** Somebody who comes to live at the outpost. */
+export interface PersonConfig {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  yaw: number;
+  /** They turn up once this holds, while nobody is looking. */
+  arrives: When;
+  /** Said the first time the player comes back to find them. */
+  arrival: string;
+  /** Each is had once. The first that can be had comes first. `reply` is the button that leads on to the next. */
+  talks: { id: string; when?: When; text: string[]; reply?: string }[];
+  /** What they say otherwise, by turns. */
+  smallTalk: { when?: When; text: string }[];
+}
+
 export interface GameConfig {
   abilities: AbilitiesConfig;
   player: PlayerConfig;
@@ -353,6 +373,7 @@ export interface GameConfig {
   zone: ZoneConfig;
   rumors: RumorsConfig;
   quests: QuestConfig[];
+  people: PersonConfig[];
 }
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -369,5 +390,6 @@ export function loadConfig(): GameConfig {
     zone: clone({ ...zoneJson, crypt: cryptJson, mine: mineJson }) as ZoneConfig,
     rumors: clone(rumorsJson) as RumorsConfig,
     quests: clone(questsJson) as QuestConfig[],
+    people: clone(peopleJson) as PersonConfig[],
   };
 }

@@ -2,9 +2,9 @@
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
-import { loadConfig, type GameConfig, type NodeConfig } from './config';
+import { loadConfig, type GameConfig, type NodeConfig, type PersonConfig } from './config';
 import { createInitialState } from './setup';
-import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, isLootableBy, knownRecipes, nearestInteraction, radiusOf, scrapOf, stockOf, totalArmor, treeGap } from './interact';
+import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, holds, isLootableBy, knownRecipes, nearestInteraction, nextTalk, radiusOf, recipeCost, scrapOf, stockOf, totalArmor, treeGap } from './interact';
 import type {
   AbilityId,
   BagEntity,
@@ -55,6 +55,9 @@ const DEBUG_GEAR_SETS: Record<DebugGearSet, Omit<PlayerEntity['equipment'], 'nec
 
 const ENGAGED_STATES = new Set(['chase', 'attack', 'flee']);
 
+/** How far off the player has to be, in meters, for somebody new to come unseen. */
+const ARRIVE_BEYOND = 45;
+
 export class Game {
   readonly cfg: GameConfig;
   readonly world: World;
@@ -64,6 +67,9 @@ export class Game {
   private readonly rand: () => number;
   private bagSeq = 0;
   private lastRidgeNoticeAt = 0;
+  /** People who have come and not been noticed yet. */
+  private newcomers = new Set<string>();
+  private smallTalks = 0;
   /** Arrows in the air. */
   private shots: { landsAt: number; from: PlayerEntity; to: EnemyEntity; damage: number; ability: string }[] = [];
 
@@ -118,6 +124,7 @@ export class Game {
     }
     this.updateBuildings();
     this.updateRumors();
+    this.updatePeople();
     this.updateQuests();
   }
 
@@ -202,6 +209,10 @@ export class Game {
     state.startedAt = now - save.playedMs;
     state.stash = { ...save.stash };
     state.cluesFound = [...save.cluesFound];
+    state.told = [...save.told];
+    this.world.people = [];
+    this.newcomers.clear();
+    for (const who of this.cfg.people) if (save.people.includes(who.id)) this.settle(who);
     state.stats = { ...save.stats };
     for (const [id, b] of Object.entries(save.buildings) as [BuildingId, BuildingState][]) {
       state.buildings[id] = {
@@ -408,7 +419,7 @@ export class Game {
     const r = knownRecipes(this.state.flags, this.cfg).find((x) => x.output === item);
     if (!r) return;
     if (!this.near(p, 'campfire')) return this.error(p, 'You need to be at the campfire');
-    const cost = Object.entries(r.cost) as [Material, number][];
+    const cost = Object.entries(recipeCost(r, this.state.entities)) as [Material, number][];
     if (cost.some(([m, n]) => stockOf(this.state, p, m) < n)) return this.error(p, 'Not enough materials');
     // Taken from the bag first, which may be what makes room for the result.
     const bag = p.bag.map((s) => s && { ...s });
@@ -424,6 +435,7 @@ export class Game {
       this.emit({ type: 'notice', message: `${name} made. ${where}`, tone: 'good' });
     } else {
       stow(p, item, r.count, player.stackSize);
+      if (isFood(item)) this.state.flags.roasted = true;
       this.emit({ type: 'itemAdded', entityId: p.id, item, count: r.count });
     }
   }
@@ -1180,6 +1192,7 @@ export class Game {
       const { structure } = t;
       if (structure === 'cryptDoor' || structure === 'cryptExit' || structure === 'tomb') return this.useCrypt(p, t);
       if (structure === 'mineDoor' || structure === 'mineExit') return this.useMine(p, t);
+      if (structure === 'person') return this.talk(p, t);
       if (structure === 'hunter') this.findHunter();
       if (structure === 'strongbox') return this.tryStrongbox(p, t);
       if (structure === 'clue') this.findClue(t.id);
@@ -1192,6 +1205,38 @@ export class Game {
     else if (s.structure === 'mineDoor') this.enterMine(p);
     else if (s.structure === 'tomb') this.openTomb(p, s);
     else if (s.structure === 'strongbox') this.openStrongbox(p, s);
+  }
+
+  // ------------------------------------------------------------------------
+  // The people of the outpost
+
+  private settle({ id, name, x, z }: PersonConfig) {
+    this.state.entities[id] = { id, type: 'structure', structure: 'person', name, pos: { x, z } };
+    this.world.people.push({ x, z, r: 0.35 });
+  }
+
+  /** Nobody appears out of the air: they come while the player is away, and are there on the way back. */
+  private updatePeople() {
+    const p = this.player(this.state.playerId);
+    if (!p || this.state.tick % 10) return;
+    for (const who of this.cfg.people) {
+      const gap = dist(p.pos, who);
+      if (!this.state.entities[who.id]) {
+        if (gap < ARRIVE_BEYOND || !holds(who.arrives, this.state)) continue;
+        this.settle(who);
+        this.newcomers.add(who.id);
+      } else if (gap < 20 && this.newcomers.delete(who.id)) this.emit({ type: 'notice', message: who.arrival, tone: 'info' });
+    }
+  }
+
+  private talk(p: PlayerEntity, s: StructureEntity) {
+    const who = this.cfg.people.find((x) => x.id === s.id)!;
+    this.newcomers.delete(who.id);
+    const next = nextTalk(who, this.state);
+    if (next) this.state.told.push(next.id);
+    const small = who.smallTalk.flatMap((t, i) => (holds(t.when, this.state) ? [i] : []));
+    const talk = next?.id ?? String(small[this.smallTalks++ % small.length]);
+    this.emit({ type: 'openPanel', entityId: p.id, panel: 'person', structureId: s.id, talk });
   }
 
   // ------------------------------------------------------------------------
@@ -1687,6 +1732,9 @@ export class Game {
       case 'giveAmulet':
         p.equipment.neck = 'morvaneAmulet';
         p.cooldowns = {};
+        return;
+      case 'settle':
+        for (const who of cfg.people) if (!this.state.entities[who.id]) this.settle(who);
         return;
       case 'giveBow':
         p.equipment.ranged = 'huntersBow';

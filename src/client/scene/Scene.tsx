@@ -10,6 +10,7 @@ import { Entities } from './Entities';
 import { Environment } from './Environment';
 import { MIST_END, view } from './common';
 import { Drizzle } from './Forest';
+import { Folk } from './Folk';
 import { MineDoor, MineInterior, OldHunter } from './Mine';
 import { Terrain } from './Terrain';
 import { loadProgress, preloadModels, SceneReady } from './assets';
@@ -192,6 +193,7 @@ export function Scene() {
           <Environment />
           <CryptGrounds />
           <OldHunter />
+          <Folk />
           <MineDoor />
         </group>
         <Underground below={below} />

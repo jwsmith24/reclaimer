@@ -203,6 +203,12 @@ export const ScrollIcon = draw(
     <path d="M8.6 8.6 H15.8 M8.6 11.4 H15.8 M8.6 14.2 H13" stroke="#6e5530" fill="none" />
   </g>,
 );
+export const TalkIcon = draw(
+  <g stroke="#3b2c18" strokeWidth="0.9">
+    <path d="M3 4 Q12 1.4 21 4 Q23 9.6 21 15 Q16 16.8 11.4 16.6 L5.4 21.6 L6.4 16 Q4 15.6 3 15 Q1 9.6 3 4 Z" fill="#dcc89c" />
+    <path d="M6.4 7.6 H17.6 M6.4 10.4 H17.6 M6.4 13.2 H13" stroke="#6e5530" fill="none" />
+  </g>,
+);
 export const FlameIcon = draw(
   <g stroke="#4a1c0c" strokeWidth="0.8">
     <path d="M12 1.6 Q12.6 5.6 16 8.6 Q19.6 12 18.4 16 Q17 20 12 20 Q7 20 5.6 16 Q4.8 12.6 7.6 9.6 Q8.4 11.4 9.6 11.6 Q8.8 6 12 1.6 Z" fill="#d9602a" />

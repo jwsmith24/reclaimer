@@ -57,6 +57,8 @@ The rumor board has a lead that suits a new arrival better than the ogre does: t
 
 Closer to home, an old hunter lies in the woods to the east. What is left beside him teaches you to make arrows, a bowstring, and a working bow out of his weathered one, all at the campfire. The string takes spider silk, and the spiders live in the old mine, whose mouth the ogre keeps closed until it is dead. The mine also has the richest ore in Thornwood.
 
+Nobody lives at the outpost to begin with. People turn up while you are out, as word gets round. Bess comes once you have roasted your first meat, or found what became of the hunter, and gets a meal out of 1 wolf meat instead of 2. Anna Tiller comes once you have found her sister in the crypt and taken the amulet. Walk up and press Talk. A speech mark over somebody's head means they have something new to say, and the crypt and hunter quests end by telling them what you found.
+
 Every lead offers a quest. Pick it up with Accept quest on the board; nothing goes in the log until you do. A lead stays pinned until then, and anything you have already done for it counts. Dying pins one too, for getting your pack back. The current step of each tracked quest shows under your health, and the quest log (J) has every step so far. Untick Track there to keep a quest off the screen. Quests live in `src/config/quests.json`.
 
 Tips:
@@ -115,6 +117,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `zone-forest.json` | Intro text; outpost, node, pack, camp, and area positions; decor and fog settings |
 | `crypt.json` | The Morvane crypt: clues, goblins, rooms, zombies, tomb, and where it all stands |
 | `mine.json` | The old mine: rooms, timbers, fungus, cocoons, ore, and spiders |
+| `people.json` | Who comes to live at the outpost: where they stand, what brings them, everything they say and in what order |
 | `rumors.json` | Scripted rumors and the death rumor templates |
 
 The debug panel (backtick) edits energy regen, auto-attack damage, enemy damage, and work order speed live. It can also give materials, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you the bow with arrows, and teleport you to the ogre, the crypt, the old hunter, the mine, or back to base. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
@@ -172,7 +175,7 @@ When you add a place or an animation, add it to the list at the top of `tools/lo
 
 ## World art
 
-Everything is our own, built in Blender by seven scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, soil), `art/outpost.py` (the outpost, its buildings, and the old ore camp), `art/creatures.py` (the wolves, the ogre and the spiders), `art/undead.py` (the goblins and the crypt's dead), `art/crypt.py` (the crypt inside and out, and what its visitors left), `art/mine.py` (the mine, the old hunter and his arrows) and `art/hero.py` (the hero, with every outfit and weapon). They share `art/kit.py` and `art/body.py`. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
+Everything is our own, built in Blender by eight scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, soil), `art/outpost.py` (the outpost, its buildings, and the old ore camp), `art/creatures.py` (the wolves, the ogre and the spiders), `art/undead.py` (the goblins and the crypt's dead), `art/crypt.py` (the crypt inside and out, and what its visitors left), `art/mine.py` (the mine, the old hunter and his arrows), `art/hero.py` (the hero, with every outfit and weapon) and `art/folk.py` (the people of the outpost, on the hero's bones). They share `art/kit.py` and `art/body.py`. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/forest.py
@@ -182,6 +185,7 @@ uv run --python 3.13 --with bpy==5.3.1 --with numpy art/undead.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/crypt.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/mine.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/hero.py
+uv run --python 3.13 --with bpy==5.3.1 --with numpy art/folk.py
 ```
 
 Then compress what they wrote, which roughly halves the download:

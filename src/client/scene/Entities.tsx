@@ -106,7 +106,7 @@ const WARD_OPENS = 350;
 const WARD_FADES = 500;
 
 /** A soft dark patch underfoot. Under the trees there is no sunlit shadow to tie the hero to the ground. */
-const contactShadow = () => {
+export const contactShadow = () => {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const ctx = c.getContext('2d')!;

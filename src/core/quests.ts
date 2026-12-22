@@ -43,6 +43,8 @@ export function goalProgress(g: QuestGoal, state: GameState, p: PlayerEntity, cf
       return +(dist(p.pos, cfg.zone[g.place]) <= g.range);
     case 'inside':
       return +(world.below(p.pos) === g.place);
+    case 'told':
+      return +state.told.includes(g.talk);
     case 'recovered':
       return +!state.entities[g.entityId];
   }

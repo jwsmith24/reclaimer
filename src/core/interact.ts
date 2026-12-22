@@ -1,9 +1,9 @@
 // What the player can interact with, and how far away it is. Shared by the core
 // (the E key picks this) and the client (the action prompt shows it), so the
 // prompt always names the thing E would use.
-import type { GameConfig } from './config';
+import type { GameConfig, PersonConfig, RecipeConfig } from './config';
 import { bagCount } from './bag';
-import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, Vec2 } from './types';
+import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, Vec2, When } from './types';
 import { isGear, isRelic } from './types';
 import { dist, isFacing, type World } from './world';
 
@@ -53,6 +53,21 @@ export const stockOf = (state: Pick<GameState, 'stash'>, p: PlayerEntity, m: Mat
 /** The campfire recipes that are known, and not already used up. */
 export const knownRecipes = (flags: GameState['flags'], cfg: GameConfig) =>
   cfg.items.campfireRecipes.filter((r) => (!r.requires || flags[r.requires]) && !(r.once && flags[r.once]));
+
+/** What a campfire recipe takes. With a cook about, some take less. */
+export const recipeCost = (r: RecipeConfig, entities: GameState['entities']) => (r.cooked && entities[r.cooked.by] ? r.cooked.cost : r.cost);
+
+/** Whether something that depends on what has happened so far holds. */
+export const holds = (when: When | undefined, s: Pick<GameState, 'flags' | 'cluesFound' | 'told'>): boolean =>
+  !when ||
+  ((when.flags ?? []).every((f) => s.flags[f]) &&
+    (when.clues ?? []).every((c) => s.cluesFound.includes(c)) &&
+    (when.told ?? []).every((t) => s.told.includes(t)) &&
+    !(when.unless ?? []).some((f) => s.flags[f]) &&
+    (!when.any || when.any.some((w) => holds(w, s))));
+
+/** What somebody has to say that they haven't yet. */
+export const nextTalk = (who: PersonConfig, s: Pick<GameState, 'flags' | 'cluesFound' | 'told'>) => who.talks.find((t) => !s.told.includes(t.id) && holds(t.when, s));
 
 /** True when the key to the miners' strongbox is in the bag. */
 export const hasStrongboxKey = (p: PlayerEntity) => p.bag.some((s) => s?.item === 'mineKey');

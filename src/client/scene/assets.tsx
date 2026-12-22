@@ -16,6 +16,8 @@ export const useGltf = (path: string): GLTF => useLoader(GLTFLoader, modelUrl(pa
 /** Everything needed before play begins. The rooms under the ground are big, and follow once it has. */
 export const ALL_MODELS = [
   'hero.glb',
+  'folk/bess.glb',
+  'folk/anna.glb',
   'creatures/wolf.glb',
   'creatures/ogre.glb',
   'creatures/goblin.glb',

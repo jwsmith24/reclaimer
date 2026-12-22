@@ -1,0 +1,75 @@
+[
+  {
+    "id": "bess",
+    "name": "Bess",
+    "x": -0.55,
+    "z": -16.0,
+    "yaw": 0.5,
+    "arrives": { "any": [{ "flags": ["roasted"] }, { "flags": ["hunterFound"] }] },
+    "arrival": "Someone is at the campfire, stirring your pot.",
+    "talks": [
+      {
+        "id": "bess-ferrow",
+        "when": { "told": ["bess-hello"], "flags": ["hunterFound", "bowMended"] },
+        "text": [
+          "“That's Ferrow's bow. He never let anybody carry that bow.”",
+          "You tell her where he is. She asks about his boots, and you say they were patched, and that the knife was oiled. She nods for some time.",
+          "“Sat down for a minute, then. That's him. He'd have been annoyed about the string.” She goes back to the pot. “He's let off the pies. You keep the bow. It wants using.”"
+        ]
+      },
+      {
+        "id": "bess-hello",
+        "text": [
+          "“You'll be the one with the charter. I smelled that meat from the road, and thought, somebody there needs help.”",
+          "“I'm Bess. I ran the cookhouse here, when there was a here. I'll see to the fire. Bring me meat, and I'll get a meal out of every piece, which is one more than you were getting.”"
+        ]
+      },
+      {
+        "id": "bess-notice",
+        "when": { "told": ["bess-hello"], "unless": ["hunterFound"] },
+        "text": [
+          "“That's my notice on the board, about Ferrow. It has been up for some years. I could take it down, but then somebody would have to tell me why.”"
+        ]
+      }
+    ],
+    "smallTalk": [
+      { "text": "“Eat before you go out. Nobody was ever sorry they had.”" },
+      { "text": "“Wolf is mostly a matter of patience. You have to outlast it.”" },
+      { "when": { "flags": ["ogreDefeated"] }, "text": "“They say the ogre is dead. Nobody has said who will be cooking for the miners, but I can guess.”" },
+      { "when": { "told": ["bess-ferrow"] }, "text": "“I keep putting out a bowl for him. It gets eaten, so somebody's glad of it.”" }
+    ]
+  },
+  {
+    "id": "anna",
+    "name": "Anna Tiller",
+    "x": -5.4,
+    "z": -9.6,
+    "yaw": 0.75,
+    "arrives": { "clues": ["clue-maud"], "flags": ["amuletFound"] },
+    "arrival": "A woman is waiting inside the gate. She has walked a long way.",
+    "talks": [
+      {
+        "id": "anna-hello",
+        "text": [
+          "“Anna Tiller. I wrote the notice. I got tired of waiting at the mill for somebody to come and not look at me.”",
+          "“You've been down there. You have the face for it. Go on, then.”"
+        ],
+        "reply": "Tell her about Maud"
+      },
+      {
+        "id": "anna-maud",
+        "when": { "told": ["anna-hello"] },
+        "text": [
+          "You tell her. She wants to know how far Maud got, so you tell her that too: past the others, all the way to the tomb, with one hand on the lid.",
+          "“She'd have been pleased with that,” says Anna. “She'd have been unbearable.”",
+          "She looks at the amulet, and then stops looking at it. “Keep it. I said so, and I put it in writing. I'd like to stay a while, if it's all the same to you. I can work.”"
+        ]
+      }
+    ],
+    "smallTalk": [
+      { "text": "“The mill can manage without me. It has managed without better.”" },
+      { "text": "“I went and stood at the crypt door. I didn't go in. I only wanted to see how far she'd walked.”" },
+      { "when": { "flags": ["ogreDefeated"] }, "text": "“An ogre, they tell me. Maud would have wanted to see it. That was always the trouble with Maud.”" }
+    ]
+  }
+]

@@ -171,8 +171,9 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, recipesFound: false, ironBladeCrafted: false, amuletFound: false, hunterFound: false, bowMended: false },
+    flags: { ogreDefeated: false, recipesFound: false, ironBladeCrafted: false, amuletFound: false, hunterFound: false, bowMended: false, roasted: false },
     cluesFound: [],
+    told: [],
     stats: { autoAttackDamage: 0, abilityDamage: 0, enemiesKilled: 0, bagsRecovered: 0 },
     tuning: {
       energyRegen: cfg.player.energyRegenPerSecond,

@@ -91,3 +91,30 @@ test('news shows one piece at a time, in order', async ({ play, page }) => {
   expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen.slice(-3))).toEqual(['First news.', 'Second news.', 'Third news.']);
   expect(await page.evaluate(() => (window as unknown as { most: number }).most)).toBe(1);
 });
+
+test('people at the outpost have something to say, and one thing leads to another', async ({ play, page }) => {
+  await play.start();
+  await page.evaluate(() => {
+    const { game } = window.__reclaimer;
+    game.state.cluesFound.push('clue-maud');
+    game.state.flags.amuletFound = true;
+    game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'settle' } });
+  });
+  const mark = page.locator('.person-plate', { hasText: 'Anna Tiller' }).locator('svg');
+  await expect(mark).toHaveCount(1);
+  await play.use('anna', 'Talk');
+  await expect(play.modal).toContainText('Anna Tiller. I wrote the notice.');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Tell her about Maud' }));
+  await expect(play.modal).toContainText('one hand on the lid');
+  if (play.touch) await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  else await page.keyboard.press('e');
+  await expect(play.modal).toContainText('been unbearable');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await expect(play.modal).toContainText('I can work');
+  const leave = play.modal.getByRole('button', { name: 'Leave' });
+  await expect(leave).toBeInViewport({ ratio: 1 });
+  await play.press(leave);
+  await expect(play.modal).toHaveCount(0);
+  await expect(mark).toHaveCount(0);
+});

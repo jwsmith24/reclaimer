@@ -89,13 +89,13 @@ export class Play {
     );
   }
 
-  /** Stands the hero in front of something, with nothing alive to interrupt, then uses it as a player would. */
-  async use(kind: StructureKind | NodeType, verb: string) {
+  /** Stands the hero in front of something, given its kind or its id, with nothing alive to interrupt, then uses it as a player would. */
+  async use(kind: StructureKind | NodeType | 'bess' | 'anna', verb: string) {
     await this.page.evaluate((kind) => {
       const { game } = window.__reclaimer;
       const all = Object.values(game.state.entities);
       for (const e of all) if (e.type === 'enemy') e.state = 'dead';
-      const at = all.find((e) => (e.type === 'structure' && e.structure === kind) || (e.type === 'node' && e.nodeType === kind))!.pos;
+      const at = all.find((e) => e.id === kind || (e.type === 'structure' && e.structure === kind) || (e.type === 'node' && e.nodeType === kind))!.pos;
       game.placePlayer(game.state.entities['player-1'] as PlayerEntity, { x: at.x, z: at.z + 2 }, Math.PI);
     }, kind);
     const prompt = this.page.locator(this.touch ? '.use-button' : '.action-prompt', { hasText: verb });

@@ -3,8 +3,8 @@ import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, UpgradeId, WorkOutput } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
-import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, totalArmor } from '../../core/interact';
-import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, HideIcon, JerkinIcon, KeyIcon, LanternIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, StringIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, nextTalk, totalArmor } from '../../core/interact';
+import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, HideIcon, JerkinIcon, KeyIcon, LanternIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, StringIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -449,6 +449,34 @@ export function Nameplates() {
   );
 }
 
+/** The names of people nearby, marked if they have something new to say. */
+export function PersonPlates() {
+  const near = useGame((s) => {
+    const p = localPlayer(s)!;
+    return config.people
+      .filter((who) => s.entities[who.id])
+      .map((who) => ({ who, gap: dist(who, p.pos), news: !!nextTalk(who, s) }))
+      .filter(({ gap, news }) => gap < (news ? 40 : 14))
+      .map(({ who, news }) => `${who.id}${news ? '!' : ''}`)
+      .join();
+  });
+  return (near ? near.split(',') : []).map((n) => <PersonPlate key={n.replace('!', '')} id={n.replace('!', '')} news={n.endsWith('!')} />);
+}
+
+function PersonPlate({ id, news }: { id: string; news: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    overlay.register(id, ref.current, 1.95);
+    return () => overlay.register(id, null, 0);
+  }, [id]);
+  return (
+    <div ref={ref} className="nameplate person-plate">
+      {news && <TalkIcon />}
+      <div className="np-name">{config.people.find((who) => who.id === id)!.name}</div>
+    </div>
+  );
+}
+
 /** How far along a building is, from 0 to 1, and the seconds left. */
 export function buildProgress({ startedAt, endsAt }: { startedAt: number; endsAt: number }, now: number) {
   return { done: Math.max(0, Math.min(1, (now - startedAt) / (endsAt - startedAt))), left: Math.max(0, Math.ceil((endsAt - now) / 1000)) };
@@ -745,6 +773,7 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   tomb: { verb: 'Open', icon: <TombIcon /> },
   clue: { verb: 'Search', icon: <LanternIcon /> },
   hunter: { verb: 'Search', icon: <LanternIcon /> },
+  person: { verb: 'Talk', icon: <TalkIcon /> },
   mineDoor: { verb: 'Enter', icon: <PickaxeIcon /> },
   mineExit: { verb: 'Leave', icon: <DoorIcon /> },
 };
@@ -758,6 +787,7 @@ const NODE_ICON: Record<string, ReactNode> = { tree: <AxeIcon />, rock: <Pickaxe
 export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked?: boolean } | null {
   const p = localPlayer(s);
   if (!p || p.cast) return null;
+  if (uiStore.get().panel?.kind === 'person') return null;
   const near = nearestInteraction(s, world, config, p.id, controller.pos);
   if (!near) return null;
   if (near.kind === 'tree') return { verb: 'Chop', icon: <AxeIcon />, locked: !canFellOldTrees(p, config) };

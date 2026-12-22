@@ -6,7 +6,7 @@ import { describeSave, play, savedWhen, saveStatus, storedSave } from '../save';
 import type { Save } from '../../core/save';
 import { fromCode, type CodeProblem } from '../../core/saveCode';
 import { overlay } from '../overlay';
-import { ActionBar, ActionPrompt, BagPanel, BuildBars, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
+import { ActionBar, ActionPrompt, BagPanel, BuildBars, CombatFlash, Messages, Nameplates, PersonPlates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
 import { Compass } from './Compass';
 import { CombatLog } from './CombatLog';
 import { QuestLog, QuestTracker } from './Quests';
@@ -242,6 +242,7 @@ export function Hud() {
       <SaveTrouble />
       <div className="world-layer" ref={layer}>
         <Nameplates />
+        <PersonPlates />
         <BuildBars />
         {!touch && <ActionPrompt />}
       </div>

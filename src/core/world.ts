@@ -96,6 +96,8 @@ export class World {
   readonly zone: ZoneConfig;
   readonly walkable: Rect[];
   readonly circles: Circle[] = [];
+  /** Those who live at the outpost, and take up room once they are there. */
+  people: Circle[] = [];
   readonly boxes: Box[] = [];
   readonly trees: DecorTree[] = [];
   readonly palisade: Wall[] = [];
@@ -295,7 +297,7 @@ export class World {
     let x = p.x;
     let z = p.z;
     for (let iter = 0; iter < 3; iter++) {
-      for (const list of [this.circles, extra]) {
+      for (const list of [this.circles, this.people, extra]) {
         for (const c of list) {
           const dx = x - c.x;
           const dz = z - c.z;

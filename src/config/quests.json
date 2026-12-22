@@ -20,7 +20,8 @@
       { "text": "Follow the goblin tracks north-west", "doneWhen": { "type": "clues", "ids": ["clue-spoils"] } },
       { "text": "Get past the goblins and into the crypt", "doneWhen": { "type": "inside", "place": "crypt" } },
       { "text": "Learn what became of the other two", "doneWhen": { "type": "clues", "ids": ["clue-hesk", "clue-maud"] } },
-      { "text": "Take the amulet from the tomb", "doneWhen": { "type": "flag", "flag": "amuletFound" } }
+      { "text": "Take the amulet from the tomb", "doneWhen": { "type": "flag", "flag": "amuletFound" } },
+      { "text": "Tell Anna Tiller what became of her sister", "doneWhen": { "type": "told", "talk": "anna-maud" } }
     ]
   },
   {
@@ -32,7 +33,8 @@
       { "text": "Get into the old mine, past whatever guards the ore camp", "doneWhen": { "type": "inside", "place": "mine" } },
       { "text": "Cut silk from the spiders in the mine", "doneWhen": { "type": "carrying", "item": "silk", "count": 4 } },
       { "text": "Twist the silk into a bowstring at the campfire", "doneWhen": { "type": "carrying", "item": "bowstring" } },
-      { "text": "Restring the bow at the campfire", "doneWhen": { "type": "flag", "flag": "bowMended" } }
+      { "text": "Restring the bow at the campfire", "doneWhen": { "type": "flag", "flag": "bowMended" } },
+      { "text": "Tell Bess about Ferrow", "doneWhen": { "type": "told", "talk": "bess-ferrow" } }
     ]
   },
   {
