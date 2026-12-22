@@ -9,7 +9,7 @@ import { config, gameStore, onGameEvent, uiStore, world } from '../store';
 import { clickable, smoothing, useEntityIds } from './common';
 import { OGRE_STRIDE, poseOgre, poseWolf, useRig, wolfStride } from './creatures';
 import { ForestModel, MIST_END } from './Forest';
-import { dressHero, heroStrides, poseHero, type HeroMotion } from './hero';
+import { dressHero, groundHero, heroStrides, poseHero, type HeroMotion } from './hero';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
@@ -54,14 +54,34 @@ function gathering(p: PlayerEntity): 'chop' | 'mine' | 'pick' | null {
   return n.nodeType === 'tree' ? 'chop' : n.nodeType === 'herb' ? 'pick' : 'mine';
 }
 
-/** The weapon comes out for a fight and goes back over the shoulder a few seconds after it. */
+/** The weapon comes out for a fight and goes back over the shoulder a few seconds after it, unless Z drew it. */
 const SHEATHE_AFTER = 6000;
+
+/** A soft dark patch underfoot. Under the trees there is no sunlit shadow to tie the hero to the ground. */
+const contactShadow = () => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const fade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  fade.addColorStop(0, 'rgba(0,0,0,0.62)');
+  fade.addColorStop(0.5, 'rgba(0,0,0,0.34)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 64, 64);
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.15, 1.5).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+  );
+  mesh.raycast = () => {};
+  return mesh;
+};
 
 function PlayerModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
   const rig = useRig('hero.glb');
-  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, heading: 0, course: 0, bank: 0, fightAt: -1e9, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
+  const shadow = useMemo(contactShadow, []);
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, byHand: false, facing: false, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -72,6 +92,11 @@ function PlayerModel({ id }: { id: string }) {
     g.position.set(x, y, z);
     g.rotation.y = controller.yaw;
     overlay.setPosition(id, x, y, z);
+    // Lay the shadow along the slope, in the hero's own axes.
+    const sin = Math.sin(controller.yaw) * 0.5;
+    const cos = Math.cos(controller.yaw) * 0.5;
+    shadow.position.y = 0.025;
+    shadow.rotation.set(-(h(x + sin, z + cos) - h(x - sin, z - cos)), 0, h(x + cos, z - sin) - h(x - cos, z + sin));
 
     const m = track.current;
     const now = performance.now();
@@ -109,8 +134,24 @@ function PlayerModel({ id }: { id: string }) {
     const target = p.targetId ? get(p.targetId) : undefined;
     const facingFoe = target?.type === 'enemy' && target.state !== 'dead' && Math.hypot(target.pos.x - x, target.pos.z - z) < 12;
     const windingUp = p.cast?.ability === 'heavySwing';
-    if (facingFoe || windingUp || now - a.swingAt < 100 || now - a.hitAt < 100) m.fightAt = now;
-    const drawn = now - m.fightAt < SHEATHE_AFTER;
+    const inCombat = Object.values(gameStore.get()!.entities).some(
+      (e) => e.type === 'enemy' && e.targetId === id && e.state !== 'dead' && e.state !== 'reset',
+    );
+    if (inCombat || windingUp || now - a.swingAt < 100 || now - a.hitAt < 100 || (facingFoe && !m.facing)) {
+      m.fightAt = now;
+      m.drawn = true;
+      m.byHand = false;
+    } else if (controller.sheathePressed) {
+      m.drawn = !m.drawn;
+      m.byHand = true;
+    } else if (facingFoe) {
+      m.fightAt = now;
+    } else if (!m.byHand && now - m.fightAt > SHEATHE_AFTER) {
+      m.drawn = false;
+    }
+    controller.sheathePressed = false;
+    m.facing = facingFoe;
+    const { drawn } = m;
     const gather = gathering(p);
     const bandaging = p.cast?.ability === 'bandage';
 
@@ -120,7 +161,7 @@ function PlayerModel({ id }: { id: string }) {
       drawn,
       holding: gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather || bandaging ? 'nothing' : undefined,
     });
-    poseHero(
+    const float = poseHero(
       rig,
       {
         time: now / 1000,
@@ -142,9 +183,11 @@ function PlayerModel({ id }: { id: string }) {
     );
     // Running legs are already smooth, and easing them any more would only make them lag.
     rig.settle(smoothing(dt, 26 + 50 * Math.min(1, m.pace)));
+    groundHero(rig, inner.current, float);
   });
   return (
     <group ref={group}>
+      <primitive object={shadow} />
       <group ref={inner}>
         <primitive object={rig.root} />
       </group>

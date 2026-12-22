@@ -68,10 +68,6 @@ export interface HeroMotion {
 export const SWING_MS = { down: 520, across: 520, heavy: 800, kick: 560 };
 
 const { clamp, lerp: mix, smoothstep: smooth } = THREE.MathUtils;
-const THIGH = 0.44;
-const SHIN = 0.44;
-/** Ankle height. */
-const SOLE = 0.08;
 const RAD = Math.PI / 180;
 
 /**
@@ -80,9 +76,9 @@ const RAD = Math.PI / 180;
  * Hip: + is forward. Knee: + is bent. Ankle: + is toes down.
  */
 const RUN = [
-  [36, 18, -6, -24, -25, -12, 10, 33, 50, 56, 52, 44],
-  [20, 43, 41, 20, 28, 60, 92, 106, 94, 64, 34, 20],
-  [-4, -14, -10, 22, 28, 18, 8, 2, -2, -4, -6, -6],
+  [30, 18, 2, -14, -22, -14, 4, 22, 36, 42, 40, 35],
+  [22, 42, 46, 32, 26, 48, 74, 86, 78, 54, 32, 20],
+  [-2, -14, -18, 4, 24, 20, 10, 4, 0, -2, -4, -4],
 ];
 
 /** A smooth value from a looping curve. */
@@ -99,7 +95,7 @@ const backingUp = (heading: number) => Math.abs(heading) > Math.PI * 0.6;
 
 /** Strides taken over some meters of ground: negative when backing up. */
 export const heroStrides = (meters: number, pace: number, heading: number) =>
-  backingUp(heading) ? -meters / 2.2 : meters / mix(4.2, 5.4, clamp((pace - 1) / 0.6, 0, 1));
+  backingUp(heading) ? -meters / 2.4 : meters / mix(5, 5.8, clamp((pace - 1) / 0.6, 0, 1));
 
 /** Both arms and the body for a two-handed blow: 0 is raised over the right shoulder, 1 has landed. */
 function chop(r: Rig, t: number, low: number, k = 1) {
@@ -127,8 +123,8 @@ function stance(r: Rig, k: number) {
   r.turn('ft_r', -0.45 * k);
 }
 
-/** Poses the hero's bones, and moves `body` so the lower foot stays on the ground. */
-export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D) {
+/** Poses the hero's bones. Returns how high the body rides mid-stride, for `groundHero`. */
+export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   const moving = clamp(m.pace, 0, 1);
   const sprint = clamp((m.pace - 1) / 0.6, 0, 1);
   const still = 1 - moving;
@@ -140,7 +136,7 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D) {
   const toward = back ? Math.atan2(-Math.sin(m.heading), -Math.cos(m.heading)) : m.heading;
   const veer = clamp(toward, -1.2, 1.2) * moving;
   const phase = m.stride * Math.PI * 2;
-  const bend = back ? 0.6 : mix(1, 1.12, sprint);
+  const bend = back ? 0.65 : mix(1, 1.28, sprint);
   if (moving > 0.01) {
     for (const [side, offset] of [['l', 0], ['r', 0.5]] as const) {
       const [hip, knee, ankle] = RUN.map((c) => cycle(c, m.stride + offset) * RAD * bend * moving);
@@ -150,28 +146,30 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D) {
     }
     // The trunk pitches forward from the hips, so the thighs give the same angle back.
     const lean = (back ? -0.04 : mix(0.13, 0.2, sprint)) * moving;
-    r.turn('th_l', -lean);
-    r.turn('th_r', -lean);
     // Hips turn with the leading leg and shoulders turn against them, a beat later. The back
     // gives a little on every landing.
     const twist = Math.cos(phase) * moving;
     const counter = Math.cos(phase - 0.35) * moving;
     const sway = Math.sin(phase + 0.5) * moving;
     const give = Math.cos((m.stride - 0.16) * Math.PI * 4) * moving;
-    r.turn('hips', lean, veer - twist * 0.17, sway * 0.06);
+    const swing = twist * mix(0.1, 0.16, sprint);
+    r.turn('hips', lean, veer - swing, sway * 0.04);
+    // The legs stay in their own lanes: they take none of the lean, turn or roll of the hips.
+    r.turn('th_l', -lean, swing, 0.03 * moving - sway * 0.04);
+    r.turn('th_r', -lean, swing, -0.03 * moving - sway * 0.04);
     r.turn('spine', (back ? 0.04 : mix(0.11, 0.17, sprint)) * moving + give * 0.03, -veer * 0.5 + counter * 0.16, -sway * 0.05);
     r.turn('chest', (back ? 0.04 : mix(0.12, 0.16, sprint)) * moving + give * 0.035, -veer * 0.5 + counter * 0.22, -sway * 0.05);
     r.turn('neck', -mix(0.06, 0.12, sprint) * moving, -counter * 0.1);
     r.turn('head', -mix(0.17, 0.26, sprint) * moving - Math.cos((m.stride - 0.22) * Math.PI * 4) * 0.035 * moving, -counter * 0.12, sway * 0.03);
     // Highest between steps, with both feet off the ground; lowest over the planted foot
-    float = -0.012 + Math.cos((m.stride - 0.36) * Math.PI * 4) * (back ? 0.012 : mix(0.04, 0.048, sprint));
+    float = Math.cos((m.stride - 0.39) * Math.PI * 4) * (back ? 0.008 : mix(0.018, 0.035, sprint)) - mix(0.05, 0.088, sprint);
   }
 
   // Arms: pumping on the run, easy at rest, blade up in a fight
   const guard = m.drawn && m.armed ? 1 : 0;
   // Each arm goes with the opposite leg, further back than forward, closing at the elbow in front.
-  const pump = Math.cos(phase - 0.3) * moving * (back ? 0.5 : mix(1, 1.2, sprint));
-  const flop = Math.cos(phase - 0.9) * moving * (back ? 0.5 : 1);
+  const pump = Math.cos(phase - 0.3) * moving * (back ? 0.5 : mix(0.72, 1.2, sprint));
+  const flop = Math.cos(phase - 0.9) * moving * (back ? 0.5 : mix(0.75, 1, sprint));
   const loose = m.shield ? 0.35 : 1;
   const free = mix(1, 0.4, guard);
   r.turn('ua_l', pump * 0.7 * loose + 0.12 * moving + breath * 0.012, -0.22 * moving * loose, 0.05 + 0.05 * moving + breath * 0.008);
@@ -303,17 +301,19 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D) {
   r.turn('chest', -0.16 * flinch, 0.1 * flinch);
   r.turn('head', 0.18 * flinch);
 
-  // Drop the body until the lowest heel or toe touches the ground.
-  const reach = (s: 'l' | 'r') => {
-    const th = r.pitch('hips') + r.pitch(`th_${s}`);
-    const knee = th + r.pitch(`sh_${s}`);
-    const foot = knee + r.pitch(`ft_${s}`);
-    const ankle = THIGH * Math.cos(th) + SHIN * Math.cos(knee);
-    const heel = SOLE * Math.cos(foot) - 0.05 * Math.sin(foot);
-    const toe = SOLE * Math.cos(foot) + 0.15 * Math.sin(foot);
-    return Math.max(ankle + Math.max(heel, toe), THIGH * Math.cos(th) + 0.06);
-  };
-  const standing = Math.max(reach('l'), reach('r')) - THIGH - SHIN - SOLE;
   body.rotation.z = -m.bank * moving;
-  body.position.y = mix(standing, Math.max(standing, float), moving);
+  return mix(-1, float, moving);
+}
+
+/** Points that can touch the ground, at rest: heel, ball and toe of each foot, and the kneeling knee. */
+const TOUCH: [string, THREE.Vector3][] = [
+  ...([['l', 1], ['r', -1]] as const).flatMap(([side, s]) =>
+    [-0.075, 0.09, 0.165].map((z): [string, THREE.Vector3] => [`ft_${side}`, new THREE.Vector3(s * 0.115, z > 0.1 ? 0.015 : 0, z)]),
+  ),
+  ['sh_r', new THREE.Vector3(-0.105, 0.5, 0.075)],
+];
+
+/** Once the bones have moved, sets the body down on its lowest point, or at `float` if that is higher. */
+export function groundHero(r: Rig, body: THREE.Object3D, float: number) {
+  body.position.y = Math.max(-r.lowest(TOUCH), float);
 }

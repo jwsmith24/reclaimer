@@ -15,10 +15,12 @@ type Angles = [x: number, y: number, z: number];
 export class Rig {
   readonly root: THREE.Object3D;
   readonly meshes: THREE.SkinnedMesh[] = [];
-  private bones = new Map<string, { bone: THREE.Object3D; rest: THREE.Quaternion; world: THREE.Quaternion; now: Angles; goal: Angles }>();
+  private bones = new Map<string, { bone: THREE.Object3D; rest: THREE.Quaternion; world: THREE.Quaternion; unbind: THREE.Matrix4; now: Angles; goal: Angles }>();
   private e = new THREE.Euler();
   private q = new THREE.Quaternion();
   private inv = new THREE.Quaternion();
+  private home = new THREE.Matrix4();
+  private v = new THREE.Vector3();
 
   constructor(scene: THREE.Object3D) {
     this.root = cloneSkinned(scene);
@@ -29,6 +31,7 @@ export class Rig {
           bone: o,
           rest: o.quaternion.clone(),
           world: o.getWorldQuaternion(new THREE.Quaternion()),
+          unbind: o.matrixWorld.clone().invert(),
           now: [0, 0, 0],
           goal: [0, 0, 0],
         });
@@ -53,9 +56,17 @@ export class Rig {
     g[2] += z;
   }
 
-  /** How far a bone is pitched right now. */
-  pitch(name: string) {
-    return this.bones.get(name)!.now[0];
+  /** Height of the lowest of some points, given where they sit on their bones at rest. */
+  lowest(points: [string, THREE.Vector3][]) {
+    this.root.updateMatrixWorld(true);
+    this.home.copy(this.root.matrixWorld).invert();
+    let low = Infinity;
+    for (const [name, at] of points) {
+      const b = this.bones.get(name)!;
+      this.v.copy(at).applyMatrix4(b.unbind).applyMatrix4(b.bone.matrixWorld).applyMatrix4(this.home);
+      low = Math.min(low, this.v.y);
+    }
+    return low;
   }
 
   /** Eases every bone toward the pose asked for this frame, then clears it. */

@@ -32,6 +32,8 @@ export const controller = {
   moveFwd: 0,
   moveStrafe: 0,
   sprintingNow: false,
+  /** Z was pressed: draw or sheathe on the next frame. Only for show, so the core never hears of it. */
+  sheathePressed: false,
   /** Double-tapped forward and still holding it. The core decides if it actually sprints. */
   sprintRequested: false,
   lastForwardTapAt: 0,
@@ -172,6 +174,9 @@ export function installKeyboard() {
         }
         sendIntent({ type: 'cancel' });
         sendIntent({ type: 'target', targetId: null });
+        return;
+      case 'KeyZ':
+        controller.sheathePressed = true;
         return;
       case 'KeyM':
         setUi({ mapOpen: !ui.mapOpen, panel: null });

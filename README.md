@@ -20,6 +20,7 @@ A short scene-setting card greets you once the world loads; sign the charter wit
 | --- | --- |
 | W A S D | Move and strafe (arrow keys also turn) |
 | Double-tap W | Sprint while held; drains energy |
+| Z | Draw or sheathe your weapon, out of combat |
 | Right mouse drag | Orbit the camera and turn your character |
 | Left mouse drag | Orbit the camera only |
 | Mouse wheel | Zoom |
