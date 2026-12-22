@@ -1,0 +1,88 @@
+"""Bakes a Mixamo clip onto the hero's bones, as the angles src/client/scene/hero.ts plays.
+
+Download the clip from Mixamo as FBX ("without skin" is enough), then from the repo root:
+
+    uv run --python 3.13 --with bpy==5.3.1 --with numpy art/mixamo.py path/to/clip.fbx run
+
+That writes src/client/scene/clips/run.json. Keep the FBX itself out of the repo: Mixamo's terms
+let a game ship its animations, but not hand out the original files.
+"""
+import json
+import math
+import os
+import sys
+
+import bpy
+from mathutils import Matrix, Vector as V
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+source, name = sys.argv[-2:]
+
+# Our bone, Mixamo's, and the parent whose turn it builds on
+BONES = [("hips", "Hips", None), ("spine", "Spine1", "hips"), ("chest", "Spine2", "spine"), ("neck", "Neck", "chest"), ("head", "Head", "neck")]
+for s, side in (("l", "Left"), ("r", "Right")):
+    BONES += [(f"ua_{s}", f"{side}Arm", "chest"), (f"fa_{s}", f"{side}ForeArm", f"ua_{s}"), (f"hand_{s}", f"{side}Hand", f"fa_{s}")]
+    BONES += [(f"th_{s}", f"{side}UpLeg", "hips"), (f"sh_{s}", f"{side}Leg", f"th_{s}"), (f"ft_{s}", f"{side}Foot", f"sh_{s}")]
+
+# Mixamo rests with its arms straight out; ours hang. Which way each of our arm bones points at rest:
+HANG = {"ua": (0.075, -0.26, -0.01), "fa": (0.055, -0.24, 0.05), "hand": (0.055, -0.24, 0.05)}
+HIPS = 0.98  # height of the hero's hips
+
+# Blender's axes to the game's
+AXES = Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0)))
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.fbx(filepath=source)
+rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+prefix = next(b.name for b in rig.data.bones if b.name.endswith("Hips"))[: -len("Hips")]
+first, last = (round(f) for f in rig.animation_data.action.frame_range)
+frames = range(first, last)  # the last frame repeats the first
+
+
+def turned(m):
+    return (AXES @ m.to_3x3().normalized() @ AXES.transposed())
+
+
+rest = {b: turned(rig.matrix_world @ rig.data.bones[prefix + m].matrix_local) for b, m, _ in BONES}
+fix = {}
+for b, _, _ in BONES:
+    fix[b] = Matrix.Identity(3)
+    if b[:-2] in HANG:
+        s = 1 if b.endswith("l") else -1
+        x, y, z = HANG[b[:-2]]
+        fix[b] = V((s * x, y, z)).rotation_difference(V((s, 0, 0))).to_matrix()
+
+tall = (rig.matrix_world @ rig.data.bones[prefix + "Hips"].head_local).z
+out = {b: [] for b, _, _ in BONES}
+rise, travel = [], []
+for f in frames:
+    bpy.context.scene.frame_set(f)
+    world = {b: turned(rig.matrix_world @ rig.pose.bones[prefix + m].matrix) @ rest[b].transposed() @ fix[b] for b, m, _ in BONES}
+    for b, _, parent in BONES:
+        r = (world[parent].transposed() @ world[b]) if parent else world[b]
+        # three.js reads these as Euler XYZ
+        a = [math.atan2(-r[1][2], r[2][2]), math.asin(max(-1, min(1, r[0][2]))), math.atan2(-r[0][1], r[0][0])]
+        if out[b]:  # never jump a whole turn between frames
+            a = [x + math.tau * round((p - x) / math.tau) for x, p in zip(a, out[b][-1])]
+        out[b].append(a)
+    at = rig.matrix_world @ rig.pose.bones[prefix + "Hips"].head
+    rise.append((at.z / tall - 1) * HIPS)
+    travel.append((at.x, -at.y))
+
+# Start as the left foot lands, as our own strides do: the thigh well forward and the knee at its straightest.
+n = len(frames)
+forward = min(a[0] for a in out["th_l"])
+start = min((i for i in range(n) if out["th_l"][i][0] < forward * 0.6), key=lambda i: out["sh_l"][i][0])
+spin = lambda a: a[start:] + a[:start]
+clip = {
+    "rise": [round(x, 4) for x in spin(rise)],
+    "bones": {b: [[round(x, 3) for x in a] for a in spin(v)] for b, v in out.items()},
+}
+path = os.path.join(ROOT, "src/client/scene/clips", f"{name}.json")
+os.makedirs(os.path.dirname(path), exist_ok=True)
+with open(path, "w") as f:
+    f.write('{\n  "rise": ' + json.dumps(clip["rise"]) + ',\n  "bones": {\n')
+    f.write(",\n".join(f'    "{b}": {json.dumps(v)}' for b, v in clip["bones"].items()))
+    f.write("\n  }\n}\n")
+fps = bpy.context.scene.render.fps
+print(f"CLIP {name}: {n} frames, {n / fps:.2f} s, moving {(travel[-1][0] - travel[0][0]) * n / (n - 1):.2f} m to its left and {(travel[-1][1] - travel[0][1]) * n / (n - 1):.2f} m forward")
