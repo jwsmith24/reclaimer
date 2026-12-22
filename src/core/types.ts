@@ -181,8 +181,11 @@ export interface StructureEntity extends BaseEntity {
   structure: StructureKind;
   name: string;
   plot?: BuildingId;
-  /** Nothing more to do here: an opened tomb or strongbox. */
+  /** Nothing more to do here: an opened tomb or strongbox, or somebody too frightened to talk. */
   spent?: boolean;
+  /** For people: which way they face, and whether they live at the outpost now. */
+  yaw?: number;
+  settled?: boolean;
 }
 
 export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | StructureEntity;
@@ -221,6 +224,12 @@ export interface When {
   flags?: (keyof GameState['flags'])[];
   clues?: string[];
   told?: string[];
+  /** Quests that have been picked up. */
+  quests?: string[];
+  /** Buildings that stand. */
+  built?: BuildingId[];
+  /** People who live at the outpost. */
+  here?: string[];
   /** Not once any of these has happened. */
   unless?: (keyof GameState['flags'])[];
   /** And at least one of these. */
@@ -299,7 +308,7 @@ export interface GameState {
   rumors: Rumor[];
   quests: Quest[];
   map: MapState;
-  flags: { ogreDefeated: boolean; recipesFound: boolean; ironBladeCrafted: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean; roasted: boolean };
+  flags: { ogreDefeated: boolean; recipesFound: boolean; ironBladeCrafted: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean; roasted: boolean; cartAmbushed: boolean; smithSaved: boolean };
   /** Ids of the clues read so far, in the order they were found. */
   cluesFound: string[];
   /** Ids of the talks had so far, in people.json. Those who have come to the outpost are among the entities. */
@@ -354,7 +363,7 @@ export type DebugAction =
   /** Everyone who might come to live at the outpost does. */
   | { kind: 'settle' }
   | { kind: 'giveAmulet' }
-  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'hunter' | 'insideMine' };
+  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'hunter' | 'insideMine' | 'cart' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
 export type DebugGearSet = 'wolfhide' | 'iron';

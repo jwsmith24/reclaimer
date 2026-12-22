@@ -53,6 +53,20 @@
     "x": -59.5, "z": 131, "yaw": 1.75, "name": "Miners' Strongbox", "openSeconds": 2,
     "lockedMessage": "Locked, and too stout to break. Whoever holds the camp will have the key."
   },
+  "cart": {
+    "x": -5.4,
+    "z": 27,
+    "yaw": 0.5,
+    "clear": 5,
+    "near": 11,
+    "shout": "“You there! Mind the trees!” The man by the cart has picked up a hammer.",
+    "goblins": [
+      { "id": "cart-goblin-0", "from": { "x": -19, "z": 38 }, "to": { "x": -7.5, "z": 31.5 }, "atSmith": true },
+      { "id": "cart-goblin-1", "from": { "x": -15, "z": 43 }, "to": { "x": -4.5, "z": 32 }, "atSmith": true },
+      { "id": "cart-goblin-2", "from": { "x": 14, "z": 39 }, "to": { "x": -1.8, "z": 30 } }
+    ],
+    "smith": { "reach": 2.4, "swingSeconds": 1.9, "damageMin": 2, "damageMax": 4, "leaves": 0.35 }
+  },
   "hunter": {
     "x": -27, "z": 21, "yaw": 0.5, "clear": 4.2, "name": "Old Hunter",
     "text": "He sat down against this log some winters ago and did not get up. Whoever he was, he looked after his things: the knife is oiled, the boots are patched. The bow across his knees is good yew, gone grey, with a stub of string at each end. A bundle of arrows lies beside him, every one of them snapped. The way they were made is plain enough to copy, and a line is scratched on the inside of the quiver.",

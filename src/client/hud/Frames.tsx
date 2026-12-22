@@ -454,10 +454,12 @@ export function PersonPlates() {
   const near = useGame((s) => {
     const p = localPlayer(s)!;
     return config.people
-      .filter((who) => s.entities[who.id])
-      .map((who) => ({ who, gap: dist(who, p.pos), news: !!nextTalk(who, s) }))
-      .filter(({ gap, news }) => gap < (news ? 40 : 14))
-      .map(({ who, news }) => `${who.id}${news ? '!' : ''}`)
+      .flatMap((who) => {
+        const e = s.entities[who.id];
+        if (e?.type !== 'structure') return [];
+        const news = !e.spent && !!nextTalk(who, s);
+        return dist(e.pos, p.pos) < (news ? 40 : 14) ? [`${who.id}${news ? '!' : ''}`] : [];
+      })
       .join();
   });
   return (near ? near.split(',') : []).map((n) => <PersonPlate key={n.replace('!', '')} id={n.replace('!', '')} news={n.endsWith('!')} />);

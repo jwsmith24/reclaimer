@@ -90,7 +90,7 @@ export class Play {
   }
 
   /** Stands the hero in front of something, given its kind or its id, with nothing alive to interrupt, then uses it as a player would. */
-  async use(kind: StructureKind | NodeType | 'bess' | 'anna', verb: string) {
+  async use(kind: StructureKind | NodeType | 'bess' | 'anna' | 'joss' | 'plot-forge', verb: string) {
     await this.page.evaluate((kind) => {
       const { game } = window.__reclaimer;
       const all = Object.values(game.state.entities);

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, Material } from '../../core/types';
 import { isFood, isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
-import { knownRecipes, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
+import { hasWorker, knownRecipes, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
@@ -198,7 +198,7 @@ function PersonPanel({ id, talk }: { id: string; talk: string }) {
   const said = who.talks.find((t) => t.id === talk);
   const more = useGame((s) => !!said && !!nextTalk(who, s));
   const [line, setLine] = useState(0);
-  const text = said?.text ?? [who.smallTalk[Number(talk)].text];
+  const text = said?.text ?? [talk === 'met' ? who.met!.text : who.smallTalk[Number(talk)].text];
   const last = line === text.length - 1;
   const goOn = !last ? () => setLine(line + 1) : more ? () => sendIntent({ type: 'interact', targetId: id }) : close;
   // E goes on as well, rather than starting to talk afresh.
@@ -379,6 +379,7 @@ function BuildingPanel({ building }: { building: BuildingId }) {
   const bs = useGame((s) => s.buildings[building]);
   const stash = useGame((s) => s.stash);
   const now = useFrameNow(bs.queue.length > 0 || !!bs.construction);
+  const wanting = useGame((s) => !hasWorker(bc, s));
   const work = bs.construction && buildProgress(bs.construction, now);
   const queued = bs.queue.length;
   const next = bs.queue[0];
@@ -397,7 +398,8 @@ function BuildingPanel({ building }: { building: BuildingId }) {
           <p className="hint">The work goes on while you are out in the zone.</p>
         </>
       )}
-      {!bs.built && !work && (
+      {wanting && <p className="clue-text">{bc.wantedHint}</p>}
+      {!bs.built && !work && !wanting && (
         <>
           <div className="row">
             Cost: <Cost cost={bc.cost} />
@@ -410,7 +412,7 @@ function BuildingPanel({ building }: { building: BuildingId }) {
       )}
       {bs.built && (
         <div className="work-order">
-          {building === 'lumberYard' ? (
+          {wanting ? null : building === 'lumberYard' ? (
             <>
               <div className="wo-title">Work order: Saw planks</div>
               <LumberYardOrders
@@ -768,6 +770,7 @@ export function DebugPanel() {
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'ogre' })}>Teleport to ogre</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'crypt' })}>Teleport to crypt</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'insideCrypt' })}>Teleport into crypt</button>
+            <button onClick={() => sendDebug({ kind: 'teleport', to: 'cart' })}>Teleport to the smith's cart</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'hunter' })}>Teleport to old hunter</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'insideMine' })}>Teleport into mine</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'base' })}>Teleport to base</button>

@@ -34,7 +34,7 @@
       { "text": "Cut silk from the spiders in the mine", "doneWhen": { "type": "carrying", "item": "silk", "count": 4 } },
       { "text": "Twist the silk into a bowstring at the campfire", "doneWhen": { "type": "carrying", "item": "bowstring" } },
       { "text": "Restring the bow at the campfire", "doneWhen": { "type": "flag", "flag": "bowMended" } },
-      { "text": "Tell Bess about Ferrow", "doneWhen": { "type": "told", "talk": "bess-ferrow" } }
+      { "text": "Tell Bess about Ferrow. If she isn't here yet, roast some meat and let the smell travel", "doneWhen": { "type": "told", "talk": "bess-ferrow" } }
     ]
   },
   {

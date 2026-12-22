@@ -12,7 +12,7 @@ import questsJson from '../config/quests.json';
 import itemsJson from '../config/items.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
-import type { AbilityId, AmmoId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, QuestGoal, RelicId, StructureKind, UpgradeId, When, WorkOutput } from './types';
+import type { AbilityId, AmmoId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, QuestGoal, RelicId, StructureKind, UpgradeId, Vec2, When, WorkOutput } from './types';
 
 export interface GearConfig {
   name: string;
@@ -193,6 +193,10 @@ export interface BuildingConfig {
   /** From paying for it until it stands. */
   buildSeconds: number;
   maxQueued: number;
+  /** Who does the work, by their id in people.json. Nothing is built or made here without them. */
+  worker?: string;
+  /** Shown while they are not here. */
+  wantedHint?: string;
   workOrders: WorkOrderConfig[];
   /** Shown while some recipes are still undiscovered. */
   lockedHint?: string;
@@ -308,6 +312,12 @@ export interface ZoneConfig {
   /** Holds the miners' smithing notes. The ogre carries its key. */
   strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string };
   hunter: HunterConfig;
+  /** A broken cart by the road. Coming within `near` of it brings the goblins out of the trees at `from`; they gather at `to`. */
+  cart: { x: number; z: number; yaw: number; clear: number; near: number; shout: string; /** `atSmith`: those that go for the smith until the player hits them. */
+    goblins: { id: string; from: Vec2; to: Vec2; atSmith?: boolean }[];
+    /** How he fights back. He never takes a goblin below the share of its health in `leaves`. */
+    smith: { reach: number; swingSeconds: number; damageMin: number; damageMax: number; leaves: number };
+  };
   /** From crypt.json. */
   crypt: CryptConfig;
   /** From mine.json. */
@@ -353,6 +363,10 @@ export interface PersonConfig {
   x: number;
   z: number;
   yaw: number;
+  /** Where they are met, for those who are somewhere else to begin with, and what they say there once there is nothing new. */
+  met?: { x: number; z: number; yaw: number; text: string };
+  /** Where they stand once their building is up. */
+  work?: { building: BuildingId; x: number; z: number; yaw: number };
   /** They turn up once this holds, while nobody is looking. */
   arrives: When;
   /** Said the first time the player comes back to find them. */

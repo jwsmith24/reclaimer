@@ -39,8 +39,10 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
       return Math.round(e.amount) > 0 ? { text: `Your ${e.ability} heals you for ${Math.round(e.amount)}.`, kind: 'heal' } : null;
     case 'missed':
       if (e.text === 'Evade') return { text: `${nameOf(e.targetId)} evades your attack.`, kind: 'miss' };
+      if (e.targetId !== me) return null;
       return { text: `You avoid ${nameOf(e.sourceId)}'s attack.`, kind: 'miss' };
     case 'blocked':
+      if (e.targetId !== me) return null;
       return { text: `${e.ward ? 'The amulet turns aside' : 'You block'} ${nameOf(e.sourceId)}'s attack.`, kind: 'miss' };
     case 'warded':
       return e.entityId === me ? { text: `${e.ability} wraps around you.`, kind: 'heal' } : null;

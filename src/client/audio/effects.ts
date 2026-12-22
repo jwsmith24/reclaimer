@@ -162,3 +162,5 @@ export function toolBlow(kind: 'chop' | 'mine' | 'pick') {
 }
 
 export const heavyStep = (at: { x: number; z: number }) => play('slam', { at, volume: 0.22, pitch: 1.15 });
+
+export const anvilBlow = (at: { x: number; z: number }) => play('mine', { at, volume: 0.35, pitch: 1.35 });

@@ -253,6 +253,95 @@ def bess():
     finish(c, "bess", 0.052)
 
 
+def joss():
+    """The smith: fifty, bald, bearded, built like a door. Rolled sleeves and a scorched leather apron."""
+    who = Looks(skin=(0.300, 0.165, 0.112), flush=(0.300, 0.095, 0.068), stubble=(0.070, 0.048, 0.034), hair=(0.066, 0.044, 0.030), iris=(0.048, 0.042, 0.026), scar=False, seed=12,
+                neck=1.28, jaw=1.10, brow=1.15, nose=1.10, slim=1.16, lips=0.8, chin=1.1, hollows=0.2, cheeks=0.45, lines=0.6, brows=130)
+    shirt, wool, hide = (0.125, 0.092, 0.064), (0.046, 0.043, 0.040), (0.070, 0.042, 0.026)
+    trunk = lambda o=0.0: hero.torso_parts(o) + [Lump("spine", (0, 1.150, 0.045), (0.150 + o, 0.140 + o, 0.105 + o)), Lump("chest", (0, 1.360, 0.005), (0.185 + o, 0.140 + o, 0.118 + o))]
+    big = 1.22
+    parts = trunk() + arms(0.0, big) + hero.leg_parts() + hero.head_parts()
+    for side, s in (("l", 1), ("r", -1)):
+        parts.append(Lump(f"hand_{side}", (s * 0.335, 0.87, 0.045), (0.042, 0.055, 0.055)))
+    c = Creature(BONES, parts, 0.018)
+    hero.face(who, c)
+
+    # Bare forearms, then a shirt rolled above the elbow
+    skin_of(c, [q for q in arms(0.002, big) if q.bone.startswith("fa")], 0.0105, 3, 1200, lambda p, n: shade(who.skin, 0.95 + 0.25 * noise.noise(p * 30)), keep=lambda p: 1.215 - p.z)
+    crease = lambda p, n: (0.005 + 0.008 * math.sin(p.z * 70 + 3 * noise.noise(p * 11)) * (0.4 + noise.noise(p * 8)) if abs(p.x) > 0.20 else 0.007 * noise.noise(V((p.x * 15, p.y * 15, p.z * 9))))
+    skin_of(c, trunk(0.004) + arms(0.008, big), 0.0125, 3, 4600, cloth(shirt, 0.6), crease, keep=lambda p: min(p.z - 0.98, 1.545 - p.z, p.z - 1.190 if abs(p.x) > 0.235 else 1))
+    neckband(c, trunk(0.004), 0.084, 0.076, 0.007, shade(shirt, 0.8))
+    for side in "lr":
+        sleeve(c, side, -0.14, 0.06, 0.064, 0.058, shade(shirt, 0.9))
+
+    def leg(p, n):
+        if p.z < 0.40 + 0.015 * noise.noise(p * 9):
+            return shade(mix(hide, (0.120, 0.076, 0.046), 0.3 + 0.5 * noise.noise(p * 12)), 0.85)
+        return shade(wool, 1 + 0.6 * noise.noise(p * 9))
+    skin_of(c, hero.leg_parts(0.005) + [Lump("hips", (0, 1.000, -0.005), (0.172, 0.125, 0.138))], 0.0125, 3, 3000, leg, lambda p, n: 0.004 + 0.008 * math.sin(p.z * 60) * noise.noise(p * 6), keep=lambda p: 1.06 - p.z)
+    for side, s in (("l", 1), ("r", -1)):
+        c.lump((s * 0.115, 0.016, 0.045), (0.056, 0.016, 0.135), (0.022, 0.018, 0.015), f"ft_{side}", 4, 14)
+    hands(c, who.skin, fist="r")
+
+    # The apron: over the belly and down to the knee, hung from the neck
+    solid = trunk(0.014)
+    legs = solid + hero.leg_parts(0.022) + [Lump("hips", (0, 1.000, -0.005), (0.190, 0.140, 0.155))]
+
+    def front(x, y, over=solid):
+        z = 0.34
+        while z > 0 and min(q.distance(G(x, y, z)) for q in over) > 0.004:
+            z -= 0.003
+        return z
+
+    def apron(u, v):
+        y = 1.440 - 0.940 * v
+        wide = 0.105 + 0.075 * min(1, v * 2.6) + 0.02 * v
+        x = (0.5 - u) * 2 * wide
+        if y > 1.0:
+            return G(x, y, front(x, y, legs))
+        z = max(front(x, h, legs) for h in (1.0, 0.92, 0.84) if h >= y - 0.05 or h == 1.0)
+        return G(x, y, z + 0.006 * math.sin(u * 14) * (1.0 - y) * 2 + 0.02 * (1.0 - y))
+    burnt = lambda u, v: mix(shade(hide, 1.5), (0.020, 0.016, 0.013), min(0.8, max(0, noise.noise(V((u * 4, v * 8, 7))) * 1.3 + 0.1)))
+    n0 = len(c.b.v)
+    c.b.sheet(apron, 18, 34, burnt, 0.5)
+    c.tie()
+    for k in range(n0, len(c.b.v)):
+        p = c.b.v[k]
+        if p.z < 1.0:
+            c.weights[k] = follow(p)
+    A = [k / 32 * math.tau for k in range(33)]
+    around = lambda a: G(math.sin(a) * 0.186, 1.060, math.cos(a) * 0.150 + 0.012)
+    band(c, [around(a) for a in A], [G(math.sin(a), 0, math.cos(a)) for a in A], 0.036, shade(hide, 0.75), "hips", UP)
+    for s in (-1, 1):
+        strap = [(s * 0.090, 1.435, front(0.090, 1.435) + 0.004), (s * 0.098, 1.500, 0.085), (s * 0.092, 1.545, 0.010), (s * 0.075, 1.530, -0.075)]
+        c.b.tube([G(*p) for p in strap], [0.010] * 4, 6, shade(hide, 0.9))
+    c.tie("chest")
+    c.b.box(G(-0.15, 1.085, 0.138), G(-0.16, 0.900, 0.150), 0.035, 0.014, IRON, 2)  # tongs in the belt
+    c.b.box(G(-0.135, 1.085, 0.142), G(-0.175, 0.905, 0.152), 0.018, 0.014, IRON, 2)
+    c.tie("hips")
+
+    # A full beard, and what hair he has left
+    jaw = [Lump("head", headed((0, 1.652, 0.052)), (0.052, 0.044, 0.044)), Lump("head", headed((0, 1.622, 0.056)), (0.036, 0.040, 0.030))]
+    jaw += [Capsule("head", headed((s * 0.066, 1.725, 0.010)), 0.015, headed((s * 0.044, 1.655, 0.044)), 0.026) for s in (-1, 1)]
+    mouth = lambda p: math.hypot(p.x / 0.027, (p.z - headed((0, 1.6775, 0))[1]) / 0.0085) - 1
+    curl = lambda p, n: 0.006 * math.sin(p.x * 210 + 5 * noise.noise(p * 26)) * math.sin(p.z * 60 + 9 * p.x) + 0.004 * noise.noise(p * 70)
+    beard = lambda p, n: shade(mix(who.hair, (0.190, 0.165, 0.140), 0.55 * max(0, min(1, (1.650 - p.z) * 14 + 0.3 * noise.noise(p * 40)))), 1 + 1.0 * noise.noise(V((p.x * 90, p.y * 90, p.z * 14))))
+    skin_of(c, jaw, 0.006, 2, 1500, beard, curl, keep=lambda p: mouth(p) * 0.02 if -p.y > 0.05 else 1, bone="head")
+    for s in (-1, 1):  # moustache
+        strand(c, [headed((0.002 * s, 1.694, 0.092)), headed((s * 0.018, 1.690, 0.089)), headed((s * 0.034, 1.676, 0.076)), headed((s * 0.040, 1.655, 0.066))], [0.006, 0.0085, 0.007, 0.002], shade(who.hair, 1.2), 7)
+    c.tie("head")
+    fringe = lambda p: min(1.800 * 1.0 - (1.61 + (p.z - 1.61) / 1.1) - max(0, -p.y) * 0.5, p.z - 1.672, 0.012 + p.y / 1.1 + 0.0)
+    skin_of(c, scalp(0.002), 0.0085, 2, 900, lambda p, n: shade(who.hair, 1 + 1.0 * noise.noise(V((p.x * 80, p.y * 80, p.z * 12)))), lambda p, n: 0.004 * noise.noise(V((p.x * 60, p.y * 60, p.z * 20))), keep=fringe, bone="head")
+
+    # The hammer, its head up when the forearm is level
+    o = G(-0.332, 0.853, 0.045)
+    at = lambda d, y=0.0: o + G(0, y, d)
+    c.b.tube([at(-0.09), at(0.05), at(0.20), at(0.31)], [0.014, 0.012, 0.013, 0.014], 7, WOODEN)
+    c.b.box(at(0.29, -0.075), at(0.29, 0.075), 0.055, 0.060, IRON, 2, 0.0)
+    c.tie("hand_r")
+    finish(c, "joss", 0.026)
+
+
 def anna():
     """Maud's sister: thirty-odd, a miller's plain wool, a shawl for the road, and one long braid."""
     who = Looks(skin=(0.355, 0.215, 0.150), flush=(0.320, 0.120, 0.090), stubble=None, hair=(0.092, 0.036, 0.016), iris=(0.050, 0.085, 0.060), scar=False, seed=6,
@@ -376,6 +465,6 @@ def anna():
 
 
 noise.seed_set(1)
-for make in (bess, anna):
+for make in (bess, anna, joss):
     if len(sys.argv) < 2 or make.__name__ in sys.argv[1:]:
         make()

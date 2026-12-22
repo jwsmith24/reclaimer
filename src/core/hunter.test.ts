@@ -132,6 +132,7 @@ describe('the old hunter', () => {
     craft('huntersBow');
     advance(100);
     expect(quest().status).toBe('active');
+    game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
     const { bess } = game.state.entities;
     stand(bess.pos.x - 1, bess.pos.z);
     use('bess'); // who says who she is first

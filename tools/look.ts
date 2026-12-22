@@ -14,6 +14,7 @@ const VIEWS: Record<string, View> = {
   outpost: { x: 0, z: -18, pitch: 0.35, dist: 10 },
   bess: { x: 1.2, z: -13.4, yaw: 3.7, camYaw: 3.9, pitch: 0.2, dist: 3.5 },
   anna: { x: -4.2, z: -7.8, yaw: 3.8, camYaw: 3.75, pitch: 0.15, dist: 3 },
+  cart: { x: 0.5, z: 22, yaw: -0.5, dist: 7 },
   forest: { x: 0, z: 14, dist: 9 },
   hunter: { x: zone.hunter.x - 2.2, z: zone.hunter.z + 2.8, yaw: 2.4, camYaw: 3, pitch: 0.4, dist: 4.5 },
   ogre: { x: zone.ogre.x, z: zone.ogre.z - 9, dist: 9 },

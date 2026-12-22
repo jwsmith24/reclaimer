@@ -28,6 +28,8 @@
         "ore": 15
       },
       "buildSeconds": 30,
+      "worker": "joss",
+      "wantedHint": "A forge is no use without a smith. One was expected, by the road north of the gate, with a cart. That was a while ago.",
       "maxQueued": 5,
       "workOrders": [
         {
@@ -87,6 +89,8 @@
         "plank": 5
       },
       "buildSeconds": 30,
+      "worker": "anna",
+      "wantedHint": "Nobody here can work leather. Anna Tiller used to make coats, and she has a notice on the rumor board that nobody has answered.",
       "maxQueued": 3,
       "workOrders": [
         {

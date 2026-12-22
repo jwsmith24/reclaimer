@@ -1,7 +1,7 @@
 // What the player can interact with, and how far away it is. Shared by the core
 // (the E key picks this) and the client (the action prompt shows it), so the
 // prompt always names the thing E would use.
-import type { GameConfig, PersonConfig, RecipeConfig } from './config';
+import type { BuildingConfig, GameConfig, PersonConfig, RecipeConfig } from './config';
 import { bagCount } from './bag';
 import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, Vec2, When } from './types';
 import { isGear, isRelic } from './types';
@@ -54,20 +54,34 @@ export const stockOf = (state: Pick<GameState, 'stash'>, p: PlayerEntity, m: Mat
 export const knownRecipes = (flags: GameState['flags'], cfg: GameConfig) =>
   cfg.items.campfireRecipes.filter((r) => (!r.requires || flags[r.requires]) && !(r.once && flags[r.once]));
 
+/** Whether somebody has come to live at the outpost. */
+export const livesHere = (id: string, s: Pick<GameState, 'entities'>) => {
+  const e = s.entities[id];
+  return e?.type === 'structure' && !!e.settled;
+};
+
+/** Whether a building has the one who works it, if it takes somebody in particular. */
+export const hasWorker = (b: BuildingConfig, s: Pick<GameState, 'entities'>) => !b.worker || livesHere(b.worker, s);
+
 /** What a campfire recipe takes. With a cook about, some take less. */
-export const recipeCost = (r: RecipeConfig, entities: GameState['entities']) => (r.cooked && entities[r.cooked.by] ? r.cooked.cost : r.cost);
+export const recipeCost = (r: RecipeConfig, entities: GameState['entities']) => (r.cooked && livesHere(r.cooked.by, { entities }) ? r.cooked.cost : r.cost);
+
+type Story = Pick<GameState, 'flags' | 'cluesFound' | 'told' | 'quests' | 'buildings' | 'entities'>;
 
 /** Whether something that depends on what has happened so far holds. */
-export const holds = (when: When | undefined, s: Pick<GameState, 'flags' | 'cluesFound' | 'told'>): boolean =>
+export const holds = (when: When | undefined, s: Story): boolean =>
   !when ||
   ((when.flags ?? []).every((f) => s.flags[f]) &&
     (when.clues ?? []).every((c) => s.cluesFound.includes(c)) &&
     (when.told ?? []).every((t) => s.told.includes(t)) &&
+    (when.quests ?? []).every((id) => s.quests.some((q) => q.id === id && q.status !== 'offered')) &&
+    (when.built ?? []).every((b) => s.buildings[b].built) &&
+    (when.here ?? []).every((id) => livesHere(id, s)) &&
     !(when.unless ?? []).some((f) => s.flags[f]) &&
     (!when.any || when.any.some((w) => holds(w, s))));
 
 /** What somebody has to say that they haven't yet. */
-export const nextTalk = (who: PersonConfig, s: Pick<GameState, 'flags' | 'cluesFound' | 'told'>) => who.talks.find((t) => !s.told.includes(t.id) && holds(t.when, s));
+export const nextTalk = (who: PersonConfig, s: Story) => who.talks.find((t) => !s.told.includes(t.id) && holds(t.when, s));
 
 /** True when the key to the miners' strongbox is in the bag. */
 export const hasStrongboxKey = (p: PlayerEntity) => p.bag.some((s) => s?.item === 'mineKey');
@@ -112,6 +126,9 @@ export type Reachable = { kind: 'entity'; entity: Entity; gap: number } | { kind
  * The nearest thing within interact range of `pos`. Entities win over decor
  * trees, which only answer when nothing else is in reach.
  */
+/** In meters. */
+const BESIDE = 1.9;
+
 export function nearestInteraction(
   state: Pick<GameState, 'entities' | 'felledTrees'>,
   world: World,
@@ -124,7 +141,9 @@ export function nearestInteraction(
   let best: Reachable | null = null;
   for (const e of Object.values(state.entities)) {
     if (!isInteractable(e, playerId)) continue;
-    const gap = dist(pos, e.pos) - radiusOf(e, cfg) - pr;
+    let gap = dist(pos, e.pos) - radiusOf(e, cfg) - pr;
+    // Right beside somebody, it is them you mean and not what they are working at.
+    if (e.type === 'structure' && e.structure === 'person' && dist(pos, e.pos) < BESIDE) gap -= 10;
     if (gap <= range && (!best || gap < best.gap)) best = { kind: 'entity', entity: e, gap };
   }
   if (best) return best;

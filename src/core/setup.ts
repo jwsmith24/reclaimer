@@ -116,6 +116,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   place('crypt-door', 'cryptDoor', crypt.door);
   place('crypt-exit', 'cryptExit', crypt.interior.exit);
   place('crypt-tomb', 'tomb', crypt.interior.tomb);
+  for (const { id, name, met } of cfg.people) if (met) add({ id, type: 'structure', structure: 'person', name, pos: { x: met.x, z: met.z }, yaw: met.yaw, spent: true });
   for (const c of crypt.clues) place(c.id, 'clue', c);
 
   [...zone.nodes, ...mine.interior.nodes].forEach((n, i) => {
@@ -171,7 +172,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, recipesFound: false, ironBladeCrafted: false, amuletFound: false, hunterFound: false, bowMended: false, roasted: false },
+    flags: { ogreDefeated: false, recipesFound: false, ironBladeCrafted: false, amuletFound: false, hunterFound: false, bowMended: false, roasted: false, cartAmbushed: false, smithSaved: false },
     cluesFound: [],
     told: [],
     stats: { autoAttackDamage: 0, abilityDamage: 0, enemiesKilled: 0, bagsRecovered: 0 },

@@ -18,6 +18,7 @@ export const ALL_MODELS = [
   'hero.glb',
   'folk/bess.glb',
   'folk/anna.glb',
+  'folk/joss.glb',
   'creatures/wolf.glb',
   'creatures/ogre.glb',
   'creatures/goblin.glb',

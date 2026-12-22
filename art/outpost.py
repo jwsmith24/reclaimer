@@ -7,6 +7,7 @@ Points are written in game axes through G(x, up, front): +front is the side faci
 """
 import math
 import random
+import sys
 
 import bpy  # noqa: F401  (mathutils only exists once bpy is loaded)
 from mathutils import Vector as V, noise
@@ -392,18 +393,21 @@ def walls():
         save(b, name)
 
 
+def wheel(b, c, ax, r=0.62, rim=(0, 1), spokes=range(7)):
+    """All of it, or the part of the rim and the spokes that are left."""
+    a = ax.cross(UP)
+    a = a.normalized() if a.length > 0.2 else V((1, 0, 0))
+    o = ax.cross(a).normalized()
+    at = lambda t, k: c + (a * math.cos(t) + o * math.sin(t)) * k
+    n = max(4, round(14 * (rim[1] - rim[0])))
+    b.tube([at((rim[0] + (rim[1] - rim[0]) * i / n) * math.tau, r) for i in range(n + 1)], [0.055] * (n + 1), 5, WOOD)
+    for k in spokes:
+        b.tube([c, at(k / 7 * math.tau, r)], [0.035, 0.03], 4, WOOD)
+    b.tube([c - ax * 0.12, c + ax * 0.12], [0.1, 0.1], 7, IRON)
+
+
 def wagon():
     b, rnd = Builder(), random.Random(13)
-
-    def wheel(c, ax, r=0.62):
-        a = ax.cross(UP)
-        a = a.normalized() if a.length > 0.2 else V((1, 0, 0))
-        o = ax.cross(a).normalized()
-        at = lambda t, k: c + (a * math.cos(t) + o * math.sin(t)) * k
-        b.tube([at(i / 14 * math.tau, r) for i in range(15)], [0.055] * 15, 5, WOOD)
-        for k in range(7):
-            b.tube([c, at(k / 7 * math.tau, r)], [0.035, 0.03], 4, WOOD)
-        b.tube([c - ax * 0.12, c + ax * 0.12], [0.1, 0.1], 7, IRON)
 
     tip = lambda x, y, z: G(x, y + (x + 1.4) * 0.17, z)  # front axle gone, nose in the mud
     for k in range(5):
@@ -416,10 +420,63 @@ def wagon():
                 b.box(tip(-1.5, y, s * 0.74), tip(1.5, y, s * 0.74), 0.05, 0.25, WOOD, 4)
         for x in (-1.4, 0, 1.4):
             b.box(tip(x, 0.3, s * 0.79), tip(x, 1.0, s * 0.8), 0.1, 0.07, DARK, 1)
-        wheel(tip(0.95, 0.14, s * 0.95), G(0, 0, 1))
-    wheel(G(-1.9, 0.1, 1.0), (UP + G(0.12, 0, 0.1)).normalized())
+        wheel(b, tip(0.95, 0.14, s * 0.95), G(0, 0, 1))
+    wheel(b, G(-1.9, 0.1, 1.0), (UP + G(0.12, 0, 0.1)).normalized())
     b.log(tip(-1.5, 0.3, 0), G(-3.2, 0.05, 0.3), 0.07, 0.05, DARK, 6)
     save(b, "wagon")
+
+
+def smith_cart():
+    """A two-wheeled cart by the road: one wheel gone to pieces, and a smith's whole trade slid down to that side."""
+    b, rnd = Builder(), random.Random(19)
+    slope = 0.30
+    # It lies over on its left, with the shafts in the mud.
+    tip = lambda x, y, z: G(x, 0.62 + y + x * slope - z * 0.10, z)
+    for k in range(5):
+        b.box(tip(-0.6 + k * 0.3, 0, -1.15), tip(-0.6 + k * 0.3, 0, 1.15), 0.28, 0.06, WOOD, 4, 0.012)
+    for z in (-1.0, 0.0, 1.0):
+        b.box(tip(-0.78, -0.07, z), tip(0.78, -0.07, z), 0.09, 0.09, DARK, 2)
+    for s in (-1, 1):
+        for y in (0.20, 0.46):
+            if s < 0 and y > 0.4:
+                b.box(tip(s * 0.76, y, -1.15), tip(s * 0.86, y - 0.22, 0.35), 0.05, 0.22, WOOD, 3)
+            else:
+                b.box(tip(s * 0.76, y, -1.15), tip(s * 0.76, y, 1.15), 0.05, 0.23, WOOD, 4, 0.01)
+        for z in (-1.08, 0.0, 1.08):
+            b.box(tip(s * 0.81, -0.05, z), tip(s * 0.82, 0.62, z), 0.07, 0.08, DARK, 1)
+        b.log(tip(s * 0.55, -0.05, 1.0), G(s * 0.42, 0.10, 3.1), 0.055, 0.04, DARK, 7, 0.1, 3)
+    for y in (0.20, 0.46):
+        b.box(tip(-0.76, y, -1.17), tip(0.76, y, -1.17), 0.05, 0.23, WOOD, 3, 0.01)
+    # The axle, snapped short on the left; the sound wheel; and the other one in pieces
+    b.log(tip(-0.35, -0.16, -0.1), tip(1.12, -0.16, -0.1), 0.06, 0.06, DARK, 7)
+    wheel(b, tip(1.02, -0.16, -0.1), G(1, slope, 0).normalized(), 0.72)
+    b.log(tip(-0.42, -0.18, -0.1), G(-1.25, 0.06, 0.25), 0.055, 0.045, DARK, 6)
+    wheel(b, G(-1.55, 0.09, 0.45), (UP + G(0.10, 0, 0.06)).normalized(), 0.70, (0.10, 0.72), (1, 2, 4))
+    for x, z, a in ((-1.2, 1.35, 0.4), (-2.2, -0.35, 1.9), (-1.7, 1.55, 2.6)):
+        b.log(G(x, 0.04, z), G(x + math.cos(a) * 0.55, 0.05, z + math.sin(a) * 0.55), 0.032, 0.026, WOOD, 5)
+    # The load
+    def anvil(p, f, u):
+        r = f.cross(u).normalized()
+        q = lambda x, y: p + f * x + u * y
+        slab = lambda x0, x1, y, w, h, c: b.add(
+            [q(x, y + sy * h / 2) + r * sz * w / 2 for x in (x0, x1) for sy in (-1, 1) for sz in (-1, 1)], [c] * 8,
+            [(f * (1 if x else -1) + u * sy + r * sz).normalized() for x in (0, 1) for sy in (-1, 1) for sz in (-1, 1)],
+            [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
+        slab(-0.20, 0.20, 0.05, 0.32, 0.10, IRON)
+        slab(-0.10, 0.10, 0.18, 0.18, 0.16, IRON)
+        slab(-0.30, 0.32, 0.33, 0.26, 0.15, mix(IRON, STEEL, 0.4))
+        b.tube([q(-0.28, 0.35), q(-0.50, 0.37), q(-0.68, 0.39)], [0.10, 0.07, 0.012], 7, mix(IRON, STEEL, 0.4))
+    anvil(tip(-0.45, 0.03, 0.30), G(0.15, 0, 1).normalized(), G(-slope, 1, 0).normalized())
+    for x, z, r in ((-0.42, -0.70, 0.27), (0.02, -0.85, 0.24), (-0.05, -0.35, 0.22)):  # charcoal
+        lump(b, tip(x, r * 0.75, z), r, r * 0.95, r * 1.05, (0.105, 0.088, 0.062), rnd, 0.10, 7, 10)
+        lump(b, tip(x + 0.02, r * 1.65, z), 0.07, 0.07, 0.07, ROPE, rnd, 0.2, 4, 7)
+    for k in range(5):  # bar iron
+        b.box(tip(0.30 + k * 0.05, 0.06 + (k % 2) * 0.04, -1.05), tip(0.26 + k * 0.06, 0.06 + (k % 2) * 0.04, 1.35), 0.035, 0.035, RUST if k % 2 else IRON, 1)
+    b.box(tip(0.05, 0.16, 0.62), tip(0.05, 0.16, 1.08), 0.34, 0.24, shade(WOOD, 0.8), 2, 0.01)  # tool box
+    for k in range(3):
+        b.log(tip(-0.05 + k * 0.10, 0.22, 0.85), tip(-0.16 + k * 0.14, 0.66, 0.70 + k * 0.10), 0.018, 0.018, SAWN, 5)
+        b.box(tip(-0.23 + k * 0.14, 0.66, 0.70 + k * 0.10), tip(-0.08 + k * 0.14, 0.68, 0.70 + k * 0.10), 0.06, 0.06, IRON, 1)
+    save(b, "smith_cart")
 
 
 def tents():
@@ -878,6 +935,9 @@ def strongbox():
     save(b, "strongbox_lid", floor=0.6, ground=False)
 
 
-noise.seed_set(1)
-for make in (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, tents, foundation, lumber_yard, forge, tannery, mine, mine_cart, spoil, bones, signpost, hammer, strongbox, ivy):
-    make()
+ALL = (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, walls, wagon, smith_cart, tents, foundation, lumber_yard, forge, tannery, mine, mine_cart, spoil, bones, signpost, hammer, strongbox, ivy)
+# Every one starts from its own seed, so any can be made alone: name them after the script.
+for make in ALL:
+    if not sys.argv[1:] or make.__name__ in sys.argv[1:]:
+        noise.seed_set(1)
+        make()

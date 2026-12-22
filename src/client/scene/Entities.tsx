@@ -30,7 +30,10 @@ onGameEvent((e) => {
   if (e.type === 'howl') animOf(e.entityId).howlAt = performance.now();
   if (e.type === 'shot') animOf(e.sourceId).shotAt = performance.now();
   // The shield comes up to it, as it does for a blow that hurts.
-  if (e.type === 'blocked') animOf(e.targetId).hitAt = performance.now();
+  if (e.type === 'blocked') {
+    animOf(e.targetId).hitAt = performance.now();
+    Object.assign(animOf(e.sourceId), { swingAt: performance.now(), ability: null });
+  }
   if (e.type === 'damageDealt') {
     animOf(e.targetId).hitAt = performance.now();
     // The arrow left the bow a moment ago.

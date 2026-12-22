@@ -5,12 +5,24 @@
     "x": -0.55,
     "z": -16.0,
     "yaw": 0.5,
-    "arrives": { "any": [{ "flags": ["roasted"] }, { "flags": ["hunterFound"] }] },
+    "arrives": {
+      "flags": [
+        "roasted"
+      ]
+    },
     "arrival": "Someone is at the campfire, stirring your pot.",
     "talks": [
       {
         "id": "bess-ferrow",
-        "when": { "told": ["bess-hello"], "flags": ["hunterFound", "bowMended"] },
+        "when": {
+          "told": [
+            "bess-hello"
+          ],
+          "flags": [
+            "hunterFound",
+            "bowMended"
+          ]
+        },
         "text": [
           "“That's Ferrow's bow. He never let anybody carry that bow.”",
           "You tell her where he is. She asks about his boots, and you say they were patched, and that the knife was oiled. She nods for some time.",
@@ -26,17 +38,42 @@
       },
       {
         "id": "bess-notice",
-        "when": { "told": ["bess-hello"], "unless": ["hunterFound"] },
+        "when": {
+          "told": [
+            "bess-hello"
+          ],
+          "unless": [
+            "hunterFound"
+          ]
+        },
         "text": [
           "“That's my notice on the board, about Ferrow. It has been up for some years. I could take it down, but then somebody would have to tell me why.”"
         ]
       }
     ],
     "smallTalk": [
-      { "text": "“Eat before you go out. Nobody was ever sorry they had.”" },
-      { "text": "“Wolf is mostly a matter of patience. You have to outlast it.”" },
-      { "when": { "flags": ["ogreDefeated"] }, "text": "“They say the ogre is dead. Nobody has said who will be cooking for the miners, but I can guess.”" },
-      { "when": { "told": ["bess-ferrow"] }, "text": "“I keep putting out a bowl for him. It gets eaten, so somebody's glad of it.”" }
+      {
+        "text": "“Eat before you go out. Nobody was ever sorry they had.”"
+      },
+      {
+        "text": "“Wolf is mostly a matter of patience. You have to outlast it.”"
+      },
+      {
+        "when": {
+          "flags": [
+            "ogreDefeated"
+          ]
+        },
+        "text": "“They say the ogre is dead. Nobody has said who will be cooking for the miners, but I can guess.”"
+      },
+      {
+        "when": {
+          "told": [
+            "bess-ferrow"
+          ]
+        },
+        "text": "“I keep putting out a bowl for him. It gets eaten, so somebody's glad of it.”"
+      }
     ]
   },
   {
@@ -45,31 +82,170 @@
     "x": -5.4,
     "z": -9.6,
     "yaw": 0.75,
-    "arrives": { "clues": ["clue-maud"], "flags": ["amuletFound"] },
-    "arrival": "A woman is waiting inside the gate. She has walked a long way.",
+    "arrives": {
+      "any": [
+        {
+          "quests": [
+            "crypt"
+          ]
+        },
+        {
+          "clues": [
+            "clue-maud"
+          ]
+        }
+      ]
+    },
+    "arrival": "A woman is waiting inside the gate, with your notice in her hand.",
     "talks": [
       {
         "id": "anna-hello",
         "text": [
-          "“Anna Tiller. I wrote the notice. I got tired of waiting at the mill for somebody to come and not look at me.”",
-          "“You've been down there. You have the face for it. Go on, then.”"
+          "“Somebody took my notice down. I came to see who.” She looks you over. “Well. You've a sword, at least.”",
+          "“Anna Tiller. Maud's my sister. I can't sit at the mill waiting to be told, so I'll wait here, and I'd sooner have something in my hands. I used to make coats. Bring me hides and I'll work them.”"
+        ]
+      },
+      {
+        "id": "anna-news",
+        "when": {
+          "told": [
+            "anna-hello"
+          ],
+          "clues": [
+            "clue-maud"
+          ],
+          "flags": [
+            "amuletFound"
+          ]
+        },
+        "text": [
+          "“You've been down there,” says Anna. “You have the face for it. Go on, then.”"
         ],
         "reply": "Tell her about Maud"
       },
       {
         "id": "anna-maud",
-        "when": { "told": ["anna-hello"] },
+        "when": {
+          "told": [
+            "anna-news"
+          ]
+        },
         "text": [
           "You tell her. She wants to know how far Maud got, so you tell her that too: past the others, all the way to the tomb, with one hand on the lid.",
           "“She'd have been pleased with that,” says Anna. “She'd have been unbearable.”",
-          "She looks at the amulet, and then stops looking at it. “Keep it. I said so, and I put it in writing. I'd like to stay a while, if it's all the same to you. I can work.”"
+          "She looks at the amulet, and then stops looking at it. “Keep it. I said so, and I put it in writing. And I'll stay on, if it's all the same to you. The mill has managed without better.”"
         ]
       }
     ],
     "smallTalk": [
-      { "text": "“The mill can manage without me. It has managed without better.”" },
-      { "text": "“I went and stood at the crypt door. I didn't go in. I only wanted to see how far she'd walked.”" },
-      { "when": { "flags": ["ogreDefeated"] }, "text": "“An ogre, they tell me. Maud would have wanted to see it. That was always the trouble with Maud.”" }
+      {
+        "text": "“Wolf hide's not so bad. It's getting the wolf out of it that takes the time.”"
+      },
+      {
+        "when": {
+          "unless": [
+            "amuletFound"
+          ]
+        },
+        "text": "“No news? No. You'd have come in slower.”"
+      },
+      {
+        "when": {
+          "told": [
+            "anna-maud"
+          ]
+        },
+        "text": "“I went and stood at the crypt door. I didn't go in. I only wanted to see how far she'd walked.”"
+      },
+      {
+        "when": {
+          "flags": [
+            "ogreDefeated"
+          ]
+        },
+        "text": "“An ogre, they tell me. Maud would have wanted to see it. That was always the trouble with Maud.”"
+      }
+    ]
+  },
+  {
+    "id": "joss",
+    "name": "Joss Hadley",
+    "x": -5.6,
+    "z": -19.6,
+    "yaw": 0.9,
+    "met": {
+      "x": -3.6,
+      "z": 29.7,
+      "yaw": 1.2,
+      "text": "“You go on ahead. I'll be right behind you. I want to get my breath, and have a word with the axle.”"
+    },
+    "work": {
+      "building": "forge",
+      "x": -9.35,
+      "z": -21.55,
+      "yaw": 3.14
+    },
+    "arrives": {
+      "told": [
+        "joss-saved"
+      ]
+    },
+    "arrival": "The smith is here. He is looking at what is left of your forge, and shaking his head.",
+    "talks": [
+      {
+        "id": "joss-saved",
+        "when": {
+          "flags": [
+            "smithSaved"
+          ]
+        },
+        "text": [
+          "“That was the last of them?” It was. He wipes the hammer on his apron and looks at it. “I had them, you know. I was letting them get tired.”",
+          "“Joss Hadley. Smith. I heard there was a new charter up here, and thought, there's a place where nobody will be fussy. Then the axle went, and I've been hitting goblins since breakfast. They don't take a shape.”",
+          "“I'll walk the rest. You need a smith, and I need a wall to sleep behind. The anvil can stay where it is. If the goblins can lift it, they've earned it.”"
+        ]
+      },
+      {
+        "id": "joss-forge",
+        "when": {
+          "told": [
+            "joss-saved"
+          ],
+          "here": [
+            "joss"
+          ],
+          "built": [
+            "forge"
+          ]
+        },
+        "text": [
+          "“She draws well. Whoever laid that hearth knew what they were doing, and whoever burned it down didn't.” He tries the hammer in his hand. “Bring me ore, and tell me what you want hitting.”"
+        ]
+      }
+    ],
+    "smallTalk": [
+      {
+        "text": "“Everything's a nail if you're patient. I'm not, so most things are hinges.”"
+      },
+      {
+        "text": "“Goblins took my lunch. I'd like that remembered, when they come to write it all down.”"
+      },
+      {
+        "when": {
+          "flags": [
+            "recipesFound"
+          ]
+        },
+        "text": "“These notes from the mine are good work. Bad spelling. You can have one or the other in a smith.”"
+      },
+      {
+        "when": {
+          "here": [
+            "bess"
+          ]
+        },
+        "text": "“Bess says I hold a spoon like a hammer. I said I hold everything like a hammer.”"
+      }
     ]
   }
 ]

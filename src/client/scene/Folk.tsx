@@ -1,19 +1,26 @@
 // The people of the outpost (art/folk.py). They are there once the core says they have come. Each stands at one
-// spot, busy with something, and looks round when you come near. Who they are is in people.json.
+// spot, busy with something, and looks round when you come near. Who they are is in people.json. The smith is
+// met out on the road, by his cart, and has goblins to see to first.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { PersonConfig } from '../../core/config';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
-import { config, uiStore, useGame, world } from '../store';
+import { config, gameStore, onGameEvent, uiStore, useGame, world } from '../store';
+import { anvilBlow } from '../audio/effects';
+import armedIdleClip from './clips/armedIdle.json';
 import idleClip from './clips/idle.json';
+import slashClip from './clips/slash.json';
 import { loadClip, play } from './clips';
 import { clickable, smoothing, view } from './common';
 import { useRig, type Rig } from './creatures';
 import { contactShadow } from './Entities';
+import { OwnModel } from './Forest';
 
 const IDLE = loadClip(idleClip);
+const ARMED_IDLE = loadClip(armedIdleClip);
+const SLASH = loadClip(slashClip);
 /** They notice you from this far off, in meters. */
 const NOTICES = 5;
 
@@ -112,27 +119,85 @@ function poseAnna(r: Rig, m: Mood) {
   reach(r, 'r', wrist, DOWN, dir.set(0.8 - 1.0 * g, -0.5 + 0.35 * g, 0.12 + 0.75 * g), 0, 1);
 }
 
-const SIZE: Record<string, number> = { bess: 0.94, anna: 0.93 };
+const AHEAD = new THREE.Vector3(0, 0, 1);
+/** Of a blow at the anvil, from one to the next. */
+const STRIKE_SECONDS = 1.15;
+/** How far into it the hammer comes down. */
+const LANDS = 0.62;
+const SLASH_MS = 620;
+
+const joss = { swungAt: -1e9, struckAt: -1e9, blows: 0 };
+onGameEvent((e) => {
+  if ((e.type === 'damageDealt' || e.type === 'missed') && e.sourceId === 'joss') joss.swungAt = performance.now();
+  if (e.type === 'blocked' && e.targetId === 'joss') joss.struckAt = performance.now();
+});
+
+/** Fights with the hammer, works at the anvil, or stands about with it in his hand. */
+function poseJoss(r: Rig, m: Mood, doing: 'fighting' | 'forging' | null, at: { x: number; z: number }) {
+  if (doing === 'fighting') {
+    play(r, ARMED_IDLE, m.time / 2.4, 1);
+    const jolt = Math.max(0, 1 - (performance.now() - joss.struckAt) / 260);
+    r.turn('chest', -0.16 * jolt, 0.12 * jolt);
+    r.turn('head', 0.1 * jolt);
+    const t = (performance.now() - joss.swungAt) / SLASH_MS;
+    if (t < 1) play(r, SLASH, 0.2 + 0.38 * t, Math.min(1, t * 9, (1 - t) * 5), { over: true });
+    return;
+  }
+  play(r, IDLE, m.time / 9 + 0.7, 0.8);
+  if (doing !== 'forging') return look(r, m, 0.2);
+  // He stops to talk.
+  const work = 1 - m.talk;
+  const t = (m.time / STRIKE_SECONDS) % 1;
+  const blows = Math.floor(m.time / STRIKE_SECONDS + 1 - LANDS);
+  if (blows !== joss.blows) {
+    if (blows === joss.blows + 1 && work > 0.5) anvilBlow(at);
+    joss.blows = blows;
+  }
+  // Up slowly, down hard, and a little bounce
+  const up = t < LANDS ? THREE.MathUtils.smoothstep(t, 0.08, LANDS - 0.14) * (1 - THREE.MathUtils.smoothstep(t, LANDS - 0.12, LANDS)) : 0.12 * Math.sin(((t - LANDS) / (1 - LANDS)) * Math.PI);
+  const bow = (0.3 - 0.16 * up) * work;
+  r.turn('spine', bow * 0.5);
+  r.turn('chest', bow * 0.5, 0.12 * up * work);
+  look(r, { ...m, heed: m.heed * (0.35 + 0.65 * m.talk) }, 0.7);
+  wrist.set(-0.17 - 0.12 * up, 0.985 + 0.52 * up, 0.5 - 0.24 * up);
+  dir.set(0.1 * (1 - up), -0.06 + 1.1 * up, 1 - 1.15 * up);
+  reach(r, 'r', wrist, AHEAD, dir, bow, work);
+  // The other holds the bar on the anvil.
+  reach(r, 'l', wrist.set(0.21, 1.0, 0.42), DOWN, dir.set(-0.45, -0.25, 0.9), bow, work);
+}
+
+const SIZE: Record<string, number> = { bess: 0.94, anna: 0.93, joss: 1.03 };
 
 function Person({ who }: { who: PersonConfig }) {
   const rig = useRig(`folk/${who.id}.glb`);
   const shadow = useMemo(contactShadow, []);
   const mood = useRef({ heed: 0, talk: 0, toward: 0 });
   const size = SIZE[who.id] ?? 1;
-  const { x, z, yaw } = who;
+  const spot = useGame((s) => {
+    const e = s.entities[who.id];
+    return e?.type === 'structure' ? `${e.pos.x},${e.pos.z}` : '';
+  });
+  const [x, z] = spot.split(',').map(Number);
+  const group = useRef<THREE.Group>(null);
   const y = world.heightAt(x, z);
   // The pot over the campfire, as they see it
   const pot = useMemo(() => {
     const fire = config.zone.structures.find((s) => s.structure === 'campfire')!;
     const at = new THREE.Vector3(fire.x - x, world.heightAt(fire.x, fire.z) + 0.98 - y, fire.z - z);
-    return at.applyAxisAngle(new THREE.Vector3(0, 1, 0), -yaw).divideScalar(size);
-  }, [x, y, z, yaw, size]);
+    return at.applyAxisAngle(new THREE.Vector3(0, 1, 0), -who.yaw).divideScalar(size);
+  }, [x, y, z, who, size]);
   useFrame(({ clock }, dt) => {
     overlay.setPosition(who.id, x, y, z);
     const seen = view.sees(x, y + 0.9, z, 1.4);
     rig.show(seen, seen || view.seesShadow(x, y + 0.9, z, 1.4));
     if (!seen) return;
     const m = mood.current;
+    const state = gameStore.get()!;
+    const e = state.entities[who.id];
+    // Round to whatever he is fighting, where the rest never turn at all
+    const facing = (e?.type === 'structure' && e.yaw) || 0;
+    const about = facing - group.current!.rotation.y;
+    const yaw = (group.current!.rotation.y += Math.atan2(Math.sin(about), Math.cos(about)) * smoothing(dt, 9));
     const [dx, dz] = [controller.pos.x - x, controller.pos.z - z];
     const panel = uiStore.get().panel;
     const talking = panel?.kind === 'person' && panel.structureId === who.id;
@@ -145,11 +210,17 @@ function Person({ who }: { who: PersonConfig }) {
     m.toward += (toward - m.toward) * smoothing(dt, 5);
     const now = { ...m, time: clock.elapsedTime, dt };
     if (who.id === 'bess') poseBess(rig, now, pot);
-    else poseAnna(rig, now);
+    else if (who.id === 'anna') poseAnna(rig, now);
+    else {
+      const { flags, buildings } = state;
+      const fighting = flags.cartAmbushed && !flags.smithSaved;
+      const forging = who.work?.x === x && buildings.forge.queue.length > 0;
+      poseJoss(rig, now, fighting ? 'fighting' : forging ? 'forging' : null, { x, z });
+    }
     rig.settle(smoothing(dt, 14));
   });
   return (
-    <group position={[x, y, z]} rotation={[0, yaw, 0]} scale={size} {...clickable(who.id, 'interact')}>
+    <group ref={group} position={[x, y, z]} scale={size} {...clickable(who.id, 'interact')}>
       <primitive object={rig.root} />
       <primitive object={shadow} position={[0, 0.025, 0]} />
       <mesh position={[0, 0.95, 0]} visible={false}>
@@ -159,7 +230,16 @@ function Person({ who }: { who: PersonConfig }) {
   );
 }
 
+const { cart } = config.zone;
+
 export function Folk() {
   const here = useGame((s) => config.people.filter((p) => s.entities[p.id]).map((p) => p.id).join());
-  return config.people.filter((p) => here.split(',').includes(p.id)).map((p) => <Person key={p.id} who={p} />);
+  return (
+    <>
+      <OwnModel path="outpost/smith_cart.glb" position={[cart.x, world.heightAt(cart.x, cart.z), cart.z]} rotation={[0, cart.yaw, 0]} />
+      {config.people.filter((p) => here.split(',').includes(p.id)).map((p) => (
+        <Person key={p.id} who={p} />
+      ))}
+    </>
+  );
 }
