@@ -121,6 +121,8 @@ function PlayerModel({ id }: { id: string }) {
       let d = Math.atan2(dx, dz) - controller.yaw - m.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       m.heading += d * smoothing(dt, 14);
+      // Keep it within half a turn: after circling once, a full turn must read as straight ahead again.
+      m.heading = Math.atan2(Math.sin(m.heading), Math.cos(m.heading));
     }
     // Setting off from rest, start in the right gait instead of easing into it.
     m.walk += (atWalk - m.walk) * (m.pace < 0.05 ? 1 : smoothing(dt, 7));
