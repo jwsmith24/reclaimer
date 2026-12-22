@@ -1,7 +1,7 @@
 {
   "workOrderSpeed": 1,
   "builder": "edda",
-  "builderHint": "Nobody here can put up a building. A carpenter might come, if there were wood here worth the walk.",
+  "builderHint": "Nobody here can put up a building. Carpenters follow new charters, but they like to see some timber cut before they stop.",
   "buildings": {
     "lumberYard": {
       "name": "Lumber Yard",

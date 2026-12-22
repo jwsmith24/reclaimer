@@ -6,8 +6,8 @@
     "signed": true,
     "inOrder": true,
     "steps": [
-      {"text": "Go out through the gate and chop wood. The sound of an axe carries", "doneWhen": {"type": "carrying", "item": "wood", "count": 8}},
-      {"text": "Somebody has heard you. See who is at the outpost", "doneWhen": {"type": "told", "talk": "edda-hello"}},
+      {"text": "Go out through the gate and cut some wood. Nobody will come to work for a place that looks empty", "doneWhen": {"type": "carrying", "item": "wood", "count": 8}},
+      {"text": "Take the wood home, and see if anybody has come about work", "doneWhen": {"type": "told", "talk": "edda-hello"}},
       {"text": "Put 20 wood in the stash, and have Edda raise the lumber yard", "doneWhen": {"type": "built", "building": "lumberYard"}},
       {"text": "Find the smith Edda passed on the road, just north of the gate", "doneWhen": {"type": "told", "talk": "joss-saved"}},
       {"text": "Have the forge raised, with 10 planks and 15 iron ore", "doneWhen": {"type": "built", "building": "forge"}},

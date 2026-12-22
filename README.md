@@ -12,7 +12,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. The sound of chopping brings a carpenter, who puts up the Lumber Yard and saws planks. Find a smith, have the Forge built, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
+You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Cut some wood, and a carpenter looking for work takes it as a sign that you mean to stay. She puts up the Lumber Yard and saws planks. Find a smith, have the Forge built, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
 
 A short scene-setting card greets you once the world loads; sign the charter with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. If you have played before in this browser, it offers to continue instead. Signing it starts the first quest, which leads as far as the Iron Blade. Everything after that comes from people: they turn up at the outpost, and each has something for you to do. The rumor board is for word of what has been lost, such as your pack when you die.
 

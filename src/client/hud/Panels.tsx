@@ -203,7 +203,8 @@ function HunterPanel() {
 function PersonPanel({ id, talk }: { id: string; talk: string }) {
   const who = config.people.find((p) => p.id === id)!;
   const said = who.talks.find((t) => t.id === talk);
-  const more = useGame((s) => !!said && !!nextTalk(who, s));
+  // As it was on opening: somebody may arrive meanwhile, and the button must not change under a finger.
+  const [more] = useState(() => !!said && !!nextTalk(who, gameStore.get()!));
   const [line, setLine] = useState(0);
   const text = said?.text ?? [talk === 'met' ? who.met!.text : who.smallTalk[Number(talk)].text];
   const last = line === text.length - 1;

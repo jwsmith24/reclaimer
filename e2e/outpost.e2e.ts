@@ -152,12 +152,12 @@ test('the forge waits for a smith, who has to be got out of trouble first', asyn
   await expect(play.modal).toContainText('Nobody here can put up a building');
   await play.closeModal();
 
-  // The carpenter has heard you chopping.
+  // The carpenter sees that you mean to stay.
   await play.give([{ item: 'wood', count: 8 }]);
   await stand(0, 60);
   await expect.poll(plots).toEqual(['lumberYard', 'forge']);
   await play.use('edda', 'Talk');
-  await expect(play.modal).toContainText('beating a cow');
+  await expect(play.modal).toContainText('I go where the charters go');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Leave' }));
   await play.use('plot-forge', 'Build');
