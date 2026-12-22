@@ -46,8 +46,8 @@ export interface HeroMotion {
   time: number;
   /** 0 standing still, 1 at a run, more when sprinting. */
   pace: number;
-  /** Meters covered, so feet keep up with the ground. */
-  traveled: number;
+  /** Strides taken so far, counted from the ground covered. The left foot lands on each whole one. */
+  stride: number;
   /** Which way they are moving, from the way they face: + is to their left. */
   heading: number;
   armed: boolean;
@@ -68,6 +68,36 @@ export const SWING_MS = { down: 520, across: 520, heavy: 800, kick: 560 };
 const { clamp, lerp: mix, smoothstep: smooth } = THREE.MathUtils;
 const THIGH = 0.44;
 const SHIN = 0.44;
+/** Ankle height. */
+const SOLE = 0.08;
+const RAD = Math.PI / 180;
+
+/**
+ * One leg through a running stride, in degrees at even steps from the moment the foot lands:
+ * on the ground for the first third, then folding under the body and reaching forward again.
+ * Hip: + is forward. Knee: + is bent. Ankle: + is toes down.
+ */
+const RUN = [
+  [32, 24, 10, -8, -20, -14, 6, 28, 44, 48, 44, 37],
+  [16, 34, 42, 32, 18, 38, 74, 98, 94, 66, 32, 14],
+  [-4, -8, -14, -6, 20, 26, 16, 6, 0, -4, -6, -6],
+];
+
+/** A smooth value from a looping curve. */
+function cycle(c: number[], t: number) {
+  const x = (t - Math.floor(t)) * c.length;
+  const i = Math.floor(x);
+  const u = x - i;
+  const at = (k: number) => c[(i + k + c.length) % c.length];
+  const [a, b, d, e] = [at(-1), at(0), at(1), at(2)];
+  return b + 0.5 * u * (d - a + u * (2 * a - 5 * b + 4 * d - e + u * (3 * (b - d) + e - a)));
+}
+
+const backingUp = (heading: number) => Math.abs(heading) > Math.PI * 0.6;
+
+/** Strides taken over some meters of ground: negative when backing up. */
+export const heroStrides = (meters: number, pace: number, heading: number) =>
+  backingUp(heading) ? -meters / 1.7 : meters / mix(2.9, 3.7, clamp((pace - 1) / 0.6, 0, 1));
 
 /** Both arms and the body for a two-handed blow: 0 is raised over the right shoulder, 1 has landed. */
 function chop(r: Rig, t: number, low: number, k = 1) {
@@ -101,43 +131,47 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D) {
   const sprint = clamp((m.pace - 1) / 0.6, 0, 1);
   const still = 1 - moving;
   const breath = Math.sin(m.time * 1.7);
-  let lift = 0;
+  let float = -1;
 
   // Legs run toward the heading while the chest keeps facing ahead; backing up runs in reverse.
-  const back = Math.abs(m.heading) > Math.PI * 0.6;
+  const back = backingUp(m.heading);
   const toward = back ? Math.atan2(-Math.sin(m.heading), -Math.cos(m.heading)) : m.heading;
   const veer = clamp(toward, -1.2, 1.2) * moving;
-  const phase = ((m.traveled * Math.PI * 2) / mix(back ? 1.9 : 2.75, 3.6, sprint)) * (back ? -1 : 1);
-  const reach = moving * (back ? 0.42 : mix(0.72, 0.95, sprint));
+  const phase = m.stride * Math.PI * 2;
+  const bend = back ? 0.6 : mix(1, 1.12, sprint);
   if (moving > 0.01) {
-    for (const [side, s] of [['l', 1], ['r', -1]] as const) {
-      const forward = Math.sin(phase) * s;
-      const swinging = Math.max(0, Math.cos(phase) * s);
-      const planted = Math.max(0, -Math.cos(phase) * s);
-      r.turn(`th_${side}`, -forward * reach - 0.16 * moving);
-      r.turn(`sh_${side}`, (0.28 + swinging * mix(1.35, 1.75, sprint) * (back ? 0.5 : 1)) * moving);
-      r.turn(`ft_${side}`, (swinging * 0.45 + Math.max(0, -forward) * 0.4 - planted * 0.12) * moving);
+    for (const [side, offset] of [['l', 0], ['r', 0.5]] as const) {
+      const [hip, knee, ankle] = RUN.map((c) => cycle(c, m.stride + offset) * RAD * bend * moving);
+      r.turn(`th_${side}`, -hip);
+      r.turn(`sh_${side}`, knee);
+      r.turn(`ft_${side}`, ankle);
     }
-    r.turn('hips', 0, veer + Math.sin(phase) * -0.1 * moving);
-    r.turn('spine', (back ? 0.02 : mix(0.13, 0.26, sprint)) * moving, -veer * 0.5);
-    r.turn('chest', mix(0.05, 0.1, sprint) * moving, -veer * 0.5 + Math.sin(phase) * 0.24 * moving);
-    r.turn('head', -mix(0.12, 0.26, sprint) * moving, Math.sin(phase) * -0.14 * moving);
-    lift = Math.abs(Math.cos(phase)) ** 2 * mix(0.045, 0.075, sprint) * moving;
+    // The hips turn with the leading leg and the shoulders turn against them.
+    const twist = Math.cos(phase) * moving;
+    r.turn('hips', 0, veer - twist * 0.12, Math.sin(phase) * 0.035 * moving);
+    r.turn('spine', (back ? -0.03 : mix(0.09, 0.17, sprint)) * moving, -veer * 0.5 + twist * 0.1);
+    r.turn('chest', mix(0.05, 0.09, sprint) * moving, -veer * 0.5 + twist * 0.16, -Math.sin(phase) * 0.03 * moving);
+    r.turn('head', -mix(0.1, 0.2, sprint) * moving, -twist * 0.14);
+    // Highest between steps, with both feet off the ground; lowest over the planted foot
+    float = -0.012 + Math.cos((m.stride - 0.4) * Math.PI * 4) * (back ? 0.012 : mix(0.032, 0.042, sprint));
   }
 
   // Arms: pumping on the run, easy at rest, blade up in a fight
   const guard = m.drawn && m.armed ? 1 : 0;
-  const pump = Math.sin(phase) * moving;
-  r.turn('ua_l', pump * 0.75 * (m.shield ? 0.35 : 1) + 0.1 * moving + breath * 0.012, 0, 0.05 + breath * 0.008);
-  r.turn('fa_l', -(1.05 + sprint * 0.35) * moving - 0.16 * still);
-  r.turn('ua_r', -pump * mix(0.75, 0.4, guard) + 0.1 * moving + breath * 0.012, 0, -0.05 - breath * 0.008);
-  r.turn('fa_r', -mix(1.05 + sprint * 0.35, 0.55, guard) * moving - 0.16 * still);
+  // Each arm goes with the opposite leg, further back than forward, closing at the elbow in front.
+  const pump = Math.cos(phase) * moving * (back ? 0.5 : mix(1, 1.2, sprint));
+  const loose = m.shield ? 0.35 : 1;
+  const free = mix(1, 0.4, guard);
+  r.turn('ua_l', pump * 0.62 * loose + 0.2 * moving + breath * 0.012, -0.22 * moving * loose, 0.05 + 0.05 * moving + breath * 0.008);
+  r.turn('fa_l', (-1.45 + pump * 0.22) * moving - 0.16 * still);
+  r.turn('ua_r', -pump * 0.62 * free + 0.2 * moving + breath * 0.012, 0.22 * moving * free, -0.05 - 0.05 * moving - breath * 0.008);
+  r.turn('fa_r', (mix(-1.45, -1.05, guard) - pump * 0.22 * free) * moving - 0.16 * still);
   r.turn('chest', breath * 0.012);
   r.turn('head', -breath * 0.01);
 
   const busy = m.gather || m.bandaging || m.windUp !== null;
   if (guard && !busy) {
-    r.turn('hand_r', 0.35 * moving);
+    r.turn('hand_r', -0.4 * moving);
     if (still > 0) {
       stance(r, still);
       r.turn('ua_r', -0.5 * still, 0, -0.1 * still);
@@ -246,11 +280,16 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D) {
   r.turn('chest', -0.16 * flinch, 0.1 * flinch);
   r.turn('head', 0.18 * flinch);
 
-  // Drop the body until the leg that reaches lowest touches the ground.
-  const length = (s: 'l' | 'r') => {
+  // Drop the body until the lowest heel or toe touches the ground.
+  const reach = (s: 'l' | 'r') => {
     const th = r.pitch(`th_${s}`);
     const knee = th + r.pitch(`sh_${s}`);
-    return THIGH * Math.cos(th) + Math.max(0, SHIN * Math.cos(knee));
+    const foot = knee + r.pitch(`ft_${s}`);
+    const ankle = THIGH * Math.cos(th) + SHIN * Math.cos(knee);
+    const heel = SOLE * Math.cos(foot) - 0.05 * Math.sin(foot);
+    const toe = SOLE * Math.cos(foot) + 0.15 * Math.sin(foot);
+    return Math.max(ankle + Math.max(heel, toe), THIGH * Math.cos(th) + 0.06);
   };
-  body.position.y = Math.max(length('l'), length('r')) - THIGH - SHIN + lift;
+  const standing = Math.max(reach('l'), reach('r')) - THIGH - SHIN - SOLE;
+  body.position.y = mix(standing, Math.max(standing, float), moving);
 }

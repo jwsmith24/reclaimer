@@ -7,9 +7,9 @@ import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, uiStore, world } from '../store';
 import { clickable, smoothing, useEntityIds } from './common';
-import { poseOgre, poseWolf, useRig } from './creatures';
+import { OGRE_STRIDE, poseOgre, poseWolf, useRig, wolfStride } from './creatures';
 import { ForestModel, MIST_END } from './Forest';
-import { dressHero, poseHero, type HeroMotion } from './hero';
+import { dressHero, heroStrides, poseHero, type HeroMotion } from './hero';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
@@ -61,7 +61,7 @@ function PlayerModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
   const rig = useRig('hero.glb');
-  const track = useRef({ x: controller.pos.x, z: controller.pos.z, traveled: 0, pace: 0, heading: 0, fightAt: -1e9, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, heading: 0, fightAt: -1e9, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -83,7 +83,7 @@ function PlayerModel({ id }: { id: string }) {
     const step = Math.hypot(dx, dz);
     const walking = controller.moving && step < 3;
     if (walking) {
-      m.traveled += step;
+      m.stride += heroStrides(step, m.pace, m.heading);
       // Turn the legs smoothly when the direction changes.
       let d = Math.atan2(dx, dz) - controller.yaw - m.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -117,7 +117,7 @@ function PlayerModel({ id }: { id: string }) {
       {
         time: now / 1000,
         pace: m.pace,
-        traveled: m.traveled,
+        stride: m.stride,
         heading: m.heading,
         armed: !!p.equipment.mainHand,
         drawn,
@@ -131,7 +131,8 @@ function PlayerModel({ id }: { id: string }) {
       },
       inner.current,
     );
-    rig.settle(smoothing(dt, 26));
+    // Running legs are already smooth, and easing them any more would only make them lag.
+    rig.settle(smoothing(dt, 26 + 50 * Math.min(1, m.pace)));
   });
   return (
     <group ref={group}>
@@ -221,7 +222,7 @@ function EnemyModel({ id }: { id: string }) {
   // What the pose needs to remember between frames
   const track = useRef({
     speed: 0,
-    traveled: 0,
+    stride: 0,
     offset: Math.abs(initial.pos.x * 7.3 + initial.pos.z * 3.1) % 20,
     diedAt: initial.state === 'dead' ? -1e9 : null as number | null,
     cast: null as string | null,
@@ -256,8 +257,8 @@ function EnemyModel({ id }: { id: string }) {
     const now = performance.now();
     const dead = e.state === 'dead';
     const step = jumped ? 0 : Math.hypot(pos.current.x - fromX, pos.current.z - fromZ);
-    m.traveled += step;
     if (dt > 0) m.speed += (step / dt - m.speed) * smoothing(dt, 8);
+    m.stride += step / (isOgre ? OGRE_STRIDE : wolfStride(m.speed));
     if (!dead) m.diedAt = null;
     else m.diedAt ??= now;
     const reeling = gameStore.get()!.now < e.staggeredUntil;
@@ -273,7 +274,7 @@ function EnemyModel({ id }: { id: string }) {
         {
           time: now / 1000 + m.offset,
           speed: m.speed,
-          traveled: m.traveled,
+          stride: m.stride,
           sinceSwing: now - a.swingAt,
           sinceHowl: now - a.howlAt,
           sinceDeath: m.diedAt === null ? null : now - m.diedAt,

@@ -80,9 +80,9 @@ export function useRig(path: string): Rig {
 export interface Motion {
   /** Seconds, offset per creature so a pack doesn't breathe in step. */
   time: number;
-  /** Meters per second, and meters covered in total, so feet keep pace with the ground. */
+  /** Meters per second, and strides taken so far, so feet keep pace with the ground. */
   speed: number;
-  traveled: number;
+  stride: number;
   sinceSwing: number;
   sinceHowl: number;
   sinceDeath: number | null;
@@ -102,6 +102,11 @@ const smooth = (t: number, a = 0, b = 1) => THREE.MathUtils.smoothstep(t, a, b);
 /** 0 to 1 and back over a span. */
 const pulse = (t: number, length: number) => (t >= 0 && t < length ? Math.sin((t / length) * Math.PI) : 0);
 
+/** Meters per stride. Count strides as they happen: the wolf's lengthens as it speeds up. */
+export const OGRE_STRIDE = 3.1;
+export const wolfStride = (speed: number) => mix(1.35, 2.6, running(speed));
+const running = (speed: number) => clamp((speed - 2.5) / 3, 0, 1);
+
 /** Poses the wolf's bones, and moves `body` for bobbing, lunging and falling over. */
 export function poseWolf(r: Rig, m: Motion, body: THREE.Object3D) {
   if (m.sinceDeath !== null) {
@@ -119,8 +124,8 @@ export function poseWolf(r: Rig, m: Motion, body: THREE.Object3D) {
     return;
   }
   const walk = clamp(m.speed / 1.2, 0, 1);
-  const run = clamp((m.speed - 2.5) / 3, 0, 1);
-  const phase = (m.traveled * Math.PI * 2) / mix(1.35, 2.6, run);
+  const run = running(m.speed);
+  const phase = m.stride * Math.PI * 2;
   const reach = walk * mix(0.4, 0.78, run);
   // Diagonal pairs at a walk, front pair then hind pair at a gallop.
   const legs: [string, string, number][] = [
@@ -203,7 +208,7 @@ export function poseOgre(r: Rig, m: Motion, body: THREE.Object3D) {
     return;
   }
   const walk = clamp(m.speed / 1.5, 0, 1);
-  const phase = (m.traveled * Math.PI * 2) / 3.1;
+  const phase = m.stride * Math.PI * 2;
   const step = Math.sin(phase);
   for (const [side, s] of [['l', 1], ['r', -1]] as const) {
     r.turn(`th_${side}`, -step * s * 0.48 * walk);
