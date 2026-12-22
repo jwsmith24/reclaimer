@@ -72,9 +72,10 @@
     "shoot": {
       "name": "Shoot",
       "key": "7",
-      "description": "Draw and loose an arrow at something up to 22 meters off. Moving spoils the shot. Uses 1 arrow.",
+      "description": "Draw and loose an arrow at something up to 22 meters off. Moving spoils the shot. Uses 1 arrow, and some that hit can be taken back off the body.",
       "energyCost": 15,
       "arrowCost": 1,
+      "arrowRecoverChance": 0.2,
       "castTime": 1.2,
       "weaponSlot": "ranged",
       "weaponMultiplier": 2.4,

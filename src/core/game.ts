@@ -94,7 +94,10 @@ export class Game {
     }
     const landed = this.shots.filter((s) => now >= s.landsAt);
     this.shots = this.shots.filter((s) => now < s.landsAt);
-    for (const s of landed) this.damageEnemy(s.from, s.to, s.damage, s.ability, false);
+    for (const s of landed) {
+      if (s.to.state !== 'dead' && s.to.state !== 'reset') s.to.arrowsIn++;
+      this.damageEnemy(s.from, s.to, s.damage, s.ability, false);
+    }
     for (const e of Object.values(this.state.entities)) {
       if (e.type === 'enemy') this.updateEnemy(e, dt);
       else if (e.type === 'node' && e.readyAt && now >= e.readyAt) e.readyAt = 0;
@@ -620,12 +623,16 @@ export class Game {
     if (t.enemyType === 'ogre') this.onOgreDefeated();
   }
 
-  /** Rolls each loot entry independently and leaves the drops on the corpse for the killer. */
+  /** Rolls each loot entry, and each arrow in the body, independently and leaves the drops on the corpse for the killer. */
   private dropLoot(t: EnemyEntity, killer: PlayerEntity) {
     t.loot = [];
     for (const l of this.cfg.enemies.types[t.enemyType].loot ?? []) {
       if (this.rand() < l.chance) t.loot.push({ item: l.item, count: this.randInt(l.min, l.max) });
     }
+    const chance = this.cfg.abilities.abilities.shoot.arrowRecoverChance ?? 0;
+    const whole = Array.from({ length: t.arrowsIn }, () => this.rand()).filter((r) => r < chance).length;
+    if (whole) t.loot.push({ item: 'arrow', count: whole });
+    t.arrowsIn = 0;
     t.lootOwnerId = t.loot.length ? killer.id : null;
   }
 
@@ -796,6 +803,7 @@ export class Game {
     e.cast = null;
     e.auras = [];
     e.hp = e.maxHp;
+    e.arrowsIn = 0;
     e.fledOnce = false;
     e.homing = null;
   }

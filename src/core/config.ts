@@ -68,6 +68,8 @@ export interface AbilityConfig {
   herbCost?: number;
   /** Arrows used up with each shot. */
   arrowCost?: number;
+  /** How likely each arrow that hits is to be found whole on the body. */
+  arrowRecoverChance?: number;
   /** Uses the weapon in this slot instead of the one in the main hand. */
   weaponSlot?: EquipSlot;
   castTime: number;

@@ -150,6 +150,34 @@ describe('the bow', () => {
     expect(wolf.state).not.toBe('idle');
   });
 
+  it('leaves about a fifth of the arrows that hit whole on the body', () => {
+    const { game, advance, p, mark } = setup();
+    const wolf = mark();
+    const hit = (n: number) => {
+      wolf.state = 'chase';
+      wolf.hp = wolf.maxHp;
+      wolf.arrowsIn = n;
+      wolf.hp = 1;
+      (game as unknown as { damageEnemy(...a: unknown[]): void }).damageEnemy(p, wolf, 5, null, false);
+      return wolf.loot.find((s) => s.item === 'arrow')?.count ?? 0;
+    };
+    const found = hit(2000);
+    expect(found).toBeGreaterThan(340);
+    expect(found).toBeLessThan(460);
+    expect(wolf.lootOwnerId).toBe(p.id);
+    // Killed by hand the next time, it has none left in it.
+    expect(wolf.arrowsIn).toBe(0);
+    expect(hit(0)).toBe(0);
+    // One that lands counts; one that is shrugged off on the way home does not.
+    wolf.state = 'idle';
+    wolf.hp = wolf.maxHp = 1e6;
+    p.bag[0] = { item: 'arrow', count: 2 };
+    p.energy = 100;
+    game.handle({ type: 'cast', entityId: p.id, ability: 'shoot' });
+    advance(1900);
+    expect(wolf.arrowsIn).toBe(1);
+  });
+
   it('needs arrows, the bow, range, and steady feet', () => {
     const { game, advance, p, mark, shoot, arrows } = setup();
     const wolf = mark();
