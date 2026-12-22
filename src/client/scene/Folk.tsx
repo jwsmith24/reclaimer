@@ -369,7 +369,7 @@ function Person({ who }: { who: PersonConfig }) {
     m.toward += (toward - m.toward) * smoothing(dt, 5);
     const now = { ...m, time: clock.elapsedTime, dt };
     if (who.id === 'bess') poseBess(rig, now, pot);
-    else if (who.id === 'anna') poseAnna(rig, now, g, who.work?.x === x && !e.escort);
+    else if (who.id === 'anna') poseAnna(rig, now, g, !!e.escort?.busy || (who.work?.x === x && !e.escort));
     else if (who.id === 'edda') poseEdda(rig, now, who.work?.x === x && state.buildings.lumberYard.queue.length > 0, size);
     else if (who.id === 'wick') poseWick(rig, now);
     else if (who.id === 'pell') posePell(rig, now);

@@ -176,11 +176,12 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, recipesFound: false, notesRead: false, ironBladeCrafted: false, amuletFound: false, hunterFound: false, bowMended: false, cartAmbushed: false, smithSaved: false, leatherwork: false },
+    flags: { ogreDefeated: false, recipesFound: false, notesRead: false, ironBladeCrafted: false, tombUnsealed: false, amuletFound: false, hunterFound: false, bowMended: false, cartAmbushed: false, smithSaved: false, leatherwork: false },
     cluesFound: [],
     told: [],
     jobs: [],
     supplies: {},
+    seal: null,
     stats: { autoAttackDamage: 0, abilityDamage: 0, enemiesKilled: 0, bagsRecovered: 0 },
     tuning: {
       energyRegen: cfg.player.energyRegenPerSecond,

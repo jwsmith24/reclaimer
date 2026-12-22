@@ -251,6 +251,17 @@ export interface CryptConfig {
     entry: { x: number; z: number };
     exit: { x: number; z: number; name: string };
     tomb: { x: number; z: number; name: string; openSeconds: number };
+    /** What has to be cut through before the lid can be moved, and who comes to see about the noise: seconds into it, and from where. */
+    seal: {
+      seconds: number;
+      stand: { x: number; z: number; yaw: number };
+      waves: { at: number; x: number; z: number }[];
+      /** Where they come from instead if the player is standing there. */
+      otherwise: Vec2;
+      begins: string;
+      more: string;
+      done: string;
+    };
     pillars: { x: number; z: number; broken?: boolean }[];
     /** What has come down: slides of earth and stone against a wall, and smaller wreckage. */
     rubble: { look: 'slide' | 'drums' | 'coffin'; x: number; z: number; r: number }[];

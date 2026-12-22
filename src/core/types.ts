@@ -189,7 +189,7 @@ export interface StructureEntity extends BaseEntity {
   working?: boolean;
   moving?: boolean;
   /** While they are out with you: coming along or waiting, how much more they can take, and whether something has knocked them down. */
-  escort?: { following: boolean; hp: number; maxHp: number; down: boolean; /** Something is too close for comfort. */ afraid: boolean };
+  escort?: { following: boolean; hp: number; maxHp: number; down: boolean; /** Something is too close for comfort. */ afraid: boolean; /** At work on the seal. */ busy?: boolean };
 }
 
 export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | StructureEntity;
@@ -321,7 +321,7 @@ export interface GameState {
   rumors: Rumor[];
   quests: Quest[];
   map: MapState;
-  flags: { ogreDefeated: boolean; recipesFound: boolean; notesRead: boolean; ironBladeCrafted: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean; cartAmbushed: boolean; smithSaved: boolean; leatherwork: boolean };
+  flags: { ogreDefeated: boolean; recipesFound: boolean; notesRead: boolean; ironBladeCrafted: boolean; tombUnsealed: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean; cartAmbushed: boolean; smithSaved: boolean; leatherwork: boolean };
   /** Ids of the clues read so far, in the order they were found. */
   cluesFound: string[];
   /** Ids of the talks had so far, in people.json. Those who have come to the outpost are among the entities. */
@@ -330,6 +330,8 @@ export interface GameState {
   jobs: string[];
   /** When each supply next brings something in. Those that have not begun are left out. */
   supplies: Record<string, number>;
+  /** While the tomb is being unsealed: how many seconds of it are done, and how many of the dead have come. */
+  seal: { done: number; came: number } | null;
   stats: Stats;
   /** Live tuning values the debug panel can edit. */
   tuning: Record<DebugKey, number>;

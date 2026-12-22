@@ -843,7 +843,7 @@ export class Game {
     t.auras = [];
     t.targetId = null;
     t.moving = false;
-    t.respawnAt = ec.respawnSeconds === null || t.packId === 'cart' || this.sentAway(t) ? null : this.state.now + ec.respawnSeconds * 1000;
+    t.respawnAt = ec.respawnSeconds === null || t.packId === 'cart' || t.packId === 'seal' || this.sentAway(t) ? null : this.state.now + ec.respawnSeconds * 1000;
     this.state.stats.enemiesKilled++;
     this.emit({ type: 'died', entityId: t.id });
     this.dropLoot(t, killer);
@@ -1460,7 +1460,9 @@ export class Game {
     const foes = Object.values(this.state.entities).filter((x): x is EnemyEntity => x.type === 'enemy' && (x.targetId === p.id || x.targetId === e.id) && ENGAGED_STATES.has(x.state));
     const nearest = foes.sort((a, b) => dist(a.pos, e.pos) - dist(b.pos, e.pos))[0];
     escort.afraid = !!nearest && dist(nearest.pos, e.pos) < 6;
+    escort.busy = false;
     if (escort.down) return;
+    if (this.state.seal && this.cutSeal(p, e, escort, dt)) return;
     if (!foes.length) escort.hp = Math.min(escort.maxHp, escort.hp + cfg.healthPerSecond * dt);
     if (nearest && escort.afraid) e.yaw = yawTo(e.pos, nearest.pos);
 
@@ -1489,6 +1491,43 @@ export class Game {
       this.trail.splice(0, this.trail.length - 11);
     }
     this.walk(e, this.trail[0] ?? p.pos, Math.min(8.4, Math.max(1.6, (gap - 1.6) * 2.4)), dt);
+  }
+
+  /** Works through the seal on the tomb, whatever is coming up the passage. Says whether there is still work to do. */
+  private cutSeal(p: PlayerEntity, e: StructureEntity, escort: NonNullable<StructureEntity['escort']>, dt: number): boolean {
+    const { state } = this;
+    const { seal, tomb } = this.cfg.zone.crypt.interior;
+    const work = state.seal!;
+    // Left alone in there, or told to wait, they give it up, and begin again another time.
+    if (!escort.following || p.hp <= 0 || dist(p.pos, tomb) > 24) {
+      state.seal = null;
+      return false;
+    }
+    if (dist(e.pos, seal.stand) > 0.2) {
+      if (!this.walk(e, seal.stand, 3, dt) && dist(e.pos, seal.stand) < 4) e.pos = { x: seal.stand.x, z: seal.stand.z };
+      return true;
+    }
+    e.yaw = seal.stand.yaw;
+    Object.assign(escort, { busy: true, afraid: false });
+    work.done += dt;
+    for (; work.came < seal.waves.length && work.done >= seal.waves[work.came].at; work.came++) {
+      const id = `seal-zombie-${work.came}`;
+      const there = state.entities[id];
+      if (there?.type === 'enemy' && there.state !== 'dead') continue;
+      const from = dist(p.pos, seal.waves[work.came]) < 8 ? seal.otherwise : seal.waves[work.came];
+      // This is where it belongs, however far off it gets up.
+      const z = createEnemy(this.cfg, id, 'zombie', { x: tomb.x, z: tomb.z - 4 }, 0, 'seal');
+      Object.assign(z, { pos: { x: from.x, z: from.z }, state: 'chase', targetId: e.id });
+      state.entities[id] = z;
+      if (!work.came) this.emit({ type: 'said', entityId: e.id, text: seal.more });
+    }
+    if (work.done < seal.seconds) return true;
+    state.seal = null;
+    state.flags.tombUnsealed = true;
+    escort.busy = false;
+    this.trail = [];
+    this.emit({ type: 'said', entityId: e.id, text: seal.done });
+    return false;
   }
 
   /** One step toward a place. Says whether it got them anywhere. */
@@ -1704,6 +1743,12 @@ export class Game {
       const reader = escortOf(this.state, this.cfg);
       if (!reader || dist(reader.pos, s.pos) > 10) return this.error(p, this.cfg.zone.crypt.escort.unread);
       if (reader.escort.down) return this.error(p, 'Help her up first');
+      if (!this.state.flags.tombUnsealed) {
+        if (this.state.seal) return this.error(p, 'She is not through the seal yet');
+        reader.escort.following = true;
+        this.state.seal = { done: 0, came: 0 };
+        return this.emit({ type: 'said', entityId: reader.id, text: interior.seal.begins });
+      }
     }
     if (p.cast) return this.error(p, 'Another action is in progress');
     const now = this.state.now;

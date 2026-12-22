@@ -43,6 +43,7 @@ function setup() {
     const { tomb } = game.cfg.zone.crypt.interior;
     teleport(tomb.x, tomb.z - 3);
     anna().pos = { x: tomb.x, z: tomb.z - 5 };
+    game.state.flags.tombUnsealed = true;
     use('crypt-tomb');
     advance(3200);
   };
@@ -345,8 +346,22 @@ describe('taking Anna there', () => {
     expect(gap(s)).toBeLessThan(3.3);
     const said = s.game.drainEvents().flatMap((e) => (e.type === 'said' ? [e.text] : []));
     expect(said).toHaveLength(6);
-    s.use('crypt-tomb');
     s.teleport(300, 43.5);
+    s.use('crypt-tomb');
+    // She cuts through the seal, and more of the dead come for her while she does.
+    const late = () => Object.values(s.game.state.entities).filter((e): e is EnemyEntity => e.type === 'enemy' && e.packId === 'seal');
+    s.advance(3000);
+    s.use('crypt-tomb');
+    expect(s.p().cast).toBeNull();
+    for (let i = 0; i < 14; i++) {
+      s.advance(2000);
+      for (const z of late()) if (z.pos.z > 38) Object.assign(z, { state: 'dead', respawnAt: null });
+    }
+    expect(late()).toHaveLength(3);
+    expect(late().every((z) => z.state === 'dead')).toBe(true);
+    expect(s.game.state.flags).toMatchObject({ tombUnsealed: true, amuletFound: false });
+    expect(s.game.drainEvents().filter((e) => e.type === 'said')).toHaveLength(3);
+    // The last push is yours.
     s.use('crypt-tomb');
     s.advance(3200);
     expect(s.game.state.flags.amuletFound).toBe(true);

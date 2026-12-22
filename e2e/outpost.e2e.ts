@@ -174,7 +174,7 @@ test('the tomb takes two, and the amulet gets Anna a place to draw her map', asy
   await expect(play.modal.locator('.area-label')).toHaveCount(0);
   await play.closeModal();
   const unread = page.locator('.errors', { hasText: 'Anna might' });
-  await play.use('tomb', 'Open');
+  await play.use('tomb', 'Unseal');
   await expect(unread).toBeVisible();
 
   await page.evaluate(() => {
@@ -196,7 +196,18 @@ test('the tomb takes two, and the amulet gets Anna a place to draw her map', asy
   await expect(page.locator('.companion-frame')).toContainText('Down!');
   await play.use('anna', 'Help up');
   await expect(page.locator('.companion-frame')).not.toContainText('Down!');
-  await play.use('tomb', 'Open');
+  await play.use('tomb', 'Unseal');
+  await expect(page.locator('.companion-frame')).toContainText('The seal: ');
+  await expect(page.locator('.said')).toContainText('Keep them off me');
+  // More of the dead come to see about it, until she is through.
+  const late = () => page.evaluate(() => Object.keys(window.__reclaimer.game.state.entities).filter((id) => id.startsWith('seal-zombie')).length);
+  await expect.poll(late).toBeGreaterThan(0);
+  await page.evaluate(() => {
+    const { state } = window.__reclaimer.game;
+    for (const e of Object.values(state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', respawnAt: null });
+    Object.assign(state.seal!, { done: 24, came: 3 });
+  });
+  await play.use('tomb', 'Push');
   await expect.poll(async () => (await play.state()).bag).toContain('morvaneAmulet 1');
 
   await page.evaluate(() => {

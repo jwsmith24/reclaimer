@@ -92,6 +92,7 @@ export function PlayerFrame() {
 /** Whoever is out with you, and how they are bearing up. */
 export function CompanionFrame() {
   const who = useGame((s) => escortOf(s, config));
+  const cut = useGame((s) => s.seal && Math.floor((100 * s.seal.done) / config.zone.crypt.interior.seal.seconds));
   if (!who) return null;
   const { hp, maxHp, down, following } = who.escort;
   return (
@@ -99,11 +100,11 @@ export function CompanionFrame() {
       <div className="unit-body">
         <div className="unit-name">
           <span className="player-name">{who.name}</span>
-          <span className="dim">{down ? 'Down!' : following ? '' : 'Waiting'}</span>
+          <span className="dim">{down ? 'Down!' : cut !== null ? `The seal: ${cut}%` : following ? '' : 'Waiting'}</span>
         </div>
         <Bar value={hp} max={maxHp} cls="hp" />
       </div>
-      {!down && following && (
+      {!down && following && cut === null && (
         <button onClick={() => sendIntent({ type: 'escort', who: who.id, come: false })} data-tip="They stay where they are until you come back for them.">
           Wait here
         </button>
@@ -854,7 +855,7 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   campfire: { verb: 'Craft', icon: <FlameIcon /> },
   cryptDoor: { verb: 'Enter', icon: <DoorIcon /> },
   cryptExit: { verb: 'Leave', icon: <DoorIcon /> },
-  tomb: { verb: 'Open', icon: <TombIcon /> },
+  tomb: { verb: 'Push', icon: <TombIcon /> },
   clue: { verb: 'Search', icon: <LanternIcon /> },
   hunter: { verb: 'Search', icon: <LanternIcon /> },
   person: { verb: 'Talk', icon: <TalkIcon /> },
@@ -887,6 +888,7 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
       if (s.buildings[e.plot].built) return BUILDING_ACTION[e.plot];
       return { verb: !s.buildings[e.plot].construction && hasWorker(config.buildings.buildings[e.plot], s) ? 'Repair' : 'Look', icon: <HammerIcon /> };
     }
+    if (e.structure === 'tomb' && !s.flags.tombUnsealed) return { verb: 'Unseal', icon: <TombIcon />, locked: !escortOf(s, config) || !!s.seal };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
     if (e.structure === 'job') {
