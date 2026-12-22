@@ -140,7 +140,7 @@ describe('people of the outpost', () => {
     next.load(save);
     expect(next.state.told).toEqual(['anna-hello']);
     expect(next.state.entities.anna).toBeDefined();
-    expect(next.world.people).toHaveLength(3);
+    expect(next.world.people).toHaveLength(next.cfg.people.length);
   });
 
   it('reads saves from before there was anybody, and ignores strangers', () => {

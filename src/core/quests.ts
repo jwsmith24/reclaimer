@@ -6,7 +6,7 @@ import { isMaterial } from './types';
 import type { GameState, PlayerEntity, Quest, QuestGoal, QuestStep, Rumor } from './types';
 import { dist, type World } from './world';
 
-export const stepNeeds = (g: QuestGoal) => (g.type === 'clues' ? g.ids.length : g.type === 'carrying' ? (g.count ?? 1) : 1);
+export const stepNeeds = (g: QuestGoal) => (g.type === 'clues' || g.type === 'jobs' ? g.ids.length : g.type === 'carrying' ? (g.count ?? 1) : 1);
 export const stepDone = (s: QuestStep) => s.have >= s.need;
 
 /** The step to work on now: the first unfinished one after everything already done, so skipped steps stay skipped. */
@@ -45,6 +45,8 @@ export function goalProgress(g: QuestGoal, state: GameState, p: PlayerEntity, cf
       return +(world.below(p.pos) === g.place);
     case 'told':
       return +state.told.includes(g.talk);
+    case 'jobs':
+      return g.ids.filter((id) => state.jobs.includes(id)).length;
     case 'recovered':
       return +!state.entities[g.entityId];
   }

@@ -7,6 +7,7 @@ import nodesJson from '../config/nodes.json';
 import buildingsJson from '../config/buildings.json';
 import zoneJson from '../config/zone-forest.json';
 import rumorsJson from '../config/rumors.json';
+import jobsJson from '../config/jobs.json';
 import peopleJson from '../config/people.json';
 import questsJson from '../config/quests.json';
 import itemsJson from '../config/items.json';
@@ -272,7 +273,8 @@ export interface MineConfig {
     /** What the spiders are saving for later. */
     cocoons: { x: number; z: number; r: number; stands?: boolean }[];
     nodes: { type: NodeType; x: number; z: number }[];
-    spiders: { x: number; z: number; yaw: number }[];
+    /** `nest`: the job, in jobs.json, that puts an end to there being more of them. */
+    spiders: { x: number; z: number; yaw: number; nest?: string }[];
   };
 }
 
@@ -341,9 +343,10 @@ export interface RumorsConfig {
     id: string;
     text: string;
     by: string;
-    trigger: 'gameStart' | 'ogreDefeated';
+    /** It goes up once this holds, or at the start. Only `flags` and `told` are looked at. */
+    when?: Pick<When, 'flags' | 'told'>;
     pointsTo: string;
-    clearWhen: { type: 'entityDead' | 'entityRemoved'; entityId: string } | { type: 'flag'; flag: keyof GameState['flags'] } | { type: 'never' };
+    clearWhen: { type: 'entityDead' | 'entityRemoved'; entityId: string } | { type: 'flag'; flag: keyof GameState['flags'] } | { type: 'told'; talk: string } | { type: 'never' };
   }[];
   death: { templates: string[] };
 }
@@ -372,9 +375,40 @@ export interface PersonConfig {
   /** Said the first time the player comes back to find them. */
   arrival: string;
   /** Each is had once. The first that can be had comes first. `reply` is the button that leads on to the next. */
-  talks: { id: string; when?: When; text: string[]; reply?: string }[];
+  talks: { id: string; when?: When; text: string[]; reply?: string; /** A quest that is taken on by hearing this. */ starts?: string }[];
   /** What they say otherwise, by turns. */
   smallTalk: { when?: When; text: string }[];
+}
+
+/** Something to be put right, once. */
+export interface JobConfig {
+  id: string;
+  place: 'forest' | 'mine';
+  look: 'nest' | 'prop' | 'cart';
+  x: number;
+  z: number;
+  yaw?: number;
+  name: string;
+  /** On the button, and over the bar while it is being done. */
+  verb: string;
+  doing: string;
+  seconds: number;
+  /** Taken from the bag. */
+  cost?: Partial<Record<Material, number>>;
+  /** It can be done once this holds. */
+  when: When;
+}
+
+/** People who bring something to the stash, one at a time, also while the game is closed. */
+export interface SupplyConfig {
+  id: string;
+  material: Material;
+  seconds: number;
+  /** They stop when the stash has this many. */
+  upTo: number;
+  when: When;
+  /** Shown at the stash. */
+  note: string;
 }
 
 export interface GameConfig {
@@ -388,6 +422,8 @@ export interface GameConfig {
   rumors: RumorsConfig;
   quests: QuestConfig[];
   people: PersonConfig[];
+  jobs: JobConfig[];
+  supplies: SupplyConfig[];
 }
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -405,5 +441,7 @@ export function loadConfig(): GameConfig {
     rumors: clone(rumorsJson) as RumorsConfig,
     quests: clone(questsJson) as QuestConfig[],
     people: clone(peopleJson) as PersonConfig[],
+    jobs: clone(jobsJson.jobs) as JobConfig[],
+    supplies: clone(jobsJson.supplies) as SupplyConfig[],
   };
 }

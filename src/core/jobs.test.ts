@@ -1,0 +1,153 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { Game } from './game';
+import { readSave } from './save';
+import type { EnemyEntity, GameEvent, PlayerEntity, StructureEntity } from './types';
+
+let game: Game;
+let events: GameEvent[];
+let now: number;
+const p = () => game.state.entities[game.state.playerId] as PlayerEntity;
+const thing = (id: string) => game.state.entities[id] as StructureEntity;
+const go = (x: number, z: number) => (p().pos = { x, z });
+const run = (seconds: number) => {
+  for (let i = 0; i < seconds * 10; i++) {
+    now += 100;
+    game.tick();
+  }
+  events.push(...game.drainEvents());
+};
+const use = (id: string) => {
+  const { pos } = thing(id);
+  go(pos.x, pos.z - 1.6);
+  game.handle({ type: 'interact', entityId: p().id, targetId: id });
+  run(0.1);
+};
+const quiet = () => {
+  for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', respawnAt: null });
+};
+const quest = () => game.state.quests.find((q) => q.id === 'reopen');
+const JOBS = ['nest-hall', 'nest-side', 'nest-seam', 'prop-tunnel', 'prop-hall', 'prop-seam', 'ore-cart'];
+/** Pell comes and says what he wants. */
+const hearPell = () => {
+  game.state.flags.ogreDefeated = true;
+  go(0, 60);
+  run(1.5);
+  use('pell');
+  use('pell');
+};
+const doJobs = () => {
+  p().bag[0] = { item: 'plank', count: 16 };
+  p().bag[1] = { item: 'ore', count: 8 };
+  for (const id of JOBS) {
+    use(id);
+    run(3.2);
+  }
+};
+
+beforeEach(() => {
+  now = 1_000_000;
+  game = new Game({ clock: () => now, seed: 1 });
+  events = [];
+  quiet();
+});
+
+describe('reopening the mine', () => {
+  it('brings Pell once the ogre is dead, and hearing him out starts the quest', () => {
+    go(0, 60);
+    run(2);
+    expect(game.state.entities.pell).toBeUndefined();
+    expect(game.state.rumors.some((r) => r.id === 'rumor-reopen')).toBe(false);
+    hearPell();
+    expect(quest()?.status).toBe('active');
+    expect(events.some((e) => e.type === 'questStarted' && e.questId === 'reopen')).toBe(true);
+  });
+
+  it('has nothing to do at the nests and props until then', () => {
+    use('nest-hall');
+    expect(p().cast).toBeNull();
+    expect(thing('nest-hall').spent).toBe(true);
+    hearPell();
+    expect(thing('nest-hall').spent).toBe(false);
+  });
+
+  it('takes what a job costs from the bag, when it is done', () => {
+    hearPell();
+    p().bag.fill(null);
+    use('prop-hall');
+    expect(p().cast).toBeNull();
+    expect(events.at(-1)).toMatchObject({ type: 'error', message: 'You need 4 planks in your bag' });
+    p().bag[0] = { item: 'plank', count: 5 };
+    use('prop-hall');
+    expect(p().bag[0]).toMatchObject({ count: 5 });
+    run(3.2);
+    expect(p().bag[0]).toMatchObject({ item: 'plank', count: 1 });
+    expect(game.state.jobs).toEqual(['prop-hall']);
+    use('prop-hall');
+    expect(p().cast).toBeNull();
+  });
+
+  it('keeps spiders from coming back once their nest has burnt, and only those', () => {
+    hearPell();
+    const [near, deep] = [game.state.entities['spider-0'], game.state.entities['spider-4']] as EnemyEntity[];
+    for (const e of [near, deep]) e.respawnAt = now + 5000;
+    use('nest-hall');
+    run(6);
+    expect(near.state).toBe('dead');
+    expect(deep.state).not.toBe('dead');
+  });
+
+  it('brings the miners once Pell has been told, and they send ore until there is enough', () => {
+    hearPell();
+    doJobs();
+    expect(game.state.jobs).toHaveLength(JOBS.length);
+    expect(p().bag.some((s) => s?.item === 'plank' || s?.item === 'ore')).toBe(false);
+    use('pell');
+    run(1.5);
+    expect(quest()?.status).toBe('done');
+    expect(game.state.rumors.some((r) => r.id === 'rumor-reopen')).toBe(false);
+    expect(game.state.entities.tam).toBeDefined();
+    expect(game.state.entities.hob).toBeDefined();
+
+    const { seconds, upTo } = game.cfg.supplies[0];
+    expect(game.state.stash.ore).toBe(0);
+    run(seconds);
+    expect(game.state.stash.ore).toBe(1);
+    game.state.stash.ore = upTo;
+    run(seconds * 3);
+    expect(game.state.stash.ore).toBe(upTo);
+    // Nothing piles up behind a full stash.
+    game.state.stash.ore = 0;
+    run(1);
+    expect(game.state.stash.ore).toBeLessThanOrEqual(1);
+  });
+
+  it('is all still so after a save, with the ore dug in the meantime', () => {
+    hearPell();
+    doJobs();
+    use('pell');
+    run(2);
+    const save = readSave(JSON.parse(JSON.stringify(game.save())), game.cfg);
+    if (typeof save === 'string') throw new Error(save);
+    now += 10 * game.cfg.supplies[0].seconds * 1000;
+    const later = new Game({ clock: () => now, seed: 2 });
+    later.load(save);
+    later.tick();
+    expect(later.state.jobs).toEqual(game.state.jobs);
+    expect(later.state.entities.tam).toBeDefined();
+    expect(later.state.quests.find((q) => q.id === 'reopen')?.status).toBe('done');
+    expect(later.state.rumors.some((r) => r.id === 'rumor-reopen')).toBe(false);
+    expect(later.state.stash.ore).toBe(10);
+  });
+
+  it('keeps a quest that is half done, without news of it', () => {
+    hearPell();
+    use('nest-hall');
+    run(3);
+    const save = readSave(JSON.parse(JSON.stringify(game.save())), game.cfg);
+    if (typeof save === 'string') throw new Error(save);
+    const later = new Game({ clock: () => now, seed: 2 });
+    later.load(save);
+    later.tick();
+    expect(later.state.quests.find((q) => q.id === 'reopen')).toMatchObject({ status: 'active', steps: [{ have: 1 }, {}, {}, {}] });
+  });
+});

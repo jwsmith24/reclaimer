@@ -4,7 +4,7 @@
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type GameConfig, type NodeConfig, type PersonConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
-import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, hasWorker, holds, isLootableBy, knownRecipes, livesHere, nearestInteraction, nextTalk, radiusOf, recipeCost, scrapOf, stockOf, totalArmor, treeGap } from './interact';
+import { autoTarget, canFellOldTrees, canPay, costText, hasAbility, hasStrongboxKey, hasWorker, holds, isLootableBy, knownRecipes, livesHere, nearestInteraction, nextTalk, radiusOf, recipeCost, scrapOf, stockOf, totalArmor, treeGap } from './interact';
 import type {
   AbilityId,
   BagEntity,
@@ -82,7 +82,7 @@ export class Game {
     this.cfg = opts.config ?? loadConfig();
     this.clock = opts.clock ?? Date.now;
     this.rand = mulberry32(opts.seed ?? 42);
-    this.world = new World(this.cfg.zone);
+    this.world = new World(this.cfg.zone, this.cfg.jobs);
     this.state = this.newState();
     this.postRumors();
     this.exploreAround(this.player(this.state.playerId)!.pos);
@@ -94,7 +94,12 @@ export class Game {
 
   /** Puts up every scripted lead whose time has come. */
   private postRumors() {
-    for (const id of triggeredRumors(this.cfg, this.state.flags)) this.addScriptedRumor(id);
+    for (const id of triggeredRumors(this.cfg, this.state)) this.addScriptedRumor(id);
+  }
+
+  /** And those whose time has just come. The ones taken down since stay down. */
+  private postNewRumors(before: string[]) {
+    for (const id of triggeredRumors(this.cfg, this.state)) if (!before.includes(id)) this.addScriptedRumor(id);
   }
 
   // ------------------------------------------------------------------------
@@ -130,6 +135,8 @@ export class Game {
     this.updateBuildings();
     this.updateRumors();
     this.updateCart();
+    this.updateJobs();
+    this.updateSupplies();
     this.updatePeople();
     this.updateQuests();
   }
@@ -216,6 +223,8 @@ export class Game {
     state.stash = { ...save.stash };
     state.cluesFound = [...save.cluesFound];
     state.told = [...save.told];
+    state.jobs = [...save.jobs];
+    state.supplies = Object.fromEntries(Object.entries(save.supplies).map(([id, t]) => [id, at(t)]));
     this.newcomers.clear();
     state.stats = { ...save.stats };
     for (const [id, b] of Object.entries(save.buildings) as [BuildingId, BuildingState][]) {
@@ -806,7 +815,7 @@ export class Game {
     t.auras = [];
     t.targetId = null;
     t.moving = false;
-    t.respawnAt = ec.respawnSeconds === null || t.packId === 'cart' ? null : this.state.now + ec.respawnSeconds * 1000;
+    t.respawnAt = ec.respawnSeconds === null || t.packId === 'cart' || this.nestBurnt(t) ? null : this.state.now + ec.respawnSeconds * 1000;
     this.state.stats.enemiesKilled++;
     this.emit({ type: 'died', entityId: t.id });
     this.dropLoot(t, killer);
@@ -889,12 +898,13 @@ export class Game {
 
   private onOgreDefeated() {
     if (this.state.flags.ogreDefeated) return;
+    const before = triggeredRumors(this.cfg, this.state);
     this.state.flags.ogreDefeated = true;
     const ridge = this.state.map.hexes.find((h) => h.id === 'ridge');
     if (ridge) ridge.status = 'teaser';
     this.emit({ type: 'notice', message: 'The mine is yours. With the ogre gone, the old seams can be worked again.', tone: 'good' });
     this.emit({ type: 'notice', message: 'An iron key hangs from the ogre\'s belt. Something in this camp was worth locking up.', tone: 'info' });
-    for (const r of this.cfg.rumors.scripted) if (r.trigger === 'ogreDefeated') this.addScriptedRumor(r.id);
+    this.postNewRumors(before);
   }
 
   private killPlayer(p: PlayerEntity) {
@@ -1207,6 +1217,7 @@ export class Game {
       if (structure === 'person') return this.talk(p, t);
       if (structure === 'hunter') this.findHunter();
       if (structure === 'strongbox') return this.tryStrongbox(p, t);
+      if (structure === 'job') return this.startJob(p, t);
       if (structure === 'clue') this.findClue(t.id);
       this.emit({ type: 'openPanel', entityId: p.id, panel: structure, structureId: t.id });
     }
@@ -1217,6 +1228,7 @@ export class Game {
     else if (s.structure === 'mineDoor') this.enterMine(p);
     else if (s.structure === 'tomb') this.openTomb(p, s);
     else if (s.structure === 'strongbox') this.openStrongbox(p, s);
+    else if (s.structure === 'job') this.finishJob(p, s);
   }
 
   // ------------------------------------------------------------------------
@@ -1334,10 +1346,61 @@ export class Game {
     const next = nextTalk(who, this.state);
     const { met } = who;
     if (!next && met && !s.settled) return this.emit({ type: 'openPanel', entityId: p.id, panel: 'person', structureId: s.id, talk: 'met' });
-    if (next) this.state.told.push(next.id);
+    if (next) {
+      const before = triggeredRumors(this.cfg, this.state);
+      this.state.told.push(next.id);
+      this.postNewRumors(before);
+      if (next.starts) this.beginQuest(next.starts);
+    }
     const small = who.smallTalk.flatMap((t, i) => (holds(t.when, this.state) ? [i] : []));
     const talk = next?.id ?? String(small[this.smallTalks++ % small.length]);
     this.emit({ type: 'openPanel', entityId: p.id, panel: 'person', structureId: s.id, talk });
+  }
+
+  // ------------------------------------------------------------------------
+  // Jobs: things to be put right, and what people then bring in
+
+  private updateJobs() {
+    const { state } = this;
+    for (const j of this.cfg.jobs) (state.entities[j.id] as StructureEntity).spent = state.jobs.includes(j.id) || !holds(j.when, state);
+  }
+
+  private startJob(p: PlayerEntity, s: StructureEntity) {
+    const j = this.cfg.jobs.find((x) => x.id === s.id)!;
+    if (s.spent) return this.error(p, 'There is nothing to do here');
+    if (!canPay(p, j.cost)) return this.error(p, `You need ${costText(j.cost!)} in your bag`);
+    if (this.isEngaged(p)) return this.error(p, 'Not while something is trying to kill you');
+    if (p.cast) return this.error(p, 'Another action is in progress');
+    const { now } = this.state;
+    p.cast = { kind: 'gather', name: j.doing, ability: null, startedAt: now, endsAt: now + j.seconds * 1000, targetId: s.id };
+  }
+
+  private finishJob(p: PlayerEntity, s: StructureEntity) {
+    const j = this.cfg.jobs.find((x) => x.id === s.id)!;
+    if (s.spent || !canPay(p, j.cost)) return;
+    for (const [m, n] of Object.entries(j.cost ?? {})) bagRemove(p.bag, m as Material, n);
+    s.spent = true;
+    this.state.jobs.push(j.id);
+    this.emit({ type: 'jobDone', jobId: j.id });
+    for (const e of Object.values(this.state.entities)) if (e.type === 'enemy' && e.state === 'dead' && this.nestBurnt(e)) e.respawnAt = null;
+  }
+
+  /** Nothing takes the place of a spider whose nest is gone. */
+  private nestBurnt(e: EnemyEntity) {
+    if (e.enemyType !== 'spider') return false;
+    const { nest } = this.cfg.zone.mine.interior.spiders[Number(e.id.slice('spider-'.length))];
+    return !!nest && this.state.jobs.includes(nest);
+  }
+
+  private updateSupplies() {
+    const { state } = this;
+    for (const s of this.cfg.supplies) {
+      if (!holds(s.when, state)) continue;
+      let next = state.supplies[s.id] ?? state.now + s.seconds * 1000;
+      for (; next <= state.now && state.stash[s.material] < s.upTo; next += s.seconds * 1000) state.stash[s.material]++;
+      // With no room they wait, and what they would have brought is not owed.
+      state.supplies[s.id] = next <= state.now ? state.now + s.seconds * 1000 : next;
+    }
   }
 
   // ------------------------------------------------------------------------
@@ -1713,6 +1776,10 @@ export class Game {
 
   private acceptQuest(p: PlayerEntity, id: string) {
     if (!this.near(p, 'board')) return this.error(p, 'You need to be at the rumor board');
+    this.beginQuest(id);
+  }
+
+  private beginQuest(id: string) {
     const q = this.state.quests.find((x) => x.id === id);
     if (!q || q.status !== 'offered') return;
     q.status = 'active';
@@ -1752,6 +1819,7 @@ export class Game {
         clear = !e || (e.type === 'enemy' && e.state === 'dead');
       }
       if (c.type === 'flag') clear = this.state.flags[c.flag];
+      if (c.type === 'told') clear = this.state.told.includes(c.talk);
       // A lead stays pinned until its quest has been picked up.
       if (this.state.quests.some((q) => q.leadId === r.id && q.status === 'offered')) clear = false;
       if (clear) this.emit({ type: 'rumorCleared', rumorId: r.id });

@@ -11,6 +11,17 @@
     ]
   },
   {
+    "id": "reopen",
+    "lead": "rumor-reopen",
+    "name": "Reopening the Mine",
+    "steps": [
+      { "text": "Burn the spider nests in the near galleries of the mine", "doneWhen": { "type": "jobs", "ids": ["nest-hall", "nest-side", "nest-seam"] } },
+      { "text": "Shore up the cracked props in the mine. Each takes 4 planks, carried in your bag", "doneWhen": { "type": "jobs", "ids": ["prop-tunnel", "prop-hall", "prop-seam"] } },
+      { "text": "Mend the ore cart outside the mine, with 4 planks and 8 iron ore", "doneWhen": { "type": "jobs", "ids": ["ore-cart"] } },
+      { "text": "Tell Pell at the outpost that the mine is ready", "doneWhen": { "type": "told", "talk": "pell-done" } }
+    ]
+  },
+  {
     "id": "crypt",
     "lead": "rumor-crypt",
     "name": "The Morvane Amulet",

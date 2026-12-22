@@ -779,10 +779,6 @@ def mine():
         b.log(G(-2.2, 3.2, z), G(2.2, 3.12, z), 0.24, 0.22, WOOD, 8, 0.2, 5)
     for s in (-1, 1):
         b.log(G(s * 1.5, 2.3, 0.2), G(s * 0.75, 3.05, 0.2), 0.1, 0.09, DARK, 6)
-    b.box(G(-1.9, 1.5, 0.42), G(1.75, 2.15, 0.42), 0.05, 0.3, WOOD, 4, 0.02)
-    b.box(G(-1.8, 2.5, 0.45), G(1.8, 2.2, 0.45), 0.05, 0.28, WOOD, 4, 0.02)
-    b.box(G(-1.75, 0.85, 0.42), G(-0.35, 0.7, 0.5), 0.05, 0.28, WOOD, 3, 0.02)  # snapped off by something large
-    b.box(G(0.4, 0.05, 1.5), G(1.7, 0.1, 1.0), 0.28, 0.05, WOOD, 3, 0.02)
     b.box(G(-0.75, 3.35, 0.42), G(0.75, 3.75, 0.40), 0.06, 0.5, SAWN, 3, 0.015)  # name board, one nail left
     # Rails and sleepers, out into the camp
     for i in range(9):
@@ -794,13 +790,23 @@ def mine():
         s = rnd.uniform(0.15, 0.4)
         b.block(G(rnd.choice((-1, 1)) * rnd.uniform(1.0, 3.0), s * 0.3, rnd.uniform(1.0, 4.0)), (s, s, s * 0.7), STONE, rnd, rnd.uniform(0, 3), 0.17, 0.2)
     save(b, "mine")
+    b = Builder()  # What was nailed across it, until the miners come back
+    b.box(G(-1.9, 1.5, 0.42), G(1.75, 2.15, 0.42), 0.05, 0.3, WOOD, 4, 0.02)
+    b.box(G(-1.8, 2.5, 0.45), G(1.8, 2.2, 0.45), 0.05, 0.28, WOOD, 4, 0.02)
+    b.box(G(-1.75, 0.85, 0.42), G(-0.35, 0.7, 0.5), 0.05, 0.28, WOOD, 3, 0.02)  # snapped off by something large
+    b.box(G(0.4, 0.05, 1.5), G(1.7, 0.1, 1.0), 0.28, 0.05, WOOD, 3, 0.02)
+    save(b, "mine_boards")
 
 
 def mine_cart():
-    """Tipped on its side, its load spilled."""
+    """Tipped on its side with its load spilled, and as it was meant to be."""
+    ore_cart("mine_cart", 1.25)
+    ore_cart("mine_cart_mended", 0.0)
+
+
+def ore_cart(name, a):
     b, rnd = Builder(), random.Random(21)
-    a = 1.25
-    T = lambda x, y, z: G(x, 0.62 + y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a))
+    T = lambda x, y, z: G(x, (0.62 if a else 0.75) + y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a))
     for s in (-1, 1):
         for k in range(3):
             y = -0.2 + k * 0.27
@@ -816,11 +822,15 @@ def mine_cart():
         b.tube([p, q], [0.04, 0.04], 5, IRON)
     for z in (-0.3, 0, 0.3):
         b.box(T(-0.8, -0.34, z), T(0.8, -0.34, z), 0.28, 0.06, DARK, 2)
-    for _ in range(26):
+    for i in range(26 if a else 34):
         s = rnd.uniform(0.14, 0.36)
+        if not a:  # heaped up inside
+            x, z = rnd.uniform(-0.62, 0.62), rnd.uniform(-0.36, 0.36)
+            b.block(T(x, 0.22 + 0.22 * (1 - abs(x)) * (i % 3) / 2, z), (s, s, s * 0.8), mix(shade(STONE, 0.85), RUST, 0.5 * (i % 2)), rnd, rnd.uniform(0, 3), 0.18)
+            continue
         x, z = rnd.gauss(0, 0.5), 1.0 + abs(rnd.gauss(0, 0.5))
         b.block(G(x, s * 0.35 + max(0, 0.25 - abs(x) * 0.3) * (z < 1.4), z), (s, s, s * 0.8), shade(STONE, 0.85), rnd, rnd.uniform(0, 3), 0.18)
-    save(b, "mine_cart")
+    save(b, name)
 
 
 def spoil():

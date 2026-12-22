@@ -1,7 +1,7 @@
 // Saved progress. A save holds only what the player did: what things are worth, how
 // hard they hit and where they stand still comes from the config, so tuning reaches
 // old saves too. Whatever is read back is checked, since it may be old or edited.
-import { livesHere } from './interact';
+import { holds, livesHere } from './interact';
 import { stackCap } from './bag';
 import type { GameConfig } from './config';
 import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic, MATERIALS, UPGRADES } from './types';
@@ -35,6 +35,9 @@ export interface Save {
   flags: GameState['flags'];
   cluesFound: string[];
   told: string[];
+  jobs: string[];
+  /** When each supply next brings something in. */
+  supplies: Record<string, number>;
   /** Who has come to live at the outpost. */
   people: string[];
   quests: { id: string; status: Quest['status']; have: number[] }[];
@@ -52,8 +55,7 @@ export interface Save {
 }
 
 /** Scripted leads that would be up by now if nothing had taken them down. */
-export const triggeredRumors = (cfg: GameConfig, flags: GameState['flags']) =>
-  cfg.rumors.scripted.filter((r) => r.trigger === 'gameStart' || (r.trigger === 'ogreDefeated' && flags.ogreDefeated)).map((r) => r.id);
+export const triggeredRumors = (cfg: GameConfig, state: GameState) => cfg.rumors.scripted.filter((r) => holds(r.when, state)).map((r) => r.id);
 
 export function makeSave(state: GameState, cfg: GameConfig): Save {
   const p = state.entities[state.playerId] as PlayerEntity;
@@ -83,9 +85,11 @@ export function makeSave(state: GameState, cfg: GameConfig): Save {
     flags: state.flags,
     cluesFound: state.cluesFound,
     told: state.told,
+    jobs: state.jobs,
+    supplies: state.supplies,
     people: cfg.people.map((x) => x.id).filter((id) => livesHere(id, state)),
     quests: state.quests.map((q) => ({ id: q.id, status: q.status, have: q.steps.map((s) => s.have) })),
-    clearedRumors: triggeredRumors(cfg, state.flags).filter((id) => !up.has(id)),
+    clearedRumors: triggeredRumors(cfg, state).filter((id) => !up.has(id)),
     packs: all
       .filter((e): e is BagEntity => e.type === 'bag')
       .map((b) => ({ id: b.id, pos: b.pos, items: b.items, droppedAt: b.droppedAt, rumor: state.rumors.find((r) => r.pointsTo === b.id)?.text ?? '' })),
@@ -198,6 +202,8 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
     },
     cluesFound: cfg.zone.crypt.clues.map((c) => c.id).filter((id) => arr(s.cluesFound).includes(id)).sort((a, b) => arr(s.cluesFound).indexOf(a) - arr(s.cluesFound).indexOf(b)),
     told: cfg.people.flatMap((x) => x.talks.map((t) => t.id)).filter((id) => arr(s.told).includes(id)),
+    jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
+    supplies: Object.fromEntries(Object.entries(times(s.supplies)).filter(([id]) => cfg.supplies.some((x) => x.id === id))),
     people: cfg.people.map((x) => x.id).filter((id) => arr(s.people).includes(id)),
     quests: arr(s.quests).flatMap((v) => {
       const q = obj(v);

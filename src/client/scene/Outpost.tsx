@@ -3,6 +3,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
+import { livesHere } from '../../core/interact';
 import { mulberry32 } from '../../core/world';
 import type { BuildingId } from '../../core/types';
 import { config, gameStore, useGame, world } from '../store';
@@ -10,6 +11,7 @@ import { useGltf } from './assets';
 import { controller } from '../controller';
 import { clickable, smoothing } from './common';
 import { Flames } from './Fire';
+import { Jobs } from './Jobs';
 import { forestMaterial, ForestModel, geometryOf, OwnModel } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
@@ -425,21 +427,48 @@ function Strongbox() {
   );
 }
 
+function MinersFire({ x, z }: { x: number; z: number }) {
+  return (
+    <group>
+      <group position={[x, h(x, z), z]}>
+        <Prop name="campfire" castShadow={false} />
+        <group scale={[1.1, 0.6, 1.1]}>
+          <Flames />
+        </group>
+        <pointLight position={[0, 1.4, 0]} color="#ff9a40" intensity={20} distance={13} decay={1.6} />
+      </group>
+      <Placed name="log_seat" x={x + 1.9} z={z - 1.2} yaw={-0.9} />
+      <Placed name="log_seat" x={x - 1.6} z={z - 1.6} yaw={0.8} />
+      <Placed name="barrel" x={x + 3.4} z={z + 1.6} />
+      <Placed name="sacks" x={x + 3.9} z={z + 0.4} yaw={0.4} />
+    </group>
+  );
+}
+
 export function MineCamp() {
   const c = config.zone.camp;
   const r = config.zone.ridge;
   const ogreDefeated = useGame((s) => s.flags.ogreDefeated);
+  // The miners tidy up when they come back.
+  const worked = useGame((s) => livesHere('tam', s));
   return (
     <group>
       {/* The old mine, dug into the north edge */}
       <Placed name="mine" x={c.x - 4} z={149} yaw={Math.PI} sink={0.15} />
-      <Tent name="tent_torn" x={c.x - 10} z={c.z - 4} yaw={0.9} />
+      {!worked && <Placed name="mine_boards" x={c.x - 4} z={149} yaw={Math.PI} sink={0.15} />}
+      <Tent name={worked ? 'tent' : 'tent_torn'} x={c.x - 10} z={c.z - 4} yaw={0.9} />
       <Tent name="tent" x={c.x - 7} z={c.z + 8} yaw={2.6} />
-      <Tent name="tent_torn" x={c.x + 9} z={c.z - 8} yaw={-0.8} />
-      <Placed name="mine_cart" x={c.x - 6.8} z={c.z + 14.5} yaw={0.5} />
+      <Tent name={worked ? 'tent' : 'tent_torn'} x={c.x + 9} z={c.z - 8} yaw={-0.8} />
+      <Jobs place="forest" />
       <Placed name="spoil" x={c.x + 5} z={c.z + 17} yaw={0.5} sink={0.1} />
-      <Placed name="bones" x={c.x - 6.5} z={c.z - 1.5} yaw={0.6} />
-      <Placed name="bones" x={c.x + 1.5} z={c.z + 2} yaw={2.4} scale={0.85} />
+      {worked ? (
+        <MinersFire x={c.x + 1.5} z={c.z + 2} />
+      ) : (
+        <>
+          <Placed name="bones" x={c.x - 6.5} z={c.z - 1.5} yaw={0.6} />
+          <Placed name="bones" x={c.x + 1.5} z={c.z + 2} yaw={2.4} scale={0.85} />
+        </>
+      )}
       <Placed name="crate" x={c.x - 2.5} z={c.z + 5} />
       <Placed name="crate_open" x={c.x + 12} z={c.z + 2} yaw={0.7} />
       <Placed name="crate_open" x={c.x - 12} z={c.z + 2} yaw={1.4} />

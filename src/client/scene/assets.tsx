@@ -19,6 +19,9 @@ export const ALL_MODELS = [
   'folk/bess.glb',
   'folk/anna.glb',
   'folk/joss.glb',
+  'folk/pell.glb',
+  'folk/tam.glb',
+  'folk/hob.glb',
   'creatures/wolf.glb',
   'creatures/ogre.glb',
   'creatures/goblin.glb',
@@ -31,13 +34,13 @@ export const ALL_MODELS = [
     ...['stake_a', 'stake_b', 'stake_c', 'stake_broken', 'stake_rail', 'ivy', 'gate', 'campfire', 'log_seat', 'chest', 'board'],
     ...['barrel', 'crate', 'crate_open', 'sacks', 'ruin_a', 'ruin_b', 'wagon', 'tent', 'tent_torn', 'foundation'],
     ...['lumber_yard', 'saw', 'plank', 'forge', 'weapon_rack', 'tannery', 'tan_frame', 'hide_wolf', 'hide_scraped', 'pelt'],
-    ...['mine', 'mine_cart', 'spoil', 'bones', 'signpost', 'hammer', 'strongbox', 'strongbox_lid'],
+    ...['mine', 'mine_boards', 'mine_cart', 'mine_cart_mended', 'spoil', 'bones', 'signpost', 'hammer', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
   ...[
     ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
     ...['tomb', 'tomb_lid', 'camp', 'corin', 'spoils', 'hesk', 'maud'],
   ].map((n) => `crypt/${n}.glb`),
-  ...['glowcap', 'hunter', 'weathered_bow', 'arrow'].map((n) => `mine/${n}.glb`),
+  ...['glowcap', 'hunter', 'weathered_bow', 'arrow', 'nest', 'nest_burnt', 'prop_cracked', 'prop_new'].map((n) => `mine/${n}.glb`),
 ];
 
 // Download progress for the loading overlay. GLTFLoader reports through the default manager.

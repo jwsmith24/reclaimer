@@ -62,7 +62,7 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter';
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'zombie' | 'spider';
 export type BuildingId = 'lumberYard' | 'forge' | 'tannery';
-export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person';
+export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person' | 'job';
 
 export interface Aura {
   id: 'slow' | 'ward' | 'fed';
@@ -181,7 +181,7 @@ export interface StructureEntity extends BaseEntity {
   structure: StructureKind;
   name: string;
   plot?: BuildingId;
-  /** Nothing more to do here: an opened tomb or strongbox, or somebody too frightened to talk. */
+  /** Nothing to do here, or not yet: an opened tomb or strongbox, somebody too frightened to talk, a job nobody has asked for. */
   spent?: boolean;
   /** For people: which way they face, and whether they live at the outpost now. */
   yaw?: number;
@@ -205,6 +205,8 @@ export type RumorClear =
   | { type: 'entityRemoved'; entityId: string }
   /** Cleared once this has happened. */
   | { type: 'flag'; flag: keyof GameState['flags'] }
+  /** Cleared once somebody has been told, by the id of the talk. */
+  | { type: 'told'; talk: string }
   | { type: 'never' };
 
 export interface Rumor {
@@ -230,6 +232,10 @@ export interface When {
   built?: BuildingId[];
   /** People who live at the outpost. */
   here?: string[];
+  /** Jobs that are done, in jobs.json. */
+  jobs?: string[];
+  /** People who don't live here yet. */
+  notHere?: string[];
   /** Not once any of these has happened. */
   unless?: (keyof GameState['flags'])[];
   /** And at least one of these. */
@@ -246,6 +252,8 @@ export type QuestGoal =
   | { type: 'inside'; place: Below }
   /** Once somebody has been told, by the id of the talk. */
   | { type: 'told'; talk: string }
+  /** Once these are done, in jobs.json. */
+  | { type: 'jobs'; ids: string[] }
   | { type: 'recovered'; entityId: string };
 
 /** The places under the ground. */
@@ -313,6 +321,10 @@ export interface GameState {
   cluesFound: string[];
   /** Ids of the talks had so far, in people.json. Those who have come to the outpost are among the entities. */
   told: string[];
+  /** Ids of the jobs that are done, in jobs.json. */
+  jobs: string[];
+  /** When each supply next brings something in. Those that have not begun are left out. */
+  supplies: Record<string, number>;
   stats: Stats;
   /** Live tuning values the debug panel can edit. */
   tuning: Record<DebugKey, number>;
@@ -424,6 +436,7 @@ export type GameEvent =
   | { type: 'correction'; entityId: string; pos: Vec2; yaw: number }
   | { type: 'rumorAdded'; rumorId: string }
   | { type: 'rumorCleared'; rumorId: string }
+  | { type: 'jobDone'; jobId: string }
   | { type: 'questStarted' | 'questCompleted'; questId: string; name: string };
 
 // ---------------------------------------------------------------------------

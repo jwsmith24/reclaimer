@@ -1,6 +1,6 @@
 // Static world geometry shared by the core (authoritative validation, AI) and
 // the client (movement prediction, rendering). No Three.js imports here.
-import type { Rect, ZoneConfig } from './config';
+import type { Rect, JobConfig, ZoneConfig } from './config';
 import type { Below, Vec2 } from './types';
 
 export interface Circle {
@@ -104,7 +104,7 @@ export class World {
   /** The walls and the line across the gate, which close the ring. */
   private readonly ring: Wall[];
 
-  constructor(zone: ZoneConfig) {
+  constructor(zone: ZoneConfig, jobs: JobConfig[] = []) {
     this.zone = zone;
     const o = zone.outpost;
     const g = o.gateHalfWidth;
@@ -133,6 +133,7 @@ export class World {
     const mine = zone.mine.interior;
     for (const p of mine.props) this.circles.push({ x: p.x, z: p.z, r: 0.35 });
     for (const c of mine.cocoons) this.circles.push({ x: c.x, z: c.z, r: c.r });
+    for (const j of jobs) this.circles.push({ x: j.x, z: j.z, r: j.look === 'prop' ? 0.5 : 0.85 });
     // Gatherable trees and rocks block movement; herbs do not.
     for (const n of [...zone.nodes, ...mine.nodes]) {
       if (n.type === 'tree') this.circles.push({ x: n.x, z: n.z, r: 0.6 });

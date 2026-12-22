@@ -8,7 +8,7 @@ import type { PersonConfig } from '../../core/config';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, uiStore, useGame, world } from '../store';
-import { anvilBlow } from '../audio/effects';
+import { anvilBlow, minersBlow } from '../audio/effects';
 import armedIdleClip from './clips/armedIdle.json';
 import idleClip from './clips/idle.json';
 import slashClip from './clips/slash.json';
@@ -17,6 +17,7 @@ import { clickable, smoothing, view } from './common';
 import { useRig, type Rig } from './creatures';
 import { contactShadow } from './Entities';
 import { OwnModel } from './Forest';
+import { chop, stance, toolBeat, toolSwing } from './hero';
 
 const IDLE = loadClip(idleClip);
 const ARMED_IDLE = loadClip(armedIdleClip);
@@ -166,7 +167,36 @@ function poseJoss(r: Rig, m: Mood, doing: 'fighting' | 'forging' | null, at: { x
   reach(r, 'l', wrist.set(0.21, 1.0, 0.42), DOWN, dir.set(-0.45, -0.25, 0.9), bow, work);
 }
 
-const SIZE: Record<string, number> = { bess: 0.94, anna: 0.93, joss: 1.03 };
+/** Writes in the ledger, and looks up from it for you. */
+function posePell(r: Rig, m: Mood) {
+  play(r, IDLE, m.time / 9 + 0.2, 0.7);
+  look(r, m, 1);
+  reach(r, 'l', wrist.set(0.12, 1.13, 0.235), DOWN, dir.set(-0.85, 0.02, 0.35), 0, 1);
+  // Along the line, and back for the next one, and nothing at all while he thinks or listens
+  const line = (m.time * 0.35) % 1;
+  const busy = (1 - m.heed) * +(Math.sin(m.time * 0.31) > -0.5);
+  wrist.set(-0.13 + 0.05 * line * busy, 1.225 + 0.05 * (1 - busy) + Math.sin(m.time * 17) * 0.004 * busy, 0.265);
+  reach(r, 'r', wrist, DOWN, dir.set(0.75, -0.42, 0.35), 0, 1);
+}
+
+const beats: Record<string, number> = {};
+/** Works at the rock, and leans on nothing while talking. */
+function poseMiner(r: Rig, m: Mood, id: string, at: { x: number; z: number }) {
+  // Not in step with the other one, nor quite as fast as you.
+  const time = m.time * (id === 'hob' ? 0.72 : 0.86) + (id === 'hob' ? 0.4 : 0);
+  play(r, IDLE, m.time / 9, 0.8);
+  const work = 1 - m.talk;
+  if (work > 0.02) {
+    stance(r, 0.8 * work);
+    chop(r, toolSwing(time), 1, work);
+    const beat = toolBeat(time, 'mine');
+    if (work > 0.5 && beat === beats[id] + 1) minersBlow(at);
+    beats[id] = beat;
+  }
+  look(r, { ...m, heed: m.heed * m.talk }, 0);
+}
+
+const SIZE: Record<string, number> = { bess: 0.94, anna: 0.93, joss: 1.03, pell: 1.0, tam: 1.02, hob: 0.97 };
 
 function Person({ who }: { who: PersonConfig }) {
   const rig = useRig(`folk/${who.id}.glb`);
@@ -211,6 +241,8 @@ function Person({ who }: { who: PersonConfig }) {
     const now = { ...m, time: clock.elapsedTime, dt };
     if (who.id === 'bess') poseBess(rig, now, pot);
     else if (who.id === 'anna') poseAnna(rig, now);
+    else if (who.id === 'pell') posePell(rig, now);
+    else if (who.id !== 'joss') poseMiner(rig, now, who.id, { x, z });
     else {
       const { flags, buildings } = state;
       const fighting = flags.cartAmbushed && !flags.smithSaved;

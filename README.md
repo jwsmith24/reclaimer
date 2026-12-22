@@ -62,6 +62,8 @@ Nobody lives at the outpost to begin with, and most things can only be made by s
 - **Bess** cooks. She comes once you have roasted your first meat, because of the smell, and gets a meal out of 1 wolf meat instead of 2.
 - **Anna Tiller** works leather, so the Tannery needs her. She comes once you have picked up her notice from the board.
 - **Joss Hadley** is the smith, so the Forge needs him. He is stuck by the road north of the gate with a broken cart, and goblins come for him as you get near. He keeps two of them busy until you hit them, but he won't finish one off.
+- **J. Pell** speaks for the mining company. He comes once the ogre is dead, and has a list: burn the spider nests in the near galleries, shore up three cracked props (4 planks each) and mend the ore cart (4 planks, 8 ore). Planks and ore for these come out of your bag.
+- **Tam Brock and Old Hob**, the miners, come back to the mine once Pell hears it is ready. They send 1 ore to the stash every 30 seconds, also while the game is closed, until there are 60. No more spiders hatch in the near galleries, but the deep one still has them, and their silk.
 
 Walk up and press Talk. A speech mark over somebody's head means they have something new to say, and the crypt and hunter quests end by telling Anna and Bess what you found. With nobody's help you can still saw planks and use the campfire.
 
@@ -123,6 +125,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `zone-forest.json` | Intro text; outpost, node, pack, camp, and area positions; decor and fog settings |
 | `crypt.json` | The Morvane crypt: clues, goblins, rooms, zombies, tomb, and where it all stands |
 | `mine.json` | The old mine: rooms, timbers, fungus, cocoons, ore, and spiders |
+| `jobs.json` | Things to put right, such as the nests and props in the mine: where, what each costs and how long it takes. Also what the miners bring, how fast, and when they stop |
 | `people.json` | Who comes to live at the outpost: where they stand, what brings them, everything they say and in what order. Which building needs whom is `worker` in `buildings.json`, and the fight at the cart is `cart` in `zone-forest.json` |
 | `rumors.json` | Scripted rumors and the death rumor templates |
 

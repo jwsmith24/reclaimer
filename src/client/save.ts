@@ -12,7 +12,7 @@ const OWNER = 'reclaimer.save.tab';
 const ME = crypto.randomUUID();
 const EVERY_MS = 5000;
 const SOON_MS = 300;
-const WORTH_KEEPING = new Set<GameEvent['type']>(['itemAdded', 'equipped', 'notice', 'questStarted', 'questCompleted', 'rumorAdded', 'rumorCleared', 'died', 'ate', 'travelled']);
+const WORTH_KEEPING = new Set<GameEvent['type']>(['itemAdded', 'equipped', 'notice', 'questStarted', 'questCompleted', 'jobDone', 'rumorAdded', 'rumorCleared', 'died', 'ate', 'travelled']);
 
 /** `elsewhere`: another tab has taken over, and this one no longer saves. `failed`: the browser won't store anything. */
 export type SaveStatus = 'waiting' | 'on' | 'elsewhere' | 'failed';

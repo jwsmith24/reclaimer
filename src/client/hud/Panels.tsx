@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { WorkOrderConfig } from '../../core/config';
 import type { BuildingId, DebugKey, Material } from '../../core/types';
 import { isFood, isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
-import { hasWorker, knownRecipes, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
+import { hasWorker, holds, knownRecipes, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
@@ -108,11 +108,18 @@ function ScrapList() {
 function StashPanel() {
   const stash = useGame((s) => s.stash);
   const bag = useGame((s) => localPlayer(s)!.bag);
+  const bringing = useGame((s) => config.supplies.filter((x) => holds(x.when, s)).map((x) => x.id).join());
+  const supplies = config.supplies.filter((x) => bringing.split(',').includes(x.id));
   // Gear stays with you: only resources go into the stash.
   const carrying = bag.reduce((n, s) => n + (s && isMaterial(s.item) ? s.count : 0), 0);
   return (
     <Modal title="Outpost Stash" onClose={close}>
       <p className="flavor">Anything stored here is safe. It never drops when you fall.</p>
+      {supplies.map((s) => (
+        <p key={s.id} className="hint">
+          {s.note.replace('{upTo}', String(s.upTo))}
+        </p>
+      ))}
       {/* First, so it is in sight without scrolling on a phone. */}
       <ScrapList />
       <div className="stash-grid">

@@ -66,6 +66,7 @@ function gathering(p: PlayerEntity): 'chop' | 'mine' | 'pick' | null {
   if (c?.kind !== 'gather') return null;
   if (c.treeIndex !== undefined) return 'chop';
   const n = c.targetId ? get(c.targetId) : undefined;
+  if (n?.type === 'structure' && n.structure === 'job') return 'pick';
   if (n?.type !== 'node') return null;
   return n.nodeType === 'tree' ? 'chop' : n.nodeType === 'herb' ? 'pick' : 'mine';
 }

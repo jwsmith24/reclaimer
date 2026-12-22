@@ -153,3 +153,37 @@ test('the forge waits for a smith, who has to be got out of trouble first', asyn
   await play.press(play.modal.getByRole('button', { name: 'Build Forge' }));
   await expect(play.modal).toContainText('Finished in');
 });
+
+test('Pell wants the mine put right, and the miners then keep the stash in ore', async ({ play, page }) => {
+  await play.start();
+  await page.evaluate(() => {
+    const { game } = window.__reclaimer;
+    game.state.flags.ogreDefeated = true;
+    game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'base' } });
+  });
+  await expect.poll(() => page.evaluate(() => 'pell' in window.__reclaimer.game.state.entities)).toBe(true);
+  await play.give([{ item: 'plank', count: 4 }]);
+  await play.use('pell', 'Talk');
+  await expect(play.modal).toContainText('Is it dead?');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Ask what it needs' }));
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+  const done = () => page.evaluate(() => window.__reclaimer.game.state.jobs);
+  await play.use('nest-hall', 'Burn');
+  await expect.poll(done).toEqual(['nest-hall']);
+  await play.use('prop-hall', 'Shore up');
+  await expect.poll(done).toEqual(['nest-hall', 'prop-hall']);
+  expect((await play.state()).bag).toEqual([]);
+
+  await page.evaluate(() => {
+    const { state, cfg } = window.__reclaimer.game;
+    state.jobs = cfg.jobs.map((j) => j.id);
+  });
+  await play.use('pell', 'Talk');
+  await expect(play.modal).toContainText('Nests, timber, cart');
+  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+  await play.use('stash', 'Stash');
+  await expect(play.modal).toContainText('The miners send down ore');
+});

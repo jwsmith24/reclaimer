@@ -84,6 +84,8 @@ onGameEvent((e: GameEvent) => {
       return play(e.panel === 'stash' ? 'chest' : e.panel === 'loot' ? 'take' : e.panel === 'plot' ? 'latch' : 'page', { volume: 0.4 });
     case 'rumorAdded':
       return play('page', { volume: 0.4 });
+    case 'jobDone':
+      return play(config.jobs.find((j) => j.id === e.jobId)!.look === 'nest' ? 'slam' : 'latch', { volume: 0.6 });
     case 'questStarted':
       return play('quest', { volume: 0.55 });
     case 'questCompleted':
@@ -162,5 +164,7 @@ export function toolBlow(kind: 'chop' | 'mine' | 'pick') {
 }
 
 export const heavyStep = (at: { x: number; z: number }) => play('slam', { at, volume: 0.22, pitch: 1.15 });
+
+export const minersBlow = (at: { x: number; z: number }) => play('mine', { at, volume: 0.4, pitch: 0.95 });
 
 export const anvilBlow = (at: { x: number; z: number }) => play('mine', { at, volume: 0.35, pitch: 1.35 });

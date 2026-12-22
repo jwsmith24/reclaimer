@@ -247,5 +247,152 @@
         "text": "“Bess says I hold a spoon like a hammer. I said I hold everything like a hammer.”"
       }
     ]
+  },
+  {
+    "id": "pell",
+    "name": "J. Pell",
+    "x": 4.7,
+    "z": -5.2,
+    "yaw": -1.1,
+    "arrives": {
+      "flags": [
+        "ogreDefeated"
+      ]
+    },
+    "arrival": "A man in a town coat is standing by the gate, writing down what he sees.",
+    "talks": [
+      {
+        "id": "pell-hello",
+        "text": [
+          "“Is it dead? The notice said one thing, and big. I should like to write down that it is dead.” It is dead. He writes it down, and underlines it.",
+          "“J. Pell. I answer letters for the Thornwood Mining Company, and since the letters about this mine have all been the same letter, they sent me. They would like it open again.”"
+        ],
+        "reply": "Ask what it needs"
+      },
+      {
+        "id": "pell-work",
+        "starts": "reopen",
+        "when": {
+          "told": [
+            "pell-hello"
+          ]
+        },
+        "text": [
+          "“I have a list. The men say spiders, in the near galleries. A nest burns well, I am told, and nothing hatches from ash. They say the roof wants new timber in three places. And somebody has thrown the ore cart over. I think we can guess who.”",
+          "“Do that, and I can send for miners. They would work the mine, and you would have a share of the ore, brought to your door. The company calls that generous. I have seen what the company calls things. But it is a good deal of ore.”"
+        ]
+      },
+      {
+        "id": "pell-done",
+        "when": {
+          "told": [
+            "pell-work"
+          ],
+          "jobs": [
+            "nest-hall",
+            "nest-side",
+            "nest-seam",
+            "prop-tunnel",
+            "prop-hall",
+            "prop-seam",
+            "ore-cart"
+          ]
+        },
+        "text": [
+          "“Nests, timber, cart.” He ticks them off one at a time, and seems sorry to reach the end. “Then I'll send the letter tonight.”",
+          "“They won't be long. They have been sitting in an inn two valleys over since they ran, telling everybody they were not frightened. Your share comes down to the stash as they dig it.” He closes the book. “I may stay a while. Nobody has written to me here.”"
+        ]
+      }
+    ],
+    "smallTalk": [
+      {
+        "text": "“I had a desk, you know. It had a window. I used to look out of it and think about places like this.”"
+      },
+      {
+        "when": {
+          "told": [
+            "pell-work"
+          ],
+          "notHere": [
+            "tam"
+          ]
+        },
+        "text": "“No hurry. The company has waited eleven years. It only sent four reminders.”"
+      },
+      {
+        "when": {
+          "here": [
+            "tam"
+          ]
+        },
+        "text": "“Ore in, letters out. I have written ‘satisfactory’ twice this week. They will think I have been taken ill.”"
+      },
+      {
+        "when": {
+          "here": [
+            "bess"
+          ]
+        },
+        "text": "“I asked what was in the stew. I have decided not to write it down.”"
+      }
+    ]
+  },
+  {
+    "id": "tam",
+    "name": "Tam Brock",
+    "x": -47.23,
+    "z": 139.04,
+    "yaw": -2.45,
+    "arrives": {
+      "told": [
+        "pell-done"
+      ]
+    },
+    "arrival": "There is hammering from the mine, and somebody singing, badly.",
+    "talks": [
+      {
+        "id": "tam-hello",
+        "text": [
+          "“You're the one who did for it?” He puts out a hand, sees the state of it, and takes it back. “Tam Brock. We didn't run, whatever Pell's told you. We left quickly.”",
+          "“First of the ore's gone down to you already. We'll keep it coming until you've no room to walk round it. And whoever wedged that roof, tell them it's not bad. Tell them it's crooked, but it's not bad.”"
+        ]
+      }
+    ],
+    "smallTalk": [
+      {
+        "text": "“You get so you can hear good iron. Hob says that's my ears going.”"
+      },
+      {
+        "text": "“There's still spiders down the far end. We've an understanding. We don't go down there.”"
+      },
+      {
+        "text": "“I left a good pair of boots here the night we went. Somebody very large has tried them on.”"
+      }
+    ]
+  },
+  {
+    "id": "hob",
+    "name": "Old Hob",
+    "x": -43.65,
+    "z": 136.97,
+    "yaw": -2.4,
+    "arrives": {
+      "told": [
+        "pell-done"
+      ]
+    },
+    "arrival": "There is hammering from the mine, and somebody singing, badly.",
+    "talks": [],
+    "smallTalk": [
+      {
+        "text": "“Forty years under this hill. It's never once said thank you.”"
+      },
+      {
+        "text": "“I never sing. That's Tam. I tell the ogres it's Tam.”"
+      },
+      {
+        "text": "“That's a good cart, now. Pulls left. I pull right. We manage.”"
+      }
+    ]
   }
 ]
