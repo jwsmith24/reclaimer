@@ -1707,7 +1707,7 @@ button.glow {
 }
 
 /* -------------------------------------------------------------- touch */
-/* With fingers in use: big buttons under the right thumb, a stick under the left, and the rest kept small. */
+/* With fingers in use: big buttons under the right thumb, and the rest kept small. */
 
 html,
 body {
@@ -1868,38 +1868,26 @@ body {
   border-color: var(--panel-edge);
 }
 
-.stick {
-  position: absolute;
-  left: calc(var(--left) + 78px);
-  top: calc(100% - var(--bottom) - 84px);
-  width: 112px;
-  height: 112px;
-  margin: -56px 0 0 -56px;
-  display: grid;
-  place-items: center;
-  border: 2px solid rgba(240, 208, 138, 0.45);
-  border-radius: 50%;
-  background: rgba(16, 14, 12, 0.25);
-  opacity: 0.5;
-}
-.stick.held {
-  opacity: 1;
-}
-.stick-knob {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: rgba(240, 208, 138, 0.5);
-}
-.stick-hint {
+.touch-hint {
   position: absolute;
   left: var(--left);
-  bottom: calc(var(--bottom) + 150px);
+  bottom: calc(var(--bottom) + 8px);
   width: 138px;
-  font-size: 12px;
+  font-size: 13px;
   text-align: center;
-  color: var(--dim);
+  color: var(--text);
   text-shadow: 0 1px 2px #000, 0 0 4px #000;
+}
+
+.touch .notices {
+  width: 320px;
+}
+.touch .notice {
+  font-size: 13px;
+  line-height: 1.25;
+}
+.touch .error-text {
+  font-size: 14px;
 }
 
 .touch .bottom-center {
@@ -1980,6 +1968,17 @@ body {
   }
   .touch .zone-sub {
     display: none;
+  }
+  .touch .notices {
+    top: calc(var(--top) + 72px);
+    width: 290px;
+    gap: 2px;
+  }
+  .touch .notice {
+    font-size: 12px;
+  }
+  .touch .errors {
+    top: 45%;
   }
   .touch .intro-card {
     padding: 12px 20px;

@@ -656,10 +656,12 @@ function NameplateCast({ cast }: { cast: Cast }) {
 // --------------------------------------------------------------------------
 
 export function Messages() {
+  const touch = useUi((u) => u.touch);
   const [errors, setErrors] = useState<{ id: number; text: string }[]>([]);
   const [notices, setNotices] = useState<{ id: number; text: string; tone: string }[]>([]);
   useEffect(() => {
     let seq = 0;
+    let lastGoes = 0;
     return onGameEvent((e) => {
       if (e.type === 'error') {
         const id = ++seq;
@@ -676,8 +678,12 @@ export function Messages() {
             : null;
       if (notice) {
         const id = ++seq;
-        setNotices((l) => [...l.slice(-3), { id, ...notice }]);
-        setTimeout(() => setNotices((l) => l.filter((x) => x.id !== id)), 5500);
+        // A small screen has room for two at once, so there the rest wait their turn.
+        const touch = uiStore.get().touch;
+        const now = performance.now();
+        lastGoes = touch ? Math.max(now + 4000, lastGoes + 2000) : now + 5500;
+        setNotices((l) => [...(touch ? l : l.slice(-3)), { id, ...notice }]);
+        setTimeout(() => setNotices((l) => l.filter((x) => x.id !== id)), lastGoes - now);
       }
     });
   }, []);
@@ -691,7 +697,7 @@ export function Messages() {
         ))}
       </div>
       <div className="notices">
-        {notices.map((n) => (
+        {(touch ? notices.slice(0, 2) : notices).map((n) => (
           <div key={n.id} className={`notice ${n.tone}`}>
             {n.text}
           </div>
