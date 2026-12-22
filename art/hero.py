@@ -702,6 +702,9 @@ class Held:
 
 
 FIST = dict(bone="hand_r", at=(-0.332, 0.853, 0.045), along=(0, 0, 1), edge=(0, -1, 0))
+# At the left hip, to leave the back to the bow. An axe hangs by its head.
+HIP = dict(bone="hips", at=(0.185, 1.035, 0.155), along=(0.10, -0.70, -0.70), edge=(0, 0.70, -0.70))
+HUNG = dict(bone="hips", at=(0.235, 0.555, -0.035), along=(-0.06, 0.99, 0.10), edge=(0.1, 0, -1))
 SLUNG = dict(bone="chest", at=(-0.150, 1.575, -0.172), along=(0.42, -0.90, -0.02), edge=(0.9, 0.42, 0))
 
 
@@ -758,9 +761,9 @@ def pickaxe():
     h.done()
 
 
-def scabbard():
-    """On the back whenever a sword is carried, with the strap that holds it."""
-    h = Held("scabbard", **SLUNG)
+def scabbard(place, name):
+    """Wherever the sword is carried, with what holds it there: a strap on the back, a loop on the belt."""
+    h = Held(name, **place)
     ring_ = lambda y, w, t: [h.P(math.cos(a) * w, y, math.sin(a) * t) for a in [k / 10 * math.tau for k in range(10)]]
     rows = [(0.115, 0.036, 0.017), (0.13, 0.038, 0.018), (0.45, 0.033, 0.016), (0.85, 0.028, 0.014), (0.915, 0.014, 0.010)]
     bits = [(a, b, DARK_STEEL if a[0] < 0.12 or a[0] > 0.8 else shade(LEATHER, 0.8)) for a, b in zip(rows, rows[1:])]
@@ -770,7 +773,12 @@ def scabbard():
         n = [(p - h.P(0, y0)).normalized() for p in a]
         h.c.b.add(a + b, [col] * 20, n + n, [(k, (k + 1) % 10, (k + 1) % 10 + 10, k + 10) for k in range(10)])
     h.done()
-    baldric(h.c, 0.046, 0.036, LEATHER)
+    if h.bone == "chest":
+        baldric(h.c, 0.046, 0.036, LEATHER)
+    else:
+        for y in (0.15, 0.24):
+            h.rod([(0, y), (0.05, y - 0.02), (0.075, y - 0.035)], [0.012, 0.012, 0.012], LEATHER, 6)
+        h.done()
 
 
 def shield(place, name):
@@ -903,8 +911,10 @@ for make in (face, hair, clothes, vest, jerkin, plate, hood, helm):
 for make, name in ((wooden_sword, "wooden_sword"), (iron_blade, "iron_blade"), (axe, "axe")):
     make(FIST, name)
     make(SLUNG, f"{name}_back")
+    make(HUNG if make is axe else HIP, f"{name}_hip")
 pickaxe()
-scabbard()
+scabbard(SLUNG, "scabbard")
+scabbard(HIP, "scabbard_hip")
 shield(dict(bone="fa_l", at=(0.365, 1.055, 0.015), along=(0.0, 1, 0), edge=(0, 0, -1)), "shield")
 shield(dict(bone="chest", at=(0.0, 1.345, -0.232), along=(0, 1, 0), edge=(-1, 0, 0)), "shield_back")
 satchel()

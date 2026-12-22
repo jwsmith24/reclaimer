@@ -2,13 +2,18 @@
 import { useEffect } from 'react';
 import { useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /** Resolves under Vite's base so the build also works from a sub-path (e.g. GitHub Pages). */
 export const modelUrl = (path: string) => `${import.meta.env.BASE_URL}models/${path}`;
 
-export const useGltf = (path: string): GLTF => useLoader(GLTFLoader, modelUrl(path));
+/** The models are packed by art/pack.mjs. */
+const unpack = (loader: GLTFLoader) => void loader.setMeshoptDecoder(MeshoptDecoder);
 
+export const useGltf = (path: string): GLTF => useLoader(GLTFLoader, modelUrl(path), unpack);
+
+/** Everything needed before play begins. The rooms under the ground are big, and follow once it has. */
 export const ALL_MODELS = [
   'hero.glb',
   'creatures/wolf.glb',
@@ -26,10 +31,10 @@ export const ALL_MODELS = [
     ...['mine', 'mine_cart', 'spoil', 'bones', 'signpost', 'hammer', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
   ...[
-    ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'interior', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
+    ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
     ...['tomb', 'tomb_lid', 'camp', 'corin', 'spoils', 'hesk', 'maud'],
   ].map((n) => `crypt/${n}.glb`),
-  ...['interior', 'glowcap', 'hunter', 'weathered_bow', 'arrow'].map((n) => `mine/${n}.glb`),
+  ...['glowcap', 'hunter', 'weathered_bow', 'arrow'].map((n) => `mine/${n}.glb`),
 ];
 
 // Download progress for the loading overlay. GLTFLoader reports through the default manager.
@@ -68,7 +73,7 @@ export const loadProgress = {
 
 /** Starts every download at once instead of one suspense waterfall per component. */
 export function preloadModels() {
-  for (const m of ALL_MODELS) useLoader.preload(GLTFLoader, modelUrl(m));
+  for (const m of ALL_MODELS) useLoader.preload(GLTFLoader, modelUrl(m), unpack);
 }
 
 /** Mesh parts with node transforms baked into the geometry, ready for InstancedMesh. */

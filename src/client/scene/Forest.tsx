@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../../core/world';
 import { controller, wasClick } from '../controller';
 import { config, gameStore, sendIntent, setUi, uiStore, world } from '../store';
-import { entityClickAt } from './common';
+import { entityClickAt, MIST_END, view } from './common';
 import { bakedParts, useGltf } from './assets';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
@@ -67,15 +67,17 @@ const PINES = ['old_pine_a', 'old_pine_b', 'old_pine_c', 'dead_pine'];
 const PINE_MIX = [0, 1, 2, 0, 1, 2, 3];
 /** Full detail this close to the player; a few hundred triangles beyond. */
 const NEAR = 36;
-/** Where the mist turns solid (meters from the camera). Nothing past it is drawn. */
-export const MIST_END = 90;
 const GHOST_MAX = 32;
 const PINE_SWAY = 0.0006;
+/** How far the camera can turn (radians) or move (meters) before the trees in view are picked again. */
+const TURNED = 0.07;
+const MOVED = 2;
 
 /**
  * Every tree is one instance of its pine's near, far, or see-through ghost mesh. The
  * ghosts are trees standing between the camera and the player. Felled trees show a stump
- * until they regrow. The lists are rebuilt whenever any of that changes.
+ * until they regrow. Only trees in view are listed, or near enough to cast a shadow into it.
+ * The lists are rebuilt whenever any of that changes.
  */
 export function Forest() {
   // One hook per model keeps each on its preloaded entry; the list never changes.
@@ -123,7 +125,13 @@ export function Forest() {
     hit.visible = false;
     const group = new THREE.Group();
     group.add(hit, stumps, ...pines.flatMap((p) => [p.near, p.far, p.ghost]));
-    return { group, pines, stumps, matrices, variant };
+    // The ball around each tree
+    const balls = matrices.map((m, i) => {
+      const g = pines[variant[i]].near.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      return g.boundingSphere!.clone().applyMatrix4(m);
+    });
+    return { group, pines, stumps, matrices, variant, balls };
   }, [...near, ...far, cut]);
 
   // Old pines are a tier above the young ones: hovering names them, clicking chops or says why not.
@@ -148,7 +156,7 @@ export function Forest() {
     onPointerOut: () => setUi({ hoverTree: null }),
   };
 
-  const shown = useRef({ x: 1e9, z: 1e9, key: '' });
+  const shown = useRef({ x: 1e9, z: 1e9, key: '', eye: new THREE.Vector3(), facing: new THREE.Quaternion() });
   useFrame(({ camera }, dt) => {
     wind.value += dt;
     const { x: px, z: pz } = controller.pos;
@@ -169,22 +177,33 @@ export function Forest() {
       });
     }
     const last = shown.current;
-    const key = `${[...ghosts].join()}|${Object.keys(felled).join()}`;
-    if (key === last.key && Math.hypot(px - last.x, pz - last.z) < 2) return;
-    shown.current = { x: px, z: pz, key };
+    const key = `${[...ghosts].join()}|${Object.keys(felled).join()}|${camera.projectionMatrix.elements[0]}`;
+    const moved = Math.hypot(px - last.x, pz - last.z) >= MOVED || last.eye.distanceTo(camera.position) >= MOVED;
+    if (key === last.key && !moved && last.facing.angleTo(camera.quaternion) < TURNED) return;
+    Object.assign(last, { x: px, z: pz, key });
+    last.eye.copy(camera.position);
+    last.facing.copy(camera.quaternion);
 
-    const { pines, stumps, matrices, variant } = built;
+    const { pines, stumps, matrices, variant, balls } = built;
     const all = [stumps, ...pines.flatMap((p) => [p.near, p.far, p.ghost])];
     for (const m of all) m.count = 0;
     world.trees.forEach((t, i) => {
       const d = Math.hypot(t.x - px, t.z - pz);
       // The camera trails up to 30 m behind the player and can see past it by that much.
       if (d > MIST_END + 32) return;
+      const { center: c, radius: r } = balls[i];
+      const slack = MOVED + (d + 32) * TURNED;
+      if (!view.sees(c.x, c.y, c.z, r + slack) && !(d < NEAR && view.seesShadow(c.x, c.y, c.z, r + slack))) return;
       const p = pines[variant[i]];
       const m = felled[i] ? stumps : ghosts.has(i) ? p.ghost : d < NEAR ? p.near : p.far;
       m.setMatrixAt(m.count++, matrices[i]);
     });
-    for (const m of all) m.instanceMatrix.needsUpdate = true;
+    for (const m of all) {
+      if (!m.count) continue;
+      m.instanceMatrix.clearUpdateRanges();
+      m.instanceMatrix.addUpdateRange(0, m.count * 16);
+      m.instanceMatrix.needsUpdate = true;
+    }
   });
   return <primitive object={built.group} {...handlers} />;
 }

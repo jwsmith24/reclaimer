@@ -6,11 +6,11 @@ import type { EnemySpecialConfig } from '../../core/config';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
-import { clickable, smoothing, useEntityIds } from './common';
+import { clickable, MIST_END, smoothing, useEntityIds, view } from './common';
 import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseGoblin, poseOgre, poseZombie, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
-import { ForestModel, MIST_END } from './Forest';
+import { ForestModel } from './Forest';
 import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Swing } from './hero';
 import { poseSpider, spiderStride } from './spider';
 import { Arrows, useArrow } from './Arrows';
@@ -88,7 +88,7 @@ function opening(p: PlayerEntity): number | null {
   return span ? THREE.MathUtils.lerp(...span, castProgress(p.cast!)) : null;
 }
 
-/** The weapon comes out for a fight and goes back over the shoulder a few seconds after it, unless Z drew it. */
+/** The weapon comes out for a fight and goes back where it hangs a few seconds after it, unless Z drew it. */
 const SHEATHE_AFTER = 6000;
 /** How long drawing and sheathing take. A fight hurries the draw. */
 const DRAW_MS = 750;
@@ -267,6 +267,7 @@ function PlayerModel({ id }: { id: string }) {
         armed: !!p.equipment.mainHand && m.bow === 0,
         drawn: m.draw > 0.7,
         draw: m.draw,
+        atHip: !!p.equipment.ranged,
         hasShield: p.equipment.offHand === 'ironShield',
         shield: p.equipment.offHand === 'ironShield' && m.draw > 0.7 && !gather && !bandaging && push === null,
         gather,
@@ -413,6 +414,11 @@ const HIT_GLOW_MS = 220;
 const castProgress = (c: { startedAt: number; endsAt: number }) =>
   Math.min(1, Math.max(0, (Date.now() - c.startedAt) / (c.endsAt - c.startedAt)));
 
+/** How far a creature's limbs and weapons may stick out of its hit box (meters). */
+const REACH = 1.5;
+/** The sun's shadows reach no further than this from the player (meters). */
+const SHADOWS_END = 70;
+
 function EnemyModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
@@ -534,6 +540,12 @@ function EnemyModel({ id }: { id: string }) {
       // Feet meet the ground, whatever the clip had in mind for longer or shorter legs.
       if (kind.soles && !dead) inner.current.position.y = Math.max(-rig.lowest(kind.soles), inner.current.position.y);
     }
+    // Posed even when out of sight, so it is never caught up in something long past when it comes into view.
+    const middle = pos.current.y + kind.hit.y + (inner.current?.position.y ?? 0);
+    const size = Math.hypot(...kind.hit.size) / 2 + REACH;
+    const { x, z } = pos.current;
+    const shaded = Math.hypot(x - controller.pos.x, z - controller.pos.z) < SHADOWS_END && view.seesShadow(x, middle, z, size);
+    rig.show(shaded || view.sees(x, middle, z, size), shaded);
     // A faint glow invites a click, so what is already targeted goes without: in a fight the
     // enemy keeps passing under the pointer, and would flicker.
     const player = get(gameStore.get()!.playerId);

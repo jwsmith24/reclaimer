@@ -140,6 +140,8 @@ export interface EnemyEntity extends BaseEntity {
   wanderTarget: Vec2 | null;
   nextWanderAt: number;
   moving: boolean;
+  /** Arrows that have hit it since it was last at full health. */
+  arrowsIn: number;
   /** Items left on the corpse; only lootOwnerId may take them. Cleared on respawn. */
   loot: BagSlot[];
   lootOwnerId: string | null;

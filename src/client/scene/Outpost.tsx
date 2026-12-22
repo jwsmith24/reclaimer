@@ -5,7 +5,7 @@ import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/world';
 import type { BuildingId } from '../../core/types';
-import { config, useGame, world } from '../store';
+import { config, gameStore, useGame, world } from '../store';
 import { useGltf } from './assets';
 import { controller } from '../controller';
 import { clickable, smoothing } from './common';
@@ -223,12 +223,10 @@ function LumberYard() {
 
 function Forge() {
   const working = useGame((s) => s.buildings.forge.queue.length > 0 || s.buildings.forge.ready.length > 0);
-  const glow = useRef<THREE.PointLight>(null);
   const coals = useRef<THREE.MeshBasicMaterial>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     const pulse = 0.5 + 0.5 * Math.sin(t * 2.1) * Math.sin(t * 0.9);
-    if (glow.current) glow.current.intensity = working ? 18 + Math.sin(t * 9) * 4 : 3;
     if (coals.current) coals.current.opacity = working ? 0.75 + pulse * 0.2 : 0.22 + pulse * 0.08;
   });
   return (
@@ -241,9 +239,22 @@ function Forge() {
         <planeGeometry args={[1.35, 0.95]} />
         <meshBasicMaterial ref={coals} color="#ff5a1c" transparent />
       </mesh>
-      <pointLight ref={glow} position={[-1.2, 1.5, -0.7]} color="#ff7a30" distance={10} decay={1.6} />
     </group>
   );
+}
+
+/**
+ * The light of its hearth. It is there, dark, before the forge is: every shader depends on how many
+ * lights there are, so adding one mid-game would stall while they are all rebuilt.
+ */
+function ForgeGlow() {
+  const light = useRef<THREE.PointLight>(null);
+  useFrame(({ clock }) => {
+    const { built, queue, ready } = gameStore.get()!.buildings.forge;
+    const working = queue.length > 0 || ready.length > 0;
+    if (light.current) light.current.intensity = !built ? 0 : working ? 18 + Math.sin(clock.elapsedTime * 9) * 4 : 3;
+  });
+  return <pointLight ref={light} position={[-1.2, 1.5, -0.7]} color="#ff7a30" intensity={0} distance={10} decay={1.6} />;
 }
 
 /** Drying frames with stretched pelts, a soaking tub, and a work bench. */
@@ -302,6 +313,7 @@ function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: num
       <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
         <planeGeometry args={[8, 7]} />
       </mesh>
+      {building === 'forge' && <ForgeGlow />}
       {!built && <Prop name="foundation" />}
       {!built && <BuildMarker x={x} z={z} working={working} />}
       {built && (
@@ -405,12 +417,11 @@ export function MineCamp() {
           rotation={[0, i * 1.3, 0]}
         />
       ))}
-      {ogreDefeated && (
-        <group position={[r.x - 4, h(r.x - 4, r.z - 3), r.z - 3]} rotation={[0, -0.7, 0]}>
-          <Prop name="signpost" />
-          <pointLight position={[0, 2.2, 0.4]} color="#ffd27a" intensity={8} distance={8} />
-        </group>
-      )}
+      <group position={[r.x - 4, h(r.x - 4, r.z - 3), r.z - 3]} rotation={[0, -0.7, 0]}>
+        {ogreDefeated && <Prop name="signpost" />}
+        {/* Dark until then, for the same reason as the forge's */}
+        <pointLight position={[0, 2.2, 0.4]} color="#ffd27a" intensity={ogreDefeated ? 8 : 0} distance={8} />
+      </group>
     </group>
   );
 }
