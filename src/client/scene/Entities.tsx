@@ -7,7 +7,8 @@ import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
 import { clickable, smoothing, useEntityIds } from './common';
-import { GOBLIN_STRIDE, OGRE_STRIDE, poseGoblin, poseOgre, poseWolf, poseZombie, useRig, wolfStride, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
+import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseGoblin, poseOgre, poseZombie, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
+import { poseWolf, wolfStride } from './wolf';
 import { ForestModel, MIST_END } from './Forest';
 import { backingUp, dressHero, groundHero, heroStrides, poseHero, stillSwinging, WALK_LEAD, type HeroMotion, type Swing } from './hero';
 
@@ -280,6 +281,10 @@ function PlayerModel({ id }: { id: string }) {
 interface Creature {
   pose: (r: Rig, m: Motion, body: THREE.Object3D) => void;
   /** Meters per stride at a speed. */
+  /** Points on the soles of its feet, for those whose clips were made for another build. */
+  soles: [string, THREE.Vector3][] | null;
+  /** How tightly its bones follow the pose: high for quick feet, low for weight. */
+  settle: number;
   stride: (speed: number) => number;
   /** A simple unseen shape that takes the clicks: center height, then width, height and depth. */
   hit: { y: number; size: [number, number, number] };
@@ -287,12 +292,14 @@ interface Creature {
   sparkle: number;
 }
 const CREATURES: Record<EnemyType, Creature> = {
-  wolf: { pose: poseWolf, stride: wolfStride, hit: { y: 0.75, size: [0.7, 1.3, 2.2] }, sparkle: 1.1 },
-  ogre: { pose: poseOgre, stride: () => OGRE_STRIDE, hit: { y: 2.05, size: [3, 4.1, 2.2] }, sparkle: 2.4 },
-  goblin: { pose: poseGoblin, stride: () => GOBLIN_STRIDE, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
-  zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
+  wolf: { pose: poseWolf, stride: wolfStride, soles: null, settle: 140, hit: { y: 0.75, size: [0.7, 1.3, 2.2] }, sparkle: 1.1 },
+  ogre: { pose: poseOgre, stride: () => OGRE_STRIDE, soles: OGRE_SOLES, settle: 22, hit: { y: 2.05, size: [3, 4.1, 2.2] }, sparkle: 2.4 },
+  goblin: { pose: poseGoblin, stride: goblinStride, soles: GOBLIN_SOLES, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
+  zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
 };
 
+/** A little over a tick of the core, so a late one doesn't leave them standing. */
+const GLIDE_MS = 115;
 const TELEGRAPH_LIFT = 0.1;
 const tv = new THREE.Vector3();
 
@@ -370,6 +377,12 @@ function EnemyModel({ id }: { id: string }) {
   const track = useRef({
     speed: 0,
     stride: 0,
+    turning: 0,
+    from: { ...initial.pos },
+    to: { ...initial.pos },
+    sentAt: 0,
+    swingAt: -1e9,
+    swings: 0,
     offset: Math.abs(initial.pos.x * 7.3 + initial.pos.z * 3.1) % 20,
     roseAt: initial.state === 'idle' ? null : (-1e9 as number | null),
     diedAt: initial.state === 'dead' ? -1e9 : null as number | null,
@@ -384,16 +397,27 @@ function EnemyModel({ id }: { id: string }) {
     const m = track.current;
     const fromX = pos.current.x;
     const fromZ = pos.current.z;
-    const k = smoothing(dt, e.state === 'dead' ? 30 : 10);
     // Snap after respawns or big jumps instead of sliding across the map.
     const jumped = Math.hypot(pos.current.x - e.pos.x, pos.current.z - e.pos.z) > 8;
-    if (jumped) pos.current.set(e.pos.x, 0, e.pos.z);
-    pos.current.x += (e.pos.x - pos.current.x) * k;
-    pos.current.z += (e.pos.z - pos.current.z) * k;
+    // The core moves in steps, ten a second. Glide from each to the next at an even pace.
+    if (jumped) {
+      pos.current.set(e.pos.x, 0, e.pos.z);
+      m.from = { ...e.pos };
+      m.to = { ...e.pos };
+    } else if (m.to.x !== e.pos.x || m.to.z !== e.pos.z) {
+      m.from = { x: pos.current.x, z: pos.current.z };
+      m.to = { ...e.pos };
+      m.sentAt = performance.now();
+    }
+    const along = Math.min(1, (performance.now() - m.sentAt) / GLIDE_MS);
+    pos.current.x = m.from.x + (m.to.x - m.from.x) * along;
+    pos.current.z = m.from.z + (m.to.z - m.from.z) * along;
     pos.current.y = h(pos.current.x, pos.current.z);
     let d = e.yaw - yaw.current;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    yaw.current += d * smoothing(dt, 10);
+    const turn = d * smoothing(dt, 10);
+    yaw.current += turn;
+    if (dt > 0) m.turning += (turn / dt - m.turning) * smoothing(dt, 6);
     g.position.copy(pos.current);
     g.rotation.y = yaw.current;
     overlay.setPosition(id, pos.current.x, pos.current.y, pos.current.z);
@@ -407,6 +431,10 @@ function EnemyModel({ id }: { id: string }) {
     const step = jumped ? 0 : Math.hypot(pos.current.x - fromX, pos.current.z - fromZ);
     if (dt > 0) m.speed += (step / dt - m.speed) * smoothing(dt, 8);
     m.stride += step / kind.stride(m.speed);
+    if (a.swingAt > m.swingAt) {
+      m.swingAt = a.swingAt;
+      m.swings++;
+    }
     if (!dead) m.diedAt = null;
     else m.diedAt ??= now;
     // The crypt's dead kneel until someone comes near, and the core holds them still while they get up.
@@ -426,9 +454,12 @@ function EnemyModel({ id }: { id: string }) {
         rig,
         {
           time: now / 1000 + m.offset,
+          dt,
+          turning: m.turning,
           speed: m.speed,
           stride: m.stride,
           sinceSwing: now - a.swingAt,
+          swings: m.swings,
           sinceHowl: now - a.howlAt,
           sinceRise,
           riseTime: riseSeconds * 1000,
@@ -443,7 +474,9 @@ function EnemyModel({ id }: { id: string }) {
         },
         inner.current,
       );
-      rig.settle(smoothing(dt, 20));
+      rig.settle(smoothing(dt, dead ? 20 : kind.settle));
+      // Feet meet the ground, whatever the clip had in mind for longer or shorter legs.
+      if (kind.soles && !dead) inner.current.position.y = Math.max(-rig.lowest(kind.soles), inner.current.position.y);
     }
     // A faint glow invites a click, so what is already targeted goes without: in a fight the
     // enemy keeps passing under the pointer, and would flicker.
