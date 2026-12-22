@@ -46,7 +46,14 @@ export function forestMaterial(sway = 0): THREE.MeshLambertMaterial {
   return m;
 }
 
-export const geometryOf = (g: { scene: THREE.Object3D }) => bakedParts(g.scene)[0].geometry;
+const baked = new WeakMap<THREE.Object3D, THREE.BufferGeometry>();
+
+/** A model's shape. Everything that shows the model shares the one copy, so never change it. */
+export function geometryOf({ scene }: { scene: THREE.Object3D }): THREE.BufferGeometry {
+  let geometry = baked.get(scene);
+  if (!geometry) baked.set(scene, (geometry = bakedParts(scene)[0].geometry));
+  return geometry;
+}
 
 type OwnModelProps = { name: string; scale?: number; sway?: number } & Omit<ThreeElements['mesh'], 'scale'>;
 
@@ -230,6 +237,19 @@ function trodden(x: number, z: number) {
   return nodes.some((n) => (n.type === 'rock' || n.type === 'richOre') && Math.hypot(n.x - x, n.z - z) < 3.4);
 }
 
+/** How thickly plants grow in and around the outpost, against 1 out in the forest: rank along the palisade, bare where people walk and work. */
+function neglected(x: number, z: number) {
+  const { structures } = config.zone;
+  if (Math.abs(x + Math.sin(z * 0.08) * 2) < 2.6 && z > -15) return 0;
+  for (const s of structures) {
+    const [w, d] = s.structure === 'plot' ? [4.2, 3.7] : [2.6, 2.6];
+    if (Math.abs(x - s.x) < w && Math.abs(z - s.z) < d) return 0;
+  }
+  const wall = world.toPalisade({ x, z });
+  if (wall < 0.45) return 0;
+  return world.inOutpost({ x, z }) ? Math.max(0.17, 1.5 - wall * 0.42) : z < 1 && wall < 4 ? 0.7 : 0;
+}
+
 /** Plants are drawn in square patches this wide, and only the patches near the player. */
 const PATCH = 25;
 const UNDERGROWTH_RANGE = 60;
@@ -242,6 +262,14 @@ function Scatter({ name, count, min, max, clear, sway, seed }: (typeof UNDERGROW
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     const cells = new Map<string, { x: number; z: number; plants: THREE.Matrix4[] }>();
+    const plant = (x: number, z: number, s: number, turn: number) => {
+      const cx = Math.floor(x / PATCH);
+      const cz = Math.floor(z / PATCH);
+      let cell = cells.get(`${cx},${cz}`);
+      if (!cell) cells.set(`${cx},${cz}`, (cell = { x: (cx + 0.5) * PATCH, z: (cz + 0.5) * PATCH, plants: [] }));
+      q.setFromAxisAngle(up, turn);
+      cell.plants.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h(x, z), z), q, new THREE.Vector3(s, s, s)));
+    };
     let n = 0;
     for (let tries = 0; n < count && tries < count * 4; tries++) {
       const x = forest.minX - 6 + rand() * (forest.maxX - forest.minX + 12);
@@ -251,13 +279,21 @@ function Scatter({ name, count, min, max, clear, sway, seed }: (typeof UNDERGROW
       const clump = Math.sin(x * 0.21 + seed) * Math.cos(z * 0.17 - seed) + Math.sin((x - z) * 0.09);
       if (rand() > 0.55 + clump * 0.4 || trodden(x, z)) continue;
       if (nodes.some((o) => Math.hypot(o.x - x, o.z - z) < clear)) continue;
-      const cx = Math.floor(x / PATCH);
-      const cz = Math.floor(z / PATCH);
-      let cell = cells.get(`${cx},${cz}`);
-      if (!cell) cells.set(`${cx},${cz}`, (cell = { x: (cx + 0.5) * PATCH, z: (cz + 0.5) * PATCH, plants: [] }));
-      q.setFromAxisAngle(up, rand() * Math.PI * 2);
-      cell.plants.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h(x, z), z), q, new THREE.Vector3(s, s, s)));
+      plant(x, z, s, rand() * Math.PI * 2);
       n++;
+    }
+    // The same again around the outpost, as thick on the ground as in the forest where nothing keeps it down.
+    const o = config.zone.outpost;
+    const EDGE = 7;
+    const wide = o.maxX - o.minX + EDGE * 2;
+    const deep = o.maxZ - o.minZ + EDGE;
+    const share = (wide * deep) / ((forest.maxX - forest.minX + 12) * (forest.maxZ + 6));
+    for (let i = 0; i < count * share * 2; i++) {
+      const x = o.minX - EDGE + rand() * wide;
+      const z = o.minZ - EDGE + rand() * deep;
+      const s = min + rand() * (max - min);
+      const turn = rand() * Math.PI * 2;
+      if (rand() < neglected(x, z) * 0.7) plant(x, z, s, turn);
     }
     const geometry = geometryOf(gltf);
     const material = forestMaterial(sway);

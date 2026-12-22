@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { arrowsOf } from './bag';
 import { loadConfig } from './config';
 import { Game } from './game';
 import { nearestInteraction } from './interact';
@@ -41,7 +42,7 @@ function setup() {
     return wolf;
   };
   const shoot = () => game.handle({ type: 'cast', entityId: p.id, ability: 'shoot' });
-  const arrows = () => p.bag.reduce((n, s) => n + (s?.item === 'arrow' ? s.count : 0), 0);
+  const arrows = () => arrowsOf(p);
   return { game, advance, p, stand, use, enemy, findHunter, craft, mark, shoot, arrows };
 }
 
@@ -70,7 +71,8 @@ describe('the old hunter', () => {
     findHunter();
     expect(notices()).toBe(0);
     craft('arrow');
-    expect(p.bag.filter(Boolean)).toEqual([{ item: 'arrow', count: 10 }]);
+    expect(p.quiver).toBe(10);
+    expect(p.bag.every((x) => !x)).toBe(true);
   });
 
   it('strings the bow from silk in the bag and the stash together, only once', () => {
@@ -94,6 +96,7 @@ describe('the old hunter', () => {
   it('makes nothing, and takes nothing, when the bag has no room', () => {
     const { game, findHunter, craft, p } = setup();
     findHunter();
+    p.quiver = 25;
     p.bag = p.bag.map(() => ({ item: 'meat', count: 10 }));
     game.state.stash.wood = 2;
     game.state.stash.ore = 1;
@@ -130,6 +133,45 @@ describe('the old hunter', () => {
     advance(100);
     expect(quest().status).toBe('done');
     expect(game.state.rumors.some((r) => r.id === 'rumor-hunter')).toBe(false);
+  });
+});
+
+describe('the quiver', () => {
+  it('fills before the bag, is used after it, and tips out and back', () => {
+    const { game, advance, p, findHunter, craft, mark, shoot, arrows } = setup();
+    findHunter();
+    game.state.stash.wood = game.state.stash.ore = 50;
+    for (let i = 0; i < 4; i++) craft('arrow');
+    expect(p.quiver).toBe(30);
+    expect(p.bag[0]).toEqual({ item: 'arrow', count: 10 });
+    mark();
+    shoot();
+    advance(1300);
+    expect(p.quiver).toBe(30);
+    expect(p.bag[0]).toEqual({ item: 'arrow', count: 9 });
+    game.handle({ type: 'unequip', entityId: p.id, slot: 'quiver' });
+    expect(p.quiver).toBe(0);
+    expect(arrows()).toBe(39);
+    game.handle({ type: 'equip', entityId: p.id, bagIndex: 0 });
+    expect(p.quiver).toBe(30);
+    expect(arrows()).toBe(39);
+  });
+
+  it('keeps its arrows when the bag is full, and drops them on death', () => {
+    const { game, p } = setup();
+    p.quiver = 12;
+    p.bag = p.bag.map(() => ({ item: 'wood', count: 10 }));
+    game.drainEvents();
+    game.handle({ type: 'unequip', entityId: p.id, slot: 'quiver' });
+    expect(p.quiver).toBe(12);
+    expect(errors(game.drainEvents())).toEqual(['Bag full']);
+    (game as unknown as { killPlayer(x: PlayerEntity): void }).killPlayer(p);
+    expect(p.quiver).toBe(0);
+    const pack = Object.values(game.state.entities).find((e) => e.type === 'bag');
+    expect(pack?.type === 'bag' && pack.items).toContainEqual({ item: 'arrow', count: 12 });
+    p.pos = { ...pack!.pos };
+    game.handle({ type: 'interact', entityId: p.id, targetId: pack!.id });
+    expect(p.quiver).toBe(12);
   });
 });
 
@@ -203,6 +245,7 @@ describe('the bow', () => {
   it('carries thirty arrows to a slot, which the stash leaves alone', () => {
     const { game, p, stand } = setup();
     game.handle({ type: 'debug', entityId: p.id, action: { kind: 'giveBow' } });
+    game.handle({ type: 'unequip', entityId: p.id, slot: 'quiver' });
     expect(p.bag.filter(Boolean)).toEqual([{ item: 'arrow', count: 30 }]);
     const stash = game.state.entities['stash'].pos;
     stand(stash.x, stash.z + 2);

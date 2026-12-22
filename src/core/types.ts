@@ -57,9 +57,10 @@ export type BuildingId = 'lumberYard' | 'forge' | 'tannery';
 export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit';
 
 export interface Aura {
-  id: 'slow';
+  id: 'slow' | 'ward';
   name: string;
   expiresAt: number;
+  /** How much slower, or the chance to block, from 0 to 1. */
   magnitude: number;
 }
 
@@ -106,6 +107,8 @@ export interface PlayerEntity extends BaseEntity {
   sprintWanted: boolean;
   bag: (BagSlot | null)[];
   equipment: Record<EquipSlot, GearId | null>;
+  /** Arrows in the quiver. Any more than it holds go in the bag. */
+  quiver: number;
   upgrades: UpgradeId[];
   auras: Aura[];
   deaths: number;
@@ -295,7 +298,8 @@ export type Intent =
   | { type: 'interact'; entityId: string; targetId?: string; lootAll?: boolean; treeIndex?: number }
   | { type: 'takeLoot'; entityId: string; sourceId: string; item: ItemId }
   | { type: 'equip'; entityId: string; bagIndex: number }
-  | { type: 'unequip'; entityId: string; slot: EquipSlot }
+  /** Taking off the quiver tips its arrows into the bag. */
+  | { type: 'unequip'; entityId: string; slot: EquipSlot | 'quiver' }
   | { type: 'craft'; entityId: string; item: ItemId }
   /** Blank names are ignored, keeping the current one. */
   | { type: 'setName'; entityId: string; name: string }
@@ -319,6 +323,7 @@ export type DebugAction =
   | { kind: 'equipSet'; set: DebugGearSet }
   /** The mended bow and a full quiver. */
   | { kind: 'giveBow' }
+  | { kind: 'giveAmulet' }
   | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'hunter' | 'insideMine' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
@@ -328,7 +333,12 @@ export type DebugKey =
   | 'energyRegen'
   | 'autoAttackMultiplier'
   | 'enemyDamageMultiplier'
-  | 'workOrderSpeed';
+  | 'workOrderSpeed'
+  /** The rest are chances from 0 to 1, or seconds. */
+  | 'shieldBlockChance'
+  | 'wardBlockChance'
+  | 'wardSeconds'
+  | 'wardCooldown';
 
 // ---------------------------------------------------------------------------
 // Events: core -> client
@@ -345,6 +355,9 @@ export type GameEvent =
       auto: boolean;
     }
   | { type: 'healed'; targetId: string; amount: number; ability: string }
+  /** A blow caught on the shield, or turned aside by a ward. It did nothing. */
+  | { type: 'blocked'; sourceId: string; targetId: string; ward: boolean }
+  | { type: 'warded'; entityId: string; ability: string }
   | { type: 'missed'; sourceId: string; targetId: string; text: string }
   | { type: 'itemAdded'; entityId: string; item: ItemId; count: number }
   | { type: 'equipped'; entityId: string; slot: EquipSlot; item: GearId | null }

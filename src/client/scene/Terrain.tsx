@@ -15,13 +15,18 @@ const DEPTH = 270;
 
 function colorAt(x: number, z: number, n: number, out: THREE.Color) {
   const zone = world.zone;
-  const o = zone.outpost;
-  const inOutpost = x > o.minX - 1 && x < o.maxX + 1 && z > o.minZ - 1 && z < o.maxZ + 1;
-  const road = Math.abs(x + Math.sin(z * 0.08) * 2) < 3.2 && z > -30 && z < 30;
+  const inOutpost = world.inOutpost({ x, z });
+  const road = Math.abs(x + Math.sin(z * 0.08) * 2) < 3.2 && z > -15 && z < 30;
   const camp = Math.hypot(x - zone.camp.x, z - zone.camp.z) < zone.camp.radius;
   const f = zone.forest;
   const outside = x < f.minX || x > f.maxX || z > f.maxZ || (z < f.minZ && !inOutpost);
-  if (inOutpost) out.set('#6b5c47').lerp(tmp.set('#524838'), n);
+  if (inOutpost) {
+    out.set('#6b5c47').lerp(tmp.set('#524838'), n);
+    // The forest is taking it back, from the walls in, though not where people walk.
+    const patch = 0.5 + 0.5 * Math.sin(x * 0.55 + 1) * Math.cos(z * 0.48);
+    const green = Math.min(1, Math.max(0, 1.25 - world.toPalisade({ x, z }) / (3 + 4 * patch)));
+    if (!road) out.lerp(tmp.set('#4d5535'), green * 0.85);
+  }
   else if (road) out.set('#6e6150').lerp(tmp.set('#575a40'), Math.min(1, Math.max(0, z / 30)) * 0.8);
   else if (camp) out.set('#675f52').lerp(tmp.set('#55534a'), n);
   else if (outside) out.set('#3a412e').lerp(tmp.set('#454a36'), n);

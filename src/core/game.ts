@@ -1,7 +1,7 @@
 // The game core: owns all state, validates intents, runs a fixed 10 Hz tick,
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
-import { bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor } from './bag';
+import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type GameConfig, type NodeConfig } from './config';
 import { createInitialState } from './setup';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, isLootableBy, knownRecipes, nearestInteraction, radiusOf, stockOf, totalArmor, treeGap } from './interact';
@@ -229,6 +229,7 @@ export class Game {
   /** Equips the gear in a bag slot, swapping whatever was in that equipment slot into the bag. */
   private equip(p: PlayerEntity, bagIndex: number) {
     const s = p.bag[bagIndex];
+    if (s?.item === 'arrow') return this.fillQuiver(p, bagIndex);
     if (!s || !isGear(s.item)) return;
     if (p.cast) return this.error(p, 'You are busy');
     const slot = this.cfg.items.gear[s.item].slot;
@@ -238,7 +239,18 @@ export class Game {
     this.emit({ type: 'equipped', entityId: p.id, slot, item: s.item });
   }
 
-  private unequip(p: PlayerEntity, slot: EquipSlot) {
+  private fillQuiver(p: PlayerEntity, bagIndex: number) {
+    const { count } = p.bag[bagIndex]!;
+    p.bag[bagIndex] = null;
+    stow(p, 'arrow', count, this.cfg.player.stackSize);
+  }
+
+  private unequip(p: PlayerEntity, slot: EquipSlot | 'quiver') {
+    if (slot === 'quiver') {
+      const out = bagAdd(p.bag, 'arrow', p.quiver, this.cfg.player.stackSize);
+      p.quiver -= out;
+      return p.quiver ? this.error(p, 'Bag full') : undefined;
+    }
     const g = p.equipment[slot];
     if (!g) return;
     if (p.cast) return this.error(p, 'You are busy');
@@ -271,7 +283,7 @@ export class Game {
     const bag = p.bag.map((s) => s && { ...s });
     const owed = cost.map(([m, n]) => [m, n - bagRemove(bag, m, n)] as const);
     const wear = isGear(item) && !p.equipment[items.gear[item].slot];
-    if (!wear && bagSpaceFor(bag, item, player.stackSize) < r.count) return this.error(p, 'Bag full');
+    if (!wear && spaceFor({ bag, quiver: p.quiver }, item, player.stackSize) < r.count) return this.error(p, 'Bag full');
     p.bag = bag;
     for (const [m, n] of owed) this.state.stash[m] -= n;
     if (r.once) this.state.flags[r.once] = true;
@@ -280,7 +292,7 @@ export class Game {
       const where = this.giveGear(p, item) === 'equipped' ? 'It is ready to use.' : 'It is in your bag.';
       this.emit({ type: 'notice', message: `${name} made. ${where}`, tone: 'good' });
     } else {
-      bagAdd(p.bag, item, r.count, player.stackSize);
+      stow(p, item, r.count, player.stackSize);
       this.emit({ type: 'itemAdded', entityId: p.id, item, count: r.count });
     }
   }
@@ -435,7 +447,7 @@ export class Game {
     }
     if (p.energy < ab.energyCost) return this.error(p, 'Not enough energy');
     if (ab.herbCost && bagCount(p.bag, 'herb') < ab.herbCost) return this.error(p, 'You need a herb in your bag');
-    if (ab.arrowCost && bagCount(p.bag, 'arrow') < ab.arrowCost) return this.error(p, 'You are out of arrows');
+    if (ab.arrowCost && arrowsOf(p) < ab.arrowCost) return this.error(p, 'You are out of arrows');
     if (ab.healPercent && p.hp >= p.maxHp) return this.error(p, 'You are already at full health');
 
     if (!ab.offGcd) {
@@ -464,11 +476,18 @@ export class Game {
   private applyAbility(p: PlayerEntity, id: AbilityId) {
     const ab = this.cfg.abilities.abilities[id];
     if (ab.healPercent) return this.healPlayer(p, Math.round(ab.healPercent * p.maxHp), ab.name);
+    if (ab.wardSeconds) {
+      p.auras = p.auras.filter((a) => a.id !== 'ward');
+      p.auras.push({ id: 'ward', name: 'Warded', magnitude: ab.wardBlockChance ?? 1, expiresAt: this.state.now + ab.wardSeconds * 1000 });
+      this.emit({ type: 'warded', entityId: p.id, ability: ab.name });
+      return;
+    }
     const t = this.entity(p.targetId);
     if (!t || t.type !== 'enemy') return;
     const dmg = Math.round(this.variance(this.weaponDamage(p, ab.weaponSlot) * (ab.weaponMultiplier ?? 0)));
     if (ab.arrowCost) {
-      bagRemove(p.bag, 'arrow', ab.arrowCost);
+      // Spares in the bag top the quiver up as it is used.
+      p.quiver -= ab.arrowCost - bagRemove(p.bag, 'arrow', ab.arrowCost);
       const flightMs = Math.round((dist(p.pos, t.pos) / ARROW_SPEED) * 1000);
       this.shots.push({ landsAt: this.state.now + flightMs, from: p, to: t, damage: dmg, ability: ab.name });
       this.emit({ type: 'shot', sourceId: p.id, targetId: t.id, flightMs });
@@ -599,6 +618,15 @@ export class Game {
   }
 
   private damagePlayer(src: EnemyEntity, p: PlayerEntity, amount: number, ability: string | null) {
+    const shield = p.equipment.offHand;
+    const onShield = (shield && this.cfg.items.gear[shield].blockChance) || 0;
+    const ward = p.auras.find((a) => a.id === 'ward' && a.expiresAt > this.state.now)?.magnitude ?? 0;
+    const roll = onShield || ward ? this.rand() : 1;
+    if (roll < Math.max(onShield, ward)) {
+      p.lastCombatAt = this.state.now;
+      this.emit({ type: 'blocked', sourceId: src.id, targetId: p.id, ward: roll >= onShield });
+      return;
+    }
     amount = Math.max(1, Math.round(amount * this.cfg.enemies.damageMultiplier * (1 - totalArmor(p.equipment, this.cfg))));
     p.hp -= amount;
     p.lastCombatAt = this.state.now;
@@ -685,7 +713,7 @@ export class Game {
     }
     const slot = corpse.loot.find((s) => s.item === item);
     if (!slot) return true;
-    const added = bagAdd(p.bag, item, slot.count, this.cfg.player.stackSize);
+    const added = stow(p, item, slot.count, this.cfg.player.stackSize);
     if (added) this.emit({ type: 'itemAdded', entityId: p.id, item, count: added });
     slot.count -= added;
     corpse.loot = corpse.loot.filter((s) => s.count > 0);
@@ -718,6 +746,8 @@ export class Game {
       if (g) items.push({ item: g, count: 1 });
       p.equipment[slot] = null;
     }
+    if (p.quiver) items.push({ item: 'arrow', count: p.quiver });
+    p.quiver = 0;
     if (items.length) {
       const bag: BagEntity = {
         id: `bag-${++this.bagSeq}`,
@@ -1186,7 +1216,7 @@ export class Game {
         }
         continue;
       }
-      const added = bagAdd(p.bag, s.item, s.count, stack);
+      const added = stow(p, s.item, s.count, stack);
       if (added > 0) {
         any = true;
         this.emit({ type: 'itemAdded', entityId: p.id, item: s.item, count: added });
@@ -1468,6 +1498,11 @@ export class Game {
           }
           cfg.buildings.workOrderSpeed = v;
         }
+        if (a.key === 'shieldBlockChance') cfg.items.gear.ironShield.blockChance = v;
+        const { mercy } = cfg.abilities.abilities;
+        if (a.key === 'wardBlockChance') mercy.wardBlockChance = v;
+        if (a.key === 'wardSeconds') mercy.wardSeconds = v;
+        if (a.key === 'wardCooldown') mercy.cooldown = v;
         this.state.tuning[a.key] = v;
         return;
       }
@@ -1497,9 +1532,13 @@ export class Game {
         // Replaces weapon and armor, so the fight is tested in exactly this set. The amulet, the bow and the bag are untouched.
         p.equipment = { ...p.equipment, ...DEBUG_GEAR_SETS[a.set] };
         return;
+      case 'giveAmulet':
+        p.equipment.neck = 'morvaneAmulet';
+        p.cooldowns = {};
+        return;
       case 'giveBow':
         p.equipment.ranged = 'huntersBow';
-        bagAdd(p.bag, 'arrow', 30 - bagCount(p.bag, 'arrow'), cfg.player.stackSize);
+        p.quiver = stackCap('arrow', cfg.player.stackSize);
         return;
       case 'teleport': {
         if (p.cast) this.cancelCast(p, null);

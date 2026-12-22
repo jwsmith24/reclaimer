@@ -82,7 +82,7 @@ export const overlay = {
   },
 };
 
-const LABEL: Record<string, string> = { wood: 'Wood', ore: 'Ore', herb: 'Herb', plank: 'Plank', pelt: 'Wolf Pelt', meat: 'Wolf Meat', silk: 'Spider Silk', bowstring: 'Bowstring' };
+const LABEL: Record<string, string> = { wood: 'Wood', ore: 'Iron Ore', herb: 'Herb', plank: 'Plank', pelt: 'Wolf Pelt', meat: 'Wolf Meat', silk: 'Spider Silk', bowstring: 'Bowstring' };
 
 /**
  * Health regenerates in fractions, so a killing blow or a heal to full can be worth a fraction too.
@@ -109,6 +109,9 @@ onGameEvent((e) => {
       return;
     case 'missed':
       overlay.spawn(e.targetId, e.text, 'fct-miss');
+      return;
+    case 'blocked':
+      overlay.spawn(e.targetId, 'Blocked!', e.ward ? 'fct-heal' : 'fct-miss');
       return;
     case 'interrupted':
       overlay.spawn(e.targetId, 'Interrupted!', 'fct-interrupt big', 3.6);

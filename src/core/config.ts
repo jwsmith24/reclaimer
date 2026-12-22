@@ -20,6 +20,8 @@ export interface GearConfig {
   damage?: number;
   /** Fraction of incoming damage this piece absorbs (armor only). */
   armor?: number;
+  /** Chance to turn a blow aside entirely, specials included (shields only). */
+  blockChance?: number;
   /** Highest tree tier this can fell, equipped or carried (axes only). */
   axeTier?: number;
   /** An ability you have only while wearing this. */
@@ -86,6 +88,9 @@ export interface AbilityConfig {
   slow?: number;
   slowDuration?: number;
   healPercent?: number;
+  /** For this many seconds, blows are blocked with this chance (1 is every one of them), shield or no shield. */
+  wardSeconds?: number;
+  wardBlockChance?: number;
 }
 
 export interface AbilitiesConfig {
@@ -276,7 +281,15 @@ export interface ZoneConfig {
   /** Scene-setting text shown once the world has loaded. */
   intro: { title: string; paragraphs: string[]; prompt: string };
   forest: Rect;
-  outpost: Rect & { gateHalfWidth: number; name: string };
+  /** The rectangle is the one its walls fit in. */
+  outpost: Rect & {
+    gateHalfWidth: number;
+    name: string;
+    /** The palisade's corners as [x, z], all the way round from one gatepost to the other. */
+    corners: [number, number][];
+    /** Where a wall has come down: which one, counting from 0, and the part of it. Still too choked to climb through. */
+    breaches: { wall: number; from: number; to: number }[];
+  };
   respawnPoint: { x: number; z: number };
   structures: { id: string; structure: StructureKind; plot?: BuildingId; x: number; z: number; name: string }[];
   nodes: { type: NodeType; x: number; z: number }[];

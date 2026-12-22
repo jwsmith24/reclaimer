@@ -190,48 +190,70 @@ describe('the amulet', () => {
     g.game.handle({ type: 'equip', entityId: g.p().id, bagIndex: g.p().bag.findIndex((s) => s?.item === 'morvaneAmulet') });
   };
 
-  it('heals only while worn', () => {
+  const struck = (g: ReturnType<typeof setup>) => {
+    const zombie = Object.values(g.game.state.entities).find((e): e is EnemyEntity => e.type === 'enemy' && e.enemyType === 'zombie')!;
+    const hp = (g.p().hp = g.p().maxHp);
+    (g.game as unknown as { damagePlayer(e: EnemyEntity, p: PlayerEntity, n: number, a: null): void }).damagePlayer(zombie, g.p(), 10, null);
+    return g.p().hp < hp;
+  };
+
+  it('turns every blow aside for 6 seconds, and only while worn', () => {
     const g = setup();
     g.takeAmulet();
-    g.p().hp = 40;
     g.cast();
-    expect(g.p().hp).toBe(40);
+    expect(struck(g)).toBe(true);
     wear(g);
-    g.p().hp = 40;
     g.cast();
-    expect(g.p().hp).toBe(g.p().maxHp);
+    for (let i = 0; i < 50; i++) expect(struck(g)).toBe(false);
+    g.advance(5800);
+    expect(struck(g)).toBe(false);
+    g.advance(300);
+    expect(struck(g)).toBe(true);
+  });
+
+  it('takes its numbers from the tuning file, and from the debug panel', () => {
+    const g = setup();
+    wear(g);
+    const set = (key: 'wardSeconds' | 'wardBlockChance' | 'wardCooldown', value: number) => g.game.handle({ type: 'debug', entityId: g.p().id, action: { kind: 'set', key, value } });
+    set('wardSeconds', 2);
+    set('wardCooldown', 5);
+    g.cast();
+    g.advance(1800);
+    expect(struck(g)).toBe(false);
+    g.advance(300);
+    expect(struck(g)).toBe(true);
+    g.advance(3000);
+    set('wardBlockChance', 0);
+    g.cast();
+    expect(g.p().auras).toMatchObject([{ id: 'ward', magnitude: 0 }]);
+    expect(struck(g)).toBe(true);
   });
 
   it('works once every 30 minutes, and taking it off does not reset that', () => {
     const g = setup();
     wear(g);
-    g.p().hp = 40;
     g.cast();
     g.game.handle({ type: 'unequip', entityId: g.p().id, slot: 'neck' });
     wear(g);
     // Jump the clock: ticking through half an hour takes seconds.
     g.skip(29 * MINUTE);
     g.advance(100);
-    g.p().hp = 40;
     g.game.drainEvents();
     g.cast();
-    expect(g.p().hp).toBe(40);
+    expect(struck(g)).toBe(true);
     expect(errors(g.game.drainEvents())).toContain('Ability is not ready yet');
     g.advance(MINUTE + 100);
-    g.p().hp = 40;
     g.cast();
-    expect(g.p().hp).toBe(g.p().maxHp);
+    expect(struck(g)).toBe(false);
   });
 
-  it('is not wasted at full health, and can not be scrapped', () => {
+  it('can not be scrapped', () => {
     const g = setup();
     wear(g);
-    g.p().hp = g.p().maxHp;
-    g.cast();
-    expect(g.p().cooldowns.mercy).toBeUndefined();
     g.game.handle({ type: 'unequip', entityId: g.p().id, slot: 'neck' });
     const i = g.p().bag.findIndex((s) => s?.item === 'morvaneAmulet');
-    g.teleport(8, -22);
+    const stash = g.game.state.entities['stash'].pos;
+    g.teleport(stash.x, stash.z + 2);
     g.game.handle({ type: 'scrap', entityId: g.p().id, bagIndex: i, item: 'morvaneAmulet' });
     expect(g.p().bag[i]?.item).toBe('morvaneAmulet');
   });

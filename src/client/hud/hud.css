@@ -371,7 +371,47 @@ button.glow {
 }
 .help-toggle {
   bottom: auto;
+  right: 58px;
   top: 14px;
+}
+.sound {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 5;
+  pointer-events: auto;
+}
+.sound-toggle {
+  width: 38px;
+  padding-left: 0;
+  padding-right: 0;
+}
+.sound-panel {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  width: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: #14110d;
+  border: 1px solid var(--panel-edge);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.sound-panel label {
+  display: grid;
+  grid-template-columns: 46px 1fr 24px;
+  align-items: center;
+  gap: 6px;
+}
+.sound-panel input {
+  width: 100%;
+  accent-color: var(--gold-bright);
+}
+.sound-panel .panel-title {
+  margin-bottom: 0;
 }
 .panel-title {
   font-weight: bold;
@@ -1109,8 +1149,27 @@ button.glow {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px 2px;
+  position: relative;
+  grid-template-areas: '. head .' 'ranged neck quiver' 'mainHand chest offHand';
 }
+.equip-figure {
+  position: absolute;
+  inset: -2px 6px 2px;
+  width: calc(100% - 12px);
+  height: 100%;
+  fill: rgba(214, 190, 140, 0.16);
+  stroke: rgba(214, 190, 140, 0.3);
+  pointer-events: none;
+}
+.at-head { grid-area: head; }
+.at-ranged { grid-area: ranged; }
+.at-neck { grid-area: neck; }
+.at-quiver { grid-area: quiver; }
+.at-mainHand { grid-area: mainHand; }
+.at-chest { grid-area: chest; }
+.at-offHand { grid-area: offHand; }
 .equip-cell {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1122,6 +1181,11 @@ button.glow {
 }
 .equip-cell .slot-icon {
   font-size: 18px;
+}
+.equip-cell .slot-count {
+  font-size: 10px;
+  right: 2px;
+  bottom: 0;
 }
 .equip-label {
   font-size: 8px;
@@ -1140,7 +1204,8 @@ button.glow {
   border-style: dashed;
 }
 .slot-ghost {
-  opacity: 0.3;
+  opacity: 0.22;
+  filter: grayscale(1);
   font-size: 16px;
 }
 .sword-icon {
@@ -1534,6 +1599,12 @@ button.glow {
 }
 .found-clues strong {
   color: var(--text);
+}
+.aura.ward {
+  margin-left: 6px;
+  color: #d8fff0;
+  background: #1c5a44;
+  border-color: #3fd69a;
 }
 .ability.mercy {
   border-color: #3fd69a;

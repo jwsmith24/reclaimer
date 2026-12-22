@@ -1,6 +1,6 @@
-import { isMaterial, type BagSlot, type ItemId } from './types';
+import { isMaterial, type BagSlot, type ItemId, type PlayerEntity } from './types';
 
-/** Materials stack, a quiver holds three stacks' worth of arrows, and nothing else stacks at all. */
+/** Materials stack, the quiver or a bag slot holds three stacks' worth of arrows, and nothing else stacks at all. */
 export const stackCap = (item: ItemId, stackSize: number) => (item === 'arrow' ? stackSize * 3 : isMaterial(item) ? stackSize : 1);
 
 /** How many of `item` fit in the bag. */
@@ -53,6 +53,21 @@ export function bagRemove(bag: (BagSlot | null)[], item: ItemId, count: number):
     }
   }
   return count - left;
+}
+
+type Carrier = Pick<PlayerEntity, 'bag' | 'quiver'>;
+
+export const arrowsOf = (p: Carrier) => p.quiver + bagCount(p.bag, 'arrow');
+
+/** How many of `item` someone can still pick up. */
+export const spaceFor = (p: Carrier, item: ItemId, stackSize: number) =>
+  bagSpaceFor(p.bag, item, stackSize) + (item === 'arrow' ? stackCap(item, stackSize) - p.quiver : 0);
+
+/** Puts up to `count` away: arrows in the quiver until it is full, everything else in the bag. Returns the number added. */
+export function stow(p: Carrier, item: ItemId, count: number, stackSize: number): number {
+  const quivered = item === 'arrow' ? Math.min(count, stackCap(item, stackSize) - p.quiver) : 0;
+  p.quiver += quivered;
+  return quivered + bagAdd(p.bag, item, count - quivered, stackSize);
 }
 
 export function bagIsEmpty(bag: (BagSlot | null)[]): boolean {

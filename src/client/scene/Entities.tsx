@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { EnemyEntity, EnemyType, Entity, NodeEntity, PlayerEntity, StructureKind } from '../../core/types';
 import type { EnemySpecialConfig } from '../../core/config';
+import { footstep, heavyStep, toolBlow } from '../audio/effects';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
@@ -11,7 +12,7 @@ import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseGoblin, poseOg
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
 import { ForestModel } from './Forest';
-import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Swing } from './hero';
+import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, poseHero, stillSwinging, STRING_HAND, stringHeld, toolBeat, WALK_LEAD, type HeroMotion, type Swing } from './hero';
 import { poseSpider, spiderStride } from './spider';
 import { Arrows, useArrow } from './Arrows';
 
@@ -19,16 +20,17 @@ const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
 
 /** Timestamps of recent hits and swings per entity, for simple reactive animation. */
-const anim = new Map<string, { hitAt: number; swingAt: number; shotAt: number; howlAt: number; mercyAt: number; ability: string | null }>();
+const anim = new Map<string, { hitAt: number; swingAt: number; shotAt: number; howlAt: number; ability: string | null }>();
 const animOf = (id: string) => {
   let a = anim.get(id);
-  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, shotAt: -1e9, howlAt: -1e9, mercyAt: -1e9, ability: null }));
+  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, shotAt: -1e9, howlAt: -1e9, ability: null }));
   return a;
 };
 onGameEvent((e) => {
   if (e.type === 'howl') animOf(e.entityId).howlAt = performance.now();
-  if (e.type === 'healed' && e.ability === config.abilities.abilities.mercy.name) animOf(e.targetId).mercyAt = performance.now();
   if (e.type === 'shot') animOf(e.sourceId).shotAt = performance.now();
+  // The shield comes up to it, as it does for a blow that hurts.
+  if (e.type === 'blocked') animOf(e.targetId).hitAt = performance.now();
   if (e.type === 'damageDealt') {
     animOf(e.targetId).hitAt = performance.now();
     // The arrow left the bow a moment ago.
@@ -99,8 +101,9 @@ const BOW_OUT_MS = 700;
 const BOW_AWAY_MS = 850;
 /** The part of the cast that goes to fetching the bow, when it is still on the back. */
 const FETCH = 0.36;
-/** How long the amulet's light lasts. */
-const MERCY_MS = 1300;
+/** How long the amulet's light takes to spread and to fade (ms). */
+const WARD_OPENS = 350;
+const WARD_FADES = 500;
 
 /** A soft dark patch underfoot. Under the trees there is no sunlit shadow to tie the hero to the ground. */
 const contactShadow = () => {
@@ -128,7 +131,7 @@ function PlayerModel({ id }: { id: string }) {
   const shadow = useMemo(contactShadow, []);
   const arrow = useArrow();
   const glow = useRef<THREE.Mesh>(null);
-  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'] });
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'], beat: 0, wardAt: 0, wardEnds: 0, lit: false });
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -172,7 +175,10 @@ function PlayerModel({ id }: { id: string }) {
     m.going = walking;
     if (!atWalk || m.stride > 0.1) m.settingOff = false;
     if (walking) {
+      const steps = Math.floor(m.stride * 2);
       m.stride += m.useBow && m.drawn ? bowStrides(step, m.heading, atWalk) : heroStrides(step, pace, m.heading, atWalk);
+      // A foot comes down at the start and the middle of every stride.
+      if (Math.floor(m.stride * 2) > steps) footstep(pace === 2 ? 'sprint' : atWalk ? 'walk' : 'run');
       // Turn the legs smoothly when the direction changes.
       let d = Math.atan2(dx, dz) - controller.yaw - m.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -246,9 +252,13 @@ function PlayerModel({ id }: { id: string }) {
     const gather = gathering(p);
     const bandaging = p.cast?.ability === 'bandage';
     const push = opening(p);
+    const beat = gather ? toolBeat(now / 1000, gather) : 0;
+    if (gather && beat > m.beat && m.beat) toolBlow(gather);
+    m.beat = beat;
 
     dressHero(rig, {
       equipment: p.equipment,
+      arrows: p.quiver > 0,
       upgrades: p.upgrades,
       draw: m.draw,
       bow: m.bow,
@@ -297,15 +307,24 @@ function PlayerModel({ id }: { id: string }) {
       rig.point('hand_r', STRING_HAND, arrow.position);
       arrow.lookAt(rig.point('hand_l', BOW_HAND, nockTo));
     }
-    // The amulet at work: a ring of light opens around the hero, who glows and fades.
-    const since = (now - a.mercyAt) / MERCY_MS;
-    if (glow.current) {
-      glow.current.visible = since < 1;
-      if (since < 1) {
-        glow.current.scale.setScalar(0.4 + 2.2 * Math.sqrt(since));
-        (glow.current.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - since);
-      }
-      if (since < 1.2) setEmissive(rig.root, '#3fe0a0', 0.45 * Math.max(0, 1 - since));
+    // The amulet at work: a ring of light opens around the hero and stays for as long as the ward does, flaring when it turns a blow.
+    const ward = p.auras.find((o) => o.id === 'ward');
+    if (ward && ward.expiresAt !== m.wardEnds) {
+      m.wardEnds = ward.expiresAt;
+      m.wardAt = now;
+    }
+    const left = m.wardEnds - Date.now();
+    if (glow.current && m.lit !== left > 0) {
+      m.lit = glow.current.visible = left > 0;
+      if (!m.lit) setEmissive(rig.root, '#3fe0a0', 0);
+    }
+    if (glow.current && m.lit) {
+      const open = Math.min(1, (now - m.wardAt) / WARD_OPENS);
+      const flare = Math.max(0, 1 - (now - a.hitAt) / 300);
+      const strength = open * Math.min(1, left / WARD_FADES) * (0.75 + 0.1 * Math.sin(now / 160));
+      glow.current.scale.setScalar(0.4 + 0.8 * Math.sqrt(open) + 0.35 * flare);
+      (glow.current.material as THREE.MeshBasicMaterial).opacity = Math.min(1, strength * (0.7 + 0.5 * flare));
+      setEmissive(rig.root, '#3fe0a0', strength * (0.14 + 0.3 * flare));
     }
   });
   return (
@@ -485,7 +504,9 @@ function EnemyModel({ id }: { id: string }) {
     const dead = e.state === 'dead';
     const step = jumped ? 0 : Math.hypot(pos.current.x - fromX, pos.current.z - fromZ);
     if (dt > 0) m.speed += (step / dt - m.speed) * smoothing(dt, 8);
+    const steps = Math.floor(m.stride * 2);
     m.stride += step / kind.stride(m.speed);
+    if (isOgre && !dead && Math.floor(m.stride * 2) > steps) heavyStep(e.pos);
     if (a.swingAt > m.swingAt) {
       m.swingAt = a.swingAt;
       m.swings++;
@@ -613,6 +634,18 @@ function EnemyModel({ id }: { id: string }) {
 // --------------------------------------------------------------------------
 // Gathering nodes
 
+/** Iron ore: near-black and heavy, with a cold shine on its broken faces that tells it from plain rock, and rust where the rain gets at it. */
+const ironOre = (color: string, shine: string) => {
+  const m = new THREE.MeshPhongMaterial({ color, specular: shine, shininess: 9, flatShading: true });
+  m.userData.fixed = true;
+  return m;
+};
+const IRON = ironOre('#45464a', '#2c2e32');
+/** The rich veins below ground are purer. */
+const IRON_RICH = ironOre('#7d8086', '#46494f');
+const IRON_RUST = ironOre('#3a2a22', '#0e0c0b');
+const ORE_LUMPS = [0.21, 0.27].map((r) => new THREE.DodecahedronGeometry(r));
+
 function NodeModel({ id }: { id: string }) {
   const node = get(id) as NodeEntity;
   const group = useRef<THREE.Group>(null);
@@ -625,13 +658,13 @@ function NodeModel({ id }: { id: string }) {
   const rot = ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) * Math.PI * 2;
   useEffect(() => overlay.setPosition(id, x, y, z), [id, x, y, z]);
   useLayoutEffect(() => {
-    // Drop each ore crystal straight down onto the rock so none float.
+    // Drop each lump of ore straight down onto the rock so none float.
     const r = rocks.current;
     const parent = full.current;
     if (!r || !parent) return;
     parent.updateMatrixWorld(true);
     const ray = new THREE.Raycaster();
-    for (const c of parent.children.filter((o) => o.name === 'crystal')) {
+    for (const c of parent.children.filter((o) => o.name === 'lump')) {
       const from = parent.localToWorld(new THREE.Vector3(c.position.x, 10, c.position.z));
       ray.set(from, new THREE.Vector3(0, -1, 0));
       const hit = ray.intersectObject(r, true)[0];
@@ -666,25 +699,18 @@ function NodeModel({ id }: { id: string }) {
               <ForestModel name="rock_a" rotation={[0, rot, 0]} />
               <ForestModel name="rock_b" position={[0.7, 0, -0.8]} rotation={[0, rot + 1, 0]} />
             </group>
-            {/* Ore crystals; their height is snapped onto the rock surface after load. */}
-            {/* Bright, chunky ore so a deposit reads apart from plain rock at a distance. */}
+            {/* Lumps of ore; their height is snapped onto the rock surface after load. */}
             {Array.from({ length: node.nodeType === 'richOre' ? 12 : 9 }, (_, i) => (
               <mesh
                 key={i}
-                name="crystal"
+                name="lump"
                 position={[Math.sin(i * 2.4 + rot) * (0.3 + (i % 3) * 0.32), 0, Math.cos(i * 2.4 + rot) * (0.3 + (i % 3) * 0.32)]}
                 rotation={[i, i * 0.5, 0.4]}
-                scale={[1, 1.6, 1]}
+                scale={[1, 1.25, 0.9]}
+                geometry={ORE_LUMPS[i % 2]}
+                material={i % 5 === 3 ? IRON_RUST : node.nodeType === 'richOre' ? IRON_RICH : IRON}
                 castShadow
-              >
-                <octahedronGeometry args={[0.2 + (i % 2) * 0.06]} />
-                <meshLambertMaterial
-                  color={node.nodeType === 'richOre' ? '#d9ab3c' : '#b8703a'}
-                  emissive={node.nodeType === 'richOre' ? '#7a5208' : '#6a3210'}
-                  emissiveIntensity={0.9}
-                  userData={{ fixed: true }}
-                />
-              </mesh>
+              />
             ))}
           </group>
           <group ref={depleted}>

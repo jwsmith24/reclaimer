@@ -43,6 +43,7 @@
       "name": "Iron Shield",
       "slot": "offHand",
       "armor": 0.1,
+      "blockChance": 0.1,
       "description": "Always up. Just carrying it on your arm turns blows aside.",
       "scrap": {
         "ore": 4,
