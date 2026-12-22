@@ -139,10 +139,15 @@ const WALK_STOP_CLIP = loadClip(walkStopClip);
  */
 const blow = (clip: Clip, from: number, lands: number, to: number, landsMs: number, ms: number) => ({ clip, from, lands, to, landsMs, ms });
 const SLASH_CLIP = loadClip(slashClip);
+const SPIN_CLIP = loadClip(spinClip);
 const SWINGS = {
   forehand: blow(SLASH_CLIP, 0.22, 0.4, 0.56, 150, 520),
   backhand: blow(SLASH_CLIP, 0.42, 0.55, 0.8, 130, 560),
-  spin: blow(loadClip(spinClip), 0.2, 0.44, 0.9, 280, 950),
+  /** Both cuts in one go. */
+  combo: blow(SLASH_CLIP, 0.22, 0.4, 0.8, 150, 850),
+  spin: blow(SPIN_CLIP, 0.2, 0.44, 0.9, 280, 950),
+  /** The end of the spin without the turn: a long step into a wide cut. */
+  lunge: blow(SPIN_CLIP, 0.35, 0.46, 0.9, 170, 800),
   low: blow(LEAP_CLIP, 0.14, 0.25, 0.43, 170, 680),
   heavy: blow(LEAP_CLIP, 0.66, 0.71, 0.98, 80, 1050),
   kick: blow(loadClip(kickClip), 0.2, 0.45, 0.9, 170, 720),
@@ -457,7 +462,7 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   } else if (swing && swinging) {
     // On the move the special blows would lose their footwork, so they become plain ones.
     const plain = m.swing !== 'kick' && m.swing !== 'heavy' && pace > 0.5;
-    const b = plain && swing.clip !== SLASH_CLIP ? SWINGS.forehand : swing;
+    const b = plain && swing.clip !== SLASH_CLIP ? SWINGS[m.swing === 'spin' ? 'forehand' : 'backhand'] : swing;
     const s = m.sinceSwing;
     const t = s < b.landsMs ? mix(b.from, b.lands, s / b.landsMs) : mix(b.lands, b.to, clamp((s - b.landsMs) / (b.ms - b.landsMs), 0, 1));
     const from = m.swing === 'heavy' ? 1 : smooth(s, -20, 60);
