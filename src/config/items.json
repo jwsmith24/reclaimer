@@ -75,6 +75,18 @@
       "scrap": {
         "pelt": 1
       }
+    },
+    "morvaneAmulet": {
+      "name": "Morvane Amulet",
+      "slot": "neck",
+      "grants": "mercy",
+      "description": "Buried with Isaude Morvane, healer of her house. Still warm."
+    }
+  },
+  "keys": {
+    "mineKey": {
+      "name": "Strongbox Key",
+      "description": "Taken from the Mine Ogre. Opens the strongbox at the old ore camp."
     }
   },
   "campfireRecipes": {

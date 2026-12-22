@@ -2,7 +2,7 @@
 // (the E key picks this) and the client (the action prompt shows it), so the
 // prompt always names the thing E would use.
 import type { GameConfig } from './config';
-import type { EnemyEntity, Entity, GameState, PlayerEntity, Vec2 } from './types';
+import type { AbilityId, EnemyEntity, Entity, GameState, PlayerEntity, Vec2 } from './types';
 import { isGear } from './types';
 import { dist, isFacing, type World } from './world';
 
@@ -11,7 +11,7 @@ export function radiusOf(e: Entity, cfg: GameConfig): number {
   if (e.type === 'player') return cfg.player.radius;
   if (e.type === 'enemy') return cfg.enemies.types[e.enemyType].radius;
   if (e.type === 'node') return e.nodeType === 'richOre' ? 1.2 : e.nodeType === 'herb' ? 0.4 : 0.8;
-  if (e.type === 'structure') return e.structure === 'plot' ? 3 : 1;
+  if (e.type === 'structure') return e.structure === 'plot' ? 3 : e.structure === 'tomb' ? 1.5 : 1;
   return 0.5;
 }
 
@@ -20,7 +20,7 @@ export function isLootableBy(e: Entity, playerId: string): e is EnemyEntity {
 }
 
 function isInteractable(e: Entity, playerId: string) {
-  return (e.type === 'node' && !e.readyAt) || e.type === 'bag' || e.type === 'structure' || isLootableBy(e, playerId);
+  return (e.type === 'node' && !e.readyAt) || e.type === 'bag' || (e.type === 'structure' && !e.spent) || isLootableBy(e, playerId);
 }
 
 /** Edge-to-edge distance from a player at `pos` to a decor tree. */
@@ -35,6 +35,15 @@ export function canFellOldTrees(p: PlayerEntity, cfg: GameConfig): boolean {
   const carried = [...Object.values(p.equipment), ...p.bag.map((s) => s?.item)];
   return carried.some((i) => !!i && isGear(i) && (cfg.items.gear[i].axeTier ?? 0) >= need);
 }
+
+/** True when an ability is yours to use: either everyone has it, or you are wearing the gear that grants it. */
+export function hasAbility(equipment: PlayerEntity['equipment'], id: AbilityId, cfg: GameConfig): boolean {
+  if (!Object.values(cfg.items.gear).some((g) => g.grants === id)) return true;
+  return Object.values(equipment).some((g) => g && cfg.items.gear[g].grants === id);
+}
+
+/** True when the key to the miners' strongbox is in the bag. */
+export const hasStrongboxKey = (p: PlayerEntity) => p.bag.some((s) => s?.item === 'mineKey');
 
 /** Fraction of incoming damage absorbed by worn gear, capped well short of immunity. */
 export function totalArmor(equipment: PlayerEntity['equipment'], cfg: GameConfig): number {

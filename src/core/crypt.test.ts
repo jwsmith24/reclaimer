@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+import { Game } from './game';
+import type { EnemyEntity, GameEvent, PlayerEntity, StructureEntity } from './types';
+import { direction, heading, yawTo } from './world';
+
+function setup() {
+  let t = 1_000_000;
+  const game = new Game({ clock: () => t, seed: 1 });
+  const advance = (ms: number) => {
+    const end = t + ms;
+    while (t < end) {
+      t = Math.min(end, t + 100);
+      game.tick();
+    }
+  };
+  const p = () => game.state.entities[game.state.playerId] as PlayerEntity;
+  const teleport = (x: number, z: number, yaw = 0) => {
+    p().pos = { x, z };
+    p().yaw = yaw;
+  };
+  const use = (targetId: string) => game.handle({ type: 'interact', entityId: p().id, targetId });
+  const enemy = (id: string) => game.state.entities[id] as EnemyEntity;
+  const clearCrypt = () => {
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && e.enemyType === 'zombie') e.state = 'dead';
+  };
+  /** Opens the tomb with nothing in the way. */
+  const takeAmulet = () => {
+    clearCrypt();
+    const { tomb } = game.cfg.zone.crypt.interior;
+    teleport(tomb.x, tomb.z - 3);
+    use('crypt-tomb');
+    advance(3200);
+  };
+  const cast = () => game.handle({ type: 'cast', entityId: p().id, ability: 'mercy' });
+  /** Moves the clock without playing out the time between. */
+  const skip = (ms: number) => (t += ms);
+  return { game, advance, skip, p, teleport, use, enemy, clearCrypt, takeAmulet, cast, clock: () => t };
+}
+
+const errors = (events: GameEvent[]) => events.filter((e) => e.type === 'error').map((e) => (e as { message: string }).message);
+
+describe('directions', () => {
+  it('reads north as +z and east as -x', () => {
+    const o = { x: 0, z: 0 };
+    expect(direction(o, { x: 0, z: 10 })).toBe('north');
+    expect(direction(o, { x: -10, z: 0 })).toBe('east');
+    expect(direction(o, { x: 10, z: 0 })).toBe('west');
+    expect(direction(o, { x: 10, z: -10 })).toBe('south-west');
+    expect(heading(yawTo(o, { x: -10, z: 0 }))).toBeCloseTo(90);
+  });
+
+  it('every lead points the way it says', () => {
+    const { game } = setup();
+    const { zone, rumors } = game.cfg;
+    const clues = zone.crypt.clues;
+    for (const c of clues.filter((x) => x.leadsTo)) {
+      const to = clues.find((x) => x.id === c.leadsTo)!;
+      expect(direction(c, to)).toBe(c.heading);
+      expect(`${c.text} ${c.quote}`).toContain(c.heading);
+    }
+    const text = rumors.scripted.find((r) => r.id === 'rumor-crypt')!.text;
+    expect(text).toContain(`${direction(zone.areas[0], clues[0])} of the gate`);
+  });
+});
+
+describe('the way to the crypt', () => {
+  it('starts on the board and counts each clue once', () => {
+    const { game, p, teleport, use } = setup();
+    expect(game.state.rumors.some((r) => r.id === 'rumor-crypt')).toBe(true);
+    game.drainEvents();
+    const camp = game.cfg.zone.crypt.clues[0];
+    teleport(camp.x, camp.z - 2);
+    use(camp.id);
+    use(camp.id);
+    const events = game.drainEvents();
+    expect(game.state.cluesFound).toEqual([camp.id]);
+    expect(events.filter((e) => e.type === 'openPanel' && e.panel === 'clue')).toHaveLength(2);
+    expect(events.filter((e) => e.type === 'notice')).toHaveLength(1);
+    expect(errors(events)).toEqual([]);
+    expect(p().cast).toBeNull();
+  });
+
+  it('leaves every clue, door and spawn standing on open ground', () => {
+    const { game } = setup();
+    const { crypt } = game.cfg.zone;
+    const spots = [...crypt.goblins, ...crypt.interior.zombies, crypt.interior.entry, { x: crypt.door.x - 1.8, z: crypt.door.z }];
+    for (const s of spots) {
+      const at = game.world.resolve({ x: s.x, z: s.z }, 0.5);
+      expect(Math.hypot(at.x - s.x, at.z - s.z)).toBeLessThan(0.05);
+    }
+  });
+
+  it('one goblin at the door brings the others, but not the scout', () => {
+    const { advance, teleport, enemy } = setup();
+    const g = enemy('goblin-1');
+    teleport(g.pos.x - 7, g.pos.z + 5);
+    advance(200);
+    for (const id of ['goblin-0', 'goblin-1', 'goblin-2']) expect(enemy(id).targetId).not.toBeNull();
+    expect(enemy('goblin-scout').targetId).toBeNull();
+  });
+
+  it('the door will not open mid-fight, and leads down and back up', () => {
+    const { game, advance, p, teleport, use, enemy } = setup();
+    const { door } = game.cfg.zone.crypt;
+    teleport(door.x - 1.8, door.z);
+    advance(200);
+    use('crypt-door');
+    expect(errors(game.drainEvents())).toContain('Not while something is trying to kill you');
+    for (const id of ['goblin-0', 'goblin-1', 'goblin-2']) {
+      enemy(id).state = 'dead';
+      enemy(id).targetId = null;
+    }
+    use('crypt-door');
+    // It takes a push first.
+    expect(game.world.inCrypt(p().pos)).toBe(false);
+    advance(door.openSeconds * 1000 + 100);
+    expect(game.world.inCrypt(p().pos)).toBe(true);
+    expect(game.drainEvents().some((e) => e.type === 'travelled')).toBe(true);
+    use('crypt-exit');
+    expect(game.world.inCrypt(p().pos)).toBe(false);
+    expect(Math.hypot(p().pos.x - door.x, p().pos.z - door.z)).toBeLessThan(2.5);
+  });
+});
+
+describe('inside the crypt', () => {
+  it('the walls hold', () => {
+    const { game } = setup();
+    const w = game.world;
+    expect(w.resolve({ x: 320, z: 17 }, 0.5).x).toBeLessThanOrEqual(307.5);
+    // Through the corridor from the hall to the tomb.
+    for (let z = 3; z < 44; z += 0.2) {
+      const at = w.resolve({ x: 300, z }, 0.5);
+      expect(Math.hypot(at.x - 300, at.z - z)).toBeLessThan(0.01);
+    }
+  });
+
+  it('the dead lie still, then take a moment to get up', () => {
+    const { advance, teleport, enemy } = setup();
+    const z = enemy('zombie-0');
+    teleport(z.pos.x - 3, z.pos.z);
+    advance(200);
+    expect(z.targetId).not.toBeNull();
+    const from = { ...z.pos };
+    advance(1000);
+    expect(z.pos).toEqual(from);
+    advance(1500);
+    expect(z.pos).not.toEqual(from);
+  });
+
+  it('dying there drops your pack there, and the board says so', () => {
+    const { game, advance, p, teleport, enemy } = setup();
+    const z = enemy('zombie-0');
+    teleport(z.pos.x - 1.8, z.pos.z);
+    p().hp = 1;
+    advance(4000);
+    expect(p().deaths).toBe(1);
+    const bag = Object.values(game.state.entities).find((e) => e.type === 'bag')!;
+    expect(game.world.inCrypt(bag.pos)).toBe(true);
+    expect(game.state.rumors.some((r) => r.source === 'death' && r.text.includes('the Morvane crypt'))).toBe(true);
+    expect(z.state).not.toBe('dead');
+    expect(z.targetId).toBeNull();
+  });
+
+  it('the tomb gives up its amulet once, and the lead is settled', () => {
+    const { game, p, use, takeAmulet, advance } = setup();
+    takeAmulet();
+    const have = () => p().bag.filter((s) => s?.item === 'morvaneAmulet').length;
+    expect(have()).toBe(1);
+    expect(game.state.flags.amuletFound).toBe(true);
+    expect(game.state.rumors.some((r) => r.id === 'rumor-crypt')).toBe(false);
+    use('crypt-tomb');
+    advance(3500);
+    expect(have()).toBe(1);
+  });
+
+  it('keeps the amulet in the tomb while your bag is full', () => {
+    const { game, p, takeAmulet } = setup();
+    p().bag = p().bag.map(() => ({ item: 'ore', count: 10 }));
+    takeAmulet();
+    expect(errors(game.drainEvents())).toContain('Bag full');
+    expect((game.state.entities['crypt-tomb'] as StructureEntity).spent).toBeFalsy();
+    expect(game.state.flags.amuletFound).toBe(false);
+  });
+});
+
+describe('the amulet', () => {
+  const MINUTE = 60_000;
+  const wear = (g: ReturnType<typeof setup>) => {
+    g.takeAmulet();
+    g.game.handle({ type: 'equip', entityId: g.p().id, bagIndex: g.p().bag.findIndex((s) => s?.item === 'morvaneAmulet') });
+  };
+
+  it('heals only while worn', () => {
+    const g = setup();
+    g.takeAmulet();
+    g.p().hp = 40;
+    g.cast();
+    expect(g.p().hp).toBe(40);
+    wear(g);
+    g.p().hp = 40;
+    g.cast();
+    expect(g.p().hp).toBe(g.p().maxHp);
+  });
+
+  it('works once every 30 minutes, and taking it off does not reset that', () => {
+    const g = setup();
+    wear(g);
+    g.p().hp = 40;
+    g.cast();
+    g.game.handle({ type: 'unequip', entityId: g.p().id, slot: 'neck' });
+    wear(g);
+    // Jump the clock: ticking through half an hour takes seconds.
+    g.skip(29 * MINUTE);
+    g.advance(100);
+    g.p().hp = 40;
+    g.game.drainEvents();
+    g.cast();
+    expect(g.p().hp).toBe(40);
+    expect(errors(g.game.drainEvents())).toContain('Ability is not ready yet');
+    g.advance(MINUTE + 100);
+    g.p().hp = 40;
+    g.cast();
+    expect(g.p().hp).toBe(g.p().maxHp);
+  });
+
+  it('is not wasted at full health, and can not be scrapped', () => {
+    const g = setup();
+    wear(g);
+    g.p().hp = g.p().maxHp;
+    g.cast();
+    expect(g.p().cooldowns.mercy).toBeUndefined();
+    g.game.handle({ type: 'unequip', entityId: g.p().id, slot: 'neck' });
+    const i = g.p().bag.findIndex((s) => s?.item === 'morvaneAmulet');
+    g.teleport(8, -22);
+    g.game.handle({ type: 'scrap', entityId: g.p().id, bagIndex: i, item: 'morvaneAmulet' });
+    expect(g.p().bag[i]?.item).toBe('morvaneAmulet');
+  });
+});

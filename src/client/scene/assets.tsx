@@ -13,6 +13,8 @@ export const ALL_MODELS = [
   'hero.glb',
   'creatures/wolf.glb',
   'creatures/ogre.glb',
+  'creatures/goblin.glb',
+  'creatures/zombie.glb',
   ...['old_pine_a', 'old_pine_b', 'old_pine_c', 'dead_pine'].flatMap((n) => [`forest/${n}.glb`, `forest/${n}_far.glb`]),
   ...['silverleaf', 'silverleaf_cut', 'young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
   ...['grass', 'fern', 'bramble', 'deadwood'].map((n) => `forest/${n}.glb`),
@@ -20,8 +22,12 @@ export const ALL_MODELS = [
     ...['stake_a', 'stake_b', 'stake_c', 'stake_broken', 'stake_rail', 'gate', 'campfire', 'log_seat', 'chest', 'board'],
     ...['barrel', 'crate', 'crate_open', 'sacks', 'ruin_a', 'ruin_b', 'wagon', 'tent', 'tent_torn', 'foundation'],
     ...['lumber_yard', 'saw', 'plank', 'forge', 'weapon_rack', 'tannery', 'tan_frame', 'hide_wolf', 'hide_scraped', 'pelt'],
-    ...['mine', 'mine_cart', 'spoil', 'bones', 'signpost', 'hammer'],
+    ...['mine', 'mine_cart', 'spoil', 'bones', 'signpost', 'hammer', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
+  ...[
+    ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'totem', 'interior', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
+    ...['tomb', 'tomb_lid', 'camp', 'corin', 'spoils', 'hesk', 'maud'],
+  ].map((n) => `crypt/${n}.glb`),
 ];
 
 // Download progress for the loading overlay. GLTFLoader reports through the default manager.

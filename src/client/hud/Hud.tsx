@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } fro
 import { config, sendIntent } from '../store';
 import { loadProgress } from '../scene/assets';
 import { overlay } from '../overlay';
-import { ActionBar, ActionPrompt, BagPanel, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, ZoneLabel } from './Frames';
+import { ActionBar, ActionPrompt, BagPanel, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
+import { Compass } from './Compass';
 import { CombatLog } from './CombatLog';
+import { QuestLog, QuestTracker } from './Quests';
 import { StanceBar } from './StanceBar';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
 
@@ -105,6 +107,7 @@ export function Hud() {
     <div className="hud">
       <div className="vignette" />
       <CombatFlash />
+      <TravelFade />
       <LoadingOverlay />
       <Intro />
       <div className="world-layer" ref={layer}>
@@ -115,9 +118,11 @@ export function Hud() {
         <div className="frame-column">
           <PlayerFrame />
           <DebugPanel />
+          <QuestTracker />
         </div>
         <TargetFrame />
       </div>
+      <Compass />
       <ZoneLabel />
       <Messages />
       <div className="bottom-center">
@@ -129,6 +134,7 @@ export function Hud() {
       <BagPanel />
       <StructurePanels />
       <HexMap />
+      <QuestLog />
       <HelpPanel />
       <Tooltip />
       <PanelRange />

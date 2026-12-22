@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameEvent } from '../../core/types';
+import { hitAmount } from '../overlay';
 import { gameStore, onGameEvent } from '../store';
 import { MAT_NAME } from './Frames';
 
@@ -12,6 +13,11 @@ interface Line {
 const MAX_LINES = 100;
 
 /** Who an entity is, from the reader's point of view. */
+const isGoblin = (id: string) => {
+  const e = gameStore.get()?.entities[id];
+  return e?.type === 'enemy' && e.enemyType === 'goblin';
+};
+
 function nameOf(id: string): string {
   const s = gameStore.get();
   if (!s) return id;
@@ -27,10 +33,10 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
       const dst = e.targetId === me ? 'you' : nameOf(e.targetId);
       const what = e.ability ? `${src === 'You' ? 'Your' : `${src}'s`} ${e.ability}` : src;
       const verb = e.ability || src !== 'You' ? 'hits' : 'hit';
-      return { text: `${what} ${verb} ${dst} for ${e.amount}.`, kind: e.targetId === me ? 'in' : 'out' };
+      return { text: `${what} ${verb} ${dst} for ${hitAmount(e.amount)}.`, kind: e.targetId === me ? 'in' : 'out' };
     }
     case 'healed':
-      return e.amount > 0 ? { text: `Your Bandage heals you for ${e.amount}.`, kind: 'heal' } : null;
+      return Math.round(e.amount) > 0 ? { text: `Your ${e.ability} heals you for ${Math.round(e.amount)}.`, kind: 'heal' } : null;
     case 'missed':
       if (e.text === 'Evade') return { text: `${nameOf(e.targetId)} evades your attack.`, kind: 'miss' };
       return { text: `You avoid ${nameOf(e.sourceId)}'s attack.`, kind: 'miss' };
@@ -39,7 +45,7 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
     case 'interrupted':
       return { text: `${nameOf(e.sourceId)} interrupt${e.sourceId === me ? '' : 's'} ${nameOf(e.targetId)}'s ${e.name}.`, kind: 'miss' };
     case 'howl':
-      return { text: `${nameOf(e.entityId)} howls for help!`, kind: 'warn' };
+      return { text: `${nameOf(e.entityId)} ${isGoblin(e.entityId) ? 'shrieks' : 'howls'} for help!`, kind: 'warn' };
     case 'died':
       return e.entityId === me ? { text: 'You die.', kind: 'death' } : { text: `${nameOf(e.entityId)} dies.`, kind: 'death' };
     case 'itemAdded':

@@ -4,7 +4,7 @@
 import { bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor } from './bag';
 import { loadConfig, type GameConfig, type NodeConfig } from './config';
 import { createInitialState } from './setup';
-import { autoTarget, canFellOldTrees, isLootableBy, nearestInteraction, radiusOf, totalArmor, treeGap } from './interact';
+import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, isLootableBy, nearestInteraction, radiusOf, totalArmor, treeGap } from './interact';
 import type {
   AbilityId,
   BagEntity,
@@ -22,9 +22,11 @@ import type {
   NodeEntity,
   PlayerEntity,
   Rumor,
+  StructureEntity,
   Vec2,
 } from './types';
-import { EQUIP_SLOTS, isGear, MATERIALS, type EquipSlot, isUpgrade, type GearId, type ItemId, type WorkOutput } from './types';
+import { goalProgress, questFor, stepDone } from './quests';
+import { type Quest, EQUIP_SLOTS, isGear, isMaterial, MATERIALS, type EquipSlot, isUpgrade, type GearId, type ItemId, type WorkOutput } from './types';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
@@ -38,8 +40,8 @@ export interface GameOptions {
 
 const DEBUG_GEAR_SETS: Record<DebugGearSet, PlayerEntity['equipment']> = {
   // The best you can wear before the ogre falls.
-  wolfhide: { mainHand: 'ironBlade', offHand: null, head: 'wolfhideHelmet', chest: 'wolfhideJerkin' },
-  iron: { mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor' },
+  wolfhide: { mainHand: 'ironBlade', offHand: null, head: 'wolfhideHelmet', chest: 'wolfhideJerkin', neck: null },
+  iron: { mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor', neck: null },
 };
 
 const ENGAGED_STATES = new Set(['chase', 'attack', 'flee']);
@@ -90,6 +92,7 @@ export class Game {
     }
     this.updateBuildings();
     this.updateRumors();
+    this.updateQuests();
   }
 
   /** Validate and apply one intent from a client. */
@@ -386,7 +389,7 @@ export class Game {
   private castAbility(p: PlayerEntity, id: AbilityId) {
     const now = this.state.now;
     const ab = this.cfg.abilities.abilities[id];
-    if (!ab) return;
+    if (!ab || !hasAbility(p.equipment, id, this.cfg)) return;
     if (p.cast) return this.error(p, 'Another action is in progress');
     if ((!ab.offGcd && now < p.gcdUntil) || now < (p.cooldowns[id] ?? 0)) return this.error(p, 'Ability is not ready yet');
     if (ab.needsTarget) {
@@ -406,7 +409,7 @@ export class Game {
     }
     if (p.energy < ab.energyCost) return this.error(p, 'Not enough energy');
     if (ab.herbCost && bagCount(p.bag, 'herb') < ab.herbCost) return this.error(p, 'You need a herb in your bag');
-    if (id === 'bandage' && p.hp >= p.maxHp) return this.error(p, 'You are already at full health');
+    if (ab.healPercent && p.hp >= p.maxHp) return this.error(p, 'You are already at full health');
 
     if (!ab.offGcd) {
       p.gcdUntil = now + this.cfg.abilities.gcd * 1000;
@@ -433,6 +436,7 @@ export class Game {
 
   private applyAbility(p: PlayerEntity, id: AbilityId) {
     const ab = this.cfg.abilities.abilities[id];
+    if (ab.healPercent) return this.healPlayer(p, Math.round(ab.healPercent * p.maxHp), ab.name);
     const t = this.entity(p.targetId);
     if (!t || t.type !== 'enemy') return;
     const dmg = Math.round(this.variance(this.weaponDamage(p) * (ab.weaponMultiplier ?? 0)));
@@ -442,6 +446,12 @@ export class Game {
     }
     if (ab.interrupts && t.cast?.interruptible) this.interruptEnemy(p, t);
     if (dmg > 0) this.damageEnemy(p, t, dmg, ab.name, false);
+  }
+
+  private healPlayer(p: PlayerEntity, amount: number, ability: string) {
+    const healed = Math.min(amount, p.maxHp - p.hp);
+    p.hp += healed;
+    this.emit({ type: 'healed', targetId: p.id, amount: healed, ability });
   }
 
   /** Breaks an enemy's cast and leaves it reeling for a moment. */
@@ -469,7 +479,9 @@ export class Game {
     if (c.kind === 'gather') {
       if (now >= c.endsAt) {
         p.cast = null;
+        const s = this.entity(c.targetId);
         if (c.treeIndex !== undefined) this.finishChop(p, c.treeIndex);
+        else if (s?.type === 'structure') this.finishOpening(p, s);
         else this.finishGather(p, c.targetId);
       }
       return;
@@ -478,10 +490,7 @@ export class Game {
       const ab = this.cfg.abilities.abilities.bandage;
       const ticks = Math.round(ab.castTime);
       while (c.nextTickAt !== undefined && now >= c.nextTickAt && c.nextTickAt <= c.endsAt) {
-        const amount = Math.round(((ab.healPercent ?? 0) * p.maxHp) / ticks);
-        const healed = Math.min(amount, p.maxHp - p.hp);
-        p.hp += healed;
-        this.emit({ type: 'healed', targetId: p.id, amount: healed });
+        this.healPlayer(p, Math.round(((ab.healPercent ?? 0) * p.maxHp) / ticks), ab.name);
         c.nextTickAt += 1000;
       }
       if (now >= c.endsAt) p.cast = null;
@@ -544,7 +553,7 @@ export class Game {
         .filter(
           (e): e is EnemyEntity =>
             e.type === 'enemy' &&
-            e.enemyType === 'wolf' &&
+            e.enemyType === t.enemyType &&
             e.id !== t.id &&
             e.state === 'idle' &&
             dist(e.pos, t.pos) <= (ec.howlRadius ?? 15),
@@ -654,17 +663,7 @@ export class Game {
     const ridge = this.state.map.hexes.find((h) => h.id === 'ridge');
     if (ridge) ridge.status = 'teaser';
     this.emit({ type: 'notice', message: 'The mine is yours. With the ogre gone, the old seams can be worked again.', tone: 'good' });
-    const learned = Object.values(this.cfg.buildings.buildings)
-      .flatMap((b) => b.workOrders)
-      .filter((w) => w.requires === 'ogreDefeated')
-      .map((w) => this.outputName(w.output));
-    if (learned.length) {
-      this.emit({
-        type: 'notice',
-        message: `Among the ogre's hoard you find the miners' smithing notes. New Forge recipes: ${learned.join(', ')}.`,
-        tone: 'good',
-      });
-    }
+    this.emit({ type: 'notice', message: 'An iron key hangs from the ogre\'s belt. Something in this camp was worth locking up.', tone: 'info' });
     for (const r of this.cfg.rumors.scripted) if (r.trigger === 'ogreDefeated') this.addScriptedRumor(r.id);
   }
 
@@ -752,6 +751,11 @@ export class Game {
     e.swingReadyAt = now + 600;
     e.staggeredUntil = 0;
     for (const s of ec.specials ?? []) e.nextSpecialAt[s.id] = now + s.firstAfterSeconds * 1000;
+    if (ec.riseSeconds) e.staggeredUntil = now + ec.riseSeconds * 1000;
+    if (!ec.packAggro) return;
+    for (const o of Object.values(this.state.entities)) {
+      if (o.type === 'enemy' && o.packId === e.packId && o.state === 'idle') this.aggro(o, targetId);
+    }
   }
 
   private resetEnemy(e: EnemyEntity) {
@@ -795,9 +799,13 @@ export class Game {
       }
       if (ec.wanderRadius > 0) {
         if (now >= e.nextWanderAt) {
-          const a = this.rand() * Math.PI * 2;
-          const r = this.rand() * ec.wanderRadius;
-          e.wanderTarget = { x: e.spawn.x + Math.sin(a) * r, z: e.spawn.z + Math.cos(a) * r };
+          // Somewhere worth the walk: a step or two and a halt looks like a stutter.
+          for (let i = 0; i < 5; i++) {
+            const a = this.rand() * Math.PI * 2;
+            const r = Math.sqrt(this.rand()) * ec.wanderRadius;
+            e.wanderTarget = { x: e.spawn.x + Math.sin(a) * r, z: e.spawn.z + Math.cos(a) * r };
+            if (dist(e.pos, e.wanderTarget) > ec.wanderRadius * 0.8) break;
+          }
           e.nextWanderAt = now + 4000 + this.rand() * 6000;
         }
         if (e.wanderTarget) {
@@ -949,8 +957,96 @@ export class Game {
     if (t.type === 'node') return this.startGather(p, t);
     if (t.type === 'bag') return this.pickUpBag(p, t);
     if (t.type === 'structure') {
-      this.emit({ type: 'openPanel', entityId: p.id, panel: t.structure, structureId: t.id });
+      const { structure } = t;
+      if (structure === 'cryptDoor' || structure === 'cryptExit' || structure === 'tomb') return this.useCrypt(p, t);
+      if (structure === 'strongbox') return this.tryStrongbox(p, t);
+      if (structure === 'board') this.state.quests.forEach((q) => this.startQuest(q));
+      if (structure === 'clue') this.findClue(t.id);
+      this.emit({ type: 'openPanel', entityId: p.id, panel: structure, structureId: t.id });
     }
+  }
+
+  private finishOpening(p: PlayerEntity, s: StructureEntity) {
+    if (s.structure === 'cryptDoor') this.enterCrypt(p);
+    else if (s.structure === 'tomb') this.openTomb(p, s);
+    else if (s.structure === 'strongbox') this.openStrongbox(p, s);
+  }
+
+  // ------------------------------------------------------------------------
+  // The miners' strongbox
+
+  private tryStrongbox(p: PlayerEntity, box: StructureEntity) {
+    const { lockedMessage, openSeconds } = this.cfg.zone.strongbox;
+    if (box.spent) return this.error(p, 'The strongbox is empty');
+    if (!hasStrongboxKey(p)) return this.error(p, lockedMessage);
+    if (this.isEngaged(p)) return this.error(p, 'Not while something is trying to kill you');
+    if (p.cast) return this.error(p, 'Another action is in progress');
+    const now = this.state.now;
+    p.cast = { kind: 'gather', name: 'Turning the key', ability: null, startedAt: now, endsAt: now + openSeconds * 1000, targetId: box.id };
+  }
+
+  /** Uses up the key and teaches every recipe written down inside. */
+  private openStrongbox(p: PlayerEntity, box: StructureEntity) {
+    if (box.spent || !bagRemove(p.bag, 'mineKey', 1)) return;
+    box.spent = true;
+    this.state.flags.recipesFound = true;
+    const learned = Object.values(this.cfg.buildings.buildings)
+      .flatMap((b) => b.workOrders)
+      .filter((w) => w.requires === 'recipesFound')
+      .map((w) => this.outputName(w.output));
+    this.emit({
+      type: 'notice',
+      message: `Inside are the miners' smithing notes. New Forge recipes: ${learned.join(', ')}.`,
+      tone: 'good',
+    });
+  }
+
+  // ------------------------------------------------------------------------
+  // The crypt
+
+  private findClue(id: string) {
+    const { cluesFound } = this.state;
+    if (cluesFound.includes(id)) return;
+    cluesFound.push(id);
+    const { clues } = this.cfg.zone.crypt;
+    this.emit({ type: 'notice', message: `Clue found (${cluesFound.length} of ${clues.length}).`, tone: 'good' });
+  }
+
+  /** The door, the stairs back up, and the tomb. */
+  private useCrypt(p: PlayerEntity, s: StructureEntity) {
+    const { door, interior } = this.cfg.zone.crypt;
+    if (s.structure === 'cryptExit') {
+      this.shakeOffEnemies(p);
+      this.placePlayer(p, { x: door.x - 1.8, z: door.z }, -Math.PI / 2);
+      this.emit({ type: 'travelled', entityId: p.id });
+      return;
+    }
+    if (this.isEngaged(p)) return this.error(p, 'Not while something is trying to kill you');
+    if (s.spent) return this.error(p, 'The tomb is empty');
+    if (p.cast) return this.error(p, 'Another action is in progress');
+    const now = this.state.now;
+    const [name, seconds] = s.structure === 'cryptDoor' ? ['Forcing the door', door.openSeconds] : ['Shifting the lid', interior.tomb.openSeconds];
+    p.cast = { kind: 'gather', name, ability: null, startedAt: now, endsAt: now + seconds * 1000, targetId: s.id };
+  }
+
+  private enterCrypt(p: PlayerEntity) {
+    if (p.cast) this.cancelCast(p, null);
+    this.placePlayer(p, this.cfg.zone.crypt.interior.entry, 0);
+    this.emit({ type: 'travelled', entityId: p.id });
+  }
+
+  private openTomb(p: PlayerEntity, tomb: StructureEntity) {
+    if (tomb.spent) return;
+    const g: GearId = 'morvaneAmulet';
+    if (!bagAdd(p.bag, g, 1, this.cfg.player.stackSize)) return this.error(p, 'Bag full');
+    tomb.spent = true;
+    this.state.flags.amuletFound = true;
+    this.emit({ type: 'itemAdded', entityId: p.id, item: g, count: 1 });
+    this.emit({
+      type: 'notice',
+      message: `You lift the ${this.cfg.items.gear[g].name} from the tomb. It is warm. Click it in your bag to put it on.`,
+      tone: 'good',
+    });
   }
 
   private startGather(p: PlayerEntity, node: NodeEntity) {
@@ -1029,7 +1125,7 @@ export class Game {
     if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the outpost stash');
     let n = 0;
     p.bag.forEach((s, i) => {
-      if (!s || isGear(s.item)) return;
+      if (!s || !isMaterial(s.item)) return;
       this.state.stash[s.item] += s.count;
       n += s.count;
       p.bag[i] = null;
@@ -1043,6 +1139,7 @@ export class Game {
     if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the outpost stash');
     if (!isGear(item) || p.bag[bagIndex]?.item !== item) return;
     const gc = this.cfg.items.gear[item];
+    if (!gc.scrap) return this.error(p, `The ${gc.name} is not something you break down`);
     p.bag[bagIndex] = null;
     for (const [m, n] of Object.entries(gc.scrap)) this.state.stash[m as Material] += n ?? 0;
     this.emit({ type: 'notice', message: `You break down the ${gc.name}. The scraps are in the stash.`, tone: 'good' });
@@ -1183,6 +1280,37 @@ export class Game {
   private addRumor(r: Rumor) {
     this.state.rumors.push(r);
     this.emit({ type: 'rumorAdded', rumorId: r.id });
+    const quest = questFor(r, this.cfg);
+    if (quest) this.state.quests.push(quest);
+  }
+
+  private startQuest(q: Quest) {
+    if (q.status !== 'offered') return;
+    q.status = 'active';
+    this.emit({ type: 'questStarted', questId: q.id, name: q.name });
+  }
+
+  private updateQuests() {
+    const { state } = this;
+    const p = this.player(state.playerId);
+    if (!p) return;
+    for (const q of state.quests) {
+      if (q.status === 'done') continue;
+      let moved = false;
+      for (const s of q.steps) {
+        if (stepDone(s)) continue;
+        const have = goalProgress(s.goal, state, p, this.cfg, this.world);
+        if (have <= s.have) continue;
+        s.have = have;
+        moved = true;
+      }
+      if (stepDone(q.steps[q.steps.length - 1])) {
+        q.status = 'done';
+        this.emit({ type: 'questCompleted', questId: q.id, name: q.name });
+      } else if (moved) this.startQuest(q);
+    }
+    // Recovered packs would only pile up in the log.
+    state.quests = state.quests.filter((q) => q.status !== 'done' || q.steps[0].goal.type !== 'recovered');
   }
 
   private updateRumors() {
@@ -1195,6 +1323,7 @@ export class Game {
         const e = this.state.entities[c.entityId];
         clear = !e || (e.type === 'enemy' && e.state === 'dead');
       }
+      if (c.type === 'flag') clear = this.state.flags[c.flag];
       if (clear) this.emit({ type: 'rumorCleared', rumorId: r.id });
       else keep.push(r);
     }
@@ -1261,10 +1390,11 @@ export class Game {
       case 'fullHeal':
         p.hp = p.maxHp;
         p.energy = p.maxEnergy;
+        p.cooldowns = {};
         return;
       case 'equipSet':
-        // Replaces every slot, so the fight is tested in exactly this set. The bag is untouched.
-        p.equipment = { ...DEBUG_GEAR_SETS[a.set] };
+        // Replaces weapon and armor, so the fight is tested in exactly this set. The amulet and the bag are untouched.
+        p.equipment = { ...DEBUG_GEAR_SETS[a.set], neck: p.equipment.neck };
         return;
       case 'teleport': {
         if (p.cast) this.cancelCast(p, null);
@@ -1272,6 +1402,9 @@ export class Game {
         this.shakeOffEnemies(p);
         const base = this.cfg.zone.respawnPoint;
         if (a.to === 'base') return this.placePlayer(p, base, 0);
+        if (a.to === 'insideCrypt') return this.enterCrypt(p);
+        // On the trail to the crypt, short of its goblins.
+        if (a.to === 'crypt') return this.placePlayer(p, { x: 50, z: 50 }, yawTo({ x: 50, z: 50 }, this.cfg.zone.crypt.door));
         // In front of the ogre's post on the outpost side, just outside his notice.
         const post = this.cfg.zone.ogre;
         const f = (this.cfg.enemies.types.ogre.aggroRadius + 5) / dist(post, base);

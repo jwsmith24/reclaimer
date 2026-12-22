@@ -1,7 +1,7 @@
-import { isGear, type BagSlot, type ItemId } from './types';
+import { isMaterial, type BagSlot, type ItemId } from './types';
 
-/** Gear never stacks. */
-const cap = (item: ItemId, stackSize: number) => (isGear(item) ? 1 : stackSize);
+/** Only materials stack. */
+const cap = (item: ItemId, stackSize: number) => (isMaterial(item) ? stackSize : 1);
 
 /** How many of `item` fit in the bag. */
 export function bagSpaceFor(bag: (BagSlot | null)[], item: ItemId, stackSize: number): number {

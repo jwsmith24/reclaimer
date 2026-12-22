@@ -3,7 +3,7 @@
 // overlay projects registered HTML elements onto the canvas.
 import * as THREE from 'three';
 import { config, gameStore, onGameEvent } from './store';
-import { isGear } from '../core/types';
+import { isGear, isMaterial } from '../core/types';
 
 interface Anchor {
   el: HTMLElement;
@@ -84,6 +84,12 @@ export const overlay = {
 
 const LABEL: Record<string, string> = { wood: 'Wood', ore: 'Ore', herb: 'Herb', plank: 'Plank', pelt: 'Wolf Pelt', meat: 'Wolf Meat' };
 
+/**
+ * Health regenerates in fractions, so a killing blow or a heal to full can be worth a fraction too.
+ * Players only ever see whole numbers, and a hit never reads as 0.
+ */
+export const hitAmount = (amount: number) => Math.max(1, Math.round(amount));
+
 // Floating combat text from core events.
 onGameEvent((e) => {
   const s = gameStore.get();
@@ -94,12 +100,12 @@ onGameEvent((e) => {
       const onMe = e.targetId === me;
       const big = !!e.ability && !e.auto && e.amount >= 40;
       const cls = onMe ? 'fct-taken' : e.auto ? 'fct-auto' : 'fct-ability';
-      overlay.spawn(e.targetId, onMe ? `-${e.amount}` : String(e.amount), big ? `${cls} big` : cls);
+      overlay.spawn(e.targetId, onMe ? `-${hitAmount(e.amount)}` : String(hitAmount(e.amount)), big ? `${cls} big` : cls);
       if (onMe && e.ability) overlay.spawn(me, e.ability, 'fct-taken small', 2.7);
       return;
     }
     case 'healed':
-      if (e.amount > 0) overlay.spawn(e.targetId, `+${e.amount}`, 'fct-heal');
+      if (Math.round(e.amount) > 0) overlay.spawn(e.targetId, `+${Math.round(e.amount)}`, 'fct-heal');
       return;
     case 'missed':
       overlay.spawn(e.targetId, e.text, 'fct-miss');
@@ -108,10 +114,12 @@ onGameEvent((e) => {
       overlay.spawn(e.targetId, 'Interrupted!', 'fct-interrupt big', 3.6);
       return;
     case 'itemAdded':
-      overlay.spawn(e.entityId, isGear(e.item) ? `+ ${config.items.gear[e.item].name}` : `+${e.count} ${LABEL[e.item] ?? e.item}`, 'fct-loot', 2.5);
+      overlay.spawn(e.entityId, isMaterial(e.item) ? `+${e.count} ${LABEL[e.item] ?? e.item}` : `+ ${isGear(e.item) ? config.items.gear[e.item].name : config.items.keys[e.item].name}`, 'fct-loot', 2.5);
       return;
-    case 'howl':
-      overlay.spawn(e.entityId, 'Howls for help!', 'fct-howl', 1.8);
+    case 'howl': {
+      const who = s.entities[e.entityId];
+      overlay.spawn(e.entityId, who?.type === 'enemy' && who.enemyType === 'goblin' ? 'Shrieks for help!' : 'Howls for help!', 'fct-howl', 1.8);
       return;
+    }
   }
 });

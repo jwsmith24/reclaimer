@@ -31,7 +31,7 @@ const GHOST = 0.14;
  * Fades its models while they block the view of the player, and lets clicks through. The size is the box to test:
  * width and depth around the middle, and height from the ground.
  */
-function SeeThrough({ size: [w, height, d], children, ...props }: { size: [number, number, number] } & ThreeElements['group']) {
+export function SeeThrough({ size: [w, height, d], children, ...props }: { size: [number, number, number] } & ThreeElements['group']) {
   const group = useRef<THREE.Group>(null);
   const opacity = useRef(1);
   const tmp = useMemo(() => ({ ray: new THREE.Ray(), to: new THREE.Vector3(), hit: new THREE.Vector3() }), []);
@@ -161,7 +161,7 @@ const TONGUES = [
 ];
 
 /** Overlapping tongues of flame that stretch and lean on their own rhythms. */
-function Flames() {
+export function Flames() {
   const group = useRef<THREE.Group>(null);
   const geometry = useMemo(() => {
     const profile = [0, 0.08, 0.25, 0.45, 0.7, 0.88, 1].map((t) => new THREE.Vector2(Math.sin(Math.PI * Math.pow(t, 0.55)) * (1 - t * 0.35) + 0.001, t));
@@ -380,6 +380,26 @@ export function Outpost() {
 // --------------------------------------------------------------------------
 // The abandoned mine camp and the ridge beyond it
 
+/** The miners' strongbox. The lid stands open once the ogre's key has turned in it. */
+function Strongbox() {
+  const { x, z, yaw } = config.zone.strongbox;
+  const lid = useRef<THREE.Group>(null);
+  const open = useGame((s) => s.flags.recipesFound);
+  const swing = useRef(open ? 1 : 0);
+  useFrame((_, dt) => {
+    swing.current += ((open ? 1 : 0) - swing.current) * smoothing(dt, 4);
+    lid.current?.rotation.set(-1.85 * swing.current, 0, 0);
+  });
+  return (
+    <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...clickable('strongbox', 'interact')}>
+      <Prop name="strongbox" />
+      <group ref={lid} position={[0, 0.72, -0.46]}>
+        <Prop name="strongbox_lid" />
+      </group>
+    </group>
+  );
+}
+
 export function MineCamp() {
   const c = config.zone.camp;
   const r = config.zone.ridge;
@@ -399,6 +419,7 @@ export function MineCamp() {
       <Placed name="crate_open" x={c.x + 12} z={c.z + 2} yaw={0.7} />
       <Placed name="crate_open" x={c.x - 12} z={c.z + 2} yaw={1.4} />
       <Placed name="barrel" x={c.x + 11} z={c.z + 3.2} />
+      <Strongbox />
       {/* Rockfall at the ridge pass */}
       {[[-3, 2], [0, 4], [3, 1], [5, 5], [-1, 7], [2, 8]].map(([dx, dz], i) => (
         <ForestModel

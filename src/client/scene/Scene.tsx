@@ -1,9 +1,10 @@
-import { Suspense, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { world } from '../store';
+import { CryptGrounds, CryptInterior } from './Crypt';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
 import { Drizzle, MIST_END } from './Forest';
@@ -13,6 +14,19 @@ import { preloadModels, SceneReady } from './assets';
 preloadModels();
 
 const MIST = '#87919a';
+const DARKNESS = '#07080a';
+/** Below ground the camera stays this close, or the far walls would be lost in the dark. */
+const CRYPT_CAM_DIST = 13;
+
+/** Whether the player is under the crypt. */
+function useBelow() {
+  const [below, setBelow] = useState(false);
+  useFrame(() => {
+    const now = world.inCrypt(controller.pos);
+    if (now !== below) setBelow(now);
+  });
+  return below;
+}
 
 /** Runs input and prediction first, then places the orbit camera. */
 function CameraRig() {
@@ -28,7 +42,7 @@ function CameraRig() {
     const sp = Math.sin(controller.camPitch);
     const fx = Math.sin(controller.camYaw);
     const fz = Math.cos(controller.camYaw);
-    let dist = controller.camDist;
+    let dist = world.inCrypt(controller.pos) ? Math.min(CRYPT_CAM_DIST, controller.camDist) : controller.camDist;
     const cam = new THREE.Vector3();
     // Pull the camera in if terrain would block it.
     for (let i = 0; i < 6; i++) {
@@ -44,7 +58,7 @@ function CameraRig() {
 }
 
 /** Sun with a shadow frustum that follows the player. */
-function Sun() {
+function Sun({ visible }: { visible: boolean }) {
   const light = useRef<THREE.DirectionalLight>(null);
   const { scene } = useThree();
   useEffect(() => {
@@ -60,6 +74,7 @@ function Sun() {
   return (
     <directionalLight
       ref={light}
+      visible={visible}
       intensity={2.1}
       color="#e9e4d8"
       castShadow
@@ -83,21 +98,30 @@ function OverlaySync() {
 }
 
 export function Scene() {
+  const below = useBelow();
   return (
     <>
-      {/* Cold overcast: weak pale sun, gray sky light, and mist that eats the treeline */}
-      <color attach="background" args={[MIST]} />
-      <fog attach="fog" args={[MIST, 12, MIST_END]} />
-      <hemisphereLight args={['#b9c6d2', '#4a463a', 2.4]} />
-      <Sun />
+      {/* Cold overcast: weak pale sun, gray sky light, and mist that eats the treeline. Below, only firelight. */}
+      <color attach="background" args={[below ? DARKNESS : MIST]} />
+      <fog attach="fog" args={below ? [DARKNESS, 14, 38] : [MIST, 12, MIST_END]} />
+      <hemisphereLight args={['#b9c6d2', '#4a463a', 2.4]} intensity={below ? 0.55 : 2.4} />
+      <Sun visible={!below} />
       <CameraRig />
       <Suspense fallback={null}>
-        <Terrain />
-        <Environment />
+        <group visible={!below}>
+          <Terrain />
+          <Environment />
+          <CryptGrounds />
+        </group>
+        <group visible={below}>
+          <CryptInterior />
+        </group>
         <Entities />
         <SceneReady />
       </Suspense>
-      <Drizzle />
+      <group visible={!below}>
+        <Drizzle />
+      </group>
       <OverlaySync />
     </>
   );

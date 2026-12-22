@@ -8,6 +8,7 @@ import type {
   NodeEntity,
   PlayerEntity,
   StructureEntity,
+  StructureKind,
   Vec2,
 } from './types';
 
@@ -73,7 +74,7 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     sprinting: false,
     sprintWanted: false,
     bag: Array.from({ length: p.bagSlots }, () => null),
-    equipment: { mainHand: 'woodenSword', offHand: null, head: null, chest: null },
+    equipment: { mainHand: 'woodenSword', offHand: null, head: null, chest: null, neck: null },
     upgrades: [],
     auras: [],
     deaths: 0,
@@ -102,6 +103,15 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     add(st);
   }
 
+  const { crypt } = zone;
+  const place = (id: string, structure: StructureKind, at: { x: number; z: number; name: string }) =>
+    add({ id, type: 'structure', structure, name: at.name, pos: { x: at.x, z: at.z } });
+  place('strongbox', 'strongbox', zone.strongbox);
+  place('crypt-door', 'cryptDoor', crypt.door);
+  place('crypt-exit', 'cryptExit', crypt.interior.exit);
+  place('crypt-tomb', 'tomb', crypt.interior.tomb);
+  for (const c of crypt.clues) place(c.id, 'clue', c);
+
   zone.nodes.forEach((n, i) => {
     const node: NodeEntity = {
       id: `node-${n.type}-${i}`,
@@ -121,6 +131,9 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   }
   add(createEnemy(cfg, zone.ogre.id, 'ogre', zone.ogre, zone.ogre.yaw, null));
 
+  for (const g of crypt.goblins) add(createEnemy(cfg, g.id, 'goblin', { x: g.x, z: g.z }, g.yaw, g.pack));
+  crypt.interior.zombies.forEach((z, i) => add(createEnemy(cfg, `zombie-${i}`, 'zombie', { x: z.x, z: z.z }, z.yaw, null)));
+
   const cellSize = zone.fog.cellSize;
   const cols = Math.ceil((zone.forest.maxX - zone.forest.minX) / cellSize);
   const rows = Math.ceil((zone.forest.maxZ - zone.forest.minZ) / cellSize);
@@ -139,6 +152,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     },
     felledTrees: {},
     rumors: [],
+    quests: [],
     map: {
       hexes: [
         { id: 'outpost', name: zone.outpost.name, q: 0, r: 1, status: 'revealed' },
@@ -150,7 +164,8 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, ironBladeCrafted: false },
+    flags: { ogreDefeated: false, recipesFound: false, ironBladeCrafted: false, amuletFound: false },
+    cluesFound: [],
     stats: { autoAttackDamage: 0, abilityDamage: 0, enemiesKilled: 0, bagsRecovered: 0 },
     tuning: {
       energyRegen: cfg.player.energyRegenPerSecond,

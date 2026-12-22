@@ -1,28 +1,31 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { EnemyEntity, Entity, NodeEntity, PlayerEntity } from '../../core/types';
+import type { EnemyEntity, EnemyType, Entity, NodeEntity, PlayerEntity, StructureKind } from '../../core/types';
 import type { EnemySpecialConfig } from '../../core/config';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
 import { clickable, smoothing, useEntityIds } from './common';
-import { OGRE_STRIDE, poseOgre, poseWolf, useRig, wolfStride } from './creatures';
+import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseGoblin, poseOgre, poseZombie, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
+import { Trail } from './trail';
+import { poseWolf, wolfStride } from './wolf';
 import { ForestModel, MIST_END } from './Forest';
-import { dressHero, groundHero, heroStrides, poseHero, type HeroMotion } from './hero';
+import { backingUp, dressHero, groundHero, heroStrides, poseHero, stillSwinging, WALK_LEAD, type HeroMotion, type Swing } from './hero';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
 
 /** Timestamps of recent hits and swings per entity, for simple reactive animation. */
-const anim = new Map<string, { hitAt: number; swingAt: number; howlAt: number; ability: string | null }>();
+const anim = new Map<string, { hitAt: number; swingAt: number; howlAt: number; mercyAt: number; ability: string | null }>();
 const animOf = (id: string) => {
   let a = anim.get(id);
-  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, howlAt: -1e9, ability: null }));
+  if (!a) anim.set(id, (a = { hitAt: -1e9, swingAt: -1e9, howlAt: -1e9, mercyAt: -1e9, ability: null }));
   return a;
 };
 onGameEvent((e) => {
   if (e.type === 'howl') animOf(e.entityId).howlAt = performance.now();
+  if (e.type === 'healed' && e.ability === config.abilities.abilities.mercy.name) animOf(e.targetId).mercyAt = performance.now();
   if (e.type === 'damageDealt') {
     animOf(e.targetId).hitAt = performance.now();
     const src = animOf(e.sourceId);
@@ -54,12 +57,37 @@ function gathering(p: PlayerEntity): 'chop' | 'mine' | 'pick' | null {
   return n.nodeType === 'tree' ? 'chop' : n.nodeType === 'herb' ? 'pick' : 'mine';
 }
 
+/** The blow each ability strikes, by its name in the combat events. Anything else is a plain slash. */
+const { strike, hamstring, heavySwing, kick } = config.abilities.abilities;
+const SWINGS_OF: Record<string, Swing[] | undefined> = {
+  [strike.name]: ['combo', 'lunge', 'spin'],
+  [hamstring.name]: ['low'],
+  [heavySwing.name]: ['heavy'],
+  [kick.name]: ['kick'],
+};
+/** Picks one of an ability's blows at random, but never the same as last time when there is a choice. */
+function pickSwing(ability: string, last: Swing | undefined): Swing | undefined {
+  const all = SWINGS_OF[ability];
+  const fresh = all && all.length > 1 ? all.filter((s) => s !== last) : all;
+  return fresh?.[Math.floor(Math.random() * fresh.length)];
+}
+
+/** How much of the opening clip each thing gets: a push for the door, a long heave for the tomb's lid. */
+const OPENING: Partial<Record<StructureKind, [number, number]>> = { cryptDoor: [0.05, 0.42], tomb: [0.05, 0.68], strongbox: [0.05, 0.42] };
+function opening(p: PlayerEntity): number | null {
+  const s = p.cast?.kind === 'gather' && p.cast.targetId ? get(p.cast.targetId) : undefined;
+  const span = s?.type === 'structure' ? OPENING[s.structure] : undefined;
+  return span ? THREE.MathUtils.lerp(...span, castProgress(p.cast!)) : null;
+}
+
 /** The weapon comes out for a fight and goes back over the shoulder a few seconds after it, unless Z drew it. */
 const SHEATHE_AFTER = 6000;
 /** How long drawing and sheathing take. A fight hurries the draw. */
 const DRAW_MS = 750;
 const DRAW_IN_FIGHT_MS = 480;
 const SHEATHE_MS = 950;
+/** How long the amulet's light lasts. */
+const MERCY_MS = 1300;
 
 /** A soft dark patch underfoot. Under the trees there is no sunlit shadow to tie the hero to the ground. */
 const contactShadow = () => {
@@ -85,7 +113,8 @@ function PlayerModel({ id }: { id: string }) {
   const inner = useRef<THREE.Group>(null);
   const rig = useRig('hero.glb');
   const shadow = useMemo(contactShadow, []);
-  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, byHand: false, facing: false, swingAt: -1e9, swings: 0, swing: null as HeroMotion['swing'] });
+  const glow = useRef<THREE.Mesh>(null);
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'] });
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -115,6 +144,19 @@ function PlayerModel({ id }: { id: string }) {
     // Backing up and being slowed still use full strides, only fewer of them.
     const pace = !walking ? 0 : controller.sprintingNow ? 2 : 1;
     const atWalk = uiStore.get().walking && !controller.sprintingNow ? 1 : 0;
+    if (walking && !m.going) {
+      const course = Math.atan2(dx, dz) - controller.yaw;
+      m.settingOff = !!atWalk && m.pace < 0.2 && !backingUp(Math.atan2(Math.sin(course), Math.cos(course)));
+      if (m.settingOff) m.stride = WALK_LEAD;
+      m.setOffStride = m.stride;
+    } else if (!walking && m.going) {
+      // A step or more of walking ends by bringing the feet together.
+      const walked = m.walk > 0.5 && !backingUp(m.heading) && m.stride - m.setOffStride > 0.25;
+      m.stoppedAt = walked ? now : -1e9;
+      m.leftAhead = THREE.MathUtils.euclideanModulo(m.stride + 0.1, 1) < 0.5;
+    }
+    m.going = walking;
+    if (!atWalk || m.stride > 0.1) m.settingOff = false;
     if (walking) {
       m.stride += heroStrides(step, pace, m.heading, atWalk);
       // Turn the legs smoothly when the direction changes.
@@ -135,10 +177,14 @@ function PlayerModel({ id }: { id: string }) {
     const bank = dt > 0 ? THREE.MathUtils.clamp((bend / dt) * 0.07 * m.pace * (1 - 0.7 * m.walk), -0.24, 0.24) : 0;
     m.bank += (bank - m.bank) * smoothing(dt, 7);
 
-    if (a.swingAt > m.swingAt) {
-      m.swingAt = a.swingAt;
-      const { kick, heavySwing } = config.abilities.abilities;
-      m.swing = a.ability === kick.name ? 'kick' : a.ability === heavySwing.name ? 'heavy' : m.swings++ % 2 ? 'across' : 'down';
+    if (a.swingAt > m.seenSwingAt) {
+      m.seenSwingAt = a.swingAt;
+      const special = a.ability ? pickSwing(a.ability, m.lastSwing[a.ability]) : undefined;
+      if (a.ability && special) m.lastSwing[a.ability] = special;
+      if (special || !stillSwinging(m.swing, now - m.swingAt)) {
+        m.swingAt = a.swingAt;
+        m.swing = special ?? (m.swings++ % 2 ? 'backhand' : 'forehand');
+      }
     }
     const target = p.targetId ? get(p.targetId) : undefined;
     const facingFoe = target?.type === 'enemy' && target.state !== 'dead' && Math.hypot(target.pos.x - x, target.pos.z - z) < 12;
@@ -167,12 +213,13 @@ function PlayerModel({ id }: { id: string }) {
     else m.draw = Math.max(0, m.draw - (dt * 1000) / SHEATHE_MS);
     const gather = gathering(p);
     const bandaging = p.cast?.ability === 'bandage';
+    const push = opening(p);
 
     dressHero(rig, {
       equipment: p.equipment,
       upgrades: p.upgrades,
       draw: m.draw,
-      holding: gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather || bandaging ? 'nothing' : undefined,
+      holding: gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather || bandaging || push !== null ? 'nothing' : undefined,
     });
     const float = poseHero(
       rig,
@@ -187,9 +234,13 @@ function PlayerModel({ id }: { id: string }) {
         drawn: m.draw > 0.7,
         draw: m.draw,
         hasShield: p.equipment.offHand === 'ironShield',
-        shield: p.equipment.offHand === 'ironShield' && m.draw > 0.7 && !gather && !bandaging,
+        shield: p.equipment.offHand === 'ironShield' && m.draw > 0.7 && !gather && !bandaging && push === null,
         gather,
         bandaging,
+        opening: push,
+        settingOff: m.settingOff,
+        sinceStop: now - m.stoppedAt,
+        leftAhead: m.leftAhead,
         windUp: windingUp ? castProgress(p.cast!) : null,
         swing: m.swing,
         sinceSwing: now - m.swingAt,
@@ -200,10 +251,24 @@ function PlayerModel({ id }: { id: string }) {
     // Running legs are already smooth, and easing them any more would only make them lag.
     rig.settle(smoothing(dt, 26 + 50 * Math.min(1, m.pace)));
     groundHero(rig, inner.current, float);
+    // The amulet at work: a ring of light opens around the hero, who glows and fades.
+    const since = (now - a.mercyAt) / MERCY_MS;
+    if (glow.current) {
+      glow.current.visible = since < 1;
+      if (since < 1) {
+        glow.current.scale.setScalar(0.4 + 2.2 * Math.sqrt(since));
+        (glow.current.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - since);
+      }
+      if (since < 1.2) setEmissive(rig.root, '#3fe0a0', 0.45 * Math.max(0, 1 - since));
+    }
   });
   return (
     <group ref={group}>
       <primitive object={shadow} />
+      <mesh ref={glow} position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false} raycast={() => null}>
+        <ringGeometry args={[0.72, 1, 48]} />
+        <meshBasicMaterial color="#7dffc8" transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </mesh>
       <group ref={inner}>
         <primitive object={rig.root} />
       </group>
@@ -214,8 +279,25 @@ function PlayerModel({ id }: { id: string }) {
 // --------------------------------------------------------------------------
 // Enemies
 
-/** Simple unseen shapes that take the clicks: center height, then width, height and depth. */
-const HIT_BOX = { wolf: { y: 0.75, size: [0.7, 1.3, 2.2] }, ogre: { y: 2.05, size: [3, 4.1, 2.2] } } as const;
+interface Creature {
+  pose: (r: Rig, m: Motion, body: THREE.Object3D) => void;
+  /** Meters per stride at a speed. */
+  /** Points on the soles of its feet, for those whose clips were made for another build. */
+  soles: [string, THREE.Vector3][] | null;
+  /** How tightly its bones follow the pose: high for quick feet, low for weight. */
+  settle: number;
+  stride: (speed: number) => number;
+  /** A simple unseen shape that takes the clicks: center height, then width, height and depth. */
+  hit: { y: number; size: [number, number, number] };
+  /** How high the loot sparkle floats over the corpse. */
+  sparkle: number;
+}
+const CREATURES: Record<EnemyType, Creature> = {
+  wolf: { pose: poseWolf, stride: wolfStride, soles: null, settle: 140, hit: { y: 0.75, size: [0.7, 1.3, 2.2] }, sparkle: 1.1 },
+  ogre: { pose: poseOgre, stride: () => OGRE_STRIDE, soles: OGRE_SOLES, settle: 22, hit: { y: 2.05, size: [3, 4.1, 2.2] }, sparkle: 2.4 },
+  goblin: { pose: poseGoblin, stride: goblinStride, soles: GOBLIN_SOLES, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
+  zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
+};
 
 const TELEGRAPH_LIFT = 0.1;
 const tv = new THREE.Vector3();
@@ -283,15 +365,23 @@ function EnemyModel({ id }: { id: string }) {
   const inner = useRef<THREE.Group>(null);
   const initial = get(id) as EnemyEntity;
   const isOgre = initial.enemyType === 'ogre';
-  const radius = config.enemies.types[initial.enemyType].radius;
+  const kind = CREATURES[initial.enemyType];
+  // Some of the crypt's dead never knelt.
+  const stands = /[13]$/.test(id);
+  const { radius, riseSeconds = 0 } = config.enemies.types[initial.enemyType];
   const pos = useRef(new THREE.Vector3(initial.pos.x, h(initial.pos.x, initial.pos.z), initial.pos.z));
   const yaw = useRef(initial.yaw);
-  const rig = useRig(isOgre ? 'creatures/ogre.glb' : 'creatures/wolf.glb');
+  const rig = useRig(`creatures/${initial.enemyType}.glb`);
   // What the pose needs to remember between frames
   const track = useRef({
     speed: 0,
     stride: 0,
+    turning: 0,
+    trail: new Trail(),
+    swingAt: -1e9,
+    swings: 0,
     offset: Math.abs(initial.pos.x * 7.3 + initial.pos.z * 3.1) % 20,
+    roseAt: initial.state === 'idle' ? null : (-1e9 as number | null),
     diedAt: initial.state === 'dead' ? -1e9 : null as number | null,
     cast: null as string | null,
     slamAt: -1e9,
@@ -304,16 +394,25 @@ function EnemyModel({ id }: { id: string }) {
     const m = track.current;
     const fromX = pos.current.x;
     const fromZ = pos.current.z;
-    const k = smoothing(dt, e.state === 'dead' ? 30 : 10);
     // Snap after respawns or big jumps instead of sliding across the map.
     const jumped = Math.hypot(pos.current.x - e.pos.x, pos.current.z - e.pos.z) > 8;
-    if (jumped) pos.current.set(e.pos.x, 0, e.pos.z);
-    pos.current.x += (e.pos.x - pos.current.x) * k;
-    pos.current.z += (e.pos.z - pos.current.z) * k;
+    if (jumped) {
+      pos.current.set(e.pos.x, 0, e.pos.z);
+      m.trail.clear();
+    }
+    m.trail.add(gameStore.get()!.now, e.pos.x, e.pos.z);
+    const at = m.trail.at(Date.now());
+    // Softens setting off and pulling up, which the core does at once.
+    const soft = smoothing(dt, 14);
+    pos.current.x += (at.x - pos.current.x) * soft;
+    pos.current.z += (at.z - pos.current.z) * soft;
     pos.current.y = h(pos.current.x, pos.current.z);
     let d = e.yaw - yaw.current;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    yaw.current += d * smoothing(dt, 10);
+    // Unhurried when nothing is happening.
+    const turn = d * smoothing(dt, e.state === 'idle' ? 4 : 10);
+    yaw.current += turn;
+    if (dt > 0) m.turning += (turn / dt - m.turning) * smoothing(dt, 6);
     g.position.copy(pos.current);
     g.rotation.y = yaw.current;
     overlay.setPosition(id, pos.current.x, pos.current.y, pos.current.z);
@@ -326,10 +425,19 @@ function EnemyModel({ id }: { id: string }) {
     const dead = e.state === 'dead';
     const step = jumped ? 0 : Math.hypot(pos.current.x - fromX, pos.current.z - fromZ);
     if (dt > 0) m.speed += (step / dt - m.speed) * smoothing(dt, 8);
-    m.stride += step / (isOgre ? OGRE_STRIDE : wolfStride(m.speed));
+    m.stride += step / kind.stride(m.speed);
+    if (a.swingAt > m.swingAt) {
+      m.swingAt = a.swingAt;
+      m.swings++;
+    }
     if (!dead) m.diedAt = null;
     else m.diedAt ??= now;
-    const reeling = gameStore.get()!.now < e.staggeredUntil;
+    // The crypt's dead kneel until someone comes near, and the core holds them still while they get up.
+    if (e.state === 'idle') m.roseAt = null;
+    else m.roseAt ??= now;
+    const sinceRise = m.roseAt === null ? null : now - m.roseAt;
+    const rising = sinceRise !== null && sinceRise < riseSeconds * 1000;
+    const reeling = !rising && gameStore.get()!.now < e.staggeredUntil;
     // A cast that ends without a stagger has landed, whether or not it hit anyone.
     if (m.cast && !e.cast && !reeling && !dead && (e.state === 'attack' || e.state === 'chase')) {
       m.slamAt = now;
@@ -337,25 +445,33 @@ function EnemyModel({ id }: { id: string }) {
     }
     m.cast = e.cast?.ability ?? null;
     if (inner.current) {
-      (isOgre ? poseOgre : poseWolf)(
+      kind.pose(
         rig,
         {
           time: now / 1000 + m.offset,
+          dt,
+          turning: m.turning,
           speed: m.speed,
           stride: m.stride,
           sinceSwing: now - a.swingAt,
+          swings: m.swings,
           sinceHowl: now - a.howlAt,
+          sinceRise,
+          riseTime: riseSeconds * 1000,
           sinceDeath: m.diedAt === null ? null : now - m.diedAt,
           fighting: e.state === 'chase' || e.state === 'attack',
           fleeing: e.state === 'flee',
           reeling,
+          stands,
           cast: e.cast ? { both: e.cast.ability === 'earthshatter', progress: castProgress(e.cast) } : null,
           sinceSlam: now - m.slamAt,
           bothSlammed: m.slam === 'earthshatter',
         },
         inner.current,
       );
-      rig.settle(smoothing(dt, 20));
+      rig.settle(smoothing(dt, dead ? 20 : kind.settle));
+      // Feet meet the ground, whatever the clip had in mind for longer or shorter legs.
+      if (kind.soles && !dead) inner.current.position.y = Math.max(-rig.lowest(kind.soles), inner.current.position.y);
     }
     // A faint glow invites a click, so what is already targeted goes without: in a fight the
     // enemy keeps passing under the pointer, and would flicker.
@@ -373,7 +489,7 @@ function EnemyModel({ id }: { id: string }) {
       sparkle.visible = dead && e.loot.length > 0 && e.lootOwnerId === s?.playerId;
       if (sparkle.visible) {
         sparkle.rotation.y = now / 400;
-        sparkle.position.y = (isOgre ? 2.4 : 1.1) + Math.sin(now / 300) * 0.12;
+        sparkle.position.y = kind.sparkle + Math.sin(now / 300) * 0.12;
       }
     }
 
@@ -398,8 +514,8 @@ function EnemyModel({ id }: { id: string }) {
     <group ref={group} {...clickable(id, 'target')}>
       <group ref={inner}>
         <primitive object={rig.root} />
-        <mesh position={[0, HIT_BOX[isOgre ? 'ogre' : 'wolf'].y, 0.1]} visible={false}>
-          <boxGeometry args={[...HIT_BOX[isOgre ? 'ogre' : 'wolf'].size]} />
+        <mesh position={[0, kind.hit.y, 0.1]} visible={false}>
+          <boxGeometry args={kind.hit.size} />
         </mesh>
       </group>
       <mesh name="sparkle" visible={false} raycast={() => null}>

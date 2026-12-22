@@ -1,0 +1,96 @@
+import { currentStep, stepDone } from '../../core/quests';
+import type { Quest } from '../../core/types';
+import { setUi, uiStore, useGame, useUi } from '../store';
+import { FoundClues, Modal } from './Panels';
+
+const count = (s: Quest['steps'][number]) => (s.need > 1 ? ` (${s.have}/${s.need})` : '');
+
+/** The current step of every quest being tracked, under the player frame. */
+export function QuestTracker() {
+  const quests = useGame((s) => s.quests);
+  const untracked = useUi((u) => u.untracked);
+  const active = quests.filter((q) => q.status === 'active');
+  const shown = active.filter((q) => !untracked.includes(q.id));
+  return (
+    <div className="quest-tracker" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
+      <button className="quest-toggle" onClick={() => setUi({ questsOpen: !uiStore.get().questsOpen, panel: null, mapOpen: false })}>
+        Quests (J){active.length > 0 && ` ${active.length}`}
+      </button>
+      {active.length === 0 && <div className="quest-hint">Leads are pinned to the rumor board at the outpost.</div>}
+      {shown.map((q) => {
+        const step = q.steps[currentStep(q)];
+        return (
+          <div key={q.id} className="tracked">
+            <div className="tracked-name">{q.name}</div>
+            {/* A new step or count remounts the line, which replays its highlight. */}
+            <div key={`${step.text}${step.have}`} className="tracked-step">
+              {step.text}
+              {count(step)}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function QuestEntry({ q }: { q: Quest }) {
+  const untracked = useUi((u) => u.untracked);
+  const tracked = !untracked.includes(q.id);
+  const active = q.status === 'active';
+  const at = currentStep(q);
+  // Later steps stay hidden until the story gets there.
+  const steps = active ? q.steps.slice(0, at + 1) : q.steps;
+  return (
+    <section className={`quest ${q.status}`}>
+      <div className="quest-head">
+        <span className="wo-title">{q.name}</span>
+        {active && (
+          <label className="quest-track">
+            <input
+              type="checkbox"
+              checked={tracked}
+              onChange={() => setUi({ untracked: tracked ? [...untracked, q.id] : untracked.filter((id) => id !== q.id) })}
+            />
+            Track
+          </label>
+        )}
+      </div>
+      <p className="quest-lead">“{q.lead}”</p>
+      <ul>
+        {steps.map((s, i) => {
+          const done = stepDone(s);
+          const skipped = !done && (!active || i < at);
+          return (
+            <li key={s.text} className={done ? 'done' : skipped ? 'skipped' : 'current'}>
+              <span className="quest-mark">{done ? '✓' : skipped ? '–' : '◆'}</span>
+              {s.text}
+              {count(s)}
+            </li>
+          );
+        })}
+      </ul>
+      {q.id === 'crypt' && <FoundClues />}
+    </section>
+  );
+}
+
+export function QuestLog() {
+  const open = useUi((u) => u.questsOpen);
+  const quests = useGame((s) => s.quests);
+  if (!open) return null;
+  const active = quests.filter((q) => q.status === 'active');
+  const done = quests.filter((q) => q.status === 'done');
+  return (
+    <Modal title="Quest Log" onClose={() => setUi({ questsOpen: false })} wide>
+      {active.length === 0 && <p className="dim">Nothing to follow up. Read the rumor board at the outpost for leads.</p>}
+      {active.map((q) => (
+        <QuestEntry key={q.id} q={q} />
+      ))}
+      {done.length > 0 && <div className="quest-divider">Completed</div>}
+      {done.map((q) => (
+        <QuestEntry key={q.id} q={q} />
+      ))}
+    </Modal>
+  );
+}
