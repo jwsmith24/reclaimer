@@ -527,6 +527,11 @@ function NameplateCast({ cast }: { cast: Cast }) {
 
 // --------------------------------------------------------------------------
 
+const atOutpost = () => {
+  const { pos } = localPlayer(gameStore.get())!;
+  return !world.below(pos) && pos.z < 0;
+};
+
 /** Long enough to read, and brisker when more are waiting. */
 const readingMs = (text: string, waiting: number) => Math.min(6500, Math.max(2500, 1200 + text.length * 50)) * (waiting > 2 ? 0.7 : 1);
 
@@ -542,7 +547,7 @@ export function Messages() {
         e.type === 'notice'
           ? { text: e.message, tone: e.tone ?? 'info' }
           : e.type === 'rumorAdded'
-            ? { text: 'A new rumor is pinned to the board at the outpost.', tone: 'info' }
+            ? { text: atOutpost() ? 'There is something new on the rumor board.' : 'Word of this will get back to the outpost. Look at the rumor board when you do.', tone: 'info' }
             : e.type === 'questStarted' || e.type === 'questCompleted'
               ? { text: `Quest ${e.type === 'questStarted' ? 'started' : 'complete'}: ${e.name}`, tone: 'good' }
               : null;

@@ -207,6 +207,8 @@ export type RumorClear =
 export interface Rumor {
   id: string;
   text: string;
+  /** Who pinned it up. Talk has nobody's name to it. */
+  by?: string;
   /** World entity id, or a pseudo-id such as "hex:ridge". */
   pointsTo: string;
   clearWhen: RumorClear;

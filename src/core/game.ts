@@ -1536,6 +1536,7 @@ export class Game {
     this.addRumor({
       id: r.id,
       text: r.text,
+      by: r.by,
       pointsTo: r.pointsTo,
       clearWhen: r.clearWhen,
       source: 'scripted',

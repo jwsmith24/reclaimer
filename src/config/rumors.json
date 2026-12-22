@@ -2,28 +2,32 @@
   "scripted": [
     {
       "id": "rumor-miners",
-      "text": "Miners vanished near the eastern rocks. Whatever drove them off still keeps the old ore camp.",
+      "text": "Strong arm wanted, to look in at the old ore camp, far to the north-east of the gate. Our men cleared out in one night and left their wages behind, which miners do not do. The two who would talk about it said it was one thing, not several, and that it was big. The company makes no claim on the iron. It would only like to know it can stop paying for candles.",
+      "by": "J. Pell, for the Thornwood Mining Company",
       "trigger": "gameStart",
       "pointsTo": "ogre",
       "clearWhen": { "type": "entityDead", "entityId": "ogre" }
     },
     {
       "id": "rumor-crypt",
-      "text": "The Morvanes buried their dead in Thornwood, back when there were Morvanes. One was laid down wearing an amulet worth more than this outpost. Three went to fetch it last autumn. They were last seen camped in the western grove, north-west of the gate. Nobody has gone to fetch them.",
+      "text": "Missing since last autumn: my sister Maud Tiller, and two men called Hesk and Corin. They meant to open the Morvane crypt for an amulet that is supposed to be buried there. I told her not to. A trapper saw their camp in the western grove, north-west of the gate, with the fire out and the beds still made. I don't expect her back. Whoever goes can keep the amulet.",
+      "by": "Anna Tiller, at the mill",
       "trigger": "gameStart",
       "pointsTo": "crypt-tomb",
       "clearWhen": { "type": "flag", "flag": "amuletFound" }
     },
     {
       "id": "rumor-hunter",
-      "text": "Old Ferrow kept this outpost in venison until the winter he didn't come back. He never went far, only to the woods north-east of the gate, this side of the rocks. He had a fine bow. Nobody has found him, and it has to be said that nobody has looked very hard.",
+      "text": "Has anyone seen Ferrow? He went out after deer in the first snow and said he would be back by dark. He only ever hunts the near woods, north-east of the gate, this side of the rocks. He has his good yew bow with him. He owes me for two pies, and I would let him off.",
+      "by": "Bess, from the cookhouse. The paper is several winters old.",
       "trigger": "gameStart",
       "pointsTo": "hunter",
       "clearWhen": { "type": "flag", "flag": "bowMended" }
     },
     {
       "id": "rumor-ridge",
-      "text": "Scouts report a path beyond the ridge, past the old ore camp. No one has walked it in a generation.",
+      "text": "The pass behind the ore camp is open, now that nothing is sitting in front of it. My maps show a road over the ridge and down the far side. Nobody has walked it since before I was born, so I can't say where it comes out, or whether it still does.",
+      "by": "W. Oakes, surveyor",
       "trigger": "ogreDefeated",
       "pointsTo": "hex:ridge",
       "clearWhen": { "type": "never" }
@@ -31,9 +35,9 @@
   ],
   "death": {
     "templates": [
-      "A traveler saw an abandoned pack near {area}.",
-      "A trapper swears there's a dropped satchel somewhere near {area}.",
-      "Someone glimpsed an unclaimed bag lying near {area}. Might still be there."
+      "There's a pack lying out by {area}, still buckled. I didn't touch it. I didn't like the look of the place.",
+      "Good bag on the ground near {area}. Nobody anywhere near it, which seemed reason enough to keep walking.",
+      "If someone's missing a pack, it's out by {area}. Something had been at the strap, but not the rest."
     ]
   }
 }

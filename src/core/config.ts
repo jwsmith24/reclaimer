@@ -327,6 +327,7 @@ export interface RumorsConfig {
   scripted: {
     id: string;
     text: string;
+    by: string;
     trigger: 'gameStart' | 'ogreDefeated';
     pointsTo: string;
     clearWhen: { type: 'entityDead' | 'entityRemoved'; entityId: string } | { type: 'flag'; flag: keyof GameState['flags'] } | { type: 'never' };

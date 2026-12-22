@@ -221,15 +221,15 @@ function RumorBoardPanel() {
   const quests = useGame((s) => s.quests);
   return (
     <Modal title="Rumor Board" onClose={close} wide>
-      <p className="flavor">Scraps of news from scouts, trappers, and old survey records. Secondhand, and sometimes wrong.</p>
+      <p className="flavor">Whoever passes through leaves word here. Some of it is old, and not all of it is right.</p>
       {rumors.length === 0 && <p className="dim">The board is bare. For now.</p>}
       <div className="rumor-cards">
         {rumors.map((r) => {
           const quest = quests.find((q) => q.leadId === r.id);
           return (
             <div key={r.id} className={`rumor-card ${r.source}`}>
-              <div className="rumor-text">“{r.text}”</div>
-              <div className="rumor-meta">{r.source === 'death' ? 'Overheard at the campfire' : 'Pinned by the charter office'}</div>
+              <div className="rumor-text">{r.source === 'death' ? `“${r.text}”` : r.text}</div>
+              <div className="rumor-meta">{r.by ?? 'Overheard at the campfire'}</div>
               {quest && (
                 <div className="rumor-quest">
                   <strong>{quest.name}</strong>
