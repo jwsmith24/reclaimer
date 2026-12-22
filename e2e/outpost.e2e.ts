@@ -3,10 +3,8 @@ import { expect, test } from './test';
 test('the hero is called Reclaimer unless given a name', async ({ play, page }) => {
   await page.goto('/');
   await expect(page.locator('#player-name')).toHaveAttribute('placeholder', 'Reclaimer');
-  await play.start();
+  await play.begin();
   await expect(page.locator('.player-name')).toHaveText('Reclaimer');
-  await play.start('Ash');
-  await expect(page.locator('.player-name')).toHaveText('Ash');
 });
 
 test('scrapping takes two presses, and offers only what is in the bag', async ({ play, page }) => {

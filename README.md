@@ -14,7 +14,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 You arrive at a ruined outpost on the edge of the Reach. Walk out through the north gate into Thornwood, gather wood, ore, and herbs, and bring them home before your bag fills up or you die. Build the Lumber Yard, saw planks, build the Forge, and forge the Iron Blade. Equip the Iron Blade and you can beat the Mine Ogre at the old ore camp.
 
-A short scene-setting card greets you once the world loads; sign the charter with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
+A short scene-setting card greets you once the world loads; sign the charter with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. If you have played before in this browser, it offers to continue instead. There is no tutorial or quest log. The rumor board in the outpost is the only source of leads, and its rumors name places, not paths.
 
 | Input | Action |
 | --- | --- |
@@ -79,6 +79,15 @@ Tips:
 - An enemy that gives up the chase can't be hurt until it is back at its post. Then it can be fought again, at full health.
 - The Mine Ogre winds up Crushing Blow every 12 seconds. Watch its cast bar and the red area in front of it, then step out or around. Kick can't stop it.
 - Earthshatter is the ogre's bigger attack. It hits everything within 9 meters, on every side. When the ogre glows gold and a gold circle fills the ground around it, Kick (5) it, which also leaves it reeling, or run out of the circle before it is full. Kick has an 8 second cooldown and ignores the global one.
+
+## Saving
+
+Progress is kept in the browser by itself: a moment after anything worth keeping, every five seconds, and when you leave the page. There is one save per browser, and only the last tab opened writes to it.
+
+You come back where you left off, or at the way in if you were underground. Buildings, work orders and cooldowns go on while you are away, but a meal waits for you. Enemies are back at their posts, though anything dead or gathered stays that way until its usual time.
+
+- `src/core/save.ts` says what a save holds and checks one before it is used. It keeps what the player did, never stats or prices, so tuning reaches old saves. When its shape changes, raise `SAVE_VERSION` and add a step to `UPGRADE`.
+- `src/client/save.ts` decides when to save, and where.
 
 ## Sound
 
@@ -190,7 +199,7 @@ Keep the FBX files out of the repo: Mixamo lets a game ship its animations, but 
 
 ## Not in this slice
 
-Classes, levels, skills, followers, more zones, threat tables, party play, save/load, accounts, and multiplayer. State lasts for one browser session; reload to start over.
+Classes, levels, skills, followers, more zones, threat tables, party play, accounts, and multiplayer.
 
 ## Deploying
 

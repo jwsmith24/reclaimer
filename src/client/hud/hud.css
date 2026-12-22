@@ -1532,6 +1532,50 @@ button.glow {
   margin: 0;
   padding: 5px 18px;
 }
+/* Until you begin there is only the card, with nothing showing through it. */
+.hud:has(> .intro:not(.leaving)) > :not(.intro, .loading, .vignette) {
+  visibility: hidden;
+}
+.intro-note {
+  margin: 12px auto 0;
+  max-width: 440px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+.intro-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+.intro-choices button {
+  margin: 0;
+  padding: 9px 26px;
+  font-size: 16px;
+}
+.intro-link {
+  padding: 0;
+  color: var(--gold-bright);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+}
+.save-trouble {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 40;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 92vw;
+  padding: 5px 14px;
+  font-size: 13px;
+  color: #ffd9c4;
+  background: #5a2114;
+  border-radius: 0 0 6px 6px;
+}
 @keyframes intro-in {
   from { opacity: 0; }
   to { opacity: 1; }

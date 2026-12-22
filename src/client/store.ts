@@ -9,7 +9,7 @@ import type { DebugAction, GameEvent, GameState, Intent, PanelId, PlayerEntity }
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 export type LocalIntent = DistributiveOmit<Intent, 'entityId'>;
 
-function createStore<T>(initial: T) {
+export function createStore<T>(initial: T) {
   let value = initial;
   const listeners = new Set<() => void>();
   return {

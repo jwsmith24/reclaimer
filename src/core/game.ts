@@ -10,6 +10,7 @@ import type {
   BagEntity,
   BagSlot,
   BuildingId,
+  BuildingState,
   Cast,
   DebugAction,
   DebugGearSet,
@@ -26,8 +27,9 @@ import type {
   Vec2,
 } from './types';
 import { goalProgress, questFor, stepDone } from './quests';
-import { EQUIP_SLOTS, isFood, isGear, isMaterial, isRelic, MATERIALS, type EquipSlot, isUpgrade, type GearId, type ItemId, type RelicId, type WorkOutput } from './types';
-import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
+import { EQUIP_SLOTS, isFood, isGear, isMaterial, isRelic, MATERIALS, type EquipSlot, type FoodId, isUpgrade, type GearId, type ItemId, type RelicId, type WorkOutput } from './types';
+import { makeSave, triggeredRumors, type Save } from './save';
+import { dist, forward, inRect, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
 
@@ -70,9 +72,18 @@ export class Game {
     this.clock = opts.clock ?? Date.now;
     this.rand = mulberry32(opts.seed ?? 42);
     this.world = new World(this.cfg.zone);
-    this.state = createInitialState(this.cfg, this.clock());
-    for (const r of this.cfg.rumors.scripted) if (r.trigger === 'gameStart') this.addScriptedRumor(r.id);
+    this.state = this.newState();
+    this.postRumors();
     this.exploreAround(this.player(this.state.playerId)!.pos);
+  }
+
+  private newState() {
+    return createInitialState(this.cfg, this.clock());
+  }
+
+  /** Puts up every scripted lead whose time has come. */
+  private postRumors() {
+    for (const id of triggeredRumors(this.cfg, this.state.flags)) this.addScriptedRumor(id);
   }
 
   // ------------------------------------------------------------------------
@@ -170,6 +181,93 @@ export class Game {
 
   snapshot(): GameState {
     return structuredClone(this.state);
+  }
+
+  save(): Save {
+    return makeSave(this.state, this.cfg);
+  }
+
+  /** Starts over from saved progress. Time has gone on meanwhile, so work ordered back then may well be done. */
+  load(from: Save) {
+    const save = structuredClone(from);
+    this.shots = [];
+    const state = (this.state = this.newState());
+    const p = this.player(state.playerId)!;
+    const { now, map } = state;
+    // Another device's clock may be ahead of this one, which would leave everything waiting for it.
+    const ahead = Math.max(0, save.savedAt - now);
+    const at = (t: number) => t - ahead;
+
+    Object.assign(state.flags, save.flags);
+    state.startedAt = now - save.playedMs;
+    state.stash = { ...save.stash };
+    state.cluesFound = [...save.cluesFound];
+    state.stats = { ...save.stats };
+    for (const [id, b] of Object.entries(save.buildings) as [BuildingId, BuildingState][]) {
+      state.buildings[id] = {
+        built: b.built,
+        construction: b.construction && { startedAt: at(b.construction.startedAt), endsAt: at(b.construction.endsAt) },
+        queue: b.queue.map((q) => ({ output: q.output, endsAt: at(q.endsAt) })),
+        ready: [...b.ready],
+      };
+    }
+
+    for (const e of Object.values(state.entities)) {
+      if (e.type === 'node' && save.nodes[e.id]) e.readyAt = at(save.nodes[e.id]);
+      const dead = e.type === 'enemy' && save.dead[e.id];
+      if (dead) Object.assign(e, { state: 'dead', hp: 0, pos: { ...dead.pos }, respawnAt: dead.respawnAt && at(dead.respawnAt), loot: dead.loot, lootOwnerId: p.id });
+      if (e.type === 'structure' && ((e.structure === 'tomb' && save.flags.amuletFound) || (e.structure === 'strongbox' && save.flags.recipesFound))) e.spent = true;
+    }
+    for (const [i, t] of Object.entries(save.trees)) if (this.world.trees[Number(i)]) state.felledTrees[Number(i)] = at(t);
+    if (save.explored.length === map.explored.length) map.explored = Array.from(save.explored, (c) => (c === '1' ? 1 : 0));
+    const ridge = map.hexes.find((h) => h.id === 'ridge');
+    if (ridge && save.flags.ogreDefeated) ridge.status = 'teaser';
+
+    this.bagSeq = 0;
+    for (const { id, pos, items, droppedAt, rumor } of save.packs) {
+      this.bagSeq = Math.max(this.bagSeq, Number(id.slice('bag-'.length)));
+      state.entities[id] = { id, type: 'bag', name: 'Your Dropped Pack', pos, items, droppedAt, ownerId: p.id };
+      this.addPackRumor(id, rumor);
+    }
+    this.postRumors();
+    const cleared = new Set(save.clearedRumors);
+    state.rumors = state.rumors.filter((r) => !cleared.has(r.id));
+    // A quest that was finished without ever being picked up is not in the save. One that is new to the game isn't either.
+    const saved = new Map(save.quests.map((q) => [q.id, q]));
+    state.quests = state.quests.filter((q) => saved.has(q.id) || !cleared.has(q.leadId));
+    for (const q of state.quests) {
+      const was = saved.get(q.id);
+      if (!was) continue;
+      q.status = was.status;
+      q.steps.forEach((s, i) => (s.have = Math.min(s.need, was.have[i] ?? 0)));
+    }
+
+    const { hero } = save;
+    this.setName(p, hero.name);
+    Object.assign(p, {
+      bag: hero.bag,
+      equipment: { ...hero.equipment },
+      quiver: hero.quiver,
+      upgrades: [...hero.upgrades],
+      deaths: hero.deaths,
+      cooldowns: Object.fromEntries(Object.entries(hero.cooldowns).map(([id, t]) => [id, at(t)])),
+    });
+    if (hero.meal) this.startMeal(p, hero.meal.item, hero.meal.msLeft);
+    p.hp = Math.min(p.maxHp, hero.hp);
+
+    // Underground you start again at the way in, since what lives there may have come back around you.
+    const below = this.world.below(hero.pos);
+    if (below === 'crypt') this.enterCrypt(p);
+    else if (below === 'mine') this.enterMine(p);
+    else {
+      const { forest, outpost } = this.cfg.zone;
+      const there = inRect(hero.pos, forest) || inRect(hero.pos, outpost);
+      this.placePlayer(p, there ? hero.pos : this.cfg.zone.respawnPoint, there ? hero.yaw : 0);
+      this.emit({ type: 'travelled', entityId: p.id });
+    }
+    this.exploreAround(p.pos);
+    // Putting everything back is not news. Only where the hero now stands is.
+    this.events = this.events.filter((e) => e.type === 'correction' || e.type === 'travelled');
   }
 
   // ------------------------------------------------------------------------
@@ -283,13 +381,18 @@ export class Game {
     bagRemove(p.bag, item, 1);
     const hp = p.hp;
     const before = p.maxHp;
-    this.endMeal(p);
-    p.maxHp += health;
+    this.startMeal(p, item, seconds * 1000);
     // The new health comes full, but eating again is not a way to heal.
     p.hp = Math.min(p.maxHp, hp + Math.max(0, p.maxHp - before));
-    p.auras.push({ id: 'fed', name: 'Well Fed', magnitude: 0, meal: { health, energyPerSecond }, expiresAt: this.state.now + seconds * 1000 });
     this.emit({ type: 'ate', entityId: p.id, item });
     this.emit({ type: 'notice', message: `You eat the ${name}. +${health} health and +${energyPerSecond} energy a second for ${Math.round(seconds / 60)} minutes.`, tone: 'good' });
+  }
+
+  private startMeal(p: PlayerEntity, item: FoodId, ms: number) {
+    const { health, energyPerSecond } = this.cfg.items.food[item];
+    this.endMeal(p);
+    p.maxHp += health;
+    p.auras.push({ id: 'fed', name: 'Well Fed', magnitude: 0, meal: { item, health, energyPerSecond }, expiresAt: this.state.now + ms });
   }
 
   private endMeal(p: PlayerEntity) {
@@ -799,14 +902,7 @@ export class Game {
         '{area}',
         this.world.nearestAreaName(deathPos),
       );
-      this.addRumor({
-        id: `rumor-${bag.id}`,
-        text,
-        pointsTo: bag.id,
-        clearWhen: { type: 'entityRemoved', entityId: bag.id },
-        source: 'death',
-        createdAt: now,
-      });
+      this.addPackRumor(bag.id, text);
     }
 
     p.bag = p.bag.map(() => null);
@@ -1439,6 +1535,17 @@ export class Game {
       pointsTo: r.pointsTo,
       clearWhen: r.clearWhen,
       source: 'scripted',
+      createdAt: this.state.now,
+    });
+  }
+
+  private addPackRumor(bagId: string, text: string) {
+    this.addRumor({
+      id: `rumor-${bagId}`,
+      text,
+      pointsTo: bagId,
+      clearWhen: { type: 'entityRemoved', entityId: bagId },
+      source: 'death',
       createdAt: this.state.now,
     });
   }

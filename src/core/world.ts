@@ -88,7 +88,7 @@ function nearestOn({ a, b }: Wall, p: Vec2): Vec2 {
   return { x: a.x + dx * t, z: a.z + dz * t };
 }
 
-const inRect = (p: Vec2, r: Rect) => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ;
+export const inRect = (p: Vec2, r: Rect) => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ;
 
 // --------------------------------------------------------------------------
 
