@@ -1,66 +1,221 @@
 [
   {
-    "id": "wick",
-    "name": "Corporal Wick",
-    "x": -1.35,
-    "z": -8.7,
-    "yaw": 2.69,
-    "leaves": {
-      "told": [
-        "wick-charter"
-      ]
-    },
+    "id": "pell",
+    "name": "J. Pell",
+    "x": -8.7,
+    "z": -20.8,
+    "yaw": 1.4,
     "talks": [
       {
-        "id": "wick-charter",
-        "starts": "charter",
-        "close": "Take the charter",
+        "id": "pell-hello",
+        "close": "I'll see to it",
         "text": [
-          "“There it is. They told me it was ruined. They didn't say how much.”",
-          "“Everything from the palisade to the ridge is yours, by grace of a crown that couldn't hold it. Wolves included. So is this lot.” He hands you the paper. “They have your cart, your iron and your money. You have your skin. I've seen it go the other way about. Start with Rusk, the carpenter. Nobody sleeps dry until she has wood. I've nine miles to walk back, past whatever's left of them. I'd sooner do it in daylight.”"
+          "“You're the reclaimer. The last one was taller.” He finds the page. “Pell, for the company. The mine is far up in the north-east, past the old ore camp. It has an ogre in it. In front of it, strictly. Behind the ogre, spiders.”",
+          "“Kill the one, burn the nests of the other, and my miners can go in. A hundred and twenty gold. No advance. The last one had an advance.” He looks at your sword for some time. “There's smaller work on the board. I should start there.”"
+        ]
+      },
+      {
+        "id": "pell-done",
+        "when": {
+          "told": [
+            "pell-hello"
+          ],
+          "flags": [
+            "ogreDefeated"
+          ],
+          "jobs": [
+            "nest-hall",
+            "nest-side",
+            "nest-seam"
+          ]
+        },
+        "text": [
+          "“Dead. And the nests?” He ticks each of them. “I have been sending people up there for two years. I'd started writing their names in pencil.”",
+          "“A hundred and twenty. Count it in front of me, please. Brock and the old man go up in the morning, and we shall all be very slightly rich.”"
         ]
       }
     ],
     "smallTalk": [
       {
-        "text": "“Eleven charters I've walked out here. Two I walked home again.”"
+        "text": "“I had a desk once, with a window. I used to look out of it and wish for adventure. Idiot.”"
       },
       {
-        "text": "“Still here? So am I. It's the feet.”"
+        "when": {
+          "unless": [
+            "ogreDefeated"
+          ]
+        },
+        "text": "“Have you any family? It's only for the form.”"
+      },
+      {
+        "text": "“You can owe the company money. People do. I'd advise against it, and I am the company.”"
+      },
+      {
+        "when": {
+          "working": [
+            "tam"
+          ]
+        },
+        "text": "“Ore in, debts out. I wrote ‘satisfactory’. My hand shook.”"
+      },
+      {
+        "text": "“I asked what was in the stew. She asked if I really wanted to know. We left it there.”"
+      }
+    ]
+  },
+  {
+    "id": "wick",
+    "name": "Corporal Wick",
+    "x": 3.6,
+    "z": -13.4,
+    "yaw": 2.9,
+    "talks": [
+      {
+        "id": "wick-hello",
+        "text": [
+          "“Wick. Corporal. I'm the garrison.”",
+          "“Nothing's come past the last house since spring. Out there is another matter. The crown pays by the head, and I count the heads. What it wants dead this week is on the board.”"
+        ]
+      }
+    ],
+    "smallTalk": [
+      {
+        "text": "“I asked for somewhere quiet. I was young.”"
+      },
+      {
+        "text": "“The goblins have got hold of bows. Keep moving. They aim at where you were.”"
+      },
+      {
+        "when": {
+          "unless": [
+            "ogreDefeated"
+          ]
+        },
+        "text": "“Reclaimers come up that road every month. I've stopped learning the names. What was yours?”"
+      },
+      {
+        "when": {
+          "flags": [
+            "ogreDefeated"
+          ]
+        },
+        "text": "“The ogre? You? I'd put it down in the reports as weather.”"
+      },
+      {
+        "text": "“It's the feet. Nobody tells you, when you sign. It's all feet.”"
+      }
+    ]
+  },
+  {
+    "id": "bess",
+    "name": "Bess",
+    "x": 5.65,
+    "z": -26.5,
+    "yaw": 0.5,
+    "trade": {
+      "at": "store",
+      "ask": "Buy or sell",
+      "greeting": "“Stew, arrows, bandages. In that order, usually.”"
+    },
+    "talks": [
+      {
+        "id": "bess-hello",
+        "text": [
+          "“Bess. I keep the store and the pot. Don't ask which I was trained for.”",
+          "“If you find it on something dead, I'll buy it. Buckles, blades, whatever you've grown out of. I sell it on to the city. They don't ask me, and I don't ask you.”"
+        ]
+      }
+    ],
+    "smallTalk": [
+      {
+        "text": "“Eat. Nobody ever fought better for being hungry.”"
+      },
+      {
+        "text": "“The secret of wolf is onions. We have no onions.”"
+      },
+      {
+        "text": "“I cooked at an inn, till the landlord found fault with my pastry. He's mending.”"
+      },
+      {
+        "when": {
+          "flags": [
+            "ogreDefeated"
+          ]
+        },
+        "text": "“The miners were off their food with nerves. Dead, is it? Good. Then they'll eat.”"
+      }
+    ]
+  },
+  {
+    "id": "joss",
+    "name": "Joss Hadley",
+    "x": 14.55,
+    "z": -37.35,
+    "yaw": 1.5708,
+    "trade": {
+      "at": "forge",
+      "ask": "Have something made",
+      "greeting": "“If it's broken, I didn't make it. What do you need?”"
+    },
+    "talks": [
+      {
+        "id": "joss-hello",
+        "text": [
+          "“Hadley. Smith. You bring the ore, you bring the money, and I do the part in the middle.”",
+          "“Hide's cheap. Iron isn't. People ask me why. I ask them to hold the hammer.”"
+        ]
+      }
+    ],
+    "smallTalk": [
+      {
+        "text": "“Swords, always swords. Nobody ever wrote a ballad about a hinge.”"
+      },
+      {
+        "when": {
+          "unless": [
+            "ogreDefeated"
+          ]
+        },
+        "text": "“You fight in that? That's a shirt. People get buried in better.”"
+      },
+      {
+        "text": "“I've eaten through two sieges. Bess's stew would have shortened both.”"
+      },
+      {
+        "text": "“My mother was a tanner. Tell anybody I can sew, and I'll deny it. Then I'll hit you.”"
+      },
+      {
+        "when": {
+          "flags": [
+            "ogreDefeated"
+          ]
+        },
+        "text": "“An ogre. What with? No. Show me the edge.”"
       }
     ]
   },
   {
     "id": "edda",
     "name": "Edda Rusk",
-    "x": 2.5,
-    "z": -8.6,
-    "yaw": -2.43,
-    "work": {
-      "building": "lumberYard",
-      "x": 9.45,
-      "z": -21.1,
-      "yaw": 3.14
-    },
+    "x": -20.05,
+    "z": -41.6,
+    "yaw": 3.1416,
     "trade": {
-      "at": "plot-lumberYard",
-      "ask": "Order woodwork",
-      "greeting": "“What do you want sawn?”"
+      "at": "sawmill",
+      "ask": "Have something made",
+      "greeting": "“What do you want? Speak up. It's the saw.”"
     },
     "talks": [
       {
-        "id": "edda-intro",
+        "id": "edda-hello",
         "text": [
-          "“Rusk. Carpenter. There's a lumber yard at the back, or there was. We get that working first. Then I can fix the rest.”",
-          "“I need twenty wood for it. No shortage of trees out there. Fill the stash, and we'll have the yard up by supper.”"
+          "“Rusk. Carpenter. The mill's mine. So is the noise.”",
+          "“Bring your own wood and I'll charge you for the work. Arrows, bows. If you want a coffin, somebody else had better come and ask.”"
         ]
       },
       {
         "id": "edda-bow",
         "when": {
-          "told": [
-            "edda-intro"
-          ],
           "flags": [
             "hunterFound"
           ],
@@ -68,11 +223,11 @@
             "bowMended"
           ]
         },
+        "starts": "hunter",
         "text": [
           "She tries the stave across her knee. “Yew. Somebody took better care of this than of themselves.”",
           "“It wants silk. There are spiders in the old mine, they say, big as calves. Four hanks. Don't ask them nicely.”"
-        ],
-        "starts": "hunter"
+        ]
       },
       {
         "id": "edda-strung",
@@ -94,106 +249,19 @@
         "sets": "bowMended",
         "text": [
           "She loops the string, draws, and lets it hum. “There. Now it can kill again.”",
-          "“If you want another, bring planks and silk. And let me make your arrows. Yours fly like drunk geese.”"
-        ]
-      },
-      {
-        "id": "edda-smith",
-        "when": {
-          "told": [
-            "edda-intro"
-          ],
-          "built": [
-            "lumberYard"
-          ],
-          "unless": [
-            "cartFound"
-          ]
-        },
-        "text": [
-          "“Planks I can give you. Nails I can't. Hadley's anvil was on that cart, and so was everything else we own.”",
-          "“Goblins are lazy. They'll have dropped what's heavy. Follow the ruts, from the trees north-west of the gate, and see what's left.”"
-        ]
-      },
-      {
-        "id": "edda-mill",
-        "starts": "mill",
-        "when": {
-          "told": [
-            "edda-intro"
-          ],
-          "built": [
-            "lumberYard",
-            "forge"
-          ]
-        },
-        "text": [
-          "“You've carried half the forest in on your back. A mule would have learned by now.”",
-          "“The Holts went looking for timber, past the eastern rocks. They found a mill. They found goblins in it, too, and a totem, skulls and all. Burn it and they'll run. Bad luck scares them more than steel does.”",
-          "“Then clear the road and mend the saw. Garrick and Nessa can work it. They never stop shouting, but they cut straight.”"
-        ]
-      },
-      {
-        "id": "edda-milldone",
-        "when": {
-          "told": [
-            "edda-mill"
-          ],
-          "jobs": [
-            "mill-totem",
-            "trunk-bend",
-            "trunk-road",
-            "mill-roof",
-            "mill-saw"
-          ]
-        },
-        "text": [
-          "“You mended the saw. Hm.” From her, that is a ballad.",
-          "“Garrick! Nessa! Shut up and fetch your axes.” They are already arguing about who carries what."
+          "“No charge. I'd have paid to work on that.” She seems surprised to hear herself say it."
         ]
       }
     ],
     "smallTalk": [
       {
-        "when": {
-          "notBuilt": [
-            "lumberYard"
-          ]
-        },
-        "text": "“The gate's sound. It's the only thing here that is.”"
-      },
-      {
         "text": "“Wood doesn't lie to you. That's why I work with wood.”"
       },
       {
-        "text": "“I've built for three charters. Coffins, in the end. Good coffins.”"
-      },
-      {
-        "when": {
-          "notBuilt": [
-            "lumberYard"
-          ],
-          "told": [
-            "edda-intro"
-          ]
-        },
-        "text": "“Twenty wood. I can count, so don't bring eighteen.”"
-      },
-      {
-        "when": {
-          "built": [
-            "lumberYard"
-          ]
-        },
         "text": "“Two hundred years this pine stood. Now it's a shelf. There's a lesson in that, and I don't care for it.”"
       },
       {
-        "when": {
-          "told": [
-            "joss-cart"
-          ]
-        },
-        "text": "“The smith wants a higher roof. I offered to take a bit off the smith.”"
+        "text": "“Garrick fells them, Nessa carts them, and they argue about which is work.”"
       },
       {
         "when": {
@@ -202,74 +270,23 @@
           ]
         },
         "text": "“Unstring it at night. Keep anything bent for long enough and it breaks.”"
-      },
-      {
-        "when": {
-          "working": [
-            "garrick"
-          ]
-        },
-        "text": "“The Holts have gone up to the mill. Listen to that. Nothing.”"
-      }
-    ]
-  },
-  {
-    "id": "bess",
-    "name": "Bess",
-    "x": -0.55,
-    "z": -16.0,
-    "yaw": 0.5,
-    "trade": {
-      "at": "campfire",
-      "ask": "Cook something",
-      "greeting": "“Sit. You look like something I'd throw out.”"
-    },
-    "talks": [
-      {
-        "id": "bess-hello",
-        "text": [
-          "“One pot, ten mouths, and not a thank-you since the crossroads.”",
-          "“I cooked at an inn, till the landlord found fault with my pastry. He's mending. Bring me wolf. They say nobody ever made it taste of anything. We'll see.”"
-        ]
-      }
-    ],
-    "smallTalk": [
-      {
-        "text": "“Eat. Nobody ever fought better for being hungry.”"
-      },
-      {
-        "text": "“The secret of wolf is onions. We have no onions.”"
-      },
-      {
-        "when": {
-          "flags": [
-            "ogreDefeated"
-          ]
-        },
-        "text": "“The miners were off their food with nerves. Dead, is it? Good. Then they'll eat.”"
       }
     ]
   },
   {
     "id": "anna",
     "name": "Anna Tiller",
-    "x": -5.4,
-    "z": -9.6,
-    "yaw": 0.75,
-    "work": {
-      "building": "study",
-      "x": -11.9,
-      "z": -12.62,
-      "yaw": 0
-    },
+    "x": -13.22,
+    "z": -30.6,
+    "yaw": 1.5708,
     "trade": {
-      "at": "plot-study",
+      "at": "study",
       "ask": "See the map",
       "greeting": "“Mind the ink. Where have you been, and what tried to eat you?”"
     },
     "talks": [
       {
-        "id": "anna-intro",
+        "id": "anna-hello",
         "text": [
           "“Hold still. Never mind, I've made you shorter.”",
           "“I write about noble houses. Dead ones. They're more polite, and they can't sue. One of them used to own all this.”"
@@ -279,75 +296,38 @@
         "id": "anna-crypt",
         "starts": "escort",
         "when": {
-          "told": [
-            "anna-intro"
-          ],
           "unless": [
             "amuletFound"
-          ],
-          "built": [
-            "lumberYard"
           ]
         },
+        "close": "I'll say when",
         "text": [
           "“The Morvanes held this valley for two hundred years. Then, one winter, there were none. The chronicles say fever. Chronicles always say fever when somebody has paid.”",
-          "“They had a crypt, the stories say, somewhere north-west of your gate. I've found nobody who has seen the inside of it. If the truth's written down anywhere, it's in there. Anything that glitters is yours.”",
-          "“I read four dead languages, and I've never won a fight. You look as though you can hit things. Say when.”"
-        ],
-        "close": "I'll say when"
+          "“They had a crypt, the stories say, in the woods to the north-west. I've found nobody who has seen the inside of it. If the truth's written down anywhere, it's in there.”",
+          "“Forty gold to see me there and back, and anything that glitters is yours. I read four dead languages, and I've never won a fight. Say when.”"
+        ]
       },
       {
         "id": "anna-back",
-        "starts": "escort",
         "when": {
-          "told": [
-            "anna-intro"
-          ],
           "flags": [
             "amuletFound"
           ]
         },
         "text": [
           "She draws both sides of the amulet before she says a word. “‘I set them to keep the door, and they will not stop.’ Fever, my arse.”",
-          "“I'm staying. There isn't an honest map of the Reach anywhere. You walk, I draw. Once the yard and the forge are up and Rusk runs out of things to mend, she can build me a room by the east wall.”"
-        ]
-      },
-      {
-        "id": "anna-station",
-        "when": {
-          "told": [
-            "anna-back"
-          ],
-          "built": [
-            "study"
-          ]
-        },
-        "text": [
-          "“It smells of sawdust, and nobody has died in it. Give it time.”",
-          "“Walk, and I'll mark it. What it's called, what grows there, what kills you.”"
-        ]
-      },
-      {
-        "id": "anna-tower",
-        "when": {
-          "told": [
-            "pell-ridge"
-          ]
-        },
-        "text": [
-          "“A tower with the top off? The lords of Drenn had one on their banner. Theirs was whole, at the time.”",
-          "“Castle Drenn. It's over the ridge, if the maps are honest, and it burned before my grandmother was born. Goblins don't build. They move in. That's where your cart went, and I'd wager it isn't the first.”"
+          "“Forty, as agreed. And bring me your map. There isn't an honest one of the Reach anywhere. You walk, and I'll mark it: what it's called, what grows there, what kills you.”"
         ]
       }
     ],
     "smallTalk": [
       {
-        "text": "“‘The past is dead.’ Whoever wrote that never opened a crypt.”",
         "when": {
           "flags": [
             "amuletFound"
           ]
-        }
+        },
+        "text": "“‘The past is dead.’ Whoever wrote that never opened a crypt.”"
       },
       {
         "text": "“Every chronicle has the battles in it. Not one says where they dug the privies. That's how you can tell they're lying.”"
@@ -359,14 +339,6 @@
           ]
         },
         "text": "“A crypt's the safest place there is. Everybody in it has already died.”"
-      },
-      {
-        "when": {
-          "built": [
-            "study"
-          ]
-        },
-        "text": "“A table that stays where it is. You've no idea. The last one was a mule.”"
       },
       {
         "when": {
@@ -382,295 +354,14 @@
     ]
   },
   {
-    "id": "joss",
-    "name": "Joss Hadley",
-    "x": -7.4,
-    "z": -17.8,
-    "yaw": 0.9,
-    "work": {
-      "building": "forge",
-      "x": -9.35,
-      "z": -21.55,
-      "yaw": 3.14
-    },
-    "trade": {
-      "at": "plot-forge",
-      "ask": "Forge something",
-      "greeting": "“If it's broken, I didn't make it. What do you need?”"
-    },
-    "talks": [
-      {
-        "id": "joss-hello",
-        "when": {
-          "unless": [
-            "cartFound"
-          ]
-        },
-        "text": [
-          "“Hadley. Smith. At present, a man with a hammer and nothing to hit.”",
-          "“Four hundredweight, that anvil. My father cursed it, and so did his. They can't have dragged it far. The ruts go round the wall and into the woods, north-west of the gate.”"
-        ]
-      },
-      {
-        "id": "joss-cart",
-        "when": {
-          "flags": [
-            "cartFound"
-          ]
-        },
-        "text": [
-          "“Broken axle, and the anvil still sitting on it. A whole gang of thieves, and not one of them thought to look at the wheel.”",
-          "“Garrick and I will fetch it home. He's strong, and he never asks how far. You get that forge standing.”"
-        ]
-      },
-      {
-        "id": "joss-notes",
-        "when": {
-          "told": [
-            "joss-cart"
-          ],
-          "flags": [
-            "recipesFound"
-          ],
-          "unless": [
-            "notesRead"
-          ]
-        },
-        "sets": "notesRead",
-        "text": [
-          "His lips move as he reads. Then they stop. “Who writes this down and locks it in a box? Axes, shields, plate. The man was a genius. He spelled like a goat.”",
-          "“Bring me ore. I'll make the lot.”"
-        ]
-      },
-      {
-        "id": "joss-forge",
-        "when": {
-          "told": [
-            "joss-cart"
-          ],
-          "built": [
-            "forge"
-          ]
-        },
-        "text": [
-          "“She draws well. Whoever built that hearth knew his trade. So did whoever burned it. Bring me ore, and we'll talk.”"
-        ]
-      },
-      {
-        "id": "joss-pelts",
-        "when": {
-          "told": [
-            "joss-cart"
-          ]
-        },
-        "starts": "pelts",
-        "text": [
-          "“You fight in that? That's a shirt. People get buried in better.”",
-          "“Five wolf pelts. My mother was a tanner. I'll make you something that gives you a chance.”"
-        ]
-      },
-      {
-        "id": "joss-jerkin",
-        "when": {
-          "quests": [
-            "pelts"
-          ],
-          "have": {
-            "pelt": 5
-          }
-        },
-        "takes": {
-          "pelt": 5
-        },
-        "gives": "wolfhideJerkin",
-        "sets": "leatherwork",
-        "text": [
-          "He turns the pelts over. “This one fought. This one ran. Same skin, in the end.”",
-          "“There. It smells like wet dog and it turns a tooth. Bring more, and there's a hood in it, or a bag. And I'll want hide under any plate I make you. Iron on bare skin takes the skin off with it.”"
-        ]
-      }
-    ],
-    "smallTalk": [
-      {
-        "text": "“Swords, always swords. Nobody ever wrote a ballad about a hinge.”"
-      },
-      {
-        "when": {
-          "unless": [
-            "cartFound"
-          ]
-        },
-        "text": "“Wick kept me out of those trees. He was right. I'd thank him, but he'd enjoy it.”"
-      },
-      {
-        "when": {
-          "flags": [
-            "notesRead"
-          ]
-        },
-        "text": "“Everything in those notes is right. I've checked. It's very annoying.”"
-      },
-      {
-        "text": "“I've eaten through two sieges. Bess's stew would have shortened both.”"
-      },
-      {
-        "when": {
-          "flags": [
-            "leatherwork"
-          ]
-        },
-        "text": "“Tell anybody I can sew, and I'll deny it. Then I'll hit you.”"
-      }
-    ]
-  },
-  {
-    "id": "pell",
-    "name": "J. Pell",
-    "x": 4.7,
-    "z": -5.2,
-    "yaw": -1.1,
-    "talks": [
-      {
-        "id": "pell-hello",
-        "text": [
-          "“Pell. I keep the accounts. The money was on the cart, so for now I keep only the accounts.”",
-          "“The crown paid for one year. After that the mine pays, or nobody does. It says so in your charter, on the page people don't read. Come and see me when the forge stands.”"
-        ]
-      },
-      {
-        "id": "pell-ridge",
-        "starts": "ridge",
-        "when": {
-          "told": [
-            "pell-hello"
-          ],
-          "flags": [
-            "cartFound"
-          ]
-        },
-        "text": [
-          "“The strongbox is gone, then. A year's wages. The tools, the seed, the winter cloth. I have it all itemised. I wish I hadn't.”",
-          "“They went for the ridge, you say, and they mark things with a broken tower. Ask the scholar whose that is. Then we'll know who to send the bill to.”"
-        ]
-      },
-      {
-        "id": "pell-ogre",
-        "starts": "mine",
-        "when": {
-          "told": [
-            "pell-hello"
-          ],
-          "unless": [
-            "ogreDefeated"
-          ],
-          "built": [
-            "forge"
-          ]
-        },
-        "text": [
-          "“I went up to see the mine, since it is to feed us. There was a hut. Then the hut stood up.”",
-          "“It has a key on its belt. The old miners left a strongbox up there, with everything their smiths knew about iron. The old ore camp, far to the north-east. Take a better blade than that one.”"
-        ]
-      },
-      {
-        "id": "pell-dead",
-        "reply": "Ask what the mine needs",
-        "when": {
-          "told": [
-            "pell-hello"
-          ],
-          "flags": [
-            "ogreDefeated"
-          ]
-        },
-        "text": [
-          "“Dead? You're certain? People have been certain before.”",
-          "“Then we have a mine. I have entered it under ‘assets’. I had to start the page.”"
-        ]
-      },
-      {
-        "id": "pell-work",
-        "starts": "reopen",
-        "when": {
-          "told": [
-            "pell-dead"
-          ]
-        },
-        "text": [
-          "“Burn the nests in the near galleries. Shore up the roof, in three places. Put the ore cart back on its wheels. Then Brock and the old man can dig.”",
-          "“The planks and the ore come out of your own bag. I shall write it down as an investment.”"
-        ]
-      },
-      {
-        "id": "pell-done",
-        "when": {
-          "told": [
-            "pell-work"
-          ],
-          "jobs": [
-            "nest-hall",
-            "nest-side",
-            "nest-seam",
-            "prop-tunnel",
-            "prop-hall",
-            "prop-seam",
-            "ore-cart"
-          ]
-        },
-        "text": [
-          "“Nests. Timbers. Cart.” He ticks each of them twice. “We are solvent. Barely. Don't tell the cook.”",
-          "“I'll send Brock and the old man up. They have been under everybody's feet since we came. The ore goes to the stash, and I shall be counting it.”"
-        ]
-      }
-    ],
-    "smallTalk": [
-      {
-        "text": "“I had a desk once, with a window. I used to look out of it and wish for adventure. Idiot.”"
-      },
-      {
-        "when": {
-          "told": [
-            "pell-ogre"
-          ],
-          "unless": [
-            "ogreDefeated"
-          ]
-        },
-        "text": "“There was smoke coming out of it. A hearth, I thought. It was breathing.”"
-      },
-      {
-        "when": {
-          "told": [
-            "pell-work"
-          ],
-          "idle": [
-            "tam"
-          ]
-        },
-        "text": "“Take your time. We have flour until the autumn. Not the end of the autumn.”"
-      },
-      {
-        "when": {
-          "working": [
-            "tam"
-          ]
-        },
-        "text": "“Ore in, debts out. I wrote ‘satisfactory’. My hand shook.”"
-      },
-      {
-        "text": "“I asked what was in the stew. She asked if I really wanted to know. We left it there.”"
-      }
-    ]
-  },
-  {
     "id": "tam",
     "name": "Tam Brock",
-    "x": 3.7,
-    "z": -17.8,
-    "yaw": -0.92,
+    "x": -8.4,
+    "z": -15.8,
+    "yaw": 1.9,
     "talks": [
       {
-        "id": "tam-camp",
+        "id": "tam-hello",
         "when": {
           "idle": [
             "tam"
@@ -678,11 +369,11 @@
         },
         "text": [
           "“Tam Brock. Miner. At present I dig latrines.”",
-          "“My grandad worked the mine here, till he left it at a run. He never would say what from. Find that out for me, would you? Before I go down it.”"
+          "“My grandad worked that mine, till he left it at a run. He never would say what from. If you meet it, ask.”"
         ]
       },
       {
-        "id": "tam-hello",
+        "id": "tam-mine",
         "when": {
           "working": [
             "tam"
@@ -690,7 +381,7 @@
         },
         "text": [
           "“You killed it? You?” He looks you up and down. “Well. Plague's small, too.”",
-          "“It's a good seam. He didn't lie about that, at least. The first of the ore's on its way down to you.”"
+          "“It's a good seam. He didn't lie about that, at least.”"
         ]
       }
     ],
@@ -704,28 +395,36 @@
         "text": "“Grandad said the ore up there glows. He also said he never drank.”"
       },
       {
-        "text": "“You can hear good iron, if you listen. Hob says it's my ears going.”",
         "when": {
-          "working": [
+          "idle": [
             "tam"
           ]
-        }
+        },
+        "text": "“The company feeds us whether we dig or not. It writes it down, though.”"
       },
       {
-        "text": "“Spiders have the deep end. We have this end. Nobody's signed anything, but I've seen kings keep worse peace.”",
         "when": {
           "working": [
             "tam"
           ]
-        }
+        },
+        "text": "“You can hear good iron, if you listen. Hob says it's my ears going.”"
       },
       {
-        "text": "“Grandad left his boots here the night they ran. Never shut up about them. I found them. Something's been chewing.”",
         "when": {
           "working": [
             "tam"
           ]
-        }
+        },
+        "text": "“Spiders have the deep end. We have this end. Nobody's signed anything, but I've seen kings keep worse peace.”"
+      },
+      {
+        "when": {
+          "working": [
+            "tam"
+          ]
+        },
+        "text": "“Grandad left his boots here the night they ran. I found them. Something's been chewing.”"
       }
     ],
     "work": {
@@ -743,9 +442,9 @@
   {
     "id": "hob",
     "name": "Old Hob",
-    "x": 2.0,
-    "z": -18.5,
-    "yaw": -0.52,
+    "x": -9.2,
+    "z": -14.4,
+    "yaw": 2.3,
     "talks": [],
     "smallTalk": [
       {
@@ -757,28 +456,15 @@
         "text": "“Something ate the last lot, they say. They always say that. It's usually damp.”"
       },
       {
-        "text": "“Forty years I've been going down holes. You know what's at the bottom? More hole.”",
-        "when": {
-          "working": [
-            "hob"
-          ]
-        }
+        "text": "“Forty years I've been going down holes. You know what's at the bottom? More hole.”"
       },
       {
-        "text": "“That's not me singing. If anything asks, it's Tam.”",
         "when": {
           "working": [
             "hob"
           ]
-        }
-      },
-      {
-        "text": "“The cart pulls left. My back pulls right. Between us we go straight.”",
-        "when": {
-          "working": [
-            "hob"
-          ]
-        }
+        },
+        "text": "“That's not me singing. If anything asks, it's Tam.”"
       }
     ],
     "work": {
@@ -796,140 +482,53 @@
   {
     "id": "garrick",
     "name": "Garrick Holt",
-    "x": -8.6,
-    "z": -5.4,
-    "yaw": -2.28,
-    "talks": [
-      {
-        "id": "garrick-camp",
-        "when": {
-          "idle": [
-            "garrick"
-          ]
-        },
-        "text": [
-          "“Garrick Holt. The loud one's my sister. Whatever she tells you, I felled it.”",
-          "“Find us a saw and a stream, and you'll have more wood than you can burn.”"
-        ]
-      },
-      {
-        "id": "garrick-hello",
-        "when": {
-          "working": [
-            "garrick"
-          ]
-        },
-        "text": [
-          "“You mended the saw?” He watches it for a while. “Well. It goes up and down.”",
-          "“Your share goes to the stash. If it's ever short, that's her.”"
-        ]
-      }
-    ],
+    "x": -25.75,
+    "z": -20.1,
+    "yaw": -1.6,
+    "talks": [],
+    "busy": true,
     "smallTalk": [
       {
-        "when": {
-          "idle": [
-            "garrick"
-          ]
-        },
         "text": "“They say these woods walk at night. Good. Saves us carrying them.”"
       },
       {
-        "text": "“Nessa says she's felled more than me. She counts shrubs.”",
-        "when": {
-          "working": [
-            "garrick"
-          ]
-        }
+        "text": "“I say sorry to the tree. Don't tell Nessa.”"
       },
       {
-        "text": "“I say sorry to the tree. Don't tell her.”",
-        "when": {
-          "working": [
-            "garrick"
-          ]
-        }
-      },
-      {
-        "text": "“Something watched me eat yesterday. I left it the crust. You never know who you'll need.”",
-        "when": {
-          "working": [
-            "garrick"
-          ]
-        }
+        "text": "“Something watched me eat yesterday. I left it the crust. You never know who you'll need.”"
       }
-    ],
-    "work": {
-      "when": {
-        "told": [
-          "edda-milldone"
-        ]
-      },
-      "x": -64.08,
-      "z": 55.16,
-      "yaw": -1.67,
-      "arrival": "Two axes at the old mill, and two people shouting over them."
-    }
+    ]
   },
   {
     "id": "nessa",
     "name": "Nessa Holt",
-    "x": -10.0,
-    "z": -6.6,
-    "yaw": 0.86,
+    "x": 14.6,
+    "z": -47.4,
+    "yaw": 0.2,
     "talks": [],
     "smallTalk": [
       {
-        "when": {
-          "idle": [
-            "nessa"
-          ]
-        },
-        "text": "“They say there are trees in there nobody dares to cut. We'll see who's scared of whom.”"
+        "text": "“I drive, Garrick chops. He thinks his is the hard part. He's never met the mules.”"
       },
       {
         "when": {
-          "idle": [
-            "nessa"
+          "unless": [
+            "ogreDefeated"
           ]
         },
+        "text": "“Six reclaimers I've brought up that road. I've taken two back. One of them was sitting up.”"
+      },
+      {
+        "when": {
+          "flags": [
+            "ogreDefeated"
+          ]
+        },
+        "text": "“They'll want you in the city, after that ogre. Don't go. They'll make you wear something.”"
+      },
+      {
         "text": "“Garrick snores. If the wolves come, that's why.”"
-      },
-      {
-        "text": "“He counts the ones that fell over by themselves.”",
-        "when": {
-          "working": [
-            "nessa"
-          ]
-        }
-      },
-      {
-        "text": "“Stand there. No. There. If it lands on you, you stood wrong.”",
-        "when": {
-          "working": [
-            "nessa"
-          ]
-        }
-      },
-      {
-        "text": "“The goblins left a stew. Garrick ate it. Then he found the ear.”",
-        "when": {
-          "working": [
-            "nessa"
-          ]
-        }
       }
-    ],
-    "work": {
-      "when": {
-        "told": [
-          "edda-milldone"
-        ]
-      },
-      "x": -54.91,
-      "z": 66.85,
-      "yaw": 0.11,
-      "arrival": "Two axes at the old mill, and two people shouting over them."
-    }
+    ]
   }
 ]

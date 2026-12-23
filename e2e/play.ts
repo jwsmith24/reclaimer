@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import type { GameConfig } from '../src/core/config';
 import type { GameState, ItemId, Material, NodeType, PlayerEntity, StructureKind } from '../src/core/types';
 
+type PersonId = 'pell' | 'wick' | 'bess' | 'joss' | 'edda' | 'anna' | 'nessa';
 type Slot = { item: ItemId; count: number };
 
 /** The parts of the dev handle in controller.ts that the tests reach for. */
@@ -75,14 +76,17 @@ export class Play {
     });
   }
 
-  /** Begins a new game, at the outpost unless it is about the road there. */
+  /** Begins a new game, in town unless it is about the road there. */
   async start(name = '', road = false) {
     await this.page.goto('/');
     await this.begin(name);
-    if (!road) await this.page.evaluate(() => window.__reclaimer.game.handle({ type: 'skipRoad', entityId: 'player-1' }));
+    if (road) return;
+    await this.page.evaluate(() => window.__reclaimer.game.handle({ type: 'skipRoad', entityId: 'player-1' }));
+    // Until the page has caught up, it holds the hero to the wagon.
+    await expect(this.page.locator('.skip-ride')).toHaveCount(0);
   }
 
-  /** Signs the charter, from the opening screen. */
+  /** Takes the contract, from the opening screen. */
   async begin(name = '') {
     await this.page.locator('#player-name').fill(name);
     await this.press(this.page.locator('.intro-sign button'));
@@ -96,21 +100,22 @@ export class Play {
     await expect(this.page.locator('.intro')).toHaveCount(0);
   }
 
-  /** Puts these in the bag and the stash, to start a test from. */
-  give(bag: Slot[], stash: Partial<Record<Material, number>> = {}) {
+  /** Puts these in the bag and the chest, and gold in the purse, to start a test from. */
+  give(bag: Slot[], stash: Partial<Record<Material, number>> = {}, gold?: number) {
     return this.page.evaluate(
-      ([bag, stash]) => {
+      ([bag, stash, gold]) => {
         const { state } = window.__reclaimer.game;
         const p = state.entities['player-1'] as PlayerEntity;
         p.bag = p.bag.map((_, i) => bag[i] ?? null);
         Object.assign(state.stash, stash);
+        if (gold !== undefined) p.gold = gold;
       },
-      [bag, stash] as const,
+      [bag, stash, gold] as const,
     );
   }
 
   /** Stands the hero in front of something, given its kind or its id, with nothing alive to interrupt, then uses it as a player would. */
-  async use(kind: StructureKind | NodeType | 'wick' | 'cart-camp' | 'cart-wreck' | 'edda' | 'garrick' | 'mill-totem' | 'mill-roof' | 'bess' | 'anna' | 'joss' | 'plot-forge' | 'goods-forge' | 'pell' | 'nest-hall' | 'prop-hall', verb: string) {
+  async use(kind: StructureKind | NodeType | PersonId | 'goblin-totem' | 'nest-hall', verb: string) {
     const to = await this.page.evaluate((kind) => {
       const { game } = window.__reclaimer;
       const all = Object.values(game.state.entities);
@@ -119,7 +124,9 @@ export class Play {
       const { pos } = at;
       // Close to people, who may be at work in the middle of something else to use.
       const away = at.type === 'structure' && at.structure === 'person' ? 1.6 : 2;
-      game.placePlayer(game.state.entities['player-1'] as PlayerEntity, { x: pos.x, z: pos.z + away }, Math.PI);
+      // Bess has the fire on that side of her.
+      const side = kind === 'bess' ? -1 : 1;
+      game.placePlayer(game.state.entities['player-1'] as PlayerEntity, { x: pos.x, z: pos.z + away * side }, side > 0 ? Math.PI : 0);
       return { ...game.state.entities['player-1'].pos };
     }, kind);
     // Until the page has caught up it still thinks, and says, that the hero is where he was, next to somebody else.
@@ -136,6 +143,22 @@ export class Play {
     else await this.page.keyboard.press('e');
   }
 
+  /** Stands the hero somewhere, as if they had walked there. */
+  stand(x: number, z: number) {
+    return this.page.evaluate(
+      ({ x, z }) => {
+        const { game } = window.__reclaimer;
+        game.placePlayer(game.state.entities['player-1'] as PlayerEntity, { x, z }, 0);
+      },
+      { x, z },
+    );
+  }
+
+  /** Presses a button in whatever is open. */
+  say(name: string | RegExp) {
+    return this.press(this.modal.getByRole('button', { name, exact: typeof name === 'string' }));
+  }
+
   get modal() {
     return this.page.locator('.modal');
   }
@@ -149,7 +172,7 @@ export class Play {
     if (this.touch) await this.press(this.page.getByRole('button', { name: 'Bag' }));
   }
 
-  /** The hero and the stash, as the core has them. */
+  /** The hero and the chest, as the core has them. */
   state() {
     return this.page.evaluate(() => {
       const { state } = window.__reclaimer.game;
@@ -157,6 +180,7 @@ export class Play {
       return {
         bag: p.bag.filter((s) => s !== null).map((s) => `${s.item} ${s.count}`),
         mainHand: p.equipment.mainHand,
+        gold: p.gold,
         hp: p.hp,
         maxHp: p.maxHp,
         stash: { ...state.stash },

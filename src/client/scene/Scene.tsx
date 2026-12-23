@@ -12,7 +12,6 @@ import { MIST_END, view } from './common';
 import { Drizzle } from './Forest';
 import { Folk } from './Folk';
 import { Road } from './Road';
-import { SmithsCart } from './SmithsCart';
 import { MineDoor, MineInterior, OldHunter } from './Mine';
 import { Terrain } from './Terrain';
 import { loadProgress, preloadModels, SceneReady } from './assets';
@@ -195,7 +194,6 @@ export function Scene() {
           <Environment />
           <CryptGrounds />
           <OldHunter />
-          <SmithsCart />
           <Road />
           <MineDoor />
         </group>

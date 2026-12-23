@@ -1,18 +1,17 @@
-// The stream that falls from the ridge, runs behind the old mill and ends in a pond below it.
+// The streams: one falls from the ridge and ends in a pond in the woods, and the other runs through town and turns the mill.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/world';
-import { config, useGame, world } from '../store';
+import type { Stream } from '../../core/world';
+import { config, world } from '../store';
 import { ForestModel, OwnModel } from './Forest';
 
-const h = (x: number, z: number) => world.heightAt(x, z);
+const h = (x: number, z: number) => world.groundAt(x, z);
 /** Half the width of the surface. The banks hide its edges. */
 const HALF = 2.1;
 
-function makeWater() {
-  const { stream } = world;
-  const { pond } = config.zone;
+function makeWater({ points: stream, pond }: Stream) {
   const at: number[] = [];
   const uv: number[] = [];
   /** How near the edge, how steeply it falls, and how still it lies. */
@@ -29,7 +28,7 @@ function makeWater() {
       at.push(p.x + d.z * w, p.level, p.z - d.x * w);
       uv.push(w, along);
       // It gives way to the pond's own surface at the shore.
-      const inPond = Math.min(1, Math.max(0, (pond.r + 1 - Math.hypot(p.x - pond.x, p.z - pond.z)) / 1.5));
+      const inPond = !pond ? 0 : Math.min(1, Math.max(0, (pond.r + 1 - Math.hypot(p.x - pond.x, p.z - pond.z)) / 1.5));
       how.push(Math.max(Math.abs(w) / HALF, inPond), Math.min(1, Math.max(0, ((a.level - b.level) / gap - 0.12) / 0.4)), 0);
       if (i && k) {
         const n = i * 5 + k;
@@ -37,19 +36,21 @@ function makeWater() {
       }
     }
   });
-  const first = at.length / 3;
-  const { level } = stream[stream.length - 1];
-  const ROUND = 36;
-  for (let r = 0; r <= 4; r++) {
-    const reach = [0, 0.5, 1, 1 + HALF / 2 / pond.r, 1 + HALF / pond.r][r] * pond.r;
-    for (let k = 0; k <= ROUND; k++) {
-      const [x, z] = [Math.cos((k / ROUND) * Math.PI * 2) * reach, Math.sin((k / ROUND) * Math.PI * 2) * reach];
-      at.push(pond.x + x, level + 0.004, pond.z + z);
-      uv.push(x, z);
-      how.push(Math.max(0, reach - pond.r) / HALF, 0, 1);
-      if (r && k) {
-        const n = first + r * (ROUND + 1) + k;
-        index.push(n - ROUND - 2, n - 1, n - ROUND - 1, n - ROUND - 1, n - 1, n);
+  if (pond) {
+    const first = at.length / 3;
+    const { level } = stream[stream.length - 1];
+    const ROUND = 36;
+    for (let r = 0; r <= 4; r++) {
+      const reach = [0, 0.5, 1, 1 + HALF / 2 / pond.r, 1 + HALF / pond.r][r] * pond.r;
+      for (let k = 0; k <= ROUND; k++) {
+        const [x, z] = [Math.cos((k / ROUND) * Math.PI * 2) * reach, Math.sin((k / ROUND) * Math.PI * 2) * reach];
+        at.push(pond.x + x, level + 0.004, pond.z + z);
+        uv.push(x, z);
+        how.push(Math.max(0, reach - pond.r) / HALF, 0, 1);
+        if (r && k) {
+          const n = first + r * (ROUND + 1) + k;
+          index.push(n - ROUND - 2, n - 1, n - ROUND - 1, n - ROUND - 1, n - 1, n);
+        }
       }
     }
   }
@@ -116,10 +117,9 @@ const waterMaterial = () =>
   });
 
 /** Stones and ferns along both banks, boulders where the water falls, and rushes round the pond. */
-function makeBanks() {
+function makeBanks({ points: stream, pond }: Stream) {
   const rand = mulberry32(71);
-  const { stream } = world;
-  const { pond, mill } = config.zone;
+  const { mill, town } = config.zone;
   const out: { name: string; x: number; z: number; scale: number; yaw: number; sink: number }[] = [];
   const add = (name: string, x: number, z: number, scale: number, sink: number) => out.push({ name, x, z, scale, yaw: rand() * 6.3, sink });
   for (let i = 2; i < stream.length - 1; i += 2) {
@@ -129,8 +129,8 @@ function makeBanks() {
     const falls = (a.level - b.level) / gap > 0.2;
     const side = i % 4 ? 1 : -1;
     const beside = (w: number) => [p.x + d.z * w * side, p.z - d.x * w * side] as const;
-    // Kept clear round the wheel
-    if (Math.hypot(p.x - mill.wheel.x, p.z - mill.wheel.z) < 4 || Math.hypot(p.x - pond.x, p.z - pond.z) < pond.r + 1) continue;
+    // Kept clear round the wheel and under the bridge
+    if (Math.hypot(p.x - mill.wheel.x, p.z - mill.wheel.z) < 4 || Math.abs(p.z - town.bridge.z) < 4 || (pond && Math.hypot(p.x - pond.x, p.z - pond.z) < pond.r + 1)) continue;
     if (falls) {
       add('rock_b', ...beside(1.9 + rand() * 0.7), 0.7 + rand() * 0.7, 0.25);
       add(rand() < 0.5 ? 'rock_a' : 'rock_c', ...beside(-1.6 - rand() * 0.6), 0.5 + rand() * 0.6, 0.15);
@@ -138,15 +138,13 @@ function makeBanks() {
     } else if (rand() < 0.5) add(rand() < 0.5 ? 'rock_a' : 'rock_c', ...beside(1.1 + rand() * 1.3), 0.22 + rand() * 0.4, 0.06);
     else add('fern', ...beside(2.7), 0.9 + rand() * 0.5, 0.05);
   }
-  for (let k = 0; k < 54; k++) {
+  for (let k = 0; pond && k < 54; k++) {
     const a = rand() * Math.PI * 2;
     // In beds, with open shore between them
     const bed = Math.sin(a * 3 + 1) > -0.1;
     const reach = pond.r + (bed ? 0.7 + rand() * 1.1 : 1.5 + rand() * 1.4);
     const [x, z] = [pond.x + Math.cos(a) * reach, pond.z + Math.sin(a) * reach];
     if (stream.some((p, i) => i < stream.length - 6 && Math.hypot(p.x - x, p.z - z) < 1.6)) continue;
-    // Garrick stands here to fell one of these.
-    if (mill.trees.some((t) => Math.hypot(t.x - x, t.z - z) < 2.6)) continue;
     if (bed) add('grass', x, z, 1.7 + rand() * 0.9, 0.05);
     else if (k % 2) add(k % 4 === 1 ? 'rock_a' : 'rock_c', x, z, 0.3 + rand() * 0.5, 0.08);
     else add('fern', pond.x + Math.cos(a) * (reach + 1.2), pond.z + Math.sin(a) * (reach + 1.2), 0.9 + rand() * 0.5, 0.05);
@@ -154,13 +152,11 @@ function makeBanks() {
   return out;
 }
 
-/** The stream turns it, slowly until there is a saw for it to drive and somebody has seen to the axle. */
 function MillWheel() {
   const { wheel, yaw } = config.zone.mill;
-  const mended = useGame((s) => s.jobs.includes('mill-saw'));
   const ref = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
-    if (ref.current) ref.current.rotation.z += dt * (mended ? 0.9 : 0.35);
+    if (ref.current) ref.current.rotation.z += dt * 0.9;
   });
   const { level } = world.toStream(wheel)!;
   return (
@@ -173,14 +169,16 @@ function MillWheel() {
   );
 }
 
-export function Stream() {
-  const { water, material, banks } = useMemo(() => ({ water: makeWater(), material: waterMaterial(), banks: makeBanks() }), []);
+export function Streams() {
+  const { waters, material, banks } = useMemo(() => ({ waters: world.streams.map(makeWater), material: waterMaterial(), banks: world.streams.flatMap(makeBanks) }), []);
   useFrame((_, dt) => {
     material.uniforms.uTime.value += dt;
   });
   return (
     <group>
-      <mesh geometry={water} material={material} raycast={() => null} />
+      {waters.map((water, i) => (
+        <mesh key={i} geometry={water} material={material} raycast={() => null} />
+      ))}
       {banks.map(({ name, x, z, scale, yaw, sink }, i) => (
         <ForestModel key={i} name={name} scale={scale} position={[x, h(x, z) - sink, z]} rotation={[0, yaw, 0]} raycast={() => null} />
       ))}

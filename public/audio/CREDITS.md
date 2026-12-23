@@ -7,7 +7,7 @@ None of them asks for credit. They have it anyway, with thanks. All were cut, le
 
 | File | Title | Author |
 | --- | --- | --- |
-| `outpost.mp3` | [Medieval: The Bard's Tale](https://opengameart.org/content/medieval-the-bards-tale) | RandomMind |
+| `town.mp3` | [Medieval: The Bard's Tale](https://opengameart.org/content/medieval-the-bards-tale) | RandomMind |
 | `forest.mp3` | [Cathedral in the Forest (ambient loop)](https://opengameart.org/content/cathedral-in-the-forest-ambient-loop) | congusbongus |
 | `crypt.mp3` | [Forgoten tomb ambience](https://opengameart.org/content/forgoten-tomb-ambience) | kindland |
 | `mine.mp3` | [Dungeon Ambience](https://opengameart.org/content/dungeon-ambience) | yd |

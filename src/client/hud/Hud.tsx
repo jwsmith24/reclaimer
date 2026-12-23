@@ -6,7 +6,7 @@ import { describeSave, play, savedWhen, saveStatus, storedSave } from '../save';
 import type { Save } from '../../core/save';
 import { fromCode, type CodeProblem } from '../../core/saveCode';
 import { overlay } from '../overlay';
-import { ActionBar, ActionPrompt, BagPanel, BuildBars, Goods, CombatFlash, Messages, Nameplates, PersonPlates, CompanionFrame, PlayerCastBar, PlayerFrame, SkipRide, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
+import { ActionBar, ActionPrompt, BagPanel, CombatFlash, Messages, Nameplates, PersonPlates, CompanionFrame, PlayerCastBar, PlayerFrame, SkipRide, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
 import { Compass } from './Compass';
 import { CombatLog } from './CombatLog';
 import { QuestBanner, QuestLog, QuestTracker } from './Quests';
@@ -33,7 +33,7 @@ function LoadingOverlay() {
 
 /**
  * Scene-setting card shown once the models have loaded. The player signs the
- * charter with a name to begin, or goes on from where they left off; until then
+ * contract with a name to begin, or goes on from where they left off; until then
  * no key reaches the game.
  */
 function Intro() {
@@ -124,6 +124,7 @@ function Intro() {
               </p>
             )}
             {stored === 'newer' && <p className="intro-note">There is progress here from a newer version of the game. Reload the page to get that version. If you begin now, this version can’t bring it back.</p>}
+            {stored === 'outdated' && <p className="intro-note">You have been here before, but the game has changed too much to carry on from there. It starts again from the road.</p>}
             {stored === 'unreadable' && <p className="intro-note">There is progress here that can’t be read.</p>}
           </>
         )}
@@ -164,6 +165,7 @@ const CODE_TROUBLE: Record<CodeProblem, string> = {
   'not-a-code': 'That isn’t a save code. One starts with RCL1.',
   damaged: 'Part of that code is missing or changed. Try copying all of it again.',
   unreadable: 'There is no progress in that code that this game can read.',
+  outdated: 'That code is from before Thornford was rebuilt, and nothing in it fits the game any more.',
   newer: 'That code is from a newer version of the game. Reload the page to get that version.',
 };
 
@@ -244,8 +246,6 @@ export function Hud() {
       <div className="world-layer" ref={layer}>
         <Nameplates />
         <PersonPlates />
-        <BuildBars />
-        <Goods />
         {!touch && <ActionPrompt />}
       </div>
       <div className="frames">

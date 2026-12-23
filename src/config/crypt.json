@@ -1,84 +1,383 @@
 {
   "name": "the Morvane crypt",
-  "building": { "x": 75, "z": 66 },
+  "building": {
+    "x": 75,
+    "z": 66
+  },
   "bank": [
-    { "minX": 69.5, "maxX": 84, "minZ": 62.2, "maxZ": 69.8 },
-    { "minX": 72.2, "maxX": 84, "minZ": 55, "maxZ": 77 }
+    {
+      "minX": 69.5,
+      "maxX": 84,
+      "minZ": 62.2,
+      "maxZ": 69.8
+    },
+    {
+      "minX": 72.2,
+      "maxX": 84,
+      "minZ": 55,
+      "maxZ": 77
+    }
   ],
-  "door": { "x": 70.4, "z": 66, "name": "Morvane Crypt", "openSeconds": 1.4 },
+  "door": {
+    "x": 70.4,
+    "z": 66,
+    "name": "Morvane Crypt",
+    "openSeconds": 1.4
+  },
   "clearings": [
-    { "x": 64, "z": 66, "r": 8.5 },
-    { "x": 72, "z": 66, "r": 7 },
-    { "x": 57, "z": 58, "r": 3 }
+    {
+      "x": 64,
+      "z": 66,
+      "r": 8.5
+    },
+    {
+      "x": 72,
+      "z": 66,
+      "r": 7
+    },
+    {
+      "x": 57,
+      "z": 58,
+      "r": 3
+    }
   ],
   "goblins": [
-    { "id": "goblin-scout", "pack": "goblin-scout", "x": 57, "z": 58, "yaw": -2.4 },
-    { "id": "goblin-0", "pack": "goblins", "x": 64, "z": 62.5, "yaw": -1.9 },
-    { "id": "goblin-1", "pack": "goblins", "x": 65, "z": 70, "yaw": -1.2 },
-    { "id": "goblin-2", "pack": "goblins", "x": 67.5, "z": 64.6, "yaw": -1.6 },
-    { "id": "goblin-brute", "pack": "goblins", "type": "brute", "x": 67.2, "z": 67.4, "yaw": -1.6 }
+    {
+      "id": "goblin-scout",
+      "pack": "goblin-scout",
+      "x": 57,
+      "z": 58,
+      "yaw": -2.4
+    },
+    {
+      "id": "goblin-0",
+      "pack": "goblins",
+      "x": 64,
+      "z": 62.5,
+      "yaw": -1.9
+    },
+    {
+      "id": "goblin-1",
+      "pack": "goblins",
+      "x": 65,
+      "z": 70,
+      "yaw": -1.2,
+      "type": "goblinArcher"
+    },
+    {
+      "id": "goblin-2",
+      "pack": "goblins",
+      "x": 67.5,
+      "z": 64.6,
+      "yaw": -1.6
+    },
+    {
+      "id": "goblin-brute",
+      "pack": "goblins",
+      "type": "brute",
+      "x": 67.2,
+      "z": 67.4,
+      "yaw": -1.6
+    }
   ],
   "interior": {
     "rooms": [
-      { "minX": 298.4, "maxX": 301.6, "minZ": 2.6, "maxZ": 9 },
-      { "minX": 292.5, "maxX": 307.5, "minZ": 9, "maxZ": 25 },
-      { "minX": 288, "maxX": 292.5, "minZ": 14, "maxZ": 19 },
-      { "minX": 298.8, "maxX": 301.2, "minZ": 25, "maxZ": 35 },
-      { "minX": 291, "maxX": 309, "minZ": 35, "maxZ": 53 }
+      {
+        "minX": 298.4,
+        "maxX": 301.6,
+        "minZ": 2.6,
+        "maxZ": 9
+      },
+      {
+        "minX": 292.5,
+        "maxX": 307.5,
+        "minZ": 9,
+        "maxZ": 25
+      },
+      {
+        "minX": 288,
+        "maxX": 292.5,
+        "minZ": 14,
+        "maxZ": 19
+      },
+      {
+        "minX": 298.8,
+        "maxX": 301.2,
+        "minZ": 25,
+        "maxZ": 35
+      },
+      {
+        "minX": 291,
+        "maxX": 309,
+        "minZ": 35,
+        "maxZ": 53
+      }
     ],
-    "entry": { "x": 300, "z": 4.6 },
-    "exit": { "x": 300, "z": 2.4, "name": "Stairs to Thornwood" },
-    "tomb": { "x": 300, "z": 47, "name": "Sealed Tomb", "openSeconds": 3 },
+    "entry": {
+      "x": 300,
+      "z": 4.6
+    },
+    "exit": {
+      "x": 300,
+      "z": 2.4,
+      "name": "Stairs to Thornwood"
+    },
+    "tomb": {
+      "x": 300,
+      "z": 47,
+      "name": "Sealed Tomb",
+      "openSeconds": 3
+    },
     "seal": {
-      "seconds": 24, "stand": { "x": 298.5, "z": 46.7, "yaw": 1.57 },
-      "waves": [{ "at": 3, "x": 300, "z": 28.5 }, { "at": 12, "x": 299.6, "z": 28.5 }, { "at": 13.5, "x": 300.4, "z": 27 }],
-      "otherwise": { "x": 292.4, "z": 51.6 },
+      "seconds": 24,
+      "stand": {
+        "x": 298.5,
+        "z": 46.7,
+        "yaw": 1.57
+      },
+      "waves": [
+        {
+          "at": 3,
+          "x": 300,
+          "z": 28.5
+        },
+        {
+          "at": 12,
+          "x": 299.6,
+          "z": 28.5
+        },
+        {
+          "at": 13.5,
+          "x": 300.4,
+          "z": 27
+        }
+      ],
+      "otherwise": {
+        "x": 292.4,
+        "z": 51.6
+      },
       "begins": "It's sealed. Lead, all the way round. I can cut it, but not quickly, and not quietly. Keep them off me.",
       "more": "There are more of them! Don't look at me, look at them!",
       "done": "That's the last of the lead. I can't move the lid. You can."
     },
     "pillars": [
-      { "x": 296, "z": 13.5 }, { "x": 304, "z": 13.5, "broken": true }, { "x": 296, "z": 20.5 }, { "x": 304, "z": 20.5 },
-      { "x": 295, "z": 41, "broken": true }, { "x": 305, "z": 41 }, { "x": 295, "z": 49.5 }, { "x": 305, "z": 49.5, "broken": true }
+      {
+        "x": 296,
+        "z": 13.5
+      },
+      {
+        "x": 304,
+        "z": 13.5,
+        "broken": true
+      },
+      {
+        "x": 296,
+        "z": 20.5
+      },
+      {
+        "x": 304,
+        "z": 20.5
+      },
+      {
+        "x": 295,
+        "z": 41,
+        "broken": true
+      },
+      {
+        "x": 305,
+        "z": 41
+      },
+      {
+        "x": 295,
+        "z": 49.5
+      },
+      {
+        "x": 305,
+        "z": 49.5,
+        "broken": true
+      }
     ],
     "braziers": [
-      { "x": 300, "z": 9.9, "side": 3.1 },
-      { "x": 300, "z": 24.3, "side": 2.7 },
-      { "x": 300, "z": 36, "side": 3.1 },
-      { "x": 300, "z": 51, "side": 3.4 }
+      {
+        "x": 300,
+        "z": 9.9,
+        "side": 3.1
+      },
+      {
+        "x": 300,
+        "z": 24.3,
+        "side": 2.7
+      },
+      {
+        "x": 300,
+        "z": 36,
+        "side": 3.1
+      },
+      {
+        "x": 300,
+        "z": 51,
+        "side": 3.4
+      }
     ],
     "rubble": [
-      { "look": "slide", "x": 307.6, "z": 17, "r": 1.9 }, { "look": "slide", "x": 305.8, "z": 25.2, "r": 1.4 },
-      { "look": "slide", "x": 294.2, "z": 8.8, "r": 1.2 }, { "look": "slide", "x": 288, "z": 19.1, "r": 1.2 },
-      { "look": "slide", "x": 306.4, "z": 34.8, "r": 1.7 }, { "look": "slide", "x": 291.4, "z": 34.9, "r": 1.6 },
-      { "look": "slide", "x": 308.4, "z": 52.8, "r": 1.8 },
-      { "look": "drums", "x": 305.3, "z": 12.9, "r": 0.6 }, { "look": "drums", "x": 293.7, "z": 41.5, "r": 0.6 },
-      { "look": "drums", "x": 306.3, "z": 48.8, "r": 0.6 },
-      { "look": "coffin", "x": 293.1, "z": 20.4, "r": 0.6 }, { "look": "coffin", "x": 308.3, "z": 41.1, "r": 0.6 }
+      {
+        "look": "slide",
+        "x": 307.6,
+        "z": 17,
+        "r": 1.9
+      },
+      {
+        "look": "slide",
+        "x": 305.8,
+        "z": 25.2,
+        "r": 1.4
+      },
+      {
+        "look": "slide",
+        "x": 294.2,
+        "z": 8.8,
+        "r": 1.2
+      },
+      {
+        "look": "slide",
+        "x": 288,
+        "z": 19.1,
+        "r": 1.2
+      },
+      {
+        "look": "slide",
+        "x": 306.4,
+        "z": 34.8,
+        "r": 1.7
+      },
+      {
+        "look": "slide",
+        "x": 291.4,
+        "z": 34.9,
+        "r": 1.6
+      },
+      {
+        "look": "slide",
+        "x": 308.4,
+        "z": 52.8,
+        "r": 1.8
+      },
+      {
+        "look": "drums",
+        "x": 305.3,
+        "z": 12.9,
+        "r": 0.6
+      },
+      {
+        "look": "drums",
+        "x": 293.7,
+        "z": 41.5,
+        "r": 0.6
+      },
+      {
+        "look": "drums",
+        "x": 306.3,
+        "z": 48.8,
+        "r": 0.6
+      },
+      {
+        "look": "coffin",
+        "x": 293.1,
+        "z": 20.4,
+        "r": 0.6
+      },
+      {
+        "look": "coffin",
+        "x": 308.3,
+        "z": 41.1,
+        "r": 0.6
+      }
     ],
     "zombies": [
-      { "x": 304.5, "z": 17, "yaw": -0.15 },
-      { "x": 294.8, "z": 22.6, "yaw": 0.2 },
-      { "x": 294, "z": 38.4, "yaw": 0.6 },
-      { "x": 306.5, "z": 44.5, "yaw": -1.2 },
-      { "x": 297, "z": 50, "yaw": 2.4 }
+      {
+        "x": 304.5,
+        "z": 17,
+        "yaw": -0.15
+      },
+      {
+        "x": 294.8,
+        "z": 22.6,
+        "yaw": 0.2
+      },
+      {
+        "x": 294,
+        "z": 38.4,
+        "yaw": 0.6
+      },
+      {
+        "x": 306.5,
+        "z": 44.5,
+        "yaw": -1.2
+      },
+      {
+        "x": 297,
+        "z": 50,
+        "yaw": 2.4
+      }
     ]
   },
   "escort": {
-    "who": "anna", "quest": "escort", "health": 100, "healthPerSecond": 5, "helpUpSeconds": 2.5,
+    "who": "anna",
+    "quest": "escort",
+    "health": 100,
+    "healthPerSecond": 5,
+    "helpUpSeconds": 2.5,
     "ready": "“I'm packed. If I die, my notes go to the university. They'll ignore them.”",
     "waiting": "“I've drawn that tree twice. It hasn't improved. Shall we?”",
     "unread": "The lid won't shift. It has been sealed with lead, and there is writing all round it that you can't read. Anna might.",
     "down": "Anna is down. Finish the fight, then help her up.",
-    "wentHome": "Anna has gone back to the outpost.",
+    "wentHome": "Anna has gone back to Thornford.",
     "remarks": [
-      { "x": 36, "z": 34, "r": 16, "text": "Go on. I'm right behind you. It's where I do my best work." },
-      { "x": 56, "z": 56, "r": 9, "text": "Smoke. And singing, if we're being generous." },
-      { "x": 70.4, "z": 66, "r": 6, "text": "The Morvane stag. Somebody took a chisel to it. That isn't weather. That's a grudge." },
-      { "x": 300, "z": 5, "r": 3.5, "text": "‘Here the Morvanes rest.’ Then why is that one standing? Why is it standing?" },
-      { "x": 300, "z": 22, "r": 4, "text": "Look how they were laid. All facing that way. Nobody buries people like that. What were they guarding?" },
-      { "x": 300, "z": 43, "r": 5.5, "text": "One tomb, and everybody else on the floor around it. Take me over there. I want a look at that lid." },
-      { "x": 300, "z": 9, "r": 5, "after": true, "text": "Out. Now. I've had enough history." }
-    ]
+      {
+        "x": 36,
+        "z": 34,
+        "r": 16,
+        "text": "Go on. I'm right behind you. It's where I do my best work."
+      },
+      {
+        "x": 56,
+        "z": 56,
+        "r": 9,
+        "text": "Smoke. And singing, if we're being generous."
+      },
+      {
+        "x": 70.4,
+        "z": 66,
+        "r": 6,
+        "text": "The Morvane stag. Somebody took a chisel to it. That isn't weather. That's a grudge."
+      },
+      {
+        "x": 300,
+        "z": 5,
+        "r": 3.5,
+        "text": "‘Here the Morvanes rest.’ Then why is that one standing? Why is it standing?"
+      },
+      {
+        "x": 300,
+        "z": 22,
+        "r": 4,
+        "text": "Look how they were laid. All facing that way. Nobody buries people like that. What were they guarding?"
+      },
+      {
+        "x": 300,
+        "z": 43,
+        "r": 5.5,
+        "text": "One tomb, and everybody else on the floor around it. Take me over there. I want a look at that lid."
+      },
+      {
+        "x": 300,
+        "z": 9,
+        "r": 5,
+        "after": true,
+        "text": "Out. Now. I've had enough history."
+      }
+    ],
+    "asked": "anna-crypt",
+    "home": "anna-back"
   }
 }

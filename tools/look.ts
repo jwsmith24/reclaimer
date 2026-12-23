@@ -10,24 +10,30 @@ import { OUT, studio, type View } from './studio.ts';
 
 /** Add a view here for each new place. */
 const VIEWS: Record<string, View> = {
-  hero: { x: 0, z: -14, camYaw: Math.PI + 0.5, pitch: 0.15, dist: 4 },
-  outpost: { x: 0, z: -18, pitch: 0.35, dist: 10 },
-  wick: { x: 0, z: -11.5, yaw: 0, dist: 6 },
-  edda: { x: 1.4, z: -9.9, yaw: 0.75, camYaw: 1.1, pitch: 0.15, dist: 3 },
-  bess: { x: 1.2, z: -13.4, yaw: 3.7, camYaw: 3.9, pitch: 0.2, dist: 3.5 },
-  anna: { x: -4.2, z: -7.8, yaw: 3.8, camYaw: 3.75, pitch: 0.15, dist: 3 },
-  cart: { x: 50, z: 86, yaw: 0.7, dist: 7 },
-  wreck: { x: 53.6, z: 90.6, yaw: 0.95, dist: 3.5, pitch: 0.3 },
-  roadCamp: { x: 21, z: 42, yaw: 0.6, dist: 6 },
-  study: { x: -11, z: -9.6, yaw: Math.PI, pitch: 0.5, dist: 3.6 },
-  pell: { x: 3.4, z: -3, yaw: 2.4, camYaw: 1.9, pitch: 0.1, dist: 2.6 },
+  hero: { x: 0, z: -30, camYaw: Math.PI + 0.5, pitch: 0.15, dist: 4 },
+  town: { x: 1, z: -34, yaw: 0, pitch: 0.4, dist: 14 },
+  road: { x: 20, z: -46.5, yaw: -1.4, dist: 9 },
+  office: { x: -6.8, z: -19.2, yaw: -1.6, dist: 7 },
+  store: { x: 6.6, z: -21.5, yaw: 1.6, dist: 7 },
+  forge: { x: 10.5, z: -36.5, yaw: 1.57, dist: 7 },
+  sawmill: { x: -17.5, z: -47, yaw: -0.4, dist: 8 },
+  bridge: { x: -27, z: -53, yaw: -1.4, dist: 9 },
+  wheel: { x: -30.8, z: -44.6, yaw: -0.7, dist: 5, pitch: 0.2 },
+  board: { x: 6.6, z: -41.6, yaw: -0.5, dist: 4 },
+  study: { x: -9.4, z: -31.5, yaw: -1.57, pitch: 0.4, dist: 4 },
+  pell: { x: -6.6, z: -20.4, yaw: -1.7, camYaw: -1.9, pitch: 0.1, dist: 2.6 },
+  wick: { x: 3.1, z: -15.6, yaw: 0.2, dist: 3 },
+  bess: { x: 7.4, z: -28.3, yaw: -0.7, camYaw: -0.6, pitch: 0.2, dist: 3.5 },
+  edda: { x: -17.8, z: -39.2, yaw: 3.7, camYaw: 3.7, pitch: 0.15, dist: 3 },
+  joss: { x: 12.6, z: -35.4, yaw: 2.4, camYaw: 2.3, pitch: 0.15, dist: 3 },
+  anna: { x: -10.6, z: -29.4, yaw: 4, camYaw: 4.1, pitch: 0.15, dist: 3 },
+  garrick: { x: -23.6, z: -18.6, yaw: 4, camYaw: 4.1, pitch: 0.15, dist: 3 },
+  nessa: { x: 13.2, z: -45.2, yaw: 2.5, camYaw: 2.7, pitch: 0.15, dist: 3 },
   miners: { x: -45.6, z: 139.4, yaw: -1.8, camYaw: -1, pitch: 0.2, dist: 3.2 },
-  mill: { x: -56.8, z: 56.6, yaw: -0.75, dist: 6, pitch: 0.25 },
+  clearing: { x: -52, z: 53, yaw: -0.75, dist: 9, pitch: 0.3 },
+  raiders: { x: 50, z: 84, yaw: 0.7, dist: 9, pitch: 0.3 },
   pond: { x: -62, z: 50, yaw: -Math.PI / 2, dist: 8, pitch: 0.35 },
   beck: { x: -69, z: 82, yaw: -1.1, dist: 7, pitch: 0.2 },
-  wheel: { x: -69.6, z: 71.6, yaw: 2.16, dist: 5, pitch: 0.15 },
-  garrick: { x: -62.5, z: 53.6, yaw: -1.1, camYaw: -1, pitch: 0.15, dist: 3 },
-  nessa: { x: -53.2, z: 65, yaw: -0.6, camYaw: -0.3, pitch: 0.15, dist: 3 },
   forest: { x: 0, z: 14, dist: 9 },
   hunter: { x: zone.hunter.x - 2.2, z: zone.hunter.z + 2.8, yaw: 2.4, camYaw: 3, pitch: 0.4, dist: 4.5 },
   ogre: { x: zone.ogre.x, z: zone.ogre.z - 9, dist: 9 },
@@ -50,7 +56,6 @@ if (values.at) {
 
 await studio(values, async (s) => {
   if (values.gear) await s.debug({ kind: 'equipSet', set: values.gear as DebugGearSet });
-  await s.debug({ kind: 'settle' });
   for (const [name, view] of chosen) {
     await s.stand(view);
     // For the camera to arrive and what is new here to load.

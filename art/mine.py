@@ -514,36 +514,8 @@ def nest():
         b.export(OUT, name)
 
 
-def prop():
-    """A pit prop that has cracked under the roof, and one that has just been wedged in beside what is left of it."""
-    for name, sound in (("prop_cracked", False), ("prop_new", True)):
-        b, rnd = Builder(), random.Random(43)
-        fresh = (0.300, 0.205, 0.110)
-        if sound:
-            b.log(G(0, -0.05, 0), G(0.02, 3.25, 0), 0.19, 0.17, fresh, 10, 0.12, 6)
-            b.log(G(0.34, -0.05, 0.10), G(0.30, 3.25, 0.06), 0.13, 0.12, fresh, 9, 0.12, 5)
-            b.box(G(-0.80, 3.33, 0), G(0.80, 3.33, 0), 0.34, 0.16, fresh, 4, 0.01)
-            for k in range(4):
-                t = k * 1.7
-                b.box(G(math.cos(t) * 0.36, 0.0, math.sin(t) * 0.36), G(math.cos(t) * 0.17, 0.22, math.sin(t) * 0.17), 0.11, 0.07, fresh, 1)
-            b.box(G(-0.72, 3.20, 0.0), G(-0.10, 2.55, 0.0), 0.10, 0.10, fresh, 2, 0.01)
-        else:
-            b.log(G(0, -0.05, 0), G(0.16, 1.62, 0.05), 0.19, 0.17, WOOD, 9, 0.2, 5, moss_to=0.8)
-            b.log(G(0.02, 1.52, 0.02), G(-0.10, 3.20, 0), 0.17, 0.17, WOOD, 9, 0.2, 5)
-            for k in range(11):  # where it has burst
-                a = k * 0.9
-                p = G(0.10 + math.cos(a) * 0.14, 1.45 + rnd.uniform(-0.05, 0.1), 0.03 + math.sin(a) * 0.14)
-                b.tube([p, p + G(math.cos(a) * rnd.uniform(0.06, 0.20), rnd.uniform(0.10, 0.36), math.sin(a) * rnd.uniform(0.06, 0.20))], [0.034, 0.003], 4, fresh)
-            b.box(G(-0.72, 3.18, 0), G(0.62, 3.36, 0), 0.30, 0.16, DARK_WOOD, 3, 0.03)
-            for k in range(13):
-                s, a, d = rnd.uniform(0.14, 0.40), rnd.uniform(0, 6.28), rnd.uniform(0.35, 0.95)
-                b.block(G(math.cos(a) * d, s * 0.3, math.sin(a) * d), (s, s * 0.9, s * 0.7), ROCK, rnd, a, 0.2)
-        b.occlude(floor=0.4)
-        b.export(OUT, name)
-
-
 noise.seed_set(1)
 if __name__ == "__main__":
-    for make in (interior, glowcap, hunter, weathered_bow, whole_arrow, nest, prop):
+    for make in (interior, glowcap, hunter, weathered_bow, whole_arrow, nest):
         if not sys.argv[1:] or make.__name__ in sys.argv[1:]:
             make()

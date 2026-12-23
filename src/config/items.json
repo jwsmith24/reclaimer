@@ -5,28 +5,22 @@
       "name": "Wooden Sword",
       "slot": "mainHand",
       "damage": 10,
-      "description": "Whittled from outpost timber. Cheap to replace.",
-      "scrap": {
-        "wood": 2
-      }
+      "description": "Whittled from Thornwood pine. Cheap to replace.",
+      "value": 1
     },
     "ironBlade": {
       "name": "Iron Blade",
       "slot": "mainHand",
       "damage": 14,
-      "description": "Forged at the outpost. Bites deep enough for an ogre.",
-      "scrap": {
-        "ore": 5
-      }
+      "description": "Forged in Thornford. Bites deep enough for an ogre.",
+      "value": 18
     },
     "wolfhideJerkin": {
       "name": "Wolfhide Jerkin",
       "slot": "chest",
       "armor": 0.15,
       "description": "Stitched from Thornwood pelts. Turns a fang or two.",
-      "scrap": {
-        "pelt": 2
-      }
+      "value": 5
     },
     "ironAxe": {
       "name": "Iron Axe",
@@ -34,10 +28,7 @@
       "damage": 12,
       "axeTier": 2,
       "description": "Fells old pines, from your hand or your bag. A fair weapon, but no Iron Blade.",
-      "scrap": {
-        "ore": 4,
-        "plank": 1
-      }
+      "value": 16
     },
     "ironShield": {
       "name": "Iron Shield",
@@ -45,37 +36,28 @@
       "armor": 0.1,
       "blockChance": 0.1,
       "description": "Always up. Just carrying it on your arm turns blows aside.",
-      "scrap": {
-        "ore": 4,
-        "plank": 2
-      }
+      "value": 20
     },
     "ironArmor": {
       "name": "Iron Armor",
       "slot": "chest",
       "armor": 0.25,
       "description": "Heavy plate over old leather. Built for ogres.",
-      "scrap": {
-        "ore": 8
-      }
+      "value": 40
     },
     "ironHelmet": {
       "name": "Iron Helmet",
       "slot": "head",
       "armor": 0.1,
       "description": "Plain, dented, and much better than your skull.",
-      "scrap": {
-        "ore": 4
-      }
+      "value": 20
     },
     "wolfhideHelmet": {
       "name": "Wolfhide Helmet",
       "slot": "head",
       "armor": 0.05,
       "description": "A fur hood with the ears left on.",
-      "scrap": {
-        "pelt": 1
-      }
+      "value": 4
     },
     "morvaneAmulet": {
       "name": "Morvane Amulet",
@@ -88,19 +70,28 @@
       "slot": "ranged",
       "damage": 12,
       "grants": "shoot",
-      "description": "Yew, strung with spider silk. It pulls true."
+      "description": "Yew, strung with spider silk. It pulls true.",
+      "value": 15
+    },
+    "goblinBow": {
+      "name": "Goblin Bow",
+      "slot": "ranged",
+      "damage": 8,
+      "grants": "shoot",
+      "value": 5,
+      "description": "Green wood and gut. It shoots, mostly forward."
     }
   },
   "relics": {
     "burialBuckle": {
       "name": "Corroded Buckle",
       "description": "Morvane work, from when there was money for it. Mostly rust now.",
-      "scrap": { "ore": 1 }
+      "value": 2
     },
     "burialSword": {
       "name": "Rusted Burial Sword",
       "description": "Buried with its owner, who had not finished with it. Too far gone to hold an edge.",
-      "scrap": { "ore": 2 }
+      "value": 4
     }
   },
   "food": {
@@ -126,9 +117,22 @@
     }
   },
   "campfireRecipes": [
-    { "output": "woodenSword", "count": 1, "verb": "Whittle", "cost": { "wood": 5 } },
-    { "output": "roastMeat", "count": 1, "verb": "Roast", "cost": { "meat": 1 } },
-    { "output": "arrow", "count": 10, "verb": "Fletch", "cost": { "wood": 2, "ore": 1 }, "requires": "hunterFound" }
+    {
+      "output": "woodenSword",
+      "count": 1,
+      "verb": "Whittle",
+      "cost": {
+        "wood": 5
+      }
+    },
+    {
+      "output": "roastMeat",
+      "count": 1,
+      "verb": "Roast",
+      "cost": {
+        "meat": 1
+      }
+    }
   ],
   "upgrades": {
     "wolfhideSatchel": {

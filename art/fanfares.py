@@ -41,7 +41,7 @@ def roll(voice, note, start, end, soft, loud, each=0.125):
 
 
 FANFARES = {
-    # War drums first, and low brass coming in under them: goblins out of the trees
+    # War drums first, and low brass coming in under them: goblins out of their camp
     'ambush': (120, [
         *hits(TAIKO, [(0, 'D2', 120), (0.5, 'D2', 80), (0.75, 'D2', 90), (1, 'D2', 122), (1.5, 'D2', 84), (1.75, 'D2', 94), (2, 'D2', 127), (2.5, 'D2', 110), (3, 'D2', 127), (3, 'G1', 127)]),
         *hits('drums', [(0, BASS_DRUM, 110), (1, BASS_DRUM, 114), (2, BASS_DRUM, 120), (3, BASS_DRUM, 127), (3, CYMBAL, 80)]),
@@ -70,7 +70,7 @@ FANFARES = {
         *line(TRUMPET, [('A4', 0.75), ('A4', 0.25), ('C5', 1), ('D5 A4', 2.6)], 96),
         *line(STRINGS, [('D3 A3', 1), ('F3 C4', 1), ('D3 A3 D4 A4', 2.8)], 80),
     ]),
-    # Trumpets and a snare: quick, and the brightest of them: a building stands
+    # Trumpets and a snare: quick, and the brightest of them: iron, fresh from the forge
     'built': (126, [
         *hits('drums', [(0, SNARE, 96), (0.33, SNARE, 66), (0.67, SNARE, 76), (1, SNARE, 104), (1.33, SNARE, 70), (1.67, SNARE, 82), (2, SNARE, 112), (2, CYMBAL, 90), (2, BASS_DRUM, 118)]),
         *hits(TIMPANI, [(0, 'D2', 110), (1, 'A2', 110), (2, 'D2', 124)]),

@@ -29,8 +29,6 @@ function setup() {
   const ask = (come: boolean) => game.handle({ type: 'escort', entityId: p().id, who: 'anna', come });
   /** Hears Anna out, and has her come along. */
   const setOut = () => {
-    if (!anna()) game.handle({ type: 'debug', entityId: p().id, action: { kind: 'settle' } });
-    game.state.buildings.lumberYard.built = true;
     teleport(anna().pos.x + 1, anna().pos.z + 1);
     use('anna');
     use('anna');
@@ -68,14 +66,8 @@ describe('directions', () => {
   it('every lead points the way it says', () => {
     const { game } = setup();
     const { zone, people } = game.cfg;
-    const { clues } = zone.cart;
-    for (const c of clues.filter((x) => x.leadsTo)) {
-      const to = clues.find((x) => x.id === c.leadsTo)!;
-      expect(direction(c, to)).toBe(c.heading);
-      expect(c.text).toContain(c.heading);
-    }
     const text = people.flatMap((x) => x.talks).find((t) => t.id === 'anna-crypt')!.text.join(' ');
-    expect(text).toContain(`${direction(zone.areas[0], zone.crypt.door)} of your gate`);
+    expect(text).toContain(`to the ${direction(zone.areas[0], zone.crypt.door)}`);
   });
 });
 
@@ -252,14 +244,14 @@ describe('the amulet', () => {
     expect(struck(g)).toBe(false);
   });
 
-  it('can not be scrapped', () => {
+  it('can not be sold', () => {
     const g = setup();
     wear(g);
     g.game.handle({ type: 'unequip', entityId: g.p().id, slot: 'neck' });
     const i = g.p().bag.findIndex((s) => s?.item === 'morvaneAmulet');
-    const stash = g.game.state.entities['stash'].pos;
-    g.teleport(stash.x, stash.z + 2);
-    g.game.handle({ type: 'scrap', entityId: g.p().id, bagIndex: i, item: 'morvaneAmulet' });
+    const { pos } = g.game.state.entities.bess;
+    g.teleport(pos.x, pos.z + 2);
+    g.game.handle({ type: 'sell', entityId: g.p().id, shop: 'store', bagIndex: i, item: 'morvaneAmulet' });
     expect(g.p().bag[i]?.item).toBe('morvaneAmulet');
   });
 });
@@ -271,7 +263,7 @@ describe('grave goods', () => {
     for (const t of [types.wolf, types.goblin, types.spider, types.ogre]) for (const l of t.loot ?? []) expect(l.item).not.toMatch(/^burial/);
   });
 
-  it('stack in the bag, are no use to wear or stash, and break down into iron at the stash', () => {
+  it('stack in the bag, are no use to wear or stash, and are sold at the store', () => {
     const { game, p, teleport, enemy } = setup();
     const send = (i: object) => game.handle({ entityId: p().id, ...i } as Parameters<typeof game.handle>[0]);
     const dead = Object.values(game.state.entities).filter((e): e is EnemyEntity => e.type === 'enemy' && e.enemyType === 'zombie').slice(0, 3);
@@ -288,10 +280,13 @@ describe('grave goods', () => {
     send({ type: 'equip', bagIndex: 0 });
     expect(p().bag[0]).toEqual({ item: 'burialBuckle', count: 3 });
     p().bag[1] = { item: 'burialSword', count: 1 };
-    const ore = game.state.stash.ore;
-    send({ type: 'scrap', bagIndex: 0, item: 'burialBuckle' });
-    send({ type: 'scrap', bagIndex: 1, item: 'burialSword' });
-    expect(game.state.stash.ore - ore).toBe(5);
+    const { bess } = game.state.entities;
+    teleport(bess.pos.x, bess.pos.z + 2);
+    const { gold } = p();
+    send({ type: 'sell', shop: 'store', bagIndex: 0, item: 'burialBuckle' });
+    send({ type: 'sell', shop: 'store', bagIndex: 1, item: 'burialSword' });
+    const { relics } = game.cfg.items;
+    expect(p().gold - gold).toBe(3 * relics.burialBuckle.value + relics.burialSword.value);
     expect(p().bag.every((x) => !x)).toBe(true);
   });
 });
@@ -315,7 +310,6 @@ describe('taking Anna there', () => {
 
   it('she only comes once she has asked, and only when told to', () => {
     const s = setup();
-    s.game.handle({ type: 'debug', entityId: s.p().id, action: { kind: 'settle' } });
     s.teleport(s.anna().pos.x + 1, s.anna().pos.z + 1);
     s.ask(true);
     expect(s.anna().escort).toBeUndefined();
@@ -328,7 +322,7 @@ describe('taking Anna there', () => {
     quiet(s);
     s.setOut();
     let worst = 0;
-    for (const [x, z] of [[0, -6], [0, 8], [30, 30], [55, 56], [67, 66]]) {
+    for (const [x, z] of [[-9, -28], [0, -14], [0, 8], [30, 30], [55, 56], [67, 66]]) {
       walkTo(s, x, z);
       worst = Math.max(worst, gap(s));
     }
@@ -336,11 +330,11 @@ describe('taking Anna there', () => {
     s.advance(1500);
     expect(gap(s)).toBeLessThan(3.3);
     const step = () => s.game.state.quests.find((q) => q.id === 'escort')!.steps;
-    expect(step()[0].have).toBe(1);
+    expect(step()[1].have).toBe(1);
     s.use('crypt-door');
     s.advance(1600);
     expect(s.game.world.below(s.anna().pos)).toBe('crypt');
-    expect(step()[1].have).toBe(1);
+    expect(step()[2].have).toBe(1);
     walkTo(s, 300, 43);
     s.advance(1500);
     expect(gap(s)).toBeLessThan(3.3);
@@ -368,12 +362,13 @@ describe('taking Anna there', () => {
     walkTo(s, 300, 5);
     s.use('crypt-exit');
     expect(s.game.world.below(s.anna().pos)).toBeNull();
-    for (const [x, z] of [[55, 56], [30, 30], [0, 8], [0, -8]]) walkTo(s, x, z);
+    for (const [x, z] of [[55, 56], [30, 30], [0, 8], [0, -14], [-9, -28]]) walkTo(s, x, z);
     // Home again, she goes back to where she lives and has something to say.
     s.advance(8000);
     expect(s.anna().escort).toBeUndefined();
-    expect(s.anna().pos).toEqual({ x: -5.4, z: -9.6 });
-    s.teleport(-4.4, -8.6);
+    const { x, z } = s.game.cfg.people.find((w) => w.id === 'anna')!;
+    expect(s.anna().pos).toEqual({ x, z });
+    s.teleport(x + 1.5, z);
     s.use('anna');
     expect(s.game.state.told).toContain('anna-back');
   });
@@ -423,7 +418,8 @@ describe('taking Anna there', () => {
     const s = setup();
     quiet(s);
     s.setOut();
-    walkTo(s, 0, 8);
+    walkTo(s, -9, -28);
+    walkTo(s, 0, -14);
     walkTo(s, 0, 20);
     s.ask(false);
     s.advance(500);
@@ -432,7 +428,7 @@ describe('taking Anna there', () => {
     expect(s.anna().pos).toEqual(pos);
     walkTo(s, 0, 95);
     expect(s.anna().escort).toBeUndefined();
-    s.teleport(-4.4, -8.6);
+    s.teleport(s.anna().pos.x + 1.5, s.anna().pos.z);
     s.ask(true);
     expect(s.anna().escort?.following).toBe(true);
   });

@@ -1,0 +1,122 @@
+{
+  "sawmill": {
+    "name": "Sawmill",
+    "keeper": "edda",
+    "makes": [
+      {
+        "output": "arrow",
+        "count": 20,
+        "input": {
+          "wood": 2,
+          "ore": 1
+        },
+        "fee": 3
+      },
+      {
+        "output": "huntersBow",
+        "input": {
+          "wood": 10,
+          "silk": 4
+        },
+        "fee": 35
+      }
+    ],
+    "sells": []
+  },
+  "forge": {
+    "name": "Forge",
+    "keeper": "joss",
+    "makes": [
+      {
+        "output": "wolfhideJerkin",
+        "input": {
+          "pelt": 5
+        },
+        "fee": 10
+      },
+      {
+        "output": "wolfhideHelmet",
+        "input": {
+          "pelt": 3
+        },
+        "fee": 8
+      },
+      {
+        "output": "wolfhideSatchel",
+        "input": {
+          "pelt": 6
+        },
+        "fee": 20
+      },
+      {
+        "output": "ironBlade",
+        "input": {
+          "ore": 10
+        },
+        "fee": 40
+      },
+      {
+        "output": "ironAxe",
+        "input": {
+          "ore": 8,
+          "wood": 4
+        },
+        "fee": 35
+      },
+      {
+        "output": "ironShield",
+        "input": {
+          "ore": 8,
+          "wood": 6,
+          "pelt": 1
+        },
+        "fee": 45
+      },
+      {
+        "output": "ironHelmet",
+        "input": {
+          "ore": 8,
+          "pelt": 2
+        },
+        "fee": 45
+      },
+      {
+        "output": "ironArmor",
+        "input": {
+          "ore": 16,
+          "pelt": 4
+        },
+        "fee": 90
+      }
+    ],
+    "sells": []
+  },
+  "store": {
+    "name": "General Store",
+    "keeper": "bess",
+    "makes": [],
+    "buys": true,
+    "sells": [
+      {
+        "item": "roastMeat",
+        "count": 1,
+        "price": 5
+      },
+      {
+        "item": "herb",
+        "count": 3,
+        "price": 5
+      },
+      {
+        "item": "arrow",
+        "count": 10,
+        "price": 6
+      },
+      {
+        "item": "woodenSword",
+        "count": 1,
+        "price": 4
+      }
+    ]
+  }
+}

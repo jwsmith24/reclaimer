@@ -7,6 +7,7 @@ import { mulberry32 } from '../../core/world';
 import { controller, wasClick } from '../controller';
 import { config, gameStore, sendIntent, setUi, uiStore, world } from '../store';
 import { entityClickAt, MIST_END, view } from './common';
+import { trod } from './ground';
 import { bakedParts, useGltf } from './assets';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
@@ -266,30 +267,25 @@ const UNDERGROWTH = [
 
 /** True where the ground should stay bare: the road, the ore camp, around ore and around what is worth finding. */
 function trodden(x: number, z: number) {
-  const { camp, cart, nodes, crypt, hunter, mill } = config.zone;
+  const { camp, camps, nodes, crypt, hunter } = config.zone;
   if ((world.toStream({ x, z })?.gap ?? 9) < 2) return true;
-  if (mill.clearings.some((c, i) => Math.hypot(x - c.x, z - c.z) < (i ? 2 : 9))) return true;
+  if (camps.some((o) => o.clearings.some((c, i) => Math.hypot(x - c.x, z - c.z) < (i ? 2 : 8)))) return true;
   // Brush grows over the back of the crypt, but not up through its floor.
   if ((Math.hypot(x - crypt.building.x, z - crypt.building.z) < 5 && x < crypt.building.x + 1.5) || Math.hypot(x - crypt.door.x + 5, z - crypt.door.z) < 4.5) return true;
-  if (Math.hypot(x - cart.x, z - cart.z) < 2.2 || world.toRuts({ x, z }) < 1.1) return true;
-  if (cart.clues.some((c) => Math.hypot(x - c.x, z - c.z) < 1.5)) return true;
   if (Math.hypot(x - hunter.x, z - hunter.z) < 2) return true;
-  if (Math.abs(x + Math.sin(z * 0.08) * 2) < 3.4 && z < 30) return true;
+  if (z < 30 && trod(x, z) > 0.2) return true;
   if (Math.hypot(x - camp.x, z - camp.z) < camp.radius - 1) return true;
   return nodes.some((n) => (n.type === 'rock' || n.type === 'richOre') && Math.hypot(n.x - x, n.z - z) < 3.4);
 }
 
-/** How thickly plants grow in and around the outpost, against 1 out in the forest: rank along the palisade, bare where people walk and work. */
-function neglected(x: number, z: number) {
-  const { structures } = config.zone;
-  if (Math.abs(x + Math.sin(z * 0.08) * 2) < 2.6 && z > -15) return 0;
-  for (const s of structures) {
-    const [w, d] = s.structure === 'plot' ? [4.2, 3.7] : [2.6, 2.6];
-    if (Math.abs(x - s.x) < w && Math.abs(z - s.z) < d) return 0;
-  }
-  const wall = world.toPalisade({ x, z });
-  if (wall < 0.45) return 0;
-  return world.inOutpost({ x, z }) ? Math.max(0.17, 1.5 - wall * 0.42) : z < 1 && wall < 4 ? 0.7 : 0;
+/** How thickly plants grow in town, against 1 out in the forest: thin but for the edges, and nothing where people walk. */
+function kept(x: number, z: number) {
+  const { town } = config.zone;
+  if (trod(x, z) > 0.1 || (world.toStream({ x, z })?.gap ?? 9) < 2.2) return 0;
+  if (town.houses.some((o) => Math.hypot(x - o.x, z - o.z) < 3.9)) return 0;
+  if (town.solid.some((b) => x > b.minX - 0.4 && x < b.maxX + 0.4 && z > b.minZ - 0.4 && z < b.maxZ + 0.4)) return 0;
+  const edge = Math.min(x - town.minX, town.maxX - x, z - town.minZ);
+  return edge < 0 ? 0.6 : Math.max(0.16, 0.7 - edge * 0.07);
 }
 
 /** Plants are drawn in square patches this wide, and only the patches near the player. */
@@ -324,18 +320,20 @@ function Scatter({ name, count, min, max, clear, sway, seed }: (typeof UNDERGROW
       plant(x, z, s, rand() * Math.PI * 2);
       n++;
     }
-    // The same again around the outpost, as thick on the ground as in the forest where nothing keeps it down.
-    const o = config.zone.outpost;
+    // The same again in town, where most of it is kept down
+    const { town } = config.zone;
     const EDGE = 7;
-    const wide = o.maxX - o.minX + EDGE * 2;
-    const deep = o.maxZ - o.minZ + EDGE;
+    const wide = town.maxX - town.minX + EDGE * 2;
+    const deep = EDGE - town.minZ;
     const share = (wide * deep) / ((forest.maxX - forest.minX + 12) * (forest.maxZ + 6));
     for (let i = 0; i < count * share * 2; i++) {
-      const x = o.minX - EDGE + rand() * wide;
-      const z = o.minZ - EDGE + rand() * deep;
+      const x = town.minX - EDGE + rand() * wide;
+      const z = town.minZ - EDGE + rand() * deep;
       const s = min + rand() * (max - min);
       const turn = rand() * Math.PI * 2;
-      if (rand() < neglected(x, z) * 0.7) plant(x, z, s, turn);
+      // Fallen branches are somebody's firewood by now.
+      if (name === 'deadwood' && world.inTown({ x, z })) continue;
+      if (rand() < kept(x, z) * (name === 'grass' || name === 'fern' ? 0.7 : 0.25)) plant(x, z, s, turn);
     }
     const geometry = geometryOf(gltf);
     const material = forestMaterial(sway);

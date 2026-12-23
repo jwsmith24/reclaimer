@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { arrowsOf, bagCount, stackCap } from '../../core/bag';
-import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, UpgradeId, WorkOutput } from '../../core/types';
+import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, UpgradeId, Wares } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
-import { autoTarget, canFellOldTrees, canPay, costText, escortOf, hasAbility, hasStrongboxKey, hasWorker, nearestInteraction, newsOf, nextTalk, turnsIn, totalArmor } from '../../core/interact';
-import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, CheckIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, QuestIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { autoTarget, canFellOldTrees, escortOf, hasAbility, hasStrongboxKey, nearestInteraction, newsOf, totalArmor, valueOf } from '../../core/interact';
+import { AmuletIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, CheckIcon, ChestIcon, CoinIcon, DoorIcon, FistIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, QuestIcon, RoastIcon, SatchelIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -126,12 +126,12 @@ export function CombatFlash() {
   return flashKey ? <div key={flashKey} className="combat-flash" /> : null;
 }
 
-/** For somebody who has been up that road before. */
+/** For somebody who has been down that road before. */
 export function SkipRide() {
-  const riding = useGame((s) => s.road?.phase === 'riding');
+  const riding = useGame((s) => !!s.road);
   return riding ? (
     <button className="skip-ride" onClick={() => sendIntent({ type: 'skipRoad' })}>
-      Skip to the outpost
+      Skip the ride
     </button>
   ) : null;
 }
@@ -275,17 +275,17 @@ const mealStat = (m: { health: number; energyPerSecond: number; restMultiplier: 
   `+${m.health} health, +${m.energyPerSecond} energy a second, ${Math.round((m.restMultiplier - 1) * 100)}% faster recovery between fights`;
 export const foodStat = (f: FoodId) => `${mealStat(config.items.food[f])} for ${Math.round(config.items.food[f].seconds / 60)} minutes`;
 
-const MAT_ICON: Record<ItemId | WorkOutput, ReactNode> = {
+const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   wood: <WoodIcon />,
   ore: <OreIcon />,
   herb: <HerbIcon />,
-  plank: <PlankIcon />,
   pelt: <PeltIcon />,
   meat: <MeatIcon />,
   roastMeat: <RoastIcon />,
   silk: <SilkIcon />,
   arrow: <ArrowIcon />,
   huntersBow: <BowIcon />,
+  goblinBow: <BowIcon wood="#6f6a4c" />,
   woodenSword: <SwordIcon blade="#b9894f" edge="#6b4a2b" />,
   ironBlade: <SwordIcon blade="#dfe6ef" edge="#7d8896" />,
   ironAxe: <AxeIcon />,
@@ -304,7 +304,6 @@ const MAT_NAME = {
   wood: 'Wood',
   ore: 'Iron Ore',
   herb: 'Herb',
-  plank: 'Planks',
   pelt: 'Wolf Pelt',
   meat: 'Wolf Meat',
   silk: 'Spider Silk',
@@ -314,18 +313,19 @@ const MAT_NAME = {
   ...Object.fromEntries(FOODS.map((f) => [f, config.items.food[f].name])),
   ...Object.fromEntries(RELICS.map((r) => [r, config.items.relics[r].name])),
   mineKey: config.items.keys.mineKey.name,
-} as Record<ItemId | WorkOutput, string>;
+} as Record<ItemId | Wares, string>;
 export { MAT_ICON, MAT_NAME };
 
 export function BagPanel() {
   const open = useUi((u) => u.bagOpen);
   const bag = useGame((s) => localPlayer(s)!.bag);
+  const gold = useGame((s) => localPlayer(s)!.gold);
   const used = bag.filter(Boolean).length;
   const full = bag.every((s) => s && s.count >= config.player.stackSize);
   if (!open)
     return (
       <button className="bag-toggle" onClick={() => setUi({ bagOpen: true })}>
-        Bag (B) {used}/{bag.length}
+        Bag (B) {used}/{bag.length} · <CoinIcon /> {gold}
       </button>
     );
   return (
@@ -334,6 +334,9 @@ export function BagPanel() {
       <div className={`bag-panel ${full ? 'full' : ''}`}>
         <div className="panel-title">
           Bag <span className="dim">{used}/{bag.length} slots · B</span>
+        </div>
+        <div className="purse">
+          <CoinIcon /> {gold} gold
         </div>
         <div className="bag-grid">
           {bag.map((s, i) => {
@@ -344,7 +347,7 @@ export function BagPanel() {
                 {...slotProps(i, s)}
                 className={`bag-slot ${gear || s?.item === 'arrow' || (s && isFood(s.item)) ? 'gear' : ''}`}
                 aria-label={s ? MAT_NAME[s.item] : 'Empty'}
-                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${config.items.gear[s.item as GearId].scrap ? '\nScrap it at the stash' : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\nDrag to move it${s.count > 1 ? ', with the right button for half' : ''}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}\nBreak it down at the stash` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${valueOf(s.item, config) ? `\nSells for ${valueOf(s.item, config)} gold` : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\nDrag to move it${s.count > 1 ? ', with the right button for half' : ''}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}\nSells for ${valueOf(s.item, config)} gold` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
                 onClick={gear || s?.item === 'arrow' ? () => sendIntent({ type: 'equip', bagIndex: i }) : s && isFood(s.item) ? () => sendIntent({ type: 'eat', bagIndex: i }) : undefined}
               >
                 {s && (
@@ -357,7 +360,7 @@ export function BagPanel() {
             );
           })}
         </div>
-        {full && <div className="bag-warning">Bag full. Head home to stash.</div>}
+        {full && <div className="bag-warning">Bag full. Empty it into your chest in town.</div>}
       </div>
     </div>
   );
@@ -394,11 +397,11 @@ const gearTip = (g: GearId, action: string) => {
 
 /** Where each piece sits on the figure behind them: the head on top, a hand either side of the chest, and what is slung on the back above the shoulders. */
 const SLOTS: { slot: EquipSlot; label: string; ghost: GearId; empty: string }[] = [
-  { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nA smith who works leather could make a hood of wolf pelts.' },
-  { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nSomebody must have hunted these woods once.' },
+  { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nJoss makes a hood out of wolf pelts.' },
+  { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nThe goblins have some. Not good ones.' },
   { slot: 'neck', label: 'Neck', ghost: 'morvaneAmulet', empty: 'Neck: empty\nNothing you can make goes here. Someone was buried with something, though.' },
   { slot: 'mainHand', label: 'Main hand', ghost: 'ironBlade', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
-  { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nA smith who works leather could make armor of wolf pelts.' },
+  { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nJoss makes a jerkin out of wolf pelts.' },
   { slot: 'offHand', label: 'Off hand', ghost: 'ironShield', empty: 'Off hand: empty\nA shield would go here.' },
 ];
 const QUIVER_HOLDS = stackCap('arrow', config.player.stackSize);
@@ -530,95 +533,8 @@ function PersonPlate({ id, news }: { id: string; news: keyof typeof NEWS_ICON | 
     <div ref={ref} className="nameplate person-plate">
       {said && <div className="said">{said}</div>}
       {news && NEWS_ICON[news]}
-      {/* With all of them around the wagon, only whoever is speaking. */}
+      {/* On the way in, only whoever is speaking. */}
       {(said || !onRoad) && <div className="np-name">{config.people.find((who) => who.id === id)!.name}</div>}
-    </div>
-  );
-}
-
-/** How far along a building is, from 0 to 1, and the seconds left. */
-export function buildProgress({ startedAt, endsAt }: { startedAt: number; endsAt: number }, now: number) {
-  return { done: Math.max(0, Math.min(1, (now - startedAt) / (endsAt - startedAt))), left: Math.max(0, Math.ceil((endsAt - now) / 1000)) };
-}
-
-/** Over the hammer of each building being repaired. */
-export function BuildBars() {
-  const going = useGame((s) => {
-    const p = localPlayer(s)!;
-    return (Object.keys(s.buildings) as BuildingId[]).filter((b) => s.buildings[b].construction && dist(s.entities[`plot-${b}`].pos, p.pos) < 50).join(',');
-  });
-  return (
-    <>
-      {(going ? (going.split(',') as BuildingId[]) : []).map((b) => (
-        <BuildBar key={b} building={b} />
-      ))}
-    </>
-  );
-}
-
-/** What is ready, over each workshop's table, to be taken from there. */
-export function Goods() {
-  const out = useGame((s) => {
-    const p = localPlayer(s)!;
-    return (Object.keys(s.buildings) as BuildingId[]).filter((b) => s.buildings[b].ready.length && dist(s.entities[`goods-${b}`].pos, p.pos) < 40).join(',');
-  });
-  return (out ? (out.split(',') as BuildingId[]) : []).map((b) => <GoodsTable key={b} building={b} />);
-}
-
-function GoodsTable({ building }: { building: BuildingId }) {
-  const ready = useGame((s) => s.buildings[building].ready);
-  const touch = useUi((u) => u.touch);
-  const id = `goods-${building}`;
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const { x, z } = gameStore.get()!.entities[id].pos;
-    overlay.setPosition(id, x, world.heightAt(x, z), z);
-    overlay.register(id, ref.current, 1.25);
-    return () => overlay.register(id, null, 0);
-  }, [id]);
-  return (
-    <div ref={ref} className="goods">
-      {[...new Set(ready)].map((output) => {
-        const { count = 1 } = config.buildings.buildings[building].workOrders.find((w) => w.output === output)!;
-        const n = count * ready.filter((o) => o === output).length;
-        return (
-          <button
-            key={output}
-            className="goods-item"
-            aria-label={`Take ${MAT_NAME[output]}`}
-            data-tip={`${MAT_NAME[output]}\nReady to take`}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => (touch ? controller.goTo({ id, act: 'interact' }) : sendIntent({ type: 'collect', building, output }))}
-          >
-            <span className="slot-icon">{MAT_ICON[output]}</span>
-            {n > 1 && <span className="slot-count">{n}</span>}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function BuildBar({ building }: { building: BuildingId }) {
-  const work = useGame((s) => s.buildings[building].construction);
-  const now = useFrameNow(true);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const id = `build-${building}`;
-    const { x, z } = gameStore.get()!.entities[`plot-${building}`].pos;
-    overlay.setPosition(id, x, world.heightAt(x, z), z);
-    overlay.register(id, ref.current, 3.65);
-    return () => overlay.register(id, null, 0);
-  }, [building]);
-  const { done, left } = work ? buildProgress(work, now) : { done: 1, left: 0 };
-  return (
-    <div ref={ref} className="nameplate build-plate">
-      <div className="np-name">
-        {config.buildings.buildings[building].name} <span className="dim">{left}s</span>
-      </div>
-      <div className="np-bar">
-        <div className="np-fill" style={{ width: `${done * 100}%` }} />
-      </div>
     </div>
   );
 }
@@ -657,7 +573,7 @@ function NameplateCast({ cast }: { cast: Cast }) {
 
 // --------------------------------------------------------------------------
 
-const atOutpost = () => {
+const atHome = () => {
   const { pos } = localPlayer(gameStore.get())!;
   return !world.below(pos) && pos.z < 0;
 };
@@ -677,7 +593,7 @@ export function Messages() {
         e.type === 'notice'
           ? { text: e.message, tone: e.tone ?? 'info' }
           : e.type === 'rumorAdded'
-            ? { text: atOutpost() ? 'There is something new on the rumor board.' : 'Word of this will get back to the outpost. Look at the rumor board when you do.', tone: 'info' }
+            ? { text: atHome() ? 'There is something new on the notice board.' : 'Somebody will have seen where your pack fell. Look at the notice board in town.', tone: 'info' }
             : null;
       const id = ++seq;
       // Said once is enough while it is still to be read.
@@ -726,13 +642,13 @@ export function ZoneLabel() {
     const below = world.below(p.pos);
     if (below) return below === 'crypt' ? CRYPT_NAME : MINE_NAME;
     if (s.road) return z.road.name;
-    if (p.pos.z < 0) return z.outpost.name;
+    if (p.pos.z < 0) return z.town.name;
     const c = z.camp;
     if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < c.radius) return `${z.name}: The Old Ore Camp`;
     if (dist(p.pos, z.crypt.door) < 13) return `${z.name}: ${CRYPT_NAME}`;
     return z.name;
   });
-  const safe = where === config.zone.outpost.name;
+  const safe = where === config.zone.town.name;
   return (
     <div className="zone-label">
       <div className="zone-name">{where}</div>
@@ -770,7 +686,7 @@ function worldTip(e: Entity | undefined, tree: number | null): { title: string; 
     if (e.type === 'structure' && e.structure === 'job') {
       const j = config.jobs.find((x) => x.id === e.id)!;
       if (e.spent) return null;
-      return { title: e.name, lines: [`Click or press E to ${j.verb.toLowerCase()}`, j.cost ? `Takes ${costText(j.cost)} from your bag` : ''].filter(Boolean) };
+      return { title: e.name, lines: [`Click or press E to ${j.verb.toLowerCase()}`] };
     }
     if (e.type === 'structure') return { title: e.name, lines: ['Click or press E'] };
   }
@@ -877,17 +793,11 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   cryptDoor: { verb: 'Enter', icon: <DoorIcon /> },
   cryptExit: { verb: 'Leave', icon: <DoorIcon /> },
   tomb: { verb: 'Push', icon: <TombIcon /> },
-  wagon: { verb: 'Climb up', icon: <DoorIcon /> },
-  clue: { verb: 'Search', icon: <LanternIcon /> },
   hunter: { verb: 'Search', icon: <LanternIcon /> },
   person: { verb: 'Talk', icon: <TalkIcon /> },
   mineDoor: { verb: 'Enter', icon: <PickaxeIcon /> },
   mineExit: { verb: 'Leave', icon: <DoorIcon /> },
-  goods: { verb: 'Take', icon: <PurseIcon /> },
-};
-const BUILDING_ACTION: Record<BuildingId, { verb: string; icon: ReactNode }> = {
-  lumberYard: { verb: 'Saw', icon: <SawIcon /> },
-  forge: { verb: 'Forge', icon: <AnvilIcon /> },
+  shop: { verb: 'Trade', icon: <PurseIcon /> },
   study: { verb: 'Map', icon: <MapIcon /> },
 };
 const NODE_ICON: Record<string, ReactNode> = { tree: <AxeIcon />, rock: <PickaxeIcon />, richOre: <PickaxeIcon />, herb: <HerbIcon /> };
@@ -905,18 +815,11 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };
   if (e.type === 'structure') {
     if (e.escort?.down) return { verb: 'Help up', icon: <BandageIcon /> };
-    if (e.structure === 'person' && turnsIn(nextTalk(config.people.find((who) => who.id === e.id)!, s), s)) return { verb: 'Turn in', icon: <CheckIcon /> };
-    if (e.structure === 'plot' && e.plot) {
-      if (s.buildings[e.plot].built) return BUILDING_ACTION[e.plot];
-      return { verb: !s.buildings[e.plot].construction && hasWorker(config.buildings.buildings[e.plot], s) ? (config.buildings.buildings[e.plot].ruin ? 'Repair' : 'Build') : 'Look', icon: <HammerIcon /> };
-    }
+    if (e.structure === 'person' && newsOf(config.people.find((who) => who.id === e.id)!, s) === 'turnIn') return { verb: 'Turn in', icon: <CheckIcon /> };
     if (e.structure === 'tomb' && !s.flags.tombUnsealed) return { verb: 'Unseal', icon: <TombIcon />, locked: !escortOf(s, config) || !!s.seal };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
-    if (e.structure === 'job') {
-      const { verb, look, cost } = config.jobs.find((x) => x.id === e.id)!;
-      return { verb, icon: look === 'nest' || look === 'totem' ? <FlameIcon /> : <HammerIcon />, locked: !canPay(p, cost) };
-    }
+    if (e.structure === 'job') return { verb: config.jobs.find((x) => x.id === e.id)!.verb, icon: <FlameIcon /> };
     return STRUCTURE_ACTION[e.structure] ?? null;
   }
   return null;

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { currentStep, stepDone } from '../../core/quests';
 import type { Quest } from '../../core/types';
-import { gameStore, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
-import { FoundClues, Modal } from './Panels';
+import { config, gameStore, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
+import { CoinIcon } from './icons';
+import { Modal } from './Panels';
 
 const count = (s: Quest['steps'][number]) => (s.need > 1 ? ` (${s.have}/${s.need})` : '');
 
@@ -26,7 +27,7 @@ export function QuestBanner() {
         if (e.type !== 'questStarted' && e.type !== 'questCompleted') return;
         const started = e.type === 'questStarted';
         const quest = gameStore.get()?.quests.find((q) => q.id === e.questId);
-        const banner = { key: `${e.type} ${e.questId}`, heading: started ? 'New quest' : 'Quest complete', name: e.name, step: started && quest ? quest.steps[currentStep(quest)].text : undefined };
+        const banner = { key: `${e.type} ${e.questId}`, heading: started ? 'New quest' : 'Quest complete', name: e.name, step: started ? quest?.steps[currentStep(quest)].text : quest?.reward && `${quest.reward.gold} gold` };
         setWaiting((w) => [...w, banner]);
       }),
     [],
@@ -64,7 +65,7 @@ export function QuestTracker() {
       <button className="quest-toggle" onClick={() => setUi({ questsOpen: !uiStore.get().questsOpen, panel: null, mapOpen: false })}>
         Quests (J){active.length > 0 && ` ${active.length}`}
       </button>
-      {active.length === 0 && !onRoad && <div className="quest-hint">Talk to the people at the outpost.</div>}
+      {active.length === 0 && !onRoad && <div className="quest-hint">There is work on the notice board.</div>}
       {shown.map((q) => {
         const step = q.steps[currentStep(q)];
         return (
@@ -105,6 +106,11 @@ function QuestEntry({ q }: { q: Quest }) {
         )}
       </div>
       <p className="quest-lead">{q.lead}</p>
+      {q.reward && (
+        <p className="quest-terms">
+          For {config.people.find((w) => w.id === q.from)!.name} · <CoinIcon /> {q.reward.gold} gold
+        </p>
+      )}
       <ul>
         {steps.map((s, i) => {
           const done = stepDone(s);
@@ -118,7 +124,6 @@ function QuestEntry({ q }: { q: Quest }) {
           );
         })}
       </ul>
-      <FoundClues quest={q.id} />
     </section>
   );
 }
@@ -131,13 +136,9 @@ export function QuestLog() {
   const done = quests.filter((q) => q.status === 'done');
   return (
     <Modal title="Quest Log" onClose={() => setUi({ questsOpen: false })} wide>
-      {active.length === 0 && <p className="dim">Nothing to do for anybody. Talk to the people at the outpost.</p>}
+      {active.length === 0 && <p className="dim">No work on. There is more on the notice board in town.</p>}
       {active.map((q) => (
         <QuestEntry key={q.id} q={q} />
-      ))}
-      {/* Found before anybody asked */}
-      {quests.filter((q) => q.status === 'offered').map((q) => (
-        <FoundClues key={q.id} quest={q.id} />
       ))}
       {done.length > 0 && <div className="quest-divider">Completed</div>}
       {done.map((q) => (

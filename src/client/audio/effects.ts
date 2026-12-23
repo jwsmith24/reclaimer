@@ -1,6 +1,6 @@
 // Which sound goes with what. Most follow the core's events; the rest watch for
 // changes in the state (someone noticing you, a bow being drawn, work going on).
-import type { BuildingId, EnemyType, Entity, GameEvent } from '../../core/types';
+import type { EnemyType, Entity, GameEvent } from '../../core/types';
 import { isGear } from '../../core/types';
 import { controller } from '../controller';
 import { config, gameStore, localPlayer, onGameEvent, uiStore, world } from '../store';
@@ -88,19 +88,24 @@ onGameEvent((e: GameEvent) => {
     case 'error':
       return play('no', { volume: 0.3 });
     case 'openPanel':
-      return play(e.panel === 'stash' ? 'chest' : e.panel === 'loot' ? 'take' : e.panel === 'plot' ? 'latch' : 'page', { volume: 0.4 });
+      return play(e.panel === 'stash' ? 'chest' : e.panel === 'loot' ? 'take' : 'page', { volume: 0.4 });
     case 'rumorAdded':
       return play('page', { volume: 0.4 });
     case 'jobDone':
-      return play(config.jobs.find((j) => j.id === e.jobId)!.look === 'nest' ? 'slam' : 'latch', { volume: 0.6 });
+      return play('slam', { volume: 0.6 });
     case 'questStarted':
       return playTune('questStart', { volume: 0.7, over: true });
     case 'turnedIn':
       return playTune('questDone');
-    case 'built':
-      return playTune('built');
-    case 'ambushed':
-      return playTune('ambush');
+    case 'gold':
+      return play('coins', { volume: 0.5 });
+    case 'traded': {
+      if (e.what !== 'made') return;
+      // Iron is what the money was saved up for.
+      if (METAL.test(e.item)) playTune('built');
+      if (e.shop === 'forge') play('smith', { volume: 0.4 });
+      return play(e.shop === 'sawmill' ? 'hammer' : 'done', { volume: 0.4 });
+    }
     case 'questCompleted':
       // Getting your own pack back is nothing to blow a horn about.
       return config.quests.some((q) => q.id === e.questId) ? playTune('questDone') : play('done', { volume: 0.5 });
@@ -130,7 +135,9 @@ const idle = new Set<string>();
 /** Who is winding up a special. */
 const winding = new Set<string>();
 let castAt = 0;
-let nextBlowAt: Partial<Record<BuildingId, number>> = {};
+/** War drums, when goblins come at you out of their camp. Often enough to dread, and no more. */
+let drumsAt = -Infinity;
+const DRUMS_EVERY = 5 * 60_000;
 
 function watch() {
   const s = gameStore.get();
@@ -139,7 +146,13 @@ function watch() {
   for (const e of Object.values(s.entities)) {
     if (e.type !== 'enemy') continue;
     if (e.state === 'idle') idle.add(e.id);
-    else if (idle.delete(e.id) && e.state === 'chase') voice(e, 'Growl');
+    else if (idle.delete(e.id) && e.state === 'chase') {
+      voice(e, 'Growl');
+      if (config.zone.camps.some((c) => c.id === e.packId) && performance.now() - drumsAt > DRUMS_EVERY) {
+        drumsAt = performance.now();
+        playTune('ambush');
+      }
+    }
     if (e.cast) winding.add(e.id);
     // The same test the ogre's own animation uses: a cast that ends without a stagger has landed.
     else if (winding.delete(e.id) && s.now >= e.staggeredUntil && (e.state === 'attack' || e.state === 'chase')) play('slam', { at: e.pos, volume: 1 });
@@ -152,15 +165,6 @@ function watch() {
       play('bowDraw', { volume: 0.45, delay: seconds * 0.55 });
     } else if (p.cast.ability === 'bandage') play('bandage', { volume: 0.5 });
   }
-  // Building work, and the smith at the anvil
-  for (const id of Object.keys(s.buildings) as BuildingId[]) {
-    const { construction, queue } = s.buildings[id];
-    const at = s.entities[`plot-${id}`]?.pos;
-    if (!at || (!construction && !queue.length) || s.now < (nextBlowAt[id] ?? 0)) continue;
-    play(construction ? 'hammer' : id !== 'forge' ? 'chop' : queue[0].output.startsWith('wolfhide') ? 'sew' : 'smith', { at, volume: construction ? 0.5 : 0.3 });
-    // Two or three quick ones, then a pause to look for the next nail.
-    nextBlowAt[id] = s.now + (Math.random() < 0.7 ? 420 : 1500) * (construction ? 1 : 2.2);
-  }
 }
 gameStore.subscribe(watch);
 
@@ -168,7 +172,7 @@ gameStore.subscribe(watch);
 // Called by the hero's and the creatures' animation, on the frame a foot or a tool comes down
 
 export function footstep(how: 'walk' | 'run' | 'sprint') {
-  const ground = world.below(controller.pos) ? 'stepStone' : world.inOutpost(controller.pos) ? 'stepDirt' : 'stepGrass';
+  const ground = world.below(controller.pos) ? 'stepStone' : world.inTown(controller.pos) ? 'stepDirt' : 'stepGrass';
   play(ground, { volume: how === 'walk' ? 0.16 : how === 'run' ? 0.24 : 0.32 });
 }
 

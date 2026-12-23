@@ -108,7 +108,7 @@ EFFECTS = {
 
 # Music is streamed, and goes round with a small gap. Loops are fetched whole, and join without one.
 MUSIC = {
-    'outpost': 'The_Bards_Tale.mp3',
+    'town': 'The_Bards_Tale.mp3',
     'forest': 'forest_2_0.ogg',
     'crypt': 'x_music/tomb.mp3',
     'mine': 'dungeon002_0.ogg',

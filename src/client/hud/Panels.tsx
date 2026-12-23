@@ -1,14 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { WorkOrderConfig } from '../../core/config';
-import type { BagSlot, BuildingId, DebugKey, Material, StackPlace } from '../../core/types';
-import { isFood, isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
-import { canAskOf, escortOf, hasWorker, holds, knownRecipes, livesHere, nextTalk, turnsIn, scrapOf, stockOf } from '../../core/interact';
+import type { WareConfig } from '../../core/config';
+import type { BagSlot, DebugKey, ItemId, Material, Quest, ShopId, StackPlace, Wares } from '../../core/types';
+import { isFood, isGear, isMaterial, isUpgrade, MATERIALS } from '../../core/types';
+import { canAskOf, dueFrom, escortOf, nextTalk, noticesUp, stockOf, turnsIn, valueOf } from '../../core/interact';
 import { dist } from '../../core/world';
-import { charted, FINDS, isExplored, PLACES } from '../chart';
+import { charted, FINDS, isExplored, isMapped, PLACES } from '../chart';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
+import { CoinIcon } from './icons';
 import { amountOf, slotProps, type Amount } from './Slots';
-import { buildProgress, foodStat, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
+import { foodStat, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
 
 export function Modal({ title, onClose, children, wide, low }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; low?: boolean }) {
   return (
@@ -42,28 +43,33 @@ export function PanelRange() {
   return null;
 }
 
-/** `carried` counts what is in the bag as well as in the stash. */
-function Cost({ cost, times = 1, carried = false }: { cost: Partial<Record<Material, number>>; times?: number; carried?: boolean }) {
+/** What it takes, counting what is in the bag as well as in the chest, and what is charged for it. */
+function Cost({ cost, gold }: { cost: Partial<Record<Material, number>>; gold?: number }) {
   const s = useGame((x) => x);
+  const p = localPlayer(s)!;
   return (
     <span className="cost">
-      {Object.entries(cost).map(([m, n]) => {
-        const need = (n ?? 0) * times;
-        const have = carried ? stockOf(s, localPlayer(s)!, m as Material) : s.stash[m as Material];
+      {Object.entries(cost).map(([m, need]) => {
+        const have = stockOf(s, p, m as Material);
         return (
           <span key={m} className={have >= need ? 'ok' : 'short'}>
             {MAT_ICON[m as Material]} {have}/{need} {MAT_NAME[m as Material]}
           </span>
         );
       })}
+      {gold !== undefined && (
+        <span className={p.gold >= gold ? 'ok' : 'short'}>
+          <CoinIcon /> {gold} gold
+        </span>
+      )}
     </span>
   );
 }
 
 // --------------------------------------------------------------------------
 
-/** Gear and grave goods in the bag that can be broken down. Each needs a second click, since there is no undo. */
-function ScrapList() {
+/** Gear and grave goods in the bag that somebody would pay for. Each needs a second click, since there is no undo. */
+function SellList({ shop }: { shop: ShopId }) {
   const bag = useGame((s) => localPlayer(s)!.bag);
   const [arming, setArming] = useState<string | null>(null);
   /** A button that has to be pressed twice. */
@@ -81,15 +87,18 @@ function ScrapList() {
       {arming === key ? 'Confirm' : does}
     </button>
   );
-  const gear = bag.flatMap((s, bagIndex) => (s && (isGear(s.item) || isRelic(s.item)) && scrapOf(s.item, config) ? [{ item: s.item, count: s.count, bagIndex }] : []));
-  if (!gear.length) return null;
+  const goods = bag.flatMap((s, bagIndex) => {
+    const value = s && valueOf(s.item, config);
+    return value ? [{ item: s.item, count: s.count, bagIndex, value: value * s.count }] : [];
+  });
   return (
-    <div className="scrap-list">
+    <div className="sell-list">
       <div className="chest-bar">
-        <span className="wo-title">Scrap from your bag</span>
-        {gear.length > 1 && <span className="stash-actions">{twice(`all ${gear.map((g) => g.bagIndex)}`, 'Scrap all', () => gear.forEach(({ bagIndex, item }) => sendIntent({ type: 'scrap', bagIndex, item })))}</span>}
+        <span className="wo-title">Sell from your bag</span>
+        {goods.length > 1 && <span className="stash-actions">{twice(`all ${goods.map((g) => g.bagIndex)}`, 'Sell all', () => goods.forEach(({ bagIndex, item }) => sendIntent({ type: 'sell', shop, bagIndex, item })))}</span>}
       </div>
-      {gear.map(({ item, count, bagIndex }) => {
+      {!goods.length && <p className="hint">Nothing in your bag she would pay for. She takes old gear and whatever the dead were buried in.</p>}
+      {goods.map(({ item, count, bagIndex, value }) => {
         const key = `${bagIndex}-${item}`;
         return (
           <div key={key} className="stash-row">
@@ -98,12 +107,8 @@ function ScrapList() {
               {MAT_NAME[item]}
               {count > 1 && ` ×${count}`}
             </span>
-            <span className="hint scrap-yield">
-              {Object.entries(scrapOf(item, config) ?? {})
-                .map(([m, n]) => `+${n * count} ${MAT_NAME[m as Material]}`)
-                .join(', ')}
-            </span>
-            <span className="stash-actions">{twice(key, 'Scrap', () => sendIntent({ type: 'scrap', bagIndex, item }))}</span>
+            <span className="hint sell-price">{value} gold</span>
+            <span className="stash-actions">{twice(key, 'Sell', () => sendIntent({ type: 'sell', shop, bagIndex, item }))}</span>
           </div>
         );
       })}
@@ -123,9 +128,7 @@ function StashPanel() {
   const bag = useGame((s) => localPlayer(s)!.bag);
   const touch = useUi((u) => u.touch);
   const [amount, setAmount] = useState<Amount>('stack');
-  const bringing = useGame((s) => config.supplies.filter((x) => holds(x.when, s)).map((x) => x.id).join());
-  const supplies = config.supplies.filter((x) => bringing.split(',').includes(x.id));
-  // Gear stays with you: only resources go into the stash.
+  // Gear stays with you: only resources go into the chest.
   const carrying = bag.reduce((n, s) => n + (s && isMaterial(s.item) ? s.count : 0), 0);
   const across = (from: StackPlace, stack: BagSlot, some: Amount) => {
     const count = amountOf(stack, some);
@@ -133,8 +136,8 @@ function StashPanel() {
     else if (isMaterial(stack.item)) sendIntent({ type: 'moveStack', from, to: stack.item, count });
   };
   return (
-    <Modal title="Outpost Stash" onClose={close}>
-      <p className="flavor">Anything stored here is safe. It never drops when you fall.</p>
+    <Modal title="Your Chest" onClose={close}>
+      <p className="flavor">What is in here stays here if you fall, and counts when you order something in town.</p>
       <div className="chest">
         {MATERIALS.map((m) => {
           const stack = stash[m] ? { item: m, count: stash[m] } : null;
@@ -142,7 +145,7 @@ function StashPanel() {
             <div key={m} className="chest-cell">
               <button
                 className={`bag-slot ${stack ? 'gear' : 'empty'}`}
-                aria-label={`${MAT_NAME[m]} in the stash`}
+                aria-label={`${MAT_NAME[m]} in the chest`}
                 {...slotProps(m, stack, { amount, onRightClick: () => stack && across(m, stack, 'half') })}
                 onClick={() => stack && across(m, stack, amount)}
               >
@@ -182,33 +185,13 @@ function StashPanel() {
         Deposit all resources ({carrying})
       </button>
       <p className="hint">{touch ? 'Tap a stack to send it across, or drag it to a slot.' : 'Click a stack to send it across, or drag it to a slot. The right button takes half.'}</p>
-      <ScrapList />
-      {supplies.map((s) => (
-        <p key={s.id} className="hint">
-          {s.note.replace('{upTo}', String(s.upTo))}
-        </p>
-      ))}
     </Modal>
   );
 }
 
-const { clues } = config.zone.cart;
-
-/** What somebody left behind. */
-function CluePanel({ id }: { id: string }) {
-  const clue = clues.find((c) => c.id === id);
-  if (!clue) return null;
-  return (
-    <Modal title={clue.name} onClose={close}>
-      <p className="clue-text">{clue.text}</p>
-    </Modal>
-  );
-}
-
-/** The dead ranger, and what can be learned from the things beside him. */
+/** The dead ranger, and what can be taken from them. */
 function HunterPanel() {
   const { name, text } = config.zone.hunter;
-  const learned = config.items.campfireRecipes.filter((r) => r.requires === 'hunterFound');
   return (
     <Modal title={name} onClose={close}>
       <p className="clue-text">{text}</p>
@@ -217,35 +200,20 @@ function HunterPanel() {
         <span className="loot-icon">{MAT_ICON.huntersBow}</span>
         <div className="craft-info">
           <div className="loot-name">Weathered Bow</div>
-          <div className="hint">The string is gone. Somebody who works wood might know what to do with it.</div>
+          <div className="hint">It can't be used without a string.</div>
         </div>
       </div>
-      <div className="wo-title">You can now make at the campfire</div>
-      {learned.map((r) => (
-        <div key={r.output} className="craft-row">
-          <span className="loot-icon">{MAT_ICON[r.output]}</span>
-          <div className="craft-info">
-            <div className="loot-name">
-              {MAT_NAME[r.output]}
-              {r.count > 1 && ` ×${r.count}`}
-            </div>
-            <div className="hint">
-              <Cost cost={r.cost} carried />
-            </div>
-          </div>
-        </div>
-      ))}
     </Modal>
   );
 }
 
-/** What to press for what somebody does, and where it leads. While their workshop is in ruins, it is that which wants seeing to. */
+/** What to press for what somebody does, and where it leads. */
 function useTrade(id: string) {
   const who = config.people.find((p) => p.id === id)!;
   const ready = useGame((s) => canAskOf(who, s, config));
   if (!who.trade || !ready) return null;
   const { at, ask, greeting } = who.trade;
-  return { greeting, ask, open: () => setUi({ panel: { kind: at === 'campfire' ? 'campfire' : 'plot', structureId: at } }) };
+  return { greeting, ask, open: () => setUi({ panel: { kind: at === 'study' ? 'study' : 'shop', structureId: at } }) };
 }
 
 /** Somebody with a trade, asking what you came for. */
@@ -255,7 +223,7 @@ function TradePanel({ id }: { id: string }) {
   const news = useGame((s) => !!nextTalk(who, s));
   const { escort } = config.zone.crypt;
   // Asked to be taken somewhere, and not back from it yet
-  const setting = useGame((s) => id === escort.who && !s.flags.amuletFound && s.quests.some((q) => q.id === escort.quest && q.status === 'active'));
+  const setting = useGame((s) => id === escort.who && !s.flags.amuletFound && s.told.includes(escort.asked) && s.quests.some((q) => q.id === escort.quest && q.status === 'active'));
   const out = useGame((s) => (id === escort.who ? escortOf(s, config)?.escort : undefined));
   if (setting || out) {
     const ask = (come: boolean) => () => {
@@ -292,20 +260,21 @@ function TradePanel({ id }: { id: string }) {
   );
 }
 
-/** Somebody at the outpost, saying one thing at a time. */
+/** Somebody in town, saying one thing at a time, or paying what they owe. */
 function PersonPanel({ id, talk }: { id: string; talk: string }) {
   const who = config.people.find((p) => p.id === id)!;
   const said = who.talks.find((t) => t.id === talk);
+  const paid = config.quests.find((q) => talk === `paid-${q.id}`)?.paid;
   // As it was on opening: somebody may arrive meanwhile, and the button must not change under a finger.
   // A quest is the end of a conversation, both when it is given and when it is handed in.
   const [more] = useState(() => {
     const s = gameStore.get()!;
     const next = said && nextTalk(who, s);
-    return !!next && !said?.starts && !turnsIn(next, s);
+    return !!next && !said?.starts && !dueFrom(id, s) && !turnsIn(next, s);
   });
   const trade = useTrade(id);
   const [line, setLine] = useState(0);
-  const text = said?.text ?? [who.smallTalk[Number(talk)].text];
+  const text = said?.text ?? paid ?? [who.smallTalk[Number(talk)].text];
   const last = line === text.length - 1;
   const goOn = !last ? () => setLine(line + 1) : more ? () => sendIntent({ type: 'chat', targetId: id }) : close;
   // E goes on as well, rather than starting to talk afresh.
@@ -331,253 +300,122 @@ function PersonPanel({ id, talk }: { id: string; talk: string }) {
   );
 }
 
-/** Clues already found, under the quest they belong to. */
-export function FoundClues({ quest }: { quest: string }) {
-  const all = useGame((s) => s.cluesFound);
-  const found = clues.filter((c) => all.includes(c.id));
-  if (quest !== 'charter' || !found.length) return null;
-  return (
-    <div className="found-clues">
-      <div className="wo-title">
-        The trail of the cart{' '}
-        <span className="dim">
-          {found.length} of {clues.length} clues
-        </span>
-      </div>
-      {found.map((c) => (
-        <p key={c.id} className="hint">
-          <strong>{c.name}.</strong> {c.text}
-        </p>
-      ))}
-    </div>
-  );
-}
+const KIND: Partial<Record<Quest['kind'], string>> = { contract: 'Contract', bounty: 'Bounty', gather: 'Wanted' };
 
-function RumorBoardPanel() {
+/** Work there is, with who wants it done and what it pays, and word of whatever you have lost. */
+function BoardPanel() {
   const rumors = useGame((s) => s.rumors);
   const quests = useGame((s) => s.quests);
+  // As one string, so that it only changes when a notice goes up or comes down
+  const up = useGame((s) => noticesUp(s, config).map((q) => q.id).join());
+  const notices = quests.filter((q) => up.split(',').includes(q.id));
+  const accept = (questId: string) => (
+    <button className="primary" onClick={() => sendIntent({ type: 'acceptQuest', questId })}>
+      Take it
+    </button>
+  );
   return (
-    <Modal title="Rumor Board" onClose={close} wide>
-      <p className="flavor">Whoever passes through leaves word here, and not all of it is right.</p>
-      {rumors.length === 0 && <p className="dim">Nobody has pinned anything up. Lose something out there, and somebody will have seen it.</p>}
-      <div className="rumor-cards">
+    <Modal title="Notice Board" onClose={close} wide>
+      {!notices.length && !rumors.length && <p className="dim">Nothing but old nails. There will be more work in a while.</p>}
+      <div className="notice-cards">
         {rumors.map((r) => {
           const quest = quests.find((q) => q.leadId === r.id);
           return (
-            <div key={r.id} className="rumor-card death">
-              <div className="rumor-text">“{r.text}”</div>
-              <div className="rumor-meta">Overheard at the campfire</div>
-              {quest && (
-                <div className="rumor-quest">
-                  <strong>{quest.name}</strong>
-                  {quest.status === 'offered' ? (
-                    <button className="primary" onClick={() => sendIntent({ type: 'acceptQuest', questId: quest.id })}>
-                      Accept quest
-                    </button>
-                  ) : (
-                    <span>In your quest log</span>
-                  )}
-                </div>
-              )}
+            <div key={r.id} className="notice-card lost">
+              <div className="notice-kind">Found</div>
+              <div className="notice-text">{r.text}</div>
+              {quest && <div className="notice-foot">{quest.status === 'offered' ? accept(quest.id) : <span>In your quest log</span>}</div>}
             </div>
           );
         })}
+        {notices.map((q) => (
+          <div key={q.id} className="notice-card">
+            <div className="notice-kind">{KIND[q.kind]}</div>
+            <div className="notice-name">{q.name}</div>
+            <div className="notice-text">{q.lead}</div>
+            <dl className="notice-terms">
+              <dt>See</dt>
+              <dd>{config.people.find((w) => w.id === q.from)!.name}</dd>
+              <dt>Pays</dt>
+              <dd>
+                <CoinIcon /> {q.reward?.gold} gold
+              </dd>
+            </dl>
+            <div className="notice-foot">{accept(q.id)}</div>
+          </div>
+        ))}
       </div>
     </Modal>
   );
 }
 
-/** Lumber Yard: queue count, recipe, and buttons that only enable when the stash has wood. */
-function LumberYardOrders({ queued, max, affordable }: { queued: number; max: number; affordable: number }) {
-  const wo = config.buildings.buildings.lumberYard.workOrders[0];
-  const stash = useGame((s) => s.stash);
-  const perPlank = wo.input.wood ?? 1;
-  const full = queued >= max;
-  const reason = full ? 'The queue is full.' : affordable < 1 ? `Not enough wood in the stash (needs ${perPlank} per plank).` : null;
-  return (
-    <>
-      <div className="wo-queue">
-        Queued <strong>{queued}</strong> / {max}
-      </div>
-      <div className="row dim">
-        {perPlank} wood → 1 plank · {wo.seconds / config.buildings.workOrderSpeed}s each
-      </div>
-      <div className="row">
-        <span className={stash.wood >= perPlank ? '' : 'short'}>{MAT_ICON.wood} Wood in stash: {stash.wood}</span>
-        <span>{MAT_ICON.plank} Planks in stash: {stash.plank}</span>
-      </div>
-      <div className="row buttons">
-        <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building: 'lumberYard', output: 'plank', count: 1 })}>
-          Queue 1
-        </button>
-        <button disabled={affordable < 1} onClick={() => sendIntent({ type: 'workOrder', building: 'lumberYard', output: 'plank', count: max })}>
-          Queue all ({Math.max(0, affordable)})
-        </button>
-      </div>
-      {reason && <p className="hint">{reason}</p>}
-    </>
-  );
-}
+const statOf = (g: Wares) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : null);
 
-const canPay = (stash: Record<Material, number>, cost: Partial<Record<Material, number>>) =>
-  Object.entries(cost).every(([m, n]) => stash[m as Material] >= (n ?? 0));
-
-/** One row per piece of gear or upgrade a building can make: what it does, what it costs, and Make or Collect. */
-function GearOrders({ building }: { building: BuildingId }) {
-  const bc = config.buildings.buildings[building];
-  const bs = useGame((s) => s.buildings[building]);
-  const stash = useGame((s) => s.stash);
-  const flags = useGame((s) => s.flags);
-  const upgrades = useGame((s) => localPlayer(s)!.upgrades);
-  // Planks have their own part of the panel.
-  const orders = bc.workOrders.filter((w) => !w.autoCollect);
-  const known = orders.filter((w) => !w.requires || flags[w.requires]);
-  const full = bs.queue.length >= bc.maxQueued;
-  const row = (wo: WorkOrderConfig) => {
-    const g = wo.output;
-    const ready = bs.ready.filter((o) => o === g).length;
-    const queued = bs.queue.filter((q) => q.output === g).length;
+/** What somebody makes out of what you bring, what they sell, and what they buy. */
+function ShopPanel({ id }: { id: ShopId }) {
+  const { name, makes, sells, buys } = config.shops[id];
+  const s = useGame((x) => x);
+  const p = localPlayer(s)!;
+  const row = (item: Wares, count: number, cost: ReactNode, does: string, short: boolean, act: () => void) => {
     // Upgrades are one of a kind.
-    const owned = isUpgrade(g) && upgrades.includes(g);
+    const owned = isUpgrade(item) && p.upgrades.includes(item);
     return (
-      <div key={g} className="craft-row">
-        <span className="loot-icon">{MAT_ICON[g]}</span>
+      <div key={item} className="craft-row">
+        <span className="loot-icon">{MAT_ICON[item]}</span>
         <div className="craft-info">
           <div className="loot-name">
-            {MAT_NAME[g]}
-            {wo.count && ` ×${wo.count}`}
-            {queued > 0 && <span className="dim"> · {queued > 1 ? `${queued} ` : ''}in the works</span>}
+            {MAT_NAME[item]}
+            {count > 1 && ` ×${count}`}
           </div>
-          <div className="hint">{isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : g === 'arrow' && 'A better use of the wood than making them yourself'}</div>
-          <div className="hint">
-            <Cost cost={wo.input} /> · {wo.seconds / config.buildings.workOrderSpeed}s
-          </div>
+          {statOf(item) && <div className="hint">{statOf(item)}</div>}
+          <div className="hint">{cost}</div>
         </div>
-        {ready > 0 ? (
-          <button className="primary glow" onClick={() => sendIntent({ type: 'collect', building, output: g })}>
-            Collect{ready > 1 ? ` (${ready})` : ''}
-          </button>
-        ) : (
-          <button
-            disabled={full || owned || (isUpgrade(g) && queued > 0) || !canPay(stash, wo.input)}
-            onClick={() => sendIntent({ type: 'workOrder', building, output: g, count: 1 })}
-          >
-            {owned ? 'Owned' : building !== 'forge' ? 'Make' : wo.input.ore ? 'Forge' : 'Stitch'}
-          </button>
-        )}
+        <button disabled={short || owned} aria-label={`${does} ${MAT_NAME[item]}`} onClick={act}>
+          {owned ? 'Owned' : does}
+        </button>
       </div>
     );
   };
+  const canMake = (w: WareConfig) => p.gold >= w.fee && Object.entries(w.input).every(([m, n]) => stockOf(s, p, m as Material) >= n);
   return (
-    <>
-      <div className="wo-title">
-        Work orders{' '}
-        <span className="dim">
-          {bs.queue.length} / {bc.maxQueued} queued
-        </span>
-      </div>
-      {known.map(row)}
-      {[...new Set(orders.flatMap((w) => (w.requires && !flags[w.requires] ? [w.requires] : [])))].map((f) => bc.lockedHints?.[f] && (
-        <p key={f} className="hint">
-          {bc.lockedHints[f]}
-        </p>
-      ))}
-    </>
+    <Modal title={name} onClose={close}>
+      <p className="purse">
+        <CoinIcon /> You have {p.gold} gold
+      </p>
+      {makes.length > 0 && <div className="wo-title">Made to order</div>}
+      {makes.map((w) => row(w.output, w.count ?? 1, <Cost cost={w.input} gold={w.fee} />, 'Order', !canMake(w), () => sendIntent({ type: 'order', shop: id, output: w.output })))}
+      {makes.length > 0 && <p className="hint">You bring the materials. What is in your chest counts too.</p>}
+      {sells.length > 0 && <div className="wo-title">For sale</div>}
+      {sells.map((w) => row(w.item as Wares, w.count, <Cost cost={{}} gold={w.price} />, 'Buy', p.gold < w.price, () => sendIntent({ type: 'buy', shop: id, item: w.item as ItemId })))}
+      {buys && <SellList shop={id} />}
+    </Modal>
   );
 }
 
-/** What is on the map so far, and what is not. */
-function Survey() {
+/** What is on the map on Anna's table so far, and what is not. */
+function StudyPanel() {
   const map = useGame((s) => s.map);
+  const shares = useGame(isMapped);
   const known = PLACES.filter((p) => isExplored(map, p.x, p.z));
   return (
-    <div className="survey">
-      <div className="bar wo">
-        <div className="bar-fill" style={{ width: `${charted(map) * 100}%` }} />
-        <div className="bar-text">{Math.floor(charted(map) * 100)}% of the Thornwood drawn</div>
-      </div>
-      <div className="wo-title">
-        Places{' '}
-        <span className="dim">
-          {known.length} of {PLACES.length}
-        </span>
-      </div>
-      <p>{known.map((p) => p.name.replace(/^the /, '')).join(' · ')}</p>
-      {known.length < PLACES.length && <p className="hint">“{PLACES.length - known.length} more that I've only read about. Go and find them.”</p>}
-      <button className="primary" onClick={() => setUi({ panel: null, mapOpen: true })}>
-        Open the map
-      </button>
-    </div>
-  );
-}
-
-function BuildingPanel({ building }: { building: BuildingId }) {
-  const bc = config.buildings.buildings[building];
-  const bs = useGame((s) => s.buildings[building]);
-  const stash = useGame((s) => s.stash);
-  const now = useFrameNow(bs.queue.length > 0 || !!bs.construction);
-  const wanting = useGame((s) => !hasWorker(bc, s));
-  const builder = useGame((s) => livesHere(config.buildings.builder, s));
-  const work = bs.construction && buildProgress(bs.construction, now);
-  const queued = bs.queue.length;
-  const next = bs.queue[0];
-  const last = bs.queue[queued - 1];
-  const nextOrder = next && bc.workOrders.find((w) => w.output === next.output);
-  const dur = ((nextOrder?.seconds ?? 1) * 1000) / config.buildings.workOrderSpeed;
-  return (
-    <Modal title={bs.built || !bc.ruin ? bc.name : `${bc.name}, in ruins`} onClose={close}>
-      {(bs.built || bc.ruin) && <p className="flavor">{bs.built ? bc.description : bc.ruin}</p>}
-      {work && (
-        <>
-          <div className="bar wo">
-            <div className="bar-fill" style={{ width: `${work.done * 100}%` }} />
-            <div className="bar-text">Finished in {work.left}s</div>
-          </div>
-          <p className="hint">The work goes on while you are out in the zone.</p>
-        </>
-      )}
-      {wanting && <p className="clue-text">{bc.wantedHint}</p>}
-      {!bs.built && !work && !wanting && !builder && <p className="clue-text">{config.buildings.builderHint}</p>}
-      {!bs.built && !work && !wanting && builder && (
-        <>
-          <p>{bc.description}</p>
-          <div className="row">
-            Cost: <Cost cost={bc.cost} />
-          </div>
-          <p className="hint">Materials come from the stash, not your bag. {bc.ruin ? 'Repairs take' : 'It takes'} {bc.buildSeconds} seconds.</p>
-          <button className="primary" disabled={!canPay(stash, bc.cost)} onClick={() => sendIntent({ type: 'build', building })}>
-            {bc.ruin ? 'Repair' : 'Build'} {bc.name}
-          </button>
-        </>
-      )}
-      {bs.built && building === 'study' && <Survey />}
-      {bs.built && building !== 'study' && (
-        <div className="work-order">
-          {wanting ? null : building === 'lumberYard' ? (
-            <>
-              <div className="wo-title">Work order: Saw planks</div>
-              <LumberYardOrders
-                queued={queued}
-                max={bc.maxQueued}
-                affordable={Math.min(bc.maxQueued - queued, Math.floor(stash.wood / (bc.workOrders[0].input.wood ?? 1)))}
-              />
-            </>
-          ) : null}
-          {!wanting && <GearOrders building={building} />}
-          {next && last && (
-            <>
-              <div className="bar wo">
-                <div className="bar-fill" style={{ width: `${Math.max(0, Math.min(1, 1 - (next.endsAt - now) / dur)) * 100}%` }} />
-                <div className="bar-text">
-                  {MAT_NAME[next.output]} in {Math.max(0, Math.ceil((next.endsAt - now) / 1000))}s
-                  {queued > 1 && ` · all done in ${Math.ceil((last.endsAt - now) / 1000)}s`}
-                </div>
-              </div>
-              <p className="hint">Work orders keep running while you are out in the zone.</p>
-            </>
-          )}
+    <Modal title="Anna's Table" onClose={close}>
+      <div className="survey">
+        <div className="bar wo">
+          <div className="bar-fill" style={{ width: `${charted(map) * 100}%` }} />
+          <div className="bar-text">{Math.floor(charted(map) * 100)}% of the Thornwood drawn</div>
         </div>
-      )}
+        <div className="wo-title">
+          Places{' '}
+          <span className="dim">
+            {known.length} of {PLACES.length}
+          </span>
+        </div>
+        <p>{known.map((p) => p.name.replace(/^the /, '')).join(' · ')}</p>
+        {!shares && <p className="hint">It is her map. Yours has no names on it yet.</p>}
+        <button className="primary" onClick={() => setUi({ panel: null, mapOpen: true })}>
+          Open your map
+        </button>
+      </div>
     </Modal>
   );
 }
@@ -637,11 +475,10 @@ function LootPanel({ sourceIds }: { sourceIds: string[] }) {
 function CampfirePanel() {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
-  const recipes = knownRecipes(s.flags, config);
   return (
     <Modal title="Campfire" onClose={close}>
-      <p className="flavor">The campfire is warm. This is where you wake if you fall, with nothing in your hands.</p>
-      {recipes.map((r) => {
+      <p className="flavor">This is where you wake if you fall, with nothing in your hands but your money.</p>
+      {config.items.campfireRecipes.map((r) => {
         const short = (Object.entries(r.cost) as [Material, number][]).find(([m, n]) => stockOf(s, p, m) < n)?.[0];
         return (
           <div key={r.output} className="craft-row">
@@ -654,10 +491,10 @@ function CampfirePanel() {
               <div className="hint">
                 {isGear(r.output) && <>{gearStat(r.output)} · </>}
                 {isFood(r.output) && <div>{foodStat(r.output)}</div>}
-                <Cost cost={r.cost} carried />
+                <Cost cost={r.cost} />
               </div>
             </div>
-            <span data-tip={short && `Not enough ${MAT_NAME[short].toLowerCase()}\nWhat is in your bag and in the stash both count.`}>
+            <span data-tip={short && `Not enough ${MAT_NAME[short].toLowerCase()}\nWhat is in your bag and in your chest both count.`}>
               <button className="primary" disabled={!!short} onClick={() => sendIntent({ type: 'craft', item: r.output })}>
                 {r.verb}
               </button>
@@ -665,27 +502,23 @@ function CampfirePanel() {
           </div>
         );
       })}
-      <p className="hint">Materials come from your bag first, then from the stash.</p>
+      <p className="hint">Materials come from your bag first, then from your chest.</p>
     </Modal>
   );
 }
 
 export function StructurePanels() {
   const panel = useUi((u) => u.panel);
-  const plot = useGame((s) => {
-    const st = panel ? s.entities[panel.structureId] : undefined;
-    return st?.type === 'structure' ? st.plot : undefined;
-  });
   if (!panel) return null;
   if (panel.kind === 'loot') return <LootPanel sourceIds={panel.sourceIds ?? [panel.structureId]} />;
   if (panel.kind === 'stash') return <StashPanel />;
   if (panel.kind === 'campfire') return <CampfirePanel />;
-  if (panel.kind === 'clue') return <CluePanel id={panel.structureId} />;
   if (panel.kind === 'hunter') return <HunterPanel />;
   if (panel.kind === 'person' && !panel.talk) return <TradePanel id={panel.structureId} />;
   if (panel.kind === 'person') return <PersonPanel key={panel.talk} id={panel.structureId} talk={panel.talk!} />;
-  if (panel.kind === 'board') return <RumorBoardPanel />;
-  if (panel.kind === 'plot' && plot) return <BuildingPanel building={plot} />;
+  if (panel.kind === 'board') return <BoardPanel />;
+  if (panel.kind === 'study') return <StudyPanel />;
+  if (panel.kind === 'shop') return <ShopPanel key={panel.structureId} id={panel.structureId as ShopId} />;
   return null;
 }
 
@@ -712,8 +545,7 @@ export function HexMap() {
   const open = useUi((u) => u.mapOpen);
   const map = useGame((s) => s.map);
   const p = useGame((s) => localPlayer(s)!);
-  const found = useGame((s) => s.cluesFound);
-  const station = useGame((s) => s.buildings.study.built);
+  const mapped = useGame(isMapped);
   if (!open) return null;
   const zone = config.zone;
   const f = zone.forest;
@@ -724,21 +556,21 @@ export function HexMap() {
     y: fc.y + side / 2 - ((z - f.minZ) / (f.maxZ - f.minZ)) * side,
   });
   const oc = hexCenter(0, 1);
-  const o = zone.outpost;
-  const oScale = (HEX * 1.1) / (o.maxX - o.minX);
-  const toOutpost = (x: number, z: number) => ({
+  const o = zone.town;
+  const oScale = (HEX * 1.3) / (o.maxX - o.minX);
+  const toTown = (x: number, z: number) => ({
     x: oc.x - ((x - (o.minX + o.maxX) / 2) * oScale),
     y: oc.y - ((z - (o.minZ + o.maxZ) / 2) * oScale),
   });
   // Under the ground, you are still where its door is.
   const below = world.below(p.pos);
   const at = below ? zone[below].door : p.pos;
-  const me = at.z < 0 ? toOutpost(at.x, at.z) : toForest(at.x, at.z);
+  const me = at.z < 0 ? toTown(at.x, at.z) : toForest(at.x, at.z);
   const cell = side / map.cols;
   const ridge = map.hexes.find((h) => h.id === 'ridge')!;
   const rc = hexCenter(ridge.q, ridge.r);
   return (
-    <Modal title={station ? 'The Reach, by A. Tiller (M)' : 'The Reach: a rough sketch (M)'} onClose={() => setUi({ mapOpen: false })} wide>
+    <Modal title={mapped ? 'The Reach, by A. Tiller (M)' : 'The Reach: a rough sketch (M)'} onClose={() => setUi({ mapOpen: false })} wide>
       <svg className="hexmap" viewBox="-150 -240 470 570">
         <defs>
           <clipPath id="forest-hex">
@@ -761,17 +593,19 @@ export function HexMap() {
         <text x={rc.x} y={rc.y + 14} className="hex-sub">
           {ridge.status === 'teaser' ? 'Uncharted. A path leads on.' : 'Unknown'}
         </text>
-        {/* Outpost hex */}
+        {/* The town: its road, the stream, and the roofs */}
         <polygon points={hexPoints(oc.x, oc.y)} className="hex revealed" fill="#6d5c42" />
-        <polyline
-          points={o.corners.map(([x, z]) => toOutpost(x, z)).map((c) => `${c.x},${c.y}`).join(' ')}
-          fill="none"
-          stroke="#c9a36a"
-          strokeWidth={2}
-        />
-        <text x={oc.x} y={oc.y + HEX * 0.72} className="hex-label small">
-          {zone.outpost.name}
-        </text>
+        <clipPath id="town-hex">
+          <polygon points={hexPoints(oc.x, oc.y)} />
+        </clipPath>
+        <g clipPath="url(#town-hex)" fill="none">
+          <polyline points={world.streams[1].points.map((c) => toTown(c.x, c.z)).map((c) => `${c.x},${c.y}`).join(' ')} stroke="#5d7580" strokeWidth={5} />
+          <path d={`M${toTown(90, 0).x} ${toTown(0, zone.road.z).y} H${toTown(-90, 0).x} M${toTown(0, 0).x} ${toTown(0, zone.road.z).y} V${toTown(0, 0).y - 40}`} stroke="#a58c62" strokeWidth={4} />
+          {[...o.houses, ...zone.structures.filter((x) => x.structure === 'shop')].map((b) => {
+            const at = toTown(b.x, b.z);
+            return <rect key={`${b.x} ${b.z}`} x={at.x - 5} y={at.y - 5} width={10} height={10} fill={'id' in b ? '#c9a36a' : '#3d3123'} stroke="#1c1a14" />;
+          })}
+        </g>
         {/* Forest hex with fog of war */}
         <polygon points={hexPoints(fc.x, fc.y)} className="hex revealed" fill="#3f5a2e" />
         <g clipPath="url(#forest-hex)">
@@ -783,7 +617,7 @@ export function HexMap() {
             return <rect key={i} x={tl.x} y={tl.y} width={cell + 0.5} height={cell + 0.5} fill="#8c939a" opacity={0.75} />;
           })}
         </g>
-        {station &&
+        {mapped &&
           FINDS.map(({ kind, color, at }) => (
             <g key={kind} fill={color} stroke="#1c1a14" strokeWidth={0.8}>
               {at
@@ -794,7 +628,7 @@ export function HexMap() {
                 })}
             </g>
           ))}
-        {station && PLACES.filter((a) => isExplored(map, a.x, a.z))
+        {mapped && PLACES.filter((a) => isExplored(map, a.x, a.z))
           .map((a) => {
             const pt = toForest(a.x, a.z);
             return (
@@ -802,12 +636,6 @@ export function HexMap() {
                 {a.name.replace(/^the /, '')}
               </text>
             );
-          })}
-        {clues
-          .filter((c) => found.includes(c.id))
-          .map((c) => {
-            const pt = toForest(c.x, c.z);
-            return <path key={c.id} d={`M${pt.x - 3.5} ${pt.y + 2.5} l7 7 m0 -7 l-7 7`} stroke="#d8503a" strokeWidth={2} />;
           })}
         <text x={fc.x} y={fc.y - HEX * 0.74} className="hex-label small">
           {zone.name}
@@ -847,7 +675,7 @@ export function HexMap() {
           <polygon points="0,-9 6,7 0,3 -6,7" fill="#ffe27a" stroke="#000" strokeWidth={1} />
         </g>
       </svg>
-      {station && (
+      {mapped && (
         <div className="map-key">
           {FINDS.map(({ kind, label, color }) => (
             <span key={kind}>
@@ -860,7 +688,7 @@ export function HexMap() {
         </div>
       )}
       <p className="hint">
-        North is up. Hazy ground is unexplored. {station ? 'Anna adds what you find as you walk.' : 'You have no hand for drawing: somebody who knew how could put names on this.'}
+        North is up. Hazy ground is unexplored. {mapped ? 'Anna adds what you find as you walk.' : 'You have no hand for drawing: somebody who knew how could put names on this.'}
       </p>
     </Modal>
   );
@@ -872,7 +700,6 @@ const DEBUG_FIELDS: { key: DebugKey; label: string; step: number }[] = [
   { key: 'energyRegen', label: 'Energy regen / s', step: 1 },
   { key: 'autoAttackMultiplier', label: 'Auto-attack damage ×', step: 0.1 },
   { key: 'enemyDamageMultiplier', label: 'Enemy damage ×', step: 0.1 },
-  { key: 'workOrderSpeed', label: 'Work order speed ×', step: 1 },
   { key: 'shieldBlockChance', label: 'Shield block chance', step: 0.05 },
   { key: 'wardBlockChance', label: 'Amulet block chance', step: 0.1 },
   { key: 'wardSeconds', label: 'Amulet seconds', step: 1 },
@@ -927,7 +754,7 @@ export function DebugPanel() {
             <button onClick={() => sendDebug({ kind: 'giveMaterials' })}>Give materials</button>
             <button onClick={() => sendDebug({ kind: 'killTarget' })}>Kill target</button>
             <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal, reset cooldowns</button>
-            <button onClick={() => sendDebug({ kind: 'settle' })}>Bring Joss to the outpost</button>
+            <button onClick={() => sendDebug({ kind: 'giveGold' })}>Give 100 gold</button>
             <button onClick={() => sendDebug({ kind: 'giveBow' })}>Give bow and arrows</button>
             <button onClick={() => sendDebug({ kind: 'giveAmulet' })}>Give amulet, ready to use</button>
             <button onClick={() => sendDebug({ kind: 'equipSet', set: 'wolfhide' })}>Equip wolfhide + Iron Blade</button>
@@ -935,10 +762,11 @@ export function DebugPanel() {
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'ogre' })}>Teleport to ogre</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'crypt' })}>Teleport to crypt</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'insideCrypt' })}>Teleport into crypt</button>
-            <button onClick={() => sendDebug({ kind: 'teleport', to: 'cart' })}>Teleport to the stolen cart</button>
+            <button onClick={() => sendDebug({ kind: 'teleport', to: 'clearing' })}>Teleport to goblin clearing</button>
+            <button onClick={() => sendDebug({ kind: 'teleport', to: 'raiders' })}>Teleport to raiders</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'hunter' })}>Teleport to old hunter</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'insideMine' })}>Teleport into mine</button>
-            <button onClick={() => sendDebug({ kind: 'teleport', to: 'base' })}>Teleport to base</button>
+            <button onClick={() => sendDebug({ kind: 'teleport', to: 'base' })}>Teleport to town</button>
           </div>
           <div className="debug-stats">
             <MouseReadout />
@@ -1016,7 +844,7 @@ export function HelpPanel() {
           ))}
         </tbody>
       </table>
-      <p className="hint">The outpost is safe ground. The people who come to it will have work for you.</p>
+      <p className="hint">Thornford is safe ground. There is work on the notice board.</p>
     </div>
   );
 }

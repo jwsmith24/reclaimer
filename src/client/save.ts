@@ -12,7 +12,7 @@ const OWNER = 'reclaimer.save.tab';
 const ME = crypto.randomUUID();
 const EVERY_MS = 5000;
 const SOON_MS = 300;
-const WORTH_KEEPING = new Set<GameEvent['type']>(['itemAdded', 'equipped', 'notice', 'questStarted', 'questCompleted', 'jobDone', 'rumorAdded', 'rumorCleared', 'died', 'ate', 'travelled']);
+const WORTH_KEEPING = new Set<GameEvent['type']>(['itemAdded', 'gold', 'equipped', 'notice', 'questStarted', 'questCompleted', 'jobDone', 'rumorAdded', 'rumorCleared', 'died', 'ate', 'travelled']);
 
 /** `elsewhere`: another tab has taken over, and this one no longer saves. `failed`: the browser won't store anything. */
 export type SaveStatus = 'waiting' | 'on' | 'elsewhere' | 'failed';
@@ -77,10 +77,9 @@ export function play(from: Save | null) {
 
 /** How far a save has come, in a few words. */
 export function describeSave(s: Save): string {
-  const built = (Object.keys(s.buildings) as (keyof Save['buildings'])[]).filter((id) => s.buildings[id].built).map((id) => config.buildings.buildings[id].name);
-  const done = [built.length > 0 && `${new Intl.ListFormat('en').format(built)} built`, s.flags.amuletFound && 'amulet found', s.flags.ogreDefeated && 'ogre defeated'].filter((x) => x !== false);
-  const text = done.join(', ') || 'Just getting started';
-  return text[0].toUpperCase() + text.slice(1);
+  const mine = s.quests.some((q) => q.id === 'mine' && q.status === 'done');
+  const done = [`${s.hero.gold} gold`, s.flags.amuletFound && 'amulet found', mine ? 'mine cleared' : s.flags.ogreDefeated && 'ogre defeated'].filter((x) => x !== false);
+  return done.join(', ');
 }
 
 export function savedWhen(s: Save, now = Date.now()): string {
