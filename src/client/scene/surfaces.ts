@@ -36,23 +36,26 @@ function layered(sheet: HTMLImageElement, relief: number[][]): THREE.DataArrayTe
   canvas.width = sheet.width;
   canvas.height = n;
   const g = canvas.getContext('2d', { willReadFrequently: true })!;
-  const out = new Uint8Array(n * n * 4 * relief.length);
+  // Clamped, as a steep slope would otherwise wrap round to the opposite one
+  const out = new Uint8ClampedArray(n * n * 4 * relief.length);
+  const high = new Uint8Array(n * n);
   relief.forEach(([depth], layer) => {
     g.drawImage(sheet, 0, -layer * n);
     const { data } = g.getImageData(0, 0, sheet.width, n);
-    const height = (x: number, y: number) => data[((y & (n - 1)) * 2 * n + n + (x & (n - 1))) * 4];
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) high[y * n + x] = data[(y * 2 * n + n + x) * 4];
+    const last = n - 1;
     for (let y = 0; y < n; y++) {
+      const [row, up, down] = [y * n, ((y - 1) & last) * n, ((y + 1) & last) * n];
       for (let x = 0; x < n; x++) {
         const i = (layer * n * n + y * n + x) * 4;
         out[i] = data[(y * 2 * n + x) * 4];
-        // Clamped by the array's type would wrap round, so by hand
-        out[i + 1] = Math.max(0, Math.min(255, 127.5 + (height(x - 1, y) - height(x + 1, y)) * depth * 0.5));
-        out[i + 2] = Math.max(0, Math.min(255, 127.5 + (height(x, y - 1) - height(x, y + 1)) * depth * 0.5));
-        out[i + 3] = height(x, y);
+        out[i + 1] = 127.5 + (high[row + ((x - 1) & last)] - high[row + ((x + 1) & last)]) * depth * 0.5;
+        out[i + 2] = 127.5 + (high[up + x] - high[down + x]) * depth * 0.5;
+        out[i + 3] = high[row + x];
       }
     }
   });
-  const t = new THREE.DataArrayTexture(out, n, n, relief.length);
+  const t = new THREE.DataArrayTexture(new Uint8Array(out.buffer), n, n, relief.length);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;

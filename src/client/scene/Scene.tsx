@@ -234,7 +234,6 @@ function View({ high }: { high: boolean }) {
       <fog attach="fog" args={below ? [shown, 14, 38] : [shown, 12, MIST_END]} />
       <hemisphereLight args={['#b9c6d2', '#4a463a', 2.4]} intensity={below === 'mine' ? 1.25 : below ? 0.55 : 2.4} />
       <Sun visible={!below} />
-      {high && <Sky dark={!!below} />}
       <Lens />
       <CameraRig />
       <GoalRing />
@@ -255,13 +254,15 @@ function View({ high }: { high: boolean }) {
         <group name="entities">
           <Entities />
         </group>
+        {/* In here, so that they wait for the models: nothing shows until then. */}
+        {high && <Sky dark={!!below} />}
+        {high && <Post dark={!!below} />}
         <SceneReady />
       </Suspense>
       <group name="rain" visible={!below}>
         <Drizzle />
       </group>
       <OverlaySync />
-      {high && <Post dark={!!below} />}
     </>
   );
 }
