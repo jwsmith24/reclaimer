@@ -120,7 +120,9 @@ class Creature:
         self.b.add(P, C, N, F)
         self.tie(bone)
 
-    def export(self, out, name, reach, floor):
+    def export(self, out, name, reach, floor, painted=False):
         assert len(self.weights) == len(self.b.v)
         self.b.occlude(ground=False, reach=reach, floor=floor)
+        if painted:
+            self.b.hand_paint()
         self.b.export(out, name, (self.bones, self.weights))

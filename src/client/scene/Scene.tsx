@@ -28,7 +28,7 @@ const DARKNESS = '#07080a';
 /** With high graphics the tones are mapped after the mist is drawn, so its color is worked back to come out the same. */
 const BEFORE_TONES = new Map([MIST, DARKNESS].map((c) => [c, beforeTones(new THREE.Color(c))]));
 /** How much of the sky things mirror. The hemisphere light already has most of what it sheds. */
-const MIRRORED = 0.3;
+const MIRRORED = 0.22;
 /** Below ground the camera stays this close, or the far walls would be lost in the dark. */
 const BELOW_CAM_DIST = 13;
 

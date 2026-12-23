@@ -168,11 +168,11 @@ def neckband(c, parts, w, d, r, color, dip=0.0):
     c.tie("chest")
 
 
-def finish(c, name, sink):
+def finish(c, name, sink, painted=False):
     """The hero's collars hide a long neck. These show it, so their heads sit lower."""
     for k, w in enumerate(c.weights):
         c.b.v[k] = c.b.v[k] - UP * sink * (w.get("head", 0) + 0.6 * w.get("neck", 0))
-    c.export(OUT, name, 0.22, 0.5)
+    c.export(OUT, name, 0.22, 0.5, painted)
 
 
 # --------------------------------------------------------------------------
@@ -193,7 +193,7 @@ def bess():
 
     # Dress, with a square neck over a linen shift
     hole = lambda p: max(abs(p.x) / 0.098 - 1, (1.425 - p.z) / 0.1) if -p.y > -0.01 else (math.hypot(p.x / 0.090, (p.y - 0.02) / 0.085) - 1 if p.z > 1.45 else 1)
-    skin_of(c, torso(0.006, wide) + [q for q in arms(0.006, 1.22, 0.02) if not q.bone.startswith("fa")], 0.0125, 5, 4200, cloth(dress, 0.6),
+    skin_of(c, torso(0.006, wide) + [q for q in arms(0.006, 1.22, 0.02) if not q.bone.startswith("fa")], 0.0100, 5, 9000, cloth(dress, 0.35),
             lambda p, n: 0.005 * noise.noise(V((p.x * 18, p.y * 18, p.z * 10))), keep=lambda p: min(p.z - 0.98, hole(p) * 0.09, 0.248 - abs(p.x) + 0.3 * max(0, p.z - 1.30)))
     skin_of(c, torso(0.000, wide), 0.0125, 4, 2400, cloth(linen, 0.3), lambda p, n: 0.003 * math.sin(p.x * 210), keep=lambda p: min(p.z - 1.30, math.hypot(p.x / 0.082, (p.y - 0.010) / 0.080) - 1 if p.z > 1.44 else 1))
     skin_of(c, arms(0.016, 1.24, 0.16), 0.0115, 3, 2400, cloth(linen, 0.35), lambda p, n: 0.006 * math.sin(p.z * 74 + 3 * noise.noise(p * 11)), keep=lambda p: min(1.300 - p.z + 0.03 * noise.noise(p * 9), abs(p.x) - 0.19))
@@ -205,12 +205,12 @@ def bess():
     shoes(c)
 
     skirt = bell((1.090, 0.163, 0.128), 0.085, 1.16)
-    c.b.sheet(lambda u, v: skirt((0.5 - u) * math.tau + math.pi, v), 84, 14, lambda u, v: shade(dress, 1.0 - 0.35 * max(0, v - 0.75) * 4 * 0.6), 0.7)
+    c.b.sheet(lambda u, v: skirt((0.5 - u) * math.tau + math.pi, v), 84, 14, lambda u, v: shade(dress, 1.0 - 0.35 * max(0, v - 0.75) * 4 * 0.6), 0.35)
     c.tie(follow)
     # Apron: a bib, a panel wrapping the front, and ties round the waist
     stain = lambda u, v: mix(linen, (0.120, 0.075, 0.045), min(0.55, max(0, 0.9 * noise.noise(V((u * 5, v * 5, 3))) + 0.25 * (1 - abs(v - 0.35) * 3))))
     over = bell((1.100, 0.163, 0.128), 0.085, 1.16, 0.010)
-    c.b.sheet(lambda u, v: over((0.5 - u) * 2.5, v * 0.80), 34, 12, stain, 0.35)
+    c.b.sheet(lambda u, v: over((0.5 - u) * 2.5, v * 0.80), 56, 16, stain, 0.25)
     c.tie(follow)
     front = lambda x, y: next(z for z in (0.32 - 0.003 * k for k in range(110)) if min(q.distance(G(x, y, z)) for q in CHEST) < 0.012 or z < 0)
     CHEST = torso(0.006, wide)
@@ -250,7 +250,7 @@ def bess():
     c.b.tube([at(-0.10), at(0.0), at(0.22), at(0.42)], [0.010, 0.0085, 0.0075, 0.0085], 7, WOODEN)
     c.b.tube([at(0.41, 0.006), at(0.435, 0.010), at(0.46, 0.014), at(0.485, 0.016)], [0.010, 0.030, 0.036, 0.018], 10, shade(WOODEN, 0.8))
     c.tie("hand_r")
-    finish(c, "bess", 0.052)
+    finish(c, "bess", 0.052, True)
 
 
 def joss():

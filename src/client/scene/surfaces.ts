@@ -15,11 +15,21 @@ const SURFACES = [
   [4.0, 0.95, 0], // straw
   [2.6, 0.85, 0], // end grain
   [4.0, 0.95, 0], // fur
+  // Painted by hand, so light and shadow are mostly in the paint
+  [1.6, 0.92, 0], // wood
+  [2.6, 0.95, 0], // bark
+  [2.0, 0.92, 0], // stone
+  [0.8, 0.60, 0.2], // metal
+  [1.2, 0.92, 0], // end grain
 ];
 const GROUND = [
-  [9, 0, 0], // soil
-  [9, 0, 0], // turf
+  [2.5, 0, 0], // soil
+  [2.5, 0, 0], // turf
 ];
+
+/** The first of the painted ones, counting from 1 as the models do, and how many there are with 0, which is bare color. */
+const PAINTED = 9;
+const KINDS = SURFACES.length + 1;
 
 /** Swapped for the real ones once they load. */
 const blank = () => new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 128]), 1, 1, 1);
@@ -110,16 +120,17 @@ type Shader = Pick<THREE.WebGLProgramParametersWithUniforms, 'uniforms' | 'verte
 /** Dresses a model's shader in its surfaces. `shiny` is for the materials that have roughness. */
 export function dress(s: Shader, shiny: boolean) {
   s.uniforms.uSurfaces = surfaces;
-  s.vertexShader = swap(s.vertexShader, '#include <common>', '#include <common>\nattribute vec2 uv1;\nvarying vec2 vAt;\nflat varying float vSurface;');
-  s.vertexShader = swap(s.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvAt = uv;\nvSurface = uv1.x;');
+  s.vertexShader = swap(s.vertexShader, '#include <common>', '#include <common>\nattribute vec2 uv1;\nvarying vec2 vAt;\nflat varying float vSurface;\nvarying float vEdge;');
+  s.vertexShader = swap(s.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvAt = uv;\nvSurface = uv1.x;\nvEdge = uv1.y;');
   let f = s.fragmentShader;
   f = swap(f, '#include <common>', `#include <common>
     precision highp sampler2DArray;
     uniform sampler2DArray uSurfaces;
     varying vec2 vAt;
     flat varying float vSurface;
-    const float ROUGH[9] = float[9](0.9, ${list(SURFACES.map((x) => x[1]))});
-    const float METAL[9] = float[9](0.0, ${list(SURFACES.map((x) => x[2]))});`);
+    varying float vEdge;
+    const float ROUGH[${KINDS}] = float[${KINDS}](0.9, ${list(SURFACES.map((x) => x[1]))});
+    const float METAL[${KINDS}] = float[${KINDS}](0.0, ${list(SURFACES.map((x) => x[2]))});`);
   // Not before this, as some shaders only have `vViewPosition` from here
   f = swap(f, '#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>${TILT}`);
   f = swap(f, '#include <color_fragment>', `#include <color_fragment>
@@ -127,13 +138,19 @@ export function dress(s: Shader, shiny: boolean) {
     vec4 surface = texture(uSurfaces, vec3(vAt, max(0.0, float(kind) - 1.0)));
     if (kind == 0) surface = vec4(0.5);
     // Hollows are a little warmer than what the light catches
-    diffuseColor.rgb *= surface.r * 2.0 * mix(vec3(1.08, 1.0, 0.90), vec3(0.97, 1.0, 1.04), surface.r);`);
+    if (kind < ${PAINTED}) diffuseColor.rgb *= surface.r * 2.0 * mix(vec3(1.08, 1.0, 0.90), vec3(0.97, 1.0, 1.04), surface.r);
+    else {
+      // The other way about in paint: cool in the shadows and warm in the light. Edges are worn pale, in dabs.
+      diffuseColor.rgb *= surface.r * 2.0 * mix(vec3(0.86, 0.92, 1.12), vec3(1.10, 1.01, 0.88), smoothstep(0.22, 0.62, surface.r));
+      float worn = smoothstep(0.62, 0.95, vEdge + (surface.r - 0.55) * 2.4) * (kind == ${PAINTED} ? 1.0 : 0.55);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.75, 1.66, 1.50) + 0.012, worn);
+    }`);
   f = swap(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (kind > 0) normal = tilted(normal, (surface.gb - 0.5) * 2.0, vAt);');
   if (shiny) {
     // It has been raining: what faces the sky is wet, most of all where water gathers.
     f = swap(f, '#include <metalnessmap_fragment>', `
       float skyward = max(0.0, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-      roughnessFactor = ROUGH[kind] * (1.0 - 0.38 * skyward * (1.0 - surface.a));
+      roughnessFactor = ROUGH[kind] * (kind < ${PAINTED} ? 1.0 - 0.38 * skyward * (1.0 - surface.a) : 1.0);
       float metalnessFactor = METAL[kind] * smoothstep(0.30, 0.55, surface.r);`);
   }
   s.fragmentShader = f;
@@ -153,20 +170,24 @@ export function dressGround(s: Shader, shiny: boolean) {
   f = swap(f, '#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>${TILT}`);
   f = swap(f, '#include <map_fragment>', `
     float blotch = texture2D(map, vMapUv).g${shiny ? ' * 0.6 + texture2D(map, vMapUv * 0.31 + 0.37).g * 0.4' : ''};
-    vec4 bare = texture(uGround, vec3(vAt / 3.1, 0.0));
-    vec4 green = texture(uGround, vec3(vAt / 2.3, 1.0));`);
+    vec4 bare = texture(uGround, vec3(vAt / 4.3, 0.0));
+    vec4 green = texture(uGround, vec3(vAt / 3.4, 1.0));`);
   f = swap(f, '#include <color_fragment>', `#include <color_fragment>
     // Whichever stands higher comes through first, so grass creeps in around the stones.
     float lush = smoothstep(-0.030, 0.012, vColor.g - vColor.r + (blotch - 0.74) * 0.12);
     lush = smoothstep(0.35, 0.65, lush + (green.a - bare.a) * 0.55);
     vec4 surface = mix(bare, green, lush);
-    float damp = (1.0 - lush) * smoothstep(0.38, 0.24, surface.a + (blotch - 0.74) * 0.5)${shiny ? '' : ' * 0.6'};
-    vec3 worn = diffuseColor.rgb * mix(vec3(1.06, 0.98, 0.86), vec3(0.92, 1.06, 0.72), lush);
-    diffuseColor.rgb = worn * pow(surface.r * 2.0, 1.35) * mix(mix(0.08, 0.72, blotch), mix(-0.55, 0.80, blotch), lush) * (1.0 - 0.45 * damp);`);
+    // Stones have their own color, cooler than the earth
+    float grit = smoothstep(0.60, 0.72, bare.a) * (1.0 - lush);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.95, 1.12) * dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)), grit);
+    vec3 worn = diffuseColor.rgb * mix(vec3(1.10, 0.97, 0.80), vec3(0.94, 1.06, 0.70), lush);
+    // Cool where it is dark and warm where it is light, as with the models
+    worn *= mix(vec3(0.90, 0.95, 1.10), vec3(1.08, 1.01, 0.90), smoothstep(0.30, 0.62, surface.r));
+    diffuseColor.rgb = worn * pow(surface.r * 2.0, 1.25) * mix(mix(0.30, 0.66, blotch), mix(0.10, 0.62, blotch), lush);`);
   // The ground fills most of the view, so without high graphics it goes without its relief.
   if (shiny) {
-    f = swap(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = tilted(normal, (surface.gb - 0.5) * 2.0 * (1.0 - 0.6 * damp), vAt);');
-    f = swap(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(0.95, 0.90, lush), 0.55, damp);');
+    f = swap(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = tilted(normal, (surface.gb - 0.5) * 2.0, vAt);');
+    f = swap(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = 0.95;');
   }
   s.fragmentShader = f;
 }

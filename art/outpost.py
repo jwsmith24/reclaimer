@@ -269,6 +269,7 @@ def gate():
 
 def camp_fire():
     b, rnd = Builder(), random.Random(6)
+    b.painted = True
     for k in range(10):
         a = k / 10 * math.tau + rnd.uniform(-0.1, 0.1)
         s = rnd.uniform(0.3, 0.46)
@@ -290,6 +291,7 @@ def camp_fire():
     save(b, "campfire", floor=0.45)
 
     b = Builder()
+    b.painted = True
     b.log(G(-1.1, 0.24, 0), G(1.1, 0.22, 0.05), 0.26, 0.23, BARK, 9, 0.25, 4, moss_to=0.6)
     save(b, "log_seat")
 
@@ -356,6 +358,7 @@ def barrel():
 def crates():
     for name, broken in (("crate", False), ("crate_open", True)):
         b, rnd = Builder(), random.Random(9)
+        b.painted = True
         s = 0.5
         for side in range(4):
             a = side * math.pi / 2
