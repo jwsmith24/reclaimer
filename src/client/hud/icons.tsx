@@ -34,17 +34,6 @@ export const HerbIcon = draw(
     <path d="M11.7 18 Q6 18 3 12.4 Q10 11.6 11.7 18 Z" fill="#93b28b" />
   </g>,
 );
-export const PlankIcon = draw(
-  <g stroke={INK} strokeWidth="0.9">
-    <path d="M2.4 15.4 L17 9.4 L21.6 11.8 L7 18 Z" fill="#c79a62" />
-    <path d="M2.4 15.4 L7 18 L7 21 L2.4 18.4 Z" fill="#8a6236" />
-    <path d="M7 18 L21.6 11.8 L21.6 14.8 L7 21 Z" fill="#a67b48" />
-    <path d="M3.4 8.6 L16 3 L20.6 5.4 L8 11.2 Z" fill="#d8ad72" />
-    <path d="M3.4 8.6 L8 11.2 L8 14 L3.4 11.4 Z" fill="#8a6236" />
-    <path d="M8 11.2 L20.6 5.4 L20.6 8.2 L8 14 Z" fill="#b48850" />
-    <path d="M7.4 8.6 L15.4 5 M7.6 15.8 L16.4 12" stroke="#8a6236" fill="none" />
-  </g>,
-);
 export const PeltIcon = draw(
   <g stroke="#2b2622" strokeWidth="0.9">
     <path d="M11 17 Q9.4 20 12 23 Q14.6 20 13 17 Z" fill="#a3a6ab" />
@@ -257,31 +246,15 @@ export const PickaxeIcon = draw(
     <rect x="13.4" y="5.4" width="5" height="4.6" rx="0.8" transform="rotate(45 15.9 7.7)" fill="#77808a" />
   </g>,
 );
-export const SawIcon = draw(
-  <g stroke={INK} strokeWidth="0.9">
-    <path d="M9.4 11.6 L21.8 3 L22.4 6.4 L11.6 17.6 L11.2 16 L10.2 16.6 L10 15 L9 15.4 Z" fill={steel} />
-    <path d="M12.4 16.8 L12 14.8 M14.4 14.8 L14 12.8 M16.4 12.8 L16 10.8 M18.4 10.6 L18 8.6" stroke="#6b747d" />
-    <path d="M9.6 10.4 L12 17 Q8.4 22 3.6 20.6 Q0.8 18 2.4 14.4 Q5 10.8 9.6 10.4 Z M8 13.4 Q5.4 13.8 4.6 15.6 Q4.2 17.6 5.6 18.2 Q7.8 18.4 9.2 16.4 Z" fill="#8a5a32" fillRule="evenodd" />
-  </g>,
-);
 /** A hammer over an anvil. */
-export const AnvilIcon = draw(
-  <g stroke={INK} strokeWidth="0.9">
-    <path d="M1.8 12 H21.6 Q21 15.4 15.6 16 L16 18.6 L18.4 20 V22.2 H7 V20 L9.4 18.6 L9.6 16 Q3.6 15.8 1.8 12 Z" fill="#7a838d" />
-    <path d="M3.2 12.4 H21" stroke="#c3ccd6" fill="none" />
-    <path d="M10.4 9.8 L18.6 4.4" stroke="#8a5a32" strokeWidth="2.2" />
-    <path d="M5.8 7.4 L9.4 3 L13.4 7.6 L9.6 11.2 Z" fill={steel} />
-    <path d="M4.6 10.2 L2.6 9 M5.2 4.4 L3.6 2.6" stroke="#f0b04a" strokeWidth="1.3" />
-  </g>,
-);
-export const HammerIcon = draw(
-  <g stroke={INK} strokeWidth="0.9">
-    <path d="M4.2 22 L2 19.8 L13.4 8.2 L15.8 10.6 Z" fill="#8a5a32" />
-    <path d="M9.8 5.4 L13.4 1.8 L22 10.4 L18.4 14 Z" fill="#8d96a0" />
-    <path d="M11 6.2 L13.6 3.6" stroke={steel} strokeWidth="1.3" />
-  </g>,
-);
 /** A hide stretched on its frame. */
+export const CoinIcon = draw(
+  <g stroke="#4a2f0c" strokeWidth="1">
+    <circle cx="12" cy="12" r="9.4" fill="#d9a441" />
+    <circle cx="12" cy="12" r="6.8" fill="#f0c866" strokeWidth="0.8" />
+    <path d="M8.4 15 V9.6 L10.4 11.6 L12 8.6 L13.6 11.6 L15.6 9.6 V15 Z" fill="#a8741f" strokeWidth="0.6" />
+  </g>,
+);
 export const PurseIcon = draw(
   <g stroke={INK} strokeWidth="0.9">
     <path d="M8.6 7.6 Q2.4 12 3 17.4 Q4 21.8 11 21.8 Q18.6 21.8 19 17 Q19 11.8 13.8 7.6 Z" fill="#8a5c34" />
@@ -348,10 +321,10 @@ export function AmuletIcon() {
 }
 
 /** A strung bow with an arrow across it. */
-export function BowIcon() {
+export function BowIcon({ wood = '#8a5a32' }: { wood?: string }) {
   return (
     <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M5 2 Q21 3 22 19" fill="none" stroke="#8a5a32" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M5 2 Q21 3 22 19" fill="none" stroke={wood} strokeWidth="2.6" strokeLinecap="round" />
       <path d="M5 2 L22 19" stroke="#ded8c4" strokeWidth="0.9" />
       <path d="M5 19 L17.5 6.5" stroke="#c9a36a" strokeWidth="1.5" />
       <polygon points="20,4 18.6,8.2 15.8,5.4" fill="#c3ccd6" />
@@ -366,21 +339,6 @@ export function ArrowIcon() {
       <path d="M4 20 L18 6" stroke="#b98f5a" strokeWidth="1.8" />
       <polygon points="22,2 20,8.4 15.6,4" fill="#c3ccd6" stroke="#5d6875" strokeWidth="0.7" />
       <path d="M2.5 17 L6 13.5 M5 19 L8.5 15.5 M7 21.5 L10.5 18" stroke="#e8e2d0" strokeWidth="1.6" />
-    </svg>
-  );
-}
-
-/** A coil of line. */
-export function StringIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <g fill="none" stroke="#e4decb" strokeWidth="1.3">
-        <ellipse cx="11" cy="11" rx="8" ry="6.4" />
-        <ellipse cx="11.6" cy="11.8" rx="6.2" ry="4.8" />
-        <ellipse cx="11" cy="11.2" rx="7.2" ry="5.4" />
-        <path d="M18 14 Q21 17 18.5 21" strokeLinecap="round" />
-      </g>
-      <rect x="9.6" y="3.6" width="2.6" height="5" rx="1" fill="#8a7347" />
     </svg>
   );
 }
@@ -498,4 +456,3 @@ export function ScabbardIcon() {
     </svg>
   );
 }
-

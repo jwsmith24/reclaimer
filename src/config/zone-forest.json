@@ -3,138 +3,433 @@
   "intro": {
     "title": "The Reach",
     "paragraphs": [
-      "A generation ago the eastern border gave way, and everyone east of it left in a hurry, or didn\u2019t leave at all. Ask what came over and you\u2019ll hear plague, or bandits, or a sudden change of subject.",
-      "Now the crown grants charters to whoever will reclaim the Reach. \u201cA charter,\u201d said the clerk, without looking up, \u201centitles the bearer to everything between the palisade and the ridge. The wolves were not consulted. Sign here.\u201d",
-      "Your charter comes with a ruined outpost on the edge of Thornwood. Deep in the forest is an old mine, abandoned almost as soon as it was opened. They say something has been living in it since.",
-      "Nobody comes out here alone. With you are a carpenter, a cook, a scholar, a smith, two miners, two woodcutters, a clerk to count the money, and a corporal to see you as far as the gate. None of them has ever seen the place. Tied on behind the wagon is a cart, with the tools, the stores and the money for a year."
+      "A generation ago the eastern border gave way, and everyone east of it left in a hurry, or didn’t leave at all. Ask what came over and you’ll hear plague, or bandits, or a sudden change of subject.",
+      "People are coming back. Somebody has to go ahead of them and see to whatever has moved in. Out here they call that a reclaimer. It isn’t a title. It’s somewhere between ratcatcher and roofer.",
+      "The Frontier Mining Company has a mine with something living in it, and a hundred and twenty gold for whoever changes that. You have a wooden sword, five gold, and a seat on the timber wagon."
     ],
-    "prompt": "Sign the charter"
+    "prompt": "Take the contract"
   },
-  "forest": { "minX": -75, "maxX": 75, "minZ": 0, "maxZ": 150 },
-  "outpost": {
-    "minX": -17.5, "maxX": 17, "minZ": -30.5, "maxZ": 0, "gateHalfWidth": 4, "name": "Ruined Outpost",
-    "corners": [[4, 0], [10.5, -1.5], [15.5, -6.5], [17, -16], [15.5, -27], [6, -30.5], [-4, -28.5], [-11, -30], [-16.5, -25.5], [-17.5, -14], [-15.5, -5], [-9.5, -1], [-4, 0]],
-    "breaches": [{ "wall": 2, "from": 0.35, "to": 0.75 }, { "wall": 6, "from": 0.2, "to": 0.65 }, { "wall": 9, "from": 0.5, "to": 0.8 }]
+  "forest": {
+    "minX": -75,
+    "maxX": 75,
+    "minZ": 0,
+    "maxZ": 150
   },
-  "respawnPoint": { "x": 0, "z": -11.5 },
+  "respawnPoint": {
+    "x": 3.4,
+    "z": -30.5
+  },
   "structures": [
-    { "id": "campfire", "structure": "campfire", "x": 0, "z": -15, "name": "Campfire" },
-    { "id": "stash", "structure": "stash", "x": 5.5, "z": -12.5, "name": "Outpost Stash" },
-    { "id": "board", "structure": "board", "x": -6.3, "z": -1.9, "name": "Rumor Board" },
-    { "id": "plot-lumberYard", "structure": "plot", "plot": "lumberYard", "x": 10, "z": -21.5, "name": "Lumber Yard", "goods": { "x": 4.1, "z": -20.6, "yaw": 0.3 } },
-    { "id": "plot-forge", "structure": "plot", "plot": "forge", "x": -10, "z": -22.5, "name": "Forge", "goods": { "x": -4.9, "z": -23.4, "yaw": 0.2 } },
-    { "id": "plot-study", "structure": "plot", "plot": "study", "x": -11, "z": -12, "name": "Research Station" }
+    {
+      "id": "campfire",
+      "structure": "campfire",
+      "x": 6.2,
+      "z": -25.5,
+      "name": "Campfire"
+    },
+    {
+      "id": "stash",
+      "structure": "stash",
+      "x": 9.6,
+      "z": -28.6,
+      "yaw": -1.2,
+      "name": "Your Chest"
+    },
+    {
+      "id": "board",
+      "structure": "board",
+      "x": 5.2,
+      "z": -39,
+      "yaw": 2.6,
+      "name": "Notice Board"
+    },
+    {
+      "id": "store",
+      "structure": "shop",
+      "x": 11.2,
+      "z": -22,
+      "yaw": -1.5708,
+      "name": "General Store"
+    },
+    {
+      "id": "forge",
+      "structure": "shop",
+      "x": 15.5,
+      "z": -38,
+      "yaw": -1.5708,
+      "name": "Forge"
+    },
+    {
+      "id": "sawmill",
+      "structure": "shop",
+      "x": -19.5,
+      "z": -42,
+      "yaw": 0,
+      "name": "Sawmill"
+    },
+    {
+      "id": "study",
+      "structure": "study",
+      "x": -12.6,
+      "z": -31.5,
+      "yaw": 1.5708,
+      "name": "Anna's Table"
+    }
   ],
   "nodes": [
-    { "type": "tree", "x": 30, "z": 15 }, { "type": "tree", "x": 38, "z": 24 }, { "type": "tree", "x": 22, "z": 30 },
-    { "type": "tree", "x": 46, "z": 36 }, { "type": "tree", "x": 18, "z": 16 }, { "type": "tree", "x": 52, "z": 18 },
-    { "type": "tree", "x": 10, "z": 60 }, { "type": "tree", "x": -6, "z": 70 }, { "type": "tree", "x": 18, "z": 78 },
-    { "type": "tree", "x": -14, "z": 64 }, { "type": "tree", "x": 46, "z": 108 }, { "type": "tree", "x": 34, "z": 122 },
-    { "type": "tree", "x": 56, "z": 126 }, { "type": "tree", "x": 30, "z": 136 }, { "type": "tree", "x": 52, "z": 98 },
-    { "type": "rock", "x": -38, "z": 36 }, { "type": "rock", "x": -41.5, "z": 37.5 }, { "type": "rock", "x": -39, "z": 40 }, { "type": "rock", "x": -43, "z": 41.5 },
-    { "type": "rock", "x": -54, "z": 91 }, { "type": "rock", "x": -57.5, "z": 92.5 }, { "type": "rock", "x": -55.5, "z": 95.5 },
-    { "type": "rock", "x": -14, "z": 118 }, { "type": "rock", "x": -17.5, "z": 117 }, { "type": "rock", "x": -15.5, "z": 121 },
-    { "type": "herb", "x": 14, "z": 10 }, { "type": "herb", "x": 32, "z": 42 }, { "type": "herb", "x": -10, "z": 30 },
-    { "type": "herb", "x": 4, "z": 72 }, { "type": "herb", "x": -12, "z": 56 }, { "type": "herb", "x": 12, "z": 92 },
-    { "type": "herb", "x": 40, "z": 104 }, { "type": "herb", "x": 24, "z": 128 }, { "type": "herb", "x": -36, "z": 80 },
-    { "type": "herb", "x": -20, "z": 98 },
-    { "type": "richOre", "x": -49, "z": 137 }, { "type": "richOre", "x": -45.5, "z": 135 }
+    {
+      "type": "tree",
+      "x": 30,
+      "z": 15
+    },
+    {
+      "type": "tree",
+      "x": 38,
+      "z": 24
+    },
+    {
+      "type": "tree",
+      "x": 22,
+      "z": 30
+    },
+    {
+      "type": "tree",
+      "x": 46,
+      "z": 36
+    },
+    {
+      "type": "tree",
+      "x": 18,
+      "z": 16
+    },
+    {
+      "type": "tree",
+      "x": 52,
+      "z": 18
+    },
+    {
+      "type": "tree",
+      "x": 10,
+      "z": 60
+    },
+    {
+      "type": "tree",
+      "x": -6,
+      "z": 70
+    },
+    {
+      "type": "tree",
+      "x": 18,
+      "z": 78
+    },
+    {
+      "type": "tree",
+      "x": -14,
+      "z": 64
+    },
+    {
+      "type": "tree",
+      "x": 46,
+      "z": 108
+    },
+    {
+      "type": "tree",
+      "x": 34,
+      "z": 122
+    },
+    {
+      "type": "tree",
+      "x": 56,
+      "z": 126
+    },
+    {
+      "type": "tree",
+      "x": 30,
+      "z": 136
+    },
+    {
+      "type": "tree",
+      "x": 52,
+      "z": 98
+    },
+    {
+      "type": "rock",
+      "x": -38,
+      "z": 36
+    },
+    {
+      "type": "rock",
+      "x": -41.5,
+      "z": 37.5
+    },
+    {
+      "type": "rock",
+      "x": -39,
+      "z": 40
+    },
+    {
+      "type": "rock",
+      "x": -43,
+      "z": 41.5
+    },
+    {
+      "type": "rock",
+      "x": -54,
+      "z": 91
+    },
+    {
+      "type": "rock",
+      "x": -57.5,
+      "z": 92.5
+    },
+    {
+      "type": "rock",
+      "x": -55.5,
+      "z": 95.5
+    },
+    {
+      "type": "rock",
+      "x": -14,
+      "z": 118
+    },
+    {
+      "type": "rock",
+      "x": -17.5,
+      "z": 117
+    },
+    {
+      "type": "rock",
+      "x": -15.5,
+      "z": 121
+    },
+    {
+      "type": "herb",
+      "x": 14,
+      "z": 10
+    },
+    {
+      "type": "herb",
+      "x": 32,
+      "z": 42
+    },
+    {
+      "type": "herb",
+      "x": -10,
+      "z": 30
+    },
+    {
+      "type": "herb",
+      "x": 4,
+      "z": 72
+    },
+    {
+      "type": "herb",
+      "x": -12,
+      "z": 56
+    },
+    {
+      "type": "herb",
+      "x": 12,
+      "z": 92
+    },
+    {
+      "type": "herb",
+      "x": 40,
+      "z": 104
+    },
+    {
+      "type": "herb",
+      "x": 24,
+      "z": 128
+    },
+    {
+      "type": "herb",
+      "x": -36,
+      "z": 80
+    },
+    {
+      "type": "herb",
+      "x": -20,
+      "z": 98
+    },
+    {
+      "type": "richOre",
+      "x": -49,
+      "z": 137
+    },
+    {
+      "type": "richOre",
+      "x": -45.5,
+      "z": 135
+    }
   ],
   "packs": [
-    { "id": "pack-a", "wolves": [{ "x": 10, "z": 50 }, { "x": -3, "z": 56 }] },
-    { "id": "pack-b", "wolves": [{ "x": -8, "z": 78 }, { "x": -20, "z": 82 }, { "x": -14, "z": 93 }] },
-    { "id": "pack-c", "wolves": [{ "x": 28, "z": 84 }, { "x": 16, "z": 90 }, { "x": 26, "z": 97 }] },
-    { "id": "pack-d", "wolves": [{ "x": -34, "z": 88 }, { "x": -44, "z": 84 }] },
-    { "id": "pack-e", "wolves": [{ "x": 44, "z": 114 }, { "x": 34, "z": 112 }] }
+    {
+      "id": "pack-a",
+      "wolves": [
+        {
+          "x": 10,
+          "z": 50
+        },
+        {
+          "x": -3,
+          "z": 56
+        }
+      ]
+    },
+    {
+      "id": "pack-b",
+      "wolves": [
+        {
+          "x": -8,
+          "z": 78
+        },
+        {
+          "x": -20,
+          "z": 82
+        },
+        {
+          "x": -14,
+          "z": 93
+        }
+      ]
+    },
+    {
+      "id": "pack-c",
+      "wolves": [
+        {
+          "x": 28,
+          "z": 84
+        },
+        {
+          "x": 16,
+          "z": 90
+        },
+        {
+          "x": 26,
+          "z": 97
+        }
+      ]
+    },
+    {
+      "id": "pack-d",
+      "wolves": [
+        {
+          "x": -34,
+          "z": 88
+        },
+        {
+          "x": -44,
+          "z": 84
+        }
+      ]
+    },
+    {
+      "id": "pack-e",
+      "wolves": [
+        {
+          "x": 44,
+          "z": 114
+        },
+        {
+          "x": 34,
+          "z": 112
+        }
+      ]
+    }
   ],
-  "ogre": { "id": "ogre", "x": -54, "z": 130, "yaw": -3.6 },
-  "camp": { "x": -51, "z": 127, "radius": 16, "name": "the old ore camp" },
-  "strongbox": {
-    "x": -59.5, "z": 131, "yaw": 1.75, "name": "Miners' Strongbox", "openSeconds": 2,
-    "lockedMessage": "Locked, and too stout to break. Whoever holds the camp will have the key."
+  "ogre": {
+    "id": "ogre",
+    "x": -54,
+    "z": 130,
+    "yaw": -3.6
   },
-  "cart": {
-    "x": 57,
-    "z": 93,
-    "yaw": 0.75,
-    "clear": 10,
-    "near": 11,
-    "shout": "Two of them were left to mind the cart, and they mean to.",
-    "ruts": [[25.2, 47.6], [30, 52.5], [34.5, 60], [41, 66], [43.5, 74.5], [49.5, 81.5], [54.5, 90.6]],
-    "clues": [
-      {
-        "id": "cart-camp", "look": "roadCamp", "x": 24, "z": 46, "yaw": 0.4, "name": "Where They Stopped", "verb": "Search",
-        "text": "The raiders stopped here to see what they had. They slit the bedrolls from end to end. They tried the stew Bess had packed, one mouthful of it, and left the rest. Two deep ruts lead off between the trees, to the north-west.",
-        "leadsTo": "cart-tongs", "heading": "north-west"
-      },
-      {
-        "id": "cart-tongs", "look": "tongs", "x": 35.6, "z": 59.4, "yaw": 1.1, "name": "Things Shaken Loose", "verb": "Search",
-        "text": "Smith's tongs, two horseshoes, a scatter of nails. The ruts weave about, as if whoever was pulling couldn't agree on the way."
-      },
-      {
-        "id": "cart-block", "look": "anvilBlock", "x": 44.8, "z": 74.3, "yaw": 0.7, "name": "An Oak Block", "verb": "Search",
-        "text": "The block an anvil stands on. It fell off here, and nobody stopped for it. One of the ruts is much deeper than the other. That wheel won't last."
-      },
-      {
-        "id": "cart-wreck", "look": "cart", "x": 57, "z": 93, "yaw": 0.75, "name": "The Stolen Cart", "verb": "Search",
-        "text": "The axle has snapped. The anvil is still aboard, because nobody could lift it. Everything else is gone: the strongbox, the tools, the stores. Small tracks lead away in single file, bent under a load, to the east and the ridge. Somebody has burned a mark into the tailboard. It is a tower with the top broken off."
-      }
-    ],
-    "goblins": [
-      { "id": "cart-goblin-0", "from": { "x": 68.5, "z": 106.5 }, "to": { "x": 61.6, "z": 95.3 } },
-      { "id": "cart-goblin-1", "from": { "x": 63.0, "z": 110.5 }, "to": { "x": 58.6, "z": 98.0 } }
-    ]
+  "camp": {
+    "x": -51,
+    "z": 127,
+    "radius": 16,
+    "name": "the old ore camp"
+  },
+  "strongbox": {
+    "x": -59.5,
+    "z": 131,
+    "yaw": 1.75,
+    "name": "Miners' Strongbox",
+    "openSeconds": 2,
+    "lockedMessage": "Locked, and too stout to break. Whoever holds the camp will have the key.",
+    "gold": 45
   },
   "hunter": {
-    "x": -27, "z": 21, "yaw": 0.5, "clear": 4.2, "name": "Dead Ranger",
-    "text": "A ranger, by the cloak. They sat down against this log years ago and never got up. No name, no letter, no coin. Across the knees is a bow of good yew, its string long rotted. The arrows are snapped, but you can see how they were made."
+    "x": -27,
+    "z": 21,
+    "yaw": 0.5,
+    "clear": 4.2,
+    "name": "Dead Ranger",
+    "text": "A ranger, by the cloak. They sat down against this log years ago and never got up. No name, no letter, no coin. Across the knees is a bow of good yew, its string long rotted. A carpenter might make something of it."
   },
-  "mill": {
-    "x": -60.34, "z": 62.32, "yaw": 2.4,
-    "totem": "mill-totem",
-    "wheel": {"x": -65.5, "z": 68.84},
-    "shed": {"x": -62.7, "z": 64.9},
-    "clearings": [
-      {"x": -60.34, "z": 62.32, "r": 11.5},
-      {"x": -53.55, "z": 55.65, "r": 4.5},
-      {"x": -51.13, "z": 51.09, "r": 4.5},
-      {"x": -46.43, "z": 48.62, "r": 4.5}
-    ],
-    "goblins": [
-      {"x": -56.51, "z": 60.81, "id": "mill-goblin-0", "yaw": 1.8},
-      {"x": -58.21, "z": 57.63, "id": "mill-goblin-1", "yaw": 2.9},
-      {"x": -55.37, "z": 64.3, "id": "mill-goblin-2", "yaw": 3.6}
-    ],
-    "trees": [
-      {"x": -65.33, "z": 55.04, "r": 0.6},
-      {"x": -54.77, "z": 68.09, "r": 0.6}
-    ],
-    "solid": [
-      {"x": -61.51, "z": 69.38, "r": 0.3},
-      {"x": -58.14, "z": 65.69, "r": 0.3},
-      {"x": -67.26, "z": 64.11, "r": 0.3},
-      {"x": -63.89, "z": 60.42, "r": 0.3},
-      {"x": -64.39, "z": 66.74, "r": 0.3},
-      {"x": -60.71, "z": 66.72, "r": 0.6},
-      {"x": -61.59, "z": 65.91, "r": 0.6},
-      {"x": -63.81, "z": 63.89, "r": 0.6},
-      {"x": -64.69, "z": 63.08, "r": 0.6}
-    ]
+  "ridge": {
+    "x": -68,
+    "z": 146,
+    "message": "Beyond the pass, smoke rises from the broken towers of Castle Drenn. That's the end for now."
   },
-  "stream": [[-111, 91.5], [-105, 90], [-99.5, 85], [-95, 84.5], [-91.5, 88.5], [-88, 92], [-83.5, 91.5], [-79, 88.5], [-75.5, 87], [-71.5, 86.5], [-67, 84], [-63.3, 80.3], [-60.8, 76.8], [-61.2, 74.1], [-63.73, 71.95], [-69.63, 66.55], [-72.2, 63.2], [-73, 59.4], [-71.8, 55.4], [-69.5, 50.5]],
-  "pond": { "x": -69.5, "z": 50.5, "r": 4.2 },
-  "ridge": { "x": -68, "z": 146, "message": "Beyond the pass, smoke rises from the broken towers of Castle Drenn. That's the end for now." },
   "areas": [
-    { "name": "the outpost gate", "x": 0, "z": 8 },
-    { "name": "the western grove", "x": 36, "z": 26 },
-    { "name": "the eastern rocks", "x": -40, "z": 40 },
-    { "name": "the wolf meadow", "x": 0, "z": 70 },
-    { "name": "the hollow birches", "x": 24, "z": 90 },
-    { "name": "the stony rise", "x": -50, "z": 92 },
-    { "name": "the north woods", "x": 40, "z": 120 },
-    { "name": "the old ore camp", "x": -51, "z": 127 },
-    { "name": "the creek ford", "x": -14, "z": 116 },
-    { "name": "the old mill", "x": -60.34, "z": 62.32, "clear": false }
+    {
+      "name": "the edge of the woods",
+      "x": 0,
+      "z": 8
+    },
+    {
+      "name": "the western grove",
+      "x": 36,
+      "z": 26
+    },
+    {
+      "name": "the eastern rocks",
+      "x": -40,
+      "z": 40
+    },
+    {
+      "name": "the wolf meadow",
+      "x": 0,
+      "z": 70
+    },
+    {
+      "name": "the hollow birches",
+      "x": 24,
+      "z": 90
+    },
+    {
+      "name": "the stony rise",
+      "x": -50,
+      "z": 92
+    },
+    {
+      "name": "the north woods",
+      "x": 40,
+      "z": 120
+    },
+    {
+      "name": "the old ore camp",
+      "x": -51,
+      "z": 127
+    },
+    {
+      "name": "the creek ford",
+      "x": -14,
+      "z": 116
+    },
+    {
+      "name": "the goblins' clearing",
+      "x": -60.34,
+      "z": 62.32,
+      "clear": false
+    },
+    {
+      "name": "the raiders' camp",
+      "x": 57,
+      "z": 93,
+      "clear": false
+    }
   ],
   "decor": {
     "treeLockedMessage": "This old pine is too tough for your axe. You need an Iron Axe.",
@@ -143,11 +438,450 @@
     "treeRadius": 0.7,
     "borderTreeSpacing": 4,
     "clearings": [
-      { "x": 0, "z": 4, "r": 9 },
-      { "x": 0, "z": 30, "r": 6 },
-      { "x": -51, "z": 127, "r": 18 },
-      { "x": 0, "z": 70, "r": 8 }
+      {
+        "x": 0,
+        "z": 4,
+        "r": 9
+      },
+      {
+        "x": 0,
+        "z": 30,
+        "r": 6
+      },
+      {
+        "x": -51,
+        "z": 127,
+        "r": 18
+      },
+      {
+        "x": 0,
+        "z": 70,
+        "r": 8
+      }
     ]
   },
-  "fog": { "cellSize": 10, "revealRadius": 16 }
+  "fog": {
+    "cellSize": 10,
+    "revealRadius": 16
+  },
+  "town": {
+    "name": "Harrow's Watch",
+    "minX": -46,
+    "maxX": 34,
+    "minZ": -66,
+    "maxZ": -10,
+    "pass": {
+      "minX": -14,
+      "maxX": 14,
+      "minZ": -11,
+      "maxZ": 1
+    },
+    "edge": "The road goes on into the mist. There is nothing down it for you yet.",
+    "solid": [
+      {
+        "minX": 11.9,
+        "maxX": 17.2,
+        "minZ": -25.6,
+        "maxZ": -18.4
+      }
+    ],
+    "houses": [
+      {
+        "look": "office",
+        "x": -12.75,
+        "z": -20,
+        "yaw": 1.5708
+      },
+      {
+        "look": "a",
+        "x": 25,
+        "z": -31,
+        "yaw": -1.5708
+      },
+      {
+        "look": "b",
+        "x": 26,
+        "z": -17.5,
+        "yaw": -1.5708
+      },
+      {
+        "look": "b",
+        "x": -1.5,
+        "z": -60,
+        "yaw": 0
+      },
+      {
+        "look": "a",
+        "x": 13,
+        "z": -60.5,
+        "yaw": 0
+      },
+      {
+        "look": "a",
+        "x": -18,
+        "z": -60,
+        "yaw": 0
+      }
+    ],
+    "well": {
+      "x": -4.2,
+      "z": -26.4
+    },
+    "trees": [
+      {
+        "x": -27,
+        "z": -20,
+        "r": 0.6
+      }
+    ],
+    "bridge": {
+      "x": -36.6,
+      "z": -50,
+      "halfLength": 3.4,
+      "halfWidth": 2.3
+    },
+    "hollow": {
+      "minX": -46,
+      "maxX": -32,
+      "minZ": -125,
+      "maxZ": -60
+    }
+  },
+  "mill": {
+    "yaw": 1.5708,
+    "wheel": {
+      "x": -34.89,
+      "z": -36.0
+    },
+    "shed": {
+      "x": -30.1,
+      "z": -36.6
+    },
+    "roof": {
+      "x": -27.0,
+      "z": -39.19
+    },
+    "solid": [
+      {
+        "x": -32.6,
+        "z": -32.69,
+        "r": 0.3
+      },
+      {
+        "x": -27.6,
+        "z": -32.7,
+        "r": 0.3
+      },
+      {
+        "x": -32.59,
+        "z": -40.49,
+        "r": 0.3
+      },
+      {
+        "x": -27.6,
+        "z": -40.5,
+        "r": 0.3
+      },
+      {
+        "x": -32.59,
+        "z": -36.6,
+        "r": 0.3
+      },
+      {
+        "x": -30.09,
+        "z": -33.9,
+        "r": 0.6
+      },
+      {
+        "x": -30.09,
+        "z": -35.1,
+        "r": 0.6
+      },
+      {
+        "x": -30.1,
+        "z": -38.1,
+        "r": 0.6
+      },
+      {
+        "x": -30.1,
+        "z": -39.29,
+        "r": 0.6
+      }
+    ]
+  },
+  "camps": [
+    {
+      "id": "clearing",
+      "name": "the goblins' clearing",
+      "x": -60.34,
+      "z": 62.32,
+      "totem": "goblin-totem",
+      "clearings": [
+        {
+          "x": -60.34,
+          "z": 62.32,
+          "r": 11.5
+        },
+        {
+          "x": -53.55,
+          "z": 55.65,
+          "r": 4.5
+        },
+        {
+          "x": -51.13,
+          "z": 51.09,
+          "r": 4.5
+        },
+        {
+          "x": -46.43,
+          "z": 48.62,
+          "r": 4.5
+        }
+      ],
+      "fire": {
+        "x": -61.4,
+        "z": 63.4
+      },
+      "tents": [
+        {
+          "x": -65.2,
+          "z": 60.6,
+          "yaw": 1.2
+        },
+        {
+          "x": -61.8,
+          "z": 69.2,
+          "yaw": 2.9
+        }
+      ],
+      "goblins": [
+        {
+          "id": "clearing-0",
+          "x": -56.51,
+          "z": 60.81,
+          "yaw": 1.8
+        },
+        {
+          "id": "clearing-1",
+          "x": -58.21,
+          "z": 57.63,
+          "yaw": 2.9
+        },
+        {
+          "id": "clearing-2",
+          "x": -57.2,
+          "z": 66.2,
+          "yaw": 3.6
+        },
+        {
+          "id": "clearing-archer",
+          "type": "goblinArcher",
+          "x": -62.6,
+          "z": 60.2,
+          "yaw": 2.2
+        }
+      ]
+    },
+    {
+      "id": "raiders",
+      "name": "the raiders' camp",
+      "x": 57,
+      "z": 93,
+      "clearings": [
+        {
+          "x": 57,
+          "z": 93,
+          "r": 10
+        }
+      ],
+      "fire": {
+        "x": 57,
+        "z": 93
+      },
+      "tents": [
+        {
+          "x": 61.2,
+          "z": 95.4,
+          "yaw": -2.0
+        },
+        {
+          "x": 56.2,
+          "z": 98.2,
+          "yaw": 3.0
+        }
+      ],
+      "goblins": [
+        {
+          "id": "raiders-0",
+          "x": 54.2,
+          "z": 91.2,
+          "yaw": -2.4
+        },
+        {
+          "id": "raiders-1",
+          "x": 59.4,
+          "z": 89.8,
+          "yaw": 2.9
+        },
+        {
+          "id": "raiders-archer",
+          "type": "goblinArcher",
+          "x": 59.6,
+          "z": 97.8,
+          "yaw": -2.7
+        }
+      ]
+    }
+  ],
+  "streams": [
+    {
+      "way": [
+        [
+          -111,
+          91.5
+        ],
+        [
+          -105,
+          90
+        ],
+        [
+          -99.5,
+          85
+        ],
+        [
+          -95,
+          84.5
+        ],
+        [
+          -91.5,
+          88.5
+        ],
+        [
+          -88,
+          92
+        ],
+        [
+          -83.5,
+          91.5
+        ],
+        [
+          -79,
+          88.5
+        ],
+        [
+          -75.5,
+          87
+        ],
+        [
+          -71.5,
+          86.5
+        ],
+        [
+          -67,
+          84
+        ],
+        [
+          -63.3,
+          80.3
+        ],
+        [
+          -60.8,
+          76.8
+        ],
+        [
+          -61.2,
+          74.1
+        ],
+        [
+          -63.73,
+          71.95
+        ],
+        [
+          -69.63,
+          66.55
+        ],
+        [
+          -72.2,
+          63.2
+        ],
+        [
+          -73,
+          59.4
+        ],
+        [
+          -71.8,
+          55.4
+        ],
+        [
+          -69.5,
+          50.5
+        ]
+      ],
+      "pond": {
+        "x": -69.5,
+        "z": 50.5,
+        "r": 4.2
+      }
+    },
+    {
+      "way": [
+        [
+          -96,
+          -3
+        ],
+        [
+          -86,
+          -5
+        ],
+        [
+          -76,
+          -8
+        ],
+        [
+          -66,
+          -12
+        ],
+        [
+          -55,
+          -15
+        ],
+        [
+          -45,
+          -20
+        ],
+        [
+          -38.6,
+          -25.5
+        ],
+        [
+          -36,
+          -31
+        ],
+        [
+          -36,
+          -41
+        ],
+        [
+          -36.6,
+          -50
+        ],
+        [
+          -39,
+          -60
+        ],
+        [
+          -38,
+          -72
+        ],
+        [
+          -43,
+          -90
+        ],
+        [
+          -42,
+          -110
+        ]
+      ]
+    }
+  ]
 }

@@ -1,22 +1,16 @@
-// Things to be put right (jobs.json): each looks one way until it is done and another way after.
+// Things to be burnt down (jobs.json): each looks one way until it is done and another way after.
 import { useEffect, useState } from 'react';
 import type { JobConfig } from '../../core/config';
 import { config, onGameEvent, useGame, world } from '../store';
 import { clickable } from './common';
 import { Flames } from './Fire';
-import { OwnModel, Windowed } from './Forest';
+import { OwnModel } from './Forest';
 
 const LOOKS: Record<JobConfig['look'], [before: string, after: string]> = {
   nest: ['mine/nest.glb', 'mine/nest_burnt.glb'],
-  prop: ['mine/prop_cracked.glb', 'mine/prop_new.glb'],
-  cart: ['outpost/mine_cart.glb', 'outpost/mine_cart_mended.glb'],
   totem: ['outpost/totem.glb', 'outpost/totem_burnt.glb'],
-  trunk: ['outpost/windfall.glb', 'outpost/windfall_cut.glb'],
-  roof: ['outpost/mill_holed.glb', 'outpost/mill_sound.glb'],
-  saw: ['outpost/mill_saw_broken.glb', 'outpost/mill_saw.glb'],
 };
-/** What is put right by burning it, and for how long it burns. */
-const BURNT: JobConfig['look'][] = ['nest', 'totem'];
+/** How long each burns. */
 const BURNS_MS = 9000;
 /** The totem burns as a whole for this long, before what is left of it comes down. */
 const STANDS_MS = 6000;
@@ -42,7 +36,7 @@ function Job({ job }: { job: JobConfig }) {
     let timer = 0;
     let falls = 0;
     const stop = onGameEvent((e) => {
-      if (e.type !== 'jobDone' || e.jobId !== id || !BURNT.includes(look)) return;
+      if (e.type !== 'jobDone' || e.jobId !== id) return;
       setAlight(true);
       if (look === 'totem') {
         setStanding(true);
@@ -56,12 +50,10 @@ function Job({ job }: { job: JobConfig }) {
       clearTimeout(falls);
     };
   }, [id, look]);
-  const fire = BURNT.includes(look) && (alight || doing);
+  const fire = alight || doing;
   return (
     <group position={[x, world.heightAt(x, z), z]} rotation={[0, yaw, 0]} {...clickable(id, 'interact')}>
-      <Windowed.Provider value={look === 'roof'}>
-        <OwnModel path={LOOKS[look][+(done && !standing)]} />
-      </Windowed.Provider>
+      <OwnModel path={LOOKS[look][+(done && !standing)]} />
       <mesh position={[0, 0.9, 0]} visible={false}>
         <boxGeometry args={[1.4, 1.8, 1.4]} />
       </mesh>

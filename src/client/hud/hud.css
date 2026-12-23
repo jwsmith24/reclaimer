@@ -516,10 +516,10 @@ button.glow {
   justify-content: space-between;
   margin: 12px 0 6px;
 }
-.scrap-list .chest-bar {
+.sell-list .chest-bar {
   margin: -4px 0;
 }
-.scrap-list .chest-bar .stash-actions button {
+.sell-list .chest-bar .stash-actions button {
   width: 84px;
 }
 .chest-bar .wo-title {
@@ -707,16 +707,6 @@ button.glow {
   background: var(--enemy);
   transition: width 0.12s linear;
 }
-.build-plate {
-  width: 130px;
-}
-.build-plate .np-name {
-  color: #f5d26a;
-}
-.build-plate .np-fill {
-  background: linear-gradient(#f5d26a, #d49a2a);
-  transition: none;
-}
 .person-plate .np-name {
   color: #e8dcc4;
 }
@@ -797,6 +787,10 @@ button.glow {
   color: #ffd27a;
   font-size: 15px;
 }
+.fct-gold {
+  color: #ffe08a;
+  font-size: 16px;
+}
 .fct-howl {
   color: #d0d0ff;
   font-style: italic;
@@ -857,7 +851,11 @@ button.glow {
 }
 .cost {
   display: inline-flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.cost > span {
+  white-space: nowrap;
 }
 
 .stash-row {
@@ -887,7 +885,7 @@ button.glow {
   background: linear-gradient(#8a2d22, #5a1a14);
   border-color: var(--gold);
 }
-.scrap-list {
+.sell-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -895,58 +893,84 @@ button.glow {
   padding-top: 8px;
   border-top: 1px solid var(--panel-edge);
 }
-.scrap-list .stash-actions button {
+.sell-list .stash-actions button {
   width: 60px;
 }
-.hint.scrap-yield {
+.hint.sell-price {
   margin: 0;
 }
 
-.rumor-cards {
+.notice-cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 12px;
 }
-.rumor-card {
+.notice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
   background: #efe3c2;
   color: #2a2014;
-  padding: 10px;
+  padding: 10px 12px;
   border-radius: 2px;
   box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.5);
   transform: rotate(-0.6deg);
   font-family: Georgia, serif;
 }
-.rumor-card:nth-child(2n) {
-  transform: rotate(0.8deg);
+.notice-card:nth-child(2n) {
+  transform: rotate(0.7deg);
+  background: #e8dab5;
 }
-.rumor-card.death {
-  background: #e4d6b0;
+.notice-card.lost {
   border-left: 4px solid #8a2d22;
 }
-.rumor-text {
-  font-size: 14px;
-}
-.rumor-card {
-  display: flex;
-  flex-direction: column;
-}
-.rumor-quest {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: auto;
-  padding-top: 10px;
-}
-.rumor-meta {
-  margin-top: 6px;
+.notice-kind {
   font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8a2d22;
+}
+.notice-name {
+  font-size: 17px;
+  font-weight: bold;
+}
+.notice-text {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.notice-terms {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  margin: auto 0 0;
+  padding-top: 6px;
+  font-size: 13px;
+}
+.notice-terms dt {
   color: #6a5a40;
 }
-
-.work-order {
-  border-top: 1px solid var(--panel-edge);
-  padding-top: 8px;
+.notice-terms dd {
+  margin: 0;
+  font-weight: bold;
 }
+.notice-foot {
+  display: flex;
+  flex-direction: column;
+  padding-top: 5px;
+}
+.notice-foot span {
+  font-size: 13px;
+  color: #6a5a40;
+}
+.purse {
+  margin: 0 0 8px;
+  color: var(--gold-bright);
+}
+.quest-terms {
+  margin: 0 0 6px;
+  color: var(--gold-bright);
+}
+
 .wo-title {
   font-weight: bold;
   color: var(--gold-bright);
@@ -960,6 +984,7 @@ button.glow {
 .hexmap {
   width: 100%;
   height: auto;
+  max-height: 66vh;
   display: block;
 }
 .hex {
@@ -1128,13 +1153,6 @@ button.glow {
   vertical-align: -0.2em;
 }
 
-.wo-queue {
-  margin: 6px 0 2px;
-  font-size: 15px;
-}
-.wo-queue strong {
-  color: var(--gold-bright);
-}
 .slot-icon .ore-icon {
   width: 34px;
   height: 34px;
@@ -1832,14 +1850,6 @@ button.glow {
   margin: 0 0 12px;
   font: 16px/1.5 Georgia, serif;
 }
-.found-clues {
-  margin-top: 14px;
-  border-top: 1px solid var(--panel-edge);
-  padding-top: 8px;
-}
-.found-clues strong {
-  color: var(--text);
-}
 .aura.ward {
   margin-left: 6px;
   color: #d8fff0;
@@ -2366,7 +2376,7 @@ body {
   .touch .intro-sign input {
     width: 60vw;
   }
-  .touch .rumor-cards {
+  .touch .notice-cards {
     grid-template-columns: 1fr;
   }
 }
@@ -2402,38 +2412,6 @@ body {
 
 html {
   cursor: var(--cursor);
-}
-
-/* What is ready at a workshop, over the table it is laid out on */
-.goods {
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: flex;
-  gap: 5px;
-}
-.goods-item .slot-icon {
-  animation: goods-bob 2.4s ease-in-out infinite;
-}
-.goods-item {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: auto;
-  border-color: var(--gold);
-  background: radial-gradient(rgba(94, 72, 38, 0.92), rgba(24, 17, 10, 0.92));
-  box-shadow: 0 0 12px rgba(224, 170, 70, 0.45);
-}
-.goods-item:nth-child(even) .slot-icon {
-  animation-delay: -1.2s;
-}
-@keyframes goods-bob {
-  50% {
-    translate: 0 -3px;
-  }
 }
 
 /* A small forged box, with a tick of gold in it */

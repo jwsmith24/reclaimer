@@ -20,9 +20,24 @@
       "fleeSpeedMultiplier": 0.85,
       "howlRadius": 15,
       "loot": [
-        { "item": "herb", "chance": 0.35, "min": 1, "max": 1 },
-        { "item": "pelt", "chance": 0.5, "min": 1, "max": 1 },
-        { "item": "meat", "chance": 0.4, "min": 1, "max": 2 }
+        {
+          "item": "herb",
+          "chance": 0.35,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "item": "pelt",
+          "chance": 0.5,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "item": "meat",
+          "chance": 0.4,
+          "min": 1,
+          "max": 2
+        }
       ]
     },
     "goblinArcher": {
@@ -43,11 +58,40 @@
       "howlRadius": 15,
       "specialGapSeconds": 0,
       "specials": [
-        { "id": "loose", "name": "Arrow", "interruptible": true, "staggerSeconds": 1.5, "intervalSeconds": 3.6, "firstAfterSeconds": 1, "castSeconds": 1.2, "damageMultiplier": 1.5, "startRange": 17, "range": 26, "coneDegrees": 360, "arrowSpeed": 19 }
+        {
+          "id": "loose",
+          "name": "Arrow",
+          "interruptible": true,
+          "staggerSeconds": 1.5,
+          "intervalSeconds": 3.6,
+          "firstAfterSeconds": 1,
+          "castSeconds": 1.2,
+          "damageMultiplier": 1.5,
+          "startRange": 17,
+          "range": 26,
+          "coneDegrees": 360,
+          "arrowSpeed": 19
+        }
       ],
       "loot": [
-        { "item": "arrow", "chance": 0.5, "min": 1, "max": 3 },
-        { "item": "herb", "chance": 0.3, "min": 1, "max": 1 }
+        {
+          "item": "goblinBow",
+          "chance": 0.3,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "item": "arrow",
+          "chance": 0.7,
+          "min": 3,
+          "max": 8
+        },
+        {
+          "item": "herb",
+          "chance": 0.3,
+          "min": 1,
+          "max": 1
+        }
       ]
     },
     "goblin": {
@@ -70,9 +114,24 @@
       "fleeSpeedMultiplier": 0.85,
       "howlRadius": 15,
       "loot": [
-        { "item": "herb", "chance": 0.4, "min": 1, "max": 1 },
-        { "item": "pelt", "chance": 0.35, "min": 1, "max": 1 },
-        { "item": "meat", "chance": 0.35, "min": 1, "max": 1 }
+        {
+          "item": "herb",
+          "chance": 0.4,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "item": "pelt",
+          "chance": 0.35,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "item": "meat",
+          "chance": 0.35,
+          "min": 1,
+          "max": 1
+        }
       ]
     },
     "brute": {
@@ -90,9 +149,24 @@
       "wanderRadius": 0,
       "packAggro": true,
       "loot": [
-        { "item": "meat", "chance": 1, "min": 1, "max": 2 },
-        { "item": "pelt", "chance": 1, "min": 1, "max": 1 },
-        { "item": "herb", "chance": 0.6, "min": 1, "max": 2 }
+        {
+          "item": "meat",
+          "chance": 1,
+          "min": 1,
+          "max": 2
+        },
+        {
+          "item": "pelt",
+          "chance": 1,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "item": "herb",
+          "chance": 0.6,
+          "min": 1,
+          "max": 2
+        }
       ],
       "specials": [
         {
@@ -125,8 +199,18 @@
       "wanderRadius": 0,
       "riseSeconds": 1.6,
       "loot": [
-        { "item": "burialBuckle", "chance": 0.75, "min": 1, "max": 1 },
-        { "item": "burialSword", "chance": 0.3, "min": 1, "max": 1 }
+        {
+          "item": "burialBuckle",
+          "chance": 0.75,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "item": "burialSword",
+          "chance": 0.3,
+          "min": 1,
+          "max": 1
+        }
       ]
     },
     "spider": {
@@ -143,7 +227,14 @@
       "respawnSeconds": 240,
       "wanderRadius": 0,
       "riseSeconds": 1,
-      "loot": [{ "item": "silk", "chance": 0.85, "min": 1, "max": 2 }]
+      "loot": [
+        {
+          "item": "silk",
+          "chance": 0.85,
+          "min": 1,
+          "max": 2
+        }
+      ]
     },
     "ogre": {
       "name": "Mine Ogre",

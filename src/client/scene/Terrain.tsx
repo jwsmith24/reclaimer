@@ -4,9 +4,11 @@ import { useLoader } from '@react-three/fiber';
 import { modelUrl } from './assets';
 import { world } from '../store';
 import { clickGround } from './common';
+import { trod } from './ground';
 import { mulberry32 } from '../../core/world';
 
 const tmp = new THREE.Color();
+const mud = new THREE.Color();
 const oreNodes = world.zone.nodes.filter((n) => n.type === 'rock' || n.type === 'richOre');
 const STONY_RADIUS = 4.5;
 const WIDTH = 240;
@@ -16,43 +18,32 @@ const MIDDLE = 29.5;
 
 function colorAt(x: number, z: number, n: number, out: THREE.Color) {
   const zone = world.zone;
-  const inOutpost = world.inOutpost({ x, z });
-  const road = Math.abs(x + Math.sin(z * 0.08) * 2) < 3.2 && z > -15 && z < 30;
+  const inTown = world.inTown({ x, z });
   const camp = Math.hypot(x - zone.camp.x, z - zone.camp.z) < zone.camp.radius;
   const f = zone.forest;
-  const outside = x < f.minX || x > f.maxX || z > f.maxZ || (z < f.minZ && !inOutpost);
-  if (inOutpost) {
-    out.set('#6b5c47').lerp(tmp.set('#524838'), n);
-    // The forest is taking it back, from the walls in, though not where people walk.
-    const patch = 0.5 + 0.5 * Math.sin(x * 0.55 + 1) * Math.cos(z * 0.48);
-    const green = Math.min(1, Math.max(0, 1.25 - world.toPalisade({ x, z }) / (3 + 4 * patch)));
-    if (!road) out.lerp(tmp.set('#4d5535'), green * 0.85);
-  }
-  else if (road) out.set('#6e6150').lerp(tmp.set('#575a40'), Math.min(1, Math.max(0, z / 30)) * 0.8);
-  else if (camp) out.set('#675f52').lerp(tmp.set('#55534a'), n);
+  const outside = x < f.minX || x > f.maxX || z > f.maxZ || (z < f.minZ && !inTown);
+  if (camp) out.set('#675f52').lerp(tmp.set('#55534a'), n);
   else if (outside) out.set('#3a412e').lerp(tmp.set('#454a36'), n);
+  // Grazed short round the houses
+  else if (z < f.minZ) out.set('#5a5a3b').lerp(tmp.set('#4d4a34'), n);
   else out.set('#56603d').lerp(tmp.set('#4a4a34'), n);
-  // The road from the south, with two ruts in it.
-  if (z < -36) {
-    const off = Math.abs(x + Math.sin(z * 0.13) * 0.5);
-    if (off < 5) out.lerp(tmp.set('#6b5d49').lerp(new THREE.Color('#544a3a'), n), 0.9 * Math.min(1, (5 - off) / 2.4));
-    const rut = Math.abs(Math.abs(x) - 0.98);
+  if (z < 32) {
+    const bare = trod(x, z);
+    if (bare > 0) out.lerp(tmp.set('#6b5c47').lerp(mud.set('#524838'), n), bare * (z > 0 ? 0.9 - z / 50 : 0.92));
+    // The road has two ruts in it.
+    const rut = Math.abs(Math.abs(z - zone.road.z) - 0.98);
     if (rut < 0.8) out.lerp(tmp.set('#3f3528'), 0.55 * (1 - rut / 0.8));
   }
   // Trampled bare by goblins, in front of the crypt.
   const { door } = zone.crypt;
   const yard = Math.hypot(x - door.x + 4, z - door.z);
   if (yard < 9) out.lerp(tmp.set('#5d5240'), 0.8 * Math.min(1, (9 - yard) / 4));
-  // Where the smith's cart was dragged through.
-  if (x > 20 && x < 60 && z > 43 && z < 96) {
-    const ruts = world.toRuts({ x, z });
-    if (ruts < 2.2) out.lerp(tmp.set('#4f4231'), 0.75 * Math.min(1, 2.2 - ruts));
+  // And round their fires.
+  for (const c of zone.camps) {
+    const near = Math.hypot(x - c.fire.x, z - c.fire.z);
+    if (near < 9) out.lerp(tmp.set('#5f5140'), 0.85 * Math.min(1, (9 - near) / 5));
   }
-  // And round the old mill, where it is all bark and sawdust.
-  const { mill } = zone;
   const water = world.toStream({ x, z });
-  const mud = Math.hypot(x - mill.x, z - mill.z);
-  if (mud < 11) out.lerp(tmp.set('#5f5140'), 0.85 * Math.min(1, (11 - mud) / 5));
   // Wet banks, and gravel under the water
   if (water) out.lerp(tmp.set(water.gap < 1.5 ? '#4b4a40' : '#463f2e'), 0.85 * Math.min(1, (3.6 - water.gap) / 1.4));
   // Thin, stony soil around ore, so a cluster reads as one outcrop.
@@ -93,8 +84,8 @@ function finer(g: THREE.BufferGeometry) {
       for (let s = 0; s <= CUTS; s++) {
         const px = x + (dx * s) / CUTS;
         const pz = z + (dz * r) / CUTS;
-        at.push(px, world.heightAt(px, pz), pz);
-        n.set(world.heightAt(px - 0.2, pz) - world.heightAt(px + 0.2, pz), 0.4, world.heightAt(px, pz - 0.2) - world.heightAt(px, pz + 0.2)).normalize();
+        at.push(px, world.groundAt(px, pz), pz);
+        n.set(world.groundAt(px - 0.2, pz) - world.groundAt(px + 0.2, pz), 0.4, world.groundAt(px, pz - 0.2) - world.groundAt(px, pz + 0.2)).normalize();
         normal.push(n.x, n.y, n.z);
         colorAt(px, pz, rand() * 0.6, c);
         color.push(c.r, c.g, c.b);
@@ -123,7 +114,7 @@ export function Terrain() {
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
-      pos.setY(i, world.heightAt(x, z));
+      pos.setY(i, world.groundAt(x, z));
       colorAt(x, z, rand() * 0.6, c);
       colors.set([c.r, c.g, c.b], i * 3);
     }

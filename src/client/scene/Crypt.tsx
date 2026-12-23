@@ -7,7 +7,7 @@ import { config, gameStore, useGame, world } from '../store';
 import { clickable, smoothing } from './common';
 import { ForestModel, OwnModel } from './Forest';
 import { Flames } from './Fire';
-import { SeeThrough } from './Outpost';
+import { SeeThrough } from './Town';
 import { BareFloor, Lantern, Rooms } from './Rooms';
 
 const h = (x: number, z: number) => world.heightAt(x, z);

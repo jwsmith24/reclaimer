@@ -1,30 +1,27 @@
-// The people of the outpost (art/folk.py). They are there once the core says so. Each stands at one
+// The people of the town (art/folk.py). Each stands at one
 // spot, busy with something, and looks round when you come near. Who they are is in people.json.
 // The scholar can be walked to the crypt and back.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { PersonConfig } from '../../core/config';
+import { onWagon, wagonAt } from '../../core/road';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
-import { config, gameStore, onGameEvent, uiStore, useGame, world } from '../store';
+import { config, gameStore, uiStore, world } from '../store';
 import { anvilBlow, axeBlow, minersBlow } from '../audio/effects';
-import armedIdleClip from './clips/armedIdle.json';
 import idleClip from './clips/idle.json';
 import runClip from './clips/run.json';
-import slashClip from './clips/slash.json';
 import walkClip from './clips/walk.json';
 import { loadClip, play } from './clips';
 import { clickable, smoothing, view } from './common';
 import { useRig, type Rig } from './creatures';
-import { contactShadow } from './Entities';
-import { sawing } from './Outpost';
+import { contactShadow, SEAT } from './Entities';
+import { sawing } from './Town';
 import { chop, heroStrides, KNEEL_UP_CLIP, stance, toolBeat, toolSwing } from './hero';
 import { Trail } from './trail';
 
 const IDLE = loadClip(idleClip);
-const ARMED_IDLE = loadClip(armedIdleClip);
-const SLASH = loadClip(slashClip);
 const WALK = loadClip(walkClip);
 const RUN = loadClip(runClip);
 /** They notice you from this far off, in meters. */
@@ -149,34 +146,19 @@ function duck(r: Rig, m: Mood, hide: number) {
   return 0.07 * hide;
 }
 
-/** On the road, where all of them go on foot: walking beside the wagon, and then either fighting or keeping their heads down. */
-function poseTravelling(r: Rig, m: Mood, g: Going, id: string, fighting: boolean) {
-  const pace = THREE.MathUtils.smoothstep(g.speed, 0.2, 1.2);
-  const run = THREE.MathUtils.smoothstep(g.speed, 2.6, 4.2);
-  const own = (id.charCodeAt(0) % 7) * 0.31;
-  if (fighting && pace < 0.5) return id === 'joss' ? poseJoss(r, m, 'fighting', { x: 0, z: 0 }) : poseSpear(r, m);
-  play(r, IDLE, m.time / 9 + own, 0.85 * (1 - pace));
-  let rise = stride(r, g, pace, run);
-  // Looks at the trees more than at the road
-  const gaze = Math.sin(m.time * 0.5 + own * 5) * 0.4 * (1 - g.afraid);
-  r.turn('head', 0, gaze);
-  r.turn('chest', 0, gaze * 0.2);
-  const hide = g.afraid * (1 - pace);
-  if (hide > 0.01) rise -= duck(r, m, hide);
-  r.root.position.y = rise;
-}
-
-/** Wick with the point of his spear between himself and them. */
-function poseSpear(r: Rig, m: Mood) {
-  play(r, ARMED_IDLE, m.time / 2.2, 1);
-  const { swungAt, struckAt } = fights.wick;
-  const jolt = Math.max(0, 1 - (performance.now() - struckAt) / 260);
-  const t = (performance.now() - swungAt) / 520;
-  const thrust = t < 1 ? THREE.MathUtils.smoothstep(t, 0.05, 0.25) * (1 - THREE.MathUtils.smoothstep(t, 0.4, 1)) : 0;
-  r.turn('chest', 0.1 * thrust - 0.14 * jolt, 0.25 * thrust);
+/** On the box of the wagon with the reins in her hands. */
+function poseDriving(r: Rig, m: Mood) {
+  play(r, IDLE, m.time / 9, 0.4);
+  const sway = Math.sin(m.time * 2.4) * 0.02;
+  for (const s of ['l', 'r'] as const) {
+    const side = s === 'l' ? 1 : -1;
+    r.turn(`th_${s}`, -1.35, 0, 0.12 * side);
+    r.turn(`sh_${s}`, 1.15);
+    reach(r, s, wrist.set(0.09 * side, 1.12 + sway, 0.36), DOWN, dir.set(-0.35 * side, -0.1, 0.9), 0.1, 1);
+  }
+  r.turn('spine', 0.1, 0, sway);
+  look(r, m, 0.1);
   r.root.position.y = 0;
-  reach(r, 'r', wrist.set(-0.24, 1.08, 0.02 + 0.42 * thrust), DOWN, dir.set(-0.05, 0.12, -1), 0, 1);
-  reach(r, 'l', wrist.set(0.0, 1.13, 0.40 + 0.14 * thrust), DOWN, dir.set(-0.5, 0.2, 0.8), 0, 1);
 }
 
 /** Writes at her table or in her notebook, walks and runs after you, and hides behind her arms when it comes to that. */
@@ -226,29 +208,11 @@ const AHEAD = new THREE.Vector3(0, 0, 1);
 const STRIKE_SECONDS = 1.15;
 /** How far into it the hammer comes down. */
 const LANDS = 0.62;
-const SLASH_MS = 620;
 
 const joss = { blows: 0 };
-/** When those of them who can fight last struck out, and were last struck at. */
-const fights: Record<string, { swungAt: number; struckAt: number }> = Object.fromEntries(['joss', 'wick'].map((id) => [id, { swungAt: -1e9, struckAt: -1e9 }]));
-onGameEvent((e) => {
-  if ((e.type === 'damageDealt' || e.type === 'missed') && fights[e.sourceId]) fights[e.sourceId].swungAt = performance.now();
-  if (e.type === 'blocked' && fights[e.targetId]) fights[e.targetId].struckAt = performance.now();
-});
 
-/** Fights with the hammer, works at the anvil, or stands about with it in his hand. */
-function poseJoss(r: Rig, m: Mood, doing: 'fighting' | 'forging' | null, at: { x: number; z: number }) {
-  if (doing === 'fighting') {
-    play(r, ARMED_IDLE, m.time / 2.4, 1);
-    const jolt = Math.max(0, 1 - (performance.now() - fights.joss.struckAt) / 260);
-    r.turn('chest', -0.16 * jolt, 0.12 * jolt);
-    r.turn('head', 0.1 * jolt);
-    const t = (performance.now() - fights.joss.swungAt) / SLASH_MS;
-    if (t < 1) play(r, SLASH, 0.2 + 0.38 * t, Math.min(1, t * 9, (1 - t) * 5), { over: true });
-    return;
-  }
+function poseJoss(r: Rig, m: Mood, at: { x: number; z: number }) {
   play(r, IDLE, m.time / 9 + 0.7, 0.8);
-  if (doing !== 'forging') return look(r, m, 0.2);
   // He stops to talk.
   const work = 1 - m.talk;
   const t = (m.time / STRIKE_SECONDS) % 1;
@@ -270,25 +234,24 @@ function poseJoss(r: Rig, m: Mood, doing: 'fighting' | 'forging' | null, at: { x
   reach(r, 'l', wrist.set(0.21, 1.0, 0.42), DOWN, dir.set(-0.45, -0.25, 0.9), bow, work);
 }
 
-/** Works the frame saw while there is wood to be cut, and otherwise looks at what is wrong with everything. */
-function poseEdda(r: Rig, m: Mood, busy: boolean, size: number) {
+/** Works the frame saw, and puts her hands on her hips to talk. */
+function poseEdda(r: Rig, m: Mood, size: number) {
   play(r, IDLE, m.time / 9 + 0.55, 0.8);
-  if (busy) {
-    const up = sawing.up;
-    const bow = 0.16 - 0.35 * up;
-    r.turn('spine', bow * 0.5);
-    r.turn('chest', bow * 0.5);
-    look(r, { ...m, heed: m.heed * m.talk }, 0.6);
-    const y = (1.42 + up) / size;
-    reach(r, 'l', wrist.set(0.055, y - 0.10, 0.44), AHEAD, dir.set(-0.5, 0.35, 0.8), bow, 1);
-    reach(r, 'r', wrist.set(-0.055, y + 0.02, 0.44), AHEAD, dir.set(0.5, 0.35, 0.8), bow, 1);
-    return;
+  const { up } = sawing;
+  const work = 1 - m.talk;
+  const bow = (0.16 - 0.35 * up) * work;
+  r.turn('spine', bow * 0.5);
+  r.turn('chest', bow * 0.5);
+  look(r, { ...m, heed: m.heed * m.talk }, 0.6 * work);
+  const y = (1.42 + up) / size;
+  if (work > 0.01) {
+    reach(r, 'l', wrist.set(0.055, y - 0.10, 0.44), AHEAD, dir.set(-0.5, 0.35, 0.8), bow, work);
+    reach(r, 'r', wrist.set(-0.055, y + 0.02, 0.44), AHEAD, dir.set(0.5, 0.35, 0.8), bow, work);
   }
-  look(r, m, 0.1);
-  // Hands on her hips, until she has a point to make
+  if (m.talk < 0.01) return;
   const g = m.talk * Math.max(0, Math.sin(m.time * 1.1)) ** 0.7;
-  reach(r, 'l', wrist.set(0.225, 1.085, 0.03), DOWN, dir.set(-0.75, -0.45, 0.45), 0, 1);
-  reach(r, 'r', wrist.set(-0.225 + 0.02 * g, 1.085 + 0.12 * g, 0.03 + 0.32 * g), DOWN, dir.set(0.75 - 0.9 * g, -0.45 + 0.5 * g, 0.45 + 0.5 * g), 0, 1);
+  reach(r, 'l', wrist.set(0.225, 1.085, 0.03), DOWN, dir.set(-0.75, -0.45, 0.45), 0, m.talk);
+  reach(r, 'r', wrist.set(-0.225 + 0.02 * g, 1.085 + 0.12 * g, 0.03 + 0.32 * g), DOWN, dir.set(0.75 - 0.9 * g, -0.45 + 0.5 * g, 0.45 + 0.5 * g), 0, m.talk);
 }
 
 /** Leans on his spear, and looks from the paper to the place and back. */
@@ -313,11 +276,10 @@ function posePell(r: Rig, m: Mood) {
 }
 
 const beats: Record<string, number> = {};
-/** Works at the rock, and leans on nothing while talking. */
-/** The miners at the rock, and the woodcutters each at a tree. Not in step with each other, nor quite as fast as you. */
+/** The miners at the rock, and Garrick at his tree. Not in step with each other, nor quite as fast as you. */
 function poseDigging(r: Rig, m: Mood, id: string, at: { x: number; z: number }) {
   const time = m.time * PACE[id] + (id === 'hob' ? 0.4 : 0);
-  const wood = id === 'garrick' || id === 'nessa';
+  const wood = id === 'garrick';
   play(r, IDLE, m.time / 9, 0.8);
   const work = 1 - m.talk;
   if (work > 0.02) {
@@ -330,7 +292,7 @@ function poseDigging(r: Rig, m: Mood, id: string, at: { x: number; z: number }) 
   look(r, { ...m, heed: m.heed * m.talk }, 0);
 }
 
-/** Stands about with nothing to dig or cut yet, shifting from one foot to the other. */
+/** Stands about with nothing to do yet, shifting from one foot to the other. */
 function poseWaiting(r: Rig, m: Mood, id: string) {
   const own = (id.charCodeAt(0) % 7) * 0.31;
   play(r, IDLE, m.time / (8 + own) + own, 0.9);
@@ -341,11 +303,8 @@ function poseWaiting(r: Rig, m: Mood, id: string) {
   look(r, m, 0.15);
 }
 
-/** Sewn, not beaten. */
-const isLeather = (output: string) => output.startsWith('wolfhide');
-
 const SIZE: Record<string, number> = { wick: 1.0, edda: 0.96, bess: 0.94, anna: 0.93, joss: 1.03, pell: 1.0, tam: 1.02, hob: 0.97, garrick: 1.07, nessa: 0.97 };
-const PACE: Record<string, number> = { tam: 0.86, hob: 0.72, garrick: 0.7, nessa: 0.9 };
+const PACE: Record<string, number> = { tam: 0.86, hob: 0.72, garrick: 0.7 };
 
 function Person({ who }: { who: PersonConfig }) {
   const rig = useRig(`folk/${who.id}.glb`);
@@ -368,8 +327,9 @@ function Person({ who }: { who: PersonConfig }) {
     const from = g.at.clone();
     // The rest are only ever put somewhere else when nobody is there to see it.
     const jumped = !(Math.hypot(e.pos.x - g.at.x, e.pos.z - g.at.z) < 8);
-    const { road } = state;
-    const afoot = !!e.escort || !!road;
+    const { road } = config.zone;
+    const drives = !!state.road && who.id === road.driver;
+    const afoot = !!e.escort;
     if (jumped || !afoot) {
       g.trail.clear();
       g.at.set(e.pos.x, 0, e.pos.z);
@@ -381,13 +341,16 @@ function Person({ who }: { who: PersonConfig }) {
       g.at.x += (to.x - g.at.x) * soft;
       g.at.z += (to.z - g.at.z) * soft;
     }
-    g.at.y = world.heightAt(g.at.x, g.at.z);
+    if (drives) {
+      const at = onWagon(road, wagonAt(road, state.road, Date.now()), road.drive);
+      g.at.set(at.x, 0, at.z);
+    }
+    g.at.y = world.heightAt(g.at.x, g.at.z) + (drives ? road.seat.height - SEAT * size : 0);
     const { x, y, z } = g.at;
     const step = jumped || !afoot ? 0 : Math.hypot(x - from.x, z - from.z);
     if (dt > 0) g.speed += (step / dt - g.speed) * smoothing(dt, 8);
     g.stride += heroStrides(step / size, 1, 0, 1 - THREE.MathUtils.smoothstep(g.speed, 2.6, 4.2));
-    const fighting = road?.phase === 'fight' && !!config.zone.road.people[who.id]?.fights;
-    g.afraid += (+(!!e.escort?.afraid || (road?.phase === 'fight' && !fighting)) - g.afraid) * smoothing(dt, 6);
+    g.afraid += (+!!e.escort?.afraid - g.afraid) * smoothing(dt, 6);
     // Down in a moment, and up in her own time.
     g.down = THREE.MathUtils.clamp(g.down + (e.escort?.down ? 3 : -0.75) * dt, 0, 1);
     group.current!.position.copy(g.at);
@@ -396,7 +359,7 @@ function Person({ who }: { who: PersonConfig }) {
     rig.show(seen, seen || view.seesShadow(x, y + 0.9, z, 1.4));
     if (!seen) return;
     const m = mood.current;
-    // Round to whatever he is fighting or where she is going, where the rest never turn at all
+    // Round to where she is going, where the rest never turn at all
     const facing = e.yaw ?? 0;
     const about = facing - group.current!.rotation.y;
     const yaw = (group.current!.rotation.y += Math.atan2(Math.sin(about), Math.cos(about)) * smoothing(dt, 9));
@@ -406,28 +369,21 @@ function Person({ who }: { who: PersonConfig }) {
     const turn = Math.atan2(dx, dz) - yaw;
     const toward = Math.atan2(Math.sin(turn), Math.cos(turn));
     // Nobody looks at what is straight behind them, unless it speaks.
-    const near = !road && Math.hypot(dx, dz) < NOTICES && (talking || Math.abs(toward) < 2.2);
+    const near = !drives && Math.hypot(dx, dz) < NOTICES && (talking || Math.abs(toward) < 2.2);
     m.heed += (+near - m.heed) * smoothing(dt, 3);
     m.talk += (+talking - m.talk) * smoothing(dt, 4);
     m.toward += (toward - m.toward) * smoothing(dt, 5);
     const now = { ...m, time: clock.elapsedTime, dt };
-    if (!road) rig.root.position.y = who.id === 'anna' ? rig.root.position.y : 0;
-    if (road) poseTravelling(rig, now, g, who.id, fighting);
+    if (who.id !== 'anna') rig.root.position.y = 0;
+    if (drives) poseDriving(rig, now);
     else if (who.id === 'bess') poseBess(rig, now, pot);
-    else if (who.id === 'anna') poseAnna(rig, now, g, !!e.escort?.busy || (who.work?.x === x && !e.escort));
-    else if (who.id === 'edda') poseEdda(rig, now, who.work?.x === x && state.buildings.lumberYard.queue.length > 0, size);
+    else if (who.id === 'anna') poseAnna(rig, now, g, !e.escort || !!e.escort.busy);
+    else if (who.id === 'edda') poseEdda(rig, now, size);
+    else if (who.id === 'joss') poseJoss(rig, now, { x, z });
     else if (who.id === 'wick') poseWick(rig, now);
     else if (who.id === 'pell') posePell(rig, now);
-    else if (who.id !== 'joss') {
-      if (e.working) poseDigging(rig, now, who.id, { x, z });
-      else poseWaiting(rig, now, who.id);
-    }
-    else {
-      const { buildings } = state;
-      const [order] = buildings.forge.queue;
-      const forging = who.work?.x === x && !!order && !isLeather(order.output);
-      poseJoss(rig, now, forging ? 'forging' : null, { x, z });
-    }
+    else if (e.working || who.busy) poseDigging(rig, now, who.id, { x, z });
+    else poseWaiting(rig, now, who.id);
     rig.settle(smoothing(dt, 14));
   });
   return (
@@ -441,13 +397,4 @@ function Person({ who }: { who: PersonConfig }) {
   );
 }
 
-export function Folk() {
-  const here = useGame((s) => config.people.filter((p) => s.entities[p.id]).map((p) => p.id).join());
-  return (
-    <>
-      {config.people.filter((p) => here.split(',').includes(p.id)).map((p) => (
-        <Person key={p.id} who={p} />
-      ))}
-    </>
-  );
-}
+export const Folk = () => config.people.map((p) => <Person key={p.id} who={p} />);

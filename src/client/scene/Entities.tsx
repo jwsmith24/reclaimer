@@ -131,7 +131,7 @@ export const contactShadow = () => {
 };
 
 /** From the hero's soles up to what he sits on. */
-const SEAT = 0.88;
+export const SEAT = 0.88;
 
 function PlayerModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
@@ -147,7 +147,7 @@ function PlayerModel({ id }: { id: string }) {
     const p = get(id);
     if (!g || !inner.current || !p || p.type !== 'player') return;
     const { x, z } = controller.pos;
-    const riding = gameStore.get()!.road?.phase === 'riding';
+    const riding = !!gameStore.get()!.road;
     const y = h(x, z) + (riding ? config.zone.road.seat.height : 0);
     g.position.set(x, y, z);
     g.rotation.y = controller.yaw;
@@ -319,8 +319,8 @@ function PlayerModel({ id }: { id: string }) {
         rig.aim(`ua_${s}`, [-0.42, 0, 0.1 * k], 1);
         rig.aim(`fa_${s}`, [-0.75, 0, -0.12 * k], 1);
       }
-      const sway = Math.sin(z * 2.3);
-      rig.turn('spine', 0.1 + 0.02 * Math.sin(z * 5.1), 0, 0.03 * sway);
+      const sway = Math.sin(x * 2.3);
+      rig.turn('spine', 0.1 + 0.02 * Math.sin(x * 5.1), 0, 0.03 * sway);
       rig.turn('head', -0.05, 0, -0.03 * sway);
     }
     // Running legs are already smooth, and easing them any more would only make them lag.

@@ -1,183 +1,263 @@
-import { expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from './config';
 import { Game } from './game';
+import { newsOf, noticesUp } from './interact';
 import { currentStep } from './quests';
 import { readSave } from './save';
-import type { EnemyEntity, PlayerEntity } from './types';
+import type { EnemyEntity, GameEvent, PlayerEntity, StructureEntity } from './types';
 
-function setup() {
-  let t = 1_000_000;
-  const game = new Game({ clock: () => t, seed: 1 });
-  const p = game.state.entities[game.state.playerId] as PlayerEntity;
-  const tick = () => {
-    t += 100;
+let game: Game;
+let events: GameEvent[];
+let now: number;
+const p = () => game.state.entities[game.state.playerId] as PlayerEntity;
+const run = (seconds = 0.1) => {
+  for (let i = 0; i < seconds * 10; i++) {
+    now += 100;
     game.tick();
-  };
-  const at = (pos: { x: number; z: number }) => {
-    p.pos = { x: pos.x, z: pos.z };
-    tick();
-  };
-  const readBoard = () => {
-    const b = game.state.entities['board'].pos;
-    at({ x: b.x, z: b.z + 1.8 });
-    game.handle({ type: 'interact', entityId: p.id, targetId: 'board' });
-  };
-  const accept = (questId: string) => {
-    readBoard();
-    game.handle({ type: 'acceptQuest', entityId: p.id, questId });
-  };
-  const quest = (id: string) => game.state.quests.find((q) => q.id === id)!;
-  const news = () => game.drainEvents().flatMap((e) => (e.type === 'questStarted' || e.type === 'questCompleted' ? [`${e.type} ${e.questId}`] : []));
-  return { game, p, tick, at, readBoard, accept, quest, news };
-}
+  }
+  events.push(...game.drainEvents());
+};
+const go = (id: string) => {
+  const { pos } = game.state.entities[id];
+  p().pos = { x: pos.x + 0.9, z: pos.z + 0.9 };
+};
+/** As with E, or a click: whoever has something to say or to pay for comes to that first. */
+const see = (id: string) => {
+  go(id);
+  game.handle({ type: 'interact', entityId: p().id, targetId: id });
+  run();
+};
+const chat = (id: string) => {
+  go(id);
+  game.handle({ type: 'chat', entityId: p().id, targetId: id });
+  run();
+};
+const quest = (id: string) => game.state.quests.find((q) => q.id === id)!;
+const accept = (questId: string) => {
+  go('board');
+  game.handle({ type: 'acceptQuest', entityId: p().id, questId });
+  run();
+};
+const up = () => noticesUp(game.state, game.cfg).map((q) => q.id);
+const news = () => events.splice(0).flatMap((e) => (e.type === 'questStarted' || e.type === 'questCompleted' ? [`${e.type} ${e.questId}`] : []));
+const mark = (id: string) => newsOf(game.cfg.people.find((w) => w.id === id)!, game.state);
+const kill = (...ids: string[]) => {
+  for (const id of ids) {
+    p().targetId = id;
+    game.handle({ type: 'debug', entityId: p().id, action: { kind: 'killTarget' } });
+  }
+  run();
+};
+const quiet = () => {
+  for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', respawnAt: now + 1e9 });
+};
+const burn = (...ids: string[]) => {
+  for (const id of ids) {
+    const { pos } = game.state.entities[id];
+    p().pos = { x: pos.x, z: pos.z - 1.6 };
+    game.handle({ type: 'interact', entityId: p().id, targetId: id });
+    run(3);
+  }
+};
 
-it('has somebody to give every quest', () => {
-  const { people, quests } = loadConfig();
-  const given = new Set(people.flatMap((w) => w.talks.flatMap((t) => t.starts ?? [])));
-  expect([...given].sort()).toEqual(quests.map((q) => q.id).sort());
+beforeEach(() => {
+  now = 1_000_000;
+  game = new Game({ clock: () => now, seed: 1 });
+  events = [];
 });
 
-it('starts with a corporal with the charter, who goes once it is handed over', () => {
-  const { game, p, tick, at, readBoard, news } = setup();
-  const wick = () => game.state.entities.wick;
-  const away = () => {
-    at({ x: 0, z: 45 });
-    for (let i = 0; i < 15; i++) tick();
-  };
-  const start = { ...p.pos };
-  expect(game.state.rumors).toEqual([]);
-  expect(game.state.quests.every((q) => q.status === 'offered')).toBe(true);
-  // He waits, however long it takes.
-  away();
-  expect(wick()).toBeDefined();
-  // Within reach of where you start.
-  at(start);
-  game.handle({ type: 'interact', entityId: p.id, targetId: 'wick' });
-  expect(news()).toEqual(['questStarted charter']);
-  for (let i = 0; i < 15; i++) tick();
-  // Not even when you wake up beside him.
-  game.handle({ type: 'debug', entityId: p.id, action: { kind: 'teleport', to: 'base' } });
-  tick();
-  expect(wick()).toBeDefined();
-  away();
-  expect(wick()).toBeUndefined();
-  readBoard();
-  for (let i = 0; i < 15; i++) tick();
-  expect(wick()).toBeUndefined();
-  expect(news()).toEqual([]);
+describe('the board', () => {
+  it('has work on it from the start, each with somebody behind it and what it pays', () => {
+    const { quests, people } = loadConfig();
+    for (const q of quests) {
+      expect(people.some((w) => w.id === q.from), q.id).toBe(true);
+      if (q.kind === 'found') continue;
+      expect(q.reward?.gold, q.id).toBeGreaterThan(0);
+      const last = q.steps.at(-1)!.doneWhen;
+      // It is always whoever posted it who pays.
+      if (last.type === 'paid') expect(last.who, q.id).toBe(q.from);
+      if (last.type === 'told') expect(people.find((w) => w.id === q.from)!.talks.some((t) => t.id === last.talk), q.id).toBe(true);
+      if (last.type === 'paid') expect(q.paid?.length, q.id).toBeGreaterThan(0);
+    }
+    expect(up()).toEqual(expect.arrayContaining(['escort', 'clearing', 'wolves', 'wood', 'ore', 'pelts', 'herbs']));
+    // What nobody would post yet, what was only stumbled on, and what has been taken
+    for (const id of ['silk', 'goblins', 'hunter', 'mine']) expect(up()).not.toContain(id);
+    expect(quest('mine').status).toBe('active');
+  });
+
+  it('has to be stood at, and gives each notice once', () => {
+    p().pos = { x: 0, z: 40 };
+    game.handle({ type: 'acceptQuest', entityId: p().id, questId: 'wood' });
+    run();
+    expect(news()).toEqual([]);
+    accept('wood');
+    accept('wood');
+    accept('silk');
+    accept('hunter');
+    expect(news()).toEqual(['questStarted wood']);
+    expect(up()).not.toContain('wood');
+  });
+
+  it('buys raw materials so much at a time, and wants more only after a while', () => {
+    accept('wood');
+    const { gold } = p();
+    p().bag[0] = { item: 'wood', count: 10 };
+    game.state.stash.wood = 15;
+    run();
+    expect(currentStep(quest('wood'))).toBe(1);
+    expect(mark('edda')).toBe('turnIn');
+    // Spent on something else first
+    game.state.stash.wood = 5;
+    run();
+    expect(currentStep(quest('wood'))).toBe(0);
+    game.state.stash.wood = 15;
+    run();
+    news();
+    see('edda');
+    expect(events.filter((e) => e.type === 'openPanel' && e.talk === 'paid-wood')).toHaveLength(1);
+    expect(news()).toEqual(['questCompleted wood']);
+    expect(p().gold).toBe(gold + quest('wood').reward!.gold);
+    expect(p().bag[0]).toBeNull();
+    expect(game.state.stash.wood).toBe(5);
+    expect(up()).not.toContain('wood');
+    accept('wood');
+    expect(quest('wood').status).toBe('offered');
+    // It is back in its time, also after a save.
+    const save = readSave(JSON.parse(JSON.stringify(game.save())), game.cfg);
+    if (typeof save === 'string') throw new Error(save);
+    now += quest('wood').repeat! * 1000 - 5000;
+    game.load(save);
+    run();
+    expect(up()).not.toContain('wood');
+    run(6);
+    expect(up()).toContain('wood');
+    expect(quest('wood').steps.map((s) => s.have)).toEqual([5, 0]); // what is still in the chest
+  });
+
+  it('counts only what has been killed since a bounty was taken', () => {
+    const wolves = Object.values(game.state.entities).flatMap((e) => (e.type === 'enemy' && e.enemyType === 'wolf' ? [e.id] : []));
+    expect(wolves.length).toBeGreaterThan(8);
+    kill(wolves[0], wolves[1]);
+    accept('wolves');
+    kill(...wolves.slice(2, 6));
+    expect(quest('wolves').steps[0].have).toBe(4);
+    see('wick');
+    expect(quest('wolves').status).toBe('active');
+    kill('ogre', ...wolves.slice(6, 9));
+    expect(quest('wolves').steps[0].have).toBe(6);
+    const { gold } = p();
+    see('wick');
+    expect(p().gold).toBe(gold + quest('wolves').reward!.gold);
+  });
+
+  it('pays for the clearing even if it was cleared before anybody asked, and then has more goblins to kill', () => {
+    const { goblins } = game.cfg.zone.camps.find((c) => c.id === 'clearing')!;
+    kill(...goblins.map((g) => g.id));
+    burn('goblin-totem');
+    accept('clearing');
+    expect(currentStep(quest('clearing'))).toBe(2);
+    see('wick');
+    expect(quest('clearing').status).toBe('done');
+    expect(up()).toContain('goblins');
+    accept('goblins');
+    kill('raiders-0', 'raiders-1', 'raiders-archer', 'goblin-0', 'goblin-brute');
+    expect(mark('wick')).toBe('turnIn');
+  });
 });
 
-it('still has the corporal waiting in a save from before you spoke to him', () => {
-  const { game, quest } = setup();
-  game.load(game.save());
-  expect(game.state.entities.wick).toBeDefined();
-  expect(quest('charter').status).toBe('offered');
+describe('the contract', () => {
+  it('runs from Pell to the ogre and the nests, and back for the money, and the miners go to work', () => {
+    const { gold } = p();
+    expect(mark('pell')).not.toBeNull();
+    see('pell');
+    expect(game.state.told).toEqual(['pell-hello']);
+    expect(currentStep(quest('mine'))).toBe(1);
+    const { camp } = game.cfg.zone;
+    quiet();
+    p().pos = { x: camp.x, z: camp.z - 12 };
+    run();
+    expect(currentStep(quest('mine'))).toBe(2);
+    (game.state.entities.ogre as EnemyEntity).state = 'idle';
+    kill('ogre');
+    expect(currentStep(quest('mine'))).toBe(3);
+    see('pell');
+    expect(game.state.told).toEqual(['pell-hello']);
+    burn('nest-hall', 'nest-side', 'nest-seam');
+    expect(mark('pell')).toBe('turnIn');
+    news();
+    see('pell');
+    expect(news()).toEqual(['questCompleted mine']);
+    expect(p().gold).toBe(gold + quest('mine').reward!.gold);
+    // Not while you are looking
+    run(3);
+    expect(game.state.entities.tam).not.toMatchObject({ working: true });
+    p().pos = { x: 0, z: 60 };
+    run(1.5);
+    for (const id of ['tam', 'hob']) expect(game.state.entities[id]).toMatchObject({ working: true });
+  });
+
+  it('keeps spiders from coming back once their nest has burnt, and only those', () => {
+    quiet();
+    game.state.flags.ogreDefeated = true;
+    const [near, deep] = [game.state.entities['spider-0'], game.state.entities['spider-4']] as EnemyEntity[];
+    for (const e of [near, deep]) e.respawnAt = now + 5000;
+    burn('nest-hall');
+    run(6);
+    expect(near.state).toBe('dead');
+    expect(deep.state).not.toBe('dead');
+  });
 });
 
-it('goes on with the charter in a save from before there was anybody to hand it over', () => {
-  const { game, quest } = setup();
-  const save = game.save();
-  save.people = [];
-  save.quests = [];
-  game.load(save);
-  expect(quest('charter').status).toBe('active');
-  expect(game.state.entities.wick).toBeUndefined();
-});
+describe('the escort', () => {
+  it('can be had from the notice or from Anna, who says what it is about before she comes along', () => {
+    accept('escort');
+    const ask = () => game.handle({ type: 'escort', entityId: p().id, who: 'anna', come: true });
+    go('anna');
+    ask();
+    expect((game.state.entities.anna as StructureEntity).escort).toBeUndefined();
+    see('anna');
+    see('anna');
+    expect(game.state.told).toContain('anna-crypt');
+    expect(events.some((e) => e.type === 'turnedIn')).toBe(false);
+    ask();
+    expect((game.state.entities.anna as StructureEntity).escort).toBeDefined();
 
-it('takes the charter in order, though the cart may be found first', () => {
-  const { game, tick, quest, news } = setup();
-  const at = () => currentStep(quest('charter'));
-  quest('charter').status = 'active';
-  game.state.told.push('joss-cart');
-  game.state.flags.cartFound = true;
-  tick();
-  expect(at()).toBe(0);
-  game.state.told.push('edda-intro');
-  tick();
-  expect(at()).toBe(1);
-  // A save from when the first step was to chop some wood for her
-  const old = JSON.parse(JSON.stringify(game.save()));
-  Object.assign(old.quests.find((q: { id: string }) => q.id === 'charter'), { have: [8, 0, 0, 0, 0, 0] });
-  old.version = 1;
-  const read = readSave(old, game.cfg);
-  expect(typeof read === 'object' && read.quests.find((q) => q.id === 'charter')!.have).toEqual([1, 0, 0, 0, 0, 0]);
-  game.state.buildings.lumberYard.built = true;
-  tick();
-  expect(at()).toBe(4);
-  game.state.buildings.forge.built = true;
-  game.state.flags.ironBladeCrafted = true;
-  tick();
-  expect(news()).toEqual(['questCompleted charter']);
-});
+    const other = new Game({ clock: () => now, seed: 1 });
+    game = other;
+    chat('anna');
+    chat('anna');
+    chat('anna');
+    expect(quest('escort').status).toBe('active');
+    expect(currentStep(quest('escort'))).toBe(1);
+  });
 
-it('counts earlier progress, never undoes a step, and says nothing of what was over before it was asked for', () => {
-  const { game, p, tick, at, quest, news } = setup();
-  const { camp, ridge } = game.cfg.zone;
-  at({ x: camp.x, z: camp.z - 14 });
-  p.targetId = 'ogre';
-  game.handle({ type: 'debug', entityId: p.id, action: { kind: 'killTarget' } });
-  tick();
-  expect(currentStep(quest('mine'))).toBe(2);
-  p.bag[0] = { item: 'mineKey', count: 1 };
-  tick();
-  p.bag[0] = null;
-  tick();
-  expect(currentStep(quest('mine'))).toBe(3);
-  game.state.flags.recipesFound = true;
-  tick();
-  expect(currentStep(quest('mine'))).toBe(4);
-  game.state.flags.notesRead = true;
-  tick();
-  at(ridge);
-  expect(news()).toEqual([]);
-  expect(quest('mine')).toBeUndefined();
-  expect(quest('ridge')).toBeUndefined();
-});
-
-it('says nothing, on opening an older save, of a charter that is long since done', () => {
-  const { game, tick, quest, news } = setup();
-  game.state.flags.ironBladeCrafted = true;
-  const save = game.save();
-  save.quests = [];
-  game.load(save);
-  tick();
-  expect(news()).toEqual([]);
-  expect(quest('charter')).toBeUndefined();
-});
-
-it('moves on past steps that were skipped', () => {
-  const { game, p, tick, quest } = setup();
-  game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
-  game.state.buildings.lumberYard.built = true;
-  const { pos } = game.state.entities.anna;
-  Object.assign(p.pos, { x: pos.x + 1, z: pos.z + 1 });
-  for (let i = 0; i < 2; i++) game.handle({ type: 'chat', entityId: p.id, targetId: 'anna' });
-  expect(quest('escort').status).toBe('active');
-  expect(currentStep(quest('escort'))).toBe(0);
-  game.state.flags.amuletFound = true;
-  tick();
-  expect(currentStep(quest('escort'))).toBe(3);
-  game.state.told.push('anna-back');
-  tick();
-  expect(quest('escort').status).toBe('active');
-  game.state.buildings.study.built = true;
-  tick();
-  expect(quest('escort').status).toBe('done');
+  it('pays on coming home', () => {
+    accept('escort');
+    see('anna');
+    see('anna');
+    game.state.flags.amuletFound = true;
+    run();
+    expect(currentStep(quest('escort'))).toBe(4);
+    const { gold } = p();
+    see('anna');
+    expect(quest('escort').status).toBe('done');
+    expect(p().gold).toBe(gold + quest('escort').reward!.gold);
+  });
 });
 
 it('opens a quest for a dropped pack and closes it when the pack is recovered', () => {
-  const { game, p, at, accept, news } = setup();
-  for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') (e as EnemyEntity).state = 'dead';
-  at({ x: 0, z: 40 });
-  (game as unknown as { killPlayer(p: PlayerEntity): void }).killPlayer(p);
+  quiet();
+  p().pos = { x: 0, z: 40 };
+  run();
+  (game as unknown as { killPlayer(p: PlayerEntity): void }).killPlayer(p());
   const lost = game.state.quests.find((q) => q.name === 'Your Lost Pack')!;
   accept(lost.id);
   expect(lost.status).toBe('active');
   const bagId = lost.id.replace('quest-', '');
   news();
-  at(game.state.entities[bagId].pos);
-  game.handle({ type: 'interact', entityId: p.id, targetId: bagId });
-  at(p.pos);
+  p().pos = { ...game.state.entities[bagId].pos };
+  game.handle({ type: 'interact', entityId: p().id, targetId: bagId });
+  run();
   expect(news()).toEqual([`questCompleted ${lost.id}`]);
   expect(game.state.quests).not.toContain(lost);
 });

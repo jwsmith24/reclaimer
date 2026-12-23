@@ -1,36 +1,16 @@
 // Saved progress. A save holds only what the player did: what things are worth, how
 // hard they hit and where they stand still comes from the config, so tuning reaches
 // old saves too. Whatever is read back is checked, since it may be old or edited.
-import { escortOf, livesHere } from './interact';
+import { escortOf } from './interact';
 import { stackCap } from './bag';
 import type { GameConfig } from './config';
 import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic, MATERIALS, UPGRADES } from './types';
-import type { AbilityId, BagEntity, BagSlot, BuildingId, BuildingState, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, Quest, Stats, UpgradeId, Vec2, WorkOutput } from './types';
+import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, Quest, Stats, UpgradeId, Vec2 } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 2;
-/** By version: turns a save of that version into the next. */
-const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
-  // The smith used to go after his cart, and be found there. Now he waits at the outpost for somebody to find it.
-  1: (old) => {
-    const flags = obj(old.flags);
-    const found = flags.smithSaved === true;
-    return {
-      ...old,
-      version: 2,
-      flags: { ...flags, cartFound: found, cartAmbushed: flags.cartAmbushed === true && found },
-      cluesFound: found ? [...arr(old.cluesFound), 'cart-wreck'] : old.cluesFound,
-      // Its steps then: see Edda (not in the oldest saves), chop some wood, show it to her, the lumber yard, the smith, the forge, the blade.
-      quests: arr(old.quests).map((q) => {
-        const { id, have } = obj(q);
-        if (id !== 'charter') return q;
-        const [met, , , yard, smith, ...rest] = [...(arr(have).length === 6 ? [1] : []), ...arr(have)];
-        return { ...obj(q), have: [met, yard, found ? 1 : 0, smith, ...rest] };
-      }),
-      told: arr(old.told).map((id) => ({ 'joss-saved': 'joss-cart', 'edda-hello': 'edda-intro' })[id as string] ?? id),
-    };
-  },
-};
+export const SAVE_VERSION = 3;
+/** By version: turns a save of that version into the next. Up to 2 the player was lord of an outpost, and there is no making a hired hand of that. */
+const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
 
 export interface Save {
   version: number;
@@ -44,6 +24,7 @@ export interface Save {
     bag: (BagSlot | null)[];
     equipment: Record<EquipSlot, GearId | null>;
     quiver: number;
+    gold: number;
     upgrades: UpgradeId[];
     deaths: number;
     cooldowns: Partial<Record<AbilityId, number>>;
@@ -51,18 +32,12 @@ export interface Save {
     meal: { item: FoodId; msLeft: number } | null;
   };
   stash: Record<Material, number>;
-  buildings: Record<BuildingId, BuildingState>;
   flags: GameState['flags'];
-  cluesFound: string[];
   told: string[];
   jobs: string[];
-  /** When each supply next brings something in. */
-  supplies: Record<string, number>;
-  /** Who has come to live at the outpost. */
-  people: string[];
   /** Whoever is out with the player comes back beside them. */
   escorting: boolean;
-  quests: { id: string; status: Quest['status']; have: number[] }[];
+  quests: { id: string; status: Quest['status']; have: number[]; readyAt: number }[];
   /** Packs dropped on dying, each with what the board says of it. */
   packs: { id: string; pos: Vec2; items: BagSlot[]; droppedAt: number; rumor: string }[];
   /** Enemies lying dead: when each comes back, if it does, and what is still on it. */
@@ -92,21 +67,18 @@ export function makeSave(state: GameState, cfg: GameConfig): Save {
       bag: p.bag,
       equipment: p.equipment,
       quiver: p.quiver,
+      gold: p.gold,
       upgrades: p.upgrades,
       deaths: p.deaths,
       cooldowns: Object.fromEntries(Object.entries(p.cooldowns).filter(([, at]) => at > now)),
       meal: fed?.meal ? { item: fed.meal.item, msLeft: fed.expiresAt - now } : null,
     },
     stash: state.stash,
-    buildings: state.buildings,
     flags: state.flags,
-    cluesFound: state.cluesFound,
     told: state.told,
     jobs: state.jobs,
-    supplies: state.supplies,
-    people: cfg.people.map((x) => x.id).filter((id) => livesHere(id, state)),
     escorting: !!escortOf(state, cfg)?.escort.following,
-    quests: state.quests.map((q) => ({ id: q.id, status: q.status, have: q.steps.map((s) => s.have) })),
+    quests: state.quests.map((q) => ({ id: q.id, status: q.status, have: q.steps.map((s) => s.have), readyAt: q.readyAt ?? 0 })),
     packs: all
       .filter((e): e is BagEntity => e.type === 'bag')
       .map((b) => ({ id: b.id, pos: b.pos, items: b.items, droppedAt: b.droppedAt, rumor: state.rumors.find((r) => r.pointsTo === b.id)?.text ?? '' })),
@@ -134,14 +106,18 @@ const has = <T extends string>(all: readonly T[], v: unknown): v is T => (all as
 const vec = (v: unknown): Vec2 => ({ x: num(obj(v).x, 0, -1e4, 1e4), z: num(obj(v).z, 0, -1e4, 1e4) });
 const times = (v: unknown): Record<string, number> => Object.fromEntries(Object.entries(obj(v)).slice(0, 2000).map(([k, at]) => [k, num(at)]));
 
-export type SaveProblem = 'unreadable' | 'newer';
+export type SaveProblem = 'unreadable' | 'newer' | 'outdated';
 
 /** Checks and repairs a save, bringing an old one up to date. Says what is wrong if there is no using it. */
 export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
   let s = obj(raw);
   if (typeof s.version !== 'number' || !Number.isInteger(s.version) || s.version < 1 || !s.hero) return 'unreadable';
   if (s.version > SAVE_VERSION) return 'newer';
-  while ((s.version as number) < SAVE_VERSION) s = UPGRADE[s.version as number](s);
+  while ((s.version as number) < SAVE_VERSION) {
+    const next = UPGRADE[s.version as number];
+    if (!next) return 'outdated';
+    s = next(s);
+  }
 
   const isItem = (v: unknown): v is ItemId =>
     typeof v === 'string' && (isMaterial(v as ItemId) || isGear(v as ItemId) || isRelic(v as ItemId) || isFood(v as ItemId) || v === 'arrow' || Object.hasOwn(cfg.items.keys, v));
@@ -150,7 +126,6 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
     return isItem(item) && int(count) > 0 ? { item, count: Math.min(int(count), stackCap(item, cfg.player.stackSize)) } : null;
   };
   const slots = (v: unknown) => arr(v, 100).map(slot).filter((x) => x !== null);
-  const isOutput = (v: unknown): v is WorkOutput => typeof v === 'string' && (isMaterial(v as ItemId) || v === 'arrow' || isGear(v as ItemId) || has(UPGRADES, v));
 
   const h = obj(s.hero);
   const equipment = obj(h.equipment);
@@ -164,7 +139,6 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
   const flags = obj(s.flags);
   const stats = obj(s.stats);
   const stash = obj(s.stash);
-  const tannery = obj(obj(s.buildings).tannery);
 
   return {
     version: SAVE_VERSION,
@@ -183,58 +157,28 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
         }),
       ) as Save['hero']['equipment'],
       quiver: int(h.quiver, stackCap('arrow', cfg.player.stackSize)),
+      gold: int(h.gold),
       upgrades,
       deaths: int(h.deaths),
       cooldowns: Object.fromEntries(Object.entries(times(h.cooldowns)).filter(([id]) => has(ABILITY_ORDER, id))),
       meal: has(FOODS, meal.item) ? { item: meal.item, msLeft: num(meal.msLeft, 0, 0, cfg.items.food[meal.item].seconds * 1000) } : null,
     },
-    // Bowstrings used to be made by hand, of 4 silk each.
-    stash: Object.fromEntries(MATERIALS.map((m) => [m, int(stash[m]) + (m === 'silk' ? 4 * int(stash.bowstring) : 0)])) as Save['stash'],
-    buildings: Object.fromEntries(
-      (Object.keys(cfg.buildings.buildings) as BuildingId[]).map((id) => {
-        const b = obj(obj(s.buildings)[id]);
-        const c = obj(b.construction);
-        // What the old tannery had finished, or was still at, is at the forge.
-        const moved = id === 'forge' ? [...arr(tannery.ready), ...arr(tannery.queue).map((q) => obj(q).output)] : [];
-        return [
-          id,
-          {
-            built: b.built === true,
-            construction: b.construction && !b.built ? { startedAt: num(c.startedAt), endsAt: num(c.endsAt) } : null,
-            queue: arr(b.queue).flatMap((q) => {
-              const { output, endsAt } = obj(q);
-              return isOutput(output) ? [{ output, endsAt: num(endsAt) }] : [];
-            }),
-            ready: [...arr(b.ready), ...moved].filter(isOutput),
-          },
-        ];
-      }),
-    ) as Save['buildings'],
+    stash: Object.fromEntries(MATERIALS.map((m) => [m, int(stash[m])])) as Save['stash'],
     flags: {
       ogreDefeated: flags.ogreDefeated === true,
-      recipesFound: flags.recipesFound === true,
-      // Saves from before the notes had to be read by anybody have none of this.
-      notesRead: (flags.notesRead ?? flags.recipesFound) === true,
-      ironBladeCrafted: flags.ironBladeCrafted === true,
+      strongboxOpened: flags.strongboxOpened === true,
       tombUnsealed: flags.tombUnsealed === true || flags.amuletFound === true,
       amuletFound: flags.amuletFound === true,
       hunterFound: flags.hunterFound === true,
       bowMended: flags.bowMended === true,
-      cartAmbushed: flags.cartAmbushed === true,
-      cartFound: flags.cartFound === true,
-      // Leather used to have a workshop of its own.
-      leatherwork: (flags.leatherwork ?? tannery.built) === true,
     },
-    cluesFound: cfg.zone.cart.clues.map((c) => c.id).filter((id) => arr(s.cluesFound).includes(id)).sort((a, b) => arr(s.cluesFound).indexOf(a) - arr(s.cluesFound).indexOf(b)),
     told: cfg.people.flatMap((x) => x.talks.map((t) => t.id)).filter((id) => arr(s.told).includes(id)),
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
-    supplies: Object.fromEntries(Object.entries(times(s.supplies)).filter(([id]) => cfg.supplies.some((x) => x.id === id))),
-    people: cfg.people.map((x) => x.id).filter((id) => arr(s.people).includes(id)),
     escorting: s.escorting === true,
     quests: arr(s.quests).flatMap((v) => {
       const q = obj(v);
       const status = q.status;
-      return has(['offered', 'active', 'done'] as const, status) ? [{ id: str(q.id), status, have: arr(q.have).map((n) => int(n)) }] : [];
+      return has(['offered', 'active', 'done'] as const, status) ? [{ id: str(q.id), status, have: arr(q.have).map((n) => int(n)), readyAt: num(q.readyAt) }] : [];
     }),
     packs: arr(s.packs, 100).flatMap((v) => {
       const b = obj(v);

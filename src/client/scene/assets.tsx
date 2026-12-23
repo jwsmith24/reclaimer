@@ -38,17 +38,15 @@ export const ALL_MODELS = [
   ...['silverleaf', 'silverleaf_cut', 'young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
   ...['grass', 'fern', 'bramble', 'deadwood'].map((n) => `forest/${n}.glb`),
   ...[
-    ...['stake_a', 'stake_b', 'stake_c', 'stake_broken', 'stake_rail', 'ivy', 'gate', 'campfire', 'log_seat', 'chest', 'board'],
-    ...['barrel', 'crate', 'crate_open', 'sacks', 'goods_table', 'wagon', 'tent', 'tent_torn', 'lumber_yard_ruin', 'forge_ruin'],
-    ...['lumber_yard', 'saw', 'plank', 'forge', 'weapon_rack', 'study', 'tan_frame', 'hide_wolf', 'hide_scraped'],
-    ...['mine', 'mine_boards', 'mine_cart', 'mine_cart_mended', 'mill_holed', 'mill_sound', 'mill_saw_broken', 'mill_wheel', 'mill_wheel_frame', 'mill_saw', 'windfall', 'windfall_cut', 'totem', 'totem_burnt', 'spoil', 'bones', 'signpost', 'hammer', 'strongbox', 'strongbox_lid'],
-    'road_wagon', 'road_wheel', 'sound_cart', 'road_camp', 'tongs', 'anvil_block',
+    ...['house_a', 'house_b', 'office', 'store', 'well', 'bridge', 'campfire', 'log_seat', 'chest', 'board', 'barrel', 'crate', 'crate_open', 'sacks'],
+    ...['lumber_yard', 'saw', 'mill_sound', 'mill_saw', 'mill_wheel', 'mill_wheel_frame', 'forge', 'weapon_rack', 'tan_frame', 'hide_scraped', 'study'],
+    ...['road_wagon', 'road_wheel', 'road_camp', 'tent', 'tent_torn', 'totem', 'totem_burnt', 'mine', 'mine_boards', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
   ...[
     ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
     ...['tomb', 'tomb_lid'],
   ].map((n) => `crypt/${n}.glb`),
-  ...['glowcap', 'hunter', 'weathered_bow', 'arrow', 'nest', 'nest_burnt', 'prop_cracked', 'prop_new'].map((n) => `mine/${n}.glb`),
+  ...['glowcap', 'hunter', 'weathered_bow', 'arrow', 'nest', 'nest_burnt'].map((n) => `mine/${n}.glb`),
 ];
 
 // Download progress for the loading overlay. GLTFLoader reports through the default manager.

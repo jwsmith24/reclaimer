@@ -33,13 +33,11 @@ function underWay() {
   p.upgrades = ['wolfhideSatchel'];
   p.bag = [{ item: 'ore', count: 7 }, null, { item: 'burialSword', count: 2 }, null, null, null, null, null, { item: 'mineKey', count: 1 }];
   Object.assign(p.equipment, { mainHand: 'ironBlade', neck: 'morvaneAmulet', ranged: 'huntersBow' });
-  Object.assign(p, { quiver: 12, deaths: 2, hp: 140, pos: { x: 3, z: 40 }, yaw: 1, cooldowns: { mercy: START + 900_000, kick: START - 5 } });
+  Object.assign(p, { quiver: 12, gold: 37, deaths: 2, hp: 140, pos: { x: 3, z: 40 }, yaw: 1, cooldowns: { mercy: START + 900_000, kick: START - 5 } });
   Object.assign(state.stash, { wood: 12, silk: 3 });
   Object.assign(state.flags, { hunterFound: true, tombUnsealed: true, amuletFound: true });
-  state.cluesFound = [cfg.zone.cart.clues[1].id, cfg.zone.cart.clues[0].id];
-  state.buildings.lumberYard.built = true;
-  state.buildings.lumberYard.queue = [{ output: 'plank', endsAt: START + 10_000 }, { output: 'plank', endsAt: START + 60_000 }];
-  state.buildings.forge.construction = { startedAt: START, endsAt: START + 30_000 };
+  const wolves = state.quests.find((q) => q.id === 'wolves')!;
+  wolves.readyAt = START + 30_000;
   state.map.explored[17] = 1;
   state.felledTrees[4] = START + 100_000;
   const node = Object.values(state.entities).find((e) => e.type === 'node')!;
@@ -57,7 +55,7 @@ describe('saving', () => {
     const save = game.save();
     const again = reopen(save, START);
     expect(without(again.game.save())).toEqual(without(save));
-    expect(hero(again.game)).toMatchObject({ name: 'Ash', hp: save.hero.hp, quiver: 12, pos: { x: 3, z: 40 }, yaw: 1 });
+    expect(hero(again.game)).toMatchObject({ name: 'Ash', hp: save.hero.hp, quiver: 12, gold: 37, pos: { x: 3, z: 40 }, yaw: 1 });
     expect(again.game.state.entities['crypt-tomb']).toMatchObject({ spent: true });
     // The client only hears where the hero is, not a list of old news.
     expect(new Set(again.game.drainEvents().map((e) => e.type))).toEqual(new Set(['correction', 'travelled']));
@@ -74,12 +72,10 @@ describe('saving', () => {
     expect(JSON.stringify(save)).toBe(before);
   });
 
-  it('lets building and crafting go on while the game is closed', () => {
+  it('lets time go on while the game is closed', () => {
     const { game } = underWay();
     const { game: later } = reopen(game.save(), START + 3_600_000);
     later.tick();
-    expect(later.state.buildings.forge).toMatchObject({ built: true, construction: null });
-    expect(later.state.stash.plank).toBe(2);
     expect(hero(later).cooldowns.mercy).toBeLessThan(later.now);
     expect(later.state.entities['pack-a-wolf-0']).toMatchObject({ state: 'idle' });
   });
@@ -108,15 +104,6 @@ describe('saving', () => {
     expect(later.state.entities.ogre).toMatchObject({ state: 'dead', loot: [{ item: 'mineKey', count: 1 }] });
     expect(later.state.quests).toEqual(quests);
     expect(later.state.map.hexes.find((h) => h.id === 'ridge')!.status).toBe('teaser');
-  });
-
-  it('leaves an older save the recipes it had, from before a smith had to read them', () => {
-    const { game } = at(START);
-    game.state.flags.recipesFound = true;
-    const save = JSON.parse(JSON.stringify(game.save()));
-    expect(reopen(save, START).game.state.flags.notesRead).toBe(false);
-    delete save.flags.notesRead;
-    expect(reopen(save, START).game.state.flags.notesRead).toBe(true);
   });
 
   it('holds a meal for as long as the game is closed', () => {
@@ -160,7 +147,7 @@ describe('saving', () => {
   it('does not leave you waiting when another clock was ahead', () => {
     const { game } = underWay();
     const { game: behind } = reopen(game.save(), START - 7_200_000);
-    expect(behind.state.buildings.forge.construction!.endsAt - behind.now).toBe(30_000);
+    expect(behind.state.quests.find((q) => q.id === 'wolves')!.readyAt! - behind.now).toBe(30_000);
   });
 });
 
@@ -168,15 +155,16 @@ describe('reading a save', () => {
   it('refuses what is not one, and one from a newer game', () => {
     for (const bad of [null, 'hello', [], {}, { version: 'x' }, { version: 1 }]) expect(readSave(bad, cfg)).toBe('unreadable');
     expect(readSave({ ...at(START).game.save(), version: SAVE_VERSION + 1 }, cfg)).toBe('newer');
+    // From when the player owned the place
+    expect(readSave({ ...at(START).game.save(), version: 2 }, cfg)).toBe('outdated');
   });
 
   it('makes do with a broken one', () => {
     const save = readSave(
       {
-        version: 1,
-        hero: { name: 7, bag: [{ item: 'excalibur', count: 1 }, { item: 'wood', count: 1e9 }, 5], equipment: { mainHand: 'ironArmor', head: 'ironHelmet' }, hp: NaN, upgrades: ['wings'] },
+        version: SAVE_VERSION,
+        hero: { name: 7, bag: [{ item: 'excalibur', count: 1 }, { item: 'wood', count: 1e9 }, 5], equipment: { mainHand: 'ironArmor', head: 'ironHelmet' }, hp: NaN, gold: 'all of it', upgrades: ['wings'] },
         stash: { wood: -4, ore: 'lots', herb: 2.7 },
-        buildings: { forge: { built: 'yes', queue: [{ output: 'dragon', endsAt: 1 }, null] } },
         quests: [{ id: 'x' }],
         packs: [{ id: '__proto__', items: [] }],
         dead: { ogre: null },

@@ -1,39 +1,28 @@
 import { expect, test } from './test';
 
-test('a new game begins on the road, where goblins fall on the wagon and make off with the cart', async ({ play, page }) => {
+test('a new game begins on the timber wagon, which sets you down in town', async ({ play, page }) => {
   await play.start('', true);
-  await expect(page.locator('.zone-label')).toContainText('The South Road');
-  await expect(page.locator('.said')).toContainText("That's it?");
-  // Nobody stands about talking to be helped, and nothing you press moves you.
-  const z = () => page.evaluate(() => window.__reclaimer.game.state.entities['player-1'].pos.z);
-  const from = await z();
-  await expect.poll(z).toBeGreaterThan(from + 1);
-  // On to where it happens
-  await page.evaluate(() => (window.__reclaimer.game.state.road!.since -= 12_000));
-  await expect(page.locator('.said', { hasText: 'Goblins!' })).toBeVisible();
-  await expect(page.locator('.skip-ride')).toHaveCount(0);
-  await expect(page.locator('.nameplate', { hasText: 'Thornwood Goblin' }).first()).toBeAttached();
-  const kill = () =>
-    page.evaluate(() => {
-      const { state } = window.__reclaimer.game;
-      for (const e of Object.values(state.entities)) if (e.type === 'enemy' && e.packId === 'road') Object.assign(e, { state: 'dead', targetId: null });
-      if (state.road?.haulAt) state.road.haulAt -= 15_000;
-      return state.road?.phase;
-    });
-  await expect.poll(kill, { timeout: 15_000 }).toBe('after');
+  await expect(page.locator('.zone-label')).toContainText('The Emerald Road');
+  await expect(page.locator('.said')).toContainText("Don't blink");
+  // Nothing you press moves you.
+  const x = () => page.evaluate(() => window.__reclaimer.game.state.entities['player-1'].pos.x);
+  const from = await x();
+  await expect.poll(async () => Math.abs((await x()) - from)).toBeGreaterThan(1);
   await page.evaluate(() => (window.__reclaimer.game.state.road!.since -= 14_000));
-  await expect(page.locator('.notices, .messages').first()).toContainText('Climb back on the wagon');
-  await play.use('wagon', 'Climb up');
-  await expect(page.locator('.zone-label')).toContainText('Ruined Outpost');
-  await play.use('wick', 'Talk');
-  await expect(play.modal).toContainText('There it is');
+  await expect(page.locator('.zone-label')).toContainText('Harrow\'s Watch');
+  await expect(page.locator('.skip-ride')).toHaveCount(0);
+  await expect(page.locator('.notices')).toContainText('Nobody looks up');
+  await expect(page.locator('.quest-tracker')).toContainText('See Pell');
+  await play.use('nessa', 'Talk');
+  await expect(play.modal).toContainText('“');
 });
 
-test('somebody who has been up the road before can skip it, and never sees it again once saved', async ({ play, page }) => {
+test('the ride can be skipped, and is never seen again once saved', async ({ play, page }) => {
   await play.start('', true);
   await play.press(page.locator('.skip-ride'));
-  await expect(page.locator('.zone-label')).toContainText('Ruined Outpost');
-  await play.comeBack();
-  await expect(page.locator('.zone-label')).toContainText('Ruined Outpost');
   await expect(page.locator('.skip-ride')).toHaveCount(0);
+  await expect(page.locator('.zone-label')).toContainText('Sanctuary');
+  await play.comeBack();
+  await expect(page.locator('.skip-ride')).toHaveCount(0);
+  await expect(page.locator('.zone-label')).toContainText('Sanctuary');
 });

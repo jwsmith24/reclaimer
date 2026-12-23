@@ -1,93 +1,436 @@
 [
   {
-    "id": "charter",
-    "name": "The Charter",
-    "lead": "A ruined outpost and a dead mine, signed for in your own hand. Nine people walked out here with you, and they'll need roofs and iron.",
-    "inOrder": true,
-    "steps": [
-      {"text": "Talk to Edda Rusk, the carpenter, inside the outpost", "doneWhen": {"type": "told", "talk": "edda-intro"}},
-      {"text": "Chop 20 wood outside the gate, put it in the stash, and repair the ruined lumber yard", "doneWhen": {"type": "built", "building": "lumberYard"}},
-      {"text": "Find the stolen cart. The trail starts in the woods, a good way north-west of the gate", "doneWhen": {"type": "flag", "flag": "cartFound"}},
-      {"text": "Tell Joss Hadley, the smith, where his anvil is", "doneWhen": {"type": "told", "talk": "joss-cart"}},
-      {"text": "Repair the ruined forge, with 10 planks and 15 iron ore in the stash", "doneWhen": {"type": "built", "building": "forge"}},
-      {"text": "Have Joss forge you an Iron Blade", "doneWhen": {"type": "flag", "flag": "ironBladeCrafted"}}
-    ]
-  },
-  {
     "id": "mine",
-    "name": "The Old Mine",
-    "lead": "The charter says the mine pays for everything. An ogre has it.",
+    "name": "Clear the Mine",
+    "kind": "contract",
+    "from": "pell",
+    "starts": true,
+    "reward": {
+      "gold": 120
+    },
+    "lead": "The Frontier Mining Company has a mine it can't use. Make it safe for the miners. Payment when it's done, not before.",
     "steps": [
-      {"text": "Find the old ore camp, far to the north-east of the gate", "doneWhen": {"type": "near", "place": "camp", "range": 18}},
-      {"text": "Defeat the Mine Ogre", "doneWhen": {"type": "flag", "flag": "ogreDefeated"}},
-      {"text": "Loot the key from the ogre's body", "doneWhen": {"type": "carrying", "item": "mineKey"}},
-      {"text": "Unlock the miners' strongbox in the camp", "doneWhen": {"type": "flag", "flag": "recipesFound"}},
-      {"text": "Take the miners' smithing notes to Joss, the smith. He needs his anvil first: if the cart is still missing, follow its trail from the woods north-west of the gate", "doneWhen": {"type": "flag", "flag": "notesRead"}}
-    ]
-  },
-  {
-    "id": "reopen",
-    "name": "Reopening the Mine",
-    "lead": "No miner will go under that roof as it is.",
-    "steps": [
-      {"text": "Burn the spider nests in the near galleries of the mine", "doneWhen": {"type": "jobs", "ids": ["nest-hall", "nest-side", "nest-seam"]}},
-      {"text": "Shore up the cracked timbers that hold the mine's roof. Each takes 4 planks, carried in your bag", "doneWhen": {"type": "jobs", "ids": ["prop-tunnel", "prop-hall", "prop-seam"]}},
-      {"text": "Mend the ore cart outside the mine, with 4 planks and 8 iron ore", "doneWhen": {"type": "jobs", "ids": ["ore-cart"]}},
-      {"text": "Tell Pell at the outpost that the mine is ready", "doneWhen": {"type": "told", "talk": "pell-done"}}
-    ]
-  },
-  {
-    "id": "mill",
-    "name": "The Old Mill",
-    "lead": "Goblins hold the old mill. Edda wants the saw working.",
-    "steps": [
-      {"text": "Set fire to the goblins' totem at the old mill, north-east of the gate beyond the eastern rocks", "doneWhen": {"type": "jobs", "ids": ["mill-totem"]}},
-      {"text": "Chop up the pines that have come down across the way to the mill", "doneWhen": {"type": "jobs", "ids": ["trunk-bend", "trunk-road"]}},
-      {"text": "Patch the mill roof, with 8 planks carried in your bag", "doneWhen": {"type": "jobs", "ids": ["mill-roof"]}},
-      {"text": "Mend the mill saw, with 4 planks and 8 iron ore", "doneWhen": {"type": "jobs", "ids": ["mill-saw"]}},
-      {"text": "Tell Edda at the outpost that the mill is ready", "doneWhen": {"type": "told", "talk": "edda-milldone"}}
-    ]
-  },
-  {
-    "id": "pelts",
-    "name": "Something to Wear",
-    "lead": "Joss won't let you go up to the mine in a shirt.",
-    "steps": [
-      {"text": "Get 5 wolf pelts from the wolves of the Thornwood. The nearest are in the meadow, north of the gate", "doneWhen": {"type": "carrying", "item": "pelt", "count": 5}},
-      {"text": "Take the pelts to Joss, the smith", "doneWhen": {"type": "told", "talk": "joss-jerkin"}}
+      {
+        "text": "See Pell at the mining company's office",
+        "doneWhen": {
+          "type": "told",
+          "talk": "pell-hello"
+        }
+      },
+      {
+        "text": "Find the old ore camp, far to the north-east",
+        "doneWhen": {
+          "type": "near",
+          "place": "camp",
+          "range": 18
+        }
+      },
+      {
+        "text": "Kill the ogre in front of the mine. Take on smaller work first, and get better gear than you came with",
+        "doneWhen": {
+          "type": "flag",
+          "flag": "ogreDefeated"
+        }
+      },
+      {
+        "text": "Burn the spider nests in the near galleries of the mine",
+        "doneWhen": {
+          "type": "jobs",
+          "ids": [
+            "nest-hall",
+            "nest-side",
+            "nest-seam"
+          ]
+        }
+      },
+      {
+        "text": "Tell Pell the mine is clear, and get paid",
+        "doneWhen": {
+          "type": "told",
+          "talk": "pell-done"
+        }
+      }
     ]
   },
   {
     "id": "escort",
-    "name": "The Morvane Crypt",
-    "lead": "A noble house died out in one winter, and Anna Tiller doesn't believe the chronicles. The answer may be in their crypt.",
+    "name": "Escort Wanted",
+    "kind": "contract",
+    "from": "anna",
+    "reward": {
+      "gold": 40
+    },
+    "lead": "To the Morvane crypt, in the north-western woods, and back. One scholar, light luggage. Applicants should be able to hit things.",
     "steps": [
-      {"text": "Set out with Anna for the Morvane crypt, north-west of the gate", "doneWhen": {"type": "escorted", "who": "anna", "to": "door"}},
-      {"text": "Clear the goblins from the door, and take Anna inside", "doneWhen": {"type": "escorted", "who": "anna", "to": "inside"}},
-      {"text": "Keep Anna alive, and see what lies at the far end of the crypt", "doneWhen": {"type": "flag", "flag": "amuletFound"}},
-      {"text": "See Anna safely back to the outpost, and hear what she makes of the amulet", "doneWhen": {"type": "told", "talk": "anna-back"}},
-      {"text": "Once the lumber yard and the forge are working, build Anna a research station by the east wall, with 10 wood and 5 planks in the stash", "doneWhen": {"type": "built", "building": "study"}}
+      {
+        "text": "Talk to Anna Tiller, at the table under the striped awning",
+        "doneWhen": {
+          "type": "told",
+          "talk": "anna-crypt"
+        }
+      },
+      {
+        "text": "Set out with Anna for the Morvane crypt, in the north-western woods",
+        "doneWhen": {
+          "type": "escorted",
+          "who": "anna",
+          "to": "door"
+        }
+      },
+      {
+        "text": "Clear the goblins from the door, and take Anna inside",
+        "doneWhen": {
+          "type": "escorted",
+          "who": "anna",
+          "to": "inside"
+        }
+      },
+      {
+        "text": "Keep Anna alive, and see what lies at the far end of the crypt",
+        "doneWhen": {
+          "type": "flag",
+          "flag": "amuletFound"
+        }
+      },
+      {
+        "text": "See Anna safely back to Harrow's Watch, and get paid",
+        "doneWhen": {
+          "type": "told",
+          "talk": "anna-back"
+        }
+      }
+    ]
+  },
+  {
+    "id": "clearing",
+    "name": "Smoke in the Clearing",
+    "kind": "bounty",
+    "from": "wick",
+    "reward": {
+      "gold": 30
+    },
+    "lead": "Goblins have settled in the clearing by the pond, north-east past the eastern rocks. They have bows. Kill them, and burn that thing they've put up, or there will only be more.",
+    "paid": [
+      "“Burned it? I saw the smoke. I thought it was Bess.” He counts it out twice, the second time slower."
+    ],
+    "steps": [
+      {
+        "text": "Kill the goblins in the clearing, north-east past the eastern rocks",
+        "doneWhen": {
+          "type": "slain",
+          "pack": "clearing",
+          "count": 4
+        }
+      },
+      {
+        "text": "Burn their totem",
+        "doneWhen": {
+          "type": "jobs",
+          "ids": [
+            "goblin-totem"
+          ]
+        }
+      },
+      {
+        "text": "Collect your pay from Corporal Wick",
+        "doneWhen": {
+          "type": "paid",
+          "who": "wick"
+        }
+      }
+    ]
+  },
+  {
+    "id": "wolves",
+    "name": "Wolves",
+    "kind": "bounty",
+    "from": "wick",
+    "reward": {
+      "gold": 12
+    },
+    "repeat": 480,
+    "lead": "Six of them. The meadow north of town is the place to look. The crown pays for wolves, not for stories about wolves.",
+    "paid": [
+      "“Six. I'll take your word for it. The last man brought me the tails, and they were dogs.”"
+    ],
+    "steps": [
+      {
+        "text": "Kill 6 wolves. The nearest are in the meadow, north of town",
+        "doneWhen": {
+          "type": "slain",
+          "enemies": [
+            "wolf"
+          ],
+          "count": 6
+        }
+      },
+      {
+        "text": "Collect your pay from Corporal Wick",
+        "doneWhen": {
+          "type": "paid",
+          "who": "wick"
+        }
+      }
+    ]
+  },
+  {
+    "id": "goblins",
+    "name": "Goblins, Again",
+    "kind": "bounty",
+    "from": "wick",
+    "reward": {
+      "gold": 16
+    },
+    "repeat": 600,
+    "when": {
+      "jobs": [
+        "goblin-totem"
+      ]
+    },
+    "lead": "More of them, in the north-western woods and round the old crypt. Five will do. For now.",
+    "paid": [
+      "“Five fewer. You'd think they would run out. You'd think we would.”"
+    ],
+    "steps": [
+      {
+        "text": "Kill 5 goblins, in the north-western woods or by the crypt",
+        "doneWhen": {
+          "type": "slain",
+          "enemies": [
+            "goblin",
+            "goblinArcher",
+            "brute"
+          ],
+          "count": 5
+        }
+      },
+      {
+        "text": "Collect your pay from Corporal Wick",
+        "doneWhen": {
+          "type": "paid",
+          "who": "wick"
+        }
+      }
+    ]
+  },
+  {
+    "id": "wood",
+    "name": "Timber",
+    "kind": "gather",
+    "from": "edda",
+    "reward": {
+      "gold": 8
+    },
+    "repeat": 600,
+    "takes": {
+      "wood": 20
+    },
+    "lead": "Twenty lengths of pine, straight ones. I can count, so don't bring eighteen.",
+    "paid": [
+      "She runs a thumb along the grain. “Straight. Somebody taught you, or you were lucky. Here.”"
+    ],
+    "steps": [
+      {
+        "text": "Chop 20 wood in the forest",
+        "doneWhen": {
+          "type": "carrying",
+          "item": "wood",
+          "count": 20
+        }
+      },
+      {
+        "text": "Bring it to Edda Rusk at the sawmill",
+        "doneWhen": {
+          "type": "paid",
+          "who": "edda"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ore",
+    "name": "Iron Ore",
+    "kind": "gather",
+    "from": "joss",
+    "reward": {
+      "gold": 14
+    },
+    "repeat": 720,
+    "takes": {
+      "ore": 12
+    },
+    "lead": "Twelve of ore, until the mine opens. Look for the stony ground east of the track. Rocks that only look like iron will be thrown at you.",
+    "paid": [
+      "He knocks two pieces together and listens. “That's iron. The last lot was slate. I built a step out of it.”"
+    ],
+    "steps": [
+      {
+        "text": "Mine 12 iron ore. The eastern rocks are the nearest",
+        "doneWhen": {
+          "type": "carrying",
+          "item": "ore",
+          "count": 12
+        }
+      },
+      {
+        "text": "Bring it to Joss Hadley at the forge",
+        "doneWhen": {
+          "type": "paid",
+          "who": "joss"
+        }
+      }
+    ]
+  },
+  {
+    "id": "pelts",
+    "name": "Wolf Pelts",
+    "kind": "gather",
+    "from": "joss",
+    "reward": {
+      "gold": 12
+    },
+    "repeat": 720,
+    "takes": {
+      "pelt": 5
+    },
+    "lead": "Five wolf pelts, for lining. I don't mind holes, if they're small.",
+    "paid": [
+      "He turns the pelts over. “This one fought. This one ran. Same skin, in the end.”"
+    ],
+    "steps": [
+      {
+        "text": "Get 5 wolf pelts",
+        "doneWhen": {
+          "type": "carrying",
+          "item": "pelt",
+          "count": 5
+        }
+      },
+      {
+        "text": "Bring them to Joss Hadley at the forge",
+        "doneWhen": {
+          "type": "paid",
+          "who": "joss"
+        }
+      }
+    ]
+  },
+  {
+    "id": "herbs",
+    "name": "Silverleaf",
+    "kind": "gather",
+    "from": "bess",
+    "reward": {
+      "gold": 9
+    },
+    "repeat": 600,
+    "takes": {
+      "herb": 6
+    },
+    "lead": "Six bunches, for the pot or for wounds. By the time it's boiled there's no telling.",
+    "paid": [
+      "“Lovely.” She drops all six in the pot. “If anybody asks, it's parsley.”"
+    ],
+    "steps": [
+      {
+        "text": "Pick 6 herbs in the forest",
+        "doneWhen": {
+          "type": "carrying",
+          "item": "herb",
+          "count": 6
+        }
+      },
+      {
+        "text": "Bring them to Bess at the general store",
+        "doneWhen": {
+          "type": "paid",
+          "who": "bess"
+        }
+      }
+    ]
+  },
+  {
+    "id": "silk",
+    "name": "Spider Silk",
+    "kind": "gather",
+    "from": "edda",
+    "reward": {
+      "gold": 18
+    },
+    "repeat": 900,
+    "when": {
+      "flags": [
+        "ogreDefeated"
+      ]
+    },
+    "takes": {
+      "silk": 6
+    },
+    "lead": "Six hanks from the old mine. It makes a better string than gut. The spiders won't want to sell.",
+    "paid": [
+      "“Still sticky. Good.” She wipes her hand on Garrick, who is passing."
+    ],
+    "steps": [
+      {
+        "text": "Cut 6 silk from the spiders in the mine",
+        "doneWhen": {
+          "type": "carrying",
+          "item": "silk",
+          "count": 6
+        }
+      },
+      {
+        "text": "Bring it to Edda Rusk at the sawmill",
+        "doneWhen": {
+          "type": "paid",
+          "who": "edda"
+        }
+      }
     ]
   },
   {
     "id": "hunter",
     "name": "The Weathered Bow",
+    "kind": "found",
+    "from": "edda",
     "lead": "A dead ranger's bow. The wood is sound, and the string is gone.",
     "steps": [
-      {"text": "Take the bow from the dead ranger", "doneWhen": {"type": "flag", "flag": "hunterFound"}},
-      {"text": "Show the bow to Edda, the carpenter", "doneWhen": {"type": "told", "talk": "edda-bow"}},
-      {"text": "Get into the old mine, past whatever guards the ore camp", "doneWhen": {"type": "inside", "place": "mine"}},
-      {"text": "Cut silk from the spiders in the mine", "doneWhen": {"type": "carrying", "item": "silk", "count": 4}},
-      {"text": "Bring the silk to Edda, to string the bow", "doneWhen": {"type": "flag", "flag": "bowMended"}}
-    ]
-  },
-  {
-    "id": "ridge",
-    "name": "What They Took",
-    "lead": "A year's money, the tools and the winter stores went off on goblin backs, toward the ridge. They left a mark: a tower with its top broken off.",
-    "steps": [
-      {"text": "Ask Anna Tiller, the scholar, about the broken tower", "doneWhen": {"type": "told", "talk": "anna-tower"}},
-      {"text": "Follow them to the pass over the ridge, past the old ore camp in the far north-east", "doneWhen": {"type": "near", "place": "ridge", "range": 8}}
+      {
+        "text": "Take the bow from the dead ranger",
+        "doneWhen": {
+          "type": "flag",
+          "flag": "hunterFound"
+        }
+      },
+      {
+        "text": "Show the bow to Edda Rusk, at the sawmill",
+        "doneWhen": {
+          "type": "told",
+          "talk": "edda-bow"
+        }
+      },
+      {
+        "text": "Get into the old mine, past the ogre",
+        "doneWhen": {
+          "type": "inside",
+          "place": "mine"
+        }
+      },
+      {
+        "text": "Cut 4 silk from the spiders in the mine",
+        "doneWhen": {
+          "type": "carrying",
+          "item": "silk",
+          "count": 4
+        }
+      },
+      {
+        "text": "Bring the silk to Edda, to string the bow",
+        "doneWhen": {
+          "type": "flag",
+          "flag": "bowMended"
+        }
+      }
     ]
   }
 ]

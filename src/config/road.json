@@ -1,46 +1,48 @@
 {
-  "name": "The South Road",
-  "area": { "minX": -12, "maxX": 12, "minZ": -90, "maxZ": -44 },
-  "level": { "minX": -32, "maxX": 32, "minZ": -140, "maxZ": -44 },
-  "edge": "Stay by the wagon. Whoever goes into those trees alone doesn't come back.",
-  "from": -87, "stop": -62, "speed": 1.85,
-  "seat": { "x": 0.32, "z": 1.05, "height": 1.24 },
-  "getOff": { "x": -2.3, "z": 0.9 },
-  "trees": { "seed": 611, "count": 260, "openHalfWidth": 9 },
-  "cart": { "behind": 3.7, "takenTo": { "x": 21, "z": -68.5 }, "speed": 1.7, "haulers": [{ "x": -0.5, "z": 1.9 }, { "x": 0.5, "z": 2.0 }, { "x": 0.2, "z": -1.7 }] },
-  "people": {
-    "wick": { "walk": { "x": 1.9, "z": 6.4 }, "stand": { "x": 3.6, "z": 2.2, "yaw": 1.57 }, "fights": true },
-    "bess": { "walk": { "x": -1.15, "z": 3.9 }, "stand": { "x": -1.5, "z": -1.5, "yaw": -1.2 } },
-    "garrick": { "walk": { "x": -2.3, "z": 6.0 }, "stand": { "x": -1.5, "z": 2.3, "yaw": -1.6 } },
-    "nessa": { "walk": { "x": -1.3, "z": 7.2 }, "stand": { "x": -1.6, "z": 3.4, "yaw": -1.0 } },
-    "pell": { "walk": { "x": 2.1, "z": 0.7 }, "stand": { "x": 1.45, "z": -0.4, "yaw": 1.6 } },
-    "anna": { "walk": { "x": 2.2, "z": -1.3 }, "stand": { "x": 1.5, "z": -1.6, "yaw": 1.9 } },
-    "edda": { "walk": { "x": -2.1, "z": -1.0 }, "stand": { "x": -1.5, "z": -0.4, "yaw": -1.9 } },
-    "joss": { "walk": { "x": 1.9, "z": -4.0 }, "stand": { "x": 3.2, "z": -4.6, "yaw": 1.57 }, "fights": true },
-    "tam": { "walk": { "x": -1.8, "z": -4.6 }, "stand": { "x": -1.6, "z": -3.4, "yaw": -1.6 } },
-    "hob": { "walk": { "x": 1.0, "z": -6.8 }, "stand": { "x": 0.9, "z": 2.9, "yaw": 1.2 } }
+  "name": "The Emerald Road",
+  "z": -50,
+  "level": {
+    "minX": -150,
+    "maxX": 150,
+    "minZ": -56,
+    "maxZ": -44
+  },
+  "from": 46,
+  "stop": 12,
+  "speed": 2.1,
+  "yaw": -1.5708,
+  "driver": "nessa",
+  "seat": {
+    "x": 0.32,
+    "z": 1.05,
+    "height": 1.24
+  },
+  "getOff": {
+    "x": 3.4,
+    "z": -1.6
+  },
+  "drive": {
+    "x": -0.32,
+    "z": 1.05
+  },
+  "trees": {
+    "seed": 611,
+    "count": 230,
+    "openHalfWidth": 7
   },
   "ride": [
-    { "at": 1.5, "who": "bess", "text": "That's it? That's the outpost?" },
-    { "at": 5.0, "who": "pell", "text": "“In good repair,” it says here." },
-    { "at": 9.5, "who": "nessa", "text": "No birds. Garrick, there are no birds." }
+    {
+      "at": 1.5,
+      "text": "That's Harrow's Watch. Don't blink."
+    },
+    {
+      "at": 6,
+      "text": "You want Pell. The company's office, on the right as you go up. He counts things."
+    },
+    {
+      "at": 11.5,
+      "text": "If he offers you tea, it's coming out of your pay."
+    }
   ],
-  "waves": [
-    { "lines": [{ "at": 0.3, "who": "wick", "text": "Hold up. Something's in the trees." }, { "at": 3.8, "who": "wick", "text": "Goblins! Behind the wagon, all of you!" }], "comes": 3.8,
-      "foes": [{ "type": "goblin", "x": 12, "z": 4, "goesFor": "wick" }, { "type": "goblin", "x": -12, "z": 5 }] },
-    { "lines": [{ "at": 1.0, "who": "joss", "text": "Is that all of them?" }, { "at": 5.0, "who": "pell", "text": "The cart! They're after the cart!" }], "comes": 4.0, "haul": true,
-      "foes": [{ "type": "goblin", "x": 12, "z": -6, "goesFor": "joss" }, { "type": "goblin", "x": -12, "z": 6 }, { "type": "goblinArcher", "x": -12, "z": 12 }] }
-  ],
-  "nextWave": { "left": 0, "seconds": 45 },
-  "fighters": { "reach": 2.4, "swingSeconds": 1.9, "damageMin": 2, "damageMax": 4, "leaves": 0.35 },
-  "after": [
-    { "at": 1.5, "who": "pell", "text": "The strongbox was on that. The whole year's money." },
-    { "at": 5.5, "who": "joss", "text": "My anvil. My tools. I'm going after them." },
-    { "at": 9.5, "who": "wick", "text": "You'd be dead in ten steps, Hadley, and they'd have your boots as well." },
-    { "at": 14.0, "who": "wick", "text": "Behind that wall first. Then we find out where they took it." }
-  ],
-  "leaveBy": 75,
-  "ready": { "at": 20, "text": "Climb back on the wagon when you're ready." },
-  "beaten": "You come round on the wagon, with the wall already in sight. The goblins have what they came for: the cart, and everything on it.",
-  "arrived": "The outpost. Nobody comes out to meet you."
+  "arrived": "Harrow's Watch. Nobody looks up."
 }

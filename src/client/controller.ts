@@ -188,14 +188,14 @@ export const controller = {
       strafeIn = Math.round(-Math.sin(off));
     }
     // On the wagon there is nothing to do but look around.
-    if (s.road?.phase === 'riding') {
+    if (s.road) {
       this.pos = seatAt(config.zone.road, s.road, Date.now());
       this.goal = null;
       fwdIn = strafeIn = 0;
       // From behind there would only be the cover to see.
       if (this.rideSeen !== s.road.since) {
         this.rideSeen = s.road.since;
-        Object.assign(this, { camYaw: 0.62, camPitch: 0.3, camDist: 9 });
+        Object.assign(this, { camYaw: config.zone.road.yaw + 0.62, camPitch: 0.3, camDist: 9 });
       }
     }
     this.moving = false;
