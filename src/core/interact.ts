@@ -1,7 +1,7 @@
 // What the player can interact with, and how far away it is. Shared by the core
 // (the E key picks this) and the client (the action prompt shows it), so the
 // prompt always names the thing E would use.
-import type { BuildingConfig, GameConfig, PersonConfig, RecipeConfig } from './config';
+import type { BuildingConfig, GameConfig, PersonConfig } from './config';
 import { bagCount } from './bag';
 import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, StructureEntity, Vec2, When } from './types';
 import { isGear, isRelic } from './types';
@@ -69,8 +69,14 @@ export const livesHere = (id: string, s: Pick<GameState, 'entities'>) => {
   return e?.type === 'structure' && !!e.settled;
 };
 
+/** Whether somebody has gone to where their work is. */
+export const isWorking = (id: string, s: Pick<GameState, 'entities'>) => {
+  const e = s.entities[id];
+  return e?.type === 'structure' && !!e.working;
+};
+
 /** Whether a building has the one who works it, if it takes somebody in particular, and they are ready to. */
-export const hasWorker = (b: BuildingConfig, s: Pick<GameState, 'entities' | 'flags'>) => (!b.worker || livesHere(b.worker, s)) && (!b.after || s.flags[b.after]);
+export const hasWorker = (b: BuildingConfig, s: GameState) => (!b.worker || livesHere(b.worker, s)) && holds(b.after, s);
 
 /** Whoever is out with the player, if anybody is. */
 export const escortOf = (s: Pick<GameState, 'entities'>, cfg: GameConfig) => {
@@ -82,14 +88,13 @@ export const escortOf = (s: Pick<GameState, 'entities'>, cfg: GameConfig) => {
 const TENDS = 8;
 
 /** Whoever is there to be asked about a structure, in place of using it yourself. */
-export const tenderOf = (structure: Entity, s: Pick<GameState, 'entities'>, cfg: GameConfig) => {
+export const tenderOf = (structure: Entity, s: Pick<GameState, 'entities' | 'buildings'>, cfg: GameConfig) => {
+  // A ruin is nobody's to ask about: whoever wants it repaired sees to the ruin itself.
+  if (structure.type === 'structure' && structure.plot && !s.buildings[structure.plot].built) return undefined;
   const who = cfg.people.find((x) => x.trade?.at === structure.id && livesHere(x.id, s));
   const e = who && s.entities[who.id];
   return e && dist(e.pos, structure.pos) <= TENDS ? e : undefined;
 };
-
-/** What a campfire recipe takes. With a cook about, some take less. */
-export const recipeCost = (r: RecipeConfig, entities: GameState['entities']) => (r.cooked && livesHere(r.cooked.by, { entities }) ? r.cooked.cost : r.cost);
 
 const out = (id: string, s: Pick<GameState, 'entities'>) => {
   const e = s.entities[id];
@@ -109,14 +114,44 @@ export const holds = (when: When | undefined, s: Story): boolean =>
     !(when.notBuilt ?? []).some((b) => s.buildings[b].built) &&
     Object.entries(when.have ?? {}).every(([m, n]) => stockOf(s, s.entities[s.playerId] as PlayerEntity, m as Material) >= n) &&
     (when.here ?? []).every((id) => livesHere(id, s)) &&
+    (when.working ?? []).every((id) => isWorking(id, s)) &&
+    !(when.idle ?? []).some((id) => isWorking(id, s)) &&
     (when.jobs ?? []).every((id) => s.jobs.includes(id)) &&
     !(when.notHere ?? []).some((id) => livesHere(id, s)) &&
     !(when.unless ?? []).some((f) => s.flags[f]) &&
     (!when.any || when.any.some((w) => holds(w, s))));
 
-/** What somebody has to say that they haven't yet. */
-/** Out on the road there are other things to talk about. */
-export const nextTalk = (who: PersonConfig, s: Story) => out(who.id, s) ? undefined : who.talks.find((t) => !s.told.includes(t.id) && holds(t.when, s));
+/** Whether hearing this is what a quest that is under way is waiting for. */
+export const turnsIn = (t: PersonConfig['talks'][number] | undefined, s: Pick<GameState, 'quests'>) => !!t && s.quests.some((q) => q.status === 'active' && t.turnsIn?.includes(q.id));
+
+/** What somebody has to say that they haven't yet. A quest to hand in comes before anything else. */
+export const nextTalk = (who: PersonConfig, s: Story) => {
+  // Out on the road there are other things to talk about.
+  if (out(who.id, s)) return undefined;
+  const all = who.talks.filter((t) => !s.told.includes(t.id) && holds(t.when, s));
+  return all.find((t) => turnsIn(t, s)) ?? all[0];
+};
+
+/** What to go to somebody for: to hand in a quest, to be given one, even if it takes them a while to get to it, or only to listen. */
+export function newsOf(who: PersonConfig, s: Story): 'turnIn' | 'quest' | 'talk' | null {
+  const first = nextTalk(who, s);
+  if (!first) return null;
+  if (turnsIn(first, s)) return 'turnIn';
+  const told = [...s.told];
+  for (let t: typeof first | undefined = first; t && !turnsIn(t, s); t = nextTalk(who, { ...s, told })) {
+    if (t.starts) return 'quest';
+    told.push(t.id);
+  }
+  return 'talk';
+}
+
+/** Whether somebody with a trade can be asked for it: their workshop is up, or they are waiting to be taken somewhere. */
+export const canAskOf = (who: PersonConfig, s: Pick<GameState, 'entities' | 'buildings' | 'quests' | 'flags'>, cfg: GameConfig) => {
+  const { escort } = cfg.zone.crypt;
+  if (who.id === escort.who && (out(who.id, s) || (!s.flags.amuletFound && s.quests.some((q) => q.id === escort.quest && q.status === 'active')))) return true;
+  const at = who.trade && s.entities[who.trade.at];
+  return !!at && livesHere(who.id, s) && (at.type !== 'structure' || !at.plot || s.buildings[at.plot].built);
+};
 
 /** True when the key to the miners' strongbox is in the bag. */
 export const hasStrongboxKey = (p: PlayerEntity) => p.bag.some((s) => s?.item === 'mineKey');
@@ -165,7 +200,7 @@ export type Reachable = { kind: 'entity'; entity: Entity; gap: number } | { kind
 const BESIDE = 1.9;
 
 export function nearestInteraction(
-  state: Pick<GameState, 'entities' | 'felledTrees'>,
+  state: Pick<GameState, 'entities' | 'felledTrees' | 'buildings'>,
   world: World,
   cfg: GameConfig,
   playerId: string,

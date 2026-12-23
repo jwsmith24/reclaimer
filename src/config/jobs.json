@@ -14,7 +14,7 @@
     {"id": "mill-saw", "place": "forest", "look": "saw", "x": -62.7, "z": 64.9, "yaw": 2.4, "name": "Broken Mill Saw", "verb": "Mend", "doing": "Mending the saw", "seconds": 4, "cost": {"plank": 4, "ore": 8}, "when": {"told": ["edda-mill"]}}
   ],
   "supplies": [
-    { "id": "miners", "material": "ore", "seconds": 30, "upTo": 60, "when": { "here": ["tam"] }, "note": "The miners send down ore until there are {upTo} here." },
-    { "id": "woodcutters", "material": "wood", "seconds": 30, "upTo": 60, "when": { "here": ["garrick"] }, "note": "The mill sends down wood until there are {upTo} here." }
+    { "id": "miners", "material": "ore", "seconds": 30, "upTo": 60, "when": { "working": ["tam"] }, "note": "The miners send down ore until there are {upTo} here." },
+    { "id": "woodcutters", "material": "wood", "seconds": 30, "upTo": 60, "when": { "working": ["garrick"] }, "note": "The mill sends down wood until there are {upTo} here." }
   ]
 }

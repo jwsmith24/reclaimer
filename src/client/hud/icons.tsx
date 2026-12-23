@@ -209,6 +209,12 @@ export const TalkIcon = draw(
     <path d="M6.4 7.6 H17.6 M6.4 10.4 H17.6 M6.4 13.2 H13" stroke="#6e5530" fill="none" />
   </g>,
 );
+export const QuestIcon = draw(
+  <path d="M8 2.2 L16 2.2 L14.4 15 L9.6 15 Z M9 17.2 L15 17.2 L15 22 L9 22 Z" fill="#ffd45e" stroke="#3b2c18" strokeWidth="1.2" strokeLinejoin="round" />,
+);
+export const CheckIcon = draw(
+  <path d="M2.6 13 L6.4 8.8 L10 12.6 L18 3.4 L21.6 7.2 L10.2 20.4 Z" fill="#ffd45e" stroke="#3b2c18" strokeWidth="1.2" strokeLinejoin="round" />,
+);
 export const FlameIcon = draw(
   <g stroke="#4a1c0c" strokeWidth="0.8">
     <path d="M12 1.6 Q12.6 5.6 16 8.6 Q19.6 12 18.4 16 Q17 20 12 20 Q7 20 5.6 16 Q4.8 12.6 7.6 9.6 Q8.4 11.4 9.6 11.6 Q8.8 6 12 1.6 Z" fill="#d9602a" />

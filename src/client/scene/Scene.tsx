@@ -11,6 +11,7 @@ import { Environment } from './Environment';
 import { MIST_END, view } from './common';
 import { Drizzle } from './Forest';
 import { Folk } from './Folk';
+import { Road } from './Road';
 import { SmithsCart } from './SmithsCart';
 import { MineDoor, MineInterior, OldHunter } from './Mine';
 import { Terrain } from './Terrain';
@@ -195,6 +196,7 @@ export function Scene() {
           <CryptGrounds />
           <OldHunter />
           <SmithsCart />
+          <Road />
           <MineDoor />
         </group>
         {/* One of them can be taken underground. */}

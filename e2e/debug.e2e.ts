@@ -10,7 +10,7 @@ test('the debug panel is only there with ?debug in the address', async ({ play, 
   await page.goto('/?debug');
   await play.press(page.getByRole('button', { name: 'Continue' }));
   await play.press(panel.locator('.debug-head'));
-  await expect(panel.getByRole('button', { name: 'Teleport to the smith' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Teleport to the stolen cart' })).toBeVisible();
   await page.keyboard.press('`');
   await expect(panel).toHaveClass(/collapsed/);
 });

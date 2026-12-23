@@ -8,9 +8,29 @@ import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic,
 import type { AbilityId, BagEntity, BagSlot, BuildingId, BuildingState, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, Quest, Stats, UpgradeId, Vec2, WorkOutput } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 /** By version: turns a save of that version into the next. */
-const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
+const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
+  // The smith used to go after his cart, and be found there. Now he waits at the outpost for somebody to find it.
+  1: (old) => {
+    const flags = obj(old.flags);
+    const found = flags.smithSaved === true;
+    return {
+      ...old,
+      version: 2,
+      flags: { ...flags, cartFound: found, cartAmbushed: flags.cartAmbushed === true && found },
+      cluesFound: found ? [...arr(old.cluesFound), 'cart-wreck'] : old.cluesFound,
+      // Its steps then: see Edda (not in the oldest saves), chop some wood, show it to her, the lumber yard, the smith, the forge, the blade.
+      quests: arr(old.quests).map((q) => {
+        const { id, have } = obj(q);
+        if (id !== 'charter') return q;
+        const [met, , , yard, smith, ...rest] = [...(arr(have).length === 6 ? [1] : []), ...arr(have)];
+        return { ...obj(q), have: [met, yard, found ? 1 : 0, smith, ...rest] };
+      }),
+      told: arr(old.told).map((id) => ({ 'joss-saved': 'joss-cart', 'edda-hello': 'edda-intro' })[id as string] ?? id),
+    };
+  },
+};
 
 export interface Save {
   version: number;
@@ -65,7 +85,8 @@ export function makeSave(state: GameState, cfg: GameConfig): Save {
     playedMs: now - state.startedAt,
     hero: {
       name: p.name,
-      pos: p.pos,
+      // There is no going back to the road.
+      pos: state.road ? cfg.zone.respawnPoint : p.pos,
       yaw: p.yaw,
       hp: p.hp,
       bag: p.bag,
@@ -195,12 +216,12 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       // Saves from before the notes had to be read by anybody have none of this.
       notesRead: (flags.notesRead ?? flags.recipesFound) === true,
       ironBladeCrafted: flags.ironBladeCrafted === true,
+      tombUnsealed: flags.tombUnsealed === true || flags.amuletFound === true,
       amuletFound: flags.amuletFound === true,
       hunterFound: flags.hunterFound === true,
       bowMended: flags.bowMended === true,
-      roasted: flags.roasted === true,
       cartAmbushed: flags.cartAmbushed === true,
-      smithSaved: flags.smithSaved === true,
+      cartFound: flags.cartFound === true,
       // Leather used to have a workshop of its own.
       leatherwork: (flags.leatherwork ?? tannery.built) === true,
     },

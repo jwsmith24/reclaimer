@@ -1,6 +1,6 @@
-// The people of the outpost (art/folk.py). They are there once the core says they have come. Each stands at one
-// spot, busy with something, and looks round when you come near. Who they are is in people.json. The smith is
-// met out in the forest, by his cart, and has goblins to see to first. The scholar can be walked to the crypt and back.
+// The people of the outpost (art/folk.py). They are there once the core says so. Each stands at one
+// spot, busy with something, and looks round when you come near. Who they are is in people.json.
+// The scholar can be walked to the crypt and back.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -19,7 +19,7 @@ import { clickable, smoothing, view } from './common';
 import { useRig, type Rig } from './creatures';
 import { contactShadow } from './Entities';
 import { sawing } from './Outpost';
-import { chop, heroStrides, stance, toolBeat, toolSwing } from './hero';
+import { chop, heroStrides, KNEEL_UP_CLIP, stance, toolBeat, toolSwing } from './hero';
 import { Trail } from './trail';
 
 const IDLE = loadClip(idleClip);
@@ -123,47 +123,81 @@ interface Going {
   down: number;
 }
 
+/** Walks or runs. Returns how high that carries the body. */
+function stride(r: Rig, g: Going, pace: number, run: number) {
+  let rise = 0;
+  if (pace < 0.01) return rise;
+  if (run < 0.99) rise += pace * (1 - run) * play(r, WALK, g.stride, pace * (1 - run));
+  if (run > 0.01) rise += pace * run * play(r, RUN, g.stride, pace * run);
+  return rise;
+}
+
+/** Hides behind both arms. Returns how far that lowers the body. */
+function duck(r: Rig, m: Mood, hide: number) {
+  const shake = Math.sin(m.time * 19) * 0.006;
+  r.turn('spine', 0.22 * hide);
+  r.turn('chest', 0.2 * hide);
+  r.turn('neck', 0.25 * hide);
+  r.turn('head', 0.2 * hide, 0.35 * hide);
+  for (const s of ['l', 'r'] as const) {
+    const side = s === 'l' ? 1 : -1;
+    reach(r, s, wrist.set(0.07 * side + shake, s === 'l' ? 1.6 : 1.52, 0.33), DOWN, dir.set(-0.75 * side, 0.6, -0.15), 0.42, hide);
+    r.turn(`th_${s}`, -0.35 * hide);
+    r.turn(`sh_${s}`, 0.55 * hide);
+    r.turn(`ft_${s}`, -0.2 * hide);
+  }
+  return 0.07 * hide;
+}
+
+/** On the road, where all of them go on foot: walking beside the wagon, and then either fighting or keeping their heads down. */
+function poseTravelling(r: Rig, m: Mood, g: Going, id: string, fighting: boolean) {
+  const pace = THREE.MathUtils.smoothstep(g.speed, 0.2, 1.2);
+  const run = THREE.MathUtils.smoothstep(g.speed, 2.6, 4.2);
+  const own = (id.charCodeAt(0) % 7) * 0.31;
+  if (fighting && pace < 0.5) return id === 'joss' ? poseJoss(r, m, 'fighting', { x: 0, z: 0 }) : poseSpear(r, m);
+  play(r, IDLE, m.time / 9 + own, 0.85 * (1 - pace));
+  let rise = stride(r, g, pace, run);
+  // Looks at the trees more than at the road
+  const gaze = Math.sin(m.time * 0.5 + own * 5) * 0.4 * (1 - g.afraid);
+  r.turn('head', 0, gaze);
+  r.turn('chest', 0, gaze * 0.2);
+  const hide = g.afraid * (1 - pace);
+  if (hide > 0.01) rise -= duck(r, m, hide);
+  r.root.position.y = rise;
+}
+
+/** Wick with the point of his spear between himself and them. */
+function poseSpear(r: Rig, m: Mood) {
+  play(r, ARMED_IDLE, m.time / 2.2, 1);
+  const { swungAt, struckAt } = fights.wick;
+  const jolt = Math.max(0, 1 - (performance.now() - struckAt) / 260);
+  const t = (performance.now() - swungAt) / 520;
+  const thrust = t < 1 ? THREE.MathUtils.smoothstep(t, 0.05, 0.25) * (1 - THREE.MathUtils.smoothstep(t, 0.4, 1)) : 0;
+  r.turn('chest', 0.1 * thrust - 0.14 * jolt, 0.25 * thrust);
+  r.root.position.y = 0;
+  reach(r, 'r', wrist.set(-0.24, 1.08, 0.02 + 0.42 * thrust), DOWN, dir.set(-0.05, 0.12, -1), 0, 1);
+  reach(r, 'l', wrist.set(0.0, 1.13, 0.40 + 0.14 * thrust), DOWN, dir.set(-0.5, 0.2, 0.8), 0, 1);
+}
+
 /** Writes at her table or in her notebook, walks and runs after you, and hides behind her arms when it comes to that. */
 function poseAnna(r: Rig, m: Mood, g: Going, working: boolean) {
   const pace = THREE.MathUtils.smoothstep(g.speed, 0.2, 1.2) * (1 - g.down);
   const run = THREE.MathUtils.smoothstep(g.speed, 2.6, 4.2);
   const still = 1 - pace;
   play(r, IDLE, m.time / 9 + 0.4, 0.8 * still);
-  let rise = 0;
-  if (pace > 0.01) {
-    if (run < 0.99) rise += pace * (1 - run) * play(r, WALK, g.stride, pace * (1 - run));
-    if (run > 0.01) rise += pace * run * play(r, RUN, g.stride, pace * run);
-  }
+  let rise = stride(r, g, pace, run);
   look(r, m, 0.3 * still);
   const hide = Math.max(g.afraid * still, 0);
   const calm = still * (1 - hide) * (1 - g.down);
-  if (hide > 0.01) {
-    const shake = Math.sin(m.time * 19) * 0.006;
-    r.turn('spine', 0.22 * hide);
-    r.turn('chest', 0.2 * hide);
-    r.turn('neck', 0.25 * hide);
-    r.turn('head', 0.2 * hide, 0.35 * hide);
-    for (const s of ['l', 'r'] as const) {
-      const side = s === 'l' ? 1 : -1;
-      reach(r, s, wrist.set(0.07 * side + shake, s === 'l' ? 1.6 : 1.52, 0.33), DOWN, dir.set(-0.75 * side, 0.6, -0.15), 0.42, hide);
-      r.turn(`th_${s}`, -0.35 * hide);
-      r.turn(`sh_${s}`, 0.55 * hide);
-      r.turn(`ft_${s}`, -0.2 * hide);
-    }
-    rise -= 0.07 * hide;
-  }
-  if (g.down > 0.01) {
-    for (const s of ['l', 'r'] as const) {
-      const side = s === 'l' ? 1 : -1;
-      r.turn(`th_${s}`, -0.22 * g.down, 0, side * 0.06 * g.down);
-      r.turn(`sh_${s}`, 1.62 * g.down);
-      r.turn(`ft_${s}`, 0.35 * g.down);
-      reach(r, s, wrist.set(0.2 * side, 0.78, 0.38), DOWN, dir.set(0.1 * side, -1, 0.25), 0.75, g.down);
-    }
-    r.turn('spine', 0.4 * g.down);
-    r.turn('chest', 0.35 * g.down);
-    r.turn('head', 0.35 * g.down + Math.sin(m.time * 2.6) * 0.03);
-    rise -= 0.42 * g.down;
+  if (hide > 0.01) rise -= duck(r, m, hide);
+  if (g.down > 0) {
+    // On one knee, getting her breath; the clip is of getting up from there.
+    const k = THREE.MathUtils.smoothstep(g.down, 0, 0.3);
+    const spent = THREE.MathUtils.smoothstep(g.down, 0.7, 1);
+    rise = THREE.MathUtils.lerp(rise, play(r, KNEEL_UP_CLIP, (1 - g.down) * 0.75, k, { over: true }), k);
+    r.turn('spine', 0.2 * spent);
+    r.turn('chest', (0.18 + Math.sin(m.time * 2.6) * 0.03) * spent);
+    r.turn('head', 0.25 * spent);
   }
   r.root.position.y = rise;
   if (calm < 0.01) return;
@@ -194,20 +228,22 @@ const STRIKE_SECONDS = 1.15;
 const LANDS = 0.62;
 const SLASH_MS = 620;
 
-const joss = { swungAt: -1e9, struckAt: -1e9, blows: 0 };
+const joss = { blows: 0 };
+/** When those of them who can fight last struck out, and were last struck at. */
+const fights: Record<string, { swungAt: number; struckAt: number }> = Object.fromEntries(['joss', 'wick'].map((id) => [id, { swungAt: -1e9, struckAt: -1e9 }]));
 onGameEvent((e) => {
-  if ((e.type === 'damageDealt' || e.type === 'missed') && e.sourceId === 'joss') joss.swungAt = performance.now();
-  if (e.type === 'blocked' && e.targetId === 'joss') joss.struckAt = performance.now();
+  if ((e.type === 'damageDealt' || e.type === 'missed') && fights[e.sourceId]) fights[e.sourceId].swungAt = performance.now();
+  if (e.type === 'blocked' && fights[e.targetId]) fights[e.targetId].struckAt = performance.now();
 });
 
 /** Fights with the hammer, works at the anvil, or stands about with it in his hand. */
 function poseJoss(r: Rig, m: Mood, doing: 'fighting' | 'forging' | null, at: { x: number; z: number }) {
   if (doing === 'fighting') {
     play(r, ARMED_IDLE, m.time / 2.4, 1);
-    const jolt = Math.max(0, 1 - (performance.now() - joss.struckAt) / 260);
+    const jolt = Math.max(0, 1 - (performance.now() - fights.joss.struckAt) / 260);
     r.turn('chest', -0.16 * jolt, 0.12 * jolt);
     r.turn('head', 0.1 * jolt);
-    const t = (performance.now() - joss.swungAt) / SLASH_MS;
+    const t = (performance.now() - fights.joss.swungAt) / SLASH_MS;
     if (t < 1) play(r, SLASH, 0.2 + 0.38 * t, Math.min(1, t * 9, (1 - t) * 5), { over: true });
     return;
   }
@@ -294,6 +330,17 @@ function poseDigging(r: Rig, m: Mood, id: string, at: { x: number; z: number }) 
   look(r, { ...m, heed: m.heed * m.talk }, 0);
 }
 
+/** Stands about with nothing to dig or cut yet, shifting from one foot to the other. */
+function poseWaiting(r: Rig, m: Mood, id: string) {
+  const own = (id.charCodeAt(0) % 7) * 0.31;
+  play(r, IDLE, m.time / (8 + own) + own, 0.9);
+  // Looks round at the place from time to time, or at whoever is shouting
+  const gaze = Math.sin(m.time * 0.23 + own * 4) * 0.45 * (1 - m.heed);
+  r.turn('chest', 0, gaze * 0.25);
+  r.turn('head', 0, gaze);
+  look(r, m, 0.15);
+}
+
 /** Sewn, not beaten. */
 const isLeather = (output: string) => output.startsWith('wolfhide');
 
@@ -321,11 +368,13 @@ function Person({ who }: { who: PersonConfig }) {
     const from = g.at.clone();
     // The rest are only ever put somewhere else when nobody is there to see it.
     const jumped = !(Math.hypot(e.pos.x - g.at.x, e.pos.z - g.at.z) < 8);
-    if (jumped || !e.escort) {
+    const { road } = state;
+    const afoot = !!e.escort || !!road;
+    if (jumped || !afoot) {
       g.trail.clear();
       g.at.set(e.pos.x, 0, e.pos.z);
     }
-    if (e.escort) {
+    if (afoot) {
       g.trail.add(state.now, e.pos.x, e.pos.z);
       const to = g.trail.at(Date.now());
       const soft = smoothing(dt, 14);
@@ -334,11 +383,13 @@ function Person({ who }: { who: PersonConfig }) {
     }
     g.at.y = world.heightAt(g.at.x, g.at.z);
     const { x, y, z } = g.at;
-    const step = jumped || !e.escort ? 0 : Math.hypot(x - from.x, z - from.z);
+    const step = jumped || !afoot ? 0 : Math.hypot(x - from.x, z - from.z);
     if (dt > 0) g.speed += (step / dt - g.speed) * smoothing(dt, 8);
     g.stride += heroStrides(step / size, 1, 0, 1 - THREE.MathUtils.smoothstep(g.speed, 2.6, 4.2));
-    g.afraid += (+!!e.escort?.afraid - g.afraid) * smoothing(dt, 6);
-    g.down += (+!!e.escort?.down - g.down) * smoothing(dt, 5);
+    const fighting = road?.phase === 'fight' && !!config.zone.road.people[who.id]?.fights;
+    g.afraid += (+(!!e.escort?.afraid || (road?.phase === 'fight' && !fighting)) - g.afraid) * smoothing(dt, 6);
+    // Down in a moment, and up in her own time.
+    g.down = THREE.MathUtils.clamp(g.down + (e.escort?.down ? 3 : -0.75) * dt, 0, 1);
     group.current!.position.copy(g.at);
     overlay.setPosition(who.id, x, y, z);
     const seen = view.sees(x, y + 0.9, z, 1.4);
@@ -355,23 +406,27 @@ function Person({ who }: { who: PersonConfig }) {
     const turn = Math.atan2(dx, dz) - yaw;
     const toward = Math.atan2(Math.sin(turn), Math.cos(turn));
     // Nobody looks at what is straight behind them, unless it speaks.
-    const near = Math.hypot(dx, dz) < NOTICES && (talking || Math.abs(toward) < 2.2);
+    const near = !road && Math.hypot(dx, dz) < NOTICES && (talking || Math.abs(toward) < 2.2);
     m.heed += (+near - m.heed) * smoothing(dt, 3);
     m.talk += (+talking - m.talk) * smoothing(dt, 4);
     m.toward += (toward - m.toward) * smoothing(dt, 5);
     const now = { ...m, time: clock.elapsedTime, dt };
-    if (who.id === 'bess') poseBess(rig, now, pot);
-    else if (who.id === 'anna') poseAnna(rig, now, g, who.work?.x === x && !e.escort);
+    if (!road) rig.root.position.y = who.id === 'anna' ? rig.root.position.y : 0;
+    if (road) poseTravelling(rig, now, g, who.id, fighting);
+    else if (who.id === 'bess') poseBess(rig, now, pot);
+    else if (who.id === 'anna') poseAnna(rig, now, g, !!e.escort?.busy || (who.work?.x === x && !e.escort));
     else if (who.id === 'edda') poseEdda(rig, now, who.work?.x === x && state.buildings.lumberYard.queue.length > 0, size);
     else if (who.id === 'wick') poseWick(rig, now);
     else if (who.id === 'pell') posePell(rig, now);
-    else if (who.id !== 'joss') poseDigging(rig, now, who.id, { x, z });
+    else if (who.id !== 'joss') {
+      if (e.working) poseDigging(rig, now, who.id, { x, z });
+      else poseWaiting(rig, now, who.id);
+    }
     else {
-      const { flags, buildings } = state;
-      const fighting = flags.cartAmbushed && !flags.smithSaved;
+      const { buildings } = state;
       const [order] = buildings.forge.queue;
       const forging = who.work?.x === x && !!order && !isLeather(order.output);
-      poseJoss(rig, now, fighting ? 'fighting' : forging ? 'forging' : null, { x, z });
+      poseJoss(rig, now, forging ? 'forging' : null, { x, z });
     }
     rig.settle(smoothing(dt, 14));
   });

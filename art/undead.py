@@ -2,7 +2,7 @@
 
     uv run --python 3.13 --with bpy==5.3.1 --with numpy art/undead.py
 
-Writes public/models/creatures/goblin.glb, brute.glb and zombie.glb, made and posed the same way as the
+Writes public/models/creatures/goblin.glb, brute.glb, goblinArcher.glb and zombie.glb, made and posed the same way as the
 wolf and the ogre (see art/creatures.py).
 """
 import copy
@@ -129,7 +129,34 @@ def armed(o, rnd):
     o.export(OUT, "brute", 0.18, 0.42)
 
 
-def goblin(brute=False):
+def with_bow(o, rnd):
+    """An archer's: a bow of its own making in the left hand, one arrow with it, and more in a skin on its back."""
+    wood, gut, shaft = (0.110, 0.072, 0.042), (0.260, 0.235, 0.190), (0.200, 0.165, 0.115)
+    # It points down along the arm when the arm hangs, so it is upright and aimed ahead once the arm is up.
+    at = lambda along, out=0.0, side=0.0: G(0.287 + side, 0.312 - out, 0.145 + along)
+    bend = [(-0.50, -0.13), (-0.42, -0.045), (-0.24, 0.022), (-0.06, 0.012), (0.06, 0.012), (0.24, 0.022), (0.42, -0.045), (0.50, -0.13)]
+    o.b.tube([at(a, b) for a, b in bend], [0.006, 0.011, 0.015, 0.017, 0.017, 0.015, 0.011, 0.006], 6, wood, 0.2)
+    o.b.tube([at(-0.488, -0.12), at(0.488, -0.12)], [0.0035] * 2, 4, gut)
+    o.b.tube([at(-0.055, 0.012), at(0.055, 0.012)], [0.021] * 2, 6, LEATHER)
+    o.b.tube([at(0.012, -0.12, -0.012), at(0.012, 0.28, -0.012)], [0.0055] * 2, 5, shaft)
+    o.spike(at(0.012, 0.27, -0.012), at(0.012, 0.335, -0.012), 0.013, RUST, "hand_l", 4)
+    o.tie("hand_l")
+    a, z = G(-0.075, 0.99, -0.115), G(0.055, 0.60, -0.135)
+    o.b.tube([a, a.lerp(z, 0.5), z, z + G(0.006, -0.02, 0)], [0.046, 0.050, 0.040, 0.012], 8, shade(LEATHER, 1.3), 0.15)
+    up = (a - z).normalized()
+    for k in range(6):
+        t = k * 2.2
+        q = a + G(math.cos(t) * 0.024, 0, math.sin(t) * 0.022)
+        e = q + up * (0.13 + rnd.uniform(-0.02, 0.03)) + G(math.cos(t) * 0.02, 0, math.sin(t) * 0.02)
+        o.b.tube([q - up * 0.05, e], [0.0055] * 2, 4, shaft)
+        for s in (0, 1):
+            f = G(0.017, 0, 0) if s else G(0, 0, 0.017)
+            o.b.box(e - up * 0.06 - f, e - up * 0.055 + f, 0.003, 0.05, (0.23, 0.20, 0.16), 1)
+    o.tie("chest")
+    o.export(OUT, "goblinArcher", 0.18, 0.42)
+
+
+def goblin(brute=False, archer=False):
     """The brute is on the same bones, with more on them. The game draws it half as big again."""
     parts = [
         Lump("hips", (0, 0.50, -0.03), (0.115, 0.085, 0.095)),
@@ -233,6 +260,8 @@ def goblin(brute=False):
     o.tie()
     o.lump((0.0, 0.775, 0.142), (0.024, 0.027, 0.022), IVORY, "chest", 6, 8)  # a bird skull charm
     o.spike(G(0, 0.768, 0.155), G(0, 0.750, 0.198), 0.011, shade(IVORY, 0.8), "chest", 5)
+    if archer:
+        return with_bow(o, rnd)
     # The cleaver: somebody's hoe blade, once
     a, z = G(-0.285, 0.302, 0.075), G(-0.292, 0.300, 0.265)
     o.b.tube([a, a.lerp(z, 0.5), z], [0.012, 0.013, 0.012], 6, (0.12, 0.088, 0.06))
@@ -381,5 +410,5 @@ def zombie():
 
 
 noise.seed_set(1)
-for make in (goblin, lambda: goblin(True), zombie):
+for make in (goblin, lambda: goblin(True), lambda: goblin(archer=True), zombie):
     make()

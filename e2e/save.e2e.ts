@@ -4,7 +4,9 @@ import { Play } from './play';
 test('progress is there after closing the page', async ({ play, page }) => {
   await play.start('Ash');
   await play.give([{ item: 'meat', count: 2 }, { item: 'ironBlade', count: 1 }], { wood: 9 });
-  await play.use('campfire', 'Craft');
+  await page.evaluate(() => window.__reclaimer.game.state.told.push('bess-hello'));
+  await play.use('campfire', 'Talk');
+  await play.press(play.modal.getByRole('button', { name: 'Cook something' }));
   await play.press(play.modal.getByRole('button', { name: 'Roast' }));
   await play.closeModal();
   await expect.poll(async () => (await play.state()).bag).toContain('roastMeat 1');

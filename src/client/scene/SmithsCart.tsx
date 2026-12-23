@@ -1,4 +1,4 @@
-// The smith's cart, where the goblins gave up on it, and the way they dragged it there from the road.
+// The party's cart, where the goblins gave up on it, and the way they dragged it there from the road.
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import type { ClueConfig } from '../../core/config';
@@ -9,7 +9,7 @@ import { OwnModel } from './Forest';
 
 const { cart } = config.zone;
 const h = (x: number, z: number) => world.heightAt(x, z);
-const LOOKS: Partial<Record<ClueConfig['look'], string>> = { roadCamp: 'road_camp', tongs: 'tongs', anvilBlock: 'anvil_block' };
+const LOOKS: Partial<Record<ClueConfig['look'], string>> = { roadCamp: 'road_camp', tongs: 'tongs', anvilBlock: 'anvil_block', cart: 'smith_cart' };
 
 /** Half the distance between the wheels, and how wide each sinks in. */
 const AXLE = 0.78;
@@ -75,15 +75,14 @@ export function SmithsCart() {
   const ruts = useMemo(makeRuts, []);
   return (
     <>
-      <OwnModel path="outpost/smith_cart.glb" position={[cart.x, h(cart.x, cart.z), cart.z]} rotation={[0, cart.yaw, 0]} />
       <mesh geometry={ruts}>
         <meshBasicMaterial vertexColors transparent depthWrite={false} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-4} polygonOffsetUnits={-4} />
       </mesh>
       {cart.clues.map(({ id, look, x, z, yaw }) => (
         <group key={id} position={[x, h(x, z), z]} rotation={[0, yaw ?? 0, 0]} {...clickable(id, 'interact')}>
           <OwnModel path={`outpost/${LOOKS[look]}.glb`} scale={look === 'tongs' ? 1.35 : 1} />
-          <mesh position={[0, 0.35, 0]} visible={false}>
-            <boxGeometry args={[1.3, 0.7, 1.3]} />
+          <mesh position={[0, look === 'cart' ? 0.7 : 0.35, 0]} visible={false}>
+            <boxGeometry args={look === 'cart' ? [2.4, 1.4, 3] : [1.3, 0.7, 1.3]} />
           </mesh>
         </group>
       ))}

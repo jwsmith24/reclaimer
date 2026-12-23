@@ -3,8 +3,8 @@ import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, BuildingId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, UpgradeId, WorkOutput } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
-import { autoTarget, canFellOldTrees, canPay, costText, escortOf, hasAbility, hasStrongboxKey, hasWorker, nearestInteraction, nextTalk, totalArmor } from '../../core/interact';
-import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { autoTarget, canFellOldTrees, canPay, costText, escortOf, hasAbility, hasStrongboxKey, hasWorker, nearestInteraction, newsOf, nextTalk, turnsIn, totalArmor } from '../../core/interact';
+import { AmuletIcon, AnvilIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, CheckIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HammerIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlankIcon, PlateIcon, PurseIcon, QuestIcon, RoastIcon, SatchelIcon, SawIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -92,6 +92,7 @@ export function PlayerFrame() {
 /** Whoever is out with you, and how they are bearing up. */
 export function CompanionFrame() {
   const who = useGame((s) => escortOf(s, config));
+  const cut = useGame((s) => s.seal && Math.floor((100 * s.seal.done) / config.zone.crypt.interior.seal.seconds));
   if (!who) return null;
   const { hp, maxHp, down, following } = who.escort;
   return (
@@ -99,11 +100,11 @@ export function CompanionFrame() {
       <div className="unit-body">
         <div className="unit-name">
           <span className="player-name">{who.name}</span>
-          <span className="dim">{down ? 'Down!' : following ? '' : 'Waiting'}</span>
+          <span className="dim">{down ? 'Down!' : cut !== null ? `The seal: ${cut}%` : following ? '' : 'Waiting'}</span>
         </div>
         <Bar value={hp} max={maxHp} cls="hp" />
       </div>
-      {!down && following && (
+      {!down && following && cut === null && (
         <button onClick={() => sendIntent({ type: 'escort', who: who.id, come: false })} data-tip="They stay where they are until you come back for them.">
           Wait here
         </button>
@@ -123,6 +124,16 @@ export function CombatFlash() {
   }, [engaged]);
   // Re-keying remounts the div, which restarts the CSS animation.
   return flashKey ? <div key={flashKey} className="combat-flash" /> : null;
+}
+
+/** For somebody who has been up that road before. */
+export function SkipRide() {
+  const riding = useGame((s) => s.road?.phase === 'riding');
+  return riding ? (
+    <button className="skip-ride" onClick={() => sendIntent({ type: 'skipRoad' })}>
+      Skip to the outpost
+    </button>
+  ) : null;
 }
 
 /** Black for a moment while you go through the crypt's door. */
@@ -452,7 +463,7 @@ function EquipmentPanel() {
 const waiting = (e: EnemyEntity) => e.state === 'idle' && !!config.enemies.types[e.enemyType].riseSeconds;
 
 /** Height of the name over each creature. */
-const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, brute: 2.6, zombie: 2.25, spider: 1.75 };
+const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, goblinArcher: 1.75, brute: 2.6, zombie: 2.25, spider: 1.75 };
 
 export function Nameplates() {
   const plates = useGame((s) => {
@@ -472,7 +483,7 @@ export function Nameplates() {
   );
 }
 
-/** The names of people nearby, marked if they have something new to say. */
+/** The names of people nearby, with a mark over them if there is a reason to go and talk to them. */
 export function PersonPlates() {
   const near = useGame((s) => {
     const p = localPlayer(s)!;
@@ -480,18 +491,32 @@ export function PersonPlates() {
       .flatMap((who) => {
         const e = s.entities[who.id];
         if (e?.type !== 'structure') return [];
-        const news = !e.spent && !!nextTalk(who, s);
-        return dist(e.pos, p.pos) < (news ? 40 : 14) ? [`${who.id}${news ? '!' : ''}`] : [];
+        const news = e.spent ? null : newsOf(who, s);
+        return dist(e.pos, p.pos) < (news ? 40 : 14) ? [`${who.id} ${news ?? ''}`] : [];
       })
       .join();
   });
-  return (near ? near.split(',') : []).map((n) => <PersonPlate key={n.replace('!', '')} id={n.replace('!', '')} news={n.endsWith('!')} />);
+  return (near ? near.split(',') : []).map((n) => {
+    const [id, news] = n.split(' ');
+    return <PersonPlate key={id} id={id} news={news as keyof typeof NEWS_ICON | ''} />;
+  });
 }
 
-function PersonPlate({ id, news }: { id: string; news: boolean }) {
+const NEWS_ICON = { turnIn: <CheckIcon />, quest: <QuestIcon />, talk: <TalkIcon /> };
+
+function PersonPlate({ id, news }: { id: string; news: keyof typeof NEWS_ICON | '' }) {
   const ref = useRef<HTMLDivElement>(null);
+  const onRoad = useGame((s) => !!s.road);
   const [said, setSaid] = useState<string | null>(null);
-  useEffect(() => onGameEvent((e) => e.type === 'said' && e.entityId === id && setSaid(e.text)), [id]);
+  useEffect(
+    () =>
+      onGameEvent((e) => {
+        // One at a time, or a small screen fills up with talk.
+        if (e.type === 'said') setSaid(e.entityId === id ? e.text : null);
+        else if (e.type === 'travelled') setSaid(null);
+      }),
+    [id],
+  );
   useEffect(() => {
     if (!said) return;
     const t = setTimeout(() => setSaid(null), 2500 + said.length * 55);
@@ -504,8 +529,9 @@ function PersonPlate({ id, news }: { id: string; news: boolean }) {
   return (
     <div ref={ref} className="nameplate person-plate">
       {said && <div className="said">{said}</div>}
-      {news && <TalkIcon />}
-      <div className="np-name">{config.people.find((who) => who.id === id)!.name}</div>
+      {news && NEWS_ICON[news]}
+      {/* With all of them around the wagon, only whoever is speaking. */}
+      {(said || !onRoad) && <div className="np-name">{config.people.find((who) => who.id === id)!.name}</div>}
     </div>
   );
 }
@@ -699,6 +725,7 @@ export function ZoneLabel() {
     const z = config.zone;
     const below = world.below(p.pos);
     if (below) return below === 'crypt' ? CRYPT_NAME : MINE_NAME;
+    if (s.road) return z.road.name;
     if (p.pos.z < 0) return z.outpost.name;
     const c = z.camp;
     if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < c.radius) return `${z.name}: The Old Ore Camp`;
@@ -849,7 +876,8 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   campfire: { verb: 'Craft', icon: <FlameIcon /> },
   cryptDoor: { verb: 'Enter', icon: <DoorIcon /> },
   cryptExit: { verb: 'Leave', icon: <DoorIcon /> },
-  tomb: { verb: 'Open', icon: <TombIcon /> },
+  tomb: { verb: 'Push', icon: <TombIcon /> },
+  wagon: { verb: 'Climb up', icon: <DoorIcon /> },
   clue: { verb: 'Search', icon: <LanternIcon /> },
   hunter: { verb: 'Search', icon: <LanternIcon /> },
   person: { verb: 'Talk', icon: <TalkIcon /> },
@@ -877,10 +905,12 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };
   if (e.type === 'structure') {
     if (e.escort?.down) return { verb: 'Help up', icon: <BandageIcon /> };
+    if (e.structure === 'person' && turnsIn(nextTalk(config.people.find((who) => who.id === e.id)!, s), s)) return { verb: 'Turn in', icon: <CheckIcon /> };
     if (e.structure === 'plot' && e.plot) {
       if (s.buildings[e.plot].built) return BUILDING_ACTION[e.plot];
-      return { verb: !s.buildings[e.plot].construction && hasWorker(config.buildings.buildings[e.plot], s) ? 'Repair' : 'Look', icon: <HammerIcon /> };
+      return { verb: !s.buildings[e.plot].construction && hasWorker(config.buildings.buildings[e.plot], s) ? (config.buildings.buildings[e.plot].ruin ? 'Repair' : 'Build') : 'Look', icon: <HammerIcon /> };
     }
+    if (e.structure === 'tomb' && !s.flags.tombUnsealed) return { verb: 'Unseal', icon: <TombIcon />, locked: !escortOf(s, config) || !!s.seal };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
     if (e.structure === 'job') {

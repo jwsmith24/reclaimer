@@ -50,6 +50,7 @@ export function play(from: Save | null) {
     }
   }
   if (from) game.load(from);
+  else game.takeTheRoad();
   saveStatus.set('on');
   try {
     localStorage.setItem(OWNER, ME);

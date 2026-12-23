@@ -1,12 +1,12 @@
 {
   "workOrderSpeed": 1,
   "builder": "edda",
-  "builderHint": "Nobody here can mend anything. The carpenter won't be long.",
+  "builderHint": "There is no carpenter here to repair it.",
   "buildings": {
     "lumberYard": {
       "name": "Lumber Yard",
       "description": "Saws wood into planks, and makes bows and arrows.",
-      "ruin": "A heap of logs, and most of a workbench. There is one on the trestle, waiting to be sawn. It has waited long enough to grow moss.",
+      "ruin": "Logs, and most of a workbench. The one on the trestle has grown moss.",
       "cost": {
         "wood": 20
       },
@@ -44,22 +44,23 @@
         }
       ],
       "worker": "edda",
-      "wantedHint": "The saw is here, but nobody to work it. They will be back.",
+      "wantedHint": "A saw, and nobody to work it.",
       "lockedHints": {
-        "hunterFound": "Edda is a bowyer as well, but nobody has given her a reason to be one lately."
+        "hunterFound": "Edda can make bows as well. She'd need a reason."
       }
     },
     "forge": {
       "name": "Forge",
       "description": "Works ore into weapons, tools, and armor, and wolf pelts into whatever goes under it.",
-      "ruin": "The hearth is sound. The chimney is mostly beside it, and the roof is mostly in the doorway. Whoever left took the anvil with them.",
+      "ruin": "The hearth is sound. The chimney is lying next to it. Whoever left took the anvil.",
       "cost": {
         "plank": 10,
         "ore": 15
       },
       "buildSeconds": 30,
       "worker": "joss",
-      "wantedHint": "A forge is no use without a smith.",
+      "after": { "flags": ["cartFound"] },
+      "wantedHint": "A forge is no use without an anvil. Yours was on the cart.",
       "maxQueued": 5,
       "workOrders": [
         {
@@ -141,21 +142,19 @@
       ],
       "lockedHints": {
         "leatherwork": "Joss can work leather as well. Ask him about it.",
-        "notesRead": "The mine's smiths knew more than blades. Whatever they wrote down is locked in a strongbox at the old ore camp."
+        "notesRead": "The mine's smiths knew more than blades. Their notes are locked in a strongbox at the old ore camp."
       }
     },
     "study": {
       "name": "Research Station",
-      "description": "Anna's books, her instruments, and a table with the whole Reach on it. She inks in what you have walked.",
-      "ruin": "Somebody once kept papers here. There is a wall of pigeonholes, and pigeons in them. They look at you as if you were late.",
+      "description": "A table with the whole Reach on it. Anna inks in what you have walked.",
       "cost": {
         "wood": 10,
         "plank": 5
       },
       "buildSeconds": 30,
       "worker": "anna",
-      "after": "amuletFound",
-      "wantedHint": "The pigeons have no plans to leave. Somebody would have to want the place more than they do.",
+      "after": { "told": ["anna-back"], "built": ["lumberYard", "forge"] },
       "maxQueued": 1,
       "workOrders": []
     }

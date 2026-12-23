@@ -107,14 +107,18 @@ export class World {
   readonly palisade: Wall[] = [];
   /** The walls and the line across the gate, which close the ring. */
   private readonly ring: Wall[];
-  private stream: { a: Vec2 & { level: number }; b: Vec2 & { level: number } }[] = [];
+  /** Level ground from the end of the road to the wall, which nobody gets to walk on. */
+  private readonly wayIn: Rect;
+  /** The middle of the stream, a point to every meter or so, and how high the water stands there. */
+  stream: (Vec2 & { level: number })[] = [];
 
   constructor(zone: ZoneConfig, jobs: JobConfig[] = []) {
     this.zone = zone;
     const o = zone.outpost;
     const g = o.gateHalfWidth;
-    this.walkable = [zone.forest, { minX: -g, maxX: g, minZ: -1, maxZ: 1 }, ...zone.crypt.interior.rooms, ...zone.mine.interior.rooms];
+    this.walkable = [zone.forest, { minX: -g, maxX: g, minZ: -1, maxZ: 1 }, ...zone.crypt.interior.rooms, ...zone.mine.interior.rooms, zone.road.area];
 
+    this.wayIn = { minX: -9, maxX: 9, minZ: zone.road.area.maxZ, maxZ: o.minZ + 1 };
     const corners = o.corners.map(([x, z]) => ({ x, z }));
     for (let i = 1; i < corners.length; i++) this.palisade.push({ a: corners[i - 1], b: corners[i] });
     this.ring = [...this.palisade, { a: corners[corners.length - 1], b: corners[0] }];
@@ -153,22 +157,44 @@ export class World {
     this.runStream();
     this.circles.push({ ...zone.mill.wheel, r: 1.1 });
     this.generateTrees();
+    this.lineRoad();
   }
 
   /** Lets the water find its level: below the ground on both sides, and never uphill. */
   private runStream() {
+    const { stream: way, pond } = this.zone;
+    const points: Vec2[] = [];
+    // A smooth line through all of them
+    for (let i = 1; i < way.length; i++) {
+      const [a, b, c, d] = [way[i - 2] ?? way[i - 1], way[i - 1], way[i], way[i + 1] ?? way[i]];
+      const steps = Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 1.1);
+      for (let k = i === 1 ? 0 : 1; k <= steps; k++) {
+        const t = k / steps;
+        const on = (n: 0 | 1) => 0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t);
+        points.push({ x: on(0), z: on(1) });
+      }
+    }
     let level = Infinity;
-    const points = this.zone.stream.map(([x, z]) => {
-      level = Math.min(level - 0.02, this.hillsAt(x, z) - 0.4);
-      return { x, z, level };
+    this.stream = points.map((p) => {
+      // As low as the lower bank, and the pond as low as all of its shore
+      const inPond = dist(p, pond) < pond.r;
+      const [mid, reach] = inPond ? [pond, pond.r + 2.4] : [p, 2.2];
+      const round = Array.from({ length: 16 }, (_, k) => this.hillsAt(mid.x + Math.cos((k * Math.PI) / 8) * reach, mid.z + Math.sin((k * Math.PI) / 8) * reach));
+      // On a steep fall the ground downhill is no bank.
+      const banks = Math.max(Math.min(...round), inPond ? -Infinity : this.hillsAt(p.x, p.z) - 0.5);
+      level = Math.min(level - 0.004, Math.min(banks, this.hillsAt(p.x, p.z)) - 0.3);
+      return { ...p, level };
     });
-    this.stream = points.slice(1).map((b, i) => ({ a: points[i], b }));
   }
 
-  /** How far it is to the middle of the stream, and how high the water stands there. Null well away from it. */
+  /** How far it is to the middle of the stream, or to the open water of its pond, and how high the water stands there. Null well away from it. */
   toStream(p: Vec2): { gap: number; level: number } | null {
     let best: { gap: number; level: number } | null = null;
-    for (const { a, b } of this.stream) {
+    const { pond } = this.zone;
+    const shore = Math.max(0, dist(p, pond) - pond.r);
+    if (this.stream.length && shore < VALLEY) best = { gap: shore, level: this.stream[this.stream.length - 1].level };
+    for (let i = 1; i < this.stream.length; i++) {
+      const [a, b] = [this.stream[i - 1], this.stream[i]];
       if (p.x < Math.min(a.x, b.x) - VALLEY || p.x > Math.max(a.x, b.x) + VALLEY || p.z < Math.min(a.z, b.z) - VALLEY || p.z > Math.max(a.z, b.z) + VALLEY) continue;
       const at = nearestOn({ a, b }, p);
       const gap = dist(at, p);
@@ -239,6 +265,23 @@ export class World {
     }
   }
 
+  /** The woods on both sides of the road from the south. They come after all the others, which are known by their number. */
+  private lineRoad() {
+    const { area, trees, cart, from } = this.zone.road;
+    const rand = mulberry32(trees.seed);
+    const spots: Vec2[] = [];
+    for (let i = 0; i < trees.count * 8 && spots.length < trees.count; i++) {
+      const p = { x: (rand() - 0.5) * 84, z: area.minZ - 26 + rand() * (area.maxZ + 6 - area.minZ + 26) };
+      const scale = 0.85 + rand() * 0.75;
+      if (Math.abs(p.x) < trees.openHalfWidth + rand() * 3.5 || spots.some((t) => dist(t, p) < 3.1)) continue;
+      // Room to drag a cart through
+      if (dist(nearestOn({ a: { x: 0, z: this.zone.road.stop - cart.behind }, b: cart.takenTo }, p), p) < 2.6 && p.z > from) continue;
+      spots.push(p);
+      this.trees.push({ ...p, scale, border: true });
+      if (inRect(p, area)) this.circles.push({ ...p, r: this.zone.decor.treeRadius * scale });
+    }
+  }
+
   /** How far a point is from the way the smith's cart was dragged. */
   toRuts(p: Vec2): number {
     const { ruts } = this.zone.cart;
@@ -282,7 +325,7 @@ export class World {
     const c = this.zone.camp;
     const dCamp = Math.hypot(x - c.x, z - c.z);
     h = h * (0.4 + 0.6 * smoothstep(c.radius * 0.5, c.radius * 1.2, dCamp));
-    const outside = Math.min(dOut, ...this.walkable.map((r) => distToRect(x, z, r)));
+    const outside = Math.min(dOut, distToRect(x, z, this.wayIn), distToRect(x, z, this.zone.road.level), ...this.walkable.map((r) => distToRect(x, z, r)));
     if (outside > 1) h += (outside - 1) * 0.55 + Math.sin(x * 0.3) * Math.cos(z * 0.27) * Math.min(outside * 0.2, 1.5);
     return h;
   }

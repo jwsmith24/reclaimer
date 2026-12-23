@@ -2,6 +2,7 @@
 // movement prediction, and the orbit camera. The core validates every move.
 import { autoTarget, radiusOf, treeGap } from '../core/interact';
 import { angleDiff, dist, forward, yawTo } from '../core/world';
+import { seatAt } from '../core/road';
 import type { AbilityId, EnemyEntity, GameState, PlayerEntity, Vec2 } from '../core/types';
 import { debugging, config, game, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, world } from './store';
 
@@ -62,6 +63,8 @@ export const controller = {
   goalNearedAt: 0,
   /** Which way round the last obstacle we went, so as not to dither in front of it. */
   goalSide: 1,
+  /** The ride the camera has already been turned for, by when it began. */
+  rideSeen: 0,
   /** What to do once the core knows we have stopped, since moving would interrupt it. */
   onArrival: null as (() => void) | null,
 
@@ -183,6 +186,17 @@ export const controller = {
       const off = facing === course ? 0 : course - this.yaw;
       fwdIn = Math.round(Math.cos(off));
       strafeIn = Math.round(-Math.sin(off));
+    }
+    // On the wagon there is nothing to do but look around.
+    if (s.road?.phase === 'riding') {
+      this.pos = seatAt(config.zone.road, s.road, Date.now());
+      this.goal = null;
+      fwdIn = strafeIn = 0;
+      // From behind there would only be the cover to see.
+      if (this.rideSeen !== s.road.since) {
+        this.rideSeen = s.road.since;
+        Object.assign(this, { camYaw: 0.62, camPitch: 0.3, camDist: 9 });
+      }
     }
     this.moving = false;
     this.moveFwd = fwdIn;

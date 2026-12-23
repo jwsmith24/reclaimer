@@ -10,7 +10,9 @@ const tmp = new THREE.Color();
 const oreNodes = world.zone.nodes.filter((n) => n.type === 'rock' || n.type === 'richOre');
 const STONY_RADIUS = 4.5;
 const WIDTH = 240;
-const DEPTH = 270;
+const DEPTH = 315;
+/** Of the whole map, which reaches further north than south. */
+const MIDDLE = 29.5;
 
 function colorAt(x: number, z: number, n: number, out: THREE.Color) {
   const zone = world.zone;
@@ -30,12 +32,19 @@ function colorAt(x: number, z: number, n: number, out: THREE.Color) {
   else if (camp) out.set('#675f52').lerp(tmp.set('#55534a'), n);
   else if (outside) out.set('#3a412e').lerp(tmp.set('#454a36'), n);
   else out.set('#56603d').lerp(tmp.set('#4a4a34'), n);
+  // The road from the south, with two ruts in it.
+  if (z < -36) {
+    const off = Math.abs(x + Math.sin(z * 0.13) * 0.5);
+    if (off < 5) out.lerp(tmp.set('#6b5d49').lerp(new THREE.Color('#544a3a'), n), 0.9 * Math.min(1, (5 - off) / 2.4));
+    const rut = Math.abs(Math.abs(x) - 0.98);
+    if (rut < 0.8) out.lerp(tmp.set('#3f3528'), 0.55 * (1 - rut / 0.8));
+  }
   // Trampled bare by goblins, in front of the crypt.
   const { door } = zone.crypt;
   const yard = Math.hypot(x - door.x + 4, z - door.z);
   if (yard < 9) out.lerp(tmp.set('#5d5240'), 0.8 * Math.min(1, (9 - yard) / 4));
   // Where the smith's cart was dragged through.
-  if (x < 0 && x > -54 && z > 8 && z < 32) {
+  if (x > 20 && x < 60 && z > 43 && z < 96) {
     const ruts = world.toRuts({ x, z });
     if (ruts < 2.2) out.lerp(tmp.set('#4f4231'), 0.75 * Math.min(1, 2.2 - ruts));
   }
@@ -104,9 +113,9 @@ function finer(g: THREE.BufferGeometry) {
 
 export function Terrain() {
   const geometry = useMemo(() => {
-    const g = new THREE.PlaneGeometry(WIDTH, DEPTH, 160, 180);
+    const g = new THREE.PlaneGeometry(WIDTH, DEPTH, 160, 210);
     g.rotateX(-Math.PI / 2);
-    g.translate(0, 0, 52);
+    g.translate(0, 0, MIDDLE);
     const pos = g.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
     const rand = mulberry32(99);

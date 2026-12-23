@@ -110,7 +110,7 @@
       "health": 50,
       "energyPerSecond": 2,
       "restMultiplier": 1.5,
-      "seconds": 600
+      "seconds": 900
     }
   },
   "keys": {
@@ -127,7 +127,7 @@
   },
   "campfireRecipes": [
     { "output": "woodenSword", "count": 1, "verb": "Whittle", "cost": { "wood": 5 } },
-    { "output": "roastMeat", "count": 1, "verb": "Roast", "cost": { "meat": 2 }, "cooked": { "by": "bess", "cost": { "meat": 1 } } },
+    { "output": "roastMeat", "count": 1, "verb": "Roast", "cost": { "meat": 1 } },
     { "output": "arrow", "count": 10, "verb": "Fletch", "cost": { "wood": 2, "ore": 1 }, "requires": "hunterFound" }
   ],
   "upgrades": {

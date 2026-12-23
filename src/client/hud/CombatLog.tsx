@@ -15,7 +15,7 @@ const MAX_LINES = 100;
 /** Who an entity is, from the reader's point of view. */
 const isGoblin = (id: string) => {
   const e = gameStore.get()?.entities[id];
-  return e?.type === 'enemy' && (e.enemyType === 'goblin' || e.enemyType === 'brute');
+  return e?.type === 'enemy' && ['goblin', 'goblinArcher', 'brute'].includes(e.enemyType);
 };
 
 function nameOf(id: string): string {

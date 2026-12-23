@@ -235,7 +235,7 @@ describe('outpost', () => {
     game.drainEvents();
     game.handle({ type: 'build', entityId: p().id, building: 'lumberYard' });
     game.handle({ type: 'workOrder', entityId: p().id, building: 'lumberYard', output: 'plank', count: 1 });
-    expect(errors(game.drainEvents())).toEqual(['Already being repaired', 'Repair the Lumber Yard first']);
+    expect(errors(game.drainEvents())).toEqual(['Already being worked on', 'Repair the Lumber Yard first']);
     expect(game.state.stash.wood).toBe(23);
     game.state.stash.wood -= 20;
     advance(100);
@@ -938,7 +938,7 @@ describe('forge recipes from the ogre', () => {
     teleport(plot.pos.x, plot.pos.z + 3);
     locked.forEach(order);
     expect(queue).toHaveLength(1);
-    game.state.told.push('joss-saved');
+    game.state.told.push('joss-cart');
     const joss = game.state.entities.joss;
     teleport(joss.pos.x, joss.pos.z + 1.5);
     game.handle({ type: 'chat', entityId: p().id, targetId: 'joss' });
@@ -1020,12 +1020,12 @@ describe('Wolfhide Satchel', () => {
 describe('Roast Wolf', () => {
   const eatAt = (g: ReturnType<typeof setup>, bagIndex = 0) => g.game.handle({ type: 'eat', entityId: g.p().id, bagIndex });
 
-  it('is roasted at the campfire, and lifts health and energy for ten minutes', () => {
+  it('is roasted at the campfire, and lifts health and energy for fifteen minutes', () => {
     const g = setup();
     const { game, advance, p, teleport } = g;
     const food = game.cfg.items.food.roastMeat;
     const { maxHealth, restingEnergyRegenPerSecond } = game.cfg.player;
-    game.state.stash.meat = 4;
+    game.state.stash.meat = 2;
     const fire = Object.values(game.state.entities).find((e) => e.type === 'structure' && e.structure === 'campfire')!;
     teleport(fire.pos.x, fire.pos.z + 2);
     for (let i = 0; i < 3; i++) game.handle({ type: 'craft', entityId: p().id, item: 'roastMeat' });
@@ -1038,8 +1038,12 @@ describe('Roast Wolf', () => {
     p().energy = 0;
     advance(1000);
     expect(p().energy).toBeCloseTo(restingEnergyRegenPerSecond * food.restMultiplier + food.energyPerSecond, 0);
+    // One straight after the last would be wasted.
+    eatAt(g);
+    expect(p().bag[0]?.count).toBe(1);
+    expect(errors(game.drainEvents())).toContain('You are too full to eat another yet');
     // A second helping starts the clock again, and neither stacks nor heals.
-    advance(300_000);
+    advance(61_000);
     p().hp = 100;
     eatAt(g);
     expect([p().hp, p().maxHp]).toEqual([100, maxHealth + food.health]);

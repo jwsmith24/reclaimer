@@ -1,4 +1,4 @@
-"""Builds the wolf, the mine spider and the Mine Ogre in Blender, headless. Run from the repo root:
+"""Builds the wolf, the mine spider, the Mine Ogre and the wagon's mule in Blender, headless. Run from the repo root:
 
     uv run --python 3.13 --with bpy==5.3.1 --with numpy art/creatures.py
 
@@ -147,6 +147,98 @@ def wolf():
             for k in (-1, 0, 1):
                 w.spike(G(s * 0.16 + k * 0.028, 0.045, z), G(s * 0.16 + k * 0.031, 0.008, z + 0.035), 0.009, dark, bone, 4)
     w.export(OUT, "wolf", 0.45, 0.5)
+
+
+# --------------------------------------------------------------------------
+# A mule, for the wagon: 1.35 m at the shoulder, long in the ear, in a harness.
+
+MULE_BONES = [
+    ("hips", None, (0, 1.10, -0.62), (0, 1.14, -0.10)),
+    ("chest", "hips", (0, 1.14, -0.10), (0, 1.16, 0.46)),
+    ("neck", "chest", (0, 1.20, 0.46), (0, 1.58, 0.86)),
+    ("head", "neck", (0, 1.58, 0.86), (0, 1.34, 1.26)),
+    ("tail1", "hips", (0, 1.20, -0.86), (0, 0.55, -0.98)),
+]
+for side, s in (("l", 1), ("r", -1)):
+    MULE_BONES += [
+        (f"fu_{side}", "chest", (s * 0.15, 0.92, 0.46), (s * 0.15, 0.52, 0.46)),
+        (f"fl_{side}", f"fu_{side}", (s * 0.15, 0.52, 0.46), (s * 0.15, 0.10, 0.45)),
+        (f"hu_{side}", "hips", (s * 0.15, 1.02, -0.62), (s * 0.15, 0.56, -0.70)),
+        (f"hl_{side}", f"hu_{side}", (s * 0.15, 0.56, -0.70), (s * 0.15, 0.10, -0.64)),
+        (f"ear_{side}", "head", (s * 0.06, 1.66, 0.86), (s * 0.10, 1.95, 0.84)),
+    ]
+
+
+def mule():
+    parts = [
+        Lump("chest", (0, 1.06, 0.34), (0.225, 0.30, 0.30)),
+        Lump("chest", (0, 1.03, 0.0), (0.265, 0.30, 0.42)),
+        Lump("hips", (0, 1.04, -0.30), (0.255, 0.27, 0.36)),
+        Lump("hips", (0, 1.10, -0.62), (0.235, 0.255, 0.29)),
+        Lump("chest", (0, 1.27, 0.34), (0.09, 0.10, 0.22)),
+        Capsule("neck", (0, 1.14, 0.46), 0.205, (0, 1.56, 0.84), 0.125),
+        Capsule("head", (0, 1.57, 0.88), 0.118, (0, 1.42, 1.12), 0.088),
+        Capsule("head", (0, 1.42, 1.12), 0.082, (0, 1.32, 1.28), 0.072),
+        Capsule("tail1", (0, 1.22, -0.86), 0.035, (0, 0.98, -0.97), 0.030),
+        Lump("tail1", (0, 0.72, -0.98), (0.05, 0.24, 0.05)),
+    ]
+    for side, s in (("l", 1), ("r", -1)):
+        parts += [
+            Lump(f"fu_{side}", (s * 0.145, 0.92, 0.42), (0.10, 0.24, 0.15)),
+            Capsule(f"fu_{side}", (s * 0.15, 0.80, 0.45), 0.090, (s * 0.15, 0.52, 0.46), 0.060),
+            Capsule(f"fl_{side}", (s * 0.15, 0.52, 0.46), 0.058, (s * 0.15, 0.12, 0.45), 0.038),
+            Lump(f"fl_{side}", (s * 0.15, 0.05, 0.47), (0.058, 0.055, 0.072)),
+            Lump(f"hu_{side}", (s * 0.135, 0.92, -0.62), (0.12, 0.27, 0.21)),
+            Capsule(f"hu_{side}", (s * 0.15, 0.78, -0.64), 0.115, (s * 0.15, 0.56, -0.70), 0.064),
+            Capsule(f"hl_{side}", (s * 0.15, 0.56, -0.70), 0.060, (s * 0.15, 0.12, -0.64), 0.040),
+            Lump(f"hl_{side}", (s * 0.15, 0.05, -0.62), (0.056, 0.055, 0.070)),
+        ]
+    brown, dark, pale = (0.090, 0.062, 0.044), (0.022, 0.018, 0.016), (0.260, 0.215, 0.165)
+
+    def coat(p, n):
+        x, y, z = p.x, p.z, -p.y
+        c = mix(brown, shade(brown, 0.6), min(1, max(0, n.z * 0.7)))
+        if n.z < -0.2 and y > 0.6:
+            c = mix(c, pale, min(0.7, -n.z * 0.7))
+        if y < 0.5:
+            c = mix(c, dark, min(0.8, (0.5 - y) * 2.4))
+        if y < 0.10:
+            c = shade(dark, 1.6)
+        if z > 1.16 and y > 1.2:  # mealy nose
+            c = mix(c, pale, min(0.9, (z - 1.16) * 9))
+        if z < -0.95 and y < 0.95:
+            c = dark
+        return shade(c, 1 + 0.35 * noise.noise(p * 11) + 0.2 * noise.noise(p * 34))
+
+    m = Creature(MULE_BONES, parts, 0.030)
+    P, N, F = fuse(parts, 0.022, 6, 2600)
+    m.b.add(P, [coat(p, n) for p, n in zip(P, N)], N, F)
+    m.tie()
+    rnd = random.Random(3)
+    for s in (-1, 1):
+        m.lump((s * 0.088, 1.545, 0.985), (0.018, 0.020, 0.024), dark, "head", 5, 8)
+        m.lump((s * 0.042, 1.335, 1.345), (0.014, 0.018, 0.012), dark, "head", 4, 7)
+        side = "l" if s > 0 else "r"
+        m.b.tube([G(s * 0.055, 1.64, 0.86), G(s * 0.075, 1.75, 0.85), G(s * 0.098, 1.87, 0.845), G(s * 0.105, 1.96, 0.85)], [0.026, 0.042, 0.032, 0.004], 7, shade(brown, 0.9))
+        m.tie(f"ear_{side}")
+        m.b.tube([G(s * 0.062, 1.67, 0.885), G(s * 0.078, 1.76, 0.885), G(s * 0.098, 1.87, 0.872)], [0.008, 0.022, 0.006], 5, pale)
+        m.tie(f"ear_{side}")
+    for k in range(26):  # a mane that stands up by itself
+        t = k / 25
+        q = G(rnd.uniform(-0.015, 0.015), 1.34 + 0.33 * t, 0.36 + 0.42 * t)
+        m.b.tube([q, q + G(rnd.uniform(-0.03, 0.03), 0.085, -0.045)], [0.016, 0.003], 4, dark)
+        m.tie("neck" if t > 0.15 else "chest")
+    # Collar, straps and bridle
+    strap = (0.050, 0.030, 0.018)
+    ring = lambda c, rx, ry, tilt, r, bone, n=20: (m.b.tube([c + G(math.sin(k / n * math.tau) * rx, math.cos(k / n * math.tau) * ry, -math.cos(k / n * math.tau) * tilt) for k in range(n + 1)], [r] * (n + 1), 6, strap), m.tie(bone))
+    ring(G(0, 1.13, 0.53), 0.235, 0.325, 0.12, 0.042, "chest")
+    ring(G(0, 1.03, 0.10), 0.278, 0.312, 0.0, 0.014, "chest")
+    ring(G(0, 1.39, 1.165), 0.094, 0.094, -0.05, 0.010, "head", 14)
+    ring(G(0, 1.545, 0.93), 0.122, 0.135, -0.05, 0.010, "head", 14)
+    for s in (-1, 1):
+        m.b.tube([G(s * 0.24, 1.05, 0.50), G(s * 0.285, 1.02, 0.05), G(s * 0.275, 1.0, -0.55), G(s * 0.28, 0.92, -1.05)], [0.012] * 4, 5, strap)
+        m.tie()
+    m.export(OUT, "mule", 0.3, 0.5)
 
 
 # --------------------------------------------------------------------------
@@ -450,3 +542,4 @@ noise.seed_set(1)
 wolf()
 ogre()
 spider()
+mule()

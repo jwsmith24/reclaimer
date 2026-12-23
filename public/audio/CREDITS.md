@@ -38,3 +38,11 @@ None of them asks for credit. They have it anyway, with thanks. All were cut, le
 | [Tree chop, fall, thud](https://opengameart.org/content/tree-chop-fall-thud) | kheetor |
 | [20 Sword Sound Effects (Attacks and Clashes)](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas |
 | [Medieval Sound Effects: Weapon Textures](https://opengameart.org/content/medieval-sound-effects-weapon-textures) | Still North Media, shared by MedicineStorm |
+
+## Fanfares (`questDone.mp3`, `built.mp3`, `ambush.mp3`, `victory.mp3`)
+
+Written for the game in `art/fanfares.py`, and played with the samples of [FluidR3 GM](https://packages.debian.org/stable/fluid-soundfont-gm) by Frank Wen, under the MIT license.
+
+## Hand drum (`questStart.mp3`)
+
+Arranged for the game in `art/hand_drum.py` from CC0 recordings of a tabla by [dio_333](https://freesound.org/people/dio_333/) on Freesound (130405, 130418, 130422, 130429), as they come with [Sonic Pi](https://sonic-pi.net).
