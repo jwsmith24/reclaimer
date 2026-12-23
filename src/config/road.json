@@ -1,5 +1,5 @@
 {
-  "name": "The Thornford Road",
+  "name": "The Harrow's Watch Road",
   "z": -50,
   "level": {
     "minX": -150,
@@ -33,7 +33,7 @@
   "ride": [
     {
       "at": 1.5,
-      "text": "That's Thornford. Don't blink."
+      "text": "That's Harrow's Watch. Don't blink."
     },
     {
       "at": 6,
@@ -44,5 +44,5 @@
       "text": "If he offers you tea, it's coming out of your pay."
     }
   ],
-  "arrived": "Thornford. Nobody looks up."
+  "arrived": "Harrow's Watch. Nobody looks up."
 }

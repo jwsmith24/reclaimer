@@ -12,7 +12,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-You arrive in Thornford on the timber wagon, with a wooden sword, five gold, and a contract from the mining company: clear out the old mine, so that miners can work it. J. Pell at the company's office has the details. The ogre in front of the mine is more than you can manage yet, so take smaller work from the notice board, put the money into gear, and go back for it. The town is safe. North of it is Thornwood, which isn't. The road and the hills beyond the forest are lost in mist, and that is as far as you can go.
+You arrive in Harrow's Watch on the timber wagon, with a wooden sword, five gold, and a contract from the mining company: clear out the old mine, so that miners can work it. J. Pell at the company's office has the details. The ogre in front of the mine is more than you can manage yet, so take smaller work from the notice board, put the money into gear, and go back for it. The town is safe. North of it is Thornwood, which isn't. The road and the hills beyond the forest are lost in mist, and that is as far as you can go.
 
 A short scene-setting card greets you once the world loads; sign the contract with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. If you have played before in this browser, it offers to continue instead. The ride can be skipped with a button.
 
@@ -138,7 +138,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `road.json` | The road through town, and the ride in on it |
 | `mine.json` | The old mine: rooms, fungus, cocoons, ore, and spiders |
 | `jobs.json` | Things to burn: the nests in the mine and the goblins' totem |
-| `people.json` | The people of Thornford: where they stand and work, everything they say and in what order. `trade` is what they do for you, and what they say when you come up to them |
+| `people.json` | The people of Harrow's Watch: where they stand and work, everything they say and in what order. `trade` is what they do for you, and what they say when you come up to them |
 | `rumors.json` | What the board says of a pack you dropped |
 | `quests.json` | Every quest: its notice, who it is from, its steps, what it pays, and how soon it is wanted again |
 

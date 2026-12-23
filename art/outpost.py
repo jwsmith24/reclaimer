@@ -1161,7 +1161,7 @@ def houses():
         b.log(G(-2.7, -0.1, z), G(-2.7, 1.6, z), 0.07, 0.06, DARK, 6)
     save(b, "house_b")
 
-    # The office: the only building in Thornford with a slate roof, and lamps on both sides of the door
+    # The office: the only building in Harrow's Watch with a slate roof, and lamps on both sides of the door
     b, rnd = Builder(), random.Random(73)
     shell(b, rnd, -3.0, 3.0, -2.2, 2.0, 2.9, 4.9)
     gable_roof(b, rnd, -3.0, 3.0, -2.2, 2.0, 2.9, 4.9, lambda b, rnd, x0, x1, low, high: boards(b, rnd, x0, x1, low, high, 9, (0.075, 0.082, 0.092), 0.0, 0.36), 0.5)

@@ -165,7 +165,7 @@ const CODE_TROUBLE: Record<CodeProblem, string> = {
   'not-a-code': 'That isn’t a save code. One starts with RCL1.',
   damaged: 'Part of that code is missing or changed. Try copying all of it again.',
   unreadable: 'There is no progress in that code that this game can read.',
-  outdated: 'That code is from before Thornford was rebuilt, and nothing in it fits the game any more.',
+  outdated: 'That code is from before Harrow\'s Watch was rebuilt, and nothing in it fits the game any more.',
   newer: 'That code is from a newer version of the game. Reload the page to get that version.',
 };
 

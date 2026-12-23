@@ -8,7 +8,7 @@
     "reward": {
       "gold": 120
     },
-    "lead": "The Thornford Mining Company has a mine it can't use. Make it safe for the miners. Payment when it's done, not before.",
+    "lead": "The Harrow's Watch Mining Company has a mine it can't use. Make it safe for the miners. Payment when it's done, not before.",
     "steps": [
       {
         "text": "See Pell at the mining company's office",
@@ -93,7 +93,7 @@
         }
       },
       {
-        "text": "See Anna safely back to Thornford, and get paid",
+        "text": "See Anna safely back to Harrow's Watch, and get paid",
         "doneWhen": {
           "type": "told",
           "talk": "anna-back"

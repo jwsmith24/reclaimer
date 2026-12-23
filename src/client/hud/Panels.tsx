@@ -844,7 +844,7 @@ export function HelpPanel() {
           ))}
         </tbody>
       </table>
-      <p className="hint">Thornford is safe ground. There is work on the notice board.</p>
+      <p className="hint">Harrow's Watch is safe ground. There is work on the notice board.</p>
     </div>
   );
 }
