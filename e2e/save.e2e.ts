@@ -50,6 +50,8 @@ test('only the last tab opened keeps progress', async ({ play, page, context }) 
 });
 
 test('a save code takes progress to another browser', async ({ play, page, context, browser, browserName, contextOptions }) => {
+  // It opens the game five times over.
+  test.slow();
   if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await play.start('Ash');
   await play.give([{ item: 'ore', count: 5 }], { wood: 9 });

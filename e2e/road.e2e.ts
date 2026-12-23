@@ -1,7 +1,7 @@
 import { expect, test } from './test';
 
 test('a new game begins on the timber wagon, which sets you down in town', async ({ play, page }) => {
-  await play.start('', true);
+  await play.start('', 'road');
   await expect(page.locator('.zone-label')).toContainText('The Emerald Road');
   await expect(page.locator('.said')).toContainText("Don't blink");
   // Nothing you press moves you.
@@ -18,7 +18,7 @@ test('a new game begins on the timber wagon, which sets you down in town', async
 });
 
 test('the ride can be skipped, and is never seen again once saved', async ({ play, page }) => {
-  await play.start('', true);
+  await play.start('', 'road');
   await play.press(page.locator('.skip-ride'));
   await expect(page.locator('.skip-ride')).toHaveCount(0);
   await expect(page.locator('.zone-label')).toContainText('Sanctuary');

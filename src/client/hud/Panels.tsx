@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
 import type { BagSlot, DebugKey, ItemId, Material, Quest, ShopId, StackPlace, Wares } from '../../core/types';
 import { isFood, isGear, isMaterial, isUpgrade, MATERIALS } from '../../core/types';
-import { canAskOf, dueFrom, escortOf, nextTalk, noticesUp, stockOf, turnsIn, valueOf } from '../../core/interact';
+import { canAskOf, dueFrom, escortOf, nextTalk, noticesUp, sentFor, stockOf, turnsIn, valueOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { charted, FINDS, isExplored, isMapped, PLACES } from '../chart';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -309,6 +309,7 @@ function BoardPanel() {
   // As one string, so that it only changes when a notice goes up or comes down
   const up = useGame((s) => noticesUp(s, config).map((q) => q.id).join());
   const notices = quests.filter((q) => up.split(',').includes(q.id));
+  const waiting = useGame((s) => sentFor(s, config)?.name);
   const accept = (questId: string) => (
     <button className="primary" onClick={() => sendIntent({ type: 'acceptQuest', questId })}>
       Take it
@@ -316,7 +317,7 @@ function BoardPanel() {
   );
   return (
     <Modal title="Notice Board" onClose={close} wide>
-      {!notices.length && !rumors.length && <p className="dim">Nothing but old nails. There will be more work in a while.</p>}
+      {!notices.length && !rumors.length && <p className="dim">{waiting ? `See ${waiting} first, about the work you came for. The rest will keep.` : 'Nothing but old nails. There will be more work in a while.'}</p>}
       <div className="notice-cards">
         {rumors.map((r) => {
           const quest = quests.find((q) => q.leadId === r.id);

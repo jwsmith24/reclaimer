@@ -276,6 +276,12 @@ onGameEvent((e) => {
   }
 });
 
+// Wherever you come out, you look the way you face. Off the wagon that is not the way you were looking.
+onGameEvent((e) => {
+  // The correction just before said which way that is. The state isn't here yet.
+  if (e.type === 'travelled' && e.entityId === gameStore.get()?.playerId) controller.yaw = controller.camYaw = controller.lastSent.yaw;
+});
+
 // --------------------------------------------------------------------------
 // Keyboard
 

@@ -78,6 +78,8 @@ export interface UiState {
   untracked: string[];
   /** Quests as they were taken on or picked to be tracked, latest first. There is only room to show a few. */
   lately: string[];
+  /** Has asked to be set down, and will be once it has gone dark. */
+  alighting: boolean;
   debugOpen: boolean;
   helpOpen: boolean;
   /** Played with fingers rather than a mouse. */
@@ -103,6 +105,7 @@ export const uiStore = createStore<UiState>({
   questsOpen: false,
   untracked: [],
   lately: [],
+  alighting: false,
   debugOpen: false,
   helpOpen: !touchFirst,
   touch: touchFirst,

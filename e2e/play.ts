@@ -76,14 +76,17 @@ export class Play {
     });
   }
 
-  /** Begins a new game, in town unless it is about the road there. */
-  async start(name = '', road = false) {
+  /** Begins a new game, in town and with Pell already seen, unless it is about the road there or about Pell. */
+  async start(name = '', from: 'town' | 'pell' | 'road' = 'town') {
     await this.page.goto('/');
     await this.begin(name);
-    if (road) return;
+    if (from === 'road') return;
     await this.page.evaluate(() => window.__reclaimer.game.handle({ type: 'skipRoad', entityId: 'player-1' }));
     // Until the page has caught up, it holds the hero to the wagon.
     await expect(this.page.locator('.skip-ride')).toHaveCount(0);
+    if (from === 'pell') return;
+    await this.page.evaluate(() => window.__reclaimer.game.state.told.push('pell-hello'));
+    await expect(this.page.locator('.quest-tracker')).not.toContainText('See Pell');
   }
 
   /** Takes the contract, from the opening screen. */

@@ -144,14 +144,20 @@ test('the goblins in the clearing are dealt with, totem and all', async ({ play,
 });
 
 test('the mine is cleared for Pell, who pays for it once', async ({ play, page }) => {
-  await play.start();
+  await play.start('', 'pell');
   // It is what you came for, so it is yours from the start.
   await expect(page.locator('.quest-tracker')).toContainText('See Pell');
-  await play.use('pell', 'Talk');
+  await play.use('board', 'Read');
+  await expect(play.modal).toContainText('See J. Pell first');
+  await play.closeModal();
+  await play.use('pell', 'Turn in');
   await expect(play.modal).toContainText('The last one was taller');
   await play.say('Go on');
   await play.say("I'll see to it");
   await expect(page.locator('.quest-tracker')).toContainText('Find the old ore camp');
+  await play.use('board', 'Read');
+  await expect(play.modal.locator('.notice-card').first()).toBeVisible();
+  await play.closeModal();
   await page.evaluate(() => {
     const { state } = window.__reclaimer.game;
     state.flags.ogreDefeated = true;

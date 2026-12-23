@@ -5,7 +5,7 @@ import { nearestInteraction } from './interact';
 import { onWagon, wagonAt } from './road';
 import { readSave } from './save';
 import type { EnemyEntity, GameEvent, PlayerEntity, StructureEntity, Vec2 } from './types';
-import { dist } from './world';
+import { dist, isFacing } from './world';
 
 let game: Game;
 let events: GameEvent[];
@@ -121,6 +121,8 @@ describe('the ride in', () => {
     const driver = game.cfg.people.find((w) => w.id === road.driver)!;
     expect(thing(road.driver)).toMatchObject({ pos: { x: driver.x, z: driver.z } });
     expect(thing(road.driver).spent).toBeFalsy();
+    // Looking at whoever is waiting
+    expect(isFacing(p().pos, p().yaw, thing('pell').pos, 2)).toBe(true);
     const from = { ...p().pos };
     game.handle({ type: 'move', entityId: p().id, pos: { x: from.x, z: from.z + 0.5 }, yaw: 0 });
     expect(p().pos.z).toBeGreaterThan(from.z);

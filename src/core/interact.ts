@@ -90,6 +90,13 @@ export const holds = (when: When | undefined, s: Story): boolean =>
     (when.jobs ?? []).every((id) => s.jobs.includes(id)) &&
     !(when.unless ?? []).some((f) => s.flags[f]));
 
+/** Whoever you came to town for, until you have seen them. */
+export const sentFor = (s: Pick<GameState, 'told'>, cfg: GameConfig): PersonConfig | undefined => {
+  const q = cfg.quests.find((x) => x.starts)!;
+  const { doneWhen: g } = q.steps[0];
+  return g.type === 'told' && !s.told.includes(g.talk) ? cfg.people.find((x) => x.id === q.from) : undefined;
+};
+
 /** The notices that are up on the board, waiting to be taken. */
 export const noticesUp = (s: Story & Pick<GameState, 'now'>, cfg: GameConfig): Quest[] =>
   s.quests.filter((q) => q.status === 'offered' && q.kind !== 'pack' && q.kind !== 'found' && (q.readyAt ?? 0) <= s.now && holds(cfg.quests.find((x) => x.id === q.id)?.when, s));
