@@ -1,6 +1,6 @@
 // The people of the outpost (art/folk.py). They are there once the core says so. Each stands at one
-// spot, busy with something, and looks round when you come near. Who they are is in people.json. The smith is
-// met out in the forest, by his cart, and has goblins to see to first. The scholar can be walked to the crypt and back.
+// spot, busy with something, and looks round when you come near. Who they are is in people.json.
+// The scholar can be walked to the crypt and back.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -423,11 +423,10 @@ function Person({ who }: { who: PersonConfig }) {
       else poseWaiting(rig, now, who.id);
     }
     else {
-      const { flags, buildings } = state;
-      const fighting = flags.cartAmbushed && !flags.smithSaved;
+      const { buildings } = state;
       const [order] = buildings.forge.queue;
       const forging = who.work?.x === x && !!order && !isLeather(order.output);
-      poseJoss(rig, now, fighting ? 'fighting' : forging ? 'forging' : null, { x, z });
+      poseJoss(rig, now, forging ? 'forging' : null, { x, z });
     }
     rig.settle(smoothing(dt, 14));
   });

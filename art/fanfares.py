@@ -1,10 +1,10 @@
 """
-Plays the short fanfares for a new quest, written out below, with an orchestra of samples.
+Plays the fanfares for the moments that matter, written out below, with an orchestra of samples.
 
-  python3 art/fanfares.py <FluidR3_GM.sf2> <folder>          all of them, to choose from
-  python3 art/fanfares.py <FluidR3_GM.sf2> <folder> heralds  only that one
+  python3 art/fanfares.py <FluidR3_GM.sf2> <folder>            all of them
+  python3 art/fanfares.py <FluidR3_GM.sf2> <folder> questDone  only that one
 
-Needs ffmpeg and fluidsynth. The one the game uses is public/audio/quest.mp3.
+Needs ffmpeg and fluidsynth. The game's are in public/audio.
 """
 import os
 import struct
@@ -41,18 +41,8 @@ def roll(voice, note, start, end, soft, loud, each=0.125):
 
 
 FANFARES = {
-    # Two drums, and the whole brass climbing to an open fifth
-    'charter': (112, [
-        *hits(TAIKO, [(0, 'D2', 127), (0.75, 'D2', 90), (1, 'D2', 120), (2, 'D2', 127), (2, 'A1', 127)]),
-        *hits(TIMPANI, [(0, 'D2', 115), (1, 'A2', 105), (2, 'D2', 125)]),
-        *hits('drums', [(2, CYMBAL, 92), (0, BASS_DRUM, 110), (2, BASS_DRUM, 120)]),
-        *line(HORN, [('D3 A3', 0.75), ('D3 A3', 0.25), ('F3 C4', 1), ('D3 A3 D4', 2.6)], 112),
-        *line(TROMBONE, [('D2 A2', 1), ('F2 C3', 1), ('D2 A2 D3', 2.6)], 112),
-        *line(TRUMPET, [('A4', 0.75), ('A4', 0.25), ('C5', 1), ('D5 A4', 2.6)], 96),
-        *line(STRINGS, [('D3 A3', 1), ('F3 C4', 1), ('D3 A3 D4 A4', 2.8)], 80),
-    ]),
-    # War drums first, and low brass coming in under them
-    'wardrums': (120, [
+    # War drums first, and low brass coming in under them: goblins out of the trees
+    'ambush': (120, [
         *hits(TAIKO, [(0, 'D2', 120), (0.5, 'D2', 80), (0.75, 'D2', 90), (1, 'D2', 122), (1.5, 'D2', 84), (1.75, 'D2', 94), (2, 'D2', 127), (2.5, 'D2', 110), (3, 'D2', 127), (3, 'G1', 127)]),
         *hits('drums', [(0, BASS_DRUM, 110), (1, BASS_DRUM, 114), (2, BASS_DRUM, 120), (3, BASS_DRUM, 127), (3, CYMBAL, 80)]),
         *line(TROMBONE, [(None, 1), ('D2 A2', 1), ('C2 G2', 1), ('D2 A2 D3', 2.8)], 118),
@@ -60,8 +50,8 @@ FANFARES = {
         *line(TUBA, [(None, 3), ('D2', 2.8)], 110),
         *line(CHOIR, [(None, 3), ('D3 A3 D4', 3)], 74),
     ]),
-    # One horn a long way off, answered by the rest
-    'horncall': (96, [
+    # One horn a long way off, answered by the rest: a quest turned in, or finished
+    'questDone': (96, [
         *line(HORN, [('D3', 0.5), ('A3', 1), ('G3', 0.25), ('A3', 0.25), ('D4', 2.6)], 108),
         *roll(TIMPANI, 'D2', 1, 2, 30, 105),
         *hits(TIMPANI, [(2, 'D2', 120)]),
@@ -70,8 +60,18 @@ FANFARES = {
         *line(TROMBONE, [(None, 2), ('G2 D3', 0.75), ('D2 A2 D3', 1.9)], 98),
         *line(STRINGS, [(None, 1), ('A3', 1), ('G3 B3 D4', 0.75), ('A3 D4 Gb4', 2)], 84),
     ]),
-    # Trumpets and a snare: quick, and the brightest of them
-    'heralds': (126, [
+    # Two drums, and the whole brass climbing to an open fifth: the ogre is dead
+    'victory': (112, [
+        *hits(TAIKO, [(0, 'D2', 127), (0.75, 'D2', 90), (1, 'D2', 120), (2, 'D2', 127), (2, 'A1', 127)]),
+        *hits(TIMPANI, [(0, 'D2', 115), (1, 'A2', 105), (2, 'D2', 125)]),
+        *hits('drums', [(2, CYMBAL, 92), (0, BASS_DRUM, 110), (2, BASS_DRUM, 120)]),
+        *line(HORN, [('D3 A3', 0.75), ('D3 A3', 0.25), ('F3 C4', 1), ('D3 A3 D4', 2.6)], 112),
+        *line(TROMBONE, [('D2 A2', 1), ('F2 C3', 1), ('D2 A2 D3', 2.6)], 112),
+        *line(TRUMPET, [('A4', 0.75), ('A4', 0.25), ('C5', 1), ('D5 A4', 2.6)], 96),
+        *line(STRINGS, [('D3 A3', 1), ('F3 C4', 1), ('D3 A3 D4 A4', 2.8)], 80),
+    ]),
+    # Trumpets and a snare: quick, and the brightest of them: a building stands
+    'built': (126, [
         *hits('drums', [(0, SNARE, 96), (0.33, SNARE, 66), (0.67, SNARE, 76), (1, SNARE, 104), (1.33, SNARE, 70), (1.67, SNARE, 82), (2, SNARE, 112), (2, CYMBAL, 90), (2, BASS_DRUM, 118)]),
         *hits(TIMPANI, [(0, 'D2', 110), (1, 'A2', 110), (2, 'D2', 124)]),
         *line(TRUMPET, [('D4 A4', 0.33), ('D4 A4', 0.33), ('D4 A4', 0.34), ('E4 B4', 0.5), ('G4 C5', 0.5), ('Gb4 A4 D5', 2.8)], 106),
@@ -79,6 +79,8 @@ FANFARES = {
         *line(TROMBONE, [('D2 A2', 1), ('C2 G2', 1), ('D2 A2 D3', 2.8)], 106),
     ]),
 }
+# As loud as the effects are, with the tail let go of before it gets long
+BRASS_BAND = 'atrim=0:4.2,afade=t=out:st=2.6:d=1.6,loudnorm=I=-16:TP=-1.5,aresample=44100'
 PPQ = 480
 
 
@@ -114,8 +116,6 @@ if __name__ == '__main__':
         with open(base + '.mid', 'wb') as f:
             f.write(midi(*FANFARES[name]))
         subprocess.run(['fluidsynth', '-ni', '-q', '-g', '0.5', '-r', '44100', '-o', 'synth.reverb.room-size=0.75', '-o', 'synth.reverb.level=0.6', '-F', base + '.wav', font, base + '.mid'], check=True)
-        # As loud as the effects are, with the tail let go of before it gets long
-        fx = 'atrim=0:4.2,afade=t=out:st=2.6:d=1.6,loudnorm=I=-16:TP=-1.5,aresample=44100'
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', base + '.wav', '-af', fx, '-ac', '2', '-b:a', '112k', base + '.mp3'], check=True)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', base + '.wav', '-af', BRASS_BAND, '-ac', '2', '-b:a', '112k', base + '.mp3'], check=True)
         os.remove(base + '.mid')
         os.remove(base + '.wav')

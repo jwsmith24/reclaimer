@@ -6,7 +6,7 @@
       "A generation ago the eastern border gave way, and everyone east of it left in a hurry, or didn\u2019t leave at all. Ask what came over and you\u2019ll hear plague, or bandits, or a sudden change of subject.",
       "Now the crown grants charters to whoever will reclaim the Reach. \u201cA charter,\u201d said the clerk, without looking up, \u201centitles the bearer to everything between the palisade and the ridge. The wolves were not consulted. Sign here.\u201d",
       "Your charter comes with a ruined outpost on the edge of Thornwood. Deep in the forest is an old mine, abandoned almost as soon as it was opened. They say something has been living in it since.",
-      "Nobody comes out here alone. With you are a carpenter, a cook, a scholar, a smith, two miners, two woodcutters, a clerk to count the money, and a corporal to see you as far as the gate. None of them has ever seen the place. All of them have heard about it."
+      "Nobody comes out here alone. With you are a carpenter, a cook, a scholar, a smith, two miners, two woodcutters, a clerk to count the money, and a corporal to see you as far as the gate. None of them has ever seen the place. Tied on behind the wagon is a cart, with the tools, the stores and the money for a year."
     ],
     "prompt": "Sign the charter"
   },
@@ -59,29 +59,31 @@
     "yaw": 0.75,
     "clear": 10,
     "near": 11,
-    "shout": "“They're coming back!” Joss picks up a hammer.",
+    "shout": "Two of them were left to mind the cart, and they mean to.",
     "ruts": [[25.2, 47.6], [30, 52.5], [34.5, 60], [41, 66], [43.5, 74.5], [49.5, 81.5], [54.5, 90.6]],
     "clues": [
       {
         "id": "cart-camp", "look": "roadCamp", "x": 24, "z": 46, "yaw": 0.4, "name": "Where They Stopped", "verb": "Search",
-        "text": "The raiders stopped here to see what they had. They slit his bedroll from end to end. They tried the stew Bess packed for him, one mouthful of it, and left the rest. Two deep ruts lead off between the trees, to the north-west.",
+        "text": "The raiders stopped here to see what they had. They slit the bedrolls from end to end. They tried the stew Bess had packed, one mouthful of it, and left the rest. Two deep ruts lead off between the trees, to the north-west.",
         "leadsTo": "cart-tongs", "heading": "north-west"
       },
       {
         "id": "cart-tongs", "look": "tongs", "x": 35.6, "z": 59.4, "yaw": 1.1, "name": "Things Shaken Loose", "verb": "Search",
-        "text": "Smith's tongs, two horseshoes, a scatter of nails. The ruts weave about, as if whoever was pulling couldn't agree on the way. Over the small prints goes one pair of large boots, running."
+        "text": "Smith's tongs, two horseshoes, a scatter of nails. The ruts weave about, as if whoever was pulling couldn't agree on the way."
       },
       {
         "id": "cart-block", "look": "anvilBlock", "x": 44.8, "z": 74.3, "yaw": 0.7, "name": "An Oak Block", "verb": "Search",
         "text": "The block an anvil stands on. It fell off here, and nobody stopped for it. One of the ruts is much deeper than the other. That wheel won't last."
+      },
+      {
+        "id": "cart-wreck", "look": "cart", "x": 57, "z": 93, "yaw": 0.75, "name": "The Stolen Cart", "verb": "Search",
+        "text": "The axle has snapped. The anvil is still aboard, because nobody could lift it. Everything else is gone: the strongbox, the tools, the stores. Small tracks lead away in single file, bent under a load, to the east and the ridge. Somebody has burned a mark into the tailboard. It is a tower with the top broken off."
       }
     ],
     "goblins": [
-      { "id": "cart-goblin-0", "from": { "x": 68.5, "z": 106.5 }, "to": { "x": 61.6, "z": 95.3 }, "atSmith": true },
-      { "id": "cart-goblin-1", "from": { "x": 63.0, "z": 110.5 }, "to": { "x": 58.6, "z": 98.0 }, "atSmith": true },
-      { "id": "cart-goblin-2", "from": { "x": 42.0, "z": 95.5 }, "to": { "x": 53.0, "z": 96.8 } }
-    ],
-    "smith": { "reach": 2.4, "swingSeconds": 1.9, "damageMin": 2, "damageMax": 4, "leaves": 0.35 }
+      { "id": "cart-goblin-0", "from": { "x": 68.5, "z": 106.5 }, "to": { "x": 61.6, "z": 95.3 } },
+      { "id": "cart-goblin-1", "from": { "x": 63.0, "z": 110.5 }, "to": { "x": 58.6, "z": 98.0 } }
+    ]
   },
   "hunter": {
     "x": -27, "z": 21, "yaw": 0.5, "clear": 4.2, "name": "Dead Ranger",
@@ -121,7 +123,7 @@
   },
   "stream": [[-111, 91.5], [-105, 90], [-99.5, 85], [-95, 84.5], [-91.5, 88.5], [-88, 92], [-83.5, 91.5], [-79, 88.5], [-75.5, 87], [-71.5, 86.5], [-67, 84], [-63.3, 80.3], [-60.8, 76.8], [-61.2, 74.1], [-63.73, 71.95], [-69.63, 66.55], [-72.2, 63.2], [-73, 59.4], [-71.8, 55.4], [-69.5, 50.5]],
   "pond": { "x": -69.5, "z": 50.5, "r": 4.2 },
-  "ridge": { "x": -68, "z": 146, "message": "The path beyond the ridge is uncharted. That's the end for now." },
+  "ridge": { "x": -68, "z": 146, "message": "Beyond the pass, smoke rises from the broken towers of Castle Drenn. That's the end for now." },
   "areas": [
     { "name": "the outpost gate", "x": 0, "z": 8 },
     { "name": "the western grove", "x": 36, "z": 26 },

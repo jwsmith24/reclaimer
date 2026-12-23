@@ -325,7 +325,7 @@ export class World {
     const c = this.zone.camp;
     const dCamp = Math.hypot(x - c.x, z - c.z);
     h = h * (0.4 + 0.6 * smoothstep(c.radius * 0.5, c.radius * 1.2, dCamp));
-    const outside = Math.min(dOut, distToRect(x, z, this.wayIn), ...this.walkable.map((r) => distToRect(x, z, r)));
+    const outside = Math.min(dOut, distToRect(x, z, this.wayIn), distToRect(x, z, this.zone.road.level), ...this.walkable.map((r) => distToRect(x, z, r)));
     if (outside > 1) h += (outside - 1) * 0.55 + Math.sin(x * 0.3) * Math.cos(z * 0.27) * Math.min(outside * 0.2, 1.5);
     return h;
   }

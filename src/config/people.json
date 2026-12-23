@@ -17,7 +17,7 @@
         "close": "Take the charter",
         "text": [
           "“There it is. They told me it was ruined. They didn't say how much.”",
-          "“Everything from the palisade to the ridge is yours, by grace of a crown that couldn't hold it. Wolves included. So is this lot.” He hands you the paper. “Start with Rusk, the carpenter. Nobody sleeps dry until she has wood. I've nine miles to walk back, past whatever's left of them. I'd sooner do it in daylight.”"
+          "“Everything from the palisade to the ridge is yours, by grace of a crown that couldn't hold it. Wolves included. So is this lot.” He hands you the paper. “They have your cart, your iron and your money. You have your skin. I've seen it go the other way about. Start with Rusk, the carpenter. Nobody sleeps dry until she has wood. I've nine miles to walk back, past whatever's left of them. I'd sooner do it in daylight.”"
         ]
       }
     ],
@@ -51,39 +51,15 @@
       {
         "id": "edda-intro",
         "text": [
-          "“I've built for three charters. Coffins, in the end. Good coffins.”",
-          "“On the road they told me this one had roofs. Bring me eight lengths of wood, and we'll see if I unpack.”"
+          "“Rusk. Carpenter. There's a lumber yard at the back, or there was. We get that working first. Then I can fix the rest.”",
+          "“I need twenty wood for it. No shortage of trees out there. Fill the stash, and we'll have the yard up by supper.”"
         ]
-      },
-      {
-        "id": "edda-hello",
-        "text": [
-          "“Straight. No rot. So you've held an axe before.”",
-          "“Twenty in the stash, and we can put that yard back up. Then I'll have planks for you.”"
-        ],
-        "when": {
-          "told": [
-            "edda-intro"
-          ],
-          "any": [
-            {
-              "have": {
-                "wood": 8
-              }
-            },
-            {
-              "built": [
-                "lumberYard"
-              ]
-            }
-          ]
-        }
       },
       {
         "id": "edda-bow",
         "when": {
           "told": [
-            "edda-hello"
+            "edda-intro"
           ],
           "flags": [
             "hunterFound"
@@ -125,18 +101,18 @@
         "id": "edda-smith",
         "when": {
           "told": [
-            "edda-hello"
+            "edda-intro"
           ],
           "built": [
             "lumberYard"
           ],
           "unless": [
-            "smithSaved"
+            "cartFound"
           ]
         },
         "text": [
-          "“Hadley's still out there. One man and a hammer, after an anvil.”",
-          "“They took it round the wall and into the trees, north-west of the gate. No anvil, no nails. No nails, no roofs. Go and see if he's alive.”"
+          "“Planks I can give you. Nails I can't. Hadley's anvil was on that cart, and so was everything else we own.”",
+          "“Goblins are lazy. They'll have dropped what's heavy. Follow the ruts, from the trees north-west of the gate, and see what's left.”"
         ]
       },
       {
@@ -144,7 +120,7 @@
         "starts": "mill",
         "when": {
           "told": [
-            "edda-hello"
+            "edda-intro"
           ],
           "built": [
             "lumberYard",
@@ -190,12 +166,15 @@
         "text": "“Wood doesn't lie to you. That's why I work with wood.”"
       },
       {
+        "text": "“I've built for three charters. Coffins, in the end. Good coffins.”"
+      },
+      {
         "when": {
           "notBuilt": [
             "lumberYard"
           ],
           "told": [
-            "edda-hello"
+            "edda-intro"
           ]
         },
         "text": "“Twenty wood. I can count, so don't bring eighteen.”"
@@ -210,8 +189,8 @@
       },
       {
         "when": {
-          "here": [
-            "joss"
+          "told": [
+            "joss-cart"
           ]
         },
         "text": "“The smith wants a higher roof. I offered to take a bit off the smith.”"
@@ -330,7 +309,7 @@
         },
         "text": [
           "She draws both sides of the amulet before she says a word. “‘I set them to keep the door, and they will not stop.’ Fever, my arse.”",
-          "“I'm staying. That old paper store will do, once it has a roof and fewer pigeons. You walk, I draw. There isn't an honest map of the Reach anywhere.”"
+          "“I'm staying. There isn't an honest map of the Reach anywhere. You walk, I draw. Once the yard and the forge are up and Rusk runs out of things to mend, she can build me a room by the east wall.”"
         ]
       },
       {
@@ -344,8 +323,20 @@
           ]
         },
         "text": [
-          "“It stinks of pigeon. It's perfect.”",
+          "“It smells of sawdust, and nobody has died in it. Give it time.”",
           "“Walk, and I'll mark it. What it's called, what grows there, what kills you.”"
+        ]
+      },
+      {
+        "id": "anna-tower",
+        "when": {
+          "told": [
+            "pell-ridge"
+          ]
+        },
+        "text": [
+          "“A tower with the top off? The lords of Drenn had one on their banner. Theirs was whole, at the time.”",
+          "“Castle Drenn. It's over the ridge, if the maps are honest, and it burned before my grandmother was born. Goblins don't build. They move in. That's where your cart went, and I'd wager it isn't the first.”"
         ]
       }
     ],
@@ -375,7 +366,7 @@
             "study"
           ]
         },
-        "text": "“The pigeons and I have signed a treaty. They've already broken it.”"
+        "text": "“A table that stays where it is. You've no idea. The last one was a mule.”"
       },
       {
         "when": {
@@ -393,27 +384,15 @@
   {
     "id": "joss",
     "name": "Joss Hadley",
-    "x": -5.6,
-    "z": -19.6,
+    "x": -7.4,
+    "z": -17.8,
     "yaw": 0.9,
-    "met": {
-      "x": 55.1,
-      "z": 95.2,
-      "yaw": 2.2,
-      "text": "“Go on ahead. I've a few words to say to this axle.”"
-    },
     "work": {
       "building": "forge",
       "x": -9.35,
       "z": -21.55,
       "yaw": 3.14
     },
-    "arrives": {
-      "told": [
-        "joss-saved"
-      ]
-    },
-    "arrival": "The smith is here. He looks at what is left of your forge, and spits.",
     "trade": {
       "at": "plot-forge",
       "ask": "Forge something",
@@ -421,23 +400,34 @@
     },
     "talks": [
       {
-        "id": "joss-saved",
+        "id": "joss-hello",
         "when": {
-          "flags": [
-            "smithSaved"
+          "unless": [
+            "cartFound"
           ]
         },
         "text": [
-          "“Was that the last of them? Pity. I was only getting warm.” He sits down, hard, on his own anvil.",
-          "“I'd have had them back on the road, if they'd had the decency to run slower. Three of them on the shafts, and not one could steer. That axle was my father's.”",
-          "“You came for me. Or for the anvil. Don't tell me which. Is there a forge in that ruin, or did they lie about that as well?”"
+          "“Hadley. Smith. At present, a man with a hammer and nothing to hit.”",
+          "“Four hundredweight, that anvil. My father cursed it, and so did his. They can't have dragged it far. The ruts go round the wall and into the woods, north-west of the gate.”"
+        ]
+      },
+      {
+        "id": "joss-cart",
+        "when": {
+          "flags": [
+            "cartFound"
+          ]
+        },
+        "text": [
+          "“Broken axle, and the anvil still sitting on it. A whole gang of thieves, and not one of them thought to look at the wheel.”",
+          "“Garrick and I will fetch it home. He's strong, and he never asks how far. You get that forge standing.”"
         ]
       },
       {
         "id": "joss-notes",
         "when": {
           "told": [
-            "joss-saved"
+            "joss-cart"
           ],
           "flags": [
             "recipesFound"
@@ -456,10 +446,7 @@
         "id": "joss-forge",
         "when": {
           "told": [
-            "joss-saved"
-          ],
-          "here": [
-            "joss"
+            "joss-cart"
           ],
           "built": [
             "forge"
@@ -473,10 +460,7 @@
         "id": "joss-pelts",
         "when": {
           "told": [
-            "joss-saved"
-          ],
-          "here": [
-            "joss"
+            "joss-cart"
           ]
         },
         "starts": "pelts",
@@ -490,9 +474,6 @@
         "when": {
           "quests": [
             "pelts"
-          ],
-          "here": [
-            "joss"
           ],
           "have": {
             "pelt": 5
@@ -514,7 +495,12 @@
         "text": "“Swords, always swords. Nobody ever wrote a ballad about a hinge.”"
       },
       {
-        "text": "“They stole my anvil, and they left Bess's stew. Don't tell her that.”"
+        "when": {
+          "unless": [
+            "cartFound"
+          ]
+        },
+        "text": "“Wick kept me out of those trees. He was right. I'd thank him, but he'd enjoy it.”"
       },
       {
         "when": {
@@ -547,8 +533,24 @@
       {
         "id": "pell-hello",
         "text": [
-          "“Pell. I keep the accounts. Everything we own is in this book. It is not a long book.”",
+          "“Pell. I keep the accounts. The money was on the cart, so for now I keep only the accounts.”",
           "“The crown paid for one year. After that the mine pays, or nobody does. It says so in your charter, on the page people don't read. Come and see me when the forge stands.”"
+        ]
+      },
+      {
+        "id": "pell-ridge",
+        "starts": "ridge",
+        "when": {
+          "told": [
+            "pell-hello"
+          ],
+          "flags": [
+            "cartFound"
+          ]
+        },
+        "text": [
+          "“The strongbox is gone, then. A year's wages. The tools, the seed, the winter cloth. I have it all itemised. I wish I hadn't.”",
+          "“They went for the ridge, you say, and they mark things with a broken tower. Ask the scholar whose that is. Then we'll know who to send the bill to.”"
         ]
       },
       {
@@ -618,22 +620,6 @@
         "text": [
           "“Nests. Timbers. Cart.” He ticks each of them twice. “We are solvent. Barely. Don't tell the cook.”",
           "“I'll send Brock and the old man up. They have been under everybody's feet since we came. The ore goes to the stash, and I shall be counting it.”"
-        ]
-      },
-      {
-        "id": "pell-ridge",
-        "starts": "ridge",
-        "when": {
-          "told": [
-            "pell-done"
-          ],
-          "working": [
-            "tam"
-          ]
-        },
-        "text": [
-          "“There's a pass behind the ore camp. The crown's map shows a road over it, and then the map stops. So did the man who drew it.”",
-          "“Your charter ends at the ridge. I am obliged to say so. I am not obliged to look.”"
         ]
       }
     ],

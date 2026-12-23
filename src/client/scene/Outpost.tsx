@@ -371,18 +371,19 @@ function BuildMarker({ x, z, working }: { x: number; z: number; working: boolean
   return <mesh ref={ref} geometry={geometry} material={goldMaterial} rotation={[0, 0, -0.45, 'YXZ']} castShadow />;
 }
 
-const RUIN: Record<BuildingId, { model: string; growth: [name: string, x: number, z: number, scale: number, yaw: number][] }> = {
+const RUIN: Record<BuildingId, { model?: string; growth: [name: string, x: number, z: number, scale: number, yaw: number][] }> = {
   lumberYard: { model: 'lumber_yard_ruin', growth: [['bramble', 2.6, -2.4, 1.1, 0.4], ['fern', 0.9, 1.6, 1, 1], ['fern', -3.7, -0.7, 1.1, 2]] },
   forge: { model: 'forge_ruin', growth: [['bramble', 1.7, -2.3, 1, 1.4], ['fern', -2.6, -0.4, 1.1, 0.3], ['fern', 2.3, 0.2, 0.9, 2.2]] },
-  study: { model: 'study_ruin', growth: [['bramble', 3.4, -0.4, 1, 0.8], ['fern', 1.6, -0.8, 1.1, 2], ['fern', -0.4, -1.9, 1, 0.5]] },
+  // Only what grows there, until Anna wants the ground.
+  study: { growth: [['bramble', 3.4, -0.4, 1, 0.8], ['fern', 1.6, -0.8, 1.1, 2], ['fern', -0.4, -1.9, 1, 0.5]] },
 };
 
-/** A building as it was found. */
+/** A building, or the ground for it, as it was found. */
 function Ruin({ building, x, z }: { building: BuildingId; x: number; z: number }) {
   const { model, growth } = RUIN[building];
   return (
     <>
-      <Prop name={model} />
+      {model && <Prop name={model} />}
       {growth.map(([name, dx, dz, scale, yaw], i) => (
         <ForestModel key={i} name={name} scale={scale} position={[dx, h(x + dx, z + dz) - h(x, z) - 0.05, dz]} rotation={[0, yaw, 0]} />
       ))}
@@ -395,8 +396,9 @@ function Plot({ id, building, x, z }: { id: string; building: BuildingId; x: num
   const working = useGame((s) => !!s.buildings[building].construction);
   // Somebody to mend it, and somebody to use it
   const wanted = useGame((s) => livesHere(config.buildings.builder, s) && hasWorker(config.buildings.buildings[building], s));
+  const empty = !built && !working && !wanted && !config.buildings.buildings[building].ruin;
   return (
-    <group position={[x, h(x, z), z]} {...clickable(id, 'interact')}>
+    <group position={[x, h(x, z), z]} {...(empty ? {} : clickable(id, 'interact'))}>
       {/* Unseen, but it makes the whole place clickable */}
       <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
         <planeGeometry args={[8, 7]} />

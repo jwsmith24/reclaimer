@@ -17,6 +17,7 @@ const VIEWS: Record<string, View> = {
   bess: { x: 1.2, z: -13.4, yaw: 3.7, camYaw: 3.9, pitch: 0.2, dist: 3.5 },
   anna: { x: -4.2, z: -7.8, yaw: 3.8, camYaw: 3.75, pitch: 0.15, dist: 3 },
   cart: { x: 50, z: 86, yaw: 0.7, dist: 7 },
+  wreck: { x: 53.6, z: 90.6, yaw: 0.95, dist: 3.5, pitch: 0.3 },
   roadCamp: { x: 21, z: 42, yaw: 0.6, dist: 6 },
   study: { x: -11, z: -9.6, yaw: Math.PI, pitch: 0.5, dist: 3.6 },
   pell: { x: 3.4, z: -3, yaw: 2.4, camYaw: 1.9, pitch: 0.1, dist: 2.6 },

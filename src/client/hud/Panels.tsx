@@ -305,7 +305,7 @@ function PersonPanel({ id, talk }: { id: string; talk: string }) {
   });
   const trade = useTrade(id);
   const [line, setLine] = useState(0);
-  const text = said?.text ?? [talk === 'met' ? who.met!.text : who.smallTalk[Number(talk)].text];
+  const text = said?.text ?? [who.smallTalk[Number(talk)].text];
   const last = line === text.length - 1;
   const goOn = !last ? () => setLine(line + 1) : more ? () => sendIntent({ type: 'chat', targetId: id }) : close;
   // E goes on as well, rather than starting to talk afresh.
@@ -525,8 +525,8 @@ function BuildingPanel({ building }: { building: BuildingId }) {
   const nextOrder = next && bc.workOrders.find((w) => w.output === next.output);
   const dur = ((nextOrder?.seconds ?? 1) * 1000) / config.buildings.workOrderSpeed;
   return (
-    <Modal title={bs.built ? bc.name : `${bc.name}, in ruins`} onClose={close}>
-      <p className="flavor">{bs.built ? bc.description : bc.ruin}</p>
+    <Modal title={bs.built || !bc.ruin ? bc.name : `${bc.name}, in ruins`} onClose={close}>
+      {(bs.built || bc.ruin) && <p className="flavor">{bs.built ? bc.description : bc.ruin}</p>}
       {work && (
         <>
           <div className="bar wo">
@@ -544,9 +544,9 @@ function BuildingPanel({ building }: { building: BuildingId }) {
           <div className="row">
             Cost: <Cost cost={bc.cost} />
           </div>
-          <p className="hint">Materials come from the stash, not your bag. Repairs take {bc.buildSeconds} seconds.</p>
+          <p className="hint">Materials come from the stash, not your bag. {bc.ruin ? 'Repairs take' : 'It takes'} {bc.buildSeconds} seconds.</p>
           <button className="primary" disabled={!canPay(stash, bc.cost)} onClick={() => sendIntent({ type: 'build', building })}>
-            Repair {bc.name}
+            {bc.ruin ? 'Repair' : 'Build'} {bc.name}
           </button>
         </>
       )}
@@ -935,7 +935,7 @@ export function DebugPanel() {
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'ogre' })}>Teleport to ogre</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'crypt' })}>Teleport to crypt</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'insideCrypt' })}>Teleport into crypt</button>
-            <button onClick={() => sendDebug({ kind: 'teleport', to: 'cart' })}>Teleport to the smith's cart</button>
+            <button onClick={() => sendDebug({ kind: 'teleport', to: 'cart' })}>Teleport to the stolen cart</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'hunter' })}>Teleport to old hunter</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'insideMine' })}>Teleport into mine</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'base' })}>Teleport to base</button>

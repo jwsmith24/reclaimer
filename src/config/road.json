@@ -1,6 +1,8 @@
 {
   "name": "The South Road",
   "area": { "minX": -12, "maxX": 12, "minZ": -90, "maxZ": -44 },
+  "level": { "minX": -32, "maxX": 32, "minZ": -140, "maxZ": -44 },
+  "edge": "Stay by the wagon. Whoever goes into those trees alone doesn't come back.",
   "from": -87, "stop": -62, "speed": 1.85,
   "seat": { "x": 0.32, "z": 1.05, "height": 1.24 },
   "getOff": { "x": -2.3, "z": 0.9 },
@@ -19,32 +21,26 @@
     "hob": { "walk": { "x": 1.0, "z": -6.8 }, "stand": { "x": 0.9, "z": 2.9, "yaw": 1.2 } }
   },
   "ride": [
-    { "at": 1.2, "who": "bess", "text": "That's it? That's the outpost?" },
-    { "at": 3.6, "who": "wick", "text": "That's the wall." },
-    { "at": 5.4, "who": "pell", "text": "“In good repair,” it says here." },
-    { "at": 7.8, "who": "nessa", "text": "Garrick. Hear that?" },
-    { "at": 9.6, "who": "garrick", "text": "No." },
-    { "at": 10.9, "who": "nessa", "text": "That's what I mean. No birds." }
+    { "at": 1.5, "who": "bess", "text": "That's it? That's the outpost?" },
+    { "at": 5.0, "who": "pell", "text": "“In good repair,” it says here." },
+    { "at": 9.5, "who": "nessa", "text": "No birds. Garrick, there are no birds." }
   ],
   "waves": [
-    { "lines": [{ "at": 0.1, "who": "wick", "text": "Goblins! In the trees! Off the wagon!" }, { "at": 3.5, "who": "bess", "text": "Under it! Get under it!" }],
-      "foes": [{ "type": "goblin", "x": 12, "z": 4, "goesFor": "wick" }, { "type": "goblin", "x": -12, "z": 5 }, { "type": "goblinArcher", "x": -12, "z": 11 }] },
-    { "lines": [{ "at": 0.3, "who": "joss", "text": "Other side! More of them!" }],
-      "foes": [{ "type": "goblin", "x": 12, "z": -6, "goesFor": "joss" }, { "type": "goblin", "x": 12, "z": 7 }, { "type": "goblinArcher", "x": 12, "z": -13 }] },
-    { "lines": [{ "at": 0.5, "who": "wick", "text": "They're not done! Hold!" }], "haul": true,
-      "foes": [{ "type": "goblin", "x": -12, "z": 1 }, { "type": "goblin", "x": 12, "z": 9, "goesFor": "wick" }, { "type": "goblinArcher", "x": -12, "z": 14 }] }
+    { "lines": [{ "at": 0.3, "who": "wick", "text": "Hold up. Something's in the trees." }, { "at": 3.8, "who": "wick", "text": "Goblins! Behind the wagon, all of you!" }], "comes": 3.8,
+      "foes": [{ "type": "goblin", "x": 12, "z": 4, "goesFor": "wick" }, { "type": "goblin", "x": -12, "z": 5 }] },
+    { "lines": [{ "at": 1.0, "who": "joss", "text": "Is that all of them?" }, { "at": 5.0, "who": "pell", "text": "The cart! They're after the cart!" }], "comes": 4.0, "haul": true,
+      "foes": [{ "type": "goblin", "x": 12, "z": -6, "goesFor": "joss" }, { "type": "goblin", "x": -12, "z": 6 }, { "type": "goblinArcher", "x": -12, "z": 12 }] }
   ],
-  "nextWave": { "left": 1, "seconds": 24 },
+  "nextWave": { "left": 0, "seconds": 45 },
+  "fighters": { "reach": 2.4, "swingSeconds": 1.9, "damageMin": 2, "damageMax": 4, "leaves": 0.35 },
   "after": [
-    { "at": 1.2, "who": "joss", "text": "Where's my cart?" },
-    { "at": 3.0, "who": "tam", "text": "They cut it loose. Into the trees, that way." },
-    { "at": 5.6, "who": "joss", "text": "My anvil's on that!" },
-    { "at": 8.0, "who": "wick", "text": "Hadley! Hadley! ... Gone. Damn him." },
-    { "at": 11.0, "who": "wick", "text": "The rest of you, up. I want that wall behind us before dark." }
+    { "at": 1.5, "who": "pell", "text": "The strongbox was on that. The whole year's money." },
+    { "at": 5.5, "who": "joss", "text": "My anvil. My tools. I'm going after them." },
+    { "at": 9.5, "who": "wick", "text": "You'd be dead in ten steps, Hadley, and they'd have your boots as well." },
+    { "at": 14.0, "who": "wick", "text": "Behind that wall first. Then we find out where they took it." }
   ],
-  "chase": { "at": 6.4, "speed": 5 },
   "leaveBy": 75,
-  "ready": { "at": 17, "text": "Climb back on the wagon when you're ready." },
-  "beaten": "You come round on the wagon, with the wall already in sight. Wick says they ran. He doesn't say who.",
+  "ready": { "at": 20, "text": "Climb back on the wagon when you're ready." },
+  "beaten": "You come round on the wagon, with the wall already in sight. The goblins have what they came for: the cart, and everything on it.",
   "arrived": "The outpost. Nobody comes out to meet you."
 }

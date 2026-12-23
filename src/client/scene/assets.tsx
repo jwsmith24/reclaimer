@@ -39,7 +39,7 @@ export const ALL_MODELS = [
   ...['grass', 'fern', 'bramble', 'deadwood'].map((n) => `forest/${n}.glb`),
   ...[
     ...['stake_a', 'stake_b', 'stake_c', 'stake_broken', 'stake_rail', 'ivy', 'gate', 'campfire', 'log_seat', 'chest', 'board'],
-    ...['barrel', 'crate', 'crate_open', 'sacks', 'goods_table', 'wagon', 'tent', 'tent_torn', 'lumber_yard_ruin', 'forge_ruin', 'study_ruin'],
+    ...['barrel', 'crate', 'crate_open', 'sacks', 'goods_table', 'wagon', 'tent', 'tent_torn', 'lumber_yard_ruin', 'forge_ruin'],
     ...['lumber_yard', 'saw', 'plank', 'forge', 'weapon_rack', 'study', 'tan_frame', 'hide_wolf', 'hide_scraped'],
     ...['mine', 'mine_boards', 'mine_cart', 'mine_cart_mended', 'mill_holed', 'mill_sound', 'mill_saw_broken', 'mill_wheel', 'mill_wheel_frame', 'mill_saw', 'windfall', 'windfall_cut', 'totem', 'totem_burnt', 'spoil', 'bones', 'signpost', 'hammer', 'strongbox', 'strongbox_lid'],
     'road_wagon', 'road_wheel', 'sound_cart', 'road_camp', 'tongs', 'anvil_block',

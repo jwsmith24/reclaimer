@@ -1,6 +1,6 @@
 import { expect, test } from './test';
 
-test('a new game begins on the road, where goblins fall on the wagon and make off with the smith’s cart', async ({ play, page }) => {
+test('a new game begins on the road, where goblins fall on the wagon and make off with the cart', async ({ play, page }) => {
   await play.start('', true);
   await expect(page.locator('.zone-label')).toContainText('The South Road');
   await expect(page.locator('.said')).toContainText("That's it?");
@@ -12,7 +12,7 @@ test('a new game begins on the road, where goblins fall on the wagon and make of
   await page.evaluate(() => (window.__reclaimer.game.state.road!.since -= 12_000));
   await expect(page.locator('.said', { hasText: 'Goblins!' })).toBeVisible();
   await expect(page.locator('.skip-ride')).toHaveCount(0);
-  await expect(page.locator('.nameplate', { hasText: 'Thornwood Archer' }).first()).toBeAttached();
+  await expect(page.locator('.nameplate', { hasText: 'Thornwood Goblin' }).first()).toBeAttached();
   const kill = () =>
     page.evaluate(() => {
       const { state } = window.__reclaimer.game;
@@ -21,7 +21,7 @@ test('a new game begins on the road, where goblins fall on the wagon and make of
       return state.road?.phase;
     });
   await expect.poll(kill, { timeout: 15_000 }).toBe('after');
-  await page.evaluate(() => (window.__reclaimer.game.state.road!.since -= 11_000));
+  await page.evaluate(() => (window.__reclaimer.game.state.road!.since -= 14_000));
   await expect(page.locator('.notices, .messages').first()).toContainText('Climb back on the wagon');
   await play.use('wagon', 'Climb up');
   await expect(page.locator('.zone-label')).toContainText('Ruined Outpost');

@@ -4,7 +4,7 @@ import type { BuildingId, EnemyType, Entity, GameEvent } from '../../core/types'
 import { isGear } from '../../core/types';
 import { controller } from '../controller';
 import { config, gameStore, localPlayer, onGameEvent, uiStore, world } from '../store';
-import { play, playFanfare, type EffectId } from './sound';
+import { play, playTune, type EffectId } from './sound';
 
 const { kick, shoot, heavySwing } = config.abilities.abilities;
 /** From the start of a blow until it lands, as the hero's swings are timed (seconds). */
@@ -73,6 +73,7 @@ onGameEvent((e: GameEvent) => {
     case 'died':
       if (e.entityId === me) play('kick', { volume: 0.9, pitch: 0.7 });
       else voice(entity(e.entityId), 'Die', LANDS);
+      if (e.entityId === 'ogre') playTune('victory');
       return;
     case 'warded':
       return play('heal', { volume: 0.7 });
@@ -93,9 +94,16 @@ onGameEvent((e: GameEvent) => {
     case 'jobDone':
       return play(config.jobs.find((j) => j.id === e.jobId)!.look === 'nest' ? 'slam' : 'latch', { volume: 0.6 });
     case 'questStarted':
-      return playFanfare();
+      return playTune('questStart', { volume: 0.7, over: true });
+    case 'turnedIn':
+      return playTune('questDone');
+    case 'built':
+      return playTune('built');
+    case 'ambushed':
+      return playTune('ambush');
     case 'questCompleted':
-      return play('done', { volume: 0.5 });
+      // Getting your own pack back is nothing to blow a horn about.
+      return config.quests.some((q) => q.id === e.questId) ? playTune('questDone') : play('done', { volume: 0.5 });
     case 'travelled':
       return play('door', { volume: 0.7 });
   }

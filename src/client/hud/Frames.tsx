@@ -908,7 +908,7 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
     if (e.structure === 'person' && turnsIn(nextTalk(config.people.find((who) => who.id === e.id)!, s), s)) return { verb: 'Turn in', icon: <CheckIcon /> };
     if (e.structure === 'plot' && e.plot) {
       if (s.buildings[e.plot].built) return BUILDING_ACTION[e.plot];
-      return { verb: !s.buildings[e.plot].construction && hasWorker(config.buildings.buildings[e.plot], s) ? 'Repair' : 'Look', icon: <HammerIcon /> };
+      return { verb: !s.buildings[e.plot].construction && hasWorker(config.buildings.buildings[e.plot], s) ? (config.buildings.buildings[e.plot].ruin ? 'Repair' : 'Build') : 'Look', icon: <HammerIcon /> };
     }
     if (e.structure === 'tomb' && !s.flags.tombUnsealed) return { verb: 'Unseal', icon: <TombIcon />, locked: !escortOf(s, config) || !!s.seal };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };

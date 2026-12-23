@@ -76,7 +76,7 @@ export const isWorking = (id: string, s: Pick<GameState, 'entities'>) => {
 };
 
 /** Whether a building has the one who works it, if it takes somebody in particular, and they are ready to. */
-export const hasWorker = (b: BuildingConfig, s: Pick<GameState, 'entities' | 'flags'>) => (!b.worker || livesHere(b.worker, s)) && (!b.after || s.flags[b.after]);
+export const hasWorker = (b: BuildingConfig, s: GameState) => (!b.worker || livesHere(b.worker, s)) && holds(b.after, s);
 
 /** Whoever is out with the player, if anybody is. */
 export const escortOf = (s: Pick<GameState, 'entities'>, cfg: GameConfig) => {

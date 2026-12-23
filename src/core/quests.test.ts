@@ -84,33 +84,26 @@ it('goes on with the charter in a save from before there was anybody to hand it 
   expect(game.state.entities.wick).toBeUndefined();
 });
 
-it('takes the charter in order, though the smith may be met first', () => {
-  const { game, p, tick, quest, news } = setup();
+it('takes the charter in order, though the cart may be found first', () => {
+  const { game, tick, quest, news } = setup();
   const at = () => currentStep(quest('charter'));
   quest('charter').status = 'active';
-  game.state.told.push('joss-saved');
+  game.state.told.push('joss-cart');
+  game.state.flags.cartFound = true;
   tick();
   expect(at()).toBe(0);
   game.state.told.push('edda-intro');
   tick();
   expect(at()).toBe(1);
-  p.bag[0] = { item: 'wood', count: 8 };
-  tick();
-  p.bag[0] = null;
-  tick();
-  expect(at()).toBe(2);
-  // A save from before there was a step for going to see her
+  // A save from when the first step was to chop some wood for her
   const old = JSON.parse(JSON.stringify(game.save()));
-  const [charter] = old.quests.filter((q: { id: string }) => q.id === 'charter');
-  charter.have.shift();
+  Object.assign(old.quests.find((q: { id: string }) => q.id === 'charter'), { have: [8, 0, 0, 0, 0, 0] });
+  old.version = 1;
   const read = readSave(old, game.cfg);
-  expect(typeof read === 'object' && read.quests.find((q) => q.id === 'charter')!.have.slice(0, 3)).toEqual([1, 8, 0]);
-  game.state.told.push('edda-hello');
-  tick();
-  expect(at()).toBe(3);
+  expect(typeof read === 'object' && read.quests.find((q) => q.id === 'charter')!.have).toEqual([1, 0, 0, 0, 0, 0]);
   game.state.buildings.lumberYard.built = true;
   tick();
-  expect(at()).toBe(5);
+  expect(at()).toBe(4);
   game.state.buildings.forge.built = true;
   game.state.flags.ironBladeCrafted = true;
   tick();

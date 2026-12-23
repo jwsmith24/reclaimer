@@ -59,7 +59,8 @@
       },
       "buildSeconds": 30,
       "worker": "joss",
-      "wantedHint": "A forge is no use without a smith. Joss is still out there, after his cart.",
+      "after": { "flags": ["cartFound"] },
+      "wantedHint": "A forge is no use without an anvil. Yours was on the cart.",
       "maxQueued": 5,
       "workOrders": [
         {
@@ -147,15 +148,13 @@
     "study": {
       "name": "Research Station",
       "description": "A table with the whole Reach on it. Anna inks in what you have walked.",
-      "ruin": "A wall of pigeonholes, full of pigeons.",
       "cost": {
         "wood": 10,
         "plank": 5
       },
       "buildSeconds": 30,
       "worker": "anna",
-      "after": "amuletFound",
-      "wantedHint": "Nobody has a use for it yet, apart from the pigeons.",
+      "after": { "told": ["anna-back"], "built": ["lumberYard", "forge"] },
       "maxQueued": 1,
       "workOrders": []
     }

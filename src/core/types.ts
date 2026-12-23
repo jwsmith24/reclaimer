@@ -267,6 +267,8 @@ export interface RoadState {
   /** How many waves of them have come, and how many of this part's lines have been said. */
   waves: number;
   said: number;
+  /** How many of the waves are out of the trees. Each is heard first. */
+  out: number;
   /** When they came for the smith's cart, and whether they are out of sight with it. */
   haulAt: number | null;
   cartGone: boolean;
@@ -335,7 +337,7 @@ export interface GameState {
   rumors: Rumor[];
   quests: Quest[];
   map: MapState;
-  flags: { ogreDefeated: boolean; recipesFound: boolean; notesRead: boolean; ironBladeCrafted: boolean; tombUnsealed: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean; cartAmbushed: boolean; smithSaved: boolean; leatherwork: boolean };
+  flags: { ogreDefeated: boolean; recipesFound: boolean; notesRead: boolean; ironBladeCrafted: boolean; tombUnsealed: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean; cartAmbushed: boolean; cartFound: boolean; leatherwork: boolean };
   /** Ids of the clues read so far, in the order they were found. */
   cluesFound: string[];
   /** Ids of the talks had so far, in people.json. Those who have come to the outpost are among the entities. */
@@ -473,7 +475,12 @@ export type GameEvent =
   | { type: 'rumorAdded'; rumorId: string }
   | { type: 'rumorCleared'; rumorId: string }
   | { type: 'jobDone'; jobId: string }
-  | { type: 'questStarted' | 'questCompleted'; questId: string; name: string };
+  | { type: 'questStarted' | 'questCompleted'; questId: string; name: string }
+  /** Somebody was brought what they had asked for, whether or not that is the end of it. */
+  | { type: 'turnedIn'; personId: string }
+  | { type: 'built'; building: BuildingId }
+  /** Goblins, out of the trees. */
+  | { type: 'ambushed' };
 
 // ---------------------------------------------------------------------------
 // Channel messages: the shape a WebSocket would carry later.

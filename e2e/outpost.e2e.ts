@@ -243,7 +243,8 @@ test('Joss will have wolf pelts, and makes the first jerkin of them', async ({ p
   await page.evaluate(() => {
     const { game } = window.__reclaimer;
     game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'settle' } });
-    game.state.told.push('joss-saved', 'joss-forge');
+    game.state.told.push('joss-cart', 'joss-forge');
+    game.state.flags.cartFound = true;
     game.state.buildings.forge.built = true;
   });
   const talk = async () => {
@@ -265,11 +266,11 @@ test('Joss will have wolf pelts, and makes the first jerkin of them', async ({ p
   await expect(play.modal.locator('.craft-row', { hasText: 'Wolfhide Satchel' }).getByRole('button', { name: 'Stitch' })).toHaveCount(1);
 });
 
-test('the forge waits for a smith, who has to be got out of trouble first', async ({ play, page }) => {
+test('the forge waits for the anvil, which went with the stolen cart', async ({ play, page }) => {
   await play.start();
   await play.give([], { plank: 20, ore: 40 });
   await play.use('plot-forge', 'Look');
-  await expect(play.modal).toContainText('no use without a smith');
+  await expect(play.modal).toContainText('no use without an anvil');
   await expect(play.modal.getByRole('button', { name: 'Repair Forge' })).toHaveCount(0);
   await play.closeModal();
 
@@ -282,30 +283,26 @@ test('the forge waits for a smith, who has to be got out of trouble first', asyn
       },
       { x, z },
     );
-  // The way there starts at his camp.
+  // The way there starts where they first stopped.
   await play.use('cart-camp', 'Search');
   await expect(play.modal).toContainText('one mouthful of it');
   await play.closeModal();
   await play.press(page.getByRole('button', { name: /^Quests/ }));
-  await expect(play.modal).toContainText('1 of 3 clues');
+  await expect(play.modal).toContainText('1 of 4 clues');
   await play.closeModal();
 
   await stand(51, 86.6);
-  await expect(page.locator('.notices')).toContainText('picks up a hammer');
+  await expect(page.locator('.notices')).toContainText('left to mind the cart');
   // As soon as they are dead, which use() sees to.
-  await play.use('joss', 'Talk');
-  await expect(play.modal).toContainText('I was only getting warm');
-  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
-  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
-  await play.press(play.modal.getByRole('button', { name: 'Leave' }));
+  await play.use('cart-wreck', 'Search');
+  await expect(play.modal).toContainText('The axle has snapped');
+  await play.closeModal();
 
-  await stand(0, -11);
-  await expect(page.locator('.notices')).toContainText('The smith is here');
-  await play.give([{ item: 'wood', count: 8 }]);
+  await play.use('joss', 'Talk');
+  await expect(play.modal).toContainText('not one of them thought to look at the wheel');
+  await play.closeModal();
   await play.use('edda', 'Talk');
-  await expect(play.modal).toContainText("I've built for three charters");
-  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
-  await play.press(play.modal.getByRole('button', { name: 'Go on' }));
+  await expect(play.modal).toContainText('We get that working first');
   await play.press(play.modal.getByRole('button', { name: 'Go on' }));
   await play.press(play.modal.getByRole('button', { name: 'Leave' }));
   // A ruin is seen to at the ruin.
@@ -356,8 +353,8 @@ test('Edda wants the old mill put right, and the Holts then keep the stash in wo
   await page.evaluate(() => {
     const { state } = window.__reclaimer.game;
     state.stash.wood = 8;
-    state.told.push('edda-intro', 'edda-hello');
-    state.buildings.lumberYard.built = state.buildings.forge.built = state.flags.smithSaved = true;
+    state.told.push('edda-intro');
+    state.buildings.lumberYard.built = state.buildings.forge.built = state.flags.cartFound = true;
     window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'base' } });
   });
   await expect.poll(() => page.evaluate(() => 'edda' in window.__reclaimer.game.state.entities)).toBe(true);
@@ -432,7 +429,7 @@ test('the smithing notes from the ore camp are for Joss, who then makes what is 
     const { game } = window.__reclaimer;
     const { state } = game;
     game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'settle' } });
-    state.told.push('joss-saved');
+    state.told.push('joss-cart');
     state.buildings.forge.built = true;
     Object.assign(state.flags, { ogreDefeated: true, recipesFound: true });
     const mine = state.quests.find((q) => q.id === 'mine')!;
