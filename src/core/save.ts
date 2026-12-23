@@ -8,9 +8,12 @@ import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic,
 import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, Quest, Stats, UpgradeId, Vec2 } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 /** By version: turns a save of that version into the next. Up to 2 the player was lord of an outpost, and there is no making a hired hand of that. */
-const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
+const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
+  // There were wooden swords, worn, carried or lying in a dropped pack.
+  3: (old) => JSON.parse(JSON.stringify(old).replaceAll('"woodenSword"', '"wornSword"')) as Record<string, unknown>,
+};
 
 export interface Save {
   version: number;
@@ -116,7 +119,7 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
   while ((s.version as number) < SAVE_VERSION) {
     const next = UPGRADE[s.version as number];
     if (!next) return 'outdated';
-    s = next(s);
+    s = { ...next(s), version: (s.version as number) + 1 };
   }
 
   const isItem = (v: unknown): v is ItemId =>

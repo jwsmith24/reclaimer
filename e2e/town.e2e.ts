@@ -11,18 +11,18 @@ test('old gear is sold at the store, with two presses, and never what is worn', 
   await play.start();
   await play.give([{ item: 'ironBlade', count: 1 }], {}, 0);
   await play.openBag();
-  // Worn in place of the wooden sword, which goes to the bag.
+  // Worn in place of the old sword, which goes to the bag.
   await play.press(page.locator('.bag-grid .gear'));
   await expect.poll(async () => (await play.state()).mainHand).toBe('ironBlade');
   await play.openBag();
-  await play.give([{ item: 'woodenSword', count: 1 }, { item: 'burialBuckle', count: 3 }, { item: 'ore', count: 5 }]);
+  await play.give([{ item: 'wornSword', count: 1 }, { item: 'burialBuckle', count: 3 }, { item: 'ore', count: 5 }]);
   await play.use('bess', 'Talk');
   await play.say('Go on');
   await play.say('Buy or sell');
 
   const rows = play.modal.locator('.sell-list .stash-row');
   // Nobody buys ore off you, unless there is a notice up for it.
-  await expect(rows.locator('.stash-name')).toHaveText(['Wooden Sword', 'Corroded Buckle ×3']);
+  await expect(rows.locator('.stash-name')).toHaveText(['Worn Sword', 'Corroded Buckle ×3']);
   await play.press(rows.first().getByRole('button'));
   await expect(rows.first().getByRole('button')).toHaveText('Confirm');
   expect((await play.state()).gold).toBe(0);
@@ -32,7 +32,7 @@ test('old gear is sold at the store, with two presses, and never what is worn', 
   expect(gold).toBeGreaterThan(0);
   await expect(play.modal.locator('.purse')).toContainText(`${gold} gold`);
 
-  await play.give([{ item: 'burialBuckle', count: 3 }, { item: 'woodenSword', count: 1 }]);
+  await play.give([{ item: 'burialBuckle', count: 3 }, { item: 'wornSword', count: 1 }]);
   await expect(rows).toHaveCount(2);
   const all = play.modal.locator('.sell-list .chest-bar button');
   await play.press(all);
@@ -145,7 +145,7 @@ test('the mine is cleared for Pell, who pays for it once', async ({ play, page }
 test('wolf meat is roasted at the campfire and eaten from the bag', async ({ play, page }) => {
   await play.start();
   await play.give([{ item: 'meat', count: 1 }], { meat: 1 });
-  await play.use('campfire', 'Craft');
+  await play.use('campfire', 'Cook');
   const roast = play.modal.getByRole('button', { name: 'Roast' });
   await play.press(roast);
   await play.press(roast);

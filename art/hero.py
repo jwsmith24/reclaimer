@@ -766,14 +766,19 @@ def blade(h, length, wide, thick, color, fuller):
         h.c.b.add(P, C, N, [(5 * k + j, 5 * k + j + 1, 5 * k + j + 6, 5 * k + j + 5) for k in range(n) for j in range(4)])
 
 
-def wooden_sword(place, name):
+def worn_sword(place, name):
+    """Good steel once: gone dark, spotted with rust, and tied up where the grip has split."""
     h = Held(name, **place)
-    blade(h, 0.68, 0.030, 0.010, WOOD, 0.95)
-    h.rod([(0, -0.10), (0, 0.10)], [0.016, 0.016], shade(WOOD, 0.8))
-    h.rod([(0, y) for y in (-0.055, -0.05, 0.045, 0.05)], [0.017, 0.020, 0.020, 0.017], OLD_LEATHER)
-    h.rod([(-0.085, 0.085), (0.085, 0.085)], [0.013, 0.013], shade(WOOD, 0.9))
-    for s in (-1, 1):
-        h.rod([(-0.02, 0.062, 0.017 * s), (0.02, 0.108, 0.017 * s)], [0.005, 0.005], (0.21, 0.165, 0.095))
+    blade(h, 0.75, 0.029, 0.0062, (0.150, 0.140, 0.128), 0.45)
+    for y, x, r in ((0.27, 0.010, 0.011), (0.44, -0.008, 0.014), (0.63, 0.006, 0.010)):
+        for s in (-1, 1):
+            h.rod([(x, y - r, 0.0035 * s), (x, y + r, 0.0030 * s)], [r * 0.55, r * 0.4], (0.120, 0.058, 0.032), 6)
+    h.rod([(0, y) for y in (-0.115, -0.03, 0.09)], [0.014, 0.017, 0.016], OLD_LEATHER)
+    for k in (0, 1, 3):
+        h.rod([(0, -0.085 + k * 0.040), (0, -0.068 + k * 0.040)], [0.0185, 0.0185], (0.21, 0.165, 0.095))
+    # One side of the guard has been bent, and nobody has bent it back.
+    h.rod([(-0.095, 0.082), (0, 0.092), (0.075, 0.100), (0.098, 0.122)], [0.008, 0.012, 0.010, 0.007], (0.105, 0.078, 0.060))
+    h.rod([(0, -0.150), (0, -0.143), (0, -0.126), (0, -0.112)], [0.010, 0.021, 0.021, 0.010], (0.105, 0.078, 0.060), 8)
     h.done()
 
 
@@ -953,7 +958,7 @@ def main():
     noise.seed_set(1)
     for make in (face, hair, clothes, vest, jerkin, plate, hood, helm):
         make()
-    for make, name in ((wooden_sword, "wooden_sword"), (iron_blade, "iron_blade"), (axe, "axe")):
+    for make, name in ((worn_sword, "worn_sword"), (iron_blade, "iron_blade"), (axe, "axe")):
         make(FIST, name)
         make(SLUNG, f"{name}_back")
         make(HUNG if make is axe else HIP, f"{name}_hip")

@@ -1,12 +1,12 @@
 {
   "unarmedDamage": 4,
   "gear": {
-    "woodenSword": {
-      "name": "Wooden Sword",
+    "wornSword": {
+      "name": "Worn Sword",
       "slot": "mainHand",
-      "damage": 10,
-      "description": "Whittled from Thornwood pine. Cheap to replace.",
-      "value": 1
+      "damage": 12,
+      "description": "Chipped, dull, and third-hand. It has outlived everybody who carried it.",
+      "value": 3
     },
     "ironBlade": {
       "name": "Iron Blade",
@@ -117,14 +117,6 @@
     }
   },
   "campfireRecipes": [
-    {
-      "output": "woodenSword",
-      "count": 1,
-      "verb": "Whittle",
-      "cost": {
-        "wood": 5
-      }
-    },
     {
       "output": "roastMeat",
       "count": 1,

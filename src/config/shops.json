@@ -113,9 +113,9 @@
         "price": 6
       },
       {
-        "item": "woodenSword",
+        "item": "wornSword",
         "count": 1,
-        "price": 4
+        "price": 5
       }
     ]
   }

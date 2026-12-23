@@ -236,7 +236,7 @@ describe('the shops', () => {
     expect(p().bag[0]).toEqual({ item: 'ironBlade', count: 1 });
     game.handle({ type: 'equip', entityId: p().id, bagIndex: 0 });
     expect(p().equipment.mainHand).toBe('ironBlade');
-    expect(p().bag[0]).toEqual({ item: 'woodenSword', count: 1 });
+    expect(p().bag[0]).toEqual({ item: 'wornSword', count: 1 });
   });
 
   it('put on what there is an empty place for, and take nothing when there is no room', () => {
@@ -258,10 +258,10 @@ describe('the shops', () => {
     const { game, p } = at('bess');
     const { sells } = game.cfg.shops.store;
     const arrows = sells.find((x) => x.item === 'arrow')!;
-    const sell = (bagIndex: number, item: 'ironShield' | 'ore' | 'woodenSword') => game.handle({ type: 'sell', entityId: p().id, shop: 'store', bagIndex, item });
+    const sell = (bagIndex: number, item: 'ironShield' | 'ore' | 'wornSword') => game.handle({ type: 'sell', entityId: p().id, shop: 'store', bagIndex, item });
     p().bag[0] = { item: 'ironShield', count: 1 };
     p().bag[1] = { item: 'ore', count: 10 };
-    sell(0, 'woodenSword'); // a stale click
+    sell(0, 'wornSword'); // a stale click
     sell(1, 'ore');
     expect(p().gold).toBe(0);
     sell(0, 'ironShield');
@@ -270,7 +270,7 @@ describe('the shops', () => {
     game.handle({ type: 'buy', entityId: p().id, shop: 'store', item: 'arrow' });
     expect(p().quiver).toBe(arrows.count);
     expect(p().gold).toBe(game.cfg.items.gear.ironShield.value! - arrows.price);
-    expect(p().equipment.mainHand).toBe('woodenSword');
+    expect(p().equipment.mainHand).toBe('wornSword');
   });
 
   it('are only open to those who are there', () => {
@@ -387,11 +387,11 @@ describe('equipment', () => {
     expect(p().bag).toEqual(bag);
   });
 
-  it('starts with a Wooden Sword and hits harder with the Iron Blade', () => {
+  it('starts with a Worn Sword and hits harder with the Iron Blade', () => {
     const { game, p } = setup();
-    expect(p().equipment.mainHand).toBe('woodenSword');
+    expect(p().equipment.mainHand).toBe('wornSword');
     const dmg = (g: Game) => (g as unknown as { weaponDamage(p: PlayerEntity): number }).weaponDamage(p());
-    expect(dmg(game)).toBe(game.cfg.items.gear.woodenSword.damage);
+    expect(dmg(game)).toBe(game.cfg.items.gear.wornSword.damage);
     p().equipment.mainHand = 'ironBlade';
     expect(dmg(game)).toBe(game.cfg.items.gear.ironBlade.damage);
     p().equipment.mainHand = null;
@@ -402,13 +402,13 @@ describe('equipment', () => {
     const { game, p } = setup();
     game.handle({ type: 'unequip', entityId: p().id, slot: 'mainHand' });
     expect(p().equipment.mainHand).toBe(null);
-    expect(p().bag[0]).toEqual({ item: 'woodenSword', count: 1 });
+    expect(p().bag[0]).toEqual({ item: 'wornSword', count: 1 });
     game.handle({ type: 'equip', entityId: p().id, bagIndex: 0 });
-    expect(p().equipment.mainHand).toBe('woodenSword');
+    expect(p().equipment.mainHand).toBe('wornSword');
     p().bag = p().bag.map(() => ({ item: 'wood', count: 10 }));
     game.drainEvents();
     game.handle({ type: 'unequip', entityId: p().id, slot: 'mainHand' });
-    expect(p().equipment.mainHand).toBe('woodenSword');
+    expect(p().equipment.mainHand).toBe('wornSword');
     expect(errors(game.drainEvents())).toContain('Bag full');
   });
 
@@ -420,27 +420,21 @@ describe('equipment', () => {
     expect(p().gold).toBe(40);
     expect(p().equipment.mainHand).toBe(null);
     const bag = Object.values(game.state.entities).find((e) => e.type === 'bag');
-    expect(bag && bag.type === 'bag' && bag.items).toEqual([{ item: 'woodenSword', count: 1 }]);
+    expect(bag && bag.type === 'bag' && bag.items).toEqual([{ item: 'wornSword', count: 1 }]);
     teleport(bag!.pos.x, bag!.pos.z - 1);
     game.handle({ type: 'interact', entityId: p().id, targetId: bag!.id });
-    expect(p().equipment.mainHand).toBe('woodenSword');
+    expect(p().equipment.mainHand).toBe('wornSword');
     expect(game.state.entities[bag!.id]).toBeUndefined();
   });
 
-  it('whittles a Wooden Sword at the campfire from stash wood', () => {
+  it('lets somebody who has lost everything start again, for no more gold than they came with', () => {
     const { game, p, teleport } = setup();
     p().equipment.mainHand = null;
-    const fire = game.state.entities['campfire'];
-    teleport(fire.pos.x, fire.pos.z + 2);
-    game.handle({ type: 'craft', entityId: p().id, item: 'woodenSword' });
-    expect(errors(game.drainEvents())).toContain('Not enough materials');
-    game.state.stash.wood = 7;
-    game.handle({ type: 'craft', entityId: p().id, item: 'woodenSword' });
-    expect(p().equipment.mainHand).toBe('woodenSword');
-    expect(game.state.stash.wood).toBe(2);
-    game.state.stash.wood = 5;
-    game.handle({ type: 'craft', entityId: p().id, item: 'woodenSword' });
-    expect(p().bag[0]).toEqual({ item: 'woodenSword', count: 1 });
+    const { pos } = game.state.entities['bess'];
+    teleport(pos.x, pos.z - 1.6);
+    game.handle({ type: 'buy', entityId: p().id, shop: 'store', item: 'wornSword' });
+    expect(p().equipment.mainHand).toBe('wornSword');
+    expect(p().gold).toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -607,12 +601,12 @@ describe('stash', () => {
     const { game, p, teleport } = setup();
     const stash = game.state.entities['stash'];
     teleport(stash.pos.x + 2, stash.pos.z);
-    p().bag[0] = { item: 'woodenSword', count: 1 };
+    p().bag[0] = { item: 'wornSword', count: 1 };
     game.handle({ type: 'deposit', entityId: p().id });
     expect(errors(game.drainEvents())).toContain('You have no resources to put away');
     p().bag[1] = { item: 'ore', count: 4 };
     game.handle({ type: 'deposit', entityId: p().id });
-    expect(p().bag[0]?.item).toBe('woodenSword');
+    expect(p().bag[0]?.item).toBe('wornSword');
     expect(game.state.stash.ore).toBe(4);
     game.handle({ type: 'withdraw', entityId: p().id, material: 'ore', count: 4 });
     expect(p().bag[1]).toEqual({ item: 'ore', count: 4 });
