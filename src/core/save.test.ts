@@ -3,7 +3,7 @@ import { loadConfig } from './config';
 import { Game } from './game';
 import { readSave, SAVE_VERSION, type Save } from './save';
 import { fromCode, toCode } from './saveCode';
-import type { EnemyEntity, PlayerEntity } from './types';
+import type { EnemyEntity, ItemId, PlayerEntity } from './types';
 
 const START = 1_000_000;
 const cfg = loadConfig();
@@ -106,6 +106,18 @@ describe('saving', () => {
     expect(later.state.map.hexes.find((h) => h.id === 'ridge')!.status).toBe('teaser');
   });
 
+  it('turns a wooden sword from before into a worn one, wherever it was', () => {
+    const { game } = underWay();
+    const old = JSON.parse(JSON.stringify(game.save())) as Save;
+    Object.assign(old, { version: 3 });
+    Object.assign(old.hero.equipment, { mainHand: 'woodenSword' });
+    old.hero.bag[0] = { item: 'woodenSword' as ItemId, count: 1 };
+    const { hero: h } = readSave(old, cfg) as Save;
+    expect(h.equipment.mainHand).toBe('wornBlade');
+    expect(h.bag[0]).toEqual({ item: 'wornBlade', count: 1 });
+    expect(h.gold).toBe(old.hero.gold);
+  });
+
   it('holds a meal for as long as the game is closed', () => {
     const { game, clock } = at(START);
     const p = hero(game);
@@ -129,7 +141,7 @@ describe('saving', () => {
     later.tick();
     expect(later.state.entities['bag-1']).toEqual(game.state.entities['bag-1']);
     expect(later.state.rumors.find((r) => r.pointsTo === 'bag-1')!.text).toBe(game.state.rumors.find((r) => r.pointsTo === 'bag-1')!.text);
-    hero(later).equipment.mainHand = 'woodenSword';
+    hero(later).equipment.mainHand = 'wornBlade';
     die(later);
     expect(later.state.entities['bag-2']).toBeDefined();
   });

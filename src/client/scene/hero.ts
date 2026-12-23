@@ -35,7 +35,7 @@ import type { Angles, Rig } from './creatures';
 
 export type Tool = 'axe' | 'pickaxe';
 
-const WEAPONS: Partial<Record<GearId, string>> = { woodenSword: 'wooden_sword', ironBlade: 'iron_blade', ironAxe: 'axe' };
+const WEAPONS: Partial<Record<GearId, string>> = { wornBlade: 'worn_blade', ironBlade: 'iron_blade', ironAxe: 'axe' };
 const CHEST: Partial<Record<GearId, string>> = { wolfhideJerkin: 'jerkin', ironArmor: 'plate' };
 const HEAD: Partial<Record<GearId, string>> = { wolfhideHelmet: 'hood', ironHelmet: 'helm' };
 const OFF_HAND: Partial<Record<GearId, string>> = { ironShield: 'shield' };

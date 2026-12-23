@@ -11,18 +11,18 @@ test('old gear is sold at the store, with two presses, and never what is worn', 
   await play.start();
   await play.give([{ item: 'ironBlade', count: 1 }], {}, 0);
   await play.openBag();
-  // Worn in place of the wooden sword, which goes to the bag.
+  // Worn in place of the old sword, which goes to the bag.
   await play.press(page.locator('.bag-grid .gear'));
   await expect.poll(async () => (await play.state()).mainHand).toBe('ironBlade');
   await play.openBag();
-  await play.give([{ item: 'woodenSword', count: 1 }, { item: 'burialBuckle', count: 3 }, { item: 'ore', count: 5 }]);
+  await play.give([{ item: 'wornBlade', count: 1 }, { item: 'burialBuckle', count: 3 }, { item: 'ore', count: 5 }]);
   await play.use('bess', 'Talk');
   await play.say('Go on');
   await play.say('Buy or sell');
 
   const rows = play.modal.locator('.sell-list .stash-row');
   // Nobody buys ore off you, unless there is a notice up for it.
-  await expect(rows.locator('.stash-name')).toHaveText(['Wooden Sword', 'Corroded Buckle ×3']);
+  await expect(rows.locator('.stash-name')).toHaveText(['Worn Blade', 'Corroded Buckle ×3']);
   await play.press(rows.first().getByRole('button'));
   await expect(rows.first().getByRole('button')).toHaveText('Confirm');
   expect((await play.state()).gold).toBe(0);
@@ -32,7 +32,7 @@ test('old gear is sold at the store, with two presses, and never what is worn', 
   expect(gold).toBeGreaterThan(0);
   await expect(play.modal.locator('.purse')).toContainText(`${gold} gold`);
 
-  await play.give([{ item: 'burialBuckle', count: 3 }, { item: 'woodenSword', count: 1 }]);
+  await play.give([{ item: 'burialBuckle', count: 3 }, { item: 'wornBlade', count: 1 }]);
   await expect(rows).toHaveCount(2);
   const all = play.modal.locator('.sell-list .chest-bar button');
   await play.press(all);
@@ -58,13 +58,15 @@ test('things are made for materials and a fee, and bought for gold', async ({ pl
   // Straight on, since there was nothing in its place.
   await expect.poll(() => play.state()).toMatchObject({ bag: [], gold: 15, stash: { pelt: 0 } });
   await expect(jerkin).toBeDisabled();
+  await play.press(play.modal.getByRole('button', { name: 'Buy Worn Blade' }));
+  await expect.poll(() => play.state()).toMatchObject({ bag: ['wornBlade 1'], gold: 10 });
   await play.closeModal();
 
   await play.use('bess', 'Talk');
   await play.say('Go on');
   await play.say('Buy or sell');
   await play.press(play.modal.getByRole('button', { name: 'Buy Roast Wolf' }));
-  await expect.poll(() => play.state()).toMatchObject({ bag: ['roastMeat 1'], gold: 10 });
+  await expect.poll(() => play.state()).toMatchObject({ bag: ['wornBlade 1', 'roastMeat 1'], gold: 5 });
 });
 
 test('work comes from the notice board, and is paid for by whoever put it up', async ({ play, page }) => {
@@ -88,6 +90,38 @@ test('work comes from the notice board, and is paid for by whoever put it up', a
   await play.use('board', 'Read');
   await expect(play.modal.locator('.notice-card').first()).toBeVisible();
   await expect(card).toHaveCount(0);
+});
+
+test('only a few quests are tracked at once, the latest first', async ({ play, page }) => {
+  await play.start();
+  await play.use('board', 'Read');
+  const room = play.touch ? 2 : 4;
+  for (const name of ['Escort Wanted', 'Wolves', 'Timber', 'Iron Ore', 'Silverleaf']) await play.press(play.modal.locator('.notice-card', { hasText: name }).getByRole('button'));
+  await play.closeModal();
+  const tracked = page.locator('.tracked-name');
+  await expect(tracked).toHaveText([/Escort/, /Wolves/, /Timber/, /Iron Ore/, /Silverleaf/].slice(-room));
+  // When one is done, another moves up.
+  await play.give([{ item: 'herb', count: 6 }]);
+  await play.use('bess', 'Turn in');
+  await play.closeModal();
+  await expect(tracked).toHaveText([/Escort/, /Wolves/, /Timber/, /Iron Ore/].slice(-room));
+  await page.evaluate(() => (window.__reclaimer.game.state.quests.find((q) => q.id === 'herbs')!.readyAt = 0));
+  await play.use('board', 'Read');
+  await play.press(play.modal.locator('.notice-card', { hasText: 'Silverleaf' }).getByRole('button'));
+  await play.closeModal();
+
+  await play.press(page.getByRole('button', { name: /^Quests/ }));
+  const box = (name: string) => play.modal.locator('.quest', { hasText: name }).getByRole('checkbox');
+  await expect(play.modal.getByRole('checkbox', { checked: true })).toHaveCount(room);
+  // Another takes the place of the one there longest.
+  await play.press(box('Clear the Mine'));
+  await expect(tracked).toHaveText([/Clear the Mine/, /Wolves/, /Timber/, /Iron Ore/, /Silverleaf/].filter((_, i) => !i || i > 5 - room));
+  // One fewer stays one fewer.
+  await play.press(box('Silverleaf'));
+  await expect(tracked).toHaveCount(room - 1);
+  await play.press(box('Escort Wanted'));
+  await play.press(box('Silverleaf'));
+  await expect(tracked).toHaveCount(room);
 });
 
 test('the goblins in the clearing are dealt with, totem and all', async ({ play, page }) => {
@@ -145,7 +179,7 @@ test('the mine is cleared for Pell, who pays for it once', async ({ play, page }
 test('wolf meat is roasted at the campfire and eaten from the bag', async ({ play, page }) => {
   await play.start();
   await play.give([{ item: 'meat', count: 1 }], { meat: 1 });
-  await play.use('campfire', 'Craft');
+  await play.use('campfire', 'Cook');
   const roast = play.modal.getByRole('button', { name: 'Roast' });
   await play.press(roast);
   await play.press(roast);

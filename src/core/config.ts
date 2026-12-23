@@ -60,7 +60,7 @@ export interface RecipeConfig {
   /** Unique among the recipes; intents name a recipe by its output. */
   output: ItemId;
   count: number;
-  /** What making it is called, such as "Whittle". */
+  /** What making it is called, such as "Roast". */
   verb: string;
   cost: Partial<Record<Material, number>>;
 }

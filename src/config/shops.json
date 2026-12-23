@@ -89,7 +89,13 @@
         "fee": 90
       }
     ],
-    "sells": []
+    "sells": [
+      {
+        "item": "wornBlade",
+        "count": 1,
+        "price": 5
+      }
+    ]
   },
   "store": {
     "name": "General Store",
@@ -111,11 +117,6 @@
         "item": "arrow",
         "count": 10,
         "price": 6
-      },
-      {
-        "item": "woodenSword",
-        "count": 1,
-        "price": 4
       }
     ]
   }

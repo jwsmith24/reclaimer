@@ -286,7 +286,7 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   arrow: <ArrowIcon />,
   huntersBow: <BowIcon />,
   goblinBow: <BowIcon wood="#6f6a4c" />,
-  woodenSword: <SwordIcon blade="#b9894f" edge="#6b4a2b" />,
+  wornBlade: <SwordIcon blade="#99948a" edge="#5c4f44" />,
   ironBlade: <SwordIcon blade="#dfe6ef" edge="#7d8896" />,
   ironAxe: <AxeIcon />,
   ironShield: <ShieldIcon />,
@@ -789,7 +789,7 @@ export function Tooltip() {
 const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   stash: { verb: 'Stash', icon: <ChestIcon /> },
   board: { verb: 'Read', icon: <ScrollIcon /> },
-  campfire: { verb: 'Craft', icon: <FlameIcon /> },
+  campfire: { verb: 'Cook', icon: <FlameIcon /> },
   cryptDoor: { verb: 'Enter', icon: <DoorIcon /> },
   cryptExit: { verb: 'Leave', icon: <DoorIcon /> },
   tomb: { verb: 'Push', icon: <TombIcon /> },
