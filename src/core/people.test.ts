@@ -46,7 +46,7 @@ beforeEach(() => {
 });
 
 describe('people of the outpost', () => {
-  it('has everybody there from the start but the corporal, who leaves, and the smith, who never came in', () => {
+  it('has everybody there from the start but the corporal, who leaves, and the smith, who went after his cart', () => {
     const here = () => game.cfg.people.map((x) => x.id).filter((id) => livesHere(id, game.state));
     expect(here()).toEqual(game.cfg.people.map((x) => x.id).filter((id) => id !== 'joss'));
     for (const id of here()) expect(game.world.inOutpost(game.state.entities[id].pos), id).toBe(true);

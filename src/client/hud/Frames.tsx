@@ -126,6 +126,16 @@ export function CombatFlash() {
   return flashKey ? <div key={flashKey} className="combat-flash" /> : null;
 }
 
+/** For somebody who has been up that road before. */
+export function SkipRide() {
+  const riding = useGame((s) => s.road?.phase === 'riding');
+  return riding ? (
+    <button className="skip-ride" onClick={() => sendIntent({ type: 'skipRoad' })}>
+      Skip to the outpost
+    </button>
+  ) : null;
+}
+
 /** Black for a moment while you go through the crypt's door. */
 export function TravelFade() {
   const [key, setKey] = useState(0);
@@ -453,7 +463,7 @@ function EquipmentPanel() {
 const waiting = (e: EnemyEntity) => e.state === 'idle' && !!config.enemies.types[e.enemyType].riseSeconds;
 
 /** Height of the name over each creature. */
-const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, brute: 2.6, zombie: 2.25, spider: 1.75 };
+const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, goblinArcher: 1.75, brute: 2.6, zombie: 2.25, spider: 1.75 };
 
 export function Nameplates() {
   const plates = useGame((s) => {
@@ -496,8 +506,17 @@ const NEWS_ICON = { turnIn: <CheckIcon />, quest: <QuestIcon />, talk: <TalkIcon
 
 function PersonPlate({ id, news }: { id: string; news: keyof typeof NEWS_ICON | '' }) {
   const ref = useRef<HTMLDivElement>(null);
+  const onRoad = useGame((s) => !!s.road);
   const [said, setSaid] = useState<string | null>(null);
-  useEffect(() => onGameEvent((e) => e.type === 'said' && e.entityId === id && setSaid(e.text)), [id]);
+  useEffect(
+    () =>
+      onGameEvent((e) => {
+        // One at a time, or a small screen fills up with talk.
+        if (e.type === 'said') setSaid(e.entityId === id ? e.text : null);
+        else if (e.type === 'travelled') setSaid(null);
+      }),
+    [id],
+  );
   useEffect(() => {
     if (!said) return;
     const t = setTimeout(() => setSaid(null), 2500 + said.length * 55);
@@ -511,7 +530,8 @@ function PersonPlate({ id, news }: { id: string; news: keyof typeof NEWS_ICON | 
     <div ref={ref} className="nameplate person-plate">
       {said && <div className="said">{said}</div>}
       {news && NEWS_ICON[news]}
-      <div className="np-name">{config.people.find((who) => who.id === id)!.name}</div>
+      {/* With all of them around the wagon, only whoever is speaking. */}
+      {(said || !onRoad) && <div className="np-name">{config.people.find((who) => who.id === id)!.name}</div>}
     </div>
   );
 }
@@ -705,6 +725,7 @@ export function ZoneLabel() {
     const z = config.zone;
     const below = world.below(p.pos);
     if (below) return below === 'crypt' ? CRYPT_NAME : MINE_NAME;
+    if (s.road) return z.road.name;
     if (p.pos.z < 0) return z.outpost.name;
     const c = z.camp;
     if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < c.radius) return `${z.name}: The Old Ore Camp`;
@@ -856,6 +877,7 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   cryptDoor: { verb: 'Enter', icon: <DoorIcon /> },
   cryptExit: { verb: 'Leave', icon: <DoorIcon /> },
   tomb: { verb: 'Push', icon: <TombIcon /> },
+  wagon: { verb: 'Climb up', icon: <DoorIcon /> },
   clue: { verb: 'Search', icon: <LanternIcon /> },
   hunter: { verb: 'Search', icon: <LanternIcon /> },
   person: { verb: 'Talk', icon: <TalkIcon /> },

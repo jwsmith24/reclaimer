@@ -29,6 +29,8 @@ export const ALL_MODELS = [
   'creatures/wolf.glb',
   'creatures/ogre.glb',
   'creatures/goblin.glb',
+  'creatures/goblinArcher.glb',
+  'creatures/mule.glb',
   'creatures/brute.glb',
   'creatures/zombie.glb',
   'creatures/spider.glb',
@@ -40,7 +42,7 @@ export const ALL_MODELS = [
     ...['barrel', 'crate', 'crate_open', 'sacks', 'goods_table', 'wagon', 'tent', 'tent_torn', 'lumber_yard_ruin', 'forge_ruin', 'study_ruin'],
     ...['lumber_yard', 'saw', 'plank', 'forge', 'weapon_rack', 'study', 'tan_frame', 'hide_wolf', 'hide_scraped'],
     ...['mine', 'mine_boards', 'mine_cart', 'mine_cart_mended', 'mill_holed', 'mill_sound', 'mill_saw_broken', 'mill_wheel', 'mill_wheel_frame', 'mill_saw', 'windfall', 'windfall_cut', 'totem', 'totem_burnt', 'spoil', 'bones', 'signpost', 'hammer', 'strongbox', 'strongbox_lid'],
-    'road_camp', 'tongs', 'anvil_block',
+    'road_wagon', 'road_wheel', 'sound_cart', 'road_camp', 'tongs', 'anvil_block',
   ].map((n) => `outpost/${n}.glb`),
   ...[
     ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],

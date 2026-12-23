@@ -25,6 +25,31 @@
         { "item": "meat", "chance": 0.4, "min": 1, "max": 2 }
       ]
     },
+    "goblinArcher": {
+      "name": "Thornwood Archer",
+      "health": 42,
+      "damageMin": 4,
+      "damageMax": 7,
+      "swingIntervalSeconds": 2.2,
+      "speed": 5.2,
+      "radius": 0.45,
+      "attackRange": 1.5,
+      "keepsOff": 15,
+      "aggroRadius": 14,
+      "leashDistance": 40,
+      "respawnSeconds": 300,
+      "wanderRadius": 2,
+      "packAggro": true,
+      "howlRadius": 15,
+      "specialGapSeconds": 0,
+      "specials": [
+        { "id": "loose", "name": "Arrow", "interruptible": true, "staggerSeconds": 1.5, "intervalSeconds": 3.6, "firstAfterSeconds": 1, "castSeconds": 1.2, "damageMultiplier": 1.5, "startRange": 17, "range": 26, "coneDegrees": 360, "arrowSpeed": 19 }
+      ],
+      "loot": [
+        { "item": "arrow", "chance": 0.5, "min": 1, "max": 3 },
+        { "item": "herb", "chance": 0.3, "min": 1, "max": 1 }
+      ]
+    },
     "goblin": {
       "name": "Thornwood Goblin",
       "health": 60,

@@ -284,7 +284,7 @@ test('the forge waits for a smith, who has to be got out of trouble first', asyn
     );
   // The way there starts at his camp.
   await play.use('cart-camp', 'Search');
-  await expect(play.modal).toContainText('one mouthful gone');
+  await expect(play.modal).toContainText('one mouthful of it');
   await play.closeModal();
   await play.press(page.getByRole('button', { name: /^Quests/ }));
   await expect(play.modal).toContainText('1 of 3 clues');

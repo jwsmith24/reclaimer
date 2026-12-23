@@ -6,7 +6,7 @@
       "A generation ago the eastern border gave way, and everyone east of it left in a hurry, or didn\u2019t leave at all. Ask what came over and you\u2019ll hear plague, or bandits, or a sudden change of subject.",
       "Now the crown grants charters to whoever will reclaim the Reach. \u201cA charter,\u201d said the clerk, without looking up, \u201centitles the bearer to everything between the palisade and the ridge. The wolves were not consulted. Sign here.\u201d",
       "Your charter comes with a ruined outpost on the edge of Thornwood. Deep in the forest is an old mine, abandoned almost as soon as it was opened. They say something has been living in it since.",
-      "Nobody walks out here alone. Behind you come a carpenter, a cook, a scholar, two miners, two woodcutters, a clerk to count the money, and a smith, who has fallen behind with the cart. None of them has ever seen the place. All of them have heard about it."
+      "Nobody comes out here alone. With you are a carpenter, a cook, a scholar, a smith, two miners, two woodcutters, a clerk to count the money, and a corporal to see you as far as the gate. None of them has ever seen the place. All of them have heard about it."
     ],
     "prompt": "Sign the charter"
   },
@@ -63,8 +63,8 @@
     "ruts": [[25.2, 47.6], [30, 52.5], [34.5, 60], [41, 66], [43.5, 74.5], [49.5, 81.5], [54.5, 90.6]],
     "clues": [
       {
-        "id": "cart-camp", "look": "roadCamp", "x": 24, "z": 46, "yaw": 0.4, "name": "A Camp in the Woods", "verb": "Search",
-        "text": "A dead fire. A blanket thrown back, and a pan of supper with one mouthful gone. Two deep ruts lead off between the trees, to the north-west. No hoofprints. Only small feet, a great many of them.",
+        "id": "cart-camp", "look": "roadCamp", "x": 24, "z": 46, "yaw": 0.4, "name": "Where They Stopped", "verb": "Search",
+        "text": "The raiders stopped here to see what they had. They slit his bedroll from end to end. They tried the stew Bess packed for him, one mouthful of it, and left the rest. Two deep ruts lead off between the trees, to the north-west.",
         "leadsTo": "cart-tongs", "heading": "north-west"
       },
       {

@@ -75,9 +75,11 @@ export class Play {
     });
   }
 
-  async start(name = '') {
+  /** Begins a new game, at the outpost unless it is about the road there. */
+  async start(name = '', road = false) {
     await this.page.goto('/');
     await this.begin(name);
+    if (!road) await this.page.evaluate(() => window.__reclaimer.game.handle({ type: 'skipRoad', entityId: 'player-1' }));
   }
 
   /** Signs the charter, from the opening screen. */

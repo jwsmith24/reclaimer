@@ -17,7 +17,7 @@
         "close": "Take the charter",
         "text": [
           "“There it is. They told me it was ruined. They didn't say how much.”",
-          "“Everything from the palisade to the ridge is yours, by grace of a crown that couldn't hold it. Wolves included. So is this lot.” He hands you the paper. “Start with Rusk, the carpenter. Nobody sleeps dry until she has wood. I've nine miles to walk back, and I don't care to walk them in the dark.”"
+          "“Everything from the palisade to the ridge is yours, by grace of a crown that couldn't hold it. Wolves included. So is this lot.” He hands you the paper. “Start with Rusk, the carpenter. Nobody sleeps dry until she has wood. I've nine miles to walk back, past whatever's left of them. I'd sooner do it in daylight.”"
         ]
       }
     ],
@@ -135,8 +135,8 @@
           ]
         },
         "text": [
-          "“Hadley never came in. He was at the back, with the cart. He'll have stopped to eat. He always stops to eat.”",
-          "“There was smoke in the trees last night, north-west of the gate. There's none this morning. He has our only anvil on that cart. Go and see if he's alive.”"
+          "“Hadley's still out there. One man and a hammer, after an anvil.”",
+          "“They took it round the wall and into the trees, north-west of the gate. No anvil, no nails. No nails, no roofs. Go and see if he's alive.”"
         ]
       },
       {
@@ -429,8 +429,8 @@
         },
         "text": [
           "“Was that the last of them? Pity. I was only getting warm.” He sits down, hard, on his own anvil.",
-          "“I took a wrong turn in the dark. I stop for one night, I sit down to eat, and the little bastards steal the cart. With the supper still hot.”",
-          "“You came back for me. Or for the anvil. Don't tell me which. Is there a forge in that ruin, or did they lie about that as well?”"
+          "“I'd have had them back on the road, if they'd had the decency to run slower. Three of them on the shafts, and not one could steer. That axle was my father's.”",
+          "“You came for me. Or for the anvil. Don't tell me which. Is there a forge in that ruin, or did they lie about that as well?”"
         ]
       },
       {
@@ -514,7 +514,7 @@
         "text": "“Swords, always swords. Nobody ever wrote a ballad about a hinge.”"
       },
       {
-        "text": "“One mouthful. I had one mouthful of that supper. I remember their faces.”"
+        "text": "“They stole my anvil, and they left Bess's stew. Don't tell her that.”"
       },
       {
         "when": {

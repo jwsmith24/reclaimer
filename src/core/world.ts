@@ -107,6 +107,8 @@ export class World {
   readonly palisade: Wall[] = [];
   /** The walls and the line across the gate, which close the ring. */
   private readonly ring: Wall[];
+  /** Level ground from the end of the road to the wall, which nobody gets to walk on. */
+  private readonly wayIn: Rect;
   /** The middle of the stream, a point to every meter or so, and how high the water stands there. */
   stream: (Vec2 & { level: number })[] = [];
 
@@ -114,8 +116,9 @@ export class World {
     this.zone = zone;
     const o = zone.outpost;
     const g = o.gateHalfWidth;
-    this.walkable = [zone.forest, { minX: -g, maxX: g, minZ: -1, maxZ: 1 }, ...zone.crypt.interior.rooms, ...zone.mine.interior.rooms];
+    this.walkable = [zone.forest, { minX: -g, maxX: g, minZ: -1, maxZ: 1 }, ...zone.crypt.interior.rooms, ...zone.mine.interior.rooms, zone.road.area];
 
+    this.wayIn = { minX: -9, maxX: 9, minZ: zone.road.area.maxZ, maxZ: o.minZ + 1 };
     const corners = o.corners.map(([x, z]) => ({ x, z }));
     for (let i = 1; i < corners.length; i++) this.palisade.push({ a: corners[i - 1], b: corners[i] });
     this.ring = [...this.palisade, { a: corners[corners.length - 1], b: corners[0] }];
@@ -154,6 +157,7 @@ export class World {
     this.runStream();
     this.circles.push({ ...zone.mill.wheel, r: 1.1 });
     this.generateTrees();
+    this.lineRoad();
   }
 
   /** Lets the water find its level: below the ground on both sides, and never uphill. */
@@ -261,6 +265,23 @@ export class World {
     }
   }
 
+  /** The woods on both sides of the road from the south. They come after all the others, which are known by their number. */
+  private lineRoad() {
+    const { area, trees, cart, from } = this.zone.road;
+    const rand = mulberry32(trees.seed);
+    const spots: Vec2[] = [];
+    for (let i = 0; i < trees.count * 8 && spots.length < trees.count; i++) {
+      const p = { x: (rand() - 0.5) * 84, z: area.minZ - 26 + rand() * (area.maxZ + 6 - area.minZ + 26) };
+      const scale = 0.85 + rand() * 0.75;
+      if (Math.abs(p.x) < trees.openHalfWidth + rand() * 3.5 || spots.some((t) => dist(t, p) < 3.1)) continue;
+      // Room to drag a cart through
+      if (dist(nearestOn({ a: { x: 0, z: this.zone.road.stop - cart.behind }, b: cart.takenTo }, p), p) < 2.6 && p.z > from) continue;
+      spots.push(p);
+      this.trees.push({ ...p, scale, border: true });
+      if (inRect(p, area)) this.circles.push({ ...p, r: this.zone.decor.treeRadius * scale });
+    }
+  }
+
   /** How far a point is from the way the smith's cart was dragged. */
   toRuts(p: Vec2): number {
     const { ruts } = this.zone.cart;
@@ -304,7 +325,7 @@ export class World {
     const c = this.zone.camp;
     const dCamp = Math.hypot(x - c.x, z - c.z);
     h = h * (0.4 + 0.6 * smoothstep(c.radius * 0.5, c.radius * 1.2, dCamp));
-    const outside = Math.min(dOut, ...this.walkable.map((r) => distToRect(x, z, r)));
+    const outside = Math.min(dOut, distToRect(x, z, this.wayIn), ...this.walkable.map((r) => distToRect(x, z, r)));
     if (outside > 1) h += (outside - 1) * 0.55 + Math.sin(x * 0.3) * Math.cos(z * 0.27) * Math.min(outside * 0.2, 1.5);
     return h;
   }

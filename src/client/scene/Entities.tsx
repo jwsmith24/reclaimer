@@ -8,7 +8,7 @@ import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
 import { clickable, MIST_END, smoothing, useEntityIds, view } from './common';
-import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseGoblin, poseOgre, poseZombie, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
+import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseZombie, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
 import { ForestModel } from './Forest';
@@ -37,7 +37,7 @@ onGameEvent((e) => {
   if (e.type === 'damageDealt') {
     Object.assign(animOf(e.targetId), { hitAt: performance.now(), hitBy: e.ability });
     // The arrow left the bow a moment ago.
-    if (e.ability === shoot.name) return;
+    if (e.ability && ARROWS.has(e.ability)) return;
     const src = animOf(e.sourceId);
     src.swingAt = performance.now();
     src.ability = e.ability ?? null;
@@ -73,6 +73,8 @@ function gathering(p: PlayerEntity): 'chop' | 'mine' | 'pick' | null {
 
 /** The blow each ability strikes, by its name in the combat events. Anything else is a plain slash. */
 const { strike, hamstring, heavySwing, kick, shoot } = config.abilities.abilities;
+/** What the damage an arrow does goes by, whoever shot it. */
+const ARROWS = new Set([shoot.name, ...Object.values(config.enemies.types).flatMap((t) => (t.specials ?? []).filter((s) => s.arrowSpeed).map((s) => s.name))]);
 const SWINGS_OF: Record<string, Swing[] | undefined> = {
   [strike.name]: ['combo', 'lunge', 'spin'],
   [hamstring.name]: ['low'],
@@ -128,6 +130,9 @@ export const contactShadow = () => {
   return mesh;
 };
 
+/** From the hero's soles up to what he sits on. */
+const SEAT = 0.88;
+
 function PlayerModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
@@ -142,7 +147,8 @@ function PlayerModel({ id }: { id: string }) {
     const p = get(id);
     if (!g || !inner.current || !p || p.type !== 'player') return;
     const { x, z } = controller.pos;
-    const y = h(x, z);
+    const riding = gameStore.get()!.road?.phase === 'riding';
+    const y = h(x, z) + (riding ? config.zone.road.seat.height : 0);
     g.position.set(x, y, z);
     g.rotation.y = controller.yaw;
     overlay.setPosition(id, x, y, z);
@@ -304,9 +310,23 @@ function PlayerModel({ id }: { id: string }) {
       },
       inner.current,
     );
+    if (riding) {
+      // On the bench, with a hand on each knee
+      for (const [s, k] of [['l', 1], ['r', -1]] as const) {
+        rig.aim(`th_${s}`, [-1.42, 0, 0.1 * k], 1);
+        rig.aim(`sh_${s}`, [1.3, 0, 0], 1);
+        rig.aim(`ft_${s}`, [0.1, 0, 0], 1);
+        rig.aim(`ua_${s}`, [-0.42, 0, 0.1 * k], 1);
+        rig.aim(`fa_${s}`, [-0.75, 0, -0.12 * k], 1);
+      }
+      const sway = Math.sin(z * 2.3);
+      rig.turn('spine', 0.1 + 0.02 * Math.sin(z * 5.1), 0, 0.03 * sway);
+      rig.turn('head', -0.05, 0, -0.03 * sway);
+    }
     // Running legs are already smooth, and easing them any more would only make them lag.
     rig.settle(smoothing(dt, 26 + 50 * Math.min(1, m.pace)));
-    groundHero(rig, inner.current, float);
+    if (riding) inner.current.position.y = -SEAT;
+    else groundHero(rig, inner.current, float);
     // The arrow lies between the hand on the string and the hand on the bow.
     arrow.visible = arrowShows(aim) && !gather;
     if (arrow.visible) {
@@ -377,6 +397,7 @@ const CREATURES: Record<EnemyType, Creature> = {
   wolf: { pose: poseWolf, stride: wolfStride, soles: null, settle: 140, hit: { y: 0.75, size: [0.7, 1.3, 2.2] }, sparkle: 1.1 },
   ogre: { pose: poseOgre, stride: () => OGRE_STRIDE, soles: OGRE_SOLES, falls: true, settle: 22, hit: { y: 2.05, size: [3, 4.1, 2.2] }, sparkle: 2.4 },
   goblin: { pose: poseGoblin, stride: goblinStride, soles: GOBLIN_SOLES, falls: true, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
+  goblinArcher: { pose: poseArcher, stride: goblinStride, soles: GOBLIN_SOLES, falls: true, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
   brute: { pose: poseGoblin, scale: BRUTE, stride: (speed) => goblinStride(speed / BRUTE) * BRUTE, soles: GOBLIN_SOLES, falls: true, settle: 26, hit: { y: 0.95, size: [1.3, 1.95, 1.3] }, sparkle: 1.2 },
   spider: { pose: poseSpider, stride: spiderStride, soles: null, settle: 70, hit: { y: 0.6, size: [1.9, 1.2, 2] }, sparkle: 1.1 },
   zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, falls: true, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
@@ -679,7 +700,7 @@ function EnemyModel({ id }: { id: string }) {
         </mesh>
       </mesh>
       {/* Gold, like the cast bar and the glow, for those that can be kicked */}
-      {specials.map((sp) => (
+      {specials.filter((sp) => !sp.arrowSpeed).map((sp) => (
         <group key={sp.id}>
           <Telegraph name={sp.id} sp={sp} radius={radius} color={sp.interruptible ? '#ff9a20' : undefined} />
           {sp.interruptible && <Telegraph name={`${sp.id}-fill`} sp={sp} radius={radius} color="#ff9a20" />}

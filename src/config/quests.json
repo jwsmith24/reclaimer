@@ -9,7 +9,7 @@
       {"text": "Go out through the gate and chop some wood for Edda", "doneWhen": {"type": "carrying", "item": "wood", "count": 8}},
       {"text": "Show Edda the wood", "doneWhen": {"type": "told", "talk": "edda-hello"}},
       {"text": "Put 20 wood in the stash, and repair the ruined lumber yard", "doneWhen": {"type": "built", "building": "lumberYard"}},
-      {"text": "Find Joss Hadley, the smith, who never came in. There was smoke in the woods, a good way north-west of the gate", "doneWhen": {"type": "told", "talk": "joss-saved"}},
+      {"text": "Find Joss Hadley, the smith, who went after his stolen cart. The trail starts in the woods, a good way north-west of the gate", "doneWhen": {"type": "told", "talk": "joss-saved"}},
       {"text": "Repair the ruined forge, with 10 planks and 15 iron ore in the stash", "doneWhen": {"type": "built", "building": "forge"}},
       {"text": "Have Joss forge you an Iron Blade", "doneWhen": {"type": "flag", "flag": "ironBladeCrafted"}}
     ]
@@ -23,7 +23,7 @@
       {"text": "Defeat the Mine Ogre", "doneWhen": {"type": "flag", "flag": "ogreDefeated"}},
       {"text": "Loot the key from the ogre's body", "doneWhen": {"type": "carrying", "item": "mineKey"}},
       {"text": "Unlock the miners' strongbox in the camp", "doneWhen": {"type": "flag", "flag": "recipesFound"}},
-      {"text": "Take the miners' smithing notes to Joss, the smith. If he is still missing, look for his camp in the woods north-west of the gate", "doneWhen": {"type": "flag", "flag": "notesRead"}}
+      {"text": "Take the miners' smithing notes to Joss, the smith. If he is still missing, follow the trail of his cart from the woods north-west of the gate", "doneWhen": {"type": "flag", "flag": "notesRead"}}
     ]
   },
   {

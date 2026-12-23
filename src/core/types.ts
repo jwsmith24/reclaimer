@@ -56,13 +56,13 @@ export interface BagSlot {
 
 export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'mercy', 'shoot'] as const;
 export type AbilityId = (typeof ABILITY_ORDER)[number];
-export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter';
+export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose';
 
 /** `oldTree` is the decor forest (world.trees); it never appears as a node entity. */
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
-export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'brute' | 'zombie' | 'spider';
+export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider';
 export type BuildingId = 'lumberYard' | 'forge' | 'study';
-export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person' | 'job' | 'goods';
+export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person' | 'job' | 'goods' | 'wagon';
 
 export interface Aura {
   id: 'slow' | 'ward' | 'fed';
@@ -258,6 +258,20 @@ export type QuestGoal =
   | { type: 'built'; building: BuildingId }
   | { type: 'recovered'; entityId: string };
 
+/** How the ride to the outpost is going. */
+export interface RoadState {
+  phase: 'riding' | 'fight' | 'after';
+  /** When that began, and when the last of the raiders to come did. */
+  since: number;
+  waveAt: number;
+  /** How many waves of them have come, and how many of this part's lines have been said. */
+  waves: number;
+  said: number;
+  /** When they came for the smith's cart, and whether they are out of sight with it. */
+  haulAt: number | null;
+  cartGone: boolean;
+}
+
 /** The places under the ground. */
 export type Below = 'crypt' | 'mine';
 
@@ -332,6 +346,8 @@ export interface GameState {
   supplies: Record<string, number>;
   /** While the tomb is being unsealed: how many seconds of it are done, and how many of the dead have come. */
   seal: { done: number; came: number } | null;
+  /** While the party is still on its way to the outpost. */
+  road: RoadState | null;
   stats: Stats;
   /** Live tuning values the debug panel can edit. */
   tuning: Record<DebugKey, number>;
@@ -358,6 +374,8 @@ export type Intent =
   | { type: 'chat'; entityId: string; targetId: string }
   /** Has somebody come along who has asked to, or wait where they are. */
   | { type: 'escort'; entityId: string; who: string; come: boolean }
+  /** Leaves the road behind, and whatever is on it. */
+  | { type: 'skipRoad'; entityId: string }
   | { type: 'takeLoot'; entityId: string; sourceId: string; item: ItemId }
   | { type: 'equip'; entityId: string; bagIndex: number }
   /** Taking off the quiver tips its arrows into the bag. */
@@ -436,7 +454,7 @@ export type GameEvent =
   | { type: 'said'; entityId: string; text: string }
   | { type: 'howl'; entityId: string }
   /** An arrow leaves the bow. It lands, and does its damage, `flightMs` later. */
-  | { type: 'shot'; sourceId: string; targetId: string; flightMs: number }
+  | { type: 'shot'; sourceId: string; targetId: string; flightMs: number; /** Where it comes down, if it was aimed at a spot. */ at?: Vec2 }
   /** The player went into the crypt or the mine, or came out again. */
   | { type: 'travelled'; entityId: string }
   | { type: 'castStarted'; entityId: string; name: string; interruptible: boolean }

@@ -437,34 +437,100 @@ def wagon():
     save(b, "wagon")
 
 
-def smith_cart():
+def road_wagon():
+    """What the party came in: a covered wagon with everything it owns in it. The wheels are separate, to turn."""
+    b, rnd = Builder(), random.Random(41)
+    at = lambda x, y, z: G(x, 0.78 + y, z)
+    for k in range(5):
+        b.box(at(-0.62 + k * 0.31, 0, -1.75), at(-0.62 + k * 0.31, 0, 1.75), 0.29, 0.06, WOOD, 4, 0.01)
+    for z in (-1.35, 0, 1.35):
+        b.box(at(-0.86, -0.08, z), at(0.86, -0.08, z), 0.10, 0.10, DARK, 2)
+    for z in (-1.15, 1.15):
+        b.log(at(-0.98, -0.16, z), at(0.98, -0.16, z), 0.055, 0.055, DARK, 7)
+    for s in (-1, 1):
+        for y in (0.18, 0.44):
+            b.box(at(s * 0.80, y, -1.76), at(s * 0.84, y, 0.82), 0.05, 0.24, WOOD, 5, 0.01)
+        for z in (-1.6, -0.7, 0.2, 0.78):
+            b.box(at(s * 0.84, -0.06, z), at(s * 0.88, 0.62, z), 0.07, 0.07, DARK, 1)
+    for y in (0.18, 0.44):
+        b.box(at(-0.82, y, -1.77), at(0.82, y, -1.77), 0.05, 0.24, WOOD, 3, 0.01)
+    # The driver's bench, and boards to put your feet on
+    b.box(at(-0.82, 0.42, 1.02), at(0.82, 0.42, 1.02), 0.38, 0.05, shade(WOOD, 1.1), 3, 0.01)
+    for s in (-1, 1):
+        b.box(at(s * 0.68, 0.0, 1.02), at(s * 0.68, 0.42, 1.02), 0.30, 0.05, DARK, 1)
+    b.box(at(-0.74, 0.10, 1.80), at(0.74, 0.10, 1.80), 0.05, 0.28, WOOD, 3, 0.01)
+    # The cover, over four hoops, sagging in between and patched
+    hoops = (-1.68, -0.90, -0.12, 0.66)
+    arch = lambda u: (0.90 * math.cos(math.pi * u), 0.50 + 1.02 * math.sin(math.pi * u) ** 0.8)
+    def cover(u, v, off=0.0):
+        z = -1.80 + 2.62 * v
+        x, y = arch(u)
+        near = min(abs(z - h) for h in hoops)
+        sag = 1 - 0.055 * min(1.0, near / 0.35)
+        return at(x * (sag + off), 0.50 + (y - 0.50) * (sag + off) + 0.012 * math.sin(u * 40 + v * 7), z + 0.05 * math.sin(u * 9) * (v in (0, 1)))
+    cloth = (0.300, 0.275, 0.220)
+    b.sheet(lambda u, v: cover(1 - u, v), 30, 26, cloth, 0.7)
+    b.sheet(lambda u, v: cover(u, v, -0.015), 24, 20, shade(cloth, 0.45), 0.5)
+    b.sheet(lambda u, v: cover(1 - (0.24 + 0.13 * u), 0.52 + 0.16 * v, 0.012), 5, 5, (0.180, 0.105, 0.060), 0.6)
+    for z in hoops:
+        b.tube([at(*(c * 0.975 for c in arch(k / 12)), z) for k in range(13)], [0.022] * 13, 5, DARK)
+    # What shows of the load, and what hangs outside
+    b.box(at(-0.35, 0.26, -1.30), at(-0.35, 0.26, -0.70), 0.62, 0.46, shade(WOOD, 0.85), 2, 0.01)
+    for x, y, z, r in ((0.35, 0.28, -1.35, 0.27), (0.40, 0.26, -0.80, 0.25), (0.05, 0.62, -1.20, 0.23), (-0.30, 0.25, 0.30, 0.26), (0.32, 0.25, 0.35, 0.24)):
+        lump(b, at(x, y, z), r, r * 0.95, r, shade(CANVAS, rnd.uniform(0.6, 1.0)), rnd, 0.12, 7, 10)
+    lump(b, at(0.98, 0.22, -0.45), 0.13, 0.17, 0.15, IRON, rnd, 0.03, 7, 10)  # Bess's second-best pot
+    b.tube([at(0.90, 0.46, -0.45), at(0.98, 0.42, -0.45)], [0.012, 0.012], 4, ROPE)
+    b.log(at(-0.95, 0.12, -1.3), at(-0.95, 0.16, 0.5), 0.022, 0.020, SAWN, 5)
+    b.log(at(-0.94, 0.26, -1.4), at(-0.94, 0.24, 0.4), 0.022, 0.020, SAWN, 5)
+    # The pole between the mules, and the bar they pull on
+    b.log(at(0, -0.18, 1.3), at(0, 0.02, 4.55), 0.055, 0.045, DARK, 7)
+    b.log(at(-0.80, -0.10, 2.25), at(0.80, -0.10, 2.25), 0.040, 0.040, DARK, 6)
+    save(b, "road_wagon")
+
+
+def road_wheel():
+    """Lies in the plane of the way it rolls, on an axle from side to side."""
+    b = Builder()
+    wheel(b, G(0, 0, 0), G(1, 0, 0))
+    b.tube([G(0, math.cos(k / 24 * math.tau) * 0.672, math.sin(k / 24 * math.tau) * 0.672) for k in range(25)], [0.020] * 25, 5, IRON)
+    save(b, "road_wheel")
+
+
+def sound_cart():
+    smith_cart(True)
+
+
+def smith_cart(sound=False):
     """A two-wheeled cart in the woods: one wheel gone to pieces, and a smith's whole trade slid down to that side."""
     b, rnd = Builder(), random.Random(19)
-    slope = 0.30
+    slope = 0.0 if sound else 0.30
     # It lies over on its left, with the shafts in the mud.
-    tip = lambda x, y, z: G(x, 0.62 + y + x * slope - z * 0.10, z)
+    tip = lambda x, y, z: G(x, 0.80 + y - z * 0.02, z) if sound else G(x, 0.62 + y + x * slope - z * 0.10, z)
     for k in range(5):
         b.box(tip(-0.6 + k * 0.3, 0, -1.15), tip(-0.6 + k * 0.3, 0, 1.15), 0.28, 0.06, WOOD, 4, 0.012)
     for z in (-1.0, 0.0, 1.0):
         b.box(tip(-0.78, -0.07, z), tip(0.78, -0.07, z), 0.09, 0.09, DARK, 2)
     for s in (-1, 1):
         for y in (0.20, 0.46):
-            if s < 0 and y > 0.4:
+            if s < 0 and y > 0.4 and not sound:
                 b.box(tip(s * 0.76, y, -1.15), tip(s * 0.86, y - 0.22, 0.35), 0.05, 0.22, WOOD, 3)
             else:
                 b.box(tip(s * 0.76, y, -1.15), tip(s * 0.76, y, 1.15), 0.05, 0.23, WOOD, 4, 0.01)
         for z in (-1.08, 0.0, 1.08):
             b.box(tip(s * 0.81, -0.05, z), tip(s * 0.82, 0.62, z), 0.07, 0.08, DARK, 1)
-        b.log(tip(s * 0.55, -0.05, 1.0), G(s * 0.42, 0.10, 3.1), 0.055, 0.04, DARK, 7, 0.1, 3)
+        b.log(tip(s * 0.55, -0.05, 1.0), G(s * 0.42, 0.72 if sound else 0.10, 3.1), 0.055, 0.04, DARK, 7, 0.1, 3)
     for y in (0.20, 0.46):
         b.box(tip(-0.76, y, -1.17), tip(0.76, y, -1.17), 0.05, 0.23, WOOD, 3, 0.01)
     # The axle, snapped short on the left; the sound wheel; and the other one in pieces
-    b.log(tip(-0.35, -0.16, -0.1), tip(1.12, -0.16, -0.1), 0.06, 0.06, DARK, 7)
-    wheel(b, tip(1.02, -0.16, -0.1), G(1, slope, 0).normalized(), 0.72)
-    b.log(tip(-0.42, -0.18, -0.1), G(-1.25, 0.06, 0.25), 0.055, 0.045, DARK, 6)
-    wheel(b, G(-1.55, 0.09, 0.45), (UP + G(0.10, 0, 0.06)).normalized(), 0.70, (0.10, 0.72), (1, 2, 4))
-    for x, z, a in ((-1.2, 1.35, 0.4), (-2.2, -0.35, 1.9), (-1.7, 1.55, 2.6)):
-        b.log(G(x, 0.04, z), G(x + math.cos(a) * 0.55, 0.05, z + math.sin(a) * 0.55), 0.032, 0.026, WOOD, 5)
+    if sound:
+        b.log(tip(-1.0, -0.16, -0.1), tip(1.0, -0.16, -0.1), 0.06, 0.06, DARK, 7)
+    else:
+        b.log(tip(-0.35, -0.16, -0.1), tip(1.12, -0.16, -0.1), 0.06, 0.06, DARK, 7)
+        wheel(b, tip(1.02, -0.16, -0.1), G(1, slope, 0).normalized(), 0.72)
+        b.log(tip(-0.42, -0.18, -0.1), G(-1.25, 0.06, 0.25), 0.055, 0.045, DARK, 6)
+        wheel(b, G(-1.55, 0.09, 0.45), (UP + G(0.10, 0, 0.06)).normalized(), 0.70, (0.10, 0.72), (1, 2, 4))
+        for x, z, a in ((-1.2, 1.35, 0.4), (-2.2, -0.35, 1.9), (-1.7, 1.55, 2.6)):
+            b.log(G(x, 0.04, z), G(x + math.cos(a) * 0.55, 0.05, z + math.sin(a) * 0.55), 0.032, 0.026, WOOD, 5)
     # The load
     def anvil(p, f, u):
         r = f.cross(u).normalized()
@@ -487,7 +553,7 @@ def smith_cart():
     for k in range(3):
         b.log(tip(-0.05 + k * 0.10, 0.22, 0.85), tip(-0.16 + k * 0.14, 0.66, 0.70 + k * 0.10), 0.018, 0.018, SAWN, 5)
         b.box(tip(-0.23 + k * 0.14, 0.66, 0.70 + k * 0.10), tip(-0.08 + k * 0.14, 0.68, 0.70 + k * 0.10), 0.06, 0.06, IRON, 1)
-    save(b, "smith_cart")
+    save(b, "sound_cart" if sound else "smith_cart")
 
 
 def road_camp():
@@ -1472,7 +1538,7 @@ def strongbox():
     save(b, "strongbox_lid", floor=0.6, ground=False)
 
 
-ALL = (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, goods_table, wagon, smith_cart, road_camp, tongs, anvil_block, tents, lumber_yard_ruin, forge_ruin, study_ruin, lumber_yard, forge, study, leather, mine, mine_cart, mill, spoil, bones, signpost, hammer, strongbox, ivy)
+ALL = (palisade, gate, camp_fire, chest, board, barrel, crates, sacks, goods_table, wagon, road_wagon, road_wheel, smith_cart, sound_cart, road_camp, tongs, anvil_block, tents, lumber_yard_ruin, forge_ruin, study_ruin, lumber_yard, forge, study, leather, mine, mine_cart, mill, spoil, bones, signpost, hammer, strongbox, ivy)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

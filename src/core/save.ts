@@ -65,7 +65,8 @@ export function makeSave(state: GameState, cfg: GameConfig): Save {
     playedMs: now - state.startedAt,
     hero: {
       name: p.name,
-      pos: p.pos,
+      // There is no going back to the road.
+      pos: state.road ? cfg.zone.respawnPoint : p.pos,
       yaw: p.yaw,
       hp: p.hp,
       bag: p.bag,

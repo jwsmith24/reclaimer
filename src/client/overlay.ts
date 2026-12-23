@@ -19,6 +19,8 @@ interface Floater {
 }
 
 const v = new THREE.Vector3();
+/** Half the width of a speech bubble, and a little room beside it, in pixels. */
+const SAID_HALF = 123;
 
 export const overlay = {
   positions: new Map<string, THREE.Vector3>(),
@@ -43,6 +45,8 @@ export const overlay = {
     const el = document.createElement('div');
     el.className = `fct ${cls}`;
     el.textContent = text;
+    // It is put where it belongs on the next frame.
+    el.style.visibility = 'hidden';
     this.layer.appendChild(el);
     this.floaters.push({
       el,
@@ -64,6 +68,9 @@ export const overlay = {
       const s = project(p, a.height);
       a.el.style.transform = `translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px) translate(-50%, -100%)`;
       a.el.style.visibility = s.visible ? 'visible' : 'hidden';
+      // What somebody says stays on a narrow screen for as long as they do.
+      const onScreen = s.x > 0 && s.x < width;
+      a.el.style.setProperty('--keep', onScreen ? `${(Math.min(Math.max(s.x, SAID_HALF), width - SAID_HALF) - s.x).toFixed(1)}px` : '0px');
     }
     const now = performance.now();
     this.floaters = this.floaters.filter((f) => {
@@ -121,7 +128,7 @@ onGameEvent((e) => {
       return;
     case 'howl': {
       const who = s.entities[e.entityId];
-      overlay.spawn(e.entityId, who?.type === 'enemy' && (who.enemyType === 'goblin' || who.enemyType === 'brute') ? 'Shrieks for help!' : 'Howls for help!', 'fct-howl', 1.8);
+      overlay.spawn(e.entityId, who?.type === 'enemy' && ['goblin', 'goblinArcher', 'brute'].includes(who.enemyType) ? 'Shrieks for help!' : 'Howls for help!', 'fct-howl', 1.8);
       return;
     }
   }

@@ -12,12 +12,12 @@ const LANDS = 0.15;
 
 const entity = (id: string | null): Entity | undefined => (id ? gameStore.get()?.entities[id] : undefined);
 
-const VOICE: Record<EnemyType, number> = { wolf: 0.7, goblin: 0.6, brute: 0.85, zombie: 0.65, spider: 0.6, ogre: 1 };
+const VOICE: Record<EnemyType, number> = { wolf: 0.7, goblin: 0.6, goblinArcher: 0.55, brute: 0.85, zombie: 0.65, spider: 0.6, ogre: 1 };
 function voice(e: Entity | undefined, says: 'Growl' | 'Bite' | 'Hurt' | 'Die', delay = 0) {
   if (e?.type !== 'enemy') return;
   // A brute has a goblin's voice, from further down.
   const brute = e.enemyType === 'brute';
-  play(`${brute ? 'goblin' : e.enemyType}${says}` as EffectId, { at: e.pos, volume: VOICE[e.enemyType], pitch: brute ? 0.72 : 1, delay });
+  play(`${brute || e.enemyType === 'goblinArcher' ? 'goblin' : e.enemyType}${says}` as EffectId, { at: e.pos, volume: VOICE[e.enemyType], pitch: brute ? 0.72 : e.enemyType === 'goblinArcher' ? 1.12 : 1, delay });
 }
 
 const METAL = /iron|Axe|Blade|Shield/;
@@ -34,6 +34,7 @@ onGameEvent((e: GameEvent) => {
         const from = entity(e.sourceId);
         // A special's own crash comes when its cast ends, below.
         if (!e.ability && Math.random() < 0.7) voice(from, 'Bite');
+        if (from?.type === 'enemy' && from.enemyType === 'goblinArcher' && e.ability) play('arrowHit', { volume: 0.7 });
         play('hurt', { volume: 0.6, delay: 0.1 });
         return;
       }
@@ -53,12 +54,15 @@ onGameEvent((e: GameEvent) => {
       return e.ward ? play('ward', { volume: 0.6, delay: 0.06 }) : play('block', { volume: 0.75, delay: 0.06 });
     case 'missed':
       if (e.sourceId === me) play('swing', { volume: 0.4 });
+      // An arrow that found nobody
+      else if (e.targetId === me && entity(e.sourceId)?.type === 'enemy') play('arrowHit', { volume: 0.35, pitch: 0.8 });
       return;
     case 'castStarted':
       return voice(entity(e.entityId), 'Growl');
     case 'interrupted':
       return voice(entity(e.targetId), 'Hurt', LANDS);
     case 'shot':
+      if (e.sourceId !== me) return play('loose', { at: entity(e.sourceId)?.pos, volume: 0.8, pitch: 1.12 });
       return play('loose', { volume: 0.7 });
     case 'howl': {
       const who = entity(e.entityId);

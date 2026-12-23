@@ -4,6 +4,9 @@
 import { loadClip, play, travelled, type Clip } from './clips';
 import armedIdleClip from './clips/armedIdle.json';
 import armedRunClip from './clips/armedRun.json';
+import bowDrawClip from './clips/bowDraw.json';
+import bowIdleClip from './clips/bowIdle.json';
+import bowShootClip from './clips/bowShoot.json';
 import fallBackClip from './clips/fallBack.json';
 import flyBackClip from './clips/flyBack.json';
 import hookClip from './clips/hook.json';
@@ -257,6 +260,9 @@ const BACKHAND = [0.42, 0.55, 0.78] as const;
 const HOOK = loadClip(hookClip);
 const MAUL = loadClip(maulClip);
 const ROAR = loadClip(roarClip);
+const BOW_IDLE = loadClip(bowIdleClip);
+const BOW_DRAW = loadClip(bowDrawClip);
+const BOW_SHOOT = loadClip(bowShootClip);
 const STAGGER_BACK = loadClip(staggerBackClip);
 const FALL_BACK = loadClip(fallBackClip);
 const FLY_BACK = loadClip(flyBackClip);
@@ -370,6 +376,18 @@ const soles = (x: number, heel: number, toe: number): [string, THREE.Vector3][] 
   [['ft_l', x], ['ft_r', -x]].flatMap(([bone, x]) => [heel, toe].map((z) => [bone, new THREE.Vector3(x as number, 0, z)] as [string, THREE.Vector3]));
 export const GOBLIN_SOLES = soles(0.13, -0.06, 0.15);
 export const OGRE_SOLES = soles(0.62, -0.15, 0.6);
+
+/** A goblin with a bow: draws it as the hero does his, and otherwise goes about like the rest of them. */
+export function poseArcher(r: Rig, m: Motion, body: THREE.Object3D) {
+  poseGoblin(r, { ...m, cast: null, sinceSlam: Infinity }, body);
+  if (m.sinceDeath !== null) return;
+  const still = 1 - smooth(m.speed, 0.4, 2);
+  const ready = r.ease('ready', m.fighting && !m.cast && m.sinceSwing > 500 ? still : 0, 6, m.dt);
+  // The whole body and not just the arms: both stances turn the hips, and would add up.
+  if (ready > 0.01) play(r, BOW_IDLE, m.time / 5.1, ready, { over: true });
+  if (m.cast) play(r, BOW_DRAW, m.cast.progress, smooth(m.cast.progress, 0, 0.15), { over: true });
+  else if (m.sinceSlam < 500) play(r, BOW_SHOOT, 0.1 + 0.5 * (m.sinceSlam / 500), 1 - smooth(m.sinceSlam, 280, 500), { over: true });
+}
 
 /** Poses the goblin's bones: the hero's clips at half the size, bent low. */
 export function poseGoblin(r: Rig, m: Motion, body: THREE.Object3D) {

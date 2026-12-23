@@ -59,7 +59,7 @@
       },
       "buildSeconds": 30,
       "worker": "joss",
-      "wantedHint": "A forge is no use without a smith. Joss hasn't come in yet.",
+      "wantedHint": "A forge is no use without a smith. Joss is still out there, after his cart.",
       "maxQueued": 5,
       "workOrders": [
         {

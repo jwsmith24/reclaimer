@@ -182,6 +182,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     jobs: [],
     supplies: {},
     seal: null,
+    road: null,
     stats: { autoAttackDamage: 0, abilityDamage: 0, enemiesKilled: 0, bagsRecovered: 0 },
     tuning: {
       energyRegen: cfg.player.energyRegenPerSecond,

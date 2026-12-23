@@ -13,6 +13,7 @@ import questsJson from '../config/quests.json';
 import itemsJson from '../config/items.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
+import roadJson from '../config/road.json';
 import type { AbilityId, AmmoId, BuildingId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, QuestGoal, RelicId, StructureKind, UpgradeId, Vec2, When, WorkOutput } from './types';
 
 export interface GearConfig {
@@ -122,6 +123,8 @@ export interface EnemySpecialConfig {
   damageMultiplier: number;
   range: number;
   coneDegrees: number;
+  /** Looses an arrow at where the target is then, which flies this fast (meters per second) and can be stepped out of the way of. */
+  arrowSpeed?: number;
 }
 
 export interface EnemyConfig {
@@ -133,6 +136,8 @@ export interface EnemyConfig {
   speed: number;
   radius: number;
   attackRange: number;
+  /** Stays this far off rather than closing in, but fights anyone who comes up to it. */
+  keepsOff?: number;
   aggroRadius: number;
   leashDistance: number;
   respawnSeconds: number | null;
@@ -291,6 +296,40 @@ export interface EscortConfig {
   remarks: { x: number; z: number; r: number; text: string; /** Only once the amulet is found. */ after?: boolean }[];
 }
 
+/** Something somebody says, so many seconds in. */
+export interface RoadLine {
+  at: number;
+  who: string;
+  text: string;
+}
+
+/** The road up to the outpost from the south, and what happens on it. Places are from the middle of the wagon, but for `area` and `takenTo`. */
+export interface RoadConfig {
+  name: string;
+  area: Rect;
+  /** The wagon goes from one of these to the other, northward, so many meters a second. */
+  from: number;
+  stop: number;
+  speed: number;
+  seat: { x: number; z: number; height: number };
+  getOff: Vec2;
+  trees: { seed: number; count: number; openHalfWidth: number };
+  cart: { behind: number; takenTo: Vec2; speed: number; haulers: Vec2[] };
+  people: Record<string, { walk: Vec2; stand: Vec2 & { yaw: number }; fights?: boolean }>;
+  ride: RoadLine[];
+  waves: { lines: RoadLine[]; haul?: boolean; foes: { type: 'goblin' | 'goblinArcher'; x: number; z: number; goesFor?: string }[] }[];
+  /** More of them come once this few are left, or after this long. */
+  nextWave: { left: number; seconds: number };
+  after: RoadLine[];
+  /** When the smith goes after his cart. */
+  chase: { at: number; speed: number };
+  /** The wagon goes on without being told, this many seconds after the last of them. */
+  leaveBy: number;
+  ready: { at: number; text: string };
+  beaten: string;
+  arrived: string;
+}
+
 /** The mine beyond the ore camp. Like the crypt's, its tunnels sit far off the forest's own map. */
 export interface MineConfig {
   name: string;
@@ -374,6 +413,7 @@ export interface ZoneConfig {
   crypt: CryptConfig;
   /** From mine.json. */
   mine: MineConfig;
+  road: RoadConfig;
   ridge: { x: number; z: number; message: string };
   /** `clear: false` where the trees are left out some other way. */
   /** The way a stream runs, from high on the ridge down to its pond. It is shallow enough to wade. */
@@ -493,7 +533,7 @@ export function loadConfig(): GameConfig {
     enemies: clone(enemiesJson) as EnemiesConfig,
     nodes: clone(nodesJson) as Record<NodeType, NodeConfig>,
     buildings: clone(buildingsJson) as BuildingsConfig,
-    zone: clone({ ...zoneJson, crypt: cryptJson, mine: mineJson }) as ZoneConfig,
+    zone: clone({ ...zoneJson, crypt: cryptJson, mine: mineJson, road: roadJson }) as unknown as ZoneConfig,
     rumors: clone(rumorsJson) as RumorsConfig,
     quests,
     people,
