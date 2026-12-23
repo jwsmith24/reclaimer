@@ -2,7 +2,7 @@ import { expect, test } from './test';
 
 test('a new game begins on the timber wagon, which sets you down in town', async ({ play, page }) => {
   await play.start('', true);
-  await expect(page.locator('.zone-label')).toContainText('The Harrow\'s Watch Road');
+  await expect(page.locator('.zone-label')).toContainText('The Emerald Road');
   await expect(page.locator('.said')).toContainText("Don't blink");
   // Nothing you press moves you.
   const x = () => page.evaluate(() => window.__reclaimer.game.state.entities['player-1'].pos.x);
