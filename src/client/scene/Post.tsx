@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { MIST_END } from './common';
+import { EVENING, golden, SUN_WAY } from './golden';
 
 const vertexShader = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
@@ -30,6 +31,9 @@ function build() {
   const pixel = { value: new THREE.Vector2() };
   /** Half the view's width and height, a meter ahead of the camera. */
   const lens = { value: new THREE.Vector2() };
+
+  /** Turns directions as the camera sees them into the world's. */
+  const uEye = { value: new THREE.Matrix3() };
 
   const occlude = quad(
     { tDepth: depth, uRange: range, uPixel: pixel, uLens: lens },
@@ -79,15 +83,37 @@ function build() {
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.34, 0.6, 1.0);
   // It adds the glow to the picture by itself, before the tones are mapped.
   const finish = quad(
-    { tScene: { value: scene.texture }, tShade: { value: blurred.texture }, uOpen: { value: 1 } },
+    { tScene: { value: scene.texture }, tShade: { value: blurred.texture }, uOpen: { value: 1 }, tDepth: depth, uRange: range, uLens: lens, uEye, uSun: { value: SUN_WAY } },
     `varying vec2 vUv; uniform sampler2D tScene, tShade; uniform float uOpen;
     #include <common>
+    ${golden ? `uniform vec2 uLens; uniform mat3 uEye; uniform vec3 uSun; ${DEPTH} ${EVENING}
+    /** Mist and sky, and the light that comes through between the trees. */
+    vec3 open(vec3 c) {
+      vec3 way = normalize(uEye * vec3((vUv * 2.0 - 1.0) * uLens, -1.0));
+      float far = ahead(vUv);
+      float mist = 1.0 - exp(-pow(max(0.0, far - 9.0) / 42.0, 1.25));
+      if (far > ${(MIST_END * 0.8).toFixed(1)}) mist = max(mist, smoothstep(${(MIST_END * 0.8).toFixed(1)}, ${MIST_END.toFixed(1)}, far));
+      c = mix(c, evening(vec3(way.x, max(way.y, far > 300.0 ? 0.0 : 0.02), way.z), uSun), mist);
+      vec3 to = transpose(uEye) * uSun;
+      if (to.z > -0.05) return c;
+      vec2 sun = to.xy / -to.z / uLens * 0.5 + 0.5;
+      float lit = 0.0, turn = rand(gl_FragCoord.xy);
+      for (int i = 0; i < 40; i++) {
+        vec2 at = mix(vUv, sun, (float(i) + turn) / 40.0 * 0.9);
+        bool off = at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0;
+        lit += off ? 0.35 : smoothstep(30.0, 85.0, ahead(at));
+      }
+      lit /= 40.0;
+      float near = max(dot(way, uSun), 0.0);
+      return c + vec3(1.0, 0.60, 0.26) * lit * lit * (0.03 + 0.75 * pow(near, 10.0)) * (0.35 + 0.65 * smoothstep(3.0, 30.0, far));
+    }` : ''}
     void main() {
       vec3 c = max(texture2D(tScene, vUv).rgb, 0.0);
       float shade = texture2D(tShade, vUv).r;
       // Fire is not dimmed by what is around it
       float bright = smoothstep(0.7, 1.6, max(c.r, max(c.g, c.b)));
       c *= mix(vec3(1.0), mix(vec3(0.16, 0.15, 0.18), vec3(1.0), shade), 1.0 - bright);
+      ${golden ? 'if (uOpen > 0.5) c = open(c);' : ''}
       c = toneMapping(c);
       // Cool shadows and warm lights, a little more contrast, and corners that fall away, though less where it is dark already
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -100,7 +126,7 @@ function build() {
     }`,
   );
   (finish.material as THREE.ShaderMaterial).toneMapped = true;
-  return { scene, shade, blurred, range, pixel, lens, occlude, blur, bloom, finish };
+  return { scene, shade, blurred, range, pixel, lens, uEye, occlude, blur, bloom, finish };
 }
 
 /** What the scene is drawn into, if not the screen. Shaders are built for one or the other, so `Prepare` needs to know. */
@@ -137,6 +163,7 @@ export function Post({ dark }: { dark: boolean }) {
     const up = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     p.lens.value.set(up * camera.aspect, up);
     p.range.value.set(camera.near, camera.far);
+    p.uEye.value.setFromMatrix4(camera.matrixWorld);
     gl.setRenderTarget(p.scene);
     gl.render(scene, camera);
     gl.setRenderTarget(p.shade);

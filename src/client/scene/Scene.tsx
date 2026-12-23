@@ -13,6 +13,7 @@ import { MIST_END, view } from './common';
 import { canvas, Post } from './Post';
 import { makeSky, preloadSurfaces, Surfaces } from './surfaces';
 import { Drizzle } from './Forest';
+import { golden, SUN_WAY } from './golden';
 import { Folk } from './Folk';
 import { Road } from './Road';
 import { SmithsCart } from './SmithsCart';
@@ -83,7 +84,8 @@ function Sun({ visible }: { visible: boolean }) {
     const l = light.current;
     if (!l) return;
     const { x, z } = controller.pos;
-    l.position.set(x + 30, 60, z - 20);
+    if (golden) l.position.copy(SUN_WAY).multiplyScalar(75).add(l.target.position.set(x, 0, z));
+    else l.position.set(x + 30, 60, z - 20);
     l.target.position.set(x, 0, z);
   });
   return (
@@ -91,8 +93,8 @@ function Sun({ visible }: { visible: boolean }) {
       ref={light}
       name="sun"
       visible={visible}
-      intensity={2.1}
-      color="#e9e4d8"
+      intensity={golden ? 8 : 2.1}
+      color={golden ? '#ffbd78' : '#e9e4d8'}
       castShadow
       shadow-mapSize={[2048, 2048]}
       shadow-camera-left={-45}
@@ -231,8 +233,8 @@ function View({ high }: { high: boolean }) {
     <>
       {/* Cold overcast: weak pale sun, gray sky light, and mist that eats the treeline. Below, only firelight. */}
       <color attach="background" args={[shown]} />
-      <fog attach="fog" args={below ? [shown, 14, 38] : [shown, 12, MIST_END]} />
-      <hemisphereLight args={['#b9c6d2', '#4a463a', 2.4]} intensity={below === 'mine' ? 1.25 : below ? 0.55 : 2.4} />
+      <fog attach="fog" args={below ? [shown, 14, 38] : golden && high ? [shown, 900, 1000] : [shown, 12, MIST_END]} />
+      <hemisphereLight args={golden && !below ? ['#7fa2f0', '#4c4a58', 2.6] : ['#b9c6d2', '#4a463a', 2.4]} intensity={below === 'mine' ? 1.25 : below ? 0.55 : golden ? 2.6 : 2.4} />
       <Sun visible={!below} />
       <Lens />
       <CameraRig />
@@ -260,7 +262,7 @@ function View({ high }: { high: boolean }) {
         <SceneReady />
       </Suspense>
       <group name="rain" visible={!below}>
-        <Drizzle />
+        {!golden && <Drizzle />}
       </group>
       <OverlaySync />
     </>
