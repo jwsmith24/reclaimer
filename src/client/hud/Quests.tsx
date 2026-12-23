@@ -5,7 +5,7 @@ import { config, gameStore, onGameEvent, setUi, uiStore, useGame, useUi } from '
 import { CoinIcon } from './icons';
 import { Modal } from './Panels';
 
-const count = (s: Quest['steps'][number]) => (s.need > 1 ? ` (${s.have}/${s.need})` : '');
+const count = (s: Quest['steps'][number]) => (s.need > 1 ? `${s.have}/${s.need}` : '');
 
 const BANNER_MS = 5000;
 interface Banner {
@@ -53,13 +53,32 @@ export function QuestBanner() {
   );
 }
 
-/** The current step of every quest being tracked, under the player frame. */
+/** How many quests there is room for on the screen. */
+const ROOM = { touch: 2, desktop: 4 };
+
+/** The quests on the screen: those lately taken on or picked, as many as there is room for. Another moves up when one is done. */
+function useTracked() {
+  const active = useGame((s) => s.quests).filter((q) => q.status === 'active');
+  const { untracked, lately } = useUi((u) => u);
+  const room = useUi((u) => (u.touch ? ROOM.touch : ROOM.desktop));
+  const rank = (q: Quest) => (lately.includes(q.id) ? lately.indexOf(q.id) : Infinity);
+  const picked = active
+    .filter((q) => !untracked.includes(q.id))
+    // Those nobody has picked are all as good as each other, and keep their order.
+    .sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)))
+    .slice(0, room);
+  const track = (id: string, on: boolean) =>
+    on
+      ? setUi({ untracked: untracked.filter((x) => x !== id), lately: [id, ...lately.filter((x) => x !== id)] })
+      : // Nothing is to jump into its place, so those there was no room for go as well.
+        setUi({ untracked: active.filter((q) => q.id === id || !picked.includes(q)).map((q) => q.id) });
+  return { active, shown: active.filter((q) => picked.includes(q)), room, track };
+}
+
+/** The current step of each quest being tracked, under the player frame. */
 export function QuestTracker() {
-  const quests = useGame((s) => s.quests);
   const onRoad = useGame((s) => !!s.road);
-  const untracked = useUi((u) => u.untracked);
-  const active = quests.filter((q) => q.status === 'active');
-  const shown = active.filter((q) => !untracked.includes(q.id));
+  const { active, shown } = useTracked();
   return (
     <div className="quest-tracker" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
       <button className="quest-toggle" onClick={() => setUi({ questsOpen: !uiStore.get().questsOpen, panel: null, mapOpen: false })}>
@@ -70,11 +89,12 @@ export function QuestTracker() {
         const step = q.steps[currentStep(q)];
         return (
           <div key={q.id} className="tracked">
-            <div className="tracked-name">{q.name}</div>
+            <div className="tracked-name">
+              {q.name} <span className="tracked-count">{count(step)}</span>
+            </div>
             {/* A new step or count remounts the line, which replays its highlight. */}
             <div key={`${step.text}${step.have}`} className="tracked-step">
               {step.text}
-              {count(step)}
             </div>
           </div>
         );
@@ -84,8 +104,7 @@ export function QuestTracker() {
 }
 
 function QuestEntry({ q }: { q: Quest }) {
-  const untracked = useUi((u) => u.untracked);
-  const tracked = !untracked.includes(q.id);
+  const { shown, track } = useTracked();
   const active = q.status === 'active';
   const at = currentStep(q);
   // Later steps stay hidden until the story gets there.
@@ -96,11 +115,7 @@ function QuestEntry({ q }: { q: Quest }) {
         <span className="wo-title">{q.name}</span>
         {active && (
           <label className="quest-track">
-            <input
-              type="checkbox"
-              checked={tracked}
-              onChange={() => setUi({ untracked: tracked ? [...untracked, q.id] : untracked.filter((id) => id !== q.id) })}
-            />
+            <input type="checkbox" checked={shown.includes(q)} onChange={(e) => track(q.id, e.target.checked)} />
             Track
           </label>
         )}
@@ -118,8 +133,7 @@ function QuestEntry({ q }: { q: Quest }) {
           return (
             <li key={s.text} className={done ? 'done' : skipped ? 'skipped' : 'current'}>
               <span className="quest-mark">{done ? '✓' : skipped ? '–' : '◆'}</span>
-              {s.text}
-              {count(s)}
+              {s.text} {count(s) && `(${count(s)})`}
             </li>
           );
         })}
@@ -131,12 +145,13 @@ function QuestEntry({ q }: { q: Quest }) {
 export function QuestLog() {
   const open = useUi((u) => u.questsOpen);
   const quests = useGame((s) => s.quests);
+  const { active, room } = useTracked();
   if (!open) return null;
-  const active = quests.filter((q) => q.status === 'active');
   const done = quests.filter((q) => q.status === 'done');
   return (
     <Modal title="Quest Log" onClose={() => setUi({ questsOpen: false })} wide>
       {active.length === 0 && <p className="dim">No work on. There is more on the notice board in town.</p>}
+      {active.length > room && <p className="hint">Up to {room} are tracked on the screen. Track another, and it takes the place of the one there longest.</p>}
       {active.map((q) => (
         <QuestEntry key={q.id} q={q} />
       ))}

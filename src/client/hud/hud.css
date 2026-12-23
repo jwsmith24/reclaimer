@@ -1883,6 +1883,10 @@ button.glow {
   font-weight: bold;
   color: var(--gold-bright);
 }
+.tracked-count {
+  font-weight: normal;
+  color: var(--text);
+}
 .tracked-step {
   animation: step-flash 1.8s ease-out;
 }
@@ -2011,6 +2015,15 @@ body {
 }
 .touch .tracked {
   margin-top: 4px;
+  padding: 3px 6px 4px 8px;
+  /* Whatever is out there, names over heads included, is not to show through the words. */
+  background: linear-gradient(90deg, rgba(12, 9, 6, 0.82) 70%, rgba(12, 9, 6, 0.35));
+}
+.touch .tracked-step {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .touch .debug-panel {
   max-width: calc(100vw - 70px);

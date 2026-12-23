@@ -77,7 +77,7 @@ To have something made, bring the materials and pay the fee. What is in your che
 
 An exclamation mark over somebody's head means they have work for you, a speech bubble that they have something new to say, and a check mark that they owe you money: the button then says Turn in, and that comes before anything else. Only Pell, and Anna if you take her contract, need talking to before you start.
 
-The current step of each tracked quest shows under your health, and the quest log (J) has every step so far. Untick Track there to keep a quest off the screen. Quests live in `src/config/quests.json`.
+The current step of each tracked quest shows under your health, and the quest log (J) has every step so far. There is room for four at a time, or two on a phone: the ones you took on last, unless you pick others in the log. Untick Track there to keep a quest off the screen. Quests live in `src/config/quests.json`.
 
 Tips:
 

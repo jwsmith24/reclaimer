@@ -90,6 +90,38 @@ test('work comes from the notice board, and is paid for by whoever put it up', a
   await expect(card).toHaveCount(0);
 });
 
+test('only a few quests are tracked at once, the latest first', async ({ play, page }) => {
+  await play.start();
+  await play.use('board', 'Read');
+  const room = play.touch ? 2 : 4;
+  for (const name of ['Escort Wanted', 'Wolves', 'Timber', 'Iron Ore', 'Silverleaf']) await play.press(play.modal.locator('.notice-card', { hasText: name }).getByRole('button'));
+  await play.closeModal();
+  const tracked = page.locator('.tracked-name');
+  await expect(tracked).toHaveText([/Escort/, /Wolves/, /Timber/, /Iron Ore/, /Silverleaf/].slice(-room));
+  // When one is done, another moves up.
+  await play.give([{ item: 'herb', count: 6 }]);
+  await play.use('bess', 'Turn in');
+  await play.closeModal();
+  await expect(tracked).toHaveText([/Escort/, /Wolves/, /Timber/, /Iron Ore/].slice(-room));
+  await page.evaluate(() => (window.__reclaimer.game.state.quests.find((q) => q.id === 'herbs')!.readyAt = 0));
+  await play.use('board', 'Read');
+  await play.press(play.modal.locator('.notice-card', { hasText: 'Silverleaf' }).getByRole('button'));
+  await play.closeModal();
+
+  await play.press(page.getByRole('button', { name: /^Quests/ }));
+  const box = (name: string) => play.modal.locator('.quest', { hasText: name }).getByRole('checkbox');
+  await expect(play.modal.getByRole('checkbox', { checked: true })).toHaveCount(room);
+  // Another takes the place of the one there longest.
+  await play.press(box('Clear the Mine'));
+  await expect(tracked).toHaveText([/Clear the Mine/, /Wolves/, /Timber/, /Iron Ore/, /Silverleaf/].filter((_, i) => !i || i > 5 - room));
+  // One fewer stays one fewer.
+  await play.press(box('Silverleaf'));
+  await expect(tracked).toHaveCount(room - 1);
+  await play.press(box('Escort Wanted'));
+  await play.press(box('Silverleaf'));
+  await expect(tracked).toHaveCount(room);
+});
+
 test('the goblins in the clearing are dealt with, totem and all', async ({ play, page }) => {
   await play.start();
   await play.use('board', 'Read');
