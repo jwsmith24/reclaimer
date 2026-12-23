@@ -64,6 +64,33 @@ beforeEach(() => {
   now = 1_000_000;
   game = new Game({ clock: () => now, seed: 1 });
   events = [];
+  // Seen Pell already, as anybody has to before there is other work.
+  game.state.told.push('pell-hello');
+  run();
+});
+
+describe('before Pell has been seen', () => {
+  it('there is only his contract, and nobody else has anything for you', () => {
+    game = new Game({ clock: () => now, seed: 1 });
+    const others = game.cfg.people.map((w) => w.id).filter((id) => id !== 'pell');
+    expect(mark('pell')).toBe('turnIn');
+    expect(others.filter(mark)).toEqual([]);
+    expect(up()).toEqual([]);
+    accept('wood');
+    see('anna');
+    see('anna');
+    expect(game.state.quests.filter((q) => q.status === 'active').map((q) => q.id)).toEqual(['mine']);
+    // Whoever keeps a shop still keeps it.
+    events = [];
+    see('joss');
+    expect(events.flatMap((e) => (e.type === 'openPanel' ? [[e.structureId, e.talk]] : []))).toEqual([['joss', undefined]]);
+    see('pell');
+    expect(mark('pell')).toBeNull();
+    expect(currentStep(quest('mine'))).toBe(1);
+    expect(mark('anna')).toBe('quest');
+    expect(mark('wick')).toBe('talk');
+    expect(up()).toContain('wood');
+  });
 });
 
 describe('the board', () => {
@@ -168,9 +195,6 @@ describe('the board', () => {
 describe('the contract', () => {
   it('runs from Pell to the ogre and the nests, and back for the money, and the miners go to work', () => {
     const { gold } = p();
-    expect(mark('pell')).not.toBeNull();
-    see('pell');
-    expect(game.state.told).toEqual(['pell-hello']);
     expect(currentStep(quest('mine'))).toBe(1);
     const { camp } = game.cfg.zone;
     quiet();
@@ -224,6 +248,7 @@ describe('the escort', () => {
 
     const other = new Game({ clock: () => now, seed: 1 });
     game = other;
+    see('pell');
     chat('anna');
     chat('anna');
     chat('anna');

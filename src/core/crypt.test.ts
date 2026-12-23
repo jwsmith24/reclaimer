@@ -8,6 +8,7 @@ const isPerson = (g: Game, id: string) => g.cfg.people.some((who) => who.id === 
 function setup() {
   let t = 1_000_000;
   const game = new Game({ clock: () => t, seed: 1 });
+  game.state.told.push('pell-hello');
   const advance = (ms: number) => {
     const end = t + ms;
     while (t < end) {

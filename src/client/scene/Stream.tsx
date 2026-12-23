@@ -113,6 +113,8 @@ const waterMaterial = () =>
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    // Or Three.js draws it twice, and looks for its shaders again each time.
+    forceSinglePass: true,
     fog: true,
   });
 

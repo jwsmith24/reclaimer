@@ -75,7 +75,7 @@ If you die, word of your pack goes up on the board as well.
 
 To have something made, bring the materials and pay the fee. What is in your chest by the fire counts as well as what is in your bag, and it is ready at once. Prices are in `src/config/shops.json`.
 
-An exclamation mark over somebody's head means they have work for you, a speech bubble that they have something new to say, and a check mark that they owe you money: the button then says Turn in, and that comes before anything else. Only Pell, and Anna if you take her contract, need talking to before you start.
+An exclamation mark over somebody's head means they have work for you, a speech bubble that they have something new to say, and a check mark that you have something to hand in to them: the button then says Turn in, and that comes before anything else. Pell has one when you arrive, and until you have seen him there is no other work. After that, only Anna needs talking to before you start, if you take her contract.
 
 The current step of each tracked quest shows under your health, and the quest log (J) has every step so far. There is room for four at a time, or two on a phone: the ones you took on last, unless you pick others in the log. Untick Track there to keep a quest off the screen. Quests live in `src/config/quests.json`.
 

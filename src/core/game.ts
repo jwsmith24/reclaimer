@@ -4,7 +4,7 @@
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig, type PersonConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
-import { autoTarget, canAskOf, canFellOldTrees, dueFrom, escortOf, hasAbility, hasStrongboxKey, holds, isAwaited, isLootableBy, isWorking, nearestInteraction, nextTalk, noticesUp, radiusOf, stockOf, totalArmor, tenderOf, turnsIn, treeGap, valueOf } from './interact';
+import { autoTarget, canAskOf, canFellOldTrees, dueFrom, escortOf, hasAbility, hasStrongboxKey, holds, isAwaited, isLootableBy, isWorking, nearestInteraction, nextTalk, noticesUp, sentFor, radiusOf, stockOf, totalArmor, tenderOf, turnsIn, treeGap, valueOf } from './interact';
 import type {
   AbilityId,
   BagEntity,
@@ -1374,7 +1374,10 @@ export class Game {
     state.road = null;
     this.settle(this.cfg.people.find((x) => x.id === road.driver)!);
     p.cast = null;
-    this.placePlayer(p, onWagon(road, wagonAt(road, null, state.now), road.getOff), 0);
+    const at = onWagon(road, wagonAt(road, null, state.now), road.getOff);
+    // Facing whoever you came for
+    const to = sentFor(state, this.cfg);
+    this.placePlayer(p, at, to ? yawTo(at, to) : 0);
     this.emit({ type: 'travelled', entityId: p.id });
     this.emit({ type: 'notice', message: road.arrived, tone: 'info' });
   }
@@ -1581,11 +1584,11 @@ export class Game {
     return true;
   }
 
-  /** Somebody with a trade asks what it is you want, once you have met. */
+  /** Somebody with a trade asks what it is you want, once they have said who they are, if they are going to. */
   private greet(p: PlayerEntity, s: StructureEntity) {
     const who = this.cfg.people.find((x) => x.id === s.id)!;
     const { state } = this;
-    if (!canAskOf(who, state, this.cfg) || dueFrom(who.id, state) || turnsIn(nextTalk(who, state), state) || who.talks.some((t) => isAwaited(t, state)) || !who.talks.some((t) => state.told.includes(t.id))) return this.talk(p, s);
+    if (!canAskOf(who, state, this.cfg) || dueFrom(who.id, state) || turnsIn(nextTalk(who, state), state) || who.talks.some((t) => isAwaited(t, state)) || (nextTalk(who, state) && !who.talks.some((t) => state.told.includes(t.id)))) return this.talk(p, s);
     this.newcomers.delete(who.id);
     this.emit({ type: 'openPanel', entityId: p.id, panel: 'person', structureId: s.id });
   }

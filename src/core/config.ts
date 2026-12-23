@@ -488,10 +488,15 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 export function loadConfig(): GameConfig {
   const quests = clone(questsJson) as QuestConfig[];
   const people = clone(peopleJson) as PersonConfig[];
-  // Being sent to somebody to hear what it is about is not handing it in.
+  // You come to town for somebody, and until you have seen them nobody else has any business with you.
+  const [first] = quests.flatMap(({ starts, from, steps: [{ doneWhen: g }] }) => (starts && g.type === 'told' ? [{ who: from, talk: g.talk }] : []));
+  const after = (when: When | undefined): When => ({ ...when, told: [first.talk, ...(when?.told ?? [])] });
+  for (const q of quests) if (!q.starts) q.when = after(q.when);
+  for (const who of people) if (who.id !== first.who) for (const t of who.talks) t.when = after(t.when);
+  // Being sent to somebody to hear what it is about is not handing it in, unless it is what you came for.
   for (const who of people)
     for (const t of who.talks)
-      t.turnsIn = quests.filter((q) => q.steps.slice(1).some(({ doneWhen: g }) => (g.type === 'told' && g.talk === t.id) || (g.type === 'flag' && g.flag === t.sets))).map((q) => q.id);
+      t.turnsIn = quests.filter((q) => q.steps.slice(q.starts ? 0 : 1).some(({ doneWhen: g }) => (g.type === 'told' && g.talk === t.id) || (g.type === 'flag' && g.flag === t.sets))).map((q) => q.id);
   return {
     abilities: clone(abilitiesJson) as AbilitiesConfig,
     player: clone(playerJson),

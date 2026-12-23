@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, UpgradeId, Wares } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
+import { wagonAt } from '../../core/road';
 import { dist, isFacing } from '../../core/world';
 import { autoTarget, canFellOldTrees, escortOf, hasAbility, hasStrongboxKey, nearestInteraction, newsOf, totalArmor, valueOf } from '../../core/interact';
 import { AmuletIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, CheckIcon, ChestIcon, CoinIcon, DoorIcon, FistIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HelmetIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, QuestIcon, RoastIcon, SatchelIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
@@ -126,20 +127,35 @@ export function CombatFlash() {
   return flashKey ? <div key={flashKey} className="combat-flash" /> : null;
 }
 
+/** How long it takes to go dark at the end of the ride. */
+const DUSK_MS = 900;
+
 /** For somebody who has been down that road before. */
 export function SkipRide() {
   const riding = useGame((s) => !!s.road);
-  return riding ? (
-    <button className="skip-ride" onClick={() => sendIntent({ type: 'skipRoad' })}>
+  const alighting = useUi((u) => u.alighting);
+  const skip = () => {
+    setUi({ alighting: true });
+    setTimeout(() => {
+      sendIntent({ type: 'skipRoad' });
+      setUi({ alighting: false });
+    }, DUSK_MS);
+  };
+  return riding && !alighting ? (
+    <button className="skip-ride" onClick={skip}>
       Skip the ride
     </button>
   ) : null;
 }
 
-/** Black for a moment while you go through the crypt's door. */
+/** Black for a moment while you go through the crypt's door, or get down off the wagon, for which it goes dark slowly. */
 export function TravelFade() {
   const [key, setKey] = useState(0);
   useEffect(() => onGameEvent((e) => e.type === 'travelled' && setKey((k) => k + 1)), []);
+  const { road } = config.zone;
+  const nearly = useGame((s) => !!s.road && (wagonAt(road, s.road, s.now).x - road.stop) / road.speed < DUSK_MS / 1000);
+  const dusk = useUi((u) => u.alighting) || nearly;
+  if (dusk) return <div className="travel-dusk" style={{ animationDuration: `${DUSK_MS}ms` }} />;
   return key ? <div key={key} className="travel-fade" /> : null;
 }
 

@@ -11,6 +11,7 @@ const isPerson = (g: Game, id: string) => g.cfg.people.some((who) => who.id === 
 function setup() {
   let t = 1_000_000;
   const game = new Game({ clock: () => t, seed: 1 });
+  game.state.told.push('pell-hello');
   const advance = (ms: number) => {
     const end = t + ms;
     while (t < end) {
@@ -81,7 +82,7 @@ describe('the old hunter', () => {
     findHunter();
     stand(edda.pos.x, edda.pos.z + 1.5);
     use('edda');
-    expect(game.state.told).toEqual(['edda-hello', 'edda-bow']);
+    expect(game.state.told).toEqual(['pell-hello', 'edda-hello', 'edda-bow']);
     p.bag[0] = { item: 'silk', count: 3 };
     use('edda');
     expect(strung()).toBeNull();
