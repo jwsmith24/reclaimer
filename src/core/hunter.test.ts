@@ -83,13 +83,11 @@ describe('the old hunter', () => {
     const { edda } = game.state.entities;
     stand(edda.pos.x, edda.pos.z + 1.5);
     const strung = () => p.equipment.ranged;
-    game.state.stash.wood = 8;
-    use('edda');
     use('edda');
     findHunter();
     stand(edda.pos.x, edda.pos.z + 1.5);
     use('edda');
-    expect(game.state.told).toEqual(['edda-intro', 'edda-hello', 'edda-bow']);
+    expect(game.state.told).toEqual(['edda-intro', 'edda-bow']);
     p.bag[0] = { item: 'silk', count: 3 };
     use('edda');
     expect(strung()).toBeNull();
@@ -156,7 +154,7 @@ describe('the old hunter', () => {
     findHunter();
     advance(100);
     expect(have()).toEqual([1, 0, 0, 0, 0]);
-    game.state.told.push('edda-intro', 'edda-hello');
+    game.state.told.push('edda-intro');
     see(edda);
     expect(have()).toEqual([1, 1, 0, 0, 0]);
     game.state.flags.ogreDefeated = true;

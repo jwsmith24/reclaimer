@@ -55,6 +55,7 @@ export function QuestBanner() {
 /** The current step of every quest being tracked, under the player frame. */
 export function QuestTracker() {
   const quests = useGame((s) => s.quests);
+  const onRoad = useGame((s) => !!s.road);
   const untracked = useUi((u) => u.untracked);
   const active = quests.filter((q) => q.status === 'active');
   const shown = active.filter((q) => !untracked.includes(q.id));
@@ -63,7 +64,7 @@ export function QuestTracker() {
       <button className="quest-toggle" onClick={() => setUi({ questsOpen: !uiStore.get().questsOpen, panel: null, mapOpen: false })}>
         Quests (J){active.length > 0 && ` ${active.length}`}
       </button>
-      {active.length === 0 && <div className="quest-hint">Talk to the people at the outpost.</div>}
+      {active.length === 0 && !onRoad && <div className="quest-hint">Talk to the people at the outpost.</div>}
       {shown.map((q) => {
         const step = q.steps[currentStep(q)];
         return (

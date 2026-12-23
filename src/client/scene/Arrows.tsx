@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
-import { config, gameStore, onGameEvent } from '../store';
+import { config, gameStore, onGameEvent, world } from '../store';
 import { useGltf } from './assets';
 import { forestMaterial, geometryOf } from './Forest';
 
@@ -26,27 +26,41 @@ const streakLook = new THREE.MeshBasicMaterial({ color: '#dfe6ea', transparent: 
 
 interface Flight {
   targetId: string;
+  /** Where it comes down, if it was aimed at a spot and not at somebody. */
+  spot?: THREE.Vector3;
   from: THREE.Vector3;
   at: number;
   ms: number;
 }
 
 /** How far off the ground each creature is hit. */
-const HEART = { wolf: 0.85, ogre: 2.3, goblin: 0.8, brute: 1.2, zombie: 1.15, spider: 0.75 };
+const HEART = { wolf: 0.85, ogre: 2.3, goblin: 0.8, goblinArcher: 0.8, brute: 1.2, zombie: 1.15, spider: 0.75 };
 /** The bow hand of someone aiming ahead: left of the middle, up, and ahead. */
 const BOW = { side: -0.2, up: 1.44, ahead: 0.85 };
 /** How long a spent arrow is still seen. */
 const SPENT_MS = 90;
-const MOST = 4;
+const MOST = 6;
+/** Where a goblin holds its bow, once drawn. */
+const LOW_BOW = { up: 0.95, ahead: 0.5 };
 
 let flights: Flight[] = [];
 onGameEvent((e) => {
   if (e.type !== 'shot') return;
   const y = overlay.positions.get(e.sourceId)?.y ?? 0;
+  const flight = { targetId: e.targetId, at: performance.now(), ms: Math.max(60, e.flightMs) };
+  if (e.at) {
+    const who = overlay.positions.get(e.sourceId);
+    if (!who) return;
+    const spot = new THREE.Vector3(e.at.x, world.heightAt(e.at.x, e.at.z) + 1.05, e.at.z);
+    const from = new THREE.Vector3(who.x, y + LOW_BOW.up, who.z);
+    from.addScaledVector(new THREE.Vector3(spot.x - who.x, 0, spot.z - who.z).normalize(), LOW_BOW.ahead);
+    flights = [...flights.slice(1 - MOST), { ...flight, spot, from }];
+    return;
+  }
   const { pos, yaw } = controller;
   const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
   const from = new THREE.Vector3(pos.x + s * BOW.ahead + c * BOW.side, y + BOW.up, pos.z + c * BOW.ahead - s * BOW.side);
-  flights = [...flights.slice(1 - MOST), { targetId: e.targetId, from, at: performance.now(), ms: Math.max(60, e.flightMs) }];
+  flights = [...flights.slice(1 - MOST), { ...flight, from }];
 });
 
 const to = new THREE.Vector3();
@@ -59,7 +73,7 @@ function along(f: Flight, t: number, out: THREE.Vector3) {
 }
 
 export function Arrows() {
-  const pool = [useArrow(), useArrow(), useArrow(), useArrow()];
+  const pool = [useArrow(), useArrow(), useArrow(), useArrow(), useArrow(), useArrow()];
   useFrame(() => {
     const now = performance.now();
     flights = flights.filter((f) => now - f.at < f.ms + SPENT_MS);
@@ -68,10 +82,14 @@ export function Arrows() {
       m.visible = false;
       const target = f && gameStore.get()?.entities[f.targetId];
       const at = f && overlay.positions.get(f.targetId);
-      if (!f || !at || target?.type !== 'enemy') return;
-      to.set(at.x, at.y + HEART[target.enemyType], at.z);
-      // Stops at the skin, not in the middle.
-      to.addScaledVector(ahead.subVectors(f.from, to).normalize(), config.enemies.types[target.enemyType].radius * 0.6 + 0.5);
+      if (!f) return;
+      if (f.spot) to.copy(f.spot);
+      else {
+        if (!at || target?.type !== 'enemy') return;
+        to.set(at.x, at.y + HEART[target.enemyType], at.z);
+        // Stops at the skin, not in the middle.
+        to.addScaledVector(ahead.subVectors(f.from, to).normalize(), config.enemies.types[target.enemyType].radius * 0.6 + 0.5);
+      }
       const t = Math.min(1, (now - f.at) / f.ms);
       along(f, t, m.position);
       m.lookAt(along(f, t + 0.02, ahead));

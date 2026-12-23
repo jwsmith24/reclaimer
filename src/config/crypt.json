@@ -28,7 +28,15 @@
     ],
     "entry": { "x": 300, "z": 4.6 },
     "exit": { "x": 300, "z": 2.4, "name": "Stairs to Thornwood" },
-    "tomb": { "x": 300, "z": 47, "name": "Tomb of Isaude Morvane", "openSeconds": 3 },
+    "tomb": { "x": 300, "z": 47, "name": "Sealed Tomb", "openSeconds": 3 },
+    "seal": {
+      "seconds": 24, "stand": { "x": 298.5, "z": 46.7, "yaw": 1.57 },
+      "waves": [{ "at": 3, "x": 300, "z": 28.5 }, { "at": 12, "x": 299.6, "z": 28.5 }, { "at": 13.5, "x": 300.4, "z": 27 }],
+      "otherwise": { "x": 292.4, "z": 51.6 },
+      "begins": "It's sealed. Lead, all the way round. I can cut it, but not quickly, and not quietly. Keep them off me.",
+      "more": "There are more of them! Don't look at me, look at them!",
+      "done": "That's the last of the lead. I can't move the lid. You can."
+    },
     "pillars": [
       { "x": 296, "z": 13.5 }, { "x": 304, "z": 13.5, "broken": true }, { "x": 296, "z": 20.5 }, { "x": 304, "z": 20.5 },
       { "x": 295, "z": 41, "broken": true }, { "x": 305, "z": 41 }, { "x": 295, "z": 49.5 }, { "x": 305, "z": 49.5, "broken": true }
@@ -58,19 +66,19 @@
   },
   "escort": {
     "who": "anna", "quest": "escort", "health": 100, "healthPerSecond": 5, "helpUpSeconds": 2.5,
-    "ready": "“I'm packed. I've been packed since Tuesday. Shall we go and be frightened of something?”",
-    "waiting": "“I've been drawing that tree. It isn't a good tree. Are we going on?”",
-    "unread": "There is writing cut all round the lid, and the lid will not shift. You can't read a word of it. Anna might.",
-    "down": "Anna is down. See off whatever did it, and then help her up.",
-    "wentHome": "Anna has made her own way back to the outpost.",
+    "ready": "“I'm packed. If I die, my notes go to the university. They'll ignore them.”",
+    "waiting": "“I've drawn that tree twice. It hasn't improved. Shall we?”",
+    "unread": "The lid won't shift. It has been sealed with lead, and there is writing all round it that you can't read. Anna might.",
+    "down": "Anna is down. Finish the fight, then help her up.",
+    "wentHome": "Anna has gone back to the outpost.",
     "remarks": [
-      { "x": 36, "z": 34, "r": 16, "text": "Don't mind me. I walk slowly when I'm looking at things, and I'm always looking at things." },
-      { "x": 56, "z": 56, "r": 9, "text": "There's smoke ahead, and something that thinks it's singing. I'll stay behind you." },
-      { "x": 70.4, "z": 66, "r": 6, "text": "Look at the stag over the door. Two hundred years, and somebody still took the trouble to hate it with a chisel." },
-      { "x": 300, "z": 5, "r": 3.5, "text": "“Here the Morvanes rest.” It says rest. I only mention it because that one is moving." },
-      { "x": 300, "z": 22, "r": 4, "text": "They're all facing the tomb. You don't bury people like that. You post them like that." },
-      { "x": 300, "z": 43, "r": 5.5, "text": "That's her. Isaude. Give me a moment with the lid, and keep them off me while I have it." },
-      { "x": 300, "z": 9, "r": 5, "after": true, "text": "I'd like to be outside now. I've had all the history I want for one day." }
+      { "x": 36, "z": 34, "r": 16, "text": "Go on. I'm right behind you. It's where I do my best work." },
+      { "x": 56, "z": 56, "r": 9, "text": "Smoke. And singing, if we're being generous." },
+      { "x": 70.4, "z": 66, "r": 6, "text": "The Morvane stag. Somebody took a chisel to it. That isn't weather. That's a grudge." },
+      { "x": 300, "z": 5, "r": 3.5, "text": "‘Here the Morvanes rest.’ Then why is that one standing? Why is it standing?" },
+      { "x": 300, "z": 22, "r": 4, "text": "Look how they were laid. All facing that way. Nobody buries people like that. What were they guarding?" },
+      { "x": 300, "z": 43, "r": 5.5, "text": "One tomb, and everybody else on the floor around it. Take me over there. I want a look at that lid." },
+      { "x": 300, "z": 9, "r": 5, "after": true, "text": "Out. Now. I've had enough history." }
     ]
   }
 }

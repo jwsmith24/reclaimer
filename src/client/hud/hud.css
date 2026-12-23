@@ -516,6 +516,12 @@ button.glow {
   justify-content: space-between;
   margin: 12px 0 6px;
 }
+.scrap-list .chest-bar {
+  margin: -4px 0;
+}
+.scrap-list .chest-bar .stash-actions button {
+  width: 84px;
+}
 .chest-bar .wo-title {
   margin: 0;
 }
@@ -885,8 +891,8 @@ button.glow {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: 6px;
+  padding-top: 8px;
   border-top: 1px solid var(--panel-edge);
 }
 .scrap-list .stash-actions button {
@@ -1787,6 +1793,21 @@ button.glow {
 
 /* -------------------------------------------------------------- crypt */
 
+/* Clear of the messages above, and of the bars and a phone's thumbstick below */
+.skip-ride {
+  position: absolute;
+  left: 50%;
+  bottom: calc(108px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 9px 16px;
+  pointer-events: auto;
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  .skip-ride {
+    top: calc(144px + env(safe-area-inset-top));
+    bottom: auto;
+  }
+}
 .travel-fade {
   position: absolute;
   inset: 0;
@@ -2223,7 +2244,7 @@ body {
   bottom: calc(100% + 4px);
   left: 50%;
   width: 230px;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--keep, 0px)));
   padding: 7px 10px;
   border: 1px solid var(--panel-edge);
   border-radius: 6px;

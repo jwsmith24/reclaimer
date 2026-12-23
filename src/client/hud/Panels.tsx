@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { WorkOrderConfig } from '../../core/config';
 import type { BagSlot, BuildingId, DebugKey, Material, StackPlace } from '../../core/types';
 import { isFood, isGear, isMaterial, isRelic, isUpgrade, MATERIALS } from '../../core/types';
-import { escortOf, hasWorker, holds, knownRecipes, livesHere, nextTalk, recipeCost, scrapOf, stockOf } from '../../core/interact';
+import { canAskOf, escortOf, hasWorker, holds, knownRecipes, livesHere, nextTalk, turnsIn, scrapOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { charted, FINDS, isExplored, PLACES } from '../chart';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -66,14 +66,31 @@ function Cost({ cost, times = 1, carried = false }: { cost: Partial<Record<Mater
 function ScrapList() {
   const bag = useGame((s) => localPlayer(s)!.bag);
   const [arming, setArming] = useState<string | null>(null);
+  /** A button that has to be pressed twice. */
+  const twice = (key: string, does: string, act: () => void) => (
+    <button
+      className={arming === key ? 'armed' : ''}
+      onBlur={() => setArming(null)}
+      // Lifting a finger counts as leaving, which would undo every first tap.
+      onPointerLeave={(e) => e.pointerType !== 'touch' && setArming(null)}
+      onClick={() => {
+        if (arming === key) act();
+        setArming(arming === key ? null : key);
+      }}
+    >
+      {arming === key ? 'Confirm' : does}
+    </button>
+  );
   const gear = bag.flatMap((s, bagIndex) => (s && (isGear(s.item) || isRelic(s.item)) && scrapOf(s.item, config) ? [{ item: s.item, count: s.count, bagIndex }] : []));
   if (!gear.length) return null;
   return (
     <div className="scrap-list">
-      <div className="wo-title">Scrap from your bag</div>
+      <div className="chest-bar">
+        <span className="wo-title">Scrap from your bag</span>
+        {gear.length > 1 && <span className="stash-actions">{twice(`all ${gear.map((g) => g.bagIndex)}`, 'Scrap all', () => gear.forEach(({ bagIndex, item }) => sendIntent({ type: 'scrap', bagIndex, item })))}</span>}
+      </div>
       {gear.map(({ item, count, bagIndex }) => {
         const key = `${bagIndex}-${item}`;
-        const armed = arming === key;
         return (
           <div key={key} className="stash-row">
             <span className="stash-icon">{MAT_ICON[item]}</span>
@@ -86,20 +103,7 @@ function ScrapList() {
                 .map(([m, n]) => `+${n * count} ${MAT_NAME[m as Material]}`)
                 .join(', ')}
             </span>
-            <span className="stash-actions">
-              <button
-                className={armed ? 'armed' : ''}
-                onBlur={() => setArming(null)}
-                // Lifting a finger counts as leaving, which would undo every first tap.
-                onPointerLeave={(e) => e.pointerType !== 'touch' && setArming(null)}
-                onClick={() => {
-                  if (armed) sendIntent({ type: 'scrap', bagIndex, item });
-                  setArming(armed ? null : key);
-                }}
-              >
-                {armed ? 'Confirm' : 'Scrap'}
-              </button>
-            </span>
+            <span className="stash-actions">{twice(key, 'Scrap', () => sendIntent({ type: 'scrap', bagIndex, item }))}</span>
           </div>
         );
       })}
@@ -237,19 +241,11 @@ function HunterPanel() {
 
 /** What to press for what somebody does, and where it leads. While their workshop is in ruins, it is that which wants seeing to. */
 function useTrade(id: string) {
-  const { trade } = config.people.find((p) => p.id === id)!;
-  const ruin = useGame((s) => {
-    const at = trade && s.entities[trade.at];
-    return at?.type === 'structure' && at.plot && !s.buildings[at.plot].built ? at.plot : null;
-  });
-  const lives = useGame((s) => livesHere(id, s));
-  const unready = useGame((s) => !!ruin && !hasWorker(config.buildings.buildings[ruin], s));
-  if (!trade || !lives || unready) return null;
-  return {
-    greeting: trade.greeting,
-    ask: ruin ? `Repair the ${config.buildings.buildings[ruin].name}` : trade.ask,
-    open: () => setUi({ panel: { kind: trade.at === 'campfire' ? 'campfire' : 'plot', structureId: trade.at } }),
-  };
+  const who = config.people.find((p) => p.id === id)!;
+  const ready = useGame((s) => canAskOf(who, s, config));
+  if (!who.trade || !ready) return null;
+  const { at, ask, greeting } = who.trade;
+  return { greeting, ask, open: () => setUi({ panel: { kind: at === 'campfire' ? 'campfire' : 'plot', structureId: at } }) };
 }
 
 /** Somebody with a trade, asking what you came for. */
@@ -301,10 +297,15 @@ function PersonPanel({ id, talk }: { id: string; talk: string }) {
   const who = config.people.find((p) => p.id === id)!;
   const said = who.talks.find((t) => t.id === talk);
   // As it was on opening: somebody may arrive meanwhile, and the button must not change under a finger.
-  const [more] = useState(() => !!said && !!nextTalk(who, gameStore.get()!));
+  // A quest is the end of a conversation, both when it is given and when it is handed in.
+  const [more] = useState(() => {
+    const s = gameStore.get()!;
+    const next = said && nextTalk(who, s);
+    return !!next && !said?.starts && !turnsIn(next, s);
+  });
   const trade = useTrade(id);
   const [line, setLine] = useState(0);
-  const text = said?.text ?? [talk === 'met' ? who.met!.text : who.smallTalk[Number(talk)].text];
+  const text = said?.text ?? [who.smallTalk[Number(talk)].text];
   const last = line === text.length - 1;
   const goOn = !last ? () => setLine(line + 1) : more ? () => sendIntent({ type: 'chat', targetId: id }) : close;
   // E goes on as well, rather than starting to talk afresh.
@@ -338,7 +339,7 @@ export function FoundClues({ quest }: { quest: string }) {
   return (
     <div className="found-clues">
       <div className="wo-title">
-        The ruts by the road{' '}
+        The trail of the cart{' '}
         <span className="dim">
           {found.length} of {clues.length} clues
         </span>
@@ -502,7 +503,7 @@ function Survey() {
         </span>
       </div>
       <p>{known.map((p) => p.name.replace(/^the /, '')).join(' · ')}</p>
-      {known.length < PLACES.length && <p className="hint">“There are {PLACES.length - known.length} more I've read about and can't place. You'll have to go and stand in them.”</p>}
+      {known.length < PLACES.length && <p className="hint">“{PLACES.length - known.length} more that I've only read about. Go and find them.”</p>}
       <button className="primary" onClick={() => setUi({ panel: null, mapOpen: true })}>
         Open the map
       </button>
@@ -524,8 +525,8 @@ function BuildingPanel({ building }: { building: BuildingId }) {
   const nextOrder = next && bc.workOrders.find((w) => w.output === next.output);
   const dur = ((nextOrder?.seconds ?? 1) * 1000) / config.buildings.workOrderSpeed;
   return (
-    <Modal title={bs.built ? bc.name : `${bc.name}, in ruins`} onClose={close}>
-      <p className="flavor">{bs.built ? bc.description : bc.ruin}</p>
+    <Modal title={bs.built || !bc.ruin ? bc.name : `${bc.name}, in ruins`} onClose={close}>
+      {(bs.built || bc.ruin) && <p className="flavor">{bs.built ? bc.description : bc.ruin}</p>}
       {work && (
         <>
           <div className="bar wo">
@@ -543,9 +544,9 @@ function BuildingPanel({ building }: { building: BuildingId }) {
           <div className="row">
             Cost: <Cost cost={bc.cost} />
           </div>
-          <p className="hint">Materials come from the stash, not your bag. Repairs take {bc.buildSeconds} seconds.</p>
+          <p className="hint">Materials come from the stash, not your bag. {bc.ruin ? 'Repairs take' : 'It takes'} {bc.buildSeconds} seconds.</p>
           <button className="primary" disabled={!canPay(stash, bc.cost)} onClick={() => sendIntent({ type: 'build', building })}>
-            Repair {bc.name}
+            {bc.ruin ? 'Repair' : 'Build'} {bc.name}
           </button>
         </>
       )}
@@ -636,7 +637,7 @@ function LootPanel({ sourceIds }: { sourceIds: string[] }) {
 function CampfirePanel() {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
-  const recipes = knownRecipes(s.flags, config).map((r) => ({ ...r, cost: recipeCost(r, s.entities) }));
+  const recipes = knownRecipes(s.flags, config);
   return (
     <Modal title="Campfire" onClose={close}>
       <p className="flavor">The campfire is warm. This is where you wake if you fall, with nothing in your hands.</p>
@@ -926,7 +927,7 @@ export function DebugPanel() {
             <button onClick={() => sendDebug({ kind: 'giveMaterials' })}>Give materials</button>
             <button onClick={() => sendDebug({ kind: 'killTarget' })}>Kill target</button>
             <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal, reset cooldowns</button>
-            <button onClick={() => sendDebug({ kind: 'settle' })}>Bring everyone to the outpost</button>
+            <button onClick={() => sendDebug({ kind: 'settle' })}>Bring Joss to the outpost</button>
             <button onClick={() => sendDebug({ kind: 'giveBow' })}>Give bow and arrows</button>
             <button onClick={() => sendDebug({ kind: 'giveAmulet' })}>Give amulet, ready to use</button>
             <button onClick={() => sendDebug({ kind: 'equipSet', set: 'wolfhide' })}>Equip wolfhide + Iron Blade</button>
@@ -934,7 +935,7 @@ export function DebugPanel() {
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'ogre' })}>Teleport to ogre</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'crypt' })}>Teleport to crypt</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'insideCrypt' })}>Teleport into crypt</button>
-            <button onClick={() => sendDebug({ kind: 'teleport', to: 'cart' })}>Teleport to the smith's cart</button>
+            <button onClick={() => sendDebug({ kind: 'teleport', to: 'cart' })}>Teleport to the stolen cart</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'hunter' })}>Teleport to old hunter</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'insideMine' })}>Teleport into mine</button>
             <button onClick={() => sendDebug({ kind: 'teleport', to: 'base' })}>Teleport to base</button>

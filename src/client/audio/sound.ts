@@ -75,6 +75,11 @@ interface Mixer {
 }
 let mixer: Mixer | null = null;
 let effects: AudioBuffer | null = null;
+/** For the moments that matter. */
+const TUNES = ['questStart', 'questDone', 'built', 'ambush', 'victory'] as const;
+type Tune = (typeof TUNES)[number];
+const tunes = new Map<Tune, AudioBuffer>();
+let tuneEnds = 0;
 
 /** Sliders feel even when loudness follows the square. */
 const loud = (v: number) => v * v;
@@ -140,6 +145,11 @@ export function startAudio(): Mixer | null {
     (b) => (effects = b),
     (e) => console.warn('No sound effects:', e),
   );
+  for (const id of TUNES)
+    fetchSound(ctx, id).then(
+      (b) => tunes.set(id, b),
+      (e) => console.warn(`No ${id}:`, e),
+    );
   // Quiet while the tab is out of sight.
   document.addEventListener('visibilitychange', () => void (document.hidden ? ctx.suspend() : ctx.resume()));
   return mixer;
@@ -207,6 +217,31 @@ export function play(id: EffectId, { at, volume = 1, pitch = 1, delay = 0 }: Pla
   // The gap between effects is wider than this, so a decoder that starts late still plays all of it.
   source.start(when, start - 0.01, length + 0.06);
   source.onended = () => pan.disconnect();
+}
+
+/**
+ * The music makes way for one of these, and only one plays at a time: two things worth a fanfare in one moment get the first.
+ * With `over` it is a small sound that plays over whatever else there is.
+ */
+export function playTune(id: Tune, { volume = 0.9, over = false } = {}) {
+  const buffer = tunes.get(id);
+  if (!mixer || !buffer || mixer.ctx.state !== 'running') return;
+  const { ctx, music } = mixer;
+  if (!over && ctx.currentTime < tuneEnds) return;
+  const s = ctx.createBufferSource();
+  s.buffer = buffer;
+  const g = ctx.createGain();
+  g.gain.value = volume;
+  s.connect(g).connect(mixer.effects);
+  s.start();
+  if (!over) {
+    tuneEnds = ctx.currentTime + buffer.duration;
+    music.gain.setTargetAtTime(loud(settings.music) * 0.25, ctx.currentTime, 0.08);
+  }
+  s.onended = () => {
+    g.disconnect();
+    if (!over) music.gain.setTargetAtTime(loud(settings.music), ctx.currentTime, 0.5);
+  };
 }
 
 /** Something that never stops, like the rain. Its volume follows `gain`. */

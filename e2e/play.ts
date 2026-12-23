@@ -75,9 +75,11 @@ export class Play {
     });
   }
 
-  async start(name = '') {
+  /** Begins a new game, at the outpost unless it is about the road there. */
+  async start(name = '', road = false) {
     await this.page.goto('/');
     await this.begin(name);
+    if (!road) await this.page.evaluate(() => window.__reclaimer.game.handle({ type: 'skipRoad', entityId: 'player-1' }));
   }
 
   /** Signs the charter, from the opening screen. */
@@ -109,8 +111,8 @@ export class Play {
   }
 
   /** Stands the hero in front of something, given its kind or its id, with nothing alive to interrupt, then uses it as a player would. */
-  async use(kind: StructureKind | NodeType | 'wick' | 'cart-camp' | 'edda' | 'garrick' | 'mill-totem' | 'mill-roof' | 'bess' | 'anna' | 'joss' | 'plot-forge' | 'goods-forge' | 'pell' | 'nest-hall' | 'prop-hall', verb: string) {
-    await this.page.evaluate((kind) => {
+  async use(kind: StructureKind | NodeType | 'wick' | 'cart-camp' | 'cart-wreck' | 'edda' | 'garrick' | 'mill-totem' | 'mill-roof' | 'bess' | 'anna' | 'joss' | 'plot-forge' | 'goods-forge' | 'pell' | 'nest-hall' | 'prop-hall', verb: string) {
+    const to = await this.page.evaluate((kind) => {
       const { game } = window.__reclaimer;
       const all = Object.values(game.state.entities);
       for (const e of all) if (e.type === 'enemy') e.state = 'dead';
@@ -119,7 +121,16 @@ export class Play {
       // Close to people, who may be at work in the middle of something else to use.
       const away = at.type === 'structure' && at.structure === 'person' ? 1.6 : 2;
       game.placePlayer(game.state.entities['player-1'] as PlayerEntity, { x: pos.x, z: pos.z + away }, Math.PI);
+      return { ...game.state.entities['player-1'].pos };
     }, kind);
+    // Until the page has caught up it still thinks, and says, that the hero is where he was, next to somebody else.
+    await this.page.waitForFunction((to) => {
+      const { game, controller } = window.__reclaimer;
+      const { pos } = game.state.entities['player-1'];
+      const seen = (controller as { pos: typeof pos }).pos;
+      // Give or take being pushed clear of whatever it is.
+      return Math.hypot(pos.x - to.x, pos.z - to.z) < 1.2 && Math.hypot(pos.x - seen.x, pos.z - seen.z) < 0.2;
+    }, to);
     const prompt = this.page.locator(this.touch ? '.use-button' : '.action-prompt', { hasText: verb });
     await expect(prompt).toBeVisible();
     if (this.touch) await this.press(prompt);

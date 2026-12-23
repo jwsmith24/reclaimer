@@ -14,6 +14,7 @@ import { canvas, Post } from './Post';
 import { makeSky, preloadSurfaces, Surfaces } from './surfaces';
 import { Drizzle } from './Forest';
 import { Folk } from './Folk';
+import { Road } from './Road';
 import { SmithsCart } from './SmithsCart';
 import { MineDoor, MineInterior, OldHunter } from './Mine';
 import { Terrain } from './Terrain';
@@ -245,6 +246,7 @@ function View({ high }: { high: boolean }) {
           <CryptGrounds />
           <OldHunter />
           <SmithsCart />
+          <Road />
           <MineDoor />
         </group>
         {/* One of them can be taken underground. */}

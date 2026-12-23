@@ -29,6 +29,13 @@ export function loadClip({ rise, travel, bones }: { rise: number[]; travel?: num
   return { rise, travel, tracks };
 }
 
+/** How far forward a clip that plays once has gone by `t`. */
+export function travelled({ travel = [0] }: Clip, t: number) {
+  const at = THREE.MathUtils.clamp(t, 0, 1) * (travel.length - 1);
+  const i = Math.floor(at);
+  return THREE.MathUtils.lerp(travel[i], travel[Math.min(travel.length - 1, i + 1)], at - i);
+}
+
 const otherSide = (bone: string) => (bone.endsWith('_l') ? bone.slice(0, -1) + 'r' : bone.endsWith('_r') ? bone.slice(0, -1) + 'l' : bone);
 const pose = new THREE.Quaternion();
 const hips = new THREE.Quaternion();

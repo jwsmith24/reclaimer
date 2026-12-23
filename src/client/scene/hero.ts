@@ -18,6 +18,7 @@ import bowWalkLeftClip from './clips/bowWalkLeft.json';
 import bowWalkRightClip from './clips/bowWalkRight.json';
 import idleClip from './clips/idle.json';
 import kickClip from './clips/kick.json';
+import kneelUpClip from './clips/kneelUp.json';
 import leapClip from './clips/leap.json';
 import openClip from './clips/open.json';
 import runClip from './clips/run.json';
@@ -117,6 +118,8 @@ export interface HeroMotion {
   settingOff: boolean;
   /** Since a walk ended, and which foot was in front when it did. */
   sinceStop: number;
+  /** Milliseconds since getting off the knee that picking and bandaging are done on. */
+  sinceKnelt: number;
   leftAhead: boolean;
   /** Pushing at a door or a lid: where in that clip, or null. */
   opening: number | null;
@@ -164,6 +167,9 @@ const OPEN_CLIP = loadClip(openClip);
 const IDLE_CLIP = loadClip(idleClip);
 const ARMED_IDLE_CLIP = loadClip(armedIdleClip);
 const BLOCK_CLIP = loadClip(blockClip);
+export const KNEEL_UP_CLIP = loadClip(kneelUpClip);
+/** How long it takes to get up. */
+const UP_MS = 1150;
 const LEAP_CLIP = loadClip(leapClip);
 const RUNNING_LEAP_CLIP = loadClip(runningLeapClip);
 const WALK_CLIP = loadClip(walkClip);
@@ -547,6 +553,13 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
       r.turn('ua_r', -1.3 + work * 0.1, 0, 0.12);
       r.turn('fa_r', -0.2 - work * 0.1, 0.2);
     }
+  }
+
+  // Up off that knee, unless there is somewhere to be.
+  const rising = m.sinceKnelt / UP_MS;
+  if (!busy && rising < 1 && still > 0.01) {
+    const k = (1 - smooth(rising, 0.65, 1)) * still;
+    float = mix(float, play(r, KNEEL_UP_CLIP, rising * 0.62, k, { over: true }), k);
   }
 
   /** Plays a blow over whatever else is going on: all of the body at a standstill, only from the waist up on the move. */

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { loadConfig } from './config';
 import { Game } from './game';
 import { currentStep } from './quests';
+import { readSave } from './save';
 import type { EnemyEntity, PlayerEntity } from './types';
 
 function setup() {
@@ -83,21 +84,23 @@ it('goes on with the charter in a save from before there was anybody to hand it 
   expect(game.state.entities.wick).toBeUndefined();
 });
 
-it('takes the charter in order, though the smith may be met first', () => {
-  const { game, p, tick, quest, news } = setup();
+it('takes the charter in order, though the cart may be found first', () => {
+  const { game, tick, quest, news } = setup();
   const at = () => currentStep(quest('charter'));
   quest('charter').status = 'active';
-  game.state.told.push('joss-saved');
+  game.state.told.push('joss-cart');
+  game.state.flags.cartFound = true;
   tick();
   expect(at()).toBe(0);
-  p.bag[0] = { item: 'wood', count: 8 };
-  tick();
-  p.bag[0] = null;
+  game.state.told.push('edda-intro');
   tick();
   expect(at()).toBe(1);
-  game.state.told.push('edda-hello');
-  tick();
-  expect(at()).toBe(2);
+  // A save from when the first step was to chop some wood for her
+  const old = JSON.parse(JSON.stringify(game.save()));
+  Object.assign(old.quests.find((q: { id: string }) => q.id === 'charter'), { have: [8, 0, 0, 0, 0, 0] });
+  old.version = 1;
+  const read = readSave(old, game.cfg);
+  expect(typeof read === 'object' && read.quests.find((q) => q.id === 'charter')!.have).toEqual([1, 0, 0, 0, 0, 0]);
   game.state.buildings.lumberYard.built = true;
   tick();
   expect(at()).toBe(4);
@@ -145,6 +148,7 @@ it('says nothing, on opening an older save, of a charter that is long since done
 it('moves on past steps that were skipped', () => {
   const { game, p, tick, quest } = setup();
   game.handle({ type: 'debug', entityId: p.id, action: { kind: 'settle' } });
+  game.state.buildings.lumberYard.built = true;
   const { pos } = game.state.entities.anna;
   Object.assign(p.pos, { x: pos.x + 1, z: pos.z + 1 });
   for (let i = 0; i < 2; i++) game.handle({ type: 'chat', entityId: p.id, targetId: 'anna' });

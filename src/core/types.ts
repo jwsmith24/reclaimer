@@ -56,13 +56,13 @@ export interface BagSlot {
 
 export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'mercy', 'shoot'] as const;
 export type AbilityId = (typeof ABILITY_ORDER)[number];
-export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter';
+export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose';
 
 /** `oldTree` is the decor forest (world.trees); it never appears as a node entity. */
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
-export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'brute' | 'zombie' | 'spider';
+export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider';
 export type BuildingId = 'lumberYard' | 'forge' | 'study';
-export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person' | 'job' | 'goods';
+export type StructureKind = 'stash' | 'board' | 'campfire' | 'plot' | 'clue' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person' | 'job' | 'goods' | 'wagon';
 
 export interface Aura {
   id: 'slow' | 'ward' | 'fed';
@@ -183,12 +183,13 @@ export interface StructureEntity extends BaseEntity {
   plot?: BuildingId;
   /** Nothing to do here, or not yet: an opened tomb or strongbox, a table with nothing on it, somebody too frightened to talk, a job nobody has asked for. */
   spent?: boolean;
-  /** For people: which way they face, and whether they live at the outpost now. */
+  /** For people: which way they face, whether they are one of the outpost's now, and whether they are at their work. */
   yaw?: number;
   settled?: boolean;
+  working?: boolean;
   moving?: boolean;
   /** While they are out with you: coming along or waiting, how much more they can take, and whether something has knocked them down. */
-  escort?: { following: boolean; hp: number; maxHp: number; down: boolean; /** Something is too close for comfort. */ afraid: boolean };
+  escort?: { following: boolean; hp: number; maxHp: number; down: boolean; /** Something is too close for comfort. */ afraid: boolean; /** At work on the seal. */ busy?: boolean };
 }
 
 export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | StructureEntity;
@@ -231,6 +232,9 @@ export interface When {
   jobs?: string[];
   /** People who don't live here yet. */
   notHere?: string[];
+  /** People who have gone to where their work is, and people who have not yet. */
+  working?: string[];
+  idle?: string[];
   /** Not once any of these has happened. */
   unless?: (keyof GameState['flags'])[];
   /** And at least one of these. */
@@ -253,6 +257,22 @@ export type QuestGoal =
   | { type: 'jobs'; ids: string[] }
   | { type: 'built'; building: BuildingId }
   | { type: 'recovered'; entityId: string };
+
+/** How the ride to the outpost is going. */
+export interface RoadState {
+  phase: 'riding' | 'fight' | 'after';
+  /** When that began, and when the last of the raiders to come did. */
+  since: number;
+  waveAt: number;
+  /** How many waves of them have come, and how many of this part's lines have been said. */
+  waves: number;
+  said: number;
+  /** How many of the waves are out of the trees. Each is heard first. */
+  out: number;
+  /** When they came for the smith's cart, and whether they are out of sight with it. */
+  haulAt: number | null;
+  cartGone: boolean;
+}
 
 /** The places under the ground. */
 export type Below = 'crypt' | 'mine';
@@ -317,7 +337,7 @@ export interface GameState {
   rumors: Rumor[];
   quests: Quest[];
   map: MapState;
-  flags: { ogreDefeated: boolean; recipesFound: boolean; notesRead: boolean; ironBladeCrafted: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean; roasted: boolean; cartAmbushed: boolean; smithSaved: boolean; leatherwork: boolean };
+  flags: { ogreDefeated: boolean; recipesFound: boolean; notesRead: boolean; ironBladeCrafted: boolean; tombUnsealed: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean; cartAmbushed: boolean; cartFound: boolean; leatherwork: boolean };
   /** Ids of the clues read so far, in the order they were found. */
   cluesFound: string[];
   /** Ids of the talks had so far, in people.json. Those who have come to the outpost are among the entities. */
@@ -326,6 +346,10 @@ export interface GameState {
   jobs: string[];
   /** When each supply next brings something in. Those that have not begun are left out. */
   supplies: Record<string, number>;
+  /** While the tomb is being unsealed: how many seconds of it are done, and how many of the dead have come. */
+  seal: { done: number; came: number } | null;
+  /** While the party is still on its way to the outpost. */
+  road: RoadState | null;
   stats: Stats;
   /** Live tuning values the debug panel can edit. */
   tuning: Record<DebugKey, number>;
@@ -352,6 +376,8 @@ export type Intent =
   | { type: 'chat'; entityId: string; targetId: string }
   /** Has somebody come along who has asked to, or wait where they are. */
   | { type: 'escort'; entityId: string; who: string; come: boolean }
+  /** Leaves the road behind, and whatever is on it. */
+  | { type: 'skipRoad'; entityId: string }
   | { type: 'takeLoot'; entityId: string; sourceId: string; item: ItemId }
   | { type: 'equip'; entityId: string; bagIndex: number }
   /** Taking off the quiver tips its arrows into the bag. */
@@ -430,7 +456,7 @@ export type GameEvent =
   | { type: 'said'; entityId: string; text: string }
   | { type: 'howl'; entityId: string }
   /** An arrow leaves the bow. It lands, and does its damage, `flightMs` later. */
-  | { type: 'shot'; sourceId: string; targetId: string; flightMs: number }
+  | { type: 'shot'; sourceId: string; targetId: string; flightMs: number; /** Where it comes down, if it was aimed at a spot. */ at?: Vec2 }
   /** The player went into the crypt or the mine, or came out again. */
   | { type: 'travelled'; entityId: string }
   | { type: 'castStarted'; entityId: string; name: string; interruptible: boolean }
@@ -449,7 +475,12 @@ export type GameEvent =
   | { type: 'rumorAdded'; rumorId: string }
   | { type: 'rumorCleared'; rumorId: string }
   | { type: 'jobDone'; jobId: string }
-  | { type: 'questStarted' | 'questCompleted'; questId: string; name: string };
+  | { type: 'questStarted' | 'questCompleted'; questId: string; name: string }
+  /** Somebody was brought what they had asked for, whether or not that is the end of it. */
+  | { type: 'turnedIn'; personId: string }
+  | { type: 'built'; building: BuildingId }
+  /** Goblins, out of the trees. */
+  | { type: 'ambushed' };
 
 // ---------------------------------------------------------------------------
 // Channel messages: the shape a WebSocket would carry later.
