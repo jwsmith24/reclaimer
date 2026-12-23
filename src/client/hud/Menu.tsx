@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { toCode } from '../../core/saveCode';
 import { setSound, useSound } from '../audio/sound';
+import { setHigh, useHigh } from '../graphics';
 import { game } from '../store';
 import { CogIcon } from './icons';
 
@@ -30,6 +31,20 @@ function Sound() {
       <button onMouseDown={(e) => e.preventDefault()} onClick={() => setSound({ muted: !muted })}>
         {muted ? 'Unmute' : 'Mute all'}
       </button>
+    </>
+  );
+}
+
+/** Everything the 3D view can do, or what runs on anything. */
+function Graphics() {
+  const high = useHigh();
+  return (
+    <>
+      <div className="panel-title">Graphics</div>
+      <button aria-pressed={high} onMouseDown={(e) => e.preventDefault()} onClick={() => setHigh(!high)}>
+        Detailed lighting: {high ? 'on' : 'off'}
+      </button>
+      <p className="hint">Turn it off if the game stutters.</p>
     </>
   );
 }
@@ -85,6 +100,7 @@ export function Menu() {
       {open && (
         <div className="menu-panel">
           <Sound />
+          <Graphics />
           <Progress />
         </div>
       )}

@@ -13,7 +13,7 @@ import { controller } from '../controller';
 import { clickable, smoothing } from './common';
 import { Flames } from './Fire';
 import { Jobs } from './Jobs';
-import { forestMaterial, ForestModel, geometryOf, HeroInView, OwnModel, Windowed } from './Forest';
+import { forestMaterial, ForestModel, geometryOf, HeroInView, isDressed, OwnModel, Windowed } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const model = (name: string) => `outpost/${name}.glb`;
@@ -141,7 +141,7 @@ function Palisade() {
         put(IVY, x, h(x, z), z, new THREE.Vector3(s, s, s));
       }
     });
-    const material = forestMaterial();
+    const material = forestMaterial(0, false, isDressed(geometryOf(gltfs[0])));
     const group = new THREE.Group();
     placed.forEach((matrices, k) => {
       const mesh = new THREE.InstancedMesh(geometryOf(gltfs[k]), material, matrices.length);

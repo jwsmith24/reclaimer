@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { useLoader } from '@react-three/fiber';
+import { isHigh } from '../graphics';
 import { modelUrl } from './assets';
+import { dressGround } from './surfaces';
 import { world } from '../store';
 import { clickGround } from './common';
 import { mulberry32 } from '../../core/world';
@@ -129,15 +131,18 @@ export function Terrain() {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     // One tile every 7 m; the plane's UVs run 0 to 1 across the whole map.
     t.repeat.set(WIDTH / 7, DEPTH / 7);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
+    t.anisotropy = 1; // Only its wide blotches show
     t.needsUpdate = true;
     return t;
   }, [loaded]);
 
-  return (
-    <mesh geometry={geometry} receiveShadow onClick={clickGround}>
-      <meshLambertMaterial vertexColors map={soil} />
-    </mesh>
-  );
+  const material = useMemo(() => {
+    const shiny = isHigh();
+    const m = new (shiny ? THREE.MeshStandardMaterial : THREE.MeshLambertMaterial)({ vertexColors: true, map: soil });
+    m.onBeforeCompile = (s) => dressGround(s, shiny);
+    m.customProgramCacheKey = () => 'ground';
+    return m;
+  }, [soil]);
+
+  return <mesh geometry={geometry} material={material} receiveShadow onClick={clickGround} />;
 }

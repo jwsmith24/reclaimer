@@ -12,28 +12,29 @@ import sys
 import bpy  # noqa: F401  (mathutils only exists once bpy is loaded)
 from mathutils import Vector as V, noise
 
-from kit import BARK, CUT, MOSS, UP, Builder, boulder, mix, out_dir, shade
+from kit import BARK, CUT, MOSS, UP, TILE, Builder, Paint, boulder, mix, out_dir, shade, surface_of
 
 OUT = out_dir("outpost")
+Builder.detailed = True
 
-WOOD = (0.165, 0.128, 0.094)  # weathered, more gray than brown
-DARK = (0.095, 0.070, 0.050)
-SAWN = (0.250, 0.180, 0.108)
-IRON = (0.074, 0.067, 0.060)
-STEEL = (0.200, 0.205, 0.215)
-RUST = (0.130, 0.058, 0.030)
-THATCH = (0.185, 0.145, 0.082)
-STONE = (0.150, 0.140, 0.124)
-CANVAS = (0.200, 0.172, 0.122)
-ROPE = (0.210, 0.165, 0.095)
-RED = (0.170, 0.020, 0.016)
-WOLF = (0.158, 0.143, 0.126)  # reads as wolf gray once the blue sky light is on it
+WOOD = Paint((0.165, 0.128, 0.094), "wood")  # weathered, more gray than brown
+DARK = Paint((0.095, 0.070, 0.050), "wood")
+SAWN = Paint((0.250, 0.180, 0.108), "wood")
+IRON = Paint((0.074, 0.067, 0.060), "metal")
+STEEL = Paint((0.200, 0.205, 0.215), "metal")
+RUST = Paint((0.130, 0.058, 0.030), "metal")
+THATCH = Paint((0.185, 0.145, 0.082), "straw")
+STONE = Paint((0.150, 0.140, 0.124), "stone")
+CANVAS = Paint((0.200, 0.172, 0.122), "cloth")
+ROPE = Paint((0.210, 0.165, 0.095), "cloth")
+RED = Paint((0.170, 0.020, 0.016), "cloth")
+WOLF = Paint((0.158, 0.143, 0.126), "fur")  # reads as wolf gray once the blue sky light is on it
 BONE = (0.400, 0.360, 0.270)
 PAPER = (0.420, 0.370, 0.265)
-CHAR = (0.016, 0.015, 0.014)
+CHAR = Paint((0.016, 0.015, 0.014), "stone")
 GOLD = (0.620, 0.370, 0.070)
 GOLD_DARK = (0.300, 0.150, 0.030)
-SOIL = (0.075, 0.060, 0.044)
+SOIL = Paint((0.075, 0.060, 0.044), "stone")
 
 
 def G(x, y, z):
@@ -71,19 +72,24 @@ def lashing(b, c, axis, r, width, color=ROPE, coils=2, sides=6):
 
 def lump(b, c, sx, sy, sz, color, rnd, rough=0.2, rings=5, sides=8):
     """A soft round shape: sacks, coals, skulls, heaps."""
-    P, C, N = [], [], []
+    P, C, N, T = [], [], [], []
     off = V((rnd.uniform(0, 50), 0, 0))
+    big = max(sx, sy, sz)
+    if big > 0.15:
+        rings, sides = round(rings * 1.5), round(sides * 1.5)
+    girth = max(1, round(big * 5)) * TILE.get(surface_of(color), 1)
     for i in range(rings + 1):
         th = math.pi * i / rings
-        for k in range(sides):
-            a = k / sides * math.tau
+        for k in range(sides + 1):
+            a = k % sides / sides * math.tau
+            T.append((th * big, k / sides * girth))
             d = V((math.sin(th) * math.cos(a), math.sin(th) * math.sin(a), math.cos(th)))
             q = 1 + rough * noise.noise(d * 1.6 + off)
             P.append(c + V((d.x * sx, d.y * sy, d.z * sz)) * q)
             C.append(shade(color, 0.9 + 0.5 * noise.noise(d * 3 + off)))
             N.append(V((d.x / sx, d.y / sy, d.z / sz)))
-    F = [(i * sides + k, (i + 1) * sides + k, (i + 1) * sides + (k + 1) % sides, i * sides + (k + 1) % sides) for i in range(rings) for k in range(sides)]
-    b.add(P, C, N, F)
+    w = sides + 1
+    b.add(P, C, N, [(i * w + k, (i + 1) * w + k, (i + 1) * w + k + 1, i * w + k + 1) for i in range(rings) for k in range(sides)], T)
 
 
 def masonry(b, rnd, x0, x1, z0, z1, height, moss=0.35, course=0.3, length=0.55, y0=0.0):
@@ -588,7 +594,7 @@ def tents():
             stain = lambda u, v: mix(CANVAS, (0.07, 0.065, 0.045), min(0.8, max(0, v - 0.45) * 1.5 + 0.25 * abs(math.sin(u * 9 + v * 2))))
             b.sheet(slope, *((36, 24) if torn else (16, 10)), stain, 0.5, hole)
         if not torn:  # a patch, guy ropes, and a door flap folded back
-            b.sheet(lambda u, v: G(0.62 + v * 0.42, H * (1 - (0.62 + v * 0.42) / W) + 0.02, 0.8 - u * 0.7), 2, 2, shade(CANVAS, 0.62), 0.3)
+            b.sheet(lambda u, v: G(0.62 + v * 0.42, H * (1 - (0.62 + v * 0.42) / W) + 0.02, 0.1 + u * 0.7), 2, 2, shade(CANVAS, 0.62), 0.3)
             b.sheet(lambda u, v: G(-W * 0.95 * v - (1 - v) * 0.02 + u * 0.5 * v, H * (1 - v), L + 0.03 + 0.08 * math.sin(u * 6)), 4, 8, shade(CANVAS, 0.85), 0.4)
             b.sheet(lambda u, v: G(-W * v * (1 - 2 * u) * 0.97, H * (1 - v), -L), 4, 6, shade(CANVAS, 0.7), 0.4)
             lump(b, G(0.35, 0.1, -0.3), 0.5, 1.2, 0.13, shade(WOLF, 0.6), rnd, 0.3)
@@ -601,7 +607,7 @@ def tents():
 # Building plots
 
 
-GRAY = (0.120, 0.106, 0.088)  # wood nobody has oiled in sixty years
+GRAY = Paint((0.120, 0.106, 0.088), "wood")  # wood nobody has oiled in sixty years
 
 
 def broken_post(b, x, z, h, lean=(0.0, 0.0), r=0.14):
@@ -773,7 +779,8 @@ def pigeonholes(b, rnd, x0, x1, z, color, papers, gone=()):
     for i in range(n + 1):
         top = 0.34 + 6 * H if i not in gone else 0.34 + rnd.uniform(0.5, 2.5) * H
         b.box(G(x0 + i * W, 0, z), G(x0 + i * W + (0.06 if i in gone else 0), top, z), D, 0.04, shade(color, rnd.uniform(0.8, 1.1)), 3, 0.004)
-    b.box(G(x0, 0.17 + 3 * H, z - D / 2), G(x0 + n * W, 0.17 + 3 * H, z - D / 2), 0.02, 6 * H + 0.34, shade(color, 0.5), 6)
+    for k in range(8):  # boards across the back
+        b.box(G(x0, 0.145 + k * 0.29, z - D / 2 - 0.02), G(x0 + n * W, 0.145 + k * 0.29, z - D / 2 - 0.02), 0.035, 0.285, shade(color, 0.75 + 0.08 * (k * 3 % 4)), 6, 0.006)
     for j in range(7):
         for i in range(n):
             if i in gone and j > 1:

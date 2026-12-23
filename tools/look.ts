@@ -2,7 +2,7 @@
 //   npm run look                          every view
 //   npm run look -- crypt hero            only these
 //   npm run look -- --at 12,30,1.57       anywhere: x,z and which way to face
-// --gear wolfhide|iron, --hud, --phone
+// --gear wolfhide|iron, --built (every building repaired), --graphics high|low, --hud, --phone
 import { parseArgs } from 'node:util';
 import type { DebugGearSet } from '../src/core/types';
 import zone from '../src/config/zone-forest.json' with { type: 'json' };
@@ -33,7 +33,7 @@ const VIEWS: Record<string, View> = {
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { at: { type: 'string' }, gear: { type: 'string' }, hud: { type: 'boolean' }, phone: { type: 'boolean' } },
+  options: { at: { type: 'string' }, gear: { type: 'string' }, hud: { type: 'boolean' }, phone: { type: 'boolean' }, built: { type: 'boolean' }, graphics: { type: 'string' } },
 });
 const chosen = Object.entries(VIEWS).filter(([name]) => (positionals.length ? positionals.includes(name) : !values.at));
 const unknown = positionals.filter((name) => !VIEWS[name]);
@@ -46,11 +46,13 @@ if (values.at) {
 await studio(values, async (s) => {
   if (values.gear) await s.debug({ kind: 'equipSet', set: values.gear as DebugGearSet });
   await s.debug({ kind: 'settle' });
+  if (values.built) await s.repair();
   for (const [name, view] of chosen) {
     await s.stand(view);
     // For the camera to arrive and what is new here to load.
     await s.page.waitForTimeout(1500);
-    await s.shoot(name);
-    console.log(`${OUT}/${name}.png`);
+    const as = [name, values.built && 'built', values.graphics, values.phone && 'phone'].filter(Boolean).join('-');
+    await s.shoot(as);
+    console.log(`${OUT}/${as}.png`);
   }
 });

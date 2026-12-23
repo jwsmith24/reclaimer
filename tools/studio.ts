@@ -20,7 +20,7 @@ export interface View {
 export const OUT = 'shots';
 
 /** Opens the game with enemies minding their own business, does the work, and closes everything again. */
-export async function studio(options: { phone?: boolean; hud?: boolean }, work: (s: Studio) => Promise<void>) {
+export async function studio(options: { phone?: boolean; hud?: boolean; graphics?: string }, work: (s: Studio) => Promise<void>) {
   const server = await createServer({ server: { port: 5200 }, logLevel: 'error' });
   await server.listen();
   // The full browser uses a graphics card if there is one.
@@ -35,7 +35,13 @@ export async function studio(options: { phone?: boolean; hud?: boolean }, work: 
       console.error('Error on the page:', e.message);
       process.exitCode = 1;
     });
+    page.on('console', (m) => {
+      if (!m.text().includes('Shader Error')) return;
+      console.error(m.text().slice(0, 600));
+      process.exitCode = 1;
+    });
     await page.clock.install();
+    if (options.graphics) await page.addInitScript((g) => localStorage.setItem('reclaimer.graphics', g), options.graphics);
     const play = new Play(page, !!options.phone);
     await play.start();
     if (!options.phone) await page.keyboard.press('h');
@@ -57,6 +63,13 @@ export class Studio {
 
   debug(action: DebugAction) {
     return this.page.evaluate((action) => window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action }), action);
+  }
+
+  /** Every building stands, as it does once it has been paid for. */
+  repair() {
+    return this.page.evaluate(() => {
+      for (const b of Object.values(window.__reclaimer.game.state.buildings)) b.built = true;
+    });
   }
 
   async stand({ x, z, yaw = 0, camYaw = yaw, pitch = 0.25, dist = 8 }: View) {

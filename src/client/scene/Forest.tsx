@@ -7,7 +7,9 @@ import { mulberry32 } from '../../core/world';
 import { controller, wasClick } from '../controller';
 import { config, gameStore, sendIntent, setUi, uiStore, world } from '../store';
 import { entityClickAt, MIST_END, view } from './common';
+import { isHigh } from '../graphics';
 import { bakedParts, useGltf } from './assets';
+import { dress } from './surfaces';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const model = (name: string) => `forest/${name}.glb`;
@@ -47,11 +49,14 @@ const WINDOW = `
 /**
  * Vertex-colored material for the forest models. Needles are single triangles with normals
  * that point out of the crown; the usual flip for back faces would turn half of them black.
- * `sway` bends the model in the wind, more the higher up a vertex is.
+ * `sway` bends the model in the wind, more the higher up a vertex is. `dressed` is for models that say what they are
+ * made of: see `isDressed`.
  */
-export function forestMaterial(sway = 0, windowed = false): THREE.MeshLambertMaterial {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+export function forestMaterial(sway = 0, windowed = false, dressed = false): THREE.MeshLambertMaterial | THREE.MeshStandardMaterial {
+  const shiny = dressed && isHigh();
+  const m = new (shiny ? THREE.MeshStandardMaterial : THREE.MeshLambertMaterial)({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
+    if (dressed) dress(s, shiny);
     s.uniforms.uWind = wind;
     s.fragmentShader = s.fragmentShader.replace(
       '#include <normal_fragment_begin>',
@@ -78,9 +83,12 @@ export function forestMaterial(sway = 0, windowed = false): THREE.MeshLambertMat
       transformed.z += bend * 0.6 * sin(uWind * 0.7 + phase * 1.7);`,
     );
   };
-  m.customProgramCacheKey = () => `forest-${sway}-${windowed}`;
+  m.customProgramCacheKey = () => `forest-${sway}-${windowed}-${dressed}`;
   return m;
 }
+
+/** Whether a model has textures to wear, which those from art/outpost.py do. */
+export const isDressed = (g: THREE.BufferGeometry) => 'uv1' in g.attributes;
 
 const baked = new WeakMap<THREE.Object3D, THREE.BufferGeometry>();
 
@@ -97,7 +105,10 @@ type OwnModelProps = { name: string; scale?: number; sway?: number } & Omit<Thre
 export function OwnModel({ path, scale = 1, sway = 0, ...props }: Omit<OwnModelProps, 'name'> & { path: string }) {
   const gltf = useGltf(path);
   const windowed = useContext(Windowed);
-  const { geometry, material } = useMemo(() => ({ geometry: geometryOf(gltf), material: forestMaterial(sway, windowed) }), [gltf, sway, windowed]);
+  const { geometry, material } = useMemo(() => {
+    const geometry = geometryOf(gltf);
+    return { geometry, material: forestMaterial(sway, windowed, isDressed(geometry)) };
+  }, [gltf, sway, windowed]);
   return <mesh geometry={geometry} material={material} scale={scale} castShadow receiveShadow {...props} />;
 }
 

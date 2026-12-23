@@ -23,3 +23,20 @@ test('the 3D view is drawn', async ({ play, page }) => {
   expect(colors).toBeGreaterThan(200);
   expect(commonest).toBeLessThan(0.5);
 });
+
+test.describe('graphics', () => {
+  test.use({ drawn: false });
+
+  test('detailed lighting starts on with a mouse and off with fingers, and the choice is kept', async ({ play, page, hasTouch }) => {
+    await play.start();
+    const button = () => page.getByRole('button', { name: 'Detailed lighting' });
+    const menu = () => play.press(page.getByRole('button', { name: 'Menu' }));
+    await menu();
+    await expect(button()).toHaveAttribute('aria-pressed', String(!hasTouch));
+    await play.press(button());
+    await expect(button()).toHaveAttribute('aria-pressed', String(!!hasTouch));
+    await play.comeBack();
+    await menu();
+    await expect(button()).toHaveAttribute('aria-pressed', String(!!hasTouch));
+  });
+});

@@ -3,12 +3,15 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Below } from '../../core/types';
 import { controller } from '../controller';
+import { useHigh } from '../graphics';
 import { overlay } from '../overlay';
 import { world } from '../store';
 import { CryptGrounds, CryptInterior } from './Crypt';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
 import { MIST_END, view } from './common';
+import { canvas, Post } from './Post';
+import { makeSky, preloadSurfaces, Surfaces } from './surfaces';
 import { Drizzle } from './Forest';
 import { Folk } from './Folk';
 import { SmithsCart } from './SmithsCart';
@@ -17,9 +20,14 @@ import { Terrain } from './Terrain';
 import { loadProgress, preloadModels, SceneReady } from './assets';
 
 preloadModels();
+preloadSurfaces();
 
 const MIST = '#87919a';
 const DARKNESS = '#07080a';
+/** With high graphics the tones are mapped after the mist is drawn, so its color is worked back to come out the same. */
+const BEFORE_TONES = new Map([MIST, DARKNESS].map((c) => [c, beforeTones(new THREE.Color(c))]));
+/** How much of the sky things mirror. The hemisphere light already has most of what it sheds. */
+const MIRRORED = 0.3;
 /** Below ground the camera stays this close, or the far walls would be lost in the dark. */
 const BELOW_CAM_DIST = 13;
 
@@ -98,6 +106,36 @@ function Sun({ visible }: { visible: boolean }) {
   );
 }
 
+/** The color that ACES tone mapping, as three.js does it, turns into `wanted`. */
+function beforeTones(wanted: THREE.Color): THREE.Color {
+  const into = new THREE.Matrix3(0.59719, 0.35458, 0.04823, 0.076, 0.90834, 0.01566, 0.0284, 0.13383, 0.83777).invert();
+  const back = new THREE.Matrix3(1.60475, -0.53108, -0.07367, -0.10208, 1.10813, -0.00605, -0.00327, -0.07276, 1.07602).invert();
+  // Solves y = (x(x + a) - b) / (x(cx + d) + e) for x
+  const undo = (y: number) => {
+    const [a, b, c, d, e] = [0.0245786, 0.000090537, 0.983729, 0.432951, 0.238081];
+    const [p, q, r] = [1 - y * c, a - y * d, -b - y * e];
+    return (-q + Math.sqrt(q * q - 4 * p * r)) / (2 * p);
+  };
+  const v = new THREE.Vector3(wanted.r, wanted.g, wanted.b).applyMatrix3(back);
+  v.set(undo(v.x), undo(v.y), undo(v.z)).applyMatrix3(into).multiplyScalar(0.6);
+  return new THREE.Color(v.x, v.y, v.z);
+}
+
+/** Something for wet ground and metal to mirror. There is none of it underground. */
+function Sky({ dark }: { dark: boolean }) {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    const sky = makeSky(gl);
+    scene.environment = sky;
+    return () => {
+      scene.environment = null;
+      sky.dispose();
+    };
+  }, [gl, scene]);
+  useEffect(() => void (scene.environmentIntensity = dark ? 0 : MIRRORED), [scene, dark]);
+  return null;
+}
+
 /** A ring on the ground where a tap has sent the hero. */
 function GoalRing() {
   const ring = useRef<THREE.Mesh>(null);
@@ -148,10 +186,12 @@ function Prepare({ place }: { place: Below }) {
     const parts = [...ABOVE, 'crypt', 'mine'].map(named);
     const was = parts.map((o) => o.visible);
     for (const o of parts) o.visible = o.name === place;
+    gl.setRenderTarget(canvas.target);
     for (const o of [named(place), named('entities')]) {
       // Its lights are counted with the rest of the scene's; compile() would count them twice.
       gl.compile(Object.create(o, { traverseVisible: { value: () => {} } }), camera, scene);
     }
+    gl.setRenderTarget(null);
     parts.forEach((o, i) => (o.visible = was[i]));
   }, [gl, scene, camera, place]);
   return null;
@@ -176,19 +216,29 @@ const PLACES = [
   ['mine', MineInterior],
 ] as const;
 
+/** Materials are made for one kind of graphics or the other, so switching starts the whole view over. */
 export function Scene() {
+  const high = useHigh();
+  return <View key={String(high)} high={high} />;
+}
+
+function View({ high }: { high: boolean }) {
   const below = useBelow();
+  const air = below ? DARKNESS : MIST;
+  const shown = high ? BEFORE_TONES.get(air)! : air;
   return (
     <>
       {/* Cold overcast: weak pale sun, gray sky light, and mist that eats the treeline. Below, only firelight. */}
-      <color attach="background" args={[below ? DARKNESS : MIST]} />
-      <fog attach="fog" args={below ? [DARKNESS, 14, 38] : [MIST, 12, MIST_END]} />
+      <color attach="background" args={[shown]} />
+      <fog attach="fog" args={below ? [shown, 14, 38] : [shown, 12, MIST_END]} />
       <hemisphereLight args={['#b9c6d2', '#4a463a', 2.4]} intensity={below === 'mine' ? 1.25 : below ? 0.55 : 2.4} />
       <Sun visible={!below} />
+      {high && <Sky dark={!!below} />}
       <Lens />
       <CameraRig />
       <GoalRing />
       <Suspense fallback={null}>
+        <Surfaces />
         <group name="above" visible={!below}>
           <Terrain />
           <Environment />
@@ -209,6 +259,7 @@ export function Scene() {
         <Drizzle />
       </group>
       <OverlaySync />
+      {high && <Post dark={!!below} />}
     </>
   );
 }

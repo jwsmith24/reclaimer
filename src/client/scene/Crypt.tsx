@@ -4,6 +4,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import { config, gameStore, useGame, world } from '../store';
+import { isHigh } from '../graphics';
 import { clickable, smoothing } from './common';
 import { ForestModel, OwnModel } from './Forest';
 import { Flames } from './Fire';
@@ -150,6 +151,7 @@ function Breach() {
   const { x, z } = interior.rubble[0];
   const beam = useMemo(() => {
     const geometry = new THREE.CylinderGeometry(0.9, 1.8, 9, 28, 1, true);
+    // With high graphics it is added to the picture before the tones are mapped, which brings it up.
     // Soft at its edges and at both ends, so it has no outline.
     const material = new THREE.ShaderMaterial({
       vertexShader: `varying vec3 vN; varying vec3 vP; varying vec2 vUv2;
@@ -158,7 +160,7 @@ function Breach() {
         void main() {
           float edge = pow(abs(dot(normalize(vN), normalize(vP))), 2.5);
           float ends = smoothstep(0.0, 0.35, vUv2.y) * (1.0 - smoothstep(0.4, 1.0, vUv2.y));
-          gl_FragColor = vec4(vec3(0.62, 0.74, 0.84) * edge * ends * 0.11, 1.0);
+          gl_FragColor = vec4(vec3(0.62, 0.74, 0.84) * edge * ends * ${isHigh() ? '0.035' : '0.11'}, 1.0);
         }`,
       transparent: true,
       blending: THREE.AdditiveBlending,

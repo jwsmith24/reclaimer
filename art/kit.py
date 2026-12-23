@@ -19,22 +19,44 @@ def out_dir(name):
     return path
 
 
+class Paint(tuple):
+    """A color that also says what it is painted on, which picks the texture. It survives `mix` and `shade`."""
+
+    surface = ""
+
+    def __new__(cls, color, surface=""):
+        c = super().__new__(cls, color)
+        c.surface = surface
+        return c
+
+
+def surface_of(c):
+    return getattr(c, "surface", "")
+
+
+# The layers of public/models/surfaces.webp from 1 up (see art/surfaces.py), and how many meters one tile covers.
+SURFACES = ("wood", "bark", "stone", "cloth", "metal", "straw", "end", "fur")
+TILE = {"wood": 1.0, "bark": 1.3, "stone": 1.3, "cloth": 0.9, "metal": 0.7, "straw": 0.8, "end": 0.75, "fur": 0.6}
+# These have a grain, which runs along u
+GRAINED = ("wood", "bark", "straw", "fur")
+
+
 # Linear RGB. Everything stays dark and desaturated: the light does the rest.
-BARK = (0.100, 0.080, 0.064)
+BARK = Paint((0.100, 0.080, 0.064), "bark")
 DEAD = (0.150, 0.135, 0.118)
-CUT = (0.300, 0.215, 0.130)
+CUT = Paint((0.300, 0.215, 0.130), "end")
 MOSS = (0.070, 0.092, 0.028)
 OLD_NEEDLE = ((0.032, 0.050, 0.034), (0.090, 0.118, 0.072))
 YOUNG_NEEDLE = ((0.045, 0.080, 0.030), (0.150, 0.195, 0.070))
-STONE = (0.150, 0.150, 0.148)
+STONE = Paint((0.150, 0.150, 0.148), "stone")
 
 
 def mix(a, b, t):
-    return tuple(x + (y - x) * t for x, y in zip(a, b))
+    return Paint((x + (y - x) * t for x, y in zip(a, b)), surface_of(a) or surface_of(b))
 
 
 def shade(c, q):
-    return tuple(x * q for x in c)
+    return Paint((x * q for x in c), surface_of(c))
 
 
 def attach_skeleton(objects, bones):
@@ -59,26 +81,53 @@ def attach_skeleton(objects, bones):
 
 
 class Builder:
-    """Collects triangles and quads with a color and a normal per vertex."""
+    """Collects triangles and quads with a color and a normal per vertex.
+
+    With `detailed` set, shapes also get rounded edges, and texture coordinates for the surface their color names.
+    """
+
+    detailed = False
 
     def __init__(self):
         self.v, self.f, self.c, self.n = [], [], [], []
+        self.uv, self.layer = [], []
 
-    def add(self, points, colors, normals, faces):
+    def add(self, points, colors, normals, faces, uv=None):
+        """`uv` is in meters, along the grain first. Without it, the texture is laid on flat."""
         s = len(self.v)
+        if self.detailed:
+            uv = uv or lay_flat(points, normals, faces[0], surface_of(colors[0]))
+            for (x, y), c in zip(uv, colors):
+                tile = TILE.get(surface_of(c), 1)
+                self.uv.append((x / tile, y / tile))
+                self.layer.append(SURFACES.index(surface_of(c)) + 1 if surface_of(c) else 0)
         self.v += points
         self.c += colors
         self.n += [n.normalized() for n in normals]
         self.f += [tuple(s + i for i in f) for f in faces]
 
     def tube(self, pts, rads, sides, color, rough=0.0, moss_to=0.0):
-        P, C, N = [], [], []
+        P, C, N, T = [], [], [], []
+        color = as_side(color)
+        seam = 0
+        if self.detailed:
+            seam = 1  # the first column again, where the texture meets itself
+            if max(rads) > 0.1:
+                sides = round(sides * 1.5)
+            tile = TILE.get(surface_of(color), 1)
+            around = max(1, round(max(rads) * math.tau / tile)) * tile
+            start = scatter(pts[0] + pts[-1])
+        cols = sides + seam
+        gone = 0.0
         for i, (p, r) in enumerate(zip(pts, rads)):
+            gone += (p - pts[i - 1]).length if i else 0
             d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
             a = d.cross(V((0.3, 1, 0.2))).normalized()
             b = d.cross(a)
-            for k in range(sides):
-                t = k / sides * math.tau
+            for k in range(cols):
+                t = k % sides / sides * math.tau
+                if self.detailed:
+                    T.append((start[0] + gone, start[1] + k / sides * around))
                 o = a * math.cos(t) + b * math.sin(t)
                 ridge = noise.noise(V((math.cos(t) * 2.5, math.sin(t) * 2.5, p.z * 0.6)))
                 q = p + o * r * (1 + rough * ridge * 1.6)
@@ -90,11 +139,12 @@ class Builder:
                 C.append(c)
                 N.append(o)
         F = [
-            (i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k)
+            (i * cols + k, i * cols + (k + 1) % cols, (i + 1) * cols + (k + 1) % cols, (i + 1) * cols + k)
             for i in range(len(pts) - 1)
             for k in range(sides)
         ]
-        self.add(P, C, N, F)
+        self.add(P, C, N, F, T)
+        return sides, cols
 
     def bough(self, p, d, size, pairs, tones, rnd, axis):
         """A drooping spray of needles. Normals point up and out, so crowns light softly."""
@@ -125,6 +175,9 @@ class Builder:
         if roll:
             side, up = side * math.cos(roll) + up * math.sin(roll), up * math.cos(roll) - side * math.sin(roll)
         tone = 0.82 + 0.4 * noise.random()
+        color = as_side(color)
+        if self.detailed and min(w, h) > 0.03:
+            return self.rounded_box(p0, d, L, side, up, w, h, shade(color, tone), segs, wear, taper)
         rings, cols = [], []
         for i in range(segs + 1):
             t = i / segs
@@ -147,16 +200,59 @@ class Builder:
         self.add(rings[0], [shade(c, 0.8) for c in cols[0]], [-d] * 4, [(3, 2, 1, 0)])
         self.add(rings[-1], [shade(c, 1.1) for c in cols[-1]], [d] * 4, [(0, 1, 2, 3)])
 
+    def rounded_box(self, p0, d, L, side, up, w, h, color, segs, wear, taper):
+        """The same with its edges worn off. Each face keeps its own normals, and the strips between them blend."""
+        c = min(0.022, min(w, h) * 0.2)
+        at = scatter(p0 + d * L)
+        faces = [((-1, -1), (1, -1), -up, w), ((1, -1), (1, 1), side, h), ((1, 1), (-1, 1), up, w), ((-1, 1), (-1, -1), -side, h)]
+        P, C, N, T = [], [], [], []
+
+        def ring(along, k, shrink, dim, flat=None):
+            # Where the board has been knocked about, by how far along it is
+            mid = p0 + d * along
+            around = 0.0
+            for a, b, n, size in faces:
+                run = (side * (b[0] - a[0]) + up * (b[1] - a[1])).normalized()
+                for (sx, sz), sign, edge in ((a, 1, 0.0), (b, -1, size)):
+                    corner = mid + side * sx * w / 2 * k + up * sz * h / 2 * k
+                    corner += (side * noise.noise(corner * 3.1) + up * noise.noise(corner * 3.1 + V((9, 0, 0)))) * wear
+                    chip = c * (1 + 0.9 * noise.noise(corner * 6 + V((0, 5, 0))))
+                    q = corner + run * sign * chip
+                    if shrink:
+                        q -= (side * sx * w + up * sz * h).normalized() * shrink
+                    P.append(q)
+                    base = Paint(color, "end") if flat and surface_of(color) == "wood" else color
+                    C.append(shade(base, dim * (0.88 + 0.5 * noise.noise(corner * 2.3))))
+                    N.append(flat or n)
+                    T.append((at[0] + (q - mid).dot(side), at[1] + (q - mid).dot(up)) if flat else (at[0] + along, at[1] + around + edge))
+                around += size
+
+        inset = min(c, L * 0.2)
+        for i in range(segs + 1):
+            ring(inset + (L - 2 * inset) * i / segs, 1 + (taper - 1) * i / segs, 0, 1)
+        ring(0, 1, c * 0.7, 0.8, -d)
+        ring(L, taper, c * 0.7, 1.1, d)
+        F = [(i * 8 + k, i * 8 + (k + 1) % 8, (i + 1) * 8 + (k + 1) % 8, (i + 1) * 8 + k) for i in range(segs) for k in range(8)]
+        first, last, near, far = 0, segs * 8, (segs + 1) * 8, (segs + 2) * 8
+        F += [(near + k, near + (k + 1) % 8, first + (k + 1) % 8, first + k) for k in range(8)]
+        F += [(last + k, last + (k + 1) % 8, far + (k + 1) % 8, far + k) for k in range(8)]
+        F += [tuple(near + k for k in reversed(range(8))), tuple(far + k for k in range(8))]
+        self.add(P, C, N, F, T)
+
     def log(self, p0, p1, r0, r1, color, sides=8, rough=0.12, segs=3, ends=CUT, moss_to=0.0):
         """A round timber with sawn ends."""
         pts = [p0.lerp(p1, i / segs) for i in range(segs + 1)]
         s = len(self.v)
-        self.tube(pts, [r0 + (r1 - r0) * i / segs for i in range(segs + 1)], sides, color, rough, moss_to)
+        sides, cols = self.tube(pts, [r0 + (r1 - r0) * i / segs for i in range(segs + 1)], sides, color, rough, moss_to)
         d = (p1 - p0).normalized()
-        for first, n in ((s, -d), (s + segs * sides, d)):
+        a = d.cross(V((0.3, 1, 0.2))).normalized()
+        o = d.cross(a)
+        half = TILE["end"] / 2  # the middle of the tile is the middle of the tree
+        for first, n in ((s, -d), (s + segs * cols, d)):
             rim = self.v[first:first + sides]
             mid = sum(rim, V((0, 0, 0))) / sides
-            self.add([mid] + rim, [shade(ends, 0.6)] + [ends] * sides, [n] * (sides + 1), [(0, k + 1, (k + 1) % sides + 1) for k in range(sides)])
+            flat = [(half + (p - mid).dot(a), half + (p - mid).dot(o)) for p in [mid] + rim]
+            self.add([mid] + rim, [shade(ends, 0.6)] + [ends] * sides, [n] * (sides + 1), [(0, k + 1, (k + 1) % sides + 1) for k in range(sides)], flat)
 
     def block(self, c, size, color, rnd, yaw=0.0, wear=0.12, moss=0.0):
         """A rough stone (or lump): a box with every corner knocked about."""
@@ -168,11 +264,35 @@ class Builder:
             for sz in (-1, 1) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))
         ]
         tone = shade(color, rnd.uniform(0.7, 1.2))
-        for f in ((4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (3, 2, 1, 0)):
+        bevel = min(size) * 0.13
+        Q, C, N, F, T, spot = [], [], [], [], [], {}
+        for side, f in enumerate(((4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (3, 2, 1, 0))):
             q = [P[i] for i in f]
             n = (q[1] - q[0]).cross(q[2] - q[0])
             col = mix(tone, MOSS, moss * rnd.uniform(0.3, 1)) if f[0] == 4 else tone
-            self.add(q, [shade(col, rnd.uniform(0.9, 1.1)) for _ in q], [n] * 4, [(0, 1, 2, 3)])
+            tones = [shade(col, rnd.uniform(0.9, 1.1)) for _ in q]
+            if not self.detailed:
+                self.add(q, tones, [n] * 4, [(0, 1, 2, 3)])
+                continue
+            n = n.normalized()
+            for i in range(4):
+                to = (q[(i + 1) % 4] - q[i]).normalized() + (q[i - 1] - q[i]).normalized()
+                spot[side, f[i]] = len(Q)
+                Q.append(q[i] + to * bevel * (1 + 0.6 * noise.noise(q[i] * 4)))
+                N.append((n + (q[i] - c).normalized() * 0.22).normalized())
+            C += tones
+            T += lay_flat(q, [n] * 4, (0, 1, 2, 3), surface_of(color))
+            F.append(tuple(spot[side, k] for k in f))
+            for i in range(4):  # the edge shared with each face already made
+                a, b = f[i], f[(i + 1) % 4]
+                for other in range(side):
+                    if (other, a) in spot and (other, b) in spot:
+                        F.append((spot[side, b], spot[side, a], spot[other, a], spot[other, b]))
+        if self.detailed:
+            for k, p in enumerate(P):
+                x, y, z = (i for (_, corner), i in spot.items() if corner == k)
+                F.append((x, y, z) if (Q[y] - Q[x]).cross(Q[z] - Q[x]).dot(p - c) > 0 else (x, z, y))
+            self.add(Q, C, N, F, T)
 
     def sheet(self, fn, nu, nv, color, blotch=0.5, keep=None):
         """A cloth or hide: `fn(u, v)` gives points for u and v from 0 to 1. `keep` can cut holes."""
@@ -193,7 +313,10 @@ class Builder:
             for j in range(nv) for i in range(nu)
             if keep is None or keep((i + 0.5) / nu, (j + 0.5) / nv)
         ]
-        self.add(P, C, N, F)
+        # As if it had been cut flat: as wide and as long as it is on average
+        wide = sum((P[j * w + i + 1] - P[j * w + i]).length for j in range(nv + 1) for i in range(nu)) / (nv + 1) / nu
+        long = sum((P[(j + 1) * w + i] - P[j * w + i]).length for j in range(nv) for i in range(w)) / w / nv
+        self.add(P, C, N, F, [(i * wide, j * long) for j in range(nv + 1) for i in range(w)])
 
     def occlude(self, ground=True, reach=2.2, floor=0.3):
         """Bakes soft shadowing into the colors: corners, undersides and gaps go dark."""
@@ -228,6 +351,12 @@ class Builder:
         ca = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
         ca.data.foreach_set("color", np.array([(*(max(0, x) for x in c), 1) for c in self.c], "f").ravel())
         me.color_attributes.active_color = ca
+        if self.layer:
+            corners = np.empty(len(me.loops), "i4")
+            me.loops.foreach_get("vertex_index", corners)
+            which = np.array([(i, 0) for i in self.layer], "f")
+            for uvs, values in (("Grain", np.array(self.uv, "f")), ("Surface", which)):
+                me.uv_layers.new(name=uvs).data.foreach_set("uv", values[corners].ravel())
         me.shade_smooth()
         me.normals_split_custom_set_from_vertices(self.n)
         me.materials.append(painted())
@@ -240,6 +369,32 @@ class Builder:
         """Writes a glb. `skin` is (bones, weights): see `export_parts`."""
         bones, weights = skin or (None, None)
         export_parts(out, name, {name: (self, weights)}, bones)
+
+
+def as_side(color):
+    """What shows along a timber whose sawn end has this color."""
+    return Paint(color, "wood") if surface_of(color) == "end" else color
+
+
+def scatter(p):
+    """Somewhere on the texture to start from, so that no two boards are cut from the same one."""
+    return (noise.noise(p * 7.3 + V((3, 0, 0))) * 9, noise.noise(p * 7.3 + V((0, 8, 0))) * 9)
+
+
+def lay_flat(points, normals, face, surface):
+    """Texture coordinates for something more or less flat: along its longest side if it has a grain."""
+    n = sum(normals, V((0, 0, 0)))
+    if surface in GRAINED:
+        n = n.normalized() if n.length > 1e-6 else UP
+        edges = [points[face[i]] - points[face[i - 1]] for i in range(len(face))]
+        u = max(edges, key=lambda e: e.length)
+        u = u - n * u.dot(n)
+        u = u.normalized() if u.length > 1e-6 else n.orthogonal().normalized()
+        v = n.cross(u)
+        x, y = scatter(points[0])
+        return [(x + (p - points[0]).dot(u), y + (p - points[0]).dot(v)) for p in points]
+    k = max(range(3), key=lambda i: abs(n[i]))
+    return [((p.y, p.z), (p.x, p.z), (p.x, p.y))[k] for p in points]
 
 
 def painted():

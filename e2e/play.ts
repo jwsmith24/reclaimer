@@ -84,7 +84,8 @@ export class Play {
   async begin(name = '') {
     await this.page.locator('#player-name').fill(name);
     await this.press(this.page.locator('.intro-sign button'));
-    await expect(this.page.locator('.intro')).toHaveCount(0);
+    // Long enough for a machine that draws the 3D view without a graphics card
+    await expect(this.page.locator('.intro')).toHaveCount(0, { timeout: 30_000 });
   }
 
   /** Closes the game and opens it again, then goes on from what was saved. */
