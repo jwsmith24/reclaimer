@@ -1,10 +1,10 @@
 {
   "unarmedDamage": 4,
   "gear": {
-    "wornSword": {
-      "name": "Worn Sword",
+    "wornBlade": {
+      "name": "Worn Blade",
       "slot": "mainHand",
-      "damage": 12,
+      "damage": 10,
       "description": "Chipped, dull, and third-hand. It has outlived everybody who carried it.",
       "value": 3
     },

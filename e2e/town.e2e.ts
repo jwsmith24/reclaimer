@@ -15,14 +15,14 @@ test('old gear is sold at the store, with two presses, and never what is worn', 
   await play.press(page.locator('.bag-grid .gear'));
   await expect.poll(async () => (await play.state()).mainHand).toBe('ironBlade');
   await play.openBag();
-  await play.give([{ item: 'wornSword', count: 1 }, { item: 'burialBuckle', count: 3 }, { item: 'ore', count: 5 }]);
+  await play.give([{ item: 'wornBlade', count: 1 }, { item: 'burialBuckle', count: 3 }, { item: 'ore', count: 5 }]);
   await play.use('bess', 'Talk');
   await play.say('Go on');
   await play.say('Buy or sell');
 
   const rows = play.modal.locator('.sell-list .stash-row');
   // Nobody buys ore off you, unless there is a notice up for it.
-  await expect(rows.locator('.stash-name')).toHaveText(['Worn Sword', 'Corroded Buckle ×3']);
+  await expect(rows.locator('.stash-name')).toHaveText(['Worn Blade', 'Corroded Buckle ×3']);
   await play.press(rows.first().getByRole('button'));
   await expect(rows.first().getByRole('button')).toHaveText('Confirm');
   expect((await play.state()).gold).toBe(0);
@@ -32,7 +32,7 @@ test('old gear is sold at the store, with two presses, and never what is worn', 
   expect(gold).toBeGreaterThan(0);
   await expect(play.modal.locator('.purse')).toContainText(`${gold} gold`);
 
-  await play.give([{ item: 'burialBuckle', count: 3 }, { item: 'wornSword', count: 1 }]);
+  await play.give([{ item: 'burialBuckle', count: 3 }, { item: 'wornBlade', count: 1 }]);
   await expect(rows).toHaveCount(2);
   const all = play.modal.locator('.sell-list .chest-bar button');
   await play.press(all);
@@ -58,13 +58,15 @@ test('things are made for materials and a fee, and bought for gold', async ({ pl
   // Straight on, since there was nothing in its place.
   await expect.poll(() => play.state()).toMatchObject({ bag: [], gold: 15, stash: { pelt: 0 } });
   await expect(jerkin).toBeDisabled();
+  await play.press(play.modal.getByRole('button', { name: 'Buy Worn Blade' }));
+  await expect.poll(() => play.state()).toMatchObject({ bag: ['wornBlade 1'], gold: 10 });
   await play.closeModal();
 
   await play.use('bess', 'Talk');
   await play.say('Go on');
   await play.say('Buy or sell');
   await play.press(play.modal.getByRole('button', { name: 'Buy Roast Wolf' }));
-  await expect.poll(() => play.state()).toMatchObject({ bag: ['roastMeat 1'], gold: 10 });
+  await expect.poll(() => play.state()).toMatchObject({ bag: ['wornBlade 1', 'roastMeat 1'], gold: 5 });
 });
 
 test('work comes from the notice board, and is paid for by whoever put it up', async ({ play, page }) => {

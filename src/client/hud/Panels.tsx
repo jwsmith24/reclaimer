@@ -382,11 +382,11 @@ function ShopPanel({ id }: { id: ShopId }) {
       <p className="purse">
         <CoinIcon /> You have {p.gold} gold
       </p>
+      {sells.length > 0 && <div className="wo-title">For sale</div>}
+      {sells.map((w) => row(w.item as Wares, w.count, <Cost cost={{}} gold={w.price} />, 'Buy', p.gold < w.price, () => sendIntent({ type: 'buy', shop: id, item: w.item as ItemId })))}
       {makes.length > 0 && <div className="wo-title">Made to order</div>}
       {makes.map((w) => row(w.output, w.count ?? 1, <Cost cost={w.input} gold={w.fee} />, 'Order', !canMake(w), () => sendIntent({ type: 'order', shop: id, output: w.output })))}
       {makes.length > 0 && <p className="hint">You bring the materials. What is in your chest counts too.</p>}
-      {sells.length > 0 && <div className="wo-title">For sale</div>}
-      {sells.map((w) => row(w.item as Wares, w.count, <Cost cost={{}} gold={w.price} />, 'Buy', p.gold < w.price, () => sendIntent({ type: 'buy', shop: id, item: w.item as ItemId })))}
       {buys && <SellList shop={id} />}
     </Modal>
   );

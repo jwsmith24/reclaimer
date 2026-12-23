@@ -12,7 +12,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-You arrive in Harrow's Watch on the timber wagon, with a worn sword, five gold, and a contract from the mining company: clear out the old mine, so that miners can work it. J. Pell at the company's office has the details. The ogre in front of the mine is more than you can manage yet, so take smaller work from the notice board, put the money into gear, and go back for it. The town is safe. North of it is Thornwood, which isn't. The road and the hills beyond the forest are lost in mist, and that is as far as you can go.
+You arrive in Harrow's Watch on the timber wagon, with a worn blade, five gold, and a contract from the mining company: clear out the old mine, so that miners can work it. J. Pell at the company's office has the details. The ogre in front of the mine is more than you can manage yet, so take smaller work from the notice board, put the money into gear, and go back for it. The town is safe. North of it is Thornwood, which isn't. The road and the hills beyond the forest are lost in mist, and that is as far as you can go.
 
 A short scene-setting card greets you once the world loads; sign the contract with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. If you have played before in this browser, it offers to continue instead. The ride can be skipped with a button.
 
@@ -69,8 +69,8 @@ If you die, word of your pack goes up on the board as well.
 ### Town
 
 - **Edda Rusk** at the sawmill makes arrows and the Hunter's Bow.
-- **Joss Hadley** at the forge works hide, which is cheap, and iron, which isn't.
-- **Bess** at the general store sells food, herbs, arrows and worn swords. She buys old gear, and what the crypt's dead were buried with.
+- **Joss Hadley** at the forge works hide, which is cheap, and iron, which isn't. He also sells worn blades.
+- **Bess** at the general store sells food, herbs and arrows. She buys old gear, and what the crypt's dead were buried with.
 - **Anna Tiller** has a map on her table that fills in as you explore.
 
 To have something made, bring the materials and pay the fee. What is in your chest by the fire counts as well as what is in your bag, and it is ready at once. Prices are in `src/config/shops.json`.
@@ -90,9 +90,9 @@ Tips:
 - Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood.
 - Armor from every slot adds up: a Wolfhide Jerkin (15% less damage taken) and Helmet (5%), or Iron Armor (25%), Helmet (10%) and Shield (10%). The Wolfhide Satchel gives 3 more bag slots, kept for good even if you die.
 - The Iron Axe fells old pines and hits for 12. The Iron Blade hits for 14.
-- You start with a Worn Sword (12 damage). Bare hands hit for 4. New gear lands in your bag: click it to equip, and what it replaces goes back in the bag.
+- You start with a Worn Blade (10 damage). Bare hands hit for 4. New gear lands in your bag: click it to equip, and what it replaces goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake by the fire empty-handed. Your gold stays with you. The pack never expires, and picking it up puts your weapon back in your hand.
-- If you can't get back to your pack, Bess sells a Worn Sword for 5 gold.
+- If you can't get back to your pack, Joss sells a Worn Blade for 5 gold.
 - The campfire roasts wolf meat into a meal: click it in your bag, outside a fight, for more health and faster energy for 15 minutes. Between fights you recover slowly, and half as fast again on a full stomach (`restingEnergyRegenPerSecond` and `healthRegenPercentPerSecond` in `player.json`, `restMultiplier` in `items.json`). Eating again starts the time over, except within a minute of the last meal, when it would be wasted. Dying ends it. It uses what is in your bag first, then what is in your chest.
 - Shoot takes 1.2 seconds, and moving spoils it. New arrows go in your quiver, which holds 30, then in your bag. They are used up, though each one that hits has a 20% chance to be found whole on the body. With a bow on your back, your blade hangs at your hip. The bow has a slot of its own, so your blade stays ready: the first blow in reach puts the bow away.
 - Goblin archers keep their distance and shoot at where you are standing. Move while the arrow is in the air and it misses. Up close, Kick stops them drawing.

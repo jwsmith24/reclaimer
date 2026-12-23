@@ -766,7 +766,7 @@ def blade(h, length, wide, thick, color, fuller):
         h.c.b.add(P, C, N, [(5 * k + j, 5 * k + j + 1, 5 * k + j + 6, 5 * k + j + 5) for k in range(n) for j in range(4)])
 
 
-def worn_sword(place, name):
+def worn_blade(place, name):
     """Good steel once: gone dark, spotted with rust, and tied up where the grip has split."""
     h = Held(name, **place)
     blade(h, 0.75, 0.029, 0.0062, (0.150, 0.140, 0.128), 0.45)
@@ -958,7 +958,7 @@ def main():
     noise.seed_set(1)
     for make in (face, hair, clothes, vest, jerkin, plate, hood, helm):
         make()
-    for make, name in ((worn_sword, "worn_sword"), (iron_blade, "iron_blade"), (axe, "axe")):
+    for make, name in ((worn_blade, "worn_blade"), (iron_blade, "iron_blade"), (axe, "axe")):
         make(FIST, name)
         make(SLUNG, f"{name}_back")
         make(HUNG if make is axe else HIP, f"{name}_hip")

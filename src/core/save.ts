@@ -12,7 +12,7 @@ export const SAVE_VERSION = 4;
 /** By version: turns a save of that version into the next. Up to 2 the player was lord of an outpost, and there is no making a hired hand of that. */
 const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
   // There were wooden swords, worn, carried or lying in a dropped pack.
-  3: (old) => JSON.parse(JSON.stringify(old).replaceAll('"woodenSword"', '"wornSword"')) as Record<string, unknown>,
+  3: (old) => JSON.parse(JSON.stringify(old).replaceAll('"woodenSword"', '"wornBlade"')) as Record<string, unknown>,
 };
 
 export interface Save {

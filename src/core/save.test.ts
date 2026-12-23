@@ -113,8 +113,8 @@ describe('saving', () => {
     Object.assign(old.hero.equipment, { mainHand: 'woodenSword' });
     old.hero.bag[0] = { item: 'woodenSword' as ItemId, count: 1 };
     const { hero: h } = readSave(old, cfg) as Save;
-    expect(h.equipment.mainHand).toBe('wornSword');
-    expect(h.bag[0]).toEqual({ item: 'wornSword', count: 1 });
+    expect(h.equipment.mainHand).toBe('wornBlade');
+    expect(h.bag[0]).toEqual({ item: 'wornBlade', count: 1 });
     expect(h.gold).toBe(old.hero.gold);
   });
 
@@ -141,7 +141,7 @@ describe('saving', () => {
     later.tick();
     expect(later.state.entities['bag-1']).toEqual(game.state.entities['bag-1']);
     expect(later.state.rumors.find((r) => r.pointsTo === 'bag-1')!.text).toBe(game.state.rumors.find((r) => r.pointsTo === 'bag-1')!.text);
-    hero(later).equipment.mainHand = 'wornSword';
+    hero(later).equipment.mainHand = 'wornBlade';
     die(later);
     expect(later.state.entities['bag-2']).toBeDefined();
   });

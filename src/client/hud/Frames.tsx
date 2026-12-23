@@ -286,7 +286,7 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   arrow: <ArrowIcon />,
   huntersBow: <BowIcon />,
   goblinBow: <BowIcon wood="#6f6a4c" />,
-  wornSword: <SwordIcon blade="#99948a" edge="#5c4f44" />,
+  wornBlade: <SwordIcon blade="#99948a" edge="#5c4f44" />,
   ironBlade: <SwordIcon blade="#dfe6ef" edge="#7d8896" />,
   ironAxe: <AxeIcon />,
   ironShield: <ShieldIcon />,

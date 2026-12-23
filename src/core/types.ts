@@ -11,7 +11,7 @@ export type Material = 'wood' | 'ore' | 'herb' | 'pelt' | 'meat' | 'silk';
 export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'pelt', 'meat', 'silk'];
 
 export const GEAR = [
-  'wornSword',
+  'wornBlade',
   'ironBlade',
   'ironAxe',
   'ironShield',

@@ -1003,7 +1003,7 @@ export class Game {
     this.emit({
       type: 'notice',
       message: items.length
-        ? 'You wake by the campfire, empty-handed. Your pack and gear lie where you fell. Your gold is still on you. Word of the pack will be on the notice board, and Bess sells swords, of a kind.'
+        ? 'You wake by the campfire, empty-handed. Your pack and gear lie where you fell. Your gold is still on you. Word of the pack will be on the notice board, and Joss sells blades, of a kind.'
         : 'You wake by the campfire.',
       tone: 'warn',
     });

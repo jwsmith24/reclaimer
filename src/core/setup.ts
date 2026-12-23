@@ -77,7 +77,7 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     sprinting: false,
     sprintWanted: false,
     bag: Array.from({ length: p.bagSlots }, () => null),
-    equipment: { mainHand: 'wornSword', offHand: null, ranged: null, head: null, chest: null, neck: null },
+    equipment: { mainHand: 'wornBlade', offHand: null, ranged: null, head: null, chest: null, neck: null },
     quiver: 0,
     gold: p.startingGold,
     upgrades: [],
