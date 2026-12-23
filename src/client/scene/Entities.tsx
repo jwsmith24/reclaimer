@@ -404,7 +404,6 @@ const CREATURES: Record<EnemyType, Creature> = {
 };
 
 const TELEGRAPH_LIFT = 0.1;
-const tv = new THREE.Vector3();
 
 /**
  * A special's danger area: a cone in front of the one casting it, or a circle around them,
@@ -429,28 +428,51 @@ function Telegraph({ sp, radius, name, color = '#ff3a20' }: { sp: EnemySpecialCo
       ),
     [cfgRange, radius, sp.coneDegrees],
   );
+  // How high the ground is under each point at full size, and where that was measured. Asking takes long enough
+  // to feel on a phone, and whoever is casting stands still.
+  const ground = useRef({ x: NaN, z: NaN, yaw: NaN, up: new Float32Array(0) });
   useFrame(() => {
     const m = mesh.current;
     if (!m || !m.visible) return;
-    // Lift each vertex to the ground under it. Local z is world up after the flat rotation.
-    m.updateWorldMatrix(true, false);
-    const originY = m.matrixWorld.elements[13];
-    const pos = geo.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      tv.set(pos.getX(i), pos.getY(i), 0).applyMatrix4(m.matrixWorld);
-      pos.setZ(i, world.heightAt(tv.x, tv.z) + TELEGRAPH_LIFT - originY);
+    const { position } = geo.attributes;
+    const across = geo.parameters.thetaSegments + 1;
+    const [inner, outer] = [geo.parameters.innerRadius, geo.parameters.outerRadius];
+    const rings = geo.parameters.phiSegments;
+    const caster = m.parent!.parent!;
+    const { x, y, z } = caster.position;
+    const yaw = caster.rotation.y;
+    const g = ground.current;
+    if (!(Math.hypot(x - g.x, z - g.z) < 0.02 && Math.abs(yaw - g.yaw) < 0.01)) {
+      const up = g.up.length ? g.up : new Float32Array(position.count);
+      const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+      for (let i = 0; i < position.count; i++) {
+        // Laid flat, the shape's own -Y is ahead.
+        const [right, ahead] = [position.getX(i), -position.getY(i)];
+        up[i] = world.heightAt(x + right * cos + ahead * sin, z - right * sin + ahead * cos) + TELEGRAPH_LIFT - y;
+      }
+      ground.current = { x, z, yaw, up };
     }
-    pos.needsUpdate = true;
-    geo.computeBoundingSphere();
+    // One that is still growing reaches only so far along each spoke.
+    const { up } = ground.current;
+    const size = m.scale.x;
+    for (let i = 0; i < position.count; i++) {
+      const spoke = i % across;
+      const at = Math.max(0, ((inner + ((outer - inner) * Math.floor(i / across)) / rings) * size - inner) / (outer - inner)) * rings;
+      const ring = Math.min(rings - 1, Math.floor(at));
+      const near = up[ring * across + spoke];
+      position.setZ(i, near + (up[(ring + 1) * across + spoke] - near) * (at - ring));
+    }
+    position.needsUpdate = true;
   });
   return (
-    <mesh ref={mesh} geometry={geo} rotation={[-Math.PI / 2, 0, 0]} name={name} visible={false} renderOrder={2}>
+    <mesh ref={mesh} geometry={geo} rotation={[-Math.PI / 2, 0, 0]} name={name} visible={false} renderOrder={2} frustumCulled={false}>
       <meshBasicMaterial
         color={color}
         transparent
         opacity={0.35}
         depthWrite={false}
         side={THREE.DoubleSide}
+        forceSinglePass
         polygonOffset
         polygonOffsetFactor={-2}
         userData={{ fixed: true }}
@@ -841,7 +863,7 @@ function BagModel({ id }: { id: string }) {
       </mesh>
       <mesh ref={glint} position={[0, 2.5, 0]}>
         <cylinderGeometry args={[0.08, 0.3, 5, 8, 1, true]} />
-        <meshBasicMaterial color="#ffe7a0" transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial color="#ffe7a0" transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} forceSinglePass />
       </mesh>
     </group>
   );

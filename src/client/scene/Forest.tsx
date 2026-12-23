@@ -146,7 +146,7 @@ export function Forest() {
     });
     const solid = forestMaterial(PINE_SWAY);
     const ghostly = forestMaterial(PINE_SWAY);
-    Object.assign(ghostly, { transparent: true, opacity: 0.16, depthWrite: false });
+    Object.assign(ghostly, { transparent: true, opacity: 0.16, depthWrite: false, forceSinglePass: true });
     const instanced = (g: THREE.BufferGeometry, m: THREE.Material, max: number, shadow: boolean) => {
       const mesh = new THREE.InstancedMesh(g, m, max);
       mesh.count = 0;

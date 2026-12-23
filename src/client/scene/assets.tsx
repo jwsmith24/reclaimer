@@ -1,6 +1,6 @@
 // Loads our models from public/models. The scripts that build them are in art/.
 import { useEffect } from 'react';
-import { useLoader } from '@react-three/fiber';
+import { useLoader, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -68,11 +68,14 @@ THREE.DefaultLoadingManager.onLoad = () => {
 };
 /** Rendered inside the scene's Suspense: it mounts only once every model is in place. */
 export function SceneReady() {
+  const { gl, scene, camera } = useThree();
   useEffect(() => {
+    // What is hidden for now too, or the game stops for a moment the first time it shows.
+    gl.compile(scene, camera);
     mounted = true;
     downloaded = true;
     finish();
-  }, []);
+  }, [gl, scene, camera]);
   return null;
 }
 export const loadProgress = {
