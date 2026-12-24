@@ -154,7 +154,7 @@ test('the mine is cleared for Pell, who pays for it once', async ({ play, page }
   await expect(play.modal).toContainText('The last one was taller');
   await play.say('Go on');
   await play.say("I'll see to it");
-  await expect(page.locator('.quest-tracker')).toContainText('Find the old ore camp');
+  await expect(page.locator('.quest-tracker')).toContainText('Take on smaller work and get better gear first');
   await play.use('board', 'Read');
   await expect(play.modal.locator('.notice-card').first()).toBeVisible();
   await play.closeModal();

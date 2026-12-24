@@ -18,7 +18,7 @@
         }
       },
       {
-        "text": "Find the old ore camp, far to the north-east",
+        "text": "Take on smaller work and get better gear first. Then find the old ore camp, far to the north-east",
         "doneWhen": {
           "type": "near",
           "place": "camp",
