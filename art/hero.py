@@ -14,7 +14,7 @@ from mathutils import Vector as V, noise
 from mathutils.bvhtree import BVHTree
 
 from body import Capsule, Creature, G, Lump, fuse
-from kit import UP, Builder, export_parts, mix, out_dir, shade, stave
+from kit import UP, Builder, export_parts, mix, of, out_dir, shade, stave
 
 BONES = [
     ("hips", None, (0, 0.98, 0), (0, 1.10, 0)),
@@ -38,13 +38,13 @@ BONES += [("bow_t", "hand_l", (0.336, 0.853, 0.145), (0.366, 0.853, 0.725)), ("b
 
 # Linear RGB
 SKIN, FLUSH, STUBBLE = (0.330, 0.195, 0.130), (0.300, 0.120, 0.080), (0.130, 0.090, 0.068)
-HAIR = (0.038, 0.027, 0.020)
-LINEN, WOOL = (0.150, 0.132, 0.104), (0.046, 0.043, 0.040)
-LEATHER, OLD_LEATHER = (0.070, 0.042, 0.026), (0.120, 0.076, 0.046)
-PADDED = (0.062, 0.050, 0.043)
-STEEL, DARK_STEEL, BRASS = (0.108, 0.109, 0.112), (0.046, 0.046, 0.048), (0.200, 0.140, 0.055)
+HAIR = of("hair", (0.038, 0.027, 0.020))
+LINEN, WOOL = of("cloth", (0.150, 0.132, 0.104)), of("cloth", (0.046, 0.043, 0.040))
+LEATHER, OLD_LEATHER = of("leather", (0.070, 0.042, 0.026)), of("leather", (0.120, 0.076, 0.046))
+PADDED = of("cloth", (0.062, 0.050, 0.043))
+STEEL, DARK_STEEL, BRASS = of("metal", (0.108, 0.109, 0.112)), of("metal", (0.046, 0.046, 0.048)), of("metal", (0.200, 0.140, 0.055))
 WOOD = (0.135, 0.088, 0.052)
-BACK, FLANK, PALE = (0.046, 0.046, 0.049), (0.150, 0.150, 0.152), (0.300, 0.290, 0.270)  # as the wolves
+BACK, FLANK, PALE = of("hair", (0.046, 0.046, 0.049)), of("hair", (0.150, 0.150, 0.152)), of("hair", (0.300, 0.290, 0.270))  # as the wolves
 
 
 def headed(c):
@@ -316,6 +316,9 @@ class Looks:
     mouth: float = 1.0  # its width
     brows: int = 90  # hairs in each
 
+    def __post_init__(self):
+        self.skin, self.flush, self.hair, self.iris = of("skin", self.skin), of("skin", self.flush), of("hair", self.hair), of("gloss", self.iris)
+
 
 HERO = Looks()
 
@@ -415,7 +418,7 @@ def face(who=HERO, c=None):
     c.b.tube([G(*p) for p, _ in neck], [r * who.neck for _, r in neck], 18, shade(SKIN, 0.88))
     c.tie()
 
-    dark, white = (0.010, 0.008, 0.008), (0.300, 0.280, 0.250)
+    dark, white = of("gloss", (0.010, 0.008, 0.008)), of("gloss", (0.300, 0.280, 0.250))
     rnd = random.Random(who.seed)
     ex, ey, ez = EYE
     for s in (-1, 1):
@@ -769,13 +772,13 @@ def blade(h, length, wide, thick, color, fuller):
 def worn_blade(place, name):
     """Good steel once: gone dark, spotted with rust, and tied up where the grip has split."""
     h = Held(name, **place)
-    blade(h, 0.75, 0.029, 0.0062, (0.150, 0.140, 0.128), 0.45)
+    blade(h, 0.75, 0.029, 0.0062, of("metal", (0.150, 0.140, 0.128)), 0.45)
     for y, x, r in ((0.27, 0.010, 0.011), (0.44, -0.008, 0.014), (0.63, 0.006, 0.010)):
         for s in (-1, 1):
             h.rod([(x, y - r, 0.0035 * s), (x, y + r, 0.0030 * s)], [r * 0.55, r * 0.4], (0.120, 0.058, 0.032), 6)
     h.rod([(0, y) for y in (-0.115, -0.03, 0.09)], [0.014, 0.017, 0.016], OLD_LEATHER)
     for k in (0, 1, 3):
-        h.rod([(0, -0.085 + k * 0.040), (0, -0.068 + k * 0.040)], [0.0185, 0.0185], (0.21, 0.165, 0.095))
+        h.rod([(0, -0.085 + k * 0.040), (0, -0.068 + k * 0.040)], [0.0185, 0.0185], of("cloth", (0.21, 0.165, 0.095)))
     # One side of the guard has been bent, and nobody has bent it back.
     h.rod([(-0.095, 0.082), (0, 0.092), (0.075, 0.100), (0.098, 0.122)], [0.008, 0.012, 0.010, 0.007], (0.105, 0.078, 0.060))
     h.rod([(0, -0.150), (0, -0.143), (0, -0.126), (0, -0.112)], [0.010, 0.021, 0.021, 0.010], (0.105, 0.078, 0.060), 8)
@@ -784,7 +787,7 @@ def worn_blade(place, name):
 
 def iron_blade(place, name):
     h = Held(name, **place)
-    blade(h, 0.80, 0.027, 0.0060, (0.240, 0.247, 0.258), 0.35)
+    blade(h, 0.80, 0.027, 0.0060, of("metal", (0.240, 0.247, 0.258)), 0.35)
     h.rod([(0, y) for y in (-0.115, -0.03, 0.09)], [0.013, 0.017, 0.015], LEATHER)
     for k in range(6):
         h.rod([(0, -0.095 + k * 0.033), (0, -0.083 + k * 0.033)], [0.0185, 0.0185], shade(LEATHER, 0.55))
@@ -892,21 +895,21 @@ def amulet(over):
         hit = tree.ray_cast(G(x, y, 1), G(0, 0, -1))[0]
         return G(x, y, (-hit.y if hit else 0.08) + off)
 
-    gold = (0.300, 0.205, 0.070)
+    gold = of("metal", (0.300, 0.205, 0.070))
     for s in (-1, 1):
         c.b.tube([on(s * 0.062 * (1 - t) ** 0.8, 1.505 - 0.125 * t) for t in [k / 10 for k in range(11)]], [0.0042] * 11, 5, gold)
     m = on(0, 1.352, 0.010)
     c.b.tube([m - G(0, 0, 0.012), m - G(0, 0, 0.004), m + G(0, 0, 0.004), m + G(0, 0, 0.007)], [0.030, 0.036, 0.034, 0.026], 14, gold)
     c.b.add([m + G(0, 0, 0.007)] + [m + G(math.cos(a) * 0.026, math.sin(a) * 0.026, 0.007) for a in [k / 14 * math.tau for k in range(14)]], [gold] * 15, [G(0, 0, 1)] * 15, [(0, k + 1, (k + 1) % 14 + 1) for k in range(14)])
     c.tie("chest")
-    c.lump((m.x, m.z, -m.y + 0.008), (0.017, 0.021, 0.012), (0.10, 0.62, 0.40), "chest", 6, 10)
+    c.lump((m.x, m.z, -m.y + 0.008), (0.017, 0.021, 0.012), of("gloss", (0.10, 0.62, 0.40)), "chest", 6, 10)
 
 
 # The bow. In hand it stands upright, aimed ahead, when the arm is where a full draw puts it.
 AIMED = dict(at=(0.332, 0.853, 0.045), along=(0.05, 0, 1), edge=(0.53, -0.85, 0))
 # On the back the limbs curve in around the shoulders, and the string lies next to the body.
 WORN = dict(at=(0.02, 1.30, -0.335), along=(-0.42, 0.91, 0.0), edge=(0, 0, -1))
-NEW_YEW, HEMP = (0.190, 0.112, 0.058), (0.330, 0.310, 0.260)
+NEW_YEW, HEMP = (0.190, 0.112, 0.058), of("cloth", (0.330, 0.310, 0.260))
 
 
 def bow():

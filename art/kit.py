@@ -29,12 +29,24 @@ YOUNG_NEEDLE = ((0.045, 0.080, 0.030), (0.150, 0.195, 0.070))
 STONE = (0.150, 0.150, 0.148)
 
 
+# What a color can be the color of. src/client/scene/surfaces.ts gives each its shine and grain, in this order.
+SURFACES = ("plain", "skin", "cloth", "leather", "metal", "hair", "gloss")
+
+
+def of(surface, c):
+    """A color that knows what it is the color of. `mix` and `shade` keep that."""
+    assert surface in SURFACES, surface
+    return (*c[:3], surface)
+
+
 def mix(a, b, t):
-    return tuple(x + (y - x) * t for x, y in zip(a, b))
+    """Of two surfaces the stronger one wins. A color without one, such as mud or rust, only tints."""
+    kept = (a[3:] if t < 0.5 else b[3:]) or a[3:] or b[3:]
+    return tuple(x + (y - x) * t for x, y in zip(a[:3], b[:3])) + kept
 
 
 def shade(c, q):
-    return tuple(x * q for x in c)
+    return tuple(x * q for x in c[:3]) + c[3:]
 
 
 def attach_skeleton(objects, bones):
@@ -220,14 +232,17 @@ class Builder:
                 open_ += w if hit[0] is None else w * (hit[3] / reach) ** 1.5
             self.c[i] = shade(self.c[i], floor + (1 - floor) * (open_ / total if total else 1))
 
-    def mesh_object(self, name):
-        """The collected mesh as an object in the scene, colored per vertex."""
+    def mesh_object(self, name, surfaces=False):
+        """The collected mesh as an object in the scene, colored per vertex. `surfaces` also writes what each color is of."""
         me = bpy.data.meshes.new(name)
         me.from_pydata(self.v, [], self.f)
         me.update()
         ca = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
-        ca.data.foreach_set("color", np.array([(*(max(0, x) for x in c), 1) for c in self.c], "f").ravel())
+        ca.data.foreach_set("color", np.array([(*(max(0, x) for x in c[:3]), 1) for c in self.c], "f").ravel())
         me.color_attributes.active_color = ca
+        if surfaces:
+            kinds = np.array([SURFACES.index(c[3]) if len(c) > 3 else 0 for c in self.c], "f")
+            me.attributes.new("_SURFACE", "FLOAT", "POINT").data.foreach_set("value", kinds)
         me.shade_smooth()
         me.normals_split_custom_set_from_vertices(self.n)
         me.materials.append(painted())
@@ -264,11 +279,12 @@ def export_parts(out, name, parts, bones=None):
     weights are a {bone: weight} per vertex.
     """
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    objects = [(b.mesh_object(part), weights) for part, (b, weights) in parts.items()]
+    surfaces = any(len(c) > 3 for b, _ in parts.values() for c in b.c)
+    objects = [(b.mesh_object(part, surfaces), weights) for part, (b, weights) in parts.items()]
     if bones:
         attach_skeleton(objects, bones)
     path = f"{out}/{name}.glb"
-    bpy.ops.export_scene.gltf(filepath=path, use_selection=True)
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_attributes=surfaces)
     tris = 0
     for o, _ in objects:
         o.data.calc_loop_triangles()

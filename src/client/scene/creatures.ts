@@ -27,6 +27,7 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useGltf } from './assets';
 import { forestMaterial } from './Forest';
+import { SURFACE, surfaceMaterial } from './surfaces';
 
 export type Angles = [x: number, y: number, z: number];
 
@@ -66,7 +67,7 @@ export class Rig {
       const m = o as THREE.SkinnedMesh;
       if (!m.isMesh) return;
       this.meshes.push(m);
-      m.material = forestMaterial();
+      m.material = m.geometry.hasAttribute(SURFACE) ? surfaceMaterial() : forestMaterial();
       m.castShadow = true;
       m.receiveShadow = true;
       m.frustumCulled = false;
