@@ -117,6 +117,63 @@ def head_parts(o=0.0):
     return parts
 
 
+class Hull:
+    """Whatever lies between some points, in game axes."""
+
+    def __init__(self, points):
+        self.p = [G(*p) for p in points]
+
+    def points(self):
+        return self.p
+
+
+def nape(r):
+    """Fills the dip between the shoulders, behind the neck."""
+    return Capsule("chest", (-0.050, 1.500, -0.042), r, (0.050, 1.500, -0.042), r)
+
+
+def shirt_arms():
+    """The arms in their sleeves: the shoulder runs down into the arm instead of sitting on it like a ball."""
+    parts = arm_parts(upper=False) + [nape(0.042)]
+    for side, s in (("l", 1), ("r", -1)):
+        parts += [
+            Capsule("chest", (s * 0.030, 1.532, -0.026), 0.034, (s * 0.135, 1.478, -0.018), 0.044),
+            Lump(f"ua_{side}", (s * 0.200, 1.430, -0.01), (0.059, 0.070, 0.062)),
+            Capsule(f"ua_{side}", (s * 0.210, 1.415, -0.01), 0.056, (s * 0.240, 1.310, -0.014), 0.053),
+            Capsule(f"ua_{side}", (s * 0.240, 1.310, -0.014), 0.053, (s * 0.27, 1.19, -0.02), 0.043),
+        ]
+    return parts
+
+
+# A boot from heel to toe: how far forward, half width, how high the top is, and how far the middle leans outward
+LAST = [(-0.086, 0.020, 0.060, 0.000), (-0.070, 0.034, 0.092, 0.000), (-0.030, 0.037, 0.118, 0.000), (0.015, 0.036, 0.108, 0.001), (0.055, 0.041, 0.080, 0.003),
+        (0.095, 0.047, 0.062, 0.005), (0.130, 0.043, 0.052, 0.003), (0.157, 0.030, 0.042, -0.001), (0.171, 0.014, 0.032, -0.003)]
+
+
+def boot_parts():
+    parts = []
+    for side, s in (("l", 1), ("r", -1)):
+        def slice_(z, w, top, lean):
+            return [(s * (0.112 + lean) + math.copysign(abs(math.cos(a)) ** 0.8, math.cos(a)) * w, 0.018 + (top - 0.018) * max(0, math.sin(a)) ** 0.8, z) for a in [k / 12 * math.pi for k in range(13)]]
+        parts += [Hull(slice_(*a) + slice_(*b)) for a, b in zip(LAST, LAST[1:])]
+        parts += [
+            Capsule(f"th_{side}", (s * 0.092, 0.93, 0.0), 0.096, (s * 0.105, 0.52, 0.01), 0.064),
+            Capsule(f"sh_{side}", (s * 0.105, 0.52, 0.01), 0.063, (s * 0.109, 0.38, -0.012), 0.062),
+            Capsule(f"sh_{side}", (s * 0.109, 0.38, -0.012), 0.062, (s * 0.111, 0.15, -0.026), 0.043),
+            Capsule(f"sh_{side}", (s * 0.111, 0.15, -0.026), 0.043, (s * 0.112, 0.08, -0.028), 0.041),
+            Lump(f"sh_{side}", (s * 0.112, 0.360, -0.034), (0.056, 0.105, 0.052)),
+        ]
+    return parts
+
+
+def outside(parts, p, d, o):
+    """The point `o` clear of the parts, looking from p along d."""
+    r = 0.30
+    while r > 0.02 and min(q.distance(p + d * r) for q in parts) > o:
+        r -= 0.002
+    return p + d * r
+
+
 BODY = torso_parts() + arm_parts() + leg_parts() + head_parts()
 for side, s in (("l", 1), ("r", -1)):
     BODY.append(Lump(f"hand_{side}", (s * 0.335, 0.87, 0.045), (0.035, 0.05, 0.05)))
@@ -455,10 +512,23 @@ def face(who=HERO, c=None):
         c.lump(headed((s * 0.0755, 1.729, -0.009)), (0.0055, 0.0200, 0.0125), shade(SKIN, 0.62), "head", 6, 10)
     if not who.scar:
         return
-    # An old scar through the left brow and down the cheek
-    scar = [G(*headed(head_point(math.asin((x / along(y, 1)) ** (2.25 / 2)), y))) + G(0, 0, 0.0004) for x, y in ((0.034, 1.785), (0.038, 1.768), (0.043, 1.726), (0.045, 1.708), (0.046, 1.694))]
-    for seg in (scar[:2], scar[2:]):
-        c.b.tube(seg, [0.0012] * (len(seg) - 1) + [0.0005], 5, mix(SKIN, FLUSH, 0.45))
+    # An old scar through the left brow and down the cheek, laid on the skin as it came out
+    skin = BVHTree.FromPolygons(c.b.v[s0:s0 + (nu + 1) * (nv + 1)], [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i) for j in range(nv) for i in range(nu)])
+    for line, wide in (([(0.0330, 1.790), (0.0352, 1.778), (0.0378, 1.764), (0.0388, 1.757)], 0.0017), ([(0.0415, 1.7300), (0.0428, 1.720), (0.0440, 1.708), (0.0452, 1.694), (0.0448, 1.684)], 0.0021)):
+        P, N, C = [], [], []
+        steps = 6 * (len(line) - 1)
+        for k in range(steps + 1):
+            i = min(len(line) - 2, k // 6)
+            t = k / 6 - i
+            x, y = (line[i][j] + (line[i + 1][j] - line[i][j]) * t for j in (0, 1))
+            w = wide * math.sin(math.pi * (0.06 + 0.88 * k / steps)) ** 0.7
+            for e in (-1, 0, 1):
+                p, n = skin.ray_cast(G(*headed((x + e * w, y, 0.3))), G(0, 0, -1))[:2]
+                n = n if n.dot(G(0, 0, 1)) > 0 else -n
+                P.append(p + n * (0.0009 if e == 0 else 0.0002))
+                N.append(n + G(e * 0.35, 0, 0))
+                C.append(mix(SKIN, FLUSH, 0.55) if e else shade(mix(SKIN, FLUSH, 0.35), 1.25))
+        c.b.add(P, C, N, [(3 * k + e, 3 * k + e + 1, 3 * k + e + 4, 3 * k + e + 3) for k in range(steps) for e in (0, 1)])
     c.tie("head")
 
 
@@ -516,21 +586,42 @@ def clothes():
     def folds(p, n):
         x, y = abs(p.x), p.z
         if y < 0.47:  # slouched boot leather at the ankle
-            return 0.006 + 0.007 * max(0, math.sin(y * 105 + 2 * noise.noise(p * 14))) * (0.09 < y < 0.24)
+            slack = max(0, 1 - abs(y - 0.165) / 0.085)
+            return 0.003 + 0.007 * slack * math.sin(y * 120 + p.y * 38 + 4 * noise.noise(p * 11)) * (0.6 + noise.noise(p * 9))
         if x > 0.17 and y > 0.93:  # sleeves bunch at the elbow and wrist
             return 0.007 + 0.007 * math.sin(y * 72 + 3 * noise.noise(p * 10)) * (0.5 + noise.noise(p * 8))
         return 0.004 + 0.008 * noise.noise(V((p.x * 16, p.y * 16, p.z * 9)))
 
-    skin_of(c, torso_parts() + arm_parts() + leg_parts(0.004), 0.0125, 3, 5200, color, folds, keep=lambda p: 1.553 - p.z)
+    skin_of(c, torso_parts() + shirt_arms() + boot_parts(), 0.0105, 3, 7600, color, folds, keep=lambda p: 1.535 - p.z)
     for side, s in (("l", 1), ("r", -1)):
         # Boot cuff, straps and sole
-        circle = lambda y, r, z=0.0, x=0.107: [G(s * x + math.sin(a) * r, y, z + math.cos(a) * r) for a in [k / 14 * math.tau for k in range(15)]]
-        out = [G(math.sin(a), 0, math.cos(a)) for a in [k / 14 * math.tau for k in range(15)]]
-        band(c, circle(0.462, 0.076, 0.004), out, 0.062, OLD_LEATHER, f"sh_{side}", UP)
-        band(c, circle(0.395, 0.080, -0.016, 0.110), out, 0.020, shade(LEATHER, 0.7), f"sh_{side}", UP)
-        band(c, circle(0.165, 0.061, -0.024, 0.111), out, 0.020, shade(LEATHER, 0.7), f"sh_{side}", UP)
-        buckle(c, G(s * 0.188, 0.395, -0.016), G(s, 0, 0), 0.024, BRASS, f"sh_{side}")
-        c.lump((s * 0.115, 0.016, 0.045), (0.055, 0.016, 0.133), (0.022, 0.018, 0.015), f"ft_{side}", 4, 14)
+        A = [k / 20 * math.tau for k in range(21)]
+        out = [G(math.sin(a), 0, math.cos(a)) for a in A]
+        leg = [q for q in boot_parts() if getattr(q, "bone", None) == f"sh_{side}"]
+        round_ = lambda y, x, z, o: [outside(leg, G(s * x, y, z), d, o) for d in out]
+        hem = [(0.452, 0.004), (0.440, 0.013), (0.446, 0.018), (0.478, 0.017), (0.492, 0.013), (0.488, 0.004)]
+        c.b.sheet(lambda u, v: outside(leg, G(s * 0.107, (h := hem[round(v * 5)])[0] + 0.006 * math.cos(u * math.tau) * (h[0] < 0.47), 0.0), G(math.sin(u * math.tau), 0, math.cos(u * math.tau)), h[1]), 20, 5, OLD_LEATHER, 0.5)
+        c.tie(f"sh_{side}")
+        for y, x, z in ((0.385, 0.110, -0.014), (0.150, 0.111, -0.026)):
+            band(c, round_(y, x, z, 0.006), out, 0.020, shade(LEATHER, 0.7), f"sh_{side}", UP)
+        q = outside(leg, G(s * 0.110, 0.385, -0.014), G(s, 0, 0), 0.008)
+        buckle(c, q, G(s, 0, 0), 0.024, BRASS, f"sh_{side}")
+        # The sole stands out a little all round, on a heel of its own
+        edge = [(s * (0.112 + lean) + (w + 0.006), z) for z, w, _, lean in LAST] + [(s * (0.112 + lean) - (w + 0.006), z) for z, w, _, lean in reversed(LAST)]
+
+        def slab(rim, low, high, tone):
+            n = len(rim)
+            m = [sum(p[k] for p in rim) / n for k in (0, 1)]
+            side_ = [G(x - m[0], 0, (z - m[1]) * 0.5).normalized() for x, z in rim]
+            for y, up in ((high, 1), (low, -1)):
+                c.b.add([G(m[0], y, m[1])] + [G(x, y, z) for x, z in rim], [tone] * (n + 1), [UP * up] * (n + 1), [(0, k + 1, (k + 1) % n + 1)[::up] for k in range(n)])
+            c.b.add([G(x, y, z) for y in (low, high) for x, z in rim], [tone] * n + [shade(tone, 1.5)] * n, side_ * 2, [(k, (k + 1) % n, (k + 1) % n + n, k + n) for k in range(n)])
+        sole = of("leather", (0.026, 0.020, 0.016))
+        slab(edge, 0.010, 0.024, sole)
+        heel = [(x, z) for x, z in edge if z < 0.0]
+        slab(heel, 0.0, 0.012, shade(sole, 0.8))
+        slab([(x, z) for x, z in edge if z > 0.04], 0.002, 0.012, shade(sole, 0.8))
+        c.tie(f"ft_{side}")
         # Bracers and gloves
         A, B = G(s * 0.27, 1.19, -0.02), G(s * 0.325, 0.95, 0.03)
         at = lambda t: A.lerp(B, t)
@@ -546,8 +637,29 @@ def clothes():
             parts += [Capsule(hand, (s * 0.356, 0.880, z), r, (s * 0.355, 0.838, z), r), Capsule(hand, (s * 0.355, 0.838, z), r, (s * 0.318, 0.828, z), r), Capsule(hand, (s * 0.318, 0.828, z), r, (s * 0.310, 0.852, z), r)]
         parts += [Capsule(hand, (s * 0.312, 0.90, 0.070), 0.016, (s * 0.303, 0.862, 0.088), 0.013), Capsule(hand, (s * 0.303, 0.862, 0.088), 0.013, (s * 0.322, 0.826, 0.092), 0.011)]
         skin_of(c, parts, 0.0065, 2, 700, lambda p, n: shade(LEATHER, 1.15 + 0.6 * noise.noise(p * 40)), bone=hand)
-    # Shirt collar, open at the throat
-    c.b.sheet(lambda u, v: G(math.sin((0.5 - u) * 5.4 + math.pi) * (0.070 + 0.012 * v), 1.600 - 0.105 * v - 0.012 * math.cos((0.5 - u) * 5.4), math.cos((0.5 - u) * 5.4 + math.pi) * (0.066 + 0.014 * v) - 0.012), 16, 2, LINEN, 0.5)
+    # Shirt collar, open at the throat: it stands against the neck, then turns over and lies on the shoulders
+    under = torso_parts() + shirt_arms()
+
+    def collar(u, v):
+        a = (0.5 - u) * 5.35 + math.pi
+        front = max(0, math.cos(a))
+        d = G(math.sin(a), 0, math.cos(a) * 0.96)
+        top = 1.588 - 0.040 * front
+        stand, fall = min(1, v / 0.4), max(0, (v - 0.4) / 0.6)
+        if not fall:
+            return G(0, 1.500 - 0.012 * front + (top - 1.500 + 0.012 * front) * stand, -0.014) + d * (0.072 + 0.001 * stand)
+        y = top + 0.006 * math.sin(fall * math.pi) - (0.040 + 0.030 * front ** 2) * fall
+        p = G(0, y, -0.014) + d * (0.073 + 0.040 * fall ** 0.8)
+        while min(q.distance(p) for q in under) < 0.030 * min(1, fall * 2):
+            p += (d + UP * 0.8) * 0.001
+        return p
+    n0 = len(c.b.v)
+    c.b.sheet(collar, 32, 10, shade(LINEN, 1.1), 0.5)
+    for k in range(n0, len(c.b.v)):  # the inside of the stand faces the neck
+        if (k - n0) // 33 < 4:
+            c.b.n[k] = (G(0, 0, -0.014) + UP * c.b.v[k].z - c.b.v[k]).normalized()
+        elif c.b.n[k].dot(c.b.v[k] - G(0, 1.4, -0.014)) < 0:
+            c.b.n[k] = -c.b.n[k]
     c.tie("chest")
     belt(c, 1.045, 0.016, 0.046, LEATHER)
     buckle(c, ring(1.045, 0, 0.020), G(0, 0, 1), 0.050, BRASS, "hips")
@@ -563,7 +675,10 @@ def clothes():
 def vest():
     """The padded vest everyone starts in."""
     c = piece("vest")
-    parts = torso_parts(0.017) + [Lump(f"ua_{k}", (s * 0.206, 1.446, -0.01), (0.090, 0.084, 0.088)) for k, s in (("l", 1), ("r", -1))]
+    parts = torso_parts(0.017) + [nape(0.054)]
+    for k, s in (("l", 1), ("r", -1)):
+        parts += [Capsule("chest", (s * 0.030, 1.532, -0.026), 0.048, (s * 0.135, 1.478, -0.018), 0.060), Lump(f"ua_{k}", (s * 0.197, 1.436, -0.01), (0.074, 0.082, 0.079))]
+    armhole = lambda z: 0.222 + 0.12 * (1.42 - z)
     turn = lambda p: math.atan2(p.x, -p.y)
 
     def color(p, n):
@@ -571,8 +686,15 @@ def vest():
         q = shade(PADDED, 0.95 + 0.6 * noise.noise(p * 10))
         return shade(q, 0.45 + 0.75 * seam)
 
-    keep = lambda p: min(p.z - 1.03, 0.236 - abs(p.x), neckline(p, 1.40, 0.42))
-    skin_of(c, parts, 0.0105, 6, 6000, color, lambda p, n: 0.005 * abs(math.sin(turn(p) * 9)) * (p.z < 1.44), keep)
+    keep = lambda p: min(p.z - 1.03, armhole(p.z) - abs(p.x), max(neckline(p, 1.40, 0.42), 1.560 - p.z if p.y > 0 else -1))
+    P, _, _ = skin_of(c, parts, 0.0105, 6, 6000, color, lambda p, n: 0.005 * abs(math.sin(turn(p) * 9)) * (p.z < 1.44), keep)
+    for s in (-1, 1):  # bound in leather where the arms come out
+        turn_ = lambda p: math.atan2(-p.y + 0.01, p.z - 1.425)
+        rim = [p for p in P if p.x * s > 0 and abs(armhole(p.z) - abs(p.x)) < 1e-4]
+        near = lambda a: sorted(rim, key=lambda p: abs(math.remainder(turn_(p) - a, math.tau)))[:4]
+        hole = [sum(near(k / 24 * math.tau), V((0, 0, 0))) / 4 for k in range(25)]
+        c.b.tube(hole, [0.0065] * 25, 6, LEATHER)
+    c.tie()
     skirt(c, 1.075, 0.30, 0.020, 0.055, PADDED, 6)
     for k in range(5):  # toggles down the front
         y = 1.15 + k * 0.055
@@ -976,6 +1098,9 @@ def main():
     quiver("quiver_hip", "hips", (-0.205, 0.79, -0.02), (0.10, 0.90, -0.38), (1, 0, 0))
     for worn in ("vest", "jerkin", "plate"):
         amulet(worn)
+    for c in PIECES.values():  # the neck is drawn long, so the head comes down onto the shoulders
+        for k, w in enumerate(c.weights):
+            c.b.v[k] = c.b.v[k] - UP * 0.030 * (w.get("head", 0) + 0.6 * w.get("neck", 0))
     for name, c in PIECES.items():
         assert len(c.weights) == len(c.b.v), name
         c.b.occlude(ground=False, reach=0.22, floor=0.5)
