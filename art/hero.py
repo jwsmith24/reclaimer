@@ -347,6 +347,7 @@ PROFILE = [
     (1.847, 0.030, 0.029, 0.041), (1.852, 0.002, 0.002, 0.002),
 ]
 EYE = (0.0315, 1.7425, 0.0600)
+HEAD_GRID = (60, 58)  # columns and rows
 
 
 @dataclass
@@ -458,7 +459,7 @@ def face(who=HERO, c=None):
         under_nose = math.exp(-(x / 0.026) ** 2 - ((y - 1.6900) / 0.006) ** 2)
         return mix(q, who.stubble, (1 - lip) * max(0.74 * beard, 0.66 * under_nose))
 
-    nu, nv = 60, 58
+    nu, nv = HEAD_GRID
 
     def at(u, v):
         t = (0.5 - u) * 2  # crowd the columns toward the front
@@ -533,40 +534,71 @@ def face(who=HERO, c=None):
 
 
 def hair():
-    """Swept back and tied. Hidden under any headgear."""
+    """Combed back in locks that follow the skull to a leather tie. Hidden under any headgear."""
     c = piece("hair")
     rnd = random.Random(3)
-    tone = lambda p, n: shade(HAIR, 1 + 0.9 * noise.noise(V((p.x * 60, p.y * 8, p.z * 8))))
-    line = lambda x, y, z: 0.076 - max(0, 1.812 - y) * 1.45 - 0.010 * math.cos(x * 60) - z
-    keep = lambda p: min(line(p.x / 1.1, 1.61 + (p.z - 1.61) / 1.1, -p.y / 1.1), p.z - 1.655 - max(0, -p.y) * 0.4)
-    cap = [Lump("head", headed((0, 1.762, -0.014)), (0.099, 0.113, 0.124)), Lump("head", headed((0, 1.70, -0.045)), (0.076, 0.080, 0.075))]
-    P, N, W = skin_of(c, cap, 0.009, 2, 1100, tone, keep=keep, bone="head")
-    back = G(*headed((0, 1.735, -0.118)))
-    for k in range(300):  # locks drawn toward the tie
-        i = rnd.randrange(len(P))
-        p, n = P[i], N[i]
-        d = back - p
-        d = d - n * d.dot(n)
-        if d.length < 0.02:
-            continue
-        L = min(d.length, rnd.uniform(0.05, 0.10))
-        d = d.normalized()
-        side = d.cross(n).normalized() * rnd.uniform(0.004, 0.009)
-        q = shade(HAIR, rnd.uniform(0.7, 2.1))
-        o = p + n * 0.002
-        c.b.add([o - side, o + side, o + d * L * 0.5 + n * 0.009 + side, o + d * L * 0.5 + n * 0.009 - side, o + d * L], [q, q, shade(q, 1.25), shade(q, 1.25), q], [n] * 5, [(0, 1, 2, 3), (3, 2, 4)])
-    c.b.tube([back + G(0, 0.004, 0.012), back + G(0, 0, -0.016)], [0.020, 0.018], 8, LEATHER)
-    c.tie("head")
-    for k in range(16):  # the tail
-        a = rnd.uniform(0, math.tau)
-        o = G(math.cos(a) * 0.011, math.sin(a) * 0.011, 0)
-        w = rnd.uniform(0.6, 1.5)
-        end = rnd.uniform(0.12, 0.19)
-        c.b.tube([back + o, back + o * 1.7 + G(0, -0.012, -0.040), back + o * w * 1.5 + G(0, -end * 0.55, -0.045), back + o * w + G(0, -end, -0.030)], [0.009, 0.013, 0.010, 0.001], 5, shade(HAIR, rnd.uniform(0.7, 1.9)))
-    for s in (-1, 1):  # loose strands at the temples
-        for k in range(3):
-            q = G(*headed((s * (0.066 + 0.004 * k), 1.80 - 0.012 * k, 0.040 - 0.012 * k)))
-            c.b.tube([q, q + G(s * 0.012, -0.035, 0.010), q + G(s * 0.010, -0.085 - 0.012 * k, 0.004)], [0.004, 0.0036, 0.0006], 4, shade(HAIR, 1.5))
+    tone = lambda p, n: shade(HAIR, 0.75 + 0.5 * noise.noise(V((p.x * 60, p.y * 8, p.z * 8))))
+    life = lambda p: (p.x / 1.1, 1.61 + (p.z - 1.61) / 1.1, -p.y / 1.1)
+
+    def line(p):
+        """Positive behind the hairline, which dips a little in the middle and draws back at the temples."""
+        x, y, z = life(p)
+        return 0.083 - max(0, 1.803 - y) * 1.35 - 0.004 * math.exp(-((abs(x) - 0.040) / 0.018) ** 2) - z
+    keep = lambda p: min(line(p), p.z - 1.655 - max(0, -p.y) * 0.4)
+    skull = [Lump("head", headed((0, 1.762, -0.014)), (0.094, 0.110, 0.120)), Lump("head", headed((0, 1.712, -0.042)), (0.077, 0.077, 0.078))]
+    tie, mid = G(*headed((0, 1.738, -0.122))), G(*headed((0, 1.752, -0.012)))
+    # The head is squarer than those, and must not show through. Its own surface is the first thing in the face.
+    head = BVHTree.FromPolygons(PIECES["face"].b.v, PIECES["face"].b.f[:HEAD_GRID[0] * HEAD_GRID[1]])
+
+    def short(p, by):
+        """How far p has to move out to clear the head."""
+        hit = head.ray_cast(mid, (p - mid).normalized())[0]
+        return max(0, (hit - mid).length + by - (p - mid).length) if hit else 0
+    P, N, _ = skin_of(c, skull, 0.0085, 2, 1500, tone, lambda p, n: short(p, 0.004), keep, "head")
+
+    def lay(p, lift):
+        n = (p - mid).normalized()
+        for _ in range(12):
+            p = p - n * (min(q.distance(p) for q in skull) - lift)
+        return p + n * short(p, 0.006 + lift), n
+
+    def lock(p, length, wide, high, q):
+        """One lock: ridged along the middle, narrow where it grows and where it ends."""
+        steps, sway, turn = 8, rnd.uniform(-0.16, 0.16), rnd.uniform(0, 6)
+        pts, nrm, col = [], [], []
+        for k in range(steps + 1):
+            t = k / steps
+            p, n = lay(p, -0.003 + high * math.sin(math.pi * min(1, 0.12 + t)) ** 0.7)
+            d = tie - p
+            left = d.length
+            d = (d - n * d.dot(n)).normalized()
+            across = d.cross(n).normalized()
+            w = across * wide * min(1, 0.45 + 3 * t) * (1 - t ** 3 * 0.92)
+            pts += [p - w - n * 0.0015, p - w * 0.45 + n * 0.0008, p + w * 0.45 + n * 0.0008, p + w - n * 0.0015]
+            nrm += [n - across * 0.45, n - across * 0.15, n + across * 0.15, n + across * 0.45]
+            g = 0.8 + 0.3 * math.sin(math.pi * t)
+            col += [shade(q, g * x) for x in (0.72, 1.12, 0.98, 0.72)]
+            p = p + (d + across * sway * math.sin(t * 4 + turn)).normalized() * min(length / steps, max(0.0005, left - 0.012))
+        c.b.add(pts, col, nrm, [(4 * k + i, 4 * k + i + 1, 4 * k + i + 5, 4 * k + i + 4) for k in range(steps) for i in range(3)])
+
+    grown = [p for p in P if keep(p) > 0.004]
+    edge = [p for p in P if 0 <= line(p) < 0.012 and p.z > 1.70]
+    for k in range(150):  # an even coat underneath
+        lock(rnd.choice(grown), rnd.uniform(0.07, 0.12), rnd.uniform(0.006, 0.010), 0.004, shade(HAIR, rnd.uniform(0.7, 1.5)))
+    edge.sort(key=lambda p: math.atan2(p.x, p.z - 1.70))
+    for k in range(130):  # and longer ones over it, from the hairline all the way back
+        lock(edge[int((k + rnd.random()) / 130 * len(edge))], rnd.uniform(0.14, 0.24), rnd.uniform(0.0045, 0.0085), rnd.uniform(0.005, 0.009), shade(HAIR, rnd.uniform(0.9, 1.9)))
+    c.b.tube([tie + G(0, 0.004, 0.014), tie + G(0, 0.003, 0.006), tie + G(0, -0.002, -0.012), tie + G(0, -0.004, -0.018), tie + G(0, -0.004, -0.019)], [0.017, 0.021, 0.020, 0.015, 0.001], 10, LEATHER)
+    for k in range(20):  # the tail, gathered at the tie, fuller below it and thin at the end
+        a, r = k * 2.4, math.sqrt((k + 0.5) / 20)
+        o = lambda w: G(math.cos(a) * r * w, 0, math.sin(a) * r * w)
+        end, bend = rnd.uniform(0.115, 0.190), rnd.uniform(-0.006, 0.006)
+        path = [tie + o(0.011) + G(0, 0, -0.008), tie + o(0.017) + G(0, -0.010, -0.030), tie + o(0.023) + G(bend, -0.045, -0.042), tie + o(0.022) + G(bend * 2, -end * 0.62, -0.041), tie + o(0.014) + G(bend, -end * 0.86, -0.036), tie + o(0.013) + G(-bend, -end, -0.033)]
+        c.b.tube(path, [0.0055, 0.0075, 0.0085, 0.0075, 0.0045, 0.0006], 6, shade(HAIR, rnd.uniform(0.8, 1.7)))
+    for s in (-1, 1):  # what has come loose at the temples
+        for k in range(2):
+            q = G(*headed((s * (0.069 + 0.003 * k), 1.788 - 0.014 * k, 0.034 - 0.014 * k)))
+            c.b.tube([q, q + G(s * 0.007, -0.018, 0.005), q + G(s * 0.009, -0.042, 0.003), q + G(s * 0.005, -0.064 - 0.012 * k, -0.004), q + G(s * 0.001, -0.080 - 0.016 * k, -0.013)], [0.0016, 0.0026, 0.0026, 0.0018, 0.0004], 5, shade(HAIR, 1.3))
     c.tie("head")
 
 
