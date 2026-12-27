@@ -13,6 +13,7 @@ import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
 import { ForestModel } from './Forest';
 import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, poseHero, stillSwinging, STRING_HAND, stringHeld, toolBeat, WALK_LEAD, type HeroMotion, type Swing } from './hero';
+import { poseFace } from './face';
 import { poseSpider, spiderStride } from './spider';
 import { Arrows, useArrow } from './Arrows';
 
@@ -310,6 +311,19 @@ function PlayerModel({ id }: { id: string }) {
       },
       inner.current,
     );
+    poseFace(rig, {
+      time: now / 1000,
+      dt,
+      pace: m.pace,
+      drawn: m.draw > 0.7 || m.bow > 0.5,
+      busy: !!gather || bandaging || push !== null,
+      bearing: facingFoe ? wrapAngle(Math.atan2(target.pos.x - x, target.pos.z - z) - controller.yaw) : null,
+      windUp: windingUp ? castProgress(p.cast!) : null,
+      aim: aim === null ? null : Math.min(1, aim),
+      special: m.swing !== 'forehand' && m.swing !== 'backhand',
+      sinceSwing: now - m.swingAt,
+      sinceHit: now - a.hitAt,
+    });
     if (riding) {
       // On the bench, with a hand on each knee
       for (const [s, k] of [['l', 1], ['r', -1]] as const) {

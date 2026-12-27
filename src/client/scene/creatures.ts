@@ -100,6 +100,13 @@ export class Rig {
     g[2] += z;
   }
 
+  /** Puts a bone at fixed angles at once, for what is too quick to ease: a blink is over in a few frames. */
+  snap(name: string, x: number, y = 0, z = 0) {
+    const b = this.bones.get(name)!;
+    b.goal = [x, y, z];
+    b.now = [x, y, z];
+  }
+
   /** Lets go of part of a bone's pose so far this frame, to make room for something else. */
   fade(name: string, amount: number) {
     const b = this.bones.get(name)!;

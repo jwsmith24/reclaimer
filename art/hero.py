@@ -36,6 +36,17 @@ for side, s in (("l", 1), ("r", -1)):
 # The limbs of the bow bend as it is drawn
 BONES += [("bow_t", "hand_l", (0.336, 0.853, 0.145), (0.366, 0.853, 0.725)), ("bow_b", "hand_l", (0.328, 0.853, -0.055), (0.298, 0.853, -0.635))]
 
+# What moves in the hero's face. Townsfolk do without, so these are not in BONES.
+low = lambda x, y, z: (x * 1.1, 1.58 + (y - 1.61) * 1.1, z * 1.1)  # where `headed` and the lowering in `main` put a point
+FACE_BONES = [("jaw", "head", low(0, 1.705, -0.005), low(0, 1.650, 0.070))]
+for side, s in (("l", 1), ("r", -1)):
+    FACE_BONES += [
+        (f"eye_{side}", "head", low(s * 0.0315, 1.7425, 0.060), low(s * 0.0315, 1.7425, 0.075)),
+        (f"lid_{side}", "head", low(s * 0.0315, 1.7425, 0.060), low(s * 0.0315, 1.7475, 0.075)),
+        (f"brow_{side}", "head", low(s * 0.0300, 1.7560, 0.000), low(s * 0.0300, 1.7560, 0.080)),
+    ]
+FACIAL = {b[0] for b in FACE_BONES}
+
 # Linear RGB
 SKIN, FLUSH, STUBBLE = (0.330, 0.195, 0.130), (0.300, 0.120, 0.080), (0.130, 0.090, 0.068)
 HAIR = of("hair", (0.038, 0.027, 0.020))
@@ -183,7 +194,7 @@ PIECES = {}
 
 
 def piece(name):
-    PIECES[name] = Creature(BONES, BODY, 0.016)
+    PIECES[name] = Creature(BONES + FACE_BONES, BODY, 0.016)
     return PIECES[name]
 
 
@@ -383,7 +394,7 @@ class Looks:
         return (84, 84) if self.fine else (60, 58)
 
 
-HERO = Looks(fine=True, brows=190)
+HERO = Looks(fine=True, brows=210, iris=(0.150, 0.088, 0.020))
 
 
 def along(y, k):
@@ -416,20 +427,31 @@ def curve(P, y):
 
 # The nose from below: how far it stands out at each height, and how wide it is. Its place, and that of the mouth
 # and eyelids, were checked against the MakeHuman project's base head.
-NOSE_OUT = [(1.6860, 0.0), (1.6900, 0.0040), (1.6940, 0.0130), (1.6985, 0.0200), (1.7035, 0.0212), (1.7120, 0.0180), (1.7230, 0.0132), (1.7350, 0.0084), (1.7450, 0.0046), (1.7550, 0.0022), (1.7700, 0.0)]
-NOSE_WIDE = [(1.6880, 0.0105), (1.7010, 0.0104), (1.7120, 0.0080), (1.7250, 0.0074), (1.7420, 0.0066), (1.7650, 0.0110)]
-MOUTH = 0.0262  # half its width
+NOSE_OUT = [(1.6850, 0.0), (1.6890, 0.0040), (1.6930, 0.0130), (1.6975, 0.0204), (1.7025, 0.0216), (1.7110, 0.0190), (1.7210, 0.0156), (1.7290, 0.0126), (1.7370, 0.0082), (1.7450, 0.0048), (1.7550, 0.0024), (1.7700, 0.0)]
+NOSE_WIDE = [(1.6880, 0.0100), (1.7010, 0.0096), (1.7120, 0.0072), (1.7250, 0.0074), (1.7420, 0.0064), (1.7650, 0.0110)]
+MOUTH = 0.0256  # half its width
 
 
 def lips(x, y):
     """Where a point is on the lips: 0 at the line between them to 1 at the edge, below zero for the lower. And how full they are there."""
     t = min(1, abs(x) / MOUTH)
-    middle = 1.6732 - 0.0006 * math.exp(-(x / 0.0050) ** 2) + 0.0005 * math.exp(-((abs(x) - 0.010) / 0.006) ** 2) - 0.0008 * t ** 4
+    middle = 1.6732 - 0.0006 * math.exp(-(x / 0.0050) ** 2) + 0.0005 * math.exp(-((abs(x) - 0.010) / 0.006) ** 2) - 0.0020 * t ** 3
     full = (1 - t * t) ** 0.65
-    top = 0.0060 * full - 0.0010 * math.exp(-(x / 0.0034) ** 2) + 0.00005
-    low = 0.0082 * (1 - t * t) ** 0.8 + 0.00005
+    top = 0.0047 * full - 0.0007 * math.exp(-(x / 0.0034) ** 2) + 0.00005
+    low = 0.0068 * (1 - t * t) ** 0.8 + 0.00005
     d = y - middle
     return d, d / (top if d > 0 else low), full
+
+
+def furrows(side, y):
+    """Lines across the forehead, 1 at their deepest."""
+    return math.exp(-(side / 0.036) ** 4) * sum(k * math.exp(-((y - at - 0.0016 * math.cos(side * 90)) / 0.0016) ** 2) for at, k in ((1.7790, 1.0), (1.7890, 0.7)))
+
+
+def build(y):
+    """What the hero's face is wider by at a height: broad at the jaw and lean above it."""
+    g = lambda at, wide: math.exp(-((y - at) / wide) ** 2)
+    return 0.0066 * g(1.6460, 0.0140) + 0.0010 * g(1.7220, 0.0090) - 0.0022 * g(1.6900, 0.0130) - 0.0024 * g(1.7850, 0.0220)
 
 
 def fine_features(x, y):
@@ -440,7 +462,7 @@ def fine_features(x, y):
     lip = 0
     if abs(at) < 1.0:
         k = abs(at)
-        lip = (0.0030 if d > 0 else 0.0044) * full ** 0.8 * math.sin(math.pi * (0.16 + 0.84 * k ** 0.8)) ** 1.1
+        lip = (0.0022 if d > 0 else 0.0036) * full ** 0.8 * math.sin(math.pi * (0.16 + 0.84 * k ** 0.8)) ** 1.1
     inside = 1 / (1 + math.exp((side - MOUTH) / 0.0012))
     return (
         curve(NOSE_OUT, y) * math.exp(-abs(x / curve(NOSE_WIDE, y)) ** 2.3)
@@ -452,16 +474,18 @@ def fine_features(x, y):
         + lip
         - 0.0030 * inside * math.exp(-(d / 0.0011) ** 2)  # between the lips
         - 0.0024 * g(MOUTH + 0.0015, 1.6725, 0.0040, 0.0050)  # corners
-        - 0.0036 * g(0.0000, 1.6595, 0.0160, 0.0042)  # under the lower one
-        + 0.0066 * g(0.0000, 1.6420, 0.0170, 0.0095)  # chin
+        - 0.0040 * g(0.0000, 1.6605, 0.0160, 0.0042)  # under the lower one
+        + 0.0078 * g(0.0000, 1.6430, 0.0195, 0.0100)  # chin
+        - 0.0011 * g(0.0000, 1.6410, 0.0028, 0.0060)
         - 0.0065 * g(0.0290, 1.7440, 0.0190, 0.0110)  # sockets
         - 0.0030 * g(0.0150, 1.7450, 0.0060, 0.0090)  # deepest beside the nose
-        + 0.0058 * g(0.0290, 1.7620, 0.0230, 0.0065)  # brow
-        - 0.0010 * g(0.0000, 1.7640, 0.0050, 0.0070)
-        + 0.0046 * g(0.0480, 1.7200, 0.0150, 0.0105)  # cheekbones
-        - 0.0034 * g(0.0440, 1.6900, 0.0120, 0.0150)  # hollows below them
-        - 0.0022 * g(0.0600, 1.7780, 0.0110, 0.0150)  # temples
-        - 0.0012 * crease(max(0, side - 0.0030), y + 0.0050)
+        + 0.0074 * g(0.0280, 1.7600, 0.0240, 0.0062)  # brow
+        - 0.0012 * g(0.0055, 1.7600, 0.0018, 0.0060)  # the two lines of a frown
+        + 0.0060 * g(0.0500, 1.7220, 0.0155, 0.0105)  # cheekbones
+        - 0.0048 * g(0.0460, 1.6910, 0.0140, 0.0170)  # hollows below them
+        - 0.0030 * g(0.0600, 1.7780, 0.0110, 0.0150)  # temples
+        - 0.0024 * crease(max(0, side - 0.0030), y + 0.0050)
+        - 0.0007 * furrows(side, y)
     )
 
 
@@ -494,8 +518,8 @@ def features(x, y, who=HERO):
 def head_point(a, y, who=HERO):
     """A point on the head: angle a (0 is the nose, + the left) and height y, at life size."""
     w = along(y, 1) * (1 + (who.jaw - 1) * min(1, max(0, (1.735 - y) / 0.050)))
-    if who.fine:  # a squarer jaw
-        w += 0.0050 * math.exp(-((y - 1.648) / 0.014) ** 2)
+    if who.fine:
+        w += build(y)
     sx, cz = math.sin(a), math.cos(a)
     n = 2 / 2.25
     x = math.copysign(abs(sx) ** n, sx) * w
@@ -509,7 +533,7 @@ def skin_at(x, y, who=HERO):
     """The point of the face straight behind x and y."""
     w = along(y, 1) * (1 + (who.jaw - 1) * min(1, max(0, (1.735 - y) / 0.050)))
     if who.fine:
-        w += 0.0050 * math.exp(-((y - 1.648) / 0.014) ** 2)
+        w += build(y)
     return head_point(math.copysign(math.asin(min(1, (abs(x) / w) ** (2.25 / 2))), x), y, who)
 
 
@@ -532,46 +556,89 @@ def fine_color(x, y, z):
         d, at, full = lips(x, y)
         edge = min(1, max(0, (1.06 - abs(at)) / 0.16)) if side < MOUTH else 0
         lip = edge * min(1, full * 1.6)
-        q = mix(q, of("skin", (0.205, 0.086, 0.064) if d > 0 else (0.265, 0.122, 0.090)), 0.62 * lip)
+        q = mix(q, of("skin", (0.200, 0.092, 0.068) if d > 0 else (0.250, 0.128, 0.094)), 0.55 * lip)
         q = shade(q, 1 - 0.72 * math.exp(-(d / 0.0010) ** 2) / (1 + math.exp((side - MOUTH) / 0.0010)))
         q = shade(q, 1 - 0.75 * g(0.0068, 1.6912, 0.0034, 0.0017))
-        q = shade(q, 1 - 0.12 * crease(max(0, side - 0.0030), y + 0.0050))
+        q = shade(q, 1 - 0.24 * crease(max(0, side - 0.0030), y + 0.0050))
+        q = shade(q, 1 - 0.13 * furrows(side, y) - 0.20 * g(0.0055, 1.7600, 0.0016, 0.0055))
+        q = shade(q, 1 - 0.07 * g(0.0450, 1.6930, 0.0150, 0.0160))
     cheek = 1.683 - 0.008 * max(0, 1 - side / 0.05) + 0.6 * max(0, 0.02 - z) * (side > 0.05)
     beard = min(1, max(0, (cheek + 0.012 - y) / 0.024)) * (z > -0.02)
     lip_hair = math.exp(-(x / 0.024) ** 4 - ((y - 1.6835) / 0.0045) ** 2) * (1 - 0.5 * math.exp(-(x / 0.003) ** 2))
     patchy = 0.86 + 0.35 * noise.noise(V((x * 90, y * 90, z * 90)))
-    return mix(q, STUBBLE, (1 - lip) * min(0.8, patchy * max(0.54 * beard, 0.50 * lip_hair)))
+    return mix(q, (0.078, 0.058, 0.047), (1 - lip) * min(0.92, patchy * max(0.88 * beard, 0.84 * lip_hair)))
 
 
 BALL = 0.0136
+SHUT = 0.50  # how far a lid turns to close, in radians: also in src/client/scene/hero.ts
 # Around the eye, from its middle: the opening between the lids, and where they have become the rest of the face
-OPENING, AROUND = (0.0131, 0.0031, 0.0035), (0.0215, 0.0130, 0.0125)
+OPENING, AROUND = (0.0131, 0.0029, 0.0031), (0.0215, 0.0130, 0.0125)
+
+
+def split(side, d, z, y, upper):
+    """The jaw's share and the brow's. The lips part at the line between them, and are held together at the corners."""
+    ease = lambda t: (k := min(1, max(0, t))) * k * (3 - 2 * k)
+    held = min(1, side / MOUTH) ** 4
+    reach = 0.0030 + 0.0120 * held + 0.5 * max(0, side - MOUTH)
+    near = 0.5 * held * (1 - ease(abs(d) / reach))
+    jaw = (near if upper else 1 - near) * ease((z + 0.030) / 0.040)
+    brow = math.exp(-((side - 0.030) / 0.024) ** 4 - ((y - 1.7580) / 0.0130) ** 2) * (z > 0.02)
+    return jaw, brow
+
+
+def moves(p, upper=None):
+    """Which bones carry a point on the hero's face: for `Creature.tie`."""
+    x, y, z = p.x / 1.1, 1.61 + (p.z - 1.61) / 1.1, -p.y / 1.1
+    d = lips(x, y)[0]
+    jaw, brow = split(abs(x), d, z, y, d > 0 if upper is None else upper)
+    w = {"jaw": jaw, "brow_l" if x > 0 else "brow_r": brow}
+    w = {k: q for k, q in w.items() if q > 0.004}
+    return {**w, "head": 1 - sum(w.values())}
 
 
 def eye_dent(x, y):
-    """How far the head draws back behind the eyelids, which are made on their own."""
+    """How far the head draws back behind the eyelids and lips, which are made on their own."""
     dx, dy = (abs(x) - EYE[0]) / AROUND[0], (y - EYE[1]) / (AROUND[1] if y > EYE[1] else AROUND[2])
     _, at, full = lips(x, y)
-    mouth = 0.0025 * min(1, max(0, (0.92 - abs(at)) / 0.2)) * min(1, full * 2) if abs(x) < MOUTH else 0
+    mouth = 0.0130 * min(1, max(0, (0.92 - abs(at)) / 0.3)) * min(1, full * 2) if abs(x) < MOUTH else 0
     return mouth + 0.016 * min(1, max(0, (0.90 - math.hypot(dx, dy)) / 0.25))
 
 
 def fine_lips(c):
-    """Made on their own, so that their edges are clean lines."""
-    P, C, N, across = [], [], [], 36
-    rows = (-1.25, -1.0, -0.88, -0.65, -0.40, -0.20, -0.07, 0.0, 0.09, 0.28, 0.55, 0.82, 1.0, 1.30)
-    for v in rows:
-        for k in range(across + 1):
-            x = MOUTH * math.sin((k / across - 0.5) * math.pi) * 0.995
-            d0, at0, _ = lips(x, 1.6732 + (0.001 if v > 0 else -0.001))
-            y = (1.6732 + (0.001 if v > 0 else -0.001)) - d0 + v * abs(d0 / at0)
-            p = skin_at(x, y)
-            P.append(G(*headed((p[0], p[1], p[2] + 0.0003))))
-            C.append(fine_color(*p))
-            N.append(skin_normal(x, y))
-    w = across + 1
-    c.b.add(P, C, N, [(j * w + k, j * w + k + 1, (j + 1) * w + k + 1, (j + 1) * w + k) for j in range(len(rows) - 1) for k in range(across)])
-    c.tie("head")
+    """Made on their own, so that their edges are clean lines and the mouth can open. Teeth stand behind them."""
+    across, w = 36, 37
+    for upper, rows in ((False, (-1.25, -1.0, -0.88, -0.65, -0.40, -0.20, -0.07, 0.0)), (True, (0.0, 0.09, 0.28, 0.55, 0.82, 1.0, 1.30))):
+        P, C, N = [], [], []
+        sign = 1 if upper else -1
+        inside = [(0.0008, 0.0030), (0.0016, 0.0090)]  # each lip turns in behind the line between them: how far from it, and how deep
+        rows = [(v, None) for v in rows]
+        rows = [(0.0, i) for i in reversed(inside)] + rows if upper else rows + [(0.0, i) for i in inside]
+        for v, turned in rows:
+            for k in range(across + 1):
+                x = MOUTH * math.sin((k / across - 0.5) * math.pi) * 0.995
+                d0, at0, _ = lips(x, 1.6732 + 0.004 * sign)
+                y = 1.6732 + 0.004 * sign - d0 + v * abs(d0 / at0)
+                px, py, pz = skin_at(x, y)
+                q = fine_color(px, py, pz)
+                if turned:
+                    open_ = 1 - (x / MOUTH) ** 2
+                    py, pz, q = py + sign * turned[0] * open_, pz - turned[1] * open_, of("skin", (0.090, 0.030, 0.024))
+                P.append(G(*headed((px, py, pz + 0.0003))))
+                C.append(q)
+                N.append(skin_normal(x, y))
+        c.b.add(P, C, N, [(j * w + k, j * w + k + 1, (j + 1) * w + k + 1, (j + 1) * w + k) for j in range(len(rows) - 1) for k in range(across)])
+        c.tie(lambda p, upper=upper: moves(p, upper))
+    for bone, top, bottom, back in (("head", 1.6785, 1.6712, 0.0068), ("jaw", 1.6712, 1.6645, 0.0085)):
+        P, C, N = [], [], []
+        for y in (top, (top + bottom) / 2, bottom):
+            for k in range(49):
+                x = (k / 48 - 0.5) * 0.038
+                z = 0.0845 - 9 * x * x - back + 0.0030
+                P.append(G(*headed((x, y, z))))
+                C.append(of("gloss", shade((0.270, 0.235, 0.170), 0.45 if k % 6 == 0 else 1.0)))
+                N.append(G(18 * x, 0, 1).normalized())
+        c.b.add(P, C, N, [(j * 49 + k, j * 49 + k + 1, (j + 1) * 49 + k + 1, (j + 1) * 49 + k) for j in range(2) for k in range(48)])
+        c.tie(bone)
 
 
 def fine_ear(c, s):
@@ -624,16 +691,18 @@ def fine_eye(c, s, iris):
     at = lambda dx, dy, z: G(*headed((s * (ex + dx), ey + dy, z)))
     white, dark, lash = of("gloss", (0.300, 0.275, 0.245)), of("gloss", (0.006, 0.005, 0.005)), of("hair", (0.016, 0.011, 0.009))
     mid = at(0, 0, ez)
-    c.lump(headed((s * ex, ey, ez)), (BALL * 1.1,) * 3, lambda p, n: mix(white, of("gloss", (0.30, 0.13, 0.10)), min(0.6, max(0, (abs(p.x - mid.x) - 0.0085) / 0.006))), "head", 14, 22)
-    P, C, F, turn = [at(0, 0, ez + BALL + 0.0011)], [dark], [], 24
+    eye, lid_bone = ("eye_l", "lid_l") if s > 0 else ("eye_r", "lid_r")
+    c.lump(headed((s * ex, ey, ez)), (BALL * 1.1,) * 3, lambda p, n: mix(white, of("gloss", (0.30, 0.13, 0.10)), min(0.6, max(0, (abs(p.x - mid.x) - 0.0085) / 0.006))), eye, 14, 22)
+    P, C, F, turn = [at(0, 0, ez + BALL + 0.0009)], [dark], [], 24
     for r, tone in ((0.0022, dark), (0.0024, shade(iris, 0.7)), (0.0036, shade(iris, 2.1)), (0.0048, shade(iris, 1.5)), (0.0055, shade(iris, 0.45)), (0.0059, shade(iris, 0.35))):
         for k in range(turn):
             a = k / turn * math.tau
-            P.append(at(math.cos(a) * r, math.sin(a) * r, ez + math.sqrt(BALL ** 2 - r * r) + 0.0006 + 0.0005 * (1 - (r / 0.0062) ** 4)))
+            P.append(at(math.cos(a) * r, math.sin(a) * r, ez + math.sqrt(BALL ** 2 - r * r) + 0.0004 + 0.0005 * (1 - (r / 0.0062) ** 4)))
             C.append(shade(tone, 1 + 0.35 * noise.noise(V((math.cos(a) * 5, math.sin(a) * 5, s)))))
     F += [(0, k + 1, (k + 1) % turn + 1) for k in range(turn)]
     F += [(j * turn + k + 1, (j + 1) * turn + k + 1, (j + 1) * turn + (k + 1) % turn + 1, j * turn + (k + 1) % turn + 1) for j in range(5) for k in range(turn)]
     c.b.add(P, C, [p - mid for p in P], F)
+    c.tie(eye)
 
     def opening(a):
         t, up = math.cos(a), math.sin(a)
@@ -644,8 +713,14 @@ def fine_eye(c, s, iris):
     def ball(dx, dy, over):
         return ez + math.sqrt(max(0.00001, (BALL + over) ** 2 - dx * dx - dy * dy))
 
+    def follows(a):
+        """How much of the lid's turn its edge takes here, to come down just onto the lower lid when it is SHUT."""
+        x, y = opening(a)
+        fall = (ball(x, y, 0.0018) - ez) * math.sin(SHUT) + y * (1 - math.cos(SHUT))
+        return min(1, max(0, (y - opening(-a)[1] + 0.0004 * math.sin(a)) / fall)) if math.sin(a) > 0 else 0
+
     around, rows = 40, 11
-    P, C, N = [], [], []
+    P, C, N, W = [], [], [], []
     for j in range(-1, rows + 1):
         v = max(0, j) / rows
         for k in range(around):
@@ -655,7 +730,7 @@ def fine_eye(c, s, iris):
             ox, oy = math.cos(a) * AROUND[0], up * (AROUND[1] if up > 0 else AROUND[2])
             x, y = ix + (ox - ix) * v, iy + (oy - iy) * v
             skin = skin_at(ex + x, ey + y)[2] + 0.0004
-            lid = ball(x, y, 0.0013 if j >= 0 else -0.0002)
+            lid = ball(x, y, 0.0018 + 0.0011 * math.exp(-((v - 0.36) / 0.16) ** 2) if j >= 0 else -0.0002)
             if j <= 0:
                 z = lid
             else:
@@ -666,7 +741,7 @@ def fine_eye(c, s, iris):
                 z = z + (lid - z) * near
                 # At the corners it runs straight out into the skin, with no ball under it to show
                 run = min(1, v / 0.7)
-                z += (skin + (ball(ix, iy, 0.0013) - skin) * (1 - run * run * (3 - 2 * run)) - z) * abs(math.cos(a)) ** 4
+                z += (skin + (ball(ix, iy, 0.0018) - skin) * (1 - run * run * (3 - 2 * run)) - z) * abs(math.cos(a)) ** 4
                 fold = max(0, up) ** 1.6
                 z += fold * (-0.0013 * math.exp(-((v - 0.46) / 0.09) ** 2) + 0.0008 * math.exp(-((v - 0.64) / 0.11) ** 2)) * min(1, (1 - v) * 4)
             q = fine_color(s * (ex + x), ey + y, z)
@@ -677,6 +752,9 @@ def fine_eye(c, s, iris):
             q = shade(q, 1 - (0.72 if up > 0 else 0.30) * rim * abs(up) ** 0.4)
             P.append(at(x, y, z))
             C.append(q)
+            far = min(1, max(0, (v - 0.28) / 0.50))
+            w = follows(a) * (1 - far * far * (3 - 2 * far))
+            W.append({**{b: q * (1 - w) for b, q in moves(P[-1]).items()}, lid_bone: w})
     at_ = lambda j, k: P[(j + 1) * around + k % around]
     for j in range(-1, rows + 1):
         for k in range(around):
@@ -691,27 +769,29 @@ def fine_eye(c, s, iris):
     P += [p - G(0, 0, 0.004) for p in P[-around:]]
     C += C[-around:]
     N += N[-around:]
+    W += W[-around:]
     c.b.add(P, C, N, [(j * around + k, j * around + (k + 1) % around, (j + 1) * around + (k + 1) % around, (j + 1) * around + k) for j in range(rows + 2) for k in range(around)])
+    c.weights += W
     # Upper lashes: one dark fringe, longest toward the outside
     P, N = [], []
     for k in range(17):
         a = math.pi * (0.84 - 0.80 * k / 16)
         x, y = opening(a)
-        z = ball(x, y, 0.0014)
+        z = ball(x, y, 0.0019)
         thin = math.sin(math.pi * (0.04 + 0.92 * (k / 16) ** 1.3)) ** 0.6
         P += [at(x, y + 0.0005 * thin, z), at(x + 0.0006 * k / 16, y - 0.0002 * thin, z + (0.0008 + 0.0012 * k / 16) * thin)]
         N += [G(0, 0.6, 1)] * 2
+        c.weights += [{lid_bone: follows(a), "head": 1 - follows(a)}] * 2
     c.b.add(P, [lash] * len(P), N, [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(16)])
-    c.tie("head")
 
 
 def fine_brow(c, s, rnd, count, tone):
     """Fine hairs that rise from the nose and lie down along the bone."""
     for _ in range(count):
         t = rnd.random() ** 0.9
-        thick = 0.0036 * min(1, 0.55 + t * 2) * (1 - 0.75 * max(0, t - 0.45) / 0.55)
+        thick = 0.0033 * min(1, 0.55 + t * 2) * (1 - 0.75 * max(0, t - 0.45) / 0.55)
         x = 0.0125 + 0.0370 * t
-        y = 1.7575 + 0.0056 * math.sin(min(1, t * 1.35) * 1.75) - 0.0055 * max(0, t - 0.62) / 0.38 + rnd.uniform(-1, 1) * thick
+        y = 1.7535 + 0.0066 * math.sin(min(1, t * 1.10) * 1.75) - 0.0040 * max(0, t - 0.62) / 0.38 + rnd.uniform(-1, 1) * thick
         rise = 1.0 - 1.35 * min(1, t * 1.5)
         L = rnd.uniform(0.0050, 0.0080)
         d = (L * math.cos(rise * 0.9), L * math.sin(rise * 0.9) * 0.8)
@@ -720,7 +800,7 @@ def fine_brow(c, s, rnd, count, tone):
         n = G(s * 0.35, 0.15, 1)
         q = shade(tone, rnd.uniform(0.7, 1.5))
         c.b.add([spot(-d[1] / L * w, d[0] / L * w, 0.0003), spot(d[1] / L * w, -d[0] / L * w, 0.0003), spot(d[0] * 0.6 + d[1] / L * w, d[1] * 0.6 - d[0] / L * w, 0.0012), spot(d[0] * 0.6 - d[1] / L * w, d[1] * 0.6 + d[0] / L * w, 0.0012), spot(d[0], d[1], 0.0008)], [q] * 5, [n] * 5, [(0, 1, 2, 3), (3, 2, 4)])
-    c.tie("head")
+    c.tie(moves)
 
 
 def rows_for(n):
@@ -791,8 +871,10 @@ def face(who=HERO, c=None):
         c.b.c[s0 + k] = color(*at((k % (nu + 1)) / nu, (k // (nu + 1)) / nv))
         if who.fine and -c.b.v[s0 + k].y > 0.02:  # after its normal was worked out, so the edge of this is not seen
             x, y, _ = at((k % (nu + 1)) / nu, (k // (nu + 1)) / nv)
+            if abs(x) < 0.86 * MOUTH and abs(lips(x, y)[1]) < 0.8:
+                c.b.c[s0 + k] = of("skin", (0.014, 0.005, 0.004))
             c.b.v[s0 + k] = c.b.v[s0 + k] - G(0, 0, eye_dent(x, y))
-    c.tie("head")
+    c.tie(moves if who.fine else "head")
     neck = [((0, 1.49, -0.022), 0.066), ((0, 1.54, -0.018), 0.060), ((0, 1.60, -0.010), 0.056), ((0, 1.69, -0.006), 0.056)]
     c.b.tube([G(*p) for p, _ in neck], [r * who.neck for _, r in neck], 18, shade(SKIN, 0.88))
     c.tie()
@@ -854,7 +936,7 @@ def face(who=HERO, c=None):
                 N.append(n + G(e * 0.35, 0, 0))
                 C.append(mix(SKIN, FLUSH, 0.55) if e else shade(mix(SKIN, FLUSH, 0.35), 1.25))
         c.b.add(P, C, N, [(3 * k + e, 3 * k + e + 1, 3 * k + e + 4, 3 * k + e + 3) for k in range(steps) for e in (0, 1)])
-    c.tie("head")
+    c.tie(moves if who.fine else "head")
 
 
 def hair():
@@ -1456,11 +1538,11 @@ def main():
         amulet(worn)
     for c in PIECES.values():  # the neck is drawn long, so the head comes down onto the shoulders
         for k, w in enumerate(c.weights):
-            c.b.v[k] = c.b.v[k] - UP * 0.030 * (w.get("head", 0) + 0.6 * w.get("neck", 0))
+            c.b.v[k] = c.b.v[k] - UP * 0.030 * (w.get("head", 0) + sum(x for bone, x in w.items() if bone in FACIAL) + 0.6 * w.get("neck", 0))
     for name, c in PIECES.items():
         assert len(c.weights) == len(c.b.v), name
         c.b.occlude(ground=False, reach=0.22, floor=0.5)
-    export_parts(out_dir(""), "hero", {k: (c.b, c.weights) for k, c in PIECES.items()}, BONES)
+    export_parts(out_dir(""), "hero", {k: (c.b, c.weights) for k, c in PIECES.items()}, BONES + FACE_BONES)
 
 
 if __name__ == "__main__":
