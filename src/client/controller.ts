@@ -33,6 +33,11 @@ function workAt(s: GameState, p: PlayerEntity): Vec2 | null {
   return made || (c.targetId ? (s.entities[c.targetId]?.pos ?? null) : null);
 }
 
+/** How far back the camera is as you take over, just in front of the gate. */
+const NEAR_GATE = 4.8;
+/** The seconds at which each part of the arrival comes. `walk` is how long it takes. */
+export const ARRIVAL = { opens: 0.9, steps: 2, walk: 3.4, turn: 3.2, shuts: 4, over: 6 };
+
 export const controller = {
   ready: false,
   pos: { x: 0, z: 0 } as Vec2,
@@ -66,6 +71,10 @@ export const controller = {
   stick: null as { x: number; y: number } | null,
   /** A finger is turning the camera. */
   looking: false,
+  /** When a new game began, until the hero has come out of the gate. */
+  arrivedAt: null as number | null,
+  /** Fresh out of the gate, the camera stays on this side of it until there is room to draw back. */
+  closeIn: false,
   goal: null as Goal | null,
   goalNearest: Infinity,
   goalNearedAt: 0,
@@ -161,10 +170,49 @@ export const controller = {
     return null;
   },
 
+  /** A new game starts by stepping out of the gate. The core has had you standing in front of it all along. */
+  arrive() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.arrivedAt = performance.now();
+    setUi({ arriving: true });
+  },
+
+  endArrival() {
+    if (this.arrivedAt === null) return;
+    this.arrivedAt = null;
+    this.pos = { ...localPlayer()!.pos };
+    Object.assign(this, { yaw: config.zone.gate.yaw, camYaw: config.zone.gate.yaw, camPitch: 0.42, camDist: NEAR_GATE, closeIn: true, moving: false });
+    setUi({ arriving: false });
+  },
+
+  /** Out of the gate, with the camera on you, and then round behind you. */
+  playArrival(p: PlayerEntity, dt: number) {
+    const t = (performance.now() - this.arrivedAt!) / 1000;
+    const { gate } = config.zone;
+    const out = Math.min(1, Math.max(0, (t - ARRIVAL.steps) / ARRIVAL.walk));
+    const from = { x: gate.x - Math.sin(gate.yaw) * 0.5, z: gate.z - Math.cos(gate.yaw) * 0.5 };
+    this.pos = { x: from.x + (p.pos.x - from.x) * out, z: from.z + (p.pos.z - from.z) * out };
+    this.yaw = gate.yaw;
+    this.moving = out > 0 && out < 1;
+    this.moveFwd = +this.moving;
+    if (this.moving) this.walkPhase += dt * 6;
+    const round = Math.min(1, Math.max(0, (t - ARRIVAL.turn) / (ARRIVAL.over - ARRIVAL.turn)));
+    const k = round * round * (3 - 2 * round);
+    this.camYaw = gate.yaw + (Math.PI - 0.35) * (1 - k);
+    this.camPitch = 0.1 + 0.32 * k;
+    this.camDist = 7 + (NEAR_GATE - 7) * k;
+    if (t > ARRIVAL.over || this.keys.size || this.stick || this.pressing) this.endArrival();
+  },
+
   update(dt: number) {
     const s = gameStore.get();
     const p = localPlayer(s);
     if (!s || !p) return;
+    if (this.arrivedAt !== null) return this.playArrival(p, dt);
+    if (this.closeIn) {
+      this.camDist = Math.min(11, Math.max(this.camDist, dist(this.pos, config.zone.gate) - 0.7));
+      this.closeIn = this.camDist < 11;
+    }
     if (!this.ready) {
       this.pos = { ...p.pos };
       this.yaw = p.yaw;
@@ -265,6 +313,8 @@ export const controller = {
 onGameEvent((e) => {
   const s = gameStore.get();
   if (e.type !== 'correction' || !s || e.entityId !== s.playerId) return;
+  controller.endArrival();
+  controller.closeIn = false;
   const far = Math.hypot(e.pos.x - controller.pos.x, e.pos.z - controller.pos.z) > 10;
   controller.pos = { ...e.pos };
   controller.lastSent = { x: e.pos.x, z: e.pos.z, yaw: e.yaw };
@@ -386,6 +436,7 @@ export function look(across: number, down: number) {
 }
 
 export function zoomBy(factor: number) {
+  controller.closeIn = false;
   controller.camDist = Math.min(30, Math.max(3, controller.camDist * factor));
 }
 

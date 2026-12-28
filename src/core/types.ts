@@ -11,7 +11,7 @@ export type Material = 'wood' | 'ore' | 'herb' | 'pelt' | 'meat' | 'silk' | 'hea
 export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'pelt', 'meat', 'silk', 'heartwood'];
 
 /** What the player gets better at by doing it. It goes with them wherever they go. */
-export const SKILLS = ['woodcutting', 'mining', 'smithing', 'leatherworking'] as const;
+export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting'] as const;
 export type SkillId = (typeof SKILLS)[number];
 
 export const GEAR = [
@@ -360,7 +360,7 @@ export type GameEvent =
   /** The campfire has been lit, once and for all. */
   | { type: 'fireLit' }
   /** An axe, a pickaxe or a hammer comes down. `left` is how many more it takes. */
-  | { type: 'blow'; entityId: string; kind: BlowKind; at: Vec2; targetId: string | null; treeIndex?: number; left: number }
+  | { type: 'blow'; entityId: string; kind: BlowKind; at: Vec2; targetId: string | null; treeIndex?: number; left: number; lucky: boolean }
   /** A tree comes down, away from whoever felled it, or a rock breaks up. */
   | { type: 'felled'; targetId: string | null; treeIndex?: number; at: Vec2; from: Vec2; wood: boolean }
   | { type: 'xp'; entityId: string; skill: SkillId; amount: number }

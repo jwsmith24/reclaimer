@@ -100,6 +100,7 @@ onGameEvent((e: GameEvent) => {
       const last = e.left === 0 ? 1.15 : 1;
       if (e.kind === 'forge') return play('smith', { volume: 0.4 });
       if (e.kind === 'build') return play('hammer', { volume: 0.45 });
+      if (e.lucky) play('done', { volume: 0.3, pitch: 1.4 });
       return play(e.kind, { volume: 0.6 * last, pitch: 0.94 + Math.random() * 0.12 });
     }
     case 'felled': {

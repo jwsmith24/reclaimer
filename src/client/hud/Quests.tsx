@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
-import { canFellOldTrees, holds, stockOf } from '../../core/interact';
+import { useEffect, useState, type ReactNode } from 'react';
+import { canFellOldTrees, stockOf } from '../../core/interact';
 import { perksOf } from '../../core/skills';
 import type { StructureEntity } from '../../core/types';
 import { config, gameStore, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
 import { useLostPacks, whereabouts } from '../chart';
 import { partsOf } from './Frames';
+import { perkShown, SKILL_ICON } from './Skills';
 
 const BANNER_MS = 3800;
 interface Banner {
@@ -12,9 +13,15 @@ interface Banner {
   heading: string;
   name: string;
   step?: string;
+  icon?: ReactNode;
+  /** What a new level has unlocked. */
+  brings?: ReturnType<typeof perkShown>[];
   /** Has been on the screen, if only for a moment. */
   shown?: boolean;
 }
+
+/** What has been unlocked takes a moment longer to read. */
+const msFor = (b: Banner) => BANNER_MS + (b.brings?.length ?? 0) * 900;
 
 /** Across the middle of the screen when something is done or learned, one at a time, once whoever is talking has finished. */
 export function QuestBanner() {
@@ -28,10 +35,10 @@ export function QuestBanner() {
         if (e.type === 'skillUp') {
           const { name } = config.skills.skills[e.skill];
           const s = gameStore.get()!;
-          const brings = perksOf(e.skill, config).filter((x) => x.level === e.level && holds(x.when, s));
-          return add({ key: `${e.skill} ${e.level}`, heading: 'Getting better', name: `${name} ${e.level}`, step: brings.map((x) => x.text).join('. ') || undefined });
+          const brings = perksOf(e.skill, config).filter((x) => x.level === e.level);
+          return add({ key: `${e.skill} ${e.level}`, heading: 'Level up!', name: `${name} ${e.level}`, icon: SKILL_ICON[e.skill], brings: brings.map((x) => perkShown(x, s)) });
         }
-        if (e.type === 'orderFilled') return add({ key: 'order', heading: 'Order filled', name: `${order.count} Heartwood`, step: 'An anvil has come through the gate for your forge' });
+        if (e.type === 'orderFilled') return add({ key: 'order', heading: 'Order complete', name: `${order.count} Heartwood`, step: 'Home sent you a steel anvil. New recipe: Broad Blade' });
         if (e.type === 'built' && e.structureId !== 'map') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
       }),
     [],
@@ -44,15 +51,26 @@ export function QuestBanner() {
   useEffect(() => {
     if (!banner) return;
     banner.shown = true;
-    const t = setTimeout(() => setWaiting((w) => w.slice(1)), BANNER_MS);
+    const t = setTimeout(() => setWaiting((w) => w.slice(1)), msFor(banner));
     return () => clearTimeout(t);
   }, [banner]);
   if (!banner) return null;
   return (
-    <div key={banner.key} className="quest-banner" style={{ animationDuration: `${BANNER_MS}ms` }}>
+    <div key={banner.key} className={`quest-banner ${banner.brings ? 'level-up' : ''}`} style={{ animationDuration: `${msFor(banner)}ms` }}>
       <div className="quest-banner-heading">{banner.heading}</div>
-      <div className="quest-banner-name">{banner.name}</div>
+      <div className="quest-banner-name">
+        {banner.icon} {banner.name}
+      </div>
       {banner.step && <div className="quest-banner-step">{banner.step}</div>}
+      {banner.brings?.map((b) => (
+        <div key={b.name} className="quest-banner-perk">
+          <span className="perk-icon">{b.icon}</span>
+          <span className="perk-says">
+            <b>{b.name}</b>
+            <span>{b.text}</span>
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -66,10 +84,10 @@ function FireHint() {
   return (
     <div className="tracked">
       <div className="tracked-name">
-        A Cold Fire <span className="tracked-count">{have < wood && `${have}/${wood}`}</span>
+        Light the Campfire <span className="tracked-count">{have < wood && `${have}/${wood}`}</span>
       </div>
       <div key={have} className="tracked-step">
-        {have < wood ? 'Chop wood from the young pines by the way out of camp' : 'Light the campfire'}
+        {have < wood ? 'Chop young pines for wood' : 'Use the campfire'}
       </div>
     </div>
   );
@@ -83,7 +101,7 @@ function CampHint() {
   const sites = config.zone.structures.filter((x) => left.split(',').includes(x.id));
   return (
     <div className="tracked">
-      <div className="tracked-name">Make Camp</div>
+      <div className="tracked-name">Build Your Camp</div>
       {sites.map((x) => (
         <div key={x.id} className="tracked-step">
           {x.name}: {partsOf(x.build!.cost)}
@@ -98,18 +116,19 @@ function OrderHint() {
   const sent = useGame((s) => s.sent);
   const lit = useGame((s) => s.flags.fireLit);
   const able = useGame((s) => canFellOldTrees(localPlayer(s)!, config));
+  const forge = useGame((s) => !(s.entities.forge as StructureEntity).unbuilt);
   const { count } = config.zone.order;
   if (!lit || sent >= count) return null;
   return (
     <div className="tracked">
       <div className="tracked-name">
-        Heartwood for Home{' '}
+        Send Heartwood Home{' '}
         <span className="tracked-count">
           {sent}/{count}
         </span>
       </div>
       <div key={sent} className="tracked-step">
-        {able ? 'Fell the old pines that bleed amber, far to the north, and put it in the crate by the gate' : 'It takes an iron axe. Build a forge and make one'}
+        {able ? 'Chop the glowing pines in the north, then use the crate by the gate' : forge ? 'Make an Iron Axe at the forge' : 'Build a forge and make an Iron Axe'}
       </div>
     </div>
   );
@@ -135,7 +154,7 @@ function PackHint() {
   return useLostPacks().map((b) => (
     <div key={b.id} className="tracked">
       <div className="tracked-name">Your Lost Pack</div>
-      <div className="tracked-step">It lies {whereabouts(b.pos)}, and is marked on your map</div>
+      <div className="tracked-step">It is {whereabouts(b.pos)}. Look for the red cross on your map</div>
     </div>
   ));
 }

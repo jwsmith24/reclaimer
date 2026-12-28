@@ -5,12 +5,13 @@ import { startSound } from '../audio/music';
 import { describeSave, play, savedWhen, saveStatus, storedSave } from '../save';
 import type { Save } from '../../core/save';
 import { fromCode, type CodeProblem } from '../../core/saveCode';
+import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { ActionBar, ActionPrompt, BagPanel, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
 import { Compass } from './Compass';
 import { CombatLog } from './CombatLog';
 import { QuestBanner, QuestTracker } from './Quests';
-import { SkillsPanel } from './Skills';
+import { SkillsPanel, XpBar } from './Skills';
 import { CogIcon } from './icons';
 import { Menu } from './Menu';
 import { StanceBar } from './StanceBar';
@@ -76,6 +77,7 @@ function Intro() {
     // Give the keyboard back to the game right away, not after the fade.
     (document.activeElement as HTMLElement | null)?.blur();
     setLeaving(true);
+    if (!from) controller.arrive();
   };
   const sign = (e: FormEvent) => {
     e.preventDefault();
@@ -124,9 +126,9 @@ function Intro() {
                 </button>
               </p>
             )}
-            {stored === 'newer' && <p className="intro-note">There is progress here from a newer version of the game. Reload the page to get that version. If you begin now, this version can’t bring it back.</p>}
-            {stored === 'outdated' && <p className="intro-note">You have been here before, but the game has changed too much to carry on from there. It starts again from a cold fire.</p>}
-            {stored === 'unreadable' && <p className="intro-note">There is progress here that can’t be read.</p>}
+            {stored === 'newer' && <p className="intro-note">Your save is from a newer version. Reload the page to update. Starting now will replace it.</p>}
+            {stored === 'outdated' && <p className="intro-note">The game has changed too much to load your old save. You will start a new game.</p>}
+            {stored === 'unreadable' && <p className="intro-note">Your old save can’t be read.</p>}
           </>
         )}
         {view === 'return' && saved && <Return save={saved} onContinue={() => start(latest())} onNew={() => setView('new')} />}
@@ -165,8 +167,8 @@ function Return({ save, onContinue, onNew }: { save: Save; onContinue: () => voi
 const CODE_TROUBLE: Record<CodeProblem, string> = {
   'not-a-code': 'That isn’t a save code. One starts with RCL1.',
   damaged: 'Part of that code is missing or changed. Try copying all of it again.',
-  unreadable: 'There is no progress in that code that this game can read.',
-  outdated: 'That code is from when Harrow\'s Watch was a town, and nothing in it fits the game any more.',
+  unreadable: 'That code can’t be read.',
+  outdated: 'That code is from an old version of the game and no longer works.',
   newer: 'That code is from a newer version of the game. Reload the page to get that version.',
 };
 
@@ -228,6 +230,7 @@ function SaveTrouble() {
 /** HTML HUD over the canvas. It reads state and sends intents; it never changes game state. */
 export function Hud() {
   const touch = useUi((u) => u.touch);
+  const arriving = useUi((u) => u.arriving);
   const layer = useRef<HTMLDivElement>(null);
   useEffect(() => {
     overlay.layer = layer.current;
@@ -236,7 +239,7 @@ export function Hud() {
     };
   }, []);
   return (
-    <div className={`hud ${touch ? 'touch' : ''}`} onContextMenu={(e) => touch && e.preventDefault()}>
+    <div className={`hud ${touch ? 'touch' : ''} ${arriving ? 'arriving' : ''}`} onContextMenu={(e) => touch && e.preventDefault()}>
       {touch && <Stick />}
       <div className="vignette" />
       <CombatFlash />
@@ -261,6 +264,7 @@ export function Hud() {
       <ZoneLabel />
       <Messages />
       <div className="bottom-center">
+        <XpBar />
         <PlayerCastBar />
         {!touch && <ActionBar />}
       </div>

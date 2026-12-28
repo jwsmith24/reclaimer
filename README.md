@@ -12,9 +12,9 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-You step out of the gate into what the last crew left of Harrow's Watch: a cold fire, and not much else. You have a worn blade, a borrowed hatchet and an empty crate to fill. Chop three lengths of wood from the young pines on the way out, and light the campfire. Then put up your camp, piece by piece, and make an iron axe, which is what it takes to fell an old pine.
+The gate opens and you step out of it into what the last crew left of Harrow's Watch: a cold fire, and not much else. You have a worn blade, a borrowed hatchet and an empty crate to fill. Chop three lengths of wood from the young pines on the way out, and light the campfire. Then put up your camp, piece by piece, and make an iron axe, which is what it takes to chop an old pine.
 
-Heartwood is in the pines that bleed amber, far to the north. It is long and heavy: two lengths fill a slot in your bag, so it takes several trips. Put it in the crate by the gate, or keep some, since it makes the best axe there is. When all twelve have gone through, home sends you a proper anvil. That is the end of the test, and the camp stays yours.
+Heartwood is in the pines that bleed amber, far to the north. It is long and heavy: two lengths fill a slot in your bag, so it takes several trips. Put it in the crate by the gate, which wakes the gate and sends it through, or keep some, since it makes the best axe there is. When all twelve have gone through, home sends you a proper anvil. That is the end of the test, and the camp stays yours.
 
 The camp is safe. North of it is Thornwood, which isn't. The hills beyond the forest are lost in mist, and that is as far as you can go.
 
@@ -86,11 +86,12 @@ You make things with your own hands: three blows of the hammer, and moving away 
 
 ### Skills
 
-There are four, and you get better at each by doing it, up to level 10: woodcutting, mining, smithing and leatherworking. There is none for fighting, where what you wear and what you do are all that counts.
+There are four, and you get better at each by doing it, up to level 10: woodcutting, mining, smithing and crafting. There is none for fighting, where what you wear and what you do are all that counts.
 
 - **Tools say what you can cut, and skill says how well.** Every tree and rock takes a number of swings, fewer with a better tool and at some levels. What has been cut stays cut if you are called away.
 - Harder work teaches more, and so does making something for the first time.
-- New levels bring recipes, a swing less, more from every tree and rock, a longer cut of heartwood, or now and then a rock that holds twice as much. The skills panel (K) says what comes next.
+- Every level unlocks something: a recipe, a swing less, more from every tree and rock, a chance for a swing to count twice, a chance to use up no materials, bigger batches of arrows, and so on. They are listed in `src/config/skills.json`.
+- While you work, a bar shows how far off the next level is and what it brings. The skills panel (K) shows everything each skill unlocks, with what you have and what comes next. Recipes you still have to find in the world stay secret there.
 
 Tips:
 
@@ -101,7 +102,7 @@ Tips:
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
 - Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood. The ones with heartwood glow amber.
 - Armor from every slot adds up: a Wolfhide Jerkin (15% less damage taken) and Helmet (5%), or Iron Armor (25%), Helmet (10%) and Shield (10%). The Wolfhide Satchel gives 3 more bag slots, kept for good even if you die.
-- The Iron Axe fells old pines and hits for 12, and the Heartwood Axe does it in fewer swings and hits for 15. The Iron Blade hits for 14, and the Broad Blade, which wants the anvil from home, for 18. The Iron Pickaxe hangs from your belt and is yours for good.
+- The Iron Axe chops old pines and hits for 12, and the Heartwood Axe does it in fewer swings and hits for 15. The Iron Blade hits for 14, and the Broad Blade, which wants the anvil from home, for 18. The Iron Pickaxe hangs from your belt and is yours for good.
 - You start with a Worn Blade (10 damage). Bare hands hit for 4. New gear lands in your bag: click it to equip, and what it replaces goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake in your tent, or at the gate, empty-handed. What you have learned stays with you. The place is marked with a red cross on your map (M) and on the map table, until you have the pack back. It never expires, and picking it up puts your weapon back in your hand.
 - If you can't get back to your pack, two lumps of ore and a length of wood make a Worn Blade at the forge.

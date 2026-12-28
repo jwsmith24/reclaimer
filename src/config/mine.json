@@ -5,7 +5,7 @@
     "z": 147.2,
     "name": "Mine Mouth",
     "openSeconds": 1.2,
-    "lockedMessage": "Something big has made its den across the way in. It would have to go first."
+    "lockedMessage": "The ogre blocks the way in. Kill it first."
   },
   "interior": {
     "rooms": [

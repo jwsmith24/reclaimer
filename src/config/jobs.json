@@ -7,7 +7,7 @@
     "z": 26.4,
     "name": "Spider Nest",
     "verb": "Burn",
-    "doing": "Setting it alight",
+    "doing": "Burning",
     "seconds": 2.5
   },
   {
@@ -18,7 +18,7 @@
     "z": 16.6,
     "name": "Spider Nest",
     "verb": "Burn",
-    "doing": "Setting it alight",
+    "doing": "Burning",
     "seconds": 2.5
   },
   {
@@ -29,7 +29,7 @@
     "z": 23.6,
     "name": "Spider Nest",
     "verb": "Burn",
-    "doing": "Setting it alight",
+    "doing": "Burning",
     "seconds": 2.5
   },
   {
@@ -40,8 +40,8 @@
     "z": 61.15,
     "yaw": 2.4,
     "name": "Goblin Totem",
-    "verb": "Set on fire",
-    "doing": "Setting it alight",
+    "verb": "Burn",
+    "doing": "Burning",
     "seconds": 1.5
   }
 ]

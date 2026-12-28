@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { arrowsOf, bagCount, stackCap } from '../../core/bag';
-import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, UpgradeId, Wares } from '../../core/types';
+import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, StructureKind, UpgradeId, Wares } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, stockOf, totalArmor } from '../../core/interact';
@@ -106,7 +106,9 @@ export function CombatFlash() {
 export function TravelFade() {
   const [key, setKey] = useState(0);
   useEffect(() => onGameEvent((e) => e.type === 'travelled' && setKey((k) => k + 1)), []);
-  return key ? <div key={key} className="travel-fade" /> : null;
+  const arriving = useUi((u) => u.arriving);
+  // The way in is cut to in the dark too.
+  return key || arriving ? <div key={arriving ? 'arriving' : key} className="travel-fade" /> : null;
 }
 
 function describeTarget(t: Entity, s: GameState) {
@@ -293,7 +295,7 @@ export const partsOf = (into: Partial<Record<Material, number>>, times = 1) => (
 /** Where a thing can be broken down, and what into. */
 const partsTip = (item: ItemId) => {
   const parts = salvageOf(item, config);
-  return parts ? `\nBreaks down at the ${parts.at} into ${partsOf(parts.into)}` : '';
+  return parts ? `\nBreak down at the ${parts.at} for ${partsOf(parts.into)}` : '';
 };
 
 export function BagPanel() {
@@ -336,7 +338,7 @@ export function BagPanel() {
             );
           })}
         </div>
-        {full && <div className="bag-warning">Bag full. Empty it into the chest at camp.</div>}
+        {full && <div className="bag-warning">Bag full. Store materials in the camp chest.</div>}
       </div>
     </div>
   );
@@ -346,7 +348,7 @@ const duration = (seconds: number) => (seconds >= 120 ? `${+(seconds / 60).toFix
 /** Says what the amulet's power does, from the tuning file. */
 const wardStat = () => {
   const { wardSeconds = 0, wardBlockChance = 1 } = config.abilities.abilities.mercy;
-  return `${wardBlockChance >= 1 ? 'block every blow' : `${Math.round(wardBlockChance * 100)}% chance to block`} for ${wardSeconds} seconds`;
+  return `${wardBlockChance >= 1 ? 'block every attack' : `${Math.round(wardBlockChance * 100)}% chance to block`} for ${wardSeconds} seconds`;
 };
 
 /** One line saying what a piece of gear does. */
@@ -355,8 +357,8 @@ export const gearStat = (g: GearId) => {
   const stats = [];
   if (gc.damage !== undefined) stats.push(`${gc.damage} weapon damage`);
   if (gc.armor) stats.push(`${Math.round(gc.armor * 100)}% less damage taken`);
-  if (gc.blockChance) stats.push(`${Math.round(gc.blockChance * 100)}% chance to block a blow entirely`);
-  if (gc.axeTier) stats.push(`chops tier ${gc.axeTier} trees`);
+  if (gc.blockChance) stats.push(`${Math.round(gc.blockChance * 100)}% chance to block`);
+  if (gc.axeTier) stats.push(gc.axeTier > 2 ? 'chops old pines fastest' : 'chops old pines');
   if (gc.grants) {
     const ab = config.abilities.abilities[gc.grants];
     stats.push(gc.grants === 'mercy' ? `grants ${ab.name} (${ab.key}): ${wardStat()}, once every ${duration(ab.cooldown ?? 0)}` : `grants ${ab.name} (${ab.key}): hits from up to ${ab.range} m away, one arrow each`);
@@ -366,7 +368,7 @@ export const gearStat = (g: GearId) => {
 
 export const upgradeStat = (u: UpgradeId) => {
   const { bagSlots, pickTier } = config.items.upgrades[u];
-  return pickTier ? 'breaks rock in far fewer blows, yours for good' : `+${bagSlots} bag slots, yours for good`;
+  return pickTier ? 'mines much faster' : `+${bagSlots} bag slots`;
 };
 
 const gearTip = (g: GearId, action: string) => {
@@ -376,12 +378,12 @@ const gearTip = (g: GearId, action: string) => {
 
 /** Where each piece sits on the figure behind them: the head on top, a hand either side of the chest, and what is slung on the back above the shoulders. */
 const SLOTS: { slot: EquipSlot; label: string; ghost: GearId; empty: string }[] = [
-  { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nThe workbench makes a hood out of wolf pelts.' },
-  { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nThe goblins have some. Not good ones.' },
-  { slot: 'neck', label: 'Neck', ghost: 'morvaneAmulet', empty: 'Neck: empty\nNothing you can make goes here. Someone was buried with something, though.' },
+  { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nMake a helmet at the workbench or forge.' },
+  { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nGoblin archers sometimes drop one.' },
+  { slot: 'neck', label: 'Neck', ghost: 'morvaneAmulet', empty: 'Neck: empty\nThere is an amulet in the crypt.' },
   { slot: 'mainHand', label: 'Main hand', ghost: 'ironBlade', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
-  { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nThe workbench makes a jerkin out of wolf pelts.' },
-  { slot: 'offHand', label: 'Off hand', ghost: 'ironShield', empty: 'Off hand: empty\nA shield would go here.' },
+  { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nMake armor at the workbench or forge.' },
+  { slot: 'offHand', label: 'Off hand', ghost: 'ironShield', empty: 'Off hand: empty\nMake a shield at the forge.' },
 ];
 const QUIVER_HOLDS = stackCap('arrow', config.player.stackSize);
 
@@ -589,28 +591,28 @@ function worldTip(e: Entity | undefined, tree: number | null): { title: string; 
       const nc = config.nodes[e.nodeType];
       return {
         title: e.name,
-        lines: [e.nodeType === 'tree' ? 'Tier 1 tree' : '', e.readyAt ? 'Depleted, regrowing' : `Click or E to ${nc.action.toLowerCase()} for ${MAT_NAME[nc.material].toLowerCase()}`].filter(Boolean),
+        lines: [e.readyAt ? 'Nothing left here yet' : `${nc.action} for ${MAT_NAME[nc.material].toLowerCase()}`],
       };
     }
-    if (e.type === 'bag') return { title: e.name, lines: ['Click or E to recover'] };
+    if (e.type === 'bag') return { title: e.name, lines: ['Pick it up to get your items back'] };
     if (e.type === 'structure' && e.structure === 'strongbox') {
       const p = localPlayer();
-      return { title: e.name, lines: [e.spent ? 'Empty' : p && hasStrongboxKey(p) ? 'Click or press E to unlock' : 'Locked. Needs a key.'] };
+      return { title: e.name, lines: [e.spent ? 'Empty' : p && hasStrongboxKey(p) ? 'Unlock it with your key' : 'Locked. The ogre has the key.'] };
     }
-    if (e.type === 'structure' && e.structure === 'mineDoor' && !gameStore.get()?.flags.ogreDefeated) return { title: e.name, lines: ['The ogre dens across the way in.'] };
+    if (e.type === 'structure' && e.structure === 'mineDoor' && !gameStore.get()?.flags.ogreDefeated) return { title: e.name, lines: ['Kill the ogre to get in'] };
     if (e.type === 'structure' && e.structure === 'job') {
       const j = config.jobs.find((x) => x.id === e.id)!;
       if (e.spent) return null;
-      return { title: e.name, lines: [`Click or press E to ${j.verb.toLowerCase()}`] };
+      return { title: e.name, lines: [`${j.verb} it`] };
     }
-    if (e.type === 'structure' && e.unbuilt) return { title: `${e.name}: not built`, lines: ['Click or press E to see what it takes'] };
-    if (e.type === 'structure') return { title: e.name, lines: e.structure === 'tent' ? ['You wake here if you fall.'] : ['Click or press E'] };
+    if (e.type === 'structure' && e.unbuilt) return { title: e.name, lines: ['Not built yet'] };
+    if (e.type === 'structure') return { title: e.name, lines: STRUCTURE_TIP[e.structure] ? [STRUCTURE_TIP[e.structure]!] : [] };
   }
   if (tree !== null) {
     const p = localPlayer();
     const able = !!p && canFellOldTrees(p, config);
     const { name, action, material } = config.nodes[world.trees[tree].heart ? 'heartPine' : 'oldTree'];
-    return { title: name, lines: ['Tier 2 tree', able ? `Click or E to ${action.toLowerCase()} for ${MAT_NAME[material].toLowerCase()}` : 'Too tough for your axe. Needs an Iron Axe.'] };
+    return { title: name, lines: [able ? `${action} for ${MAT_NAME[material].toLowerCase()}` : 'Needs an Iron Axe'] };
   }
   return null;
 }
@@ -703,6 +705,15 @@ export function Tooltip() {
   );
 }
 
+const STRUCTURE_TIP: Partial<Record<StructureKind, string>> = {
+  stash: 'Store materials',
+  campfire: 'Cook food',
+  shop: 'Make gear',
+  map: 'See what you have explored',
+  crate: 'Send heartwood home',
+  tent: 'You wake here when you die',
+};
+
 const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   stash: { verb: 'Stash', icon: <ChestIcon /> },
   campfire: { verb: 'Cook', icon: <FlameIcon /> },
@@ -723,7 +734,7 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   if (!p || p.cast) return null;
   const near = nearestInteraction(s, world, config, p.id, controller.pos);
   if (!near) return null;
-  if (near.kind === 'tree') return { verb: world.trees[near.index].heart ? 'Fell' : 'Chop', icon: <AxeIcon />, locked: !canFellOldTrees(p, config) };
+  if (near.kind === 'tree') return { verb: 'Chop', icon: <AxeIcon />, locked: !canFellOldTrees(p, config) };
   const e = near.entity;
   if (e.type === 'node') return { verb: config.nodes[e.nodeType].action, icon: NODE_ICON[e.nodeType] };
   if (e.type === 'enemy') return { verb: 'Loot', icon: <PurseIcon /> };

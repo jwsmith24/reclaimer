@@ -57,7 +57,7 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
     case 'itemAdded':
       return e.entityId === me ? { text: `You receive ${e.count} ${MAT_NAME[e.item] ?? e.item}.`, kind: 'loot' } : null;
     case 'skillUp':
-      return { text: `Your ${config.skills.skills[e.skill].name} is now ${e.level}.`, kind: 'info' };
+      return { text: `${config.skills.skills[e.skill].name} is now level ${e.level}.`, kind: 'info' };
     case 'sent':
       return { text: `You send ${e.count} ${MAT_NAME[config.zone.order.material]} home.`, kind: 'info' };
     default:

@@ -129,8 +129,8 @@ onGameEvent((e) => {
     case 'salvaged':
       Object.entries(e.into).forEach(([m, n], i) => overlay.spawn(s.playerId, `+${n} ${LABEL[m] ?? m}`, 'fct-loot', 2.5 - i * 0.25));
       return;
-    case 'xp':
-      overlay.spawn(e.entityId, `+${e.amount} ${config.skills.skills[e.skill].name}`, 'fct-xp', 2.15);
+    case 'blow':
+      if (e.lucky && e.entityId === me) overlay.spawn(me, 'Lucky! ×2', 'fct-lucky', 2.6);
       return;
     case 'howl': {
       const who = s.entities[e.entityId];

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Game, treeKey } from './game';
 import { nearestInteraction } from './interact';
 import { readSave } from './save';
-import { blowsFor, extraYield, levelFor, MAX_LEVEL } from './skills';
+import { blowsFor, extraYield, levelFor, madeAtOnce, MAX_LEVEL, perksOf } from './skills';
 import { SKILLS, type GameEvent, type Material, type NodeEntity, type PlayerEntity, type StructureEntity } from './types';
 import { dist } from './world';
 
@@ -44,7 +44,8 @@ beforeEach(() => {
 
 describe('arriving', () => {
   it('is through the gate, with next to nothing', () => {
-    expect(dist(p().pos, game.cfg.zone.gate)).toBeCloseTo(2);
+    expect(dist(p().pos, game.cfg.zone.gate)).toBeCloseTo(game.cfg.zone.gate.out);
+    expect(game.world.resolve(p().pos, game.cfg.player.radius)).toEqual(p().pos);
     expect(p().bag.every((s) => !s)).toBe(true);
     expect(p().equipment.mainHand).toBe('wornBlade');
     for (const id of ['tent', 'stash', 'workbench', 'forge', 'map']) expect(thing(id).unbuilt, id).toBe(true);
@@ -89,7 +90,7 @@ describe('putting up the camp', () => {
   it('puts the map up with the tent, and is where you wake from then on', () => {
     const die = () => (game as unknown as { killPlayer(x: PlayerEntity): void }).killPlayer(p());
     die();
-    expect(dist(p().pos, game.cfg.zone.gate)).toBeLessThan(3);
+    expect(dist(p().pos, game.cfg.zone.gate)).toBeCloseTo(game.cfg.zone.gate.out);
     beside(thing('map').pos);
     delete game.state.entities['bag-1'];
     expect(nearestInteraction(game.state, game.world, game.cfg, p().id, thing('map').pos)).not.toMatchObject({ entity: { id: 'map' } });
@@ -146,6 +147,16 @@ describe('chopping and mining', () => {
     expect(blowsFor(p(), oldTree, game.cfg)).toBe(5);
   });
 
+  it('lets a lucky swing count twice, once you have the knack', () => {
+    const tree = node('tree');
+    game.cfg.skills.skills.woodcutting.luckySwing = { levels: [1], each: 1 };
+    work(tree);
+    run(6);
+    const blows = told('blow') as Extract<GameEvent, { type: 'blow' }>[];
+    expect(blows.map((b) => [b.left, b.lucky])).toEqual([[4, true], [2, true], [0, true]]);
+    expect(told('felled')).toHaveLength(1);
+  });
+
   it('teaches, up to the last level and no further', () => {
     const { xpForLevel } = game.cfg.skills;
     expect(xpForLevel).toEqual([...xpForLevel].sort((a, b) => a - b));
@@ -190,7 +201,7 @@ describe('making things', () => {
 
   it('has to be learned', () => {
     make('ironBlade');
-    expect(errors()).toEqual(['That takes Smithing 2']);
+    expect(errors()).toEqual(['Requires Smithing 2']);
     p().xp.smithing = 30;
     make('ironBlade');
     expect(p().bag).toContainEqual({ item: 'ironBlade', count: 1 });
@@ -212,6 +223,21 @@ describe('making things', () => {
     game.state.flags.orderFilled = true;
     make('broadBlade');
     expect(told('made')).toHaveLength(1);
+  });
+
+  it('sometimes uses up nothing, and gives more arrows, with practice', () => {
+    game.cfg.skills.skills.smithing.thrift = { levels: [1], each: 1 };
+    make('ironAxe');
+    expect(p().bag).toContainEqual({ item: 'ironAxe', count: 1 });
+    expect(game.state.stash).toMatchObject({ ore: 90, wood: 90 });
+    const arrows = game.cfg.shops.workbench.makes.find((w) => w.output === 'arrow')!;
+    expect(madeAtOnce(p(), 'crafting', arrows, game.cfg)).toBe(arrows.count);
+    p().xp.crafting = 1000;
+    expect(madeAtOnce(p(), 'crafting', arrows, game.cfg)).toBe(arrows.count! + 15);
+  });
+
+  it('brings something at every level of every skill', () => {
+    for (const skill of SKILLS) expect([...new Set(perksOf(skill, game.cfg).map((x) => x.level))], skill).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
   it('asks for no level that can’t be reached', () => {

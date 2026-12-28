@@ -7,12 +7,18 @@ import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic,
 import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 /**
  * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
- * learn and nobody had ordered anything, and there is no making this game of that.
+ * learn and nobody had ordered anything, and there is no making this game of that. In 7, Crafting was Leatherworking.
  */
-const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
+const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
+  7: (old) => {
+    const hero = old.hero as Record<string, unknown>;
+    const xp = (hero.xp ?? {}) as Record<string, unknown>;
+    return { ...old, hero: { ...hero, xp: { ...xp, crafting: xp.leatherworking } } };
+  },
+};
 
 export interface Save {
   version: number;

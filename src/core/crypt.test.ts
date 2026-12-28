@@ -83,7 +83,7 @@ describe('the way to the crypt', () => {
     teleport(door.x - 1.8, door.z);
     advance(200);
     use('crypt-door');
-    expect(errors(game.drainEvents())).toContain('Not while something is trying to kill you');
+    expect(errors(game.drainEvents())).toContain("You can't do that in combat");
     for (const id of ['goblin-0', 'goblin-1', 'goblin-2', 'goblin-brute']) {
       enemy(id).state = 'dead';
       enemy(id).targetId = null;

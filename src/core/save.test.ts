@@ -158,6 +158,13 @@ describe('reading a save', () => {
     for (const version of [2, 5, 6]) expect(readSave({ ...at(START).game.save(), version }, cfg)).toBe('outdated');
   });
 
+  it('keeps what was learned when Crafting was still called Leatherworking', () => {
+    const { crafting: _, ...xp } = hero(at(START).game).xp;
+    const now = at(START).game.save();
+    const old = { ...now, version: 7, hero: { ...now.hero, xp: { ...xp, mining: 40, leatherworking: 90 } } };
+    expect(readSave(old, cfg)).toMatchObject({ version: SAVE_VERSION, hero: { xp: { mining: 40, crafting: 90 } } });
+  });
+
   it('makes do with a broken one', () => {
     const save = readSave(
       {

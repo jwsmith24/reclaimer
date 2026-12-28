@@ -444,3 +444,13 @@ export const HammerIcon = draw(
     <path d="M5.4 5 L16 5" stroke="#d3d8dc" fill="none" />
   </g>,
 );
+
+export const CloverIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M12 13 Q12.4 18 15.4 21.4" fill="none" stroke="#3f6a2c" strokeWidth="1.8" />
+    <path d="M12 12 C6 13 3 9.6 5.4 7.6 C7 6.2 9 7.6 12 12 Z" fill="#5f9a3e" />
+    <path d="M12 12 C18 13 21 9.6 18.6 7.6 C17 6.2 15 7.6 12 12 Z" fill="#6fae48" />
+    <path d="M12 12 C8.6 7 9.4 3 12 4.6 C14.6 3 15.4 7 12 12 Z" fill="#86c45a" />
+    <path d="M12 12 C9 13 7.4 18 10 17.6 C12 17.4 12.4 15 12 12 Z" fill="#4f8434" />
+  </g>,
+);

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { EnemyEntity, EnemyType, Entity, NodeEntity, PlayerEntity, StructureKind } from '../../core/types';
 import type { EnemySpecialConfig } from '../../core/config';
 import { footstep, heavyStep, picking } from '../audio/effects';
-import { controller } from '../controller';
+import { ARRIVAL, controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
 import { clickable, MIST_END, smoothing, useEntityIds, view } from './common';
@@ -173,6 +173,8 @@ function PlayerModel({ id }: { id: string }) {
     const y = h(x, z);
     g.position.set(x, y, z);
     g.rotation.y = controller.yaw;
+    // Not here yet
+    g.visible = controller.arrivedAt === null || performance.now() - controller.arrivedAt > ARRIVAL.steps * 1000;
     overlay.setPosition(id, x, y, z);
     // Lay the shadow along the slope, in the hero's own axes.
     const sin = Math.sin(controller.yaw) * 0.5;
@@ -192,7 +194,7 @@ function PlayerModel({ id }: { id: string }) {
     // Taken from the controls, not measured: uneven frames would make a measured pace jitter.
     // Backing up and being slowed still use full strides, only fewer of them.
     const pace = !walking ? 0 : controller.sprintingNow ? 2 : 1;
-    const atWalk = uiStore.get().walking && !controller.sprintingNow ? 1 : 0;
+    const atWalk = (uiStore.get().walking || controller.arrivedAt !== null) && !controller.sprintingNow ? 1 : 0;
     if (walking && !m.going) {
       const course = Math.atan2(dx, dz) - controller.yaw;
       m.settingOff = !!atWalk && m.pace < 0.2 && !backingUp(Math.atan2(Math.sin(course), Math.cos(course)));

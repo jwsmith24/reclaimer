@@ -5,7 +5,7 @@
       "name": "Worn Blade",
       "slot": "mainHand",
       "damage": 10,
-      "description": "Chipped, dull, and third-hand. It has outlived everybody who carried it.",
+      "description": "Old and dull, but better than bare hands.",
       "salvage": {
         "ore": 1
       }
@@ -14,7 +14,7 @@
       "name": "Iron Blade",
       "slot": "mainHand",
       "damage": 14,
-      "description": "Your own work. Bites deep enough for an ogre.",
+      "description": "A solid iron sword.",
       "salvage": {
         "ore": 5
       }
@@ -23,7 +23,7 @@
       "name": "Broad Blade",
       "slot": "mainHand",
       "damage": 18,
-      "description": "Too much steel for a camp anvil. You needed a proper one.",
+      "description": "Made on the steel anvil from home.",
       "salvage": {
         "ore": 7,
         "heartwood": 1
@@ -33,7 +33,7 @@
       "name": "Wolfhide Jerkin",
       "slot": "chest",
       "armor": 0.15,
-      "description": "Stitched from Thornwood pelts. Turns a fang or two.",
+      "description": "Light armor made from wolf pelts.",
       "salvage": {
         "pelt": 2
       }
@@ -43,7 +43,7 @@
       "slot": "mainHand",
       "damage": 12,
       "axeTier": 2,
-      "description": "Fells old pines, from your hand or your bag. A fair weapon, but no Iron Blade.",
+      "description": "Works from your bag too.",
       "salvage": {
         "ore": 4,
         "wood": 1
@@ -54,7 +54,7 @@
       "slot": "mainHand",
       "damage": 15,
       "axeTier": 3,
-      "description": "An iron head on a heartwood haft. It springs back out of the cut, ready for the next.",
+      "description": "Chops faster than an Iron Axe. Works from your bag too.",
       "salvage": {
         "ore": 3,
         "heartwood": 1
@@ -65,7 +65,7 @@
       "slot": "offHand",
       "armor": 0.1,
       "blockChance": 0.1,
-      "description": "Always up. Just carrying it on your arm turns blows aside.",
+      "description": "Works as long as you wear it.",
       "salvage": {
         "ore": 4,
         "wood": 2
@@ -75,7 +75,7 @@
       "name": "Iron Armor",
       "slot": "chest",
       "armor": 0.25,
-      "description": "Heavy plate over old leather, to the miners’ own pattern.",
+      "description": "The best armor in the Thornwood.",
       "salvage": {
         "ore": 8,
         "pelt": 2
@@ -85,7 +85,7 @@
       "name": "Iron Helmet",
       "slot": "head",
       "armor": 0.1,
-      "description": "Plain, dented, and much better than your skull.",
+      "description": "A sturdy iron helmet.",
       "salvage": {
         "ore": 4,
         "pelt": 1
@@ -95,7 +95,7 @@
       "name": "Wolfhide Helmet",
       "slot": "head",
       "armor": 0.05,
-      "description": "A fur hood with the ears left on.",
+      "description": "A warm fur hood, ears and all.",
       "salvage": {
         "pelt": 1
       }
@@ -104,14 +104,14 @@
       "name": "Morvane Amulet",
       "slot": "neck",
       "grants": "mercy",
-      "description": "Buried with Isaude Morvane, healer of her house. Still warm."
+      "description": "Taken from a healer's tomb. It is still warm."
     },
     "huntersBow": {
       "name": "Hunter's Bow",
       "slot": "ranged",
       "damage": 12,
       "grants": "shoot",
-      "description": "Yew, strung with spider silk. It pulls true.",
+      "description": "A strong bow with a spider silk string.",
       "salvage": {
         "wood": 2,
         "silk": 2
@@ -122,7 +122,7 @@
       "slot": "ranged",
       "damage": 8,
       "grants": "shoot",
-      "description": "Green wood and gut. It shoots, mostly forward.",
+      "description": "Crude, but it shoots.",
       "salvage": {
         "wood": 2
       }
@@ -131,14 +131,14 @@
   "relics": {
     "burialBuckle": {
       "name": "Corroded Buckle",
-      "description": "Morvane work, from when they had the iron to spare. The forge would find some good in it.",
+      "description": "From the crypt.",
       "salvage": {
         "ore": 1
       }
     },
     "burialSword": {
       "name": "Rusted Burial Sword",
-      "description": "Buried with its owner, who had not finished with it. Too far gone to hold an edge, but iron is iron.",
+      "description": "Too rusted to use.",
       "salvage": {
         "ore": 2
       }
@@ -147,7 +147,7 @@
   "food": {
     "roastMeat": {
       "name": "Roast Wolf",
-      "description": "Tough, smoky, and better than going without.",
+      "description": "Eat it outside combat.",
       "health": 50,
       "energyPerSecond": 2,
       "restMultiplier": 1.5,
@@ -157,13 +157,13 @@
   "keys": {
     "mineKey": {
       "name": "Strongbox Key",
-      "description": "Taken from the Mine Ogre. Opens the strongbox at the old ore camp."
+      "description": "Opens the strongbox at the old ore camp."
     }
   },
   "ammo": {
     "arrow": {
       "name": "Arrows",
-      "description": "Straight enough. The bow takes one for every shot."
+      "description": "Each shot uses one."
     }
   },
   "campfireRecipes": [
@@ -180,13 +180,13 @@
     "wolfhideSatchel": {
       "name": "Wolfhide Satchel",
       "bagSlots": 3,
-      "description": "Sewn onto your pack for good. You keep the extra room even if you fall."
+      "description": "Permanent. You keep it when you die."
     },
     "ironPickaxe": {
       "name": "Iron Pickaxe",
       "bagSlots": 0,
       "pickTier": 2,
-      "description": "Halves the work of breaking rock. It hangs from your belt, and you keep it even if you fall."
+      "description": "Permanent. You keep it when you die."
     }
   }
 }

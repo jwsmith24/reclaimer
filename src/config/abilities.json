@@ -5,7 +5,7 @@
     "strike": {
       "name": "Strike",
       "key": "1",
-      "description": "A solid weapon hit. Your main damage.",
+      "description": "A strong weapon attack.",
       "energyCost": 40,
       "castTime": 0,
       "weaponMultiplier": 2.8,
@@ -27,7 +27,7 @@
     "heavySwing": {
       "name": "Heavy Swing",
       "key": "3",
-      "description": "A 1 second wind-up for about 2.5x Strike damage. You can keep moving, but be in reach and facing your target at the end. Energy is spent when the swing lands.",
+      "description": "A slow, heavy attack for about 2.5x Strike damage. You can move while you wind up.",
       "energyCost": 60,
       "castTime": 1,
       "castWhileMoving": true,
@@ -38,7 +38,7 @@
     "bandage": {
       "name": "Bandage",
       "key": "4",
-      "description": "Channel for 6 seconds to heal 40% of your max health. Costs 1 herb. Taking damage or moving breaks it.",
+      "description": "Heals 40% of your health over 6 seconds. Uses 1 herb. Moving or taking damage stops it.",
       "energyCost": 0,
       "herbCost": 1,
       "castTime": 6,
@@ -49,7 +49,7 @@
     "kick": {
       "name": "Kick",
       "key": "5",
-      "description": "Interrupts a cast with a gold bar. Ignores the global cooldown.",
+      "description": "Stops an enemy cast that has a gold bar.",
       "energyCost": 10,
       "castTime": 0,
       "cooldown": 8,
@@ -62,7 +62,7 @@
     "mercy": {
       "name": "Isaude's Mercy",
       "key": "6",
-      "description": "The amulet turns every blow aside for a few breaths. Yours only while you wear it.",
+      "description": "Blocks attacks for a few seconds. Needs the amulet.",
       "energyCost": 0,
       "castTime": 0,
       "cooldown": 1800,
@@ -74,7 +74,7 @@
     "shoot": {
       "name": "Shoot",
       "key": "7",
-      "description": "Draw and loose an arrow at something up to 22 meters off. Moving spoils the shot. Uses 1 arrow, and some that hit can be taken back off the body.",
+      "description": "Shoots an arrow up to 22 m. Moving cancels it. You can loot some arrows back.",
       "energyCost": 15,
       "arrowCost": 1,
       "arrowRecoverChance": 0.2,

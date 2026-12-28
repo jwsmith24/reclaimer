@@ -2,9 +2,9 @@
   "xpForLevel": [0, 30, 80, 150, 240, 350, 480, 630, 800, 1000],
   "firstTimeMultiplier": 2,
   "skills": {
-    "woodcutting": { "name": "Woodcutting", "how": "Fell trees. Old pines teach far more than young ones.", "fewerBlows": [3, 8], "extraYield": [6, 10], "cleanHeartwood": 4 },
-    "mining": { "name": "Mining", "how": "Break rocks. Rich veins teach the most.", "fewerBlows": [3, 8], "extraYield": [5, 10], "richFind": { "level": 4, "chance": 0.2 } },
-    "smithing": { "name": "Smithing", "how": "Make things at the forge. The first of each kind counts double." },
-    "leatherworking": { "name": "Leatherworking", "how": "Make things at the workbench. The first of each kind counts double." }
+    "woodcutting": { "name": "Woodcutting", "how": "Chop trees. Old pines give the most XP.", "luckySwing": { "levels": [2, 5, 7, 9], "each": 0.1 }, "fewerBlows": [3, 8], "extraYield": [6, 10], "cleanHeartwood": 4 },
+    "mining": { "name": "Mining", "how": "Mine ore. Rich veins give the most XP.", "luckySwing": { "levels": [2, 6, 7, 9], "each": 0.1 }, "fewerBlows": [3, 8], "extraYield": [5, 10], "richFind": { "level": 4, "chance": 0.2 } },
+    "smithing": { "name": "Smithing", "how": "Make things at the forge. The first of each item gives double XP.", "thrift": { "levels": [6, 8, 9, 10], "each": 0.1 }, "quickHands": 7 },
+    "crafting": { "name": "Crafting", "how": "Make things at the workbench. The first of each item gives double XP.", "thrift": { "levels": [3, 6, 8, 10], "each": 0.1 }, "moreArrows": { "levels": [4, 7, 9], "each": 5 }, "quickHands": 5 }
   }
 }

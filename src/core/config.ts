@@ -302,6 +302,14 @@ export interface SkillConfig {
   /** Levels at which everything takes a blow less, and at which it gives one more. */
   fewerBlows?: number[];
   extraYield?: number[];
+  /** Each of these levels makes it this much likelier that a swing counts twice. */
+  luckySwing?: { levels: number[]; each: number };
+  /** Each of these levels makes it this much likelier that making something uses up nothing. */
+  thrift?: { levels: number[]; each: number };
+  /** Each of these levels adds this many arrows to every batch. */
+  moreArrows?: { levels: number[]; each: number };
+  /** From this level on, making something takes one blow less. */
+  quickHands?: number;
   /** From this level on, a heartwood pine gives one more length. */
   cleanHeartwood?: number;
   /** From this level on, how likely a rock is to hold twice as much. */
@@ -350,7 +358,8 @@ export interface ZoneConfig {
   /** By the fire, where you wake once there is a tent. */
   respawnPoint: { x: number; z: number };
   /** The way in from home, and which way it faces. */
-  gate: { x: number; z: number; yaw: number };
+  /** `out` is how far in front of it you find yourself. */
+  gate: { x: number; z: number; yaw: number; out: number };
   /** What home wants from here. `filled` is said when the last of it has gone, and `thanks` after that. */
   order: { material: Material; count: number; text: string; filled: string; thanks: string };
   structures: StructureConfig[];
