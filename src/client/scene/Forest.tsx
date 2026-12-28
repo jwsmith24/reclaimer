@@ -9,6 +9,7 @@ import { config, gameStore, sendIntent, setUi, uiStore, world } from '../store';
 import { entityClickAt, MIST_END, view } from './common';
 import { trod } from './ground';
 import { bakedParts, useGltf } from './assets';
+import { weathered } from './surfaces';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const model = (name: string) => `forest/${name}.glb`;
@@ -54,12 +55,13 @@ const WINDOW = `
  * that point out of the crown; the usual flip for back faces would turn half of them black.
  * `sway` bends the model in the wind, more the higher up a vertex is. `rim` is how brightly the
  * edges catch the sky, for bodies that have to stand out from the ground. Instances further than `range`
- * from the hero are left out, and sink away as they get there.
+ * from the hero are left out, and sink away as they get there. With `worn` it also shows what the model is made of.
  */
-export function forestMaterial(sway = 0, windowed = false, rim = 0, range = 0): THREE.MeshLambertMaterial {
+export function forestMaterial(sway = 0, windowed = false, rim = 0, range = 0, worn = false): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     s.uniforms.uWind = wind;
+    if (worn) weathered(s);
     s.fragmentShader = s.fragmentShader.replace(
       '#include <normal_fragment_begin>',
       THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'),
@@ -104,7 +106,7 @@ export function forestMaterial(sway = 0, windowed = false, rim = 0, range = 0): 
       transformed.z += bend * 0.6 * sin(uWind * 0.7 + phase * 1.7);`,
     );
   };
-  m.customProgramCacheKey = () => `forest-${sway}-${windowed}-${rim}-${range}`;
+  m.customProgramCacheKey = () => `forest-${sway}-${windowed}-${rim}-${range}-${worn}`;
   return m;
 }
 
@@ -115,7 +117,7 @@ function sharedMaterial(sway: number, windowed: boolean, lit = false): THREE.Mat
   const key = `${sway} ${windowed} ${lit}`;
   let m = alike.get(key);
   if (!m) {
-    const made = forestMaterial(sway, windowed);
+    const made = forestMaterial(sway, windowed, 0, 0, true);
     if (lit) made.emissive.set('#ffe9a0').multiplyScalar(0.1);
     made.userData = { lit, twin: () => sharedMaterial(sway, windowed, !lit) };
     alike.set(key, (m = made));
@@ -242,7 +244,9 @@ export function Forest() {
         new THREE.Vector3(s, s * (0.85 + rand() * 0.35), s),
       );
     });
-    const solid = forestMaterial(PINE_SWAY);
+    const solid = forestMaterial(PINE_SWAY, false, 0, 0, true);
+    // Its bark can't be made out from there.
+    const distant = forestMaterial(PINE_SWAY);
     const ghostly = forestMaterial(PINE_SWAY);
     Object.assign(ghostly, { transparent: true, opacity: 0.16, depthWrite: false, forceSinglePass: true });
     const instanced = (g: THREE.BufferGeometry, m: THREE.Material, max: number, shadow: boolean) => {
@@ -257,10 +261,10 @@ export function Forest() {
     const n = world.trees.length;
     const pines = PINES.map((_, v) => ({
       near: instanced(geometryOf(near[v]), solid, n, true),
-      far: instanced(geometryOf(far[v]), solid, n, false),
+      far: instanced(geometryOf(far[v]), distant, n, false),
       ghost: instanced(geometryOf(near[v]), ghostly, GHOST_MAX, false),
     }));
-    const stumps = instanced(geometryOf(cut), forestMaterial(), config.zone.decor.treeCount, true);
+    const stumps = instanced(geometryOf(cut), forestMaterial(0, false, 0, 0, true), config.zone.decor.treeCount, true);
     // Clicks and hovers test a plain column around each trunk, so you can click past the branches.
     const hit = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.55, 0.75, 9, 6).translate(0, 4.5, 0), solid, n);
     matrices.forEach((m, i) => hit.setMatrixAt(i, m));

@@ -14,7 +14,7 @@ import bpy
 import numpy as np
 from mathutils import Vector as V
 
-from kit import BARK, CUT, DEAD, MOSS, OLD_NEEDLE, UP, YOUNG_NEEDLE, Builder, boulder, mix, out_dir, shade
+from kit import BARK, CUT, DEAD, MOSS, OLD_NEEDLE, UP, YOUNG_NEEDLE, Builder, boulder, mix, of, out_dir, shade
 
 OUT = out_dir("forest")
 

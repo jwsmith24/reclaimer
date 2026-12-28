@@ -12,26 +12,26 @@ import sys
 import bpy  # noqa: F401  (mathutils only exists once bpy is loaded)
 from mathutils import Vector as V, noise
 
-from kit import BARK, CUT, MOSS, UP, Builder, boulder, mix, out_dir, shade
+from kit import BARK, CUT, MOSS, UP, Builder, boulder, mix, of, out_dir, shade
 
 OUT = out_dir("outpost")
 
-WOOD = (0.165, 0.128, 0.094)  # weathered, more gray than brown
-DARK = (0.095, 0.070, 0.050)
-SAWN = (0.250, 0.180, 0.108)
-IRON = (0.074, 0.067, 0.060)
-STEEL = (0.200, 0.205, 0.215)
+WOOD = of("wood", (0.165, 0.128, 0.094))  # weathered, more gray than brown
+DARK = of("wood", (0.095, 0.070, 0.050))
+SAWN = of("wood", (0.250, 0.180, 0.108))
+IRON = of("metal", (0.074, 0.067, 0.060))
+STEEL = of("metal", (0.200, 0.205, 0.215))
 RUST = (0.130, 0.058, 0.030)
 THATCH = (0.185, 0.145, 0.082)
-STONE = (0.150, 0.140, 0.124)
-CANVAS = (0.200, 0.172, 0.122)
-ROPE = (0.210, 0.165, 0.095)
-RED = (0.170, 0.020, 0.016)
-WOLF = (0.158, 0.143, 0.126)  # reads as wolf gray once the blue sky light is on it
-BONE = (0.400, 0.360, 0.270)
+STONE = of("stone", (0.150, 0.140, 0.124))
+CANVAS = of("cloth", (0.200, 0.172, 0.122))
+ROPE = of("cloth", (0.210, 0.165, 0.095))
+RED = of("cloth", (0.170, 0.020, 0.016))
+WOLF = of("hair", (0.158, 0.143, 0.126))  # reads as wolf gray once the blue sky light is on it
+BONE = of("bone", (0.400, 0.360, 0.270))
 PAPER = (0.420, 0.370, 0.265)
 CHAR = (0.016, 0.015, 0.014)
-GOLD_DARK = (0.300, 0.150, 0.030)
+GOLD_DARK = of("metal", (0.300, 0.150, 0.030))
 SOIL = (0.075, 0.060, 0.044)
 
 

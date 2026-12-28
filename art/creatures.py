@@ -13,7 +13,7 @@ import bpy  # noqa: F401  (must load before mathutils)
 from mathutils import Vector as V, noise
 
 from body import Capsule, Creature, G, Lump, fuse
-from kit import UP, mix, out_dir, shade
+from kit import UP, mix, of, out_dir, shade
 
 OUT = out_dir("creatures")
 
@@ -69,7 +69,7 @@ def wolf():
             Lump(f"hf_{side}", (s * 0.16, 0.045, -0.54), (0.055, 0.045, 0.085)),
         ]
     rnd = random.Random(1)
-    back, flank, pale = (0.046, 0.046, 0.049), (0.150, 0.150, 0.152), (0.300, 0.290, 0.270)
+    back, flank, pale = of("hair", (0.046, 0.046, 0.049)), of("hair", (0.150, 0.150, 0.152)), of("hair", (0.300, 0.290, 0.270))
 
     def coat(p, n):
         x, y, z = p.x, p.z, -p.y
@@ -117,7 +117,7 @@ def wolf():
             break
 
     dark, gum = (0.012, 0.011, 0.011), (0.055, 0.018, 0.016)
-    ivory = (0.42, 0.38, 0.28)
+    ivory = of("bone", (0.42, 0.38, 0.28))
     # Lower jaw, separate so it can open
     w.b.tube([G(0, 1.075, 0.82), G(0, 1.066, 0.98), G(0, 1.062, 1.10), G(0, 1.066, 1.135)], [0.058, 0.045, 0.034, 0.008], 8, shade(pale, 0.75))
     w.tie("jaw")
@@ -130,7 +130,7 @@ def wolf():
             z = 1.09 - k * 0.045
             w.spike(G(s * 0.036, 1.108, z), G(s * 0.038, 1.082, z), 0.009, ivory, "head", 4)
         w.lump((s * 0.072, 1.205, 0.905), (0.019, 0.015, 0.013), dark, "head", 5, 8)
-        w.lump((s * 0.076, 1.206, 0.914), (0.012, 0.010, 0.009), (0.62, 0.40, 0.05), "head", 4, 7)
+        w.lump((s * 0.076, 1.206, 0.914), (0.012, 0.010, 0.009), of("gloss", (0.62, 0.40, 0.05)), "head", 4, 7)
         w.b.box(G(s * 0.045, 1.225, 0.925), G(s * 0.105, 1.232, 0.872), 0.035, 0.017, shade(back, 1.2), 1)  # brow
         w.tie("head")
         # Ears: a folded leaf, dark inside
@@ -193,7 +193,7 @@ def mule():
             Capsule(f"hl_{side}", (s * 0.15, 0.56, -0.70), 0.060, (s * 0.15, 0.12, -0.64), 0.040),
             Lump(f"hl_{side}", (s * 0.15, 0.05, -0.62), (0.056, 0.055, 0.070)),
         ]
-    brown, dark, pale = (0.090, 0.062, 0.044), (0.022, 0.018, 0.016), (0.260, 0.215, 0.165)
+    brown, dark, pale = of("hair", (0.090, 0.062, 0.044)), (0.022, 0.018, 0.016), of("hair", (0.260, 0.215, 0.165))
 
     def coat(p, n):
         x, y, z = p.x, p.z, -p.y
@@ -229,7 +229,7 @@ def mule():
         m.b.tube([q, q + G(rnd.uniform(-0.03, 0.03), 0.085, -0.045)], [0.016, 0.003], 4, dark)
         m.tie("neck" if t > 0.15 else "chest")
     # Collar, straps and bridle
-    strap = (0.050, 0.030, 0.018)
+    strap = of("leather", (0.050, 0.030, 0.018))
     ring = lambda c, rx, ry, tilt, r, bone, n=20: (m.b.tube([c + G(math.sin(k / n * math.tau) * rx, math.cos(k / n * math.tau) * ry, -math.cos(k / n * math.tau) * tilt) for k in range(n + 1)], [r] * (n + 1), 6, strap), m.tie(bone))
     ring(G(0, 1.13, 0.53), 0.235, 0.325, 0.12, 0.042, "chest")
     ring(G(0, 1.03, 0.10), 0.278, 0.312, 0.0, 0.014, "chest")
@@ -304,8 +304,8 @@ def ogre():
             parts.append(Capsule(hand, (s * 1.54, 0.90 - k * 0.02, z + 0.02), 0.058, (s * 1.38, 0.90 - k * 0.02, z + 0.02), 0.05))
         parts.append(Capsule(hand, (s * 1.33, 1.12, 0.36), 0.075, (s * 1.33, 0.94, 0.58), 0.06))
 
-    skin, deep, pale = (0.185, 0.180, 0.118), (0.085, 0.080, 0.052), (0.285, 0.255, 0.180)
-    sore = (0.20, 0.080, 0.055)
+    skin, deep, pale = of("skin", (0.185, 0.180, 0.118)), of("skin", (0.085, 0.080, 0.052)), of("skin", (0.285, 0.255, 0.180))
+    sore = of("skin", (0.20, 0.080, 0.055))
 
     def hide(p, n):
         x, y, z = p.x, p.z, -p.y
@@ -329,8 +329,8 @@ def ogre():
     o.tie()
 
     rnd = random.Random(2)
-    ivory, dark, leather = (0.36, 0.31, 0.20), (0.012, 0.010, 0.009), (0.075, 0.048, 0.030)
-    iron, rust, rope = (0.070, 0.066, 0.062), (0.130, 0.058, 0.030), (0.20, 0.155, 0.09)
+    ivory, dark, leather = of("bone", (0.36, 0.31, 0.20)), (0.012, 0.010, 0.009), of("leather", (0.075, 0.048, 0.030))
+    iron, rust, rope = of("metal", (0.070, 0.066, 0.062)), (0.130, 0.058, 0.030), of("cloth", (0.20, 0.155, 0.09))
     # Head: jutting jaw with tusks, sunken eyes, torn ears
     o.lump((0, 3.29, 0.82), (0.345, 0.155, 0.30), hide, "jaw", 8, 14)
     o.lump((0, 3.385, 0.90), (0.25, 0.035, 0.20), (0.05, 0.014, 0.012), "jaw", 4, 12)
@@ -339,7 +339,7 @@ def ogre():
         for k in range(3):
             o.spike(G(s * (0.03 + k * 0.055), 3.36, 1.10 - k * 0.012), G(s * (0.03 + k * 0.055), 3.42 + rnd.uniform(0, 0.03), 1.11 - k * 0.012), 0.024, shade(ivory, 0.8), "jaw", 5)
         o.lump((s * 0.135, 3.615, 0.945), (0.062, 0.045, 0.05), dark, "head", 6, 9)
-        o.lump((s * 0.135, 3.612, 0.970), (0.034, 0.027, 0.030), (0.60, 0.42, 0.10), "head", 5, 8)
+        o.lump((s * 0.135, 3.612, 0.970), (0.034, 0.027, 0.030), of("gloss", (0.60, 0.42, 0.10)), "head", 5, 8)
         o.lump((s * 0.045, 3.47, 1.165), (0.022, 0.02, 0.02), dark, "head", 4, 6)
         ear = [G(s * 0.30, 3.66, 0.58), G(s * 0.31, 3.46, 0.60), G(s * 0.50, 3.50, 0.50), G(s * (0.62 if s > 0 else 0.5), 3.70, 0.42)]
         n = (ear[1] - ear[0]).cross(ear[3] - ear[0])
@@ -416,7 +416,7 @@ def ogre():
     # The club: most of a tree, with mine spikes driven through it
     a, z = G(-1.47, 1.06, -0.10), G(-1.52, 0.62, 2.15)
     d = (z - a).normalized()
-    wood = (0.120, 0.088, 0.060)
+    wood = of("wood", (0.120, 0.088, 0.060))
     at = lambda t: a.lerp(z, t)
     o.b.tube([at(t) for t in (0, 0.03, 0.2, 0.4, 0.6, 0.78, 0.92, 1.0)], [0.08, 0.105, 0.095, 0.115, 0.18, 0.25, 0.27, 0.20], 10, wood, 0.22)
     s0 = len(o.b.v) - 10
@@ -483,7 +483,7 @@ def spider():
                 Capsule(f"c{i}_{side}", ankle, 0.027, toe, 0.012),
             ]
     rnd = random.Random(9)
-    hide_, dark, pale = (0.100, 0.082, 0.066), (0.030, 0.025, 0.022), (0.230, 0.205, 0.165)
+    hide_, dark, pale = (of("leather", c) for c in ((0.100, 0.082, 0.066), (0.030, 0.025, 0.022), (0.230, 0.205, 0.165)))
 
     def hide(p, n):
         x, y, z = p.x, p.z, -p.y
@@ -525,7 +525,7 @@ def spider():
     eye = (0.62, 0.70, 0.60)
     for s in (-1, 1):
         for x, y, z, r in ((0.040, 0.715, 0.418, 0.030), (0.092, 0.735, 0.375, 0.022), (0.052, 0.770, 0.375, 0.017), (0.125, 0.700, 0.330, 0.016)):
-            o.lump((s * x, y, z), (r, r, r), (0.010, 0.010, 0.011), "body", 6, 9)
+            o.lump((s * x, y, z), (r, r, r), of("gloss", (0.010, 0.010, 0.011)), "body", 6, 9)
             o.lump((s * x + r * 0.25, y + r * 0.35, z + r * 0.75), (r * 0.34, r * 0.34, r * 0.3), eye, "body", 4, 6)
         jaw = "jaw_l" if s > 0 else "jaw_r"
         o.spike(G(s * 0.075, 0.44, 0.455), G(s * 0.040, 0.265, 0.435), 0.022, (0.016, 0.010, 0.010), jaw, 7, G(s * 0.015, 0, 0.045))

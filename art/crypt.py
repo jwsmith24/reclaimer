@@ -12,23 +12,23 @@ import random
 import bpy  # noqa: F401  (mathutils only exists once bpy is loaded)
 from mathutils import Vector as V, noise
 
-from kit import MOSS, UP, Builder, boulder, compact, mix, out_dir, shade
+from kit import MOSS, UP, Builder, boulder, compact, mix, of, out_dir, shade
 
 OUT = out_dir("crypt")
 CFG = json.load(open("src/config/crypt.json"))
 
-STONE = (0.150, 0.150, 0.146)
-PALE = (0.225, 0.218, 0.200)
+STONE = of("stone", (0.150, 0.150, 0.146))
+PALE = of("stone", (0.225, 0.218, 0.200))
 BLACK = (0.006, 0.006, 0.007)
-WOOD, DARK_WOOD = (0.150, 0.112, 0.078), (0.080, 0.058, 0.040)
-IRON, RUST = (0.060, 0.056, 0.052), (0.130, 0.058, 0.030)
-BONE = (0.400, 0.360, 0.270)
-LEATHER = (0.090, 0.058, 0.036)
-WINE = (0.110, 0.030, 0.030)
+WOOD, DARK_WOOD = of("wood", (0.150, 0.112, 0.078)), of("wood", (0.080, 0.058, 0.040))
+IRON, RUST = of("metal", (0.060, 0.056, 0.052)), (0.130, 0.058, 0.030)
+BONE = of("bone", (0.400, 0.360, 0.270))
+LEATHER = of("leather", (0.090, 0.058, 0.036))
+WINE = of("cloth", (0.110, 0.030, 0.030))
 CHAR = (0.016, 0.015, 0.014)
-GOLD = (0.420, 0.260, 0.070)
+GOLD = of("metal", (0.420, 0.260, 0.070))
 DIRT = (0.046, 0.041, 0.035)
-ROOT = (0.085, 0.066, 0.048)
+ROOT = of("bark", (0.085, 0.066, 0.048))
 WEB = (0.300, 0.300, 0.290)
 
 
