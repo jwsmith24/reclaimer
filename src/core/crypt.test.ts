@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from './game';
+import { pastOpening } from './testing';
 import type { EnemyEntity, GameEvent, PlayerEntity, StructureEntity } from './types';
 import { direction, heading, yawTo } from './world';
 
@@ -8,7 +9,7 @@ const isPerson = (g: Game, id: string) => g.cfg.people.some((who) => who.id === 
 function setup() {
   let t = 1_000_000;
   const game = new Game({ clock: () => t, seed: 1 });
-  game.state.told.push('pell-hello');
+  pastOpening(game);
   const advance = (ms: number) => {
     const end = t + ms;
     while (t < end) {

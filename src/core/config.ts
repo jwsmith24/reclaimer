@@ -442,9 +442,10 @@ export interface PersonConfig {
     close?: string;
     /** A quest that is taken on by hearing this. */
     starts?: string;
-    /** What it costs, from the bag and the stash, what you are given, and what has then happened. */
+    /** What it costs, from the bag and the stash, what you are given, in gear and in gold, and what has then happened. */
     takes?: Partial<Record<Material, number>>;
     gives?: GearId;
+    pays?: number;
     sets?: keyof GameState['flags'];
     /** Quests that wait for it. Worked out from their steps on loading. */
     turnsIn?: string[];

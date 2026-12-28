@@ -3,6 +3,7 @@ import { arrowsOf } from './bag';
 import { loadConfig } from './config';
 import { Game } from './game';
 import { nearestInteraction } from './interact';
+import { pastOpening } from './testing';
 import type { EnemyEntity, GameEvent, PlayerEntity } from './types';
 import { direction, dist, World, yawTo } from './world';
 
@@ -11,7 +12,7 @@ const isPerson = (g: Game, id: string) => g.cfg.people.some((who) => who.id === 
 function setup() {
   let t = 1_000_000;
   const game = new Game({ clock: () => t, seed: 1 });
-  game.state.told.push('pell-hello');
+  pastOpening(game);
   const advance = (ms: number) => {
     const end = t + ms;
     while (t < end) {
@@ -82,7 +83,7 @@ describe('the old hunter', () => {
     findHunter();
     stand(edda.pos.x, edda.pos.z + 1.5);
     use('edda');
-    expect(game.state.told).toEqual(['pell-hello', 'edda-hello', 'edda-bow']);
+    expect(game.state.told).toEqual(['pell-hello', 'pell-ready', 'edda-hello', 'edda-bow']);
     p.bag[0] = { item: 'silk', count: 3 };
     use('edda');
     expect(strung()).toBeNull();

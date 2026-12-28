@@ -215,6 +215,8 @@ export interface When {
   /** People who have gone to where their work is, and people who have not yet. */
   working?: string[];
   idle?: string[];
+  /** With something on in each of these places. */
+  wearing?: EquipSlot[];
   /** Not once any of these has happened. */
   unless?: (keyof GameState['flags'])[];
 }
@@ -224,6 +226,8 @@ export type QuestGoal =
   | { type: 'flag'; flag: keyof GameState['flags'] }
   /** In the bag, or for materials in the stash too. */
   | { type: 'carrying'; item: ItemId; count?: number }
+  /** Anything at all there. */
+  | { type: 'wearing'; slot: EquipSlot }
   /** So many of these kinds, or of one pack, killed since the quest was taken on. */
   | { type: 'slain'; enemies?: EnemyType[]; pack?: string; count: number }
   | { type: 'near'; place: 'camp' | 'ridge'; range: number }

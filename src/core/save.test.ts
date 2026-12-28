@@ -106,6 +106,23 @@ describe('saving', () => {
     expect(later.state.map.hexes.find((h) => h.id === 'ridge')!.status).toBe('teaser');
   });
 
+  it('lets whoever had the contract before there was an opening go on with it, and sends anybody else to the forge', () => {
+    const old = (told: string[], mine: number[]) => {
+      const { game } = at(START);
+      const save = JSON.parse(JSON.stringify(game.save())) as Save;
+      Object.assign(save, { version: 4, told, quests: [{ id: 'mine', status: 'active', have: mine, readyAt: 0 }] });
+      const again = reopen(save, START).game;
+      again.tick();
+      return Object.fromEntries(again.state.quests.map((q) => [q.id, q]));
+    };
+    const met = old(['pell-hello'], [1, 1, 0, 0, 0]);
+    expect(met.gear.status).toBe('done');
+    expect(met.mine).toMatchObject({ status: 'active', steps: [{ have: 1 }, { have: 0 }, { have: 0 }, { have: 0 }] });
+    const fresh = old([], [0, 0, 0, 0, 0]);
+    expect(fresh.gear.status).toBe('active');
+    expect(fresh.mine.status).toBe('offered');
+  });
+
   it('turns a wooden sword from before into a worn one, wherever it was', () => {
     const { game } = underWay();
     const old = JSON.parse(JSON.stringify(game.save())) as Save;

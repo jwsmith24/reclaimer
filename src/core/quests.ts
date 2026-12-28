@@ -56,6 +56,8 @@ export function goalProgress(g: QuestGoal, state: GameState, p: PlayerEntity, cf
       return +state.flags[g.flag];
     case 'carrying':
       return Math.min(stepNeeds(g), bagCount(p.bag, g.item) + (isMaterial(g.item) ? state.stash[g.item] : 0));
+    case 'wearing':
+      return +!!p.equipment[g.slot];
     case 'near':
       return +(dist(p.pos, cfg.zone[g.place]) <= g.range);
     case 'inside':

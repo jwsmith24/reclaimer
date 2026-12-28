@@ -1606,8 +1606,10 @@ export class Game {
       for (const [m, n] of Object.entries(next.takes ?? {}) as [Material, number][]) this.state.stash[m] -= n - bagRemove(p.bag, m, n);
       if (next.gives) this.giveGear(p, next.gives);
       if (next.sets) this.state.flags[next.sets] = true;
-      if (next.starts) this.beginQuest(next.starts);
+      this.pay(p, next.pays ?? 0);
+      // One quest may end where the next begins.
       this.updateQuests();
+      if (next.starts) this.beginQuest(next.starts);
     }
     const small = who.smallTalk.flatMap((t, i) => (holds(t.when, this.state) ? [i] : []));
     const talk = next?.id ?? String(small[this.smallTalks++ % small.length]);

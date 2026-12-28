@@ -85,6 +85,7 @@ export const holds = (when: When | undefined, s: Story): boolean =>
   ((when.flags ?? []).every((f) => s.flags[f]) &&
     (when.told ?? []).every((t) => s.told.includes(t)) &&
     Object.entries(when.have ?? {}).every(([m, n]) => stockOf(s, s.entities[s.playerId] as PlayerEntity, m as Material) >= n) &&
+    (when.wearing ?? []).every((slot) => (s.entities[s.playerId] as PlayerEntity).equipment[slot]) &&
     (when.working ?? []).every((id) => isWorking(id, s)) &&
     !(when.idle ?? []).some((id) => isWorking(id, s)) &&
     (when.jobs ?? []).every((id) => s.jobs.includes(id)) &&

@@ -8,11 +8,18 @@ import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic,
 import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, Quest, Stats, UpgradeId, Vec2 } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 /** By version: turns a save of that version into the next. Up to 2 the player was lord of an outpost, and there is no making a hired hand of that. */
 const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
   // There were wooden swords, worn, carried or lying in a dropped pack.
   3: (old) => JSON.parse(JSON.stringify(old).replaceAll('"woodenSword"', '"wornBlade"')) as Record<string, unknown>,
+  // Pell gave out the contract for the mine at once. Whoever has it already is past being sent to the forge.
+  4: (old) => {
+    const told = arr(old.told);
+    const met = told.includes('pell-hello');
+    const quests = arr(old.quests).map(obj).map((q) => (q.id === 'mine' ? { ...q, status: met ? q.status : 'offered', have: arr(q.have).slice(1) } : q));
+    return met ? { ...old, told: [...told, 'pell-ready'], quests: [...quests, { id: 'gear', status: 'done', have: [1, 1, 5, 1, 1] }] } : { ...old, quests };
+  },
 };
 
 export interface Save {

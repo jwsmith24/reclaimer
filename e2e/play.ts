@@ -77,7 +77,7 @@ export class Play {
     });
   }
 
-  /** Begins a new game, in town and with Pell already seen, unless it is about the road there or about Pell. */
+  /** Begins a new game, in town and with the contract for the mine in hand, unless it is about the road there or about Pell. */
   async start(name = '', from: 'town' | 'pell' | 'road' = 'town') {
     await this.page.goto('/');
     await this.begin(name);
@@ -86,8 +86,13 @@ export class Play {
     // Until the page has caught up, it holds the hero to the wagon.
     await expect(this.page.locator('.skip-ride')).toHaveCount(0);
     if (from === 'pell') return;
-    await this.page.evaluate(() => window.__reclaimer.game.state.told.push('pell-hello'));
-    await expect(this.page.locator('.quest-tracker')).not.toContainText('See Pell');
+    await this.page.evaluate(() => {
+      const { state } = window.__reclaimer.game;
+      state.told.push('pell-hello', 'pell-ready');
+      state.quests.find((q) => q.id === 'gear')!.status = 'done';
+      state.quests.find((q) => q.id === 'mine')!.status = 'active';
+    });
+    await expect(this.page.locator('.quest-tracker')).toContainText('Clear the Mine');
   }
 
   /** Takes the contract, from the opening screen. */
