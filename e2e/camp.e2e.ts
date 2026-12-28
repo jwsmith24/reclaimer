@@ -11,13 +11,13 @@ test('the fire is lit with wood from the young pines, and lights the forge as we
   await play.start('', 'cold');
   await expect(page.locator('.zone-label')).toContainText("Harrow's Watch");
   const tracker = page.locator('.quest-tracker');
-  await expect(tracker).toContainText('Chop wood');
+  await expect(tracker).toContainText('Chop young pines');
   await play.use('campfire', 'Light');
   await expect(page.locator('.notices')).toContainText('You need 3 wood');
   await play.use('tree', 'Chop');
   await expect.poll(async () => (await play.state()).bag.join()).toMatch(/^wood/);
   await play.give([{ item: 'wood', count: 3 }]);
-  await expect(tracker).toContainText('Light the campfire');
+  await expect(tracker).toContainText('Use the campfire');
   await play.use('campfire', 'Light');
   await expect(tracker).not.toContainText('Light the Campfire');
   await expect.poll(async () => (await play.state()).bag).toEqual([]);
@@ -32,7 +32,7 @@ test('the fire is lit with wood from the young pines, and lights the forge as we
   await expect(play.modal).toContainText('Your bag');
 });
 
-test('heartwood is felled in the north, sent home in the crate, and answered with an anvil', async ({ play, page }) => {
+test('heartwood is chopped in the north, sent home in the crate, and answered with an anvil', async ({ play, page }) => {
   await play.start();
   await play.practise(300);
   await play.give([{ item: 'ironAxe', count: 1 }]);
@@ -52,9 +52,9 @@ test('heartwood is felled in the north, sent home in the crate, and answered wit
   await play.say('Send 9');
   await expect(play.modal).toContainText('12 of 12');
   await play.closeModal();
-  await expect(page.locator('.quest-banner')).toContainText('Order filled', { timeout: 20_000 });
+  await expect(page.locator('.quest-banner')).toContainText('Order complete', { timeout: 20_000 });
   await play.use('forge', 'Craft');
-  await expect(play.modal).toContainText('anvil');
+  await expect(play.modal).toContainText('Broad Blade');
 });
 
 test('a new game starts by stepping out of the gate, which any key cuts short', async ({ play, page }) => {
@@ -164,7 +164,7 @@ test('a lost pack is marked on the map until you have it back', async ({ play, p
 
 test('the goblin totem can be burnt', async ({ play, page }) => {
   await play.start('', 'cold');
-  await play.use('goblin-totem', 'Set on fire');
+  await play.use('goblin-totem', 'Burn');
   await expect.poll(() => page.evaluate(() => window.__reclaimer.game.state.jobs)).toEqual(['goblin-totem']);
 });
 
