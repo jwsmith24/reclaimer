@@ -203,7 +203,7 @@ export function surfaceMaterial(): THREE.MeshStandardMaterial {
         // The sky behind catches on the edges, and lifts them off a dark wood.
         float edge = pow(1.0 - saturate(dot(nonPerturbedNormal, geometryViewDir)), 3.0);
         float up = saturate(0.6 + 0.6 * dot(nonPerturbedNormal, hemisphereLights[0].direction));
-        reflectedLight.indirectSpecular += vLook.w * edge * up * hemisphereLights[0].skyColor * (0.01 + 0.6 * diffuseColor.rgb);
+        reflectedLight.indirectSpecular += vLook.w * edge * up * hemisphereLights[0].skyColor * (0.05 + 1.5 * diffuseColor.rgb);
       #endif`,
     );
     s.fragmentShader = f;

@@ -487,6 +487,8 @@ function Telegraph({ sp, radius, name, color = '#ff3a20' }: { sp: EnemySpecialCo
     <mesh ref={mesh} geometry={geo} rotation={[-Math.PI / 2, 0, 0]} name={name} visible={false} renderOrder={2} frustumCulled={false}>
       <meshBasicMaterial
         color={color}
+        // The same color however bright the place is
+        toneMapped={false}
         transparent
         opacity={0.35}
         depthWrite={false}
@@ -746,8 +748,8 @@ function EnemyModel({ id }: { id: string }) {
       {/* Gold, like the cast bar and the glow, for those that can be kicked */}
       {specials.filter((sp) => !sp.arrowSpeed).map((sp) => (
         <group key={sp.id}>
-          <Telegraph name={sp.id} sp={sp} radius={radius} color={sp.interruptible ? '#ff9a20' : undefined} />
-          {sp.interruptible && <Telegraph name={`${sp.id}-fill`} sp={sp} radius={radius} color="#ff9a20" />}
+          <Telegraph name={sp.id} sp={sp} radius={radius} color={sp.interruptible ? '#ffbe1a' : undefined} />
+          {sp.interruptible && <Telegraph name={`${sp.id}-fill`} sp={sp} radius={radius} color="#ffbe1a" />}
         </group>
       ))}
     </group>

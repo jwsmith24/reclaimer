@@ -48,9 +48,10 @@ const WINDOW = `
 /**
  * Vertex-colored material for the forest models. Needles are single triangles with normals
  * that point out of the crown; the usual flip for back faces would turn half of them black.
- * `sway` bends the model in the wind, more the higher up a vertex is.
+ * `sway` bends the model in the wind, more the higher up a vertex is. `rim` is how brightly the
+ * edges catch the sky, for bodies that have to stand out from the ground.
  */
-export function forestMaterial(sway = 0, windowed = false): THREE.MeshLambertMaterial {
+export function forestMaterial(sway = 0, windowed = false, rim = 0): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     s.uniforms.uWind = wind;
@@ -64,6 +65,17 @@ export function forestMaterial(sway = 0, windowed = false): THREE.MeshLambertMat
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 uHero;\nuniform float uGround;')
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${WINDOW}`);
+    }
+    if (rim) {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        #if NUM_HEMI_LIGHTS > 0
+          float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
+          float up = saturate(0.6 + 0.6 * dot(normal, hemisphereLights[0].direction));
+          reflectedLight.indirectDiffuse += ${rim.toFixed(3)} * edge * up * hemisphereLights[0].skyColor * (0.05 + 1.5 * diffuseColor.rgb);
+        #endif`,
+      );
     }
     if (!sway) return;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace(
@@ -79,7 +91,7 @@ export function forestMaterial(sway = 0, windowed = false): THREE.MeshLambertMat
       transformed.z += bend * 0.6 * sin(uWind * 0.7 + phase * 1.7);`,
     );
   };
-  m.customProgramCacheKey = () => `forest-${sway}-${windowed}`;
+  m.customProgramCacheKey = () => `forest-${sway}-${windowed}-${rim}`;
   return m;
 }
 

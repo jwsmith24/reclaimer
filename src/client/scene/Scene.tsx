@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Below } from '../../core/types';
@@ -19,6 +19,8 @@ import { loadProgress, SceneReady } from './assets';
 
 const MIST = '#87919a';
 const DARKNESS = '#07080a';
+/** How much light the camera lets in. Mist is mixed in after this, so it stays the same gray whatever this is. */
+const EXPOSURE = { above: 1.6, below: 1 };
 /** Below ground the camera stays this close, or the far walls would be lost in the dark. */
 const BELOW_CAM_DIST = 13;
 
@@ -86,8 +88,8 @@ function Sun({ visible }: { visible: boolean }) {
       ref={light}
       name="sun"
       visible={visible}
-      intensity={2.1}
-      color="#e9e4d8"
+      intensity={3.6}
+      color="#ffe8c8"
       castShadow
       shadow-mapSize={[2048, 2048]}
       shadow-camera-left={-45}
@@ -100,6 +102,15 @@ function Sun({ visible }: { visible: boolean }) {
       shadow-normalBias={0.05}
     />
   );
+}
+
+/** The eye opens up under the gray sky. Below, the dark stays dark. */
+function Exposure({ below }: { below: boolean }) {
+  const { gl } = useThree();
+  useLayoutEffect(() => {
+    gl.toneMappingExposure = below ? EXPOSURE.below : EXPOSURE.above;
+  }, [gl, below]);
+  return null;
 }
 
 /** A ring on the ground where a tap has sent the hero. */
@@ -200,10 +211,15 @@ export function Scene() {
   const below = useBelow();
   return (
     <>
-      {/* Cold overcast: weak pale sun, gray sky light, and mist that eats the treeline. Below, only firelight. */}
+      {/* A break in the overcast: a warm sun over cooler, weaker sky light, so that shapes turn from light to shade, and mist that eats the treeline. Below, only firelight. */}
       <color attach="background" args={[below ? DARKNESS : MIST]} />
       <fog attach="fog" args={below ? [DARKNESS, 14, 38] : [MIST, 12, MIST_END]} />
-      <hemisphereLight args={['#b9c6d2', '#4a463a', 2.4]} intensity={below === 'mine' ? 1.25 : below ? 0.55 : 2.4} />
+      <hemisphereLight
+        color={below ? '#b9c6d2' : '#a9c0da'}
+        groundColor="#4a463a"
+        intensity={below === 'mine' ? 1.25 : below ? 0.55 : 2}
+      />
+      <Exposure below={!!below} />
       <Sun visible={!below} />
       <Lens />
       <CameraRig />
