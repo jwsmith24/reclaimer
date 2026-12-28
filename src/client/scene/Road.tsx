@@ -51,6 +51,7 @@ function Mule({ side, seed }: { side: number; seed: number }) {
     const y = world.heightAt(x, z);
     const seen = view.sees(x, y + 0.9, z, 1.8);
     rig.show(seen, seen || view.seesShadow(x, y + 0.9, z, 1.8));
+    rig.detail(view.distance(x, y + 0.9, z));
     if (!seen) return;
     group.current.position.set(x, y + 0.02 * Math.abs(Math.sin(m.stride * Math.PI * 2)) * m.go, z);
     poseMule(rig, clock.elapsedTime + seed * 7, m.stride, m.go);

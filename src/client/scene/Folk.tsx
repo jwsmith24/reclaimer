@@ -357,6 +357,7 @@ function Person({ who }: { who: PersonConfig }) {
     overlay.setPosition(who.id, x, y, z);
     const seen = view.sees(x, y + 0.9, z, 1.4);
     rig.show(seen, seen || view.seesShadow(x, y + 0.9, z, 1.4));
+    rig.detail(view.distance(x, y + 0.9, z));
     if (!seen) return;
     const m = mood.current;
     // Round to where she is going, where the rest never turn at all

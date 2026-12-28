@@ -83,6 +83,30 @@ export function forestMaterial(sway = 0, windowed = false): THREE.MeshLambertMat
   return m;
 }
 
+const alike = new Map<string, THREE.Material>();
+
+/** The one material that everything drawn this way shares. Its twin has the glow of something under the pointer. */
+function sharedMaterial(sway: number, windowed: boolean, lit = false): THREE.Material {
+  const key = `${sway} ${windowed} ${lit}`;
+  let m = alike.get(key);
+  if (!m) {
+    const made = forestMaterial(sway, windowed);
+    if (lit) made.emissive.set('#ffe9a0').multiplyScalar(0.1);
+    made.userData = { lit, twin: () => sharedMaterial(sway, windowed, !lit) };
+    alike.set(key, (m = made));
+  }
+  return m;
+}
+
+/** Makes our own models in a group glow, or stop. */
+export function light(group: THREE.Object3D, lit: boolean) {
+  group.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    const look = (mesh.material as THREE.Material | undefined)?.userData;
+    if (look?.twin && look.lit !== lit) mesh.material = look.twin();
+  });
+}
+
 const baked = new WeakMap<THREE.Object3D, THREE.BufferGeometry>();
 
 /** A model's shape. Everything that shows the model shares the one copy, so never change it. */
@@ -94,12 +118,48 @@ export function geometryOf({ scene }: { scene: THREE.Object3D }): THREE.BufferGe
 
 type OwnModelProps = { name: string; scale?: number; sway?: number } & Omit<ThreeElements['mesh'], 'scale'>;
 
-/** One of our own models placed in the world, with its own material so hover glow stays per entity. */
+/** One of our own models placed in the world. */
 export function OwnModel({ path, scale = 1, sway = 0, ...props }: Omit<OwnModelProps, 'name'> & { path: string }) {
   const gltf = useGltf(path);
   const windowed = useContext(Windowed);
-  const { geometry, material } = useMemo(() => ({ geometry: geometryOf(gltf), material: forestMaterial(sway, windowed) }), [gltf, sway, windowed]);
-  return <mesh geometry={geometry} material={material} scale={scale} castShadow receiveShadow {...props} />;
+  return <mesh geometry={geometryOf(gltf)} material={sharedMaterial(sway, windowed)} scale={scale} castShadow receiveShadow {...props} />;
+}
+
+export interface Spot {
+  position: [number, number, number];
+  rotation: [number, number, number];
+  scale: number;
+}
+/** Sorts things into groups by name. */
+export function groups<T, K>(all: readonly T[], of: (t: T) => K): [K, T[]][] {
+  const by = new Map<K, T[]>();
+  for (const t of all) by.set(of(t), [...(by.get(of(t)) ?? []), t]);
+  return [...by];
+}
+
+/** How wide an area is drawn together, in meters. */
+const LOT = 30;
+
+/** A model that lies about in many places, for next to nothing: all that are near each other are drawn at once. Fixed for good. */
+export function Repeated({ path, spots }: { path: string; spots: Spot[] }) {
+  const gltf = useGltf(path);
+  const lots = useMemo(() => {
+    const o = new THREE.Object3D();
+    return groups(spots, ({ position: [x, , z] }) => `${Math.floor(x / LOT)} ${Math.floor(z / LOT)}`).map(([, lot]) => {
+      const mesh = new THREE.InstancedMesh(geometryOf(gltf), sharedMaterial(0, false), lot.length);
+      lot.forEach(({ position, rotation, scale }, i) => {
+        o.position.set(...position);
+        o.rotation.set(...rotation);
+        o.scale.setScalar(scale);
+        o.updateMatrix();
+        mesh.setMatrixAt(i, o.matrix);
+      });
+      mesh.computeBoundingSphere();
+      mesh.castShadow = mesh.receiveShadow = true;
+      return mesh;
+    });
+  }, [gltf, spots]);
+  return lots.map((mesh, i) => <primitive key={i} object={mesh} />);
 }
 
 export const ForestModel = ({ name, ...props }: OwnModelProps) => <OwnModel path={model(name)} {...props} />;

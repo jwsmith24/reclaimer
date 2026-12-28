@@ -15,11 +15,11 @@ from mathutils import Vector as V, noise
 import hero
 from body import Capsule, Creature, G, Lump
 from hero import BONES, Looks, along, band, head_point, headed, skin_of
-from kit import UP, mix, out_dir, shade
+from kit import UP, mix, of, out_dir, shade
 
 OUT = out_dir("folk")
-WOODEN, IRON, BRASS = (0.135, 0.088, 0.052), (0.046, 0.046, 0.048), (0.200, 0.140, 0.055)
-SHOE = (0.050, 0.032, 0.021)
+WOODEN, IRON, BRASS = (0.135, 0.088, 0.052), of("metal", (0.046, 0.046, 0.048)), of("metal", (0.200, 0.140, 0.055))
+SHOE = of("leather", (0.050, 0.032, 0.021))
 
 
 def torso(o=0.0, wide=1.0):
@@ -92,6 +92,7 @@ def bell(waist, hem, wide, o=0.0, folds=11, deep=0.022):
 
 
 def cloth(color, coarse=0.5, weave=0.0):
+    color = of("cloth", color)
     return lambda p, n: shade(color, 1.0 + coarse * noise.noise(p * 7) + 0.28 * noise.noise(p * 26) + weave * math.sin(p.z * 260))
 
 
@@ -99,7 +100,7 @@ def shoes(c):
     for side, s in (("l", 1), ("r", -1)):
         c.lump((s * 0.112, 0.045, 0.045), (0.045, 0.040, 0.118), SHOE, f"ft_{side}", 7, 12)
         c.lump((s * 0.112, 0.012, 0.045), (0.048, 0.012, 0.122), shade(SHOE, 0.45), f"ft_{side}", 4, 12)
-        c.b.tube([G(s * 0.110, y, -0.025) for y in (0.05, 0.12, 0.40)], [0.040, 0.034, 0.048], 10, (0.12, 0.11, 0.095))
+        c.b.tube([G(s * 0.110, y, -0.025) for y in (0.05, 0.12, 0.40)], [0.040, 0.034, 0.048], 10, of("cloth", (0.12, 0.11, 0.095)))
         c.tie(f"sh_{side}")
 
 
@@ -346,7 +347,8 @@ def anna():
     """The scholar: thirty-odd, plain wool, a shawl for the road, one long braid, a satchel full of paper and a notebook that is never shut."""
     who = Looks(skin=(0.355, 0.215, 0.150), flush=(0.320, 0.120, 0.090), stubble=None, hair=(0.092, 0.036, 0.016), iris=(0.050, 0.085, 0.060), scar=False, seed=6,
                 neck=0.90, jaw=0.91, brow=0.25, nose=0.74, slim=0.80, lips=1.25, chin=0.75, hollows=0.4, cheeks=0.20, lids=0.5, mouth=0.80, brows=64)
-    dress, shift, shawl = (0.074, 0.082, 0.050), (0.225, 0.205, 0.170), (0.120, 0.062, 0.036)
+    dress, shift, shawl = (of("cloth", c) for c in ((0.074, 0.082, 0.050), (0.225, 0.205, 0.170), (0.120, 0.062, 0.036)))
+    lace, strap, purse, cover = (of("leather", c) for c in ((0.05, 0.03, 0.02), (0.070, 0.042, 0.026), (0.110, 0.070, 0.042), (0.050, 0.070, 0.095)))
     parts = torso() + arms() + hero.head_parts()
     for side, s in (("l", 1), ("r", -1)):
         parts.append(Lump(f"hand_{side}", (s * 0.335, 0.87, 0.045), (0.035, 0.05, 0.05)))
@@ -364,8 +366,8 @@ def anna():
         y = 1.385 + k * 0.028
         w = 0.010 + (y - 1.36) * 0.36
         z = next(z for z in (0.3 - 0.003 * q for q in range(100)) if min(p.distance(G(w, y, z)) for p in torso(0.006)) < 0.004 or z < 0)
-        strand(c, [(-w, y, z), (w, y + 0.018, z)], [0.0028, 0.0028], (0.05, 0.03, 0.02), 4)
-        strand(c, [(w, y, z), (-w, y + 0.018, z)], [0.0028, 0.0028], (0.05, 0.03, 0.02), 4)
+        strand(c, [(-w, y, z), (w, y + 0.018, z)], [0.0028, 0.0028], lace, 4)
+        strand(c, [(w, y, z), (-w, y + 0.018, z)], [0.0028, 0.0028], lace, 4)
     c.tie("chest")
     neckband(c, torso(0.003), 0.068, 0.068, 0.004, shift)
     for side in "lr":
@@ -377,13 +379,13 @@ def anna():
     c.b.sheet(lambda u, v: skirt((0.5 - u) * math.tau + math.pi, v), 80, 14, muddy, 0.7)
     c.tie(follow)
     A = [k / 36 * math.tau for k in range(37)]
-    band(c, [skirt(a, 0.0) + G(math.sin(a) * 0.014, 0.004, math.cos(a) * 0.014) for a in A], [G(math.sin(a), 0, math.cos(a)) for a in A], 0.034, (0.070, 0.042, 0.026), "hips", UP)
+    band(c, [skirt(a, 0.0) + G(math.sin(a) * 0.014, 0.004, math.cos(a) * 0.014) for a in A], [G(math.sin(a), 0, math.cos(a)) for a in A], 0.034, strap, "hips", UP)
     # A purse at the belt
-    c.lump((0.150, 1.015, 0.070), (0.034, 0.048, 0.026), (0.110, 0.070, 0.042), "hips", 7, 12)
-    strand(c, [(0.135, 1.095, 0.076), (0.150, 1.055, 0.080)], [0.005, 0.007], (0.06, 0.036, 0.022))
+    c.lump((0.150, 1.015, 0.070), (0.034, 0.048, 0.026), purse, "hips", 7, 12)
+    strand(c, [(0.135, 1.095, 0.076), (0.150, 1.055, 0.080)], [0.005, 0.007], strap)
     c.tie("hips")
     # A satchel on the other side, with more paper in it than it was made for
-    hide, flap = (0.105, 0.055, 0.028), (0.080, 0.040, 0.020)
+    hide, flap = of("leather", (0.105, 0.055, 0.028)), of("leather", (0.080, 0.040, 0.020))
     c.b.box(G(-0.215, 0.800, 0.010), G(-0.200, 1.010, 0.010), 0.075, 0.250, hide, 3, 0.004)
     c.b.box(G(-0.256, 0.880, 0.010), G(-0.238, 1.022, 0.010), 0.012, 0.262, flap, 3, 0.003)
     c.b.box(G(-0.252, 1.020, 0.010), G(-0.165, 1.022, 0.010), 0.012, 0.262, flap, 2, 0.002)
@@ -397,7 +399,7 @@ def anna():
     o = G(0.332, 0.865, 0.045)
     c.b.box(o + G(-0.030, 0, -0.085), o + G(-0.030, 0, 0.085), 0.020, 0.115, (0.360, 0.320, 0.240), 2)
     for s in (-1, 1):
-        c.b.box(o + G(-0.030 + s * 0.013, 0, -0.092), o + G(-0.030 + s * 0.013, 0, 0.092), 0.006, 0.124, (0.050, 0.070, 0.095), 2)
+        c.b.box(o + G(-0.030 + s * 0.013, 0, -0.092), o + G(-0.030 + s * 0.013, 0, 0.092), 0.006, 0.124, cover, 2)
     c.tie("hand_l")
 
     # Shawl: round the shoulders, pinned on the chest, its point down the back

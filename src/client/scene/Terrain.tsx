@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { use, useMemo } from 'react';
 import * as THREE from 'three';
 import { useLoader } from '@react-three/fiber';
 import { modelUrl } from './assets';
@@ -7,12 +7,30 @@ import { clickGround } from './common';
 import { trod } from './ground';
 import { mulberry32 } from '../../core/world';
 
+const c = (hex: string) => new THREE.Color(hex);
+/** What the ground is made of, each in two shades that it wavers between. Read once: there are a lot of points to color. */
+const CAMP = [c('#675f52'), c('#55534a')] as const;
+const OUTSIDE = [c('#3a412e'), c('#454a36')] as const;
+/** Grazed short round the houses */
+const GRAZED = [c('#5a5a3b'), c('#4d4a34')] as const;
+const WOODS = [c('#56603d'), c('#4a4a34')] as const;
+const TROD = [c('#6b5c47'), c('#524838')] as const;
+const RUT = c('#3f3528');
+const YARD = c('#5d5240');
+const FIRESIDE = c('#5f5140');
+const BANK = c('#463f2e');
+const GRAVEL = c('#4b4a40');
+const STONY = c('#66645f');
 const tmp = new THREE.Color();
-const mud = new THREE.Color();
 const oreNodes = world.zone.nodes.filter((n) => n.type === 'rock' || n.type === 'richOre');
 const STONY_RADIUS = 4.5;
 const WIDTH = 240;
 const DEPTH = 315;
+/** How many squares that is each way, 1.5 m across. */
+const COLS = 160;
+const ROWS = 210;
+/** The ground is drawn in tiles of this many squares by this many, so that what is behind the camera can be left out. */
+const TILE = 32;
 /** Of the whole map, which reaches further north than south. */
 const MIDDLE = 29.5;
 
@@ -22,106 +40,140 @@ function colorAt(x: number, z: number, n: number, out: THREE.Color) {
   const camp = Math.hypot(x - zone.camp.x, z - zone.camp.z) < zone.camp.radius;
   const f = zone.forest;
   const outside = x < f.minX || x > f.maxX || z > f.maxZ || (z < f.minZ && !inTown);
-  if (camp) out.set('#675f52').lerp(tmp.set('#55534a'), n);
-  else if (outside) out.set('#3a412e').lerp(tmp.set('#454a36'), n);
-  // Grazed short round the houses
-  else if (z < f.minZ) out.set('#5a5a3b').lerp(tmp.set('#4d4a34'), n);
-  else out.set('#56603d').lerp(tmp.set('#4a4a34'), n);
+  const [light, dark] = camp ? CAMP : outside ? OUTSIDE : z < f.minZ ? GRAZED : WOODS;
+  out.copy(light).lerp(dark, n);
   if (z < 32) {
     const bare = trod(x, z);
-    if (bare > 0) out.lerp(tmp.set('#6b5c47').lerp(mud.set('#524838'), n), bare * (z > 0 ? 0.9 - z / 50 : 0.92));
+    if (bare > 0) out.lerp(tmp.copy(TROD[0]).lerp(TROD[1], n), bare * (z > 0 ? 0.9 - z / 50 : 0.92));
     // The road has two ruts in it.
     const rut = Math.abs(Math.abs(z - zone.road.z) - 0.98);
-    if (rut < 0.8) out.lerp(tmp.set('#3f3528'), 0.55 * (1 - rut / 0.8));
+    if (rut < 0.8) out.lerp(RUT, 0.55 * (1 - rut / 0.8));
   }
   // Trampled bare by goblins, in front of the crypt.
   const { door } = zone.crypt;
   const yard = Math.hypot(x - door.x + 4, z - door.z);
-  if (yard < 9) out.lerp(tmp.set('#5d5240'), 0.8 * Math.min(1, (9 - yard) / 4));
+  if (yard < 9) out.lerp(YARD, 0.8 * Math.min(1, (9 - yard) / 4));
   // And round their fires.
-  for (const c of zone.camps) {
-    const near = Math.hypot(x - c.fire.x, z - c.fire.z);
-    if (near < 9) out.lerp(tmp.set('#5f5140'), 0.85 * Math.min(1, (9 - near) / 5));
+  for (const { fire } of zone.camps) {
+    const near = Math.hypot(x - fire.x, z - fire.z);
+    if (near < 9) out.lerp(FIRESIDE, 0.85 * Math.min(1, (9 - near) / 5));
   }
   const water = world.toStream({ x, z });
   // Wet banks, and gravel under the water
-  if (water) out.lerp(tmp.set(water.gap < 1.5 ? '#4b4a40' : '#463f2e'), 0.85 * Math.min(1, (3.6 - water.gap) / 1.4));
+  if (water) out.lerp(water.gap < 1.5 ? GRAVEL : BANK, 0.85 * Math.min(1, (3.6 - water.gap) / 1.4));
   // Thin, stony soil around ore, so a cluster reads as one outcrop.
-  const ore = Math.min(...oreNodes.map((o) => Math.hypot(x - o.x, z - o.z)));
-  if (ore < STONY_RADIUS) out.lerp(tmp.set('#66645f'), 0.85 * Math.min(1, (STONY_RADIUS - ore) / 2));
+  let ore = Infinity;
+  for (const o of oreNodes) ore = Math.min(ore, Math.hypot(x - o.x, z - o.z));
+  if (ore < STONY_RADIUS) out.lerp(STONY, 0.85 * Math.min(1, (STONY_RADIUS - ore) / 2));
 }
 
 /** Each square of the ground is cut into this many by this many near the stream, whose banks are steeper than the rest can show. */
 const CUTS = 5;
 
-/** The same ground, with small squares in place of large ones along the stream. */
-function finer(g: THREE.BufferGeometry) {
-  const pos = g.attributes.position;
-  const uvs = g.attributes.uv;
-  const old = g.index!.array;
-  const index: number[] = [];
+/** The most time to spend on the ground without a break, in milliseconds. */
+const SPELL = 10;
+
+/** The ground, in tiles that share their points. It is a lot of work, so it's done in short spells while the models download. */
+async function makeGround(): Promise<THREE.BufferGeometry[]> {
+  let since = performance.now();
+  const tired = () => performance.now() - since > SPELL;
+  const rest = async () => {
+    await new Promise((done) => setTimeout(done));
+    since = performance.now();
+  };
+
+  const plane = new THREE.PlaneGeometry(WIDTH, DEPTH, COLS, ROWS);
+  plane.rotateX(-Math.PI / 2);
+  plane.translate(0, 0, MIDDLE);
+  const pos = plane.attributes.position as THREE.BufferAttribute;
+  const across = COLS + 1;
+  const rand = mulberry32(99);
+  const tint = new THREE.Color();
+  const color: number[] = [];
+  const wet = new Uint8Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    if (i % 32 === 0 && tired()) await rest();
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    pos.setY(i, world.groundAt(x, z));
+    colorAt(x, z, rand() * 0.6, tint);
+    color.push(tint.r, tint.g, tint.b);
+    if (world.toStream({ x, z })) wet[i] = 1;
+  }
+  plane.computeVertexNormals();
   const at = Array.from(pos.array);
-  const color = Array.from(g.attributes.color.array);
-  const normal = Array.from(g.attributes.normal.array);
-  const uv = Array.from(uvs.array);
-  const c = new THREE.Color();
+  const normal = Array.from(plane.attributes.normal.array);
+  const uv = Array.from(plane.attributes.uv.array);
+
+  // The points of the small squares, by where they are on a grid that fine. Neighbors share them, and the heights around them.
+  const wide = COLS * CUTS + 3;
+  const step = [WIDTH / COLS / CUTS, DEPTH / ROWS / CUTS];
+  const xAt = (i: number) => i * step[0] - WIDTH / 2;
+  const zAt = (j: number) => j * step[1] - DEPTH / 2 + MIDDLE;
+  const heights = new Map<number, number>();
+  const height = (i: number, j: number) => {
+    const key = (j + 1) * wide + i + 1;
+    let y = heights.get(key);
+    if (y === undefined) heights.set(key, (y = world.groundAt(xAt(i), zAt(j))));
+    return y;
+  };
+  const points = new Map<number, number>();
   const n = new THREE.Vector3();
-  const rand = mulberry32(98);
-  // Two triangles to a square: a, b, d and b, c, d, with a and c across from each other
-  for (let i = 0; i < old.length; i += 6) {
-    const [a, b] = [old[i], old[i + 1]];
-    const over = old[i + 4];
-    const x = pos.getX(a);
-    const z = pos.getZ(a);
-    const dx = pos.getX(over) - x;
-    const dz = pos.getZ(over) - z;
-    if (!world.toStream({ x: x + dx / 2, z: z + dz / 2 }) && !world.toStream({ x, z }) && !world.toStream({ x: x + dx, z: z + dz }) && !world.toStream({ x: pos.getX(b), z: pos.getZ(b) }) && !world.toStream({ x: x + dx, z })) {
-      for (let k = 0; k < 6; k++) index.push(old[i + k]);
-      continue;
-    }
-    const first = at.length / 3;
-    for (let r = 0; r <= CUTS; r++) {
-      for (let s = 0; s <= CUTS; s++) {
-        const px = x + (dx * s) / CUTS;
-        const pz = z + (dz * r) / CUTS;
-        at.push(px, world.groundAt(px, pz), pz);
-        n.set(world.groundAt(px - 0.2, pz) - world.groundAt(px + 0.2, pz), 0.4, world.groundAt(px, pz - 0.2) - world.groundAt(px, pz + 0.2)).normalize();
-        normal.push(n.x, n.y, n.z);
-        colorAt(px, pz, rand() * 0.6, c);
-        color.push(c.r, c.g, c.b);
-        uv.push(uvs.getX(a) + ((uvs.getX(over) - uvs.getX(a)) * s) / CUTS, uvs.getY(a) + ((uvs.getY(over) - uvs.getY(a)) * r) / CUTS);
-        if (!r || !s) continue;
-        const e = first + r * (CUTS + 1) + s;
-        index.push(e - CUTS - 2, e - 1, e - CUTS - 1, e - 1, e, e - CUTS - 1);
+  const speckle = mulberry32(98);
+  const point = (i: number, j: number) => {
+    const key = (j + 1) * wide + i + 1;
+    let k = points.get(key);
+    if (k !== undefined) return k;
+    points.set(key, (k = at.length / 3));
+    const [x, z] = [xAt(i), zAt(j)];
+    at.push(x, height(i, j), z);
+    n.set((height(i - 1, j) - height(i + 1, j)) / step[0], 2, (height(i, j - 1) - height(i, j + 1)) / step[1]).normalize();
+    normal.push(n.x, n.y, n.z);
+    colorAt(x, z, speckle() * 0.6, tint);
+    color.push(tint.r, tint.g, tint.b);
+    uv.push(i / COLS / CUTS, 1 - j / ROWS / CUTS);
+    return k;
+  };
+
+  const shared = new THREE.BufferGeometry();
+  const tiles: THREE.BufferGeometry[] = [];
+  const v = new THREE.Vector3();
+  for (let row = 0; row < ROWS; row += TILE) {
+    for (let col = 0; col < COLS; col += TILE) {
+      const index: number[] = [];
+      for (let j = row; j < Math.min(ROWS, row + TILE); j++) {
+        if (tired()) await rest();
+        for (let i = col; i < Math.min(COLS, col + TILE); i++) {
+          const a = j * across + i;
+          const [b, c, d] = [a + across, a + across + 1, a + 1];
+          if (wet[a] || wet[b] || wet[c] || wet[d] || world.toStream({ x: xAt((i + 0.5) * CUTS), z: zAt((j + 0.5) * CUTS) })) {
+            for (let r = j * CUTS; r < (j + 1) * CUTS; r++) {
+              for (let s = i * CUTS; s < (i + 1) * CUTS; s++) {
+                const [e, f, g, h] = [point(s, r), point(s, r + 1), point(s + 1, r + 1), point(s + 1, r)];
+                index.push(e, f, h, f, g, h);
+              }
+            }
+          } else index.push(a, b, d, b, c, d);
+        }
       }
+      const tile = new THREE.BufferGeometry();
+      tile.setIndex(index);
+      const box = new THREE.Box3();
+      for (const k of index) box.expandByPoint(v.fromArray(at, k * 3));
+      tile.boundingBox = box;
+      tile.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      tiles.push(tile);
     }
   }
-  const out = new THREE.BufferGeometry();
-  for (const [name, list, size] of [['position', at, 3], ['normal', normal, 3], ['color', color, 3], ['uv', uv, 2]] as const) out.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-  out.setIndex(index);
-  return out;
+  for (const [name, list, size] of [['position', at, 3], ['normal', normal, 3], ['color', color, 3], ['uv', uv, 2]] as const) shared.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  for (const t of tiles) t.attributes = shared.attributes;
+  return tiles;
 }
 
+const ground = makeGround();
+
 export function Terrain() {
-  const geometry = useMemo(() => {
-    const g = new THREE.PlaneGeometry(WIDTH, DEPTH, 160, 210);
-    g.rotateX(-Math.PI / 2);
-    g.translate(0, 0, MIDDLE);
-    const pos = g.attributes.position as THREE.BufferAttribute;
-    const colors = new Float32Array(pos.count * 3);
-    const rand = mulberry32(99);
-    const c = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const z = pos.getZ(i);
-      pos.setY(i, world.groundAt(x, z));
-      colorAt(x, z, rand() * 0.6, c);
-      colors.set([c.r, c.g, c.b], i * 3);
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    g.computeVertexNormals();
-    return finer(g);
-  }, []);
+  const tiles = use(ground);
 
   const loaded = useLoader(THREE.TextureLoader, modelUrl('forest/ground.png'));
   const soil = useMemo(() => {
@@ -135,9 +187,13 @@ export function Terrain() {
     return t;
   }, [loaded]);
 
+  const material = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true, map: soil }), [soil]);
+
   return (
-    <mesh geometry={geometry} receiveShadow onClick={clickGround}>
-      <meshLambertMaterial vertexColors map={soil} />
-    </mesh>
+    <group onClick={clickGround}>
+      {tiles.map((geometry, i) => (
+        <mesh key={i} geometry={geometry} material={material} receiveShadow />
+      ))}
+    </group>
   );
 }

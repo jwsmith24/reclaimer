@@ -27,14 +27,22 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useGltf } from './assets';
 import { forestMaterial } from './Forest';
+import { SURFACE, surfaceMaterial } from './surfaces';
 
 export type Angles = [x: number, y: number, z: number];
+
+/** What the lighter pieces have after their names, and how far off a person has to be to be drawn with them (meters). */
+const LIGHT = '_far';
+const LIGHT_FROM = 9.5;
 
 /**
  * Turns bones by angles around the creature's own axes, measured from its rest pose:
  * +x pitches forward and down (and swings a hanging limb back), +y turns left, +z rolls.
  */
 export class Rig {
+  /** Each piece that has a lighter version for further off (art/lighten.mjs), with both. */
+  private twins: { mesh: THREE.SkinnedMesh; full: THREE.BufferGeometry; light: THREE.BufferGeometry }[] = [];
+  private isLight = false;
   readonly root: THREE.Object3D;
   readonly meshes: THREE.SkinnedMesh[] = [];
   private bones = new Map<string, { bone: THREE.Object3D; rest: THREE.Quaternion; world: THREE.Quaternion; unbind: THREE.Matrix4; now: Angles; goal: Angles; base: THREE.Quaternion; mix: THREE.Vector4; share: number }>();
@@ -45,10 +53,13 @@ export class Rig {
   private inv = new THREE.Quaternion();
   private home = new THREE.Matrix4();
   private v = new THREE.Vector3();
+  /** It was not drawn last frame, so there is nothing to ease from. */
+  private hidden = true;
 
   constructor(scene: THREE.Object3D) {
     this.root = cloneSkinned(scene);
     this.root.updateMatrixWorld(true);
+    const light = new Map<string, THREE.SkinnedMesh>();
     this.root.traverse((o) => {
       if ((o as THREE.Bone).isBone) {
         this.bones.set(o.name, {
@@ -65,18 +76,36 @@ export class Rig {
       }
       const m = o as THREE.SkinnedMesh;
       if (!m.isMesh) return;
+      if (m.name.endsWith(LIGHT)) return void light.set(m.name.slice(0, -LIGHT.length), m);
       this.meshes.push(m);
-      m.material = forestMaterial();
+      m.material = m.geometry.hasAttribute(SURFACE) ? surfaceMaterial() : forestMaterial();
       m.castShadow = true;
       m.receiveShadow = true;
       m.frustumCulled = false;
       // Clicks test a simple shape instead; checking every skinned triangle is slow.
       m.raycast = () => {};
     });
+    for (const mesh of this.meshes) {
+      const twin = light.get(mesh.name);
+      if (!twin) continue;
+      twin.removeFromParent();
+      this.twins.push({ mesh, full: mesh.geometry, light: twin.geometry });
+    }
+  }
+
+  /** Draws it with fewer triangles from far enough off that nobody can tell. A big body has to be further off for that. */
+  detail(distance: number, height = 1.9) {
+    const far = LIGHT_FROM * (height / 1.9);
+    // Neither one nor the other for a stretch, so it doesn't go back and forth
+    const isLight = distance > (this.isLight ? far * 0.9 : far);
+    if (isLight === this.isLight) return;
+    this.isLight = isLight;
+    for (const { mesh, full, light } of this.twins) mesh.geometry = isLight ? light : full;
   }
 
   /** Whether to draw it, and its shadow. */
   show(body: boolean, shadow: boolean) {
+    if (!body) this.hidden = true;
     for (const m of this.meshes) {
       m.visible = body;
       m.castShadow = shadow;
@@ -85,7 +114,7 @@ export class Rig {
 
   /** A value that drifts toward a target, so changes of mood have no edges. */
   ease(name: string, target: number, rate: number, dt: number) {
-    const was = this.eased.get(name) ?? target;
+    const was = this.hidden ? target : (this.eased.get(name) ?? target);
     const now = was + (target - was) * (1 - Math.exp(-dt * rate));
     this.eased.set(name, now);
     return now;
@@ -97,6 +126,13 @@ export class Rig {
     g[0] += x;
     g[1] += y;
     g[2] += z;
+  }
+
+  /** Puts a bone at fixed angles at once, for what is too quick to ease: a blink is over in a few frames. */
+  snap(name: string, x: number, y = 0, z = 0) {
+    const b = this.bones.get(name)!;
+    b.goal = [x, y, z];
+    b.now = [x, y, z];
   }
 
   /** Lets go of part of a bone's pose so far this frame, to make room for something else. */
@@ -173,6 +209,8 @@ export class Rig {
 
   /** Eases every bone toward the pose asked for this frame, then clears it. */
   settle(k: number) {
+    if (this.hidden) k = 1;
+    this.hidden = false;
     for (const b of this.bones.values()) {
       for (let i = 0; i < 3; i++) {
         b.now[i] += (b.goal[i] - b.now[i]) * k;
