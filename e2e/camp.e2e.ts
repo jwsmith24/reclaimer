@@ -135,9 +135,6 @@ test('a lost pack is marked on the map until you have it back', async ({ play, p
   await expect(play.modal.locator('.pack-mark')).toHaveCount(1);
   await expect(play.modal.locator('.map-key')).toContainText('Your lost pack');
   await play.closeModal();
-  await play.press(page.getByRole('button', { name: /^Quests/ }));
-  await expect(play.modal.locator('.quest')).toHaveCount(1);
-  await play.closeModal();
   await play.use('bag-1', 'Recover');
   await expect(tracker).not.toContainText('Your Lost Pack');
 });

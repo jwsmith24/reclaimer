@@ -73,7 +73,6 @@ export interface UiState {
   panel: { kind: PanelId; structureId: string; sourceIds?: string[] } | null;
   bagOpen: boolean;
   mapOpen: boolean;
-  questsOpen: boolean;
   skillsOpen: boolean;
   debugOpen: boolean;
   helpOpen: boolean;
@@ -97,7 +96,6 @@ export const uiStore = createStore<UiState>({
   panel: null,
   bagOpen: !touchFirst,
   mapOpen: false,
-  questsOpen: false,
   skillsOpen: false,
   debugOpen: false,
   helpOpen: !touchFirst,
@@ -116,5 +114,5 @@ export function useUi<T>(select: (s: UiState) => T): T {
 export const setUi = (patch: Partial<UiState>) => uiStore.set((s) => ({ ...s, ...patch }));
 
 onGameEvent((e) => {
-  if (e.type === 'openPanel') setUi({ panel: { kind: e.panel, structureId: e.structureId, sourceIds: e.sourceIds }, mapOpen: false, questsOpen: false, skillsOpen: false });
+  if (e.type === 'openPanel') setUi({ panel: { kind: e.panel, structureId: e.structureId, sourceIds: e.sourceIds }, mapOpen: false, skillsOpen: false });
 });

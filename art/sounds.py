@@ -76,7 +76,6 @@ EFFECTS = {
     'latch': [c(K + 'metalLatch.ogg')],
     'door': [c(K + 'doorClose_4.ogg', pitch=0.7, echo=True)],
     'page': each(K + 'bookFlip{}.ogg', (1, 2, 3)),
-    'book': [c(K + 'bookOpen.ogg')],
     'done': [c(RSP + 'inventory/metal-ringing.wav', pitch=0.5, echo=True, mix=(c(RSP + 'inventory/metal-ringing.wav', pitch=0.75, echo=True), 0.7))],
     'heal': [c(RSP + 'battle/spell.wav')],
     'ward': [c(RSP + 'inventory/metal-ringing.wav', pitch=p, mix=(c(IMP + 'Meat02.ogg', pitch=0.8), 0.6)) for p in (0.62, 0.7)],

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 
 import { controller } from '../controller';
 import { gameStore, localPlayer, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
 import { stickView } from '../touch';
-import { HammerIcon, LockIcon, MapIcon, SatchelIcon, ScrollIcon, SprintIcon, TargetIcon } from './icons';
+import { HammerIcon, LockIcon, MapIcon, SatchelIcon, SprintIcon, TargetIcon } from './icons';
 import { promptFor, useFrameNow } from './Frames';
 
 /**
@@ -80,11 +80,10 @@ export function MoveButtons() {
 
 /** The panels that have keys on a keyboard. */
 export function TouchMenu() {
-  const { bagOpen, questsOpen, skillsOpen, mapOpen, helpOpen } = useUi((u) => u);
-  const shut = { bagOpen: false, questsOpen: false, skillsOpen: false, mapOpen: false, helpOpen: false, panel: null };
+  const { bagOpen, skillsOpen, mapOpen, helpOpen } = useUi((u) => u);
+  const shut = { bagOpen: false, skillsOpen: false, mapOpen: false, helpOpen: false, panel: null };
   const items = [
     ['Bag', <SatchelIcon />, bagOpen, { bagOpen: !bagOpen }],
-    ['Quests', <ScrollIcon />, questsOpen, { questsOpen: !questsOpen }],
     ['Skills', <HammerIcon />, skillsOpen, { skillsOpen: !skillsOpen }],
     ['Map', <MapIcon />, mapOpen, { mapOpen: !mapOpen }],
     ['Controls', '?', helpOpen, { helpOpen: !helpOpen }],

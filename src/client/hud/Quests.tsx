@@ -5,7 +5,6 @@ import type { StructureEntity } from '../../core/types';
 import { config, gameStore, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
 import { useLostPacks, whereabouts } from '../chart';
 import { partsOf } from './Frames';
-import { Modal } from './Panels';
 
 const BANNER_MS = 3800;
 interface Banner {
@@ -20,7 +19,7 @@ interface Banner {
 /** Across the middle of the screen when something is done or learned, one at a time, once whoever is talking has finished. */
 export function QuestBanner() {
   const [waiting, setWaiting] = useState<Banner[]>([]);
-  const busy = useUi((u) => !!u.panel || u.questsOpen || u.skillsOpen || u.mapOpen);
+  const busy = useUi((u) => !!u.panel || u.skillsOpen || u.mapOpen);
   useEffect(
     () =>
       onGameEvent((e) => {
@@ -118,13 +117,9 @@ function OrderHint() {
 
 /** What the player has set out to do, under the player frame. */
 export function QuestTracker() {
-  const packs = useLostPacks();
   return (
     <div className="quest-tracker" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
-      <button className="quest-toggle" onClick={() => setUi({ questsOpen: !uiStore.get().questsOpen, panel: null, mapOpen: false, skillsOpen: false })}>
-        Quests (J){packs.length > 0 && ` ${packs.length}`}
-      </button>{' '}
-      <button className="quest-toggle" onClick={() => setUi({ skillsOpen: !uiStore.get().skillsOpen, questsOpen: false, panel: null, mapOpen: false })}>
+      <button className="quest-toggle" onClick={() => setUi({ skillsOpen: !uiStore.get().skillsOpen, panel: null, mapOpen: false })}>
         Skills (K)
       </button>
       <FireHint />
@@ -143,27 +138,4 @@ function PackHint() {
       <div className="tracked-step">It lies {whereabouts(b.pos)}, and is marked on your map</div>
     </div>
   ));
-}
-
-export function QuestLog() {
-  const open = useUi((u) => u.questsOpen);
-  const packs = useLostPacks();
-  if (!open) return null;
-  return (
-    <Modal title="Quest Log" onClose={() => setUi({ questsOpen: false })} wide>
-      {packs.length === 0 && <p className="dim">Nothing but the order. The forest is north, and where you go in it is up to you.</p>}
-      {packs.map((b) => (
-        <section key={b.id} className="quest">
-          <span className="wo-title">Your Lost Pack</span>
-          <p className="quest-lead">It lies {whereabouts(b.pos)}, where you fell, with everything you were carrying.</p>
-          <ul>
-            <li>
-              <span className="quest-mark">◆</span>
-              Fetch it back. The place is marked on your map
-            </li>
-          </ul>
-        </section>
-      ))}
-    </Modal>
-  );
 }

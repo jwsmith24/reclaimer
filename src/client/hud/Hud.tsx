@@ -9,7 +9,7 @@ import { overlay } from '../overlay';
 import { ActionBar, ActionPrompt, BagPanel, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
 import { Compass } from './Compass';
 import { CombatLog } from './CombatLog';
-import { QuestBanner, QuestLog, QuestTracker } from './Quests';
+import { QuestBanner, QuestTracker } from './Quests';
 import { SkillsPanel } from './Skills';
 import { CogIcon } from './icons';
 import { Menu } from './Menu';
@@ -286,7 +286,6 @@ export function Hud() {
       <StructurePanels />
       <HeldStack />
       <HexMap />
-      <QuestLog />
       <SkillsPanel />
       <HelpPanel />
       <Menu />

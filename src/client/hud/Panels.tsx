@@ -795,7 +795,7 @@ export function HelpPanel() {
             ['7', 'Shoot, once you have a bow'],
             ['E / Shift+E', 'Interact with nearest / take all loot'],
             ['Esc', 'Clear target, cancel cast'],
-            ['K / J / M / B', 'Skills / quest log / map / bag and equipment'],
+            ['K / M / B', 'Skills / map / bag and equipment'],
           ]).map(([k, v]) => (
             <tr key={k}>
               <td className="key">{k}</td>

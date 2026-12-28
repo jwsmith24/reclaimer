@@ -130,7 +130,6 @@ uiStore.subscribe(() => {
   ui = uiStore.get();
   if (ui.bagOpen !== was.bagOpen) play('take', { volume: 0.3 });
   if (ui.mapOpen !== was.mapOpen) play('page', { volume: 0.4 });
-  if (ui.questsOpen !== was.questsOpen) play(ui.questsOpen ? 'book' : 'page', { volume: 0.4 });
   if (ui.drawn !== was.drawn) {
     const p = localPlayer();
     if (!p || p.cast?.ability === 'shoot') return;

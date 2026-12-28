@@ -1824,32 +1824,8 @@ button.glow {
     text-shadow: 0 0 10px var(--gold-bright);
   }
 }
-.quest + .quest {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--panel-edge);
-}
 .survey .lost {
   color: #ff8a6c;
-}
-.quest-lead {
-  margin: 4px 0 8px;
-  font-family: Georgia, serif;
-  font-style: italic;
-  color: var(--dim);
-}
-.quest ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.quest li {
-  padding: 2px 0;
-}
-.quest-mark {
-  display: inline-block;
-  width: 20px;
-  color: var(--gold);
 }
 
 /* -------------------------------------------------------------- touch */

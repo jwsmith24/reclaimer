@@ -192,14 +192,6 @@ export const ChestIcon = draw(
     <path d="M12 11.4 V12.8" stroke={INK} strokeWidth="1.2" />
   </g>,
 );
-export const ScrollIcon = draw(
-  <g stroke="#3b2c18" strokeWidth="0.9">
-    <path d="M6 4 H18.4 V18 Q18.4 21 15.4 21 H6 Z" fill="#dcc89c" />
-    <path d="M6 7 H3 Q2 2.6 5.4 2.6 H17 Q19 2.8 18.4 5.4 H7 Q7.4 4 6 4 Z" fill="#b99c68" />
-    <path d="M9 17.8 H21.6 Q22 21.4 18.6 21.4 H7.6 Q9.4 20.4 9 17.8 Z" fill="#c9ad78" />
-    <path d="M8.6 8.6 H15.8 M8.6 11.4 H15.8 M8.6 14.2 H13" stroke="#6e5530" fill="none" />
-  </g>,
-);
 export const FlameIcon = draw(
   <g stroke="#4a1c0c" strokeWidth="0.8">
     <path d="M12 1.6 Q12.6 5.6 16 8.6 Q19.6 12 18.4 16 Q17 20 12 20 Q7 20 5.6 16 Q4.8 12.6 7.6 9.6 Q8.4 11.4 9.6 11.6 Q8.8 6 12 1.6 Z" fill="#d9602a" />
