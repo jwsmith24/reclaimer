@@ -11,7 +11,7 @@ import { clickable, MIST_END, smoothing, useEntityIds, view } from './common';
 import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseZombie, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
-import { ForestModel } from './Forest';
+import { ForestModel, light } from './Forest';
 import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, poseHero, stillSwinging, STRING_HAND, stringHeld, toolBeat, WALK_LEAD, type HeroMotion, type Swing } from './hero';
 import { poseFace } from './face';
 import { poseSpider, spiderStride } from './spider';
@@ -48,7 +48,11 @@ onGameEvent((e) => {
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const nockTo = new THREE.Vector3();
 
-function setEmissive(group: THREE.Object3D, color: THREE.ColorRepresentation, intensity: number) {
+/** Makes a whole body glow. Asked every frame, though it seldom changes. */
+function setEmissive(group: THREE.Object3D, color: string, intensity: number) {
+  const glow = intensity ? `${color} ${intensity}` : '';
+  if (group.userData.glow === glow) return;
+  group.userData.glow = glow;
   group.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
     if (m && 'emissive' in m && !m.userData.fixed) {
@@ -610,7 +614,14 @@ function EnemyModel({ id }: { id: string }) {
       m.slam = m.cast;
     }
     m.cast = e.cast?.ability ?? null;
-    if (inner.current) {
+    // Out of sight it isn't posed, and is in the right pose at once when it comes into view. Its height is last frame's.
+    const middle = pos.current.y + kind.hit.y + (inner.current?.position.y ?? 0);
+    const size = Math.hypot(...kind.hit.size) / 2 + REACH;
+    const { x, z } = pos.current;
+    const shaded = Math.hypot(x - controller.pos.x, z - controller.pos.z) < SHADOWS_END && view.seesShadow(x, middle, z, size);
+    const drawn = view.sees(x, middle, z, size);
+    rig.show(drawn || shaded, shaded);
+    if (inner.current && (drawn || shaded)) {
       const spun = kind.pose(
         rig,
         {
@@ -662,19 +673,15 @@ function EnemyModel({ id }: { id: string }) {
       }
       if (kind.soles && !dead) inner.current.position.y = Math.max(-rig.lowest(kind.soles) * (kind.scale ?? 1), inner.current.position.y);
     }
-    // Posed even when out of sight, so it is never caught up in something long past when it comes into view.
-    const middle = pos.current.y + kind.hit.y + (inner.current?.position.y ?? 0);
-    const size = Math.hypot(...kind.hit.size) / 2 + REACH;
-    const { x, z } = pos.current;
-    const shaded = Math.hypot(x - controller.pos.x, z - controller.pos.z) < SHADOWS_END && view.seesShadow(x, middle, z, size);
-    rig.show(shaded || view.sees(x, middle, z, size), shaded);
     // A faint glow invites a click, so what is already targeted goes without: in a fight the
     // enemy keeps passing under the pointer, and would flicker.
     const player = get(gameStore.get()!.playerId);
     const targeted = player?.type === 'player' && player.targetId === id;
     const hover = uiStore.get().hoverId === id && !targeted;
     const sting = 1 - (now - a.hitAt) / HIT_GLOW_MS;
-    if (sting > 0 && !dead) setEmissive(g, '#c01408', 0.16 * sting);
+    const kicked = !dead && e.cast?.interruptible;
+    if (kicked) setEmissive(g, '#ffb020', (0.04 + 0.17 * castProgress(e.cast!) + 0.05 * Math.sin(now / 70)) * (isOgre ? 1 : 0.4));
+    else if (sting > 0 && !dead) setEmissive(g, '#c01408', 0.16 * sting);
     else if (hover && !dead) setEmissive(g, '#ffe9c8', 0.045);
     else setEmissive(g, '#000000', 0);
 
@@ -708,7 +715,6 @@ function EnemyModel({ id }: { id: string }) {
           show(`${sp.id}-fill`, on, 0.3, Math.max(0.02, t));
         } else show(sp.id, on, 0.15 + 0.45 * t);
       }
-      if (c?.interruptible) setEmissive(g, '#ffb020', (0.04 + 0.17 * t + 0.05 * Math.sin(now / 70)) * (isOgre ? 1 : 0.4));
     }
   });
   return (
@@ -750,14 +756,35 @@ function EnemyModel({ id }: { id: string }) {
 // Gathering nodes
 
 /** Iron ore: near-black and heavy, darker than the plain rock it sits in, with rust where the rain gets at it. No shine: it turned whole faces white. */
-const ironOre = (color: string) => {
-  const m = new THREE.MeshLambertMaterial({ color, flatShading: true });
-  m.userData.fixed = true;
-  return m;
-};
-const IRON = ironOre('#3d3f44');
-const IRON_RUST = ironOre('#44291d');
-const ORE_LUMPS = [0.21, 0.27].map((r) => new THREE.DodecahedronGeometry(r));
+const ORE = new THREE.MeshLambertMaterial({ flatShading: true });
+const IRON = new THREE.Color('#3d3f44');
+const IRON_RUST = new THREE.Color('#44291d');
+const ORE_LUMP = new THREE.DodecahedronGeometry(0.24);
+
+/** Lumps of ore, each dropped straight down onto the rock so that none float. */
+function oreLumps(count: number, turn: number, rocks: THREE.Object3D) {
+  const lumps = new THREE.InstancedMesh(ORE_LUMP, ORE, count);
+  const o = new THREE.Object3D();
+  const ray = new THREE.Raycaster();
+  const down = new THREE.Vector3(0, -1, 0);
+  const parent = rocks.parent!;
+  parent.updateWorldMatrix(true, true);
+  for (let i = 0; i < count; i++) {
+    const out = 0.3 + (i % 3) * 0.32;
+    o.position.set(Math.sin(i * 2.4 + turn) * out, 10, Math.cos(i * 2.4 + turn) * out);
+    ray.set(parent.localToWorld(o.position.clone()), down);
+    const [hit] = ray.intersectObject(rocks, true);
+    o.position.y = hit ? parent.worldToLocal(hit.point.clone()).y + 0.06 : 0.25;
+    o.rotation.set(i, i * 0.5, 0.4);
+    o.scale.set(1, 1.25, 0.9).multiplyScalar(i % 2 ? 1.125 : 0.875);
+    o.updateMatrix();
+    lumps.setMatrixAt(i, o.matrix);
+    lumps.setColorAt(i, i % 5 === 3 ? IRON_RUST : IRON);
+  }
+  lumps.computeBoundingSphere();
+  lumps.castShadow = true;
+  return lumps;
+}
 
 function NodeModel({ id }: { id: string }) {
   const node = get(id) as NodeEntity;
@@ -771,26 +798,24 @@ function NodeModel({ id }: { id: string }) {
   const rot = ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) * Math.PI * 2;
   useEffect(() => overlay.setPosition(id, x, y, z), [id, x, y, z]);
   useLayoutEffect(() => {
-    // Drop each lump of ore straight down onto the rock so none float.
-    const r = rocks.current;
-    const parent = full.current;
-    if (!r || !parent) return;
-    parent.updateMatrixWorld(true);
-    const ray = new THREE.Raycaster();
-    for (const c of parent.children.filter((o) => o.name === 'lump')) {
-      const from = parent.localToWorld(new THREE.Vector3(c.position.x, 10, c.position.z));
-      ray.set(from, new THREE.Vector3(0, -1, 0));
-      const hit = ray.intersectObject(r, true)[0];
-      c.position.y = hit ? parent.worldToLocal(hit.point.clone()).y + 0.06 : 0.25;
-    }
-  }, []);
+    if (!rocks.current) return;
+    const lumps = oreLumps(node.nodeType === 'richOre' ? 12 : 9, rot, rocks.current);
+    const parent = full.current!;
+    parent.add(lumps);
+    return () => {
+      parent.remove(lumps);
+      lumps.dispose();
+    };
+  }, [node.nodeType, rot]);
+  const lit = useRef(false);
   useFrame(() => {
     const n = get(id);
     if (!n || n.type !== 'node') return;
     const ready = !n.readyAt;
     if (full.current) full.current.visible = ready;
     if (depleted.current) depleted.current.visible = !ready;
-    if (group.current) setEmissive(group.current, '#ffe9a0', uiStore.get().hoverId === id && ready ? 0.1 : 0);
+    const glows = uiStore.get().hoverId === id && ready;
+    if (group.current && glows !== lit.current) light(group.current, (lit.current = glows));
   });
   return (
     <group ref={group} position={[x, y, z]} {...clickable(id, 'interact')}>
@@ -812,19 +837,6 @@ function NodeModel({ id }: { id: string }) {
               <ForestModel name="rock_a" rotation={[0, rot, 0]} />
               <ForestModel name="rock_b" position={[0.7, 0, -0.8]} rotation={[0, rot + 1, 0]} />
             </group>
-            {/* Lumps of ore; their height is snapped onto the rock surface after load. */}
-            {Array.from({ length: node.nodeType === 'richOre' ? 12 : 9 }, (_, i) => (
-              <mesh
-                key={i}
-                name="lump"
-                position={[Math.sin(i * 2.4 + rot) * (0.3 + (i % 3) * 0.32), 0, Math.cos(i * 2.4 + rot) * (0.3 + (i % 3) * 0.32)]}
-                rotation={[i, i * 0.5, 0.4]}
-                scale={[1, 1.25, 0.9]}
-                geometry={ORE_LUMPS[i % 2]}
-                material={i % 5 === 3 ? IRON_RUST : IRON}
-                castShadow
-              />
-            ))}
           </group>
           <group ref={depleted}>
             <ForestModel name="rock_c" scale={0.7} rotation={[0, rot, 0]} />

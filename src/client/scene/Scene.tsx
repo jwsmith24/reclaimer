@@ -1,22 +1,21 @@
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Below } from '../../core/types';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
-import { world } from '../store';
+import { uiStore, world } from '../store';
+import { Sharpness } from '../sharpness';
 import { CryptGrounds, CryptInterior } from './Crypt';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
-import { MIST_END, view } from './common';
+import { FINEST, MIST_END, view } from './common';
 import { Drizzle } from './Forest';
 import { Folk } from './Folk';
 import { Road } from './Road';
 import { MineDoor, MineInterior, OldHunter } from './Mine';
 import { Terrain } from './Terrain';
-import { loadProgress, preloadModels, SceneReady } from './assets';
-
-preloadModels();
+import { loadProgress, SceneReady } from './assets';
 
 const MIST = '#87919a';
 const DARKNESS = '#07080a';
@@ -37,6 +36,7 @@ function useBelow() {
 function CameraRig() {
   const { camera } = useThree();
   const target = useRef(new THREE.Vector3());
+  const place = useRef(new THREE.Vector3());
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     controller.update(dt);
@@ -48,7 +48,7 @@ function CameraRig() {
     const fx = Math.sin(controller.camYaw);
     const fz = Math.cos(controller.camYaw);
     let dist = world.below(controller.pos) ? Math.min(BELOW_CAM_DIST, controller.camDist) : controller.camDist;
-    const cam = new THREE.Vector3();
+    const cam = place.current;
     // Pull the camera in if terrain would block it.
     for (let i = 0; i < 6; i++) {
       cam.set(x - fx * dist * cp, target.current.y + dist * sp, z - fz * dist * cp);
@@ -66,7 +66,8 @@ function CameraRig() {
 /** Sun with a shadow frustum that follows the player. */
 function Sun({ visible }: { visible: boolean }) {
   const light = useRef<THREE.DirectionalLight>(null);
-  const { scene } = useThree();
+  const { gl, scene } = useThree();
+  const frame = useRef(0);
   useEffect(() => {
     if (light.current) scene.add(light.current.target);
   }, [scene]);
@@ -76,6 +77,9 @@ function Sun({ visible }: { visible: boolean }) {
     const { x, z } = controller.pos;
     l.position.set(x + 30, 60, z - 20);
     l.target.position.set(x, 0, z);
+    // A phone draws the shadows afresh only every other frame. In between they stay on the ground where they were.
+    gl.shadowMap.autoUpdate = !uiStore.get().touch;
+    if (frame.current++ % 2 === 0) gl.shadowMap.needsUpdate = true;
   });
   return (
     <directionalLight
@@ -127,6 +131,22 @@ function Lens() {
   }, [camera, size]);
   return null;
 }
+
+/** Keeps the picture as sharp as this machine can manage. */
+function Focus() {
+  const { done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
+  const sharpness = useMemo(() => new Sharpness(FINEST), []);
+  useFrame(({ viewport, setDpr }, dt) => {
+    // Loading is slow for reasons of its own, and a page in the background gets no frames at all.
+    if (done && focus.adapts && dt < 1) sharpness.frame(dt * 1000);
+    // The canvas goes back to where it began whenever its size changes.
+    if (viewport.dpr !== sharpness.ratio) setDpr(sharpness.ratio);
+  });
+  return null;
+}
+/** Pictures of the game are taken as sharp as can be, however long that takes (tools/studio.ts). */
+export const focus = { adapts: true };
+if (import.meta.env.DEV) Object.assign((window as unknown as { __reclaimer: object }).__reclaimer, { focus });
 
 function OverlaySync() {
   const { camera, size } = useThree();
@@ -187,6 +207,7 @@ export function Scene() {
       <Sun visible={!below} />
       <Lens />
       <CameraRig />
+      <Focus />
       <GoalRing />
       <Suspense fallback={null}>
         <group name="above" visible={!below}>

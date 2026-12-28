@@ -46,6 +46,8 @@ export class Rig {
   private inv = new THREE.Quaternion();
   private home = new THREE.Matrix4();
   private v = new THREE.Vector3();
+  /** It was not drawn last frame, so there is nothing to ease from. */
+  private hidden = true;
 
   constructor(scene: THREE.Object3D) {
     this.root = cloneSkinned(scene);
@@ -78,6 +80,7 @@ export class Rig {
 
   /** Whether to draw it, and its shadow. */
   show(body: boolean, shadow: boolean) {
+    if (!body) this.hidden = true;
     for (const m of this.meshes) {
       m.visible = body;
       m.castShadow = shadow;
@@ -86,7 +89,7 @@ export class Rig {
 
   /** A value that drifts toward a target, so changes of mood have no edges. */
   ease(name: string, target: number, rate: number, dt: number) {
-    const was = this.eased.get(name) ?? target;
+    const was = this.hidden ? target : (this.eased.get(name) ?? target);
     const now = was + (target - was) * (1 - Math.exp(-dt * rate));
     this.eased.set(name, now);
     return now;
@@ -181,6 +184,8 @@ export class Rig {
 
   /** Eases every bone toward the pose asked for this frame, then clears it. */
   settle(k: number) {
+    if (this.hidden) k = 1;
+    this.hidden = false;
     for (const b of this.bones.values()) {
       for (let i = 0; i < 3; i++) {
         b.now[i] += (b.goal[i] - b.now[i]) * k;

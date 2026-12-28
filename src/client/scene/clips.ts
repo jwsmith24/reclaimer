@@ -12,19 +12,37 @@ export function cycle(c: number[], t: number) {
   return b + 0.5 * u * (d - a + u * (2 * a - 5 * b + 4 * d - e + u * (3 * (b - d) + e - a)));
 }
 
+interface Track {
+  bone: string;
+  /** The bone it moves when the clip is mirrored. */
+  other: string;
+  /** Which arm it belongs to, if either. */
+  arm: 'l' | 'r' | null;
+  thigh: boolean;
+  /** From the waist up. */
+  upper: boolean;
+  keys: THREE.Quaternion[];
+  swing: number[];
+  mean: number;
+}
+
 export interface Clip {
   /** How far the hips ride above their rest, frame by frame. */
   rise: number[];
   /** Only on clips that play once: how far forward they have gone. */
   travel?: number[];
-  tracks: { bone: string; keys: THREE.Quaternion[]; swing: number[]; mean: number }[];
+  tracks: Track[];
 }
+
+const otherSide = (bone: string) => (bone.endsWith('_l') ? bone.slice(0, -1) + 'r' : bone.endsWith('_r') ? bone.slice(0, -1) + 'l' : bone);
+const UPPER = /^(spine|chest|neck|head|ua_|fa_|hand_)/;
 
 export function loadClip({ rise, travel, bones }: { rise: number[]; travel?: number[]; bones: Record<string, number[][]> }): Clip {
   const tracks = Object.entries(bones).map(([bone, angles]) => {
     const keys = angles.map(([x, y, z]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)));
     const swing = angles.map((a) => a[0]);
-    return { bone, keys, swing, mean: swing.reduce((a, b) => a + b) / swing.length };
+    const arm = /^(ua|fa|hand)_/.test(bone) ? (bone.endsWith('l') ? 'l' : 'r') : null;
+    return { bone, other: otherSide(bone), arm, thigh: bone.startsWith('th_'), upper: UPPER.test(bone), keys, swing, mean: swing.reduce((a, b) => a + b) / swing.length } satisfies Track;
   });
   return { rise, travel, tracks };
 }
@@ -36,10 +54,8 @@ export function travelled({ travel = [0] }: Clip, t: number) {
   return THREE.MathUtils.lerp(travel[i], travel[Math.min(travel.length - 1, i + 1)], at - i);
 }
 
-const otherSide = (bone: string) => (bone.endsWith('_l') ? bone.slice(0, -1) + 'r' : bone.endsWith('_r') ? bone.slice(0, -1) + 'l' : bone);
 const pose = new THREE.Quaternion();
 const hips = new THREE.Quaternion();
-const UPPER = /^(spine|chest|neck|head|ua_|fa_|hand_)/;
 
 interface Playing {
   /** We cover more ground than the clips do: opens the thighs further around their middle. */
@@ -62,17 +78,17 @@ export function play(r: Rig, clip: Clip, t: number, weight: number, { reach = 1,
   const i = Math.floor(at) % n;
   const j = once ? Math.min(n - 1, i + 1) : (i + 1) % n;
   const u = at - Math.floor(at);
-  for (const { bone: from, keys, swing, mean } of clip.tracks) {
-    const bone = mirrored ? otherSide(from) : from;
+  for (const { bone: from, other, arm, thigh, upper: high, keys, swing, mean } of clip.tracks) {
+    const bone = mirrored ? other : from;
     if (upper && bone === 'hips') hips.slerpQuaternions(keys[i], keys[j], u);
-    if (upper && !UPPER.test(bone)) continue;
+    if (upper && !high) continue;
     pose.slerpQuaternions(keys[i], keys[j], u);
     if (upper && bone === 'spine') pose.premultiply(hips);
     if (mirrored) pose.set(pose.x, -pose.y, -pose.z, pose.w);
-    const k = weight * (/^(ua|fa|hand)_/.test(bone) ? arms[bone.endsWith('l') ? 'l' : 'r'] : 1);
+    const k = weight * (arm ? arms[mirrored ? (arm === 'l' ? 'r' : 'l') : arm] : 1);
     if (over) r.fade(bone, k);
     r.blend(bone, pose, k);
-    if (reach !== 1 && bone.startsWith('th_')) r.turn(bone, (THREE.MathUtils.lerp(swing[i], swing[j], u) - mean) * (reach - 1) * k);
+    if (reach !== 1 && thigh) r.turn(bone, (THREE.MathUtils.lerp(swing[i], swing[j], u) - mean) * (reach - 1) * k);
   }
   return THREE.MathUtils.lerp(clip.rise[i], clip.rise[j], u);
 }
