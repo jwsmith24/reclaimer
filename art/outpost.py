@@ -554,83 +554,90 @@ def lumber_yard():
 
 
 def forge():
+    """Knocked together in an afternoon: a ring of fieldstone round a bed of coals, a cloth on poles, and a stump to
+    hit things on. What lies on the stump is apart, since it is a lump of iron until home sends something better."""
     b, rnd = Builder(), random.Random(17)
-    for x in (-3.1, 3.1):
-        for z in (-2.7, 1.5):
-            post(b, x, z, 2.75, 0.17)
-        rail(b, G(x, 2.7, -3.1), G(x, 2.7, 1.9), 0.12)
-        for z0, z1 in ((-3.1, -0.6), (1.9, -0.6)):
-            rail(b, G(x, 2.75, z0), G(x, 4.35, z1), 0.09)
-        rail(b, G(x, 2.7, -0.6), G(x, 4.3, -0.6), 0.09, DARK)
-        for z, s in ((-2.7, 1), (1.5, -1)):
-            rail(b, G(x, 1.9, z), G(x, 2.65, z + s * 0.75), 0.06, DARK)
-    for z in (-2.7, 1.5):
-        rail(b, G(-3.5, 2.75, z), G(3.5, 2.75, z), 0.12)
-    boards(b, rnd, -3.7, 3.7, (2.65, -3.35), (4.4, -0.6), 5, shade(WOOD, 0.85), 0.02)
-    boards(b, rnd, -3.7, 3.7, (2.65, 2.15), (4.4, -0.6), 5, shade(WOOD, 0.85), 0.05)
-    b.box(G(-3.8, 4.5, -0.6), G(3.8, 4.5, -0.6), 0.22, 0.12, DARK, 5, 0.02)
-    # Hearth: a stone bed open to the front, a hood, and a chimney through the roof.
-    hx = -1.2
-    soot = lambda y: shade(STONE, 0.75)
-    masonry(b, rnd, hx - 1.15, hx + 1.15, -2.5, -0.95, 0.9, 0)
-    masonry(b, rnd, hx - 1.15, hx + 1.15, -2.55, -2.2, 1.5, 0, y0=0.9)
+    hx, hz = -1.2, -1.15
+    # Clay slapped between the stones, higher at the back to keep the wind out, and open to the front
+    for row in range(3):
+        for k in range(11):
+            a = k / 11 * math.tau + row * 0.3 + rnd.uniform(-0.08, 0.08)
+            back = -math.cos(a)
+            if row == 2 and back < 0.25 or row == 1 and back < -0.75:
+                continue
+            size = rnd.uniform(0.32, 0.5)
+            r = 0.78 - row * 0.04 + rnd.uniform(-0.05, 0.05)
+            b.block(G(hx + math.sin(a) * r, 0.12 + row * 0.25, hz + math.cos(a) * r), (size, size * 0.8, rnd.uniform(0.25, 0.36)), shade(mix(STONE, CHAR, 0.12 + 0.18 * row), rnd.uniform(0.75, 1.15)), rnd, -a + rnd.uniform(-0.3, 0.3), 0.2, 0.25 if row == 0 else 0)
+    lump(b, G(hx, 0.12, hz), 0.72, 0.70, 0.34, shade(SOIL, 0.7), rnd, 0.15, 5, 11)
+    for _ in range(34):
+        a, r = rnd.uniform(0, math.tau), 0.52 * math.sqrt(rnd.random())
+        lump(b, G(hx + math.sin(a) * r, 0.5, hz + math.cos(a) * r), 0.10, 0.08, 0.07, CHAR, rnd, 0.4, 3, 5)
+    # Bellows of hide between two boards, on a log
+    b.log(G(0.05, 0.13, -1.75), G(0.35, 0.12, -1.0), 0.14, 0.13, BARK, 8, 0.2)
+    b.box(G(-0.22, 0.34, -1.3), G(0.62, 0.30, -1.55), 0.46, 0.035, WOOD, 2, 0.02)
+    b.box(G(-0.18, 0.42, -1.31), G(0.62, 0.62, -1.55), 0.44, 0.035, shade(WOOD, 0.8), 2, 0.02)
+    lump(b, G(0.28, 0.43, -1.45), 0.36, 0.2, 0.12, shade(WOLF, 0.6), rnd, 0.3, 5, 9)
+    b.tube([G(-0.15, 0.38, -1.32), G(-0.5, 0.44, -1.25)], [0.05, 0.03], 6, RUST)
+    b.log(G(0.55, 0.62, -1.53), G(0.95, 0.75, -1.65), 0.022, 0.02, DARK, 5)
+    # Crooked poles, no two alike, and a patched cloth tied over them. The fire has the open sky.
+    corners = {(-0.25, -2.15): 1.75, (2.65, -2.3): 1.55, (-0.1, 1.75): 2.62, (2.85, 1.5): 2.38}
+    for (x, z), h in corners.items():
+        lean = rnd.uniform(-0.12, 0.12)
+        b.log(G(x + lean, -0.15, z), G(x, h + 0.2, z), 0.065, 0.045, BARK, 6, 0.3, 4)
+        wrap(b, G(x, h, z), UP, 0.065, 3)
+    def cloth(u, v):
+        x = (-0.25 + 2.9 * u) * (1 - v) + (-0.1 + 2.95 * u) * v
+        z = (-2.15 - 0.15 * u) * (1 - v) + (1.75 - 0.25 * u) * v
+        h = (1.75 - 0.2 * u) * (1 - v) + (2.62 - 0.24 * u) * v
+        belly = math.sin(u * math.pi) * math.sin(v * math.pi)
+        return G(x, h - 0.26 * belly + 0.03 * math.sin(u * 17 + v * 5), z)
+    stain = lambda u, v: mix(CANVAS, CHAR, min(0.75, max(0, 0.75 - u * 1.5) * (1.1 - v) + 0.2 * abs(math.sin(u * 7 + v * 4))))
+    frayed = lambda u, v: not (v > 0.95 and math.sin(u * 37) > 0.35) and not ((u - 0.66) ** 2 + ((v - 0.3) * 1.3) ** 2 < 0.004)
+    b.sheet(cloth, 24, 24, stain, 0.5, frayed)
+    for u0, v0, w, d, c in ((0.55, 0.58, 0.24, 0.2, shade(WOLF, 0.75)), (0.15, 0.34, 0.2, 0.16, shade(CANVAS, 0.6))):
+        b.sheet(lambda u, v: cloth(u0 + u * w + 0.02 * v, v0 + v * d) + UP * 0.015, 5, 5, c, 0.4)
+        b.sheet(lambda u, v: cloth(u0 + u * w + 0.02 * v, v0 + v * d) - UP * 0.015, 5, 5, c, 0.4)
+    for (x, z), (tx, tz) in (((2.65, -2.3), (3.3, -2.9)), ((2.85, 1.5), (3.5, 2.1)), ((-0.1, 1.75), (-0.75, 2.3))):
+        b.tube([G(x, corners[(x, z)], z), G(tx, 0.05, tz)], [0.013, 0.013], 3, ROPE)
+        b.log(G(tx + 0.04, -0.1, tz), G(tx - 0.05, 0.22, tz), 0.03, 0.025, DARK, 5)
+    # The stump, with the hammers and tongs up against it
+    b.log(G(0.7, -0.05, 0.1), G(0.7, 0.55, 0.1), 0.38, 0.33, BARK, 10, 0.25)
     for s in (-1, 1):
-        masonry(b, rnd, hx + s * 0.98 - 0.18, hx + s * 0.98 + 0.18, -2.2, -1.1, 0.9, 0, y0=0.9)
-    for k in range(4):  # the hood steps in as it rises
-        w = 2.2 - k * 0.36
-        z1 = -1.0 - k * 0.24
-        masonry(b, rnd, hx - w / 2, hx + w / 2, -2.55, z1, 0.3, 0, y0=1.8 + k * 0.3)
-    masonry(b, rnd, hx - 0.52, hx + 0.52, -2.5, -1.6, 2.6, 0.3, y0=3.0)
-    b.box(G(hx - 0.62, 5.65, -2.05), G(hx + 0.62, 5.65, -2.05), 1.1, 0.12, shade(STONE, 0.8), 2, 0.03)
-    for _ in range(26):
-        lump(b, G(hx + rnd.uniform(-0.62, 0.62), 0.93, rnd.uniform(-2.0, -1.15)), 0.12, 0.1, 0.08, CHAR, rnd, 0.4, 3, 5)
-    # Bellows
-    b.box(G(0.3, 0.95, -1.75), G(1.55, 1.15, -1.75), 0.75, 0.06, WOOD, 2, taper=1.0)
-    b.box(G(0.3, 0.88, -1.75), G(1.55, 0.62, -1.75), 0.75, 0.06, WOOD, 2)
-    for k in range(3):
-        b.box(G(0.55 + k * 0.32, 0.9, -1.75), G(0.8 + k * 0.32, 0.9, -1.75), 0.66, 0.16 + k * 0.11, (0.09, 0.05, 0.03), 1)
-    b.tube([G(0.35, 0.92, -1.75), G(-0.1, 0.95, -1.7)], [0.09, 0.04], 6, IRON)
-    for x in (0.6, 1.4):
-        b.log(G(x, 0, -1.75), G(x, 0.68, -1.75), 0.08, 0.08, DARK, 6)
-    # Anvil on its stump
-    b.log(G(0.7, -0.05, 0.1), G(0.7, 0.55, 0.1), 0.36, 0.33, BARK, 10, 0.2)
-    b.box(G(0.5, 0.6, 0.1), G(0.9, 0.6, 0.1), 0.32, 0.1, IRON, 1)
-    b.box(G(0.6, 0.7, 0.1), G(0.8, 0.7, 0.1), 0.18, 0.16, IRON, 1)
-    b.box(G(0.36, 0.84, 0.1), G(1.0, 0.84, 0.1), 0.26, 0.15, mix(IRON, STEEL, 0.4), 2)
-    b.tube([G(0.38, 0.86, 0.1), G(0.16, 0.88, 0.1), G(-0.02, 0.9, 0.1)], [0.1, 0.07, 0.012], 7, mix(IRON, STEEL, 0.4))
-    b.log(G(0.62, 0.95, 0.0), G(0.98, 0.96, 0.25), 0.02, 0.02, SAWN, 5)
-    b.box(G(0.92, 0.96, 0.32), G(1.05, 0.96, 0.14), 0.09, 0.09, IRON, 1)
-    # Quenching trough
-    for s in (-1, 1):
-        b.box(G(2.3 + s * 0.3, 0.32, -1.6), G(2.3 + s * 0.3, 0.32, 0.1), 0.08, 0.5, WOOD, 3)
-        b.box(G(2.0, 0.32, -0.75 + s * 0.85), G(2.6, 0.32, -0.75 + s * 0.85), 0.08, 0.5, WOOD, 1)
-    b.box(G(2.3, 0.46, -1.55), G(2.3, 0.46, 0.05), 0.54, 0.02, (0.02, 0.028, 0.032), 2)
-    # Tools on the back wall
-    for k in range(6):
-        b.box(G(0.4, 1.2 + k * 0.28, -2.85), G(3.2, 1.2 + k * 0.28, -2.85), 0.05, 0.26, WOOD, 4, 0.012)
-    for k, h in enumerate((0.7, 0.55, 0.8, 0.6)):
-        x = 1.0 + k * 0.45
-        b.box(G(x, 2.3 - h, -2.76), G(x, 2.3, -2.76), 0.04, 0.03, IRON, 1)
-        b.box(G(x - 0.1, 2.3 - h, -2.75), G(x + 0.1, 2.3 - h, -2.75), 0.06, 0.09, IRON, 1)
-    shop_sign(b, "anvil", -3.8, 3.1, 2.45)
+        b.tube([G(1.12 + s * 0.05, 0.02, 0.32), G(1.03 - s * 0.012, 0.42, 0.22), G(0.99 + s * 0.03, 0.62, 0.17)], [0.012, 0.014, 0.011], 5, RUST)
+    # A bucket to quench in
+    c = (1.75, 0.35)
+    ring = [(c[0] + math.sin(k / 10 * math.tau), c[1] + math.cos(k / 10 * math.tau)) for k in range(10)]
+    for k, (x, z) in enumerate(ring):
+        at = lambda r, y: G(c[0] + (x - c[0]) * r, y, c[1] + (z - c[1]) * r)
+        b.box(at(0.2, 0), at(0.25, 0.4 - 0.03 * (k % 3)), 0.15, 0.025, shade(WOOD, 0.8 + 0.1 * (k % 4)), 1)
+    b.tube([G(c[0], 0.12, c[1]), G(c[0], 0.15, c[1])], [0.232, 0.236], 10, ROPE)
+    b.add([G(c[0], 0.31, c[1])] + [G(c[0] + (x - c[0]) * 0.23, 0.31, c[1] + (z - c[1]) * 0.23) for x, z in ring], [(0.02, 0.028, 0.032)] * 11, [UP] * 11, [(0, k + 1, (k + 1) % 10 + 1) for k in range(10)])
+    # Charcoal in a heap, and wood waiting to be some
+    for _ in range(46):
+        a, r = rnd.uniform(0, math.tau), 0.62 * rnd.random()
+        lump(b, G(-2.55 + math.sin(a) * r, 0.05 + 0.3 * (1 - r / 0.62), -0.2 + math.cos(a) * r * 0.85), 0.11, 0.09, 0.08, CHAR, rnd, 0.45, 3, 5)
+    for k, (z, y) in enumerate(((-2.25, 0.1), (-2.02, 0.1), (-2.13, 0.29))):
+        b.log(G(-2.9, y, z), G(-1.95, y + 0.01, z + rnd.uniform(-0.08, 0.08)), 0.1, 0.09, BARK, 7, 0.2)
     save(b, "forge")
 
-    b = Builder()  # weapon rack
-    for x in (-0.95, 0.95):
-        b.log(G(x, -0.1, -0.15), G(x, 1.5, -0.2), 0.07, 0.06, DARK, 6)
-        b.log(G(x, 0, 0.35), G(x, 0.75, -0.15), 0.05, 0.05, DARK, 5)
-    for y, z in ((1.3, -0.12), (0.25, 0.12)):
-        b.box(G(-1.05, y, z), G(1.05, y, z), 0.1, 0.09, WOOD, 3)
-    for k, L in enumerate((1.35, 1.2, 1.4)):
-        x = -0.65 + k * 0.5
-        lo, hi = G(x, 0.32, 0.17), G(x, 0.32 + L, 0.17 - L * 0.24)
-        d = (hi - lo).normalized()
-        b.box(lo, lo + d * L * 0.76, 0.075, 0.016, STEEL, 2, taper=1.1)
-        b.box(lo + d * L * 0.77 + V((-0.14, 0, 0)), lo + d * L * 0.77 + V((0.14, 0, 0)), 0.04, 0.05, IRON, 1)
-        b.tube([lo + d * L * 0.77, hi], [0.022, 0.022], 5, RUST)
-    b.log(G(0.75, 0.05, 0.25), G(0.78, 2.15, -0.25), 0.028, 0.025, WOOD, 5)
-    b.box(G(0.78, 2.13, -0.245), G(0.785, 2.5, -0.33), 0.11, 0.02, STEEL, 1, taper=0.1)
-    save(b, "weapon_rack")
+    b, rnd = Builder(), random.Random(5)  # the best of what lies about: a lump of raw iron, beaten flat on top
+    b.block(G(0.7, 0.72, 0.1), (0.62, 0.44, 0.38), mix(IRON, RUST, 0.45), rnd, 0.2, 0.16)
+    b.block(G(0.74, 0.895, 0.1), (0.42, 0.30, 0.07), mix(IRON, STEEL, 0.35), rnd, 0.2, 0.1)
+    for k in range(3):
+        a = k * 2.1 + 0.4
+        b.block(G(0.7 + math.sin(a) * 0.3, 0.57, 0.1 + math.cos(a) * 0.24), (0.14, 0.1, 0.08), shade(WOOD, 1.1), rnd, a, 0.1)
+    save(b, "lump_anvil")
+
+    b = Builder()  # and the real thing, made at home by people who have done it before
+    new = (0.115, 0.120, 0.132)
+    for y, w, d in ((0.59, 0.50, 0.38), (0.655, 0.38, 0.28), (0.71, 0.27, 0.19), (0.765, 0.30, 0.20)):
+        b.box(G(0.7 - w / 2, y, 0.1), G(0.7 + w / 2, y, 0.1), d, 0.08, new, 1)
+    b.box(G(0.36, 0.85, 0.1), G(1.08, 0.85, 0.1), 0.26, 0.12, new, 2)
+    b.box(G(0.44, 0.918, 0.1), G(1.08, 0.918, 0.1), 0.255, 0.022, (0.34, 0.35, 0.37), 2)
+    b.tube([G(0.40, 0.855, 0.1), G(0.22, 0.872, 0.1), G(0.06, 0.89, 0.1), G(-0.06, 0.90, 0.1)], [0.105, 0.09, 0.055, 0.012], 10, (0.20, 0.205, 0.22))
+    for x in (0.52, 0.88):  # spiked down
+        b.tube([G(x, 0.62, 0.28), G(x, 0.66, 0.28)], [0.022, 0.03], 6, STEEL)
+    save(b, "steel_anvil", floor=0.6)
 
 
 def hide(name, color, spine):
@@ -750,23 +757,32 @@ def leather():
 
 
 def workbench():
-    """A lean-to over a bench, for hides, bows and arrows: one person's work, not a trade. The front is open."""
+    """A split log to work at, for hides, bows and arrows, out in the weather like everything else."""
     b, rnd = Builder(), random.Random(83)
-    for x in (-1.9, 1.9):
-        post(b, x, -1.15, 2.15, 0.10)
-        post(b, x, 1.05, 2.75, 0.10)
-        rail(b, G(x, 2.08, -1.35), G(x, 2.72, 1.3), 0.07)
-        wrap(b, G(x, 2.62, 1.05), UP, 0.13, 3)
-    rail(b, G(-2.15, 2.12, -1.15), G(2.15, 2.12, -1.15), 0.08)
-    rail(b, G(-2.15, 2.72, 1.05), G(2.15, 2.72, 1.05), 0.08)
-    boards(b, rnd, -2.2, 2.2, (2.18, -1.55), (2.88, 1.45), 4, WOOD, 0.0, 0.36)
-    # The bench: thick planks on split trunks, and a shelf under it
-    for k in range(3):
-        b.box(G(-1.6, 0.86, -0.72 + k * 0.29), G(1.6, 0.86, -0.72 + k * 0.29), 0.28, 0.09, shade(SAWN, 0.72 + 0.12 * (k % 2)), 5, 0.006)
-    for x in (-1.35, 1.35):
-        for z in (-0.72, -0.14):
-            b.log(G(x, -0.05, z), G(x, 0.83, z), 0.085, 0.075, DARK, 7, 0.1, 2)
-    b.box(G(-1.4, 0.3, -0.43), G(1.4, 0.3, -0.43), 0.5, 0.05, WOOD, 4, 0.006)
+    # One trunk split down the middle, flat side up, on crossed branches
+    n, half = 9, 7
+    P, C, N, F = [], [], [], []
+    for i in range(n):
+        x = -1.6 + 3.2 * i / (n - 1)
+        for k in range(half + 1):
+            a = math.pi * k / half
+            r = (0.42 - 0.015 * i) * (1 + 0.07 * noise.noise(V((x * 1.3, a * 1.5, 3))))
+            P.append(G(x, 0.9 - math.sin(a) * r * 0.62, -0.42 + math.cos(a) * r))
+            C.append(shade(BARK, 0.8 + 0.5 * noise.noise(V((x * 2, a * 3, 0)))))
+            N.append(G(0, -math.sin(a), math.cos(a)))
+    for i in range(n - 1):
+        for k in range(half):
+            q = i * (half + 1) + k
+            F.append((q, q + 1, q + half + 2, q + half + 1))
+    b.add(P, C, N, F)
+    for i in (0, n - 1):  # its ends
+        rim = P[i * (half + 1):(i + 1) * (half + 1)]
+        b.add(rim, [shade(CUT, 0.7)] * len(rim), [G(1 if i else -1, 0, 0)] * len(rim), [tuple(range(half + 1))])
+    b.sheet(lambda u, v: G(-1.6 + 3.2 * u, 0.905 + 0.008 * math.sin(v * 13 + u * 3), -0.42 + (0.5 - v) * (0.83 - 0.12 * u)), 16, 8, lambda u, v: shade(SAWN, 0.72 + 0.22 * math.sin(v * 21 + math.sin(u * 5))), 0.5)
+    for x in (-1.15, 1.2):
+        for s in (-1, 1):
+            b.log(G(x + s * 0.06, -0.08, -0.42 + s * 0.5), G(x + s * 0.04, 0.98 if s < 0 else 0.8, -0.42 - s * 0.38), 0.06, 0.05, BARK, 6, 0.25, 3)
+        wrap(b, G(x, 0.42, -0.42), V((1, 0, 0)), 0.1, 3)
     top = lambda x, z, y=0.0: G(x, 0.91 + y, z)
     # A bow stave being shaped, a drawknife across the shavings, a mallet, and a cord
     b.tube([top(-1.35, -0.62, 0.03), top(-0.6, -0.5, 0.045), top(0.1, -0.52, 0.045), top(0.75, -0.68, 0.03)], [0.012, 0.026, 0.026, 0.012], 6, shade(SAWN, 1.2))
@@ -779,13 +795,12 @@ def workbench():
         lump(b, top(rnd.uniform(-0.7, 0.5), rnd.uniform(-0.4, -0.06), 0.01), 0.05, 0.03, 0.012, shade(SAWN, rnd.uniform(1.0, 1.4)), rnd, 0.4, 3, 5)
     for k in range(3):
         wrap(b, top(-1.2, -0.25, 0.02 + k * 0.018), UP, 0.075 - k * 0.012, 1)
-    # Shafts in a crock under it, a folded hide, and a chopping block with offcuts beside it
-    b.log(G(-0.9, 0.32, -0.42), G(-0.9, 0.6, -0.42), 0.12, 0.14, STONE, 9, 0.03, 2, CHAR)
+    # Shafts in a crock, hides over the end of it, and a chopping block with offcuts beside it
+    b.log(G(-0.75, 0.0, -0.42), G(-0.75, 0.28, -0.42), 0.12, 0.14, STONE, 9, 0.03, 2, CHAR)
     for k in range(7):
         a = k * 0.9
-        b.log(G(-0.9 + math.cos(a) * 0.05, 0.4, -0.42 + math.sin(a) * 0.05), G(-0.9 + math.cos(a) * 0.11, 0.79, -0.42 + math.sin(a) * 0.11), 0.009, 0.009, SAWN, 4)
-    for k in range(3):
-        lump(b, G(0.7, 0.37 + k * 0.07, -0.42), 0.36 - k * 0.03, 0.05, 0.19, shade(WOLF, 1 - k * 0.12), rnd, 0.15, 4, 9)
+        b.log(G(-0.75 + math.cos(a) * 0.05, 0.08, -0.42 + math.sin(a) * 0.05), G(-0.75 + math.cos(a) * 0.11, 0.5, -0.42 + math.sin(a) * 0.11), 0.009, 0.009, SAWN, 4)
+    b.sheet(lambda u, v: G(1.18 + u * 0.36 + 0.03 * math.sin(v * 9), 0.93 - 0.55 * max(0, abs(v - 0.5) * 2 - 0.62) - 0.02 * math.sin(u * 8), -0.42 + (0.5 - v) * 1.02), 6, 20, lambda u, v: shade(WOLF, 0.75 + 0.3 * abs(math.sin(u * 6 + v * 3))), 0.6)
     b.log(G(1.35, -0.1, 0.55), G(1.35, 0.46, 0.55), 0.27, 0.25, BARK, 10, 0.08, 2, CUT)
     for k in range(5):
         a = rnd.uniform(0, math.tau)

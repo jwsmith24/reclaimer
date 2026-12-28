@@ -2,7 +2,7 @@
 //   npm run look                          every view
 //   npm run look -- crypt hero            only these
 //   npm run look -- --at 12,30,1.57       anywhere: x,z and which way to face
-// --gear wolfhide|iron, --hud, --phone, --bare (before anything is built)
+// --gear wolfhide|iron, --hud, --phone, --bare (before anything is built), --filled (after the order)
 import { parseArgs } from 'node:util';
 import type { DebugGearSet } from '../src/core/types';
 import zone from '../src/config/zone-forest.json' with { type: 'json' };
@@ -17,6 +17,8 @@ const VIEWS: Record<string, View> = {
   camp: { x: 0.6, z: -26, yaw: 0, pitch: 0.4, dist: 12 },
   fire: { x: 0.6, z: -23.6, yaw: -0.2, pitch: 0.25, dist: 5 },
   forge: { x: 5.4, z: -23.6, yaw: 1.57, dist: 6 },
+  // From the side, to see the anvil and what is under the cloth
+  anvil: { x: 8.3, z: -22.9, yaw: 1.57, camYaw: 0.5, pitch: 0.3, dist: 4.5 },
   workbench: { x: -6.6, z: -23.4, yaw: -1.57, dist: 5 },
   map: { x: -2.6, z: -29, yaw: -2.6, pitch: 0.45, dist: 4 },
   board: { x: -3.6, z: -15.4, yaw: -0.4, dist: 5 },
@@ -35,7 +37,7 @@ const VIEWS: Record<string, View> = {
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { at: { type: 'string' }, gear: { type: 'string' }, hud: { type: 'boolean' }, phone: { type: 'boolean' }, bare: { type: 'boolean' } },
+  options: { at: { type: 'string' }, gear: { type: 'string' }, hud: { type: 'boolean' }, phone: { type: 'boolean' }, bare: { type: 'boolean' }, filled: { type: 'boolean' } },
 });
 const chosen = Object.entries(VIEWS).filter(([name]) => (positionals.length ? positionals.includes(name) : !values.at));
 const unknown = positionals.filter((name) => !VIEWS[name]);
@@ -50,6 +52,7 @@ await studio(values, async (s) => {
   // Wherever the first of them happens to grow
   const pine = await s.page.evaluate(() => (window.__reclaimer.game as unknown as { world: { trees: { x: number; z: number; heart?: boolean }[] } }).world.trees.find((t) => t.heart)!);
   Object.assign(VIEWS.heartwood, { x: pine.x, z: pine.z - 3 });
+  if (values.filled) await s.page.evaluate(() => void (window.__reclaimer.game.state.flags.orderFilled = true));
   for (const [name, view] of chosen) {
     await s.stand(view);
     // For the camera to arrive and what is new here to load.

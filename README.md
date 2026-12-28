@@ -80,7 +80,7 @@ Each piece has its own ground, marked out with pegs and string. Walk up to it to
 - **The chest** holds as many materials as you bring, and keeps them if you fall. What is in it counts wherever you make something.
 - **The tent** is where you wake if you fall. Until it is up, that is at the gate. The map table goes up with it, and shows how much of the Thornwood you have walked. Your own map (M) names places, and marks ore, herbs and wolves, once you have been there.
 - **The workbench** makes everything out of hide, and arrows and bows.
-- **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. It is lit from the campfire.
+- **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. It is lit from the campfire. You hammer on a lump of raw iron until home sends a proper anvil, which takes its place.
 - **The crate** by the gate goes home. What you send does not come back.
 - **The notice board** has word of your pack if you die. Take that up, and it is in your quest log (J).
 
@@ -204,7 +204,7 @@ Once per machine, run `npx playwright install chromium`.
 
 Three tools play the real game and save pictures in `shots/`, which Git ignores:
 
-- `npm run look` pictures every place in its list, or only those named: `npm run look -- crypt hero --gear iron`. Use `--at x,z,facing` for anywhere else, `--phone` for a phone's screen, `--hud` to keep the HUD, and `--bare` for the clearing before anything is built.
+- `npm run look` pictures every place in its list, or only those named: `npm run look -- crypt hero --gear iron`. Use `--at x,z,facing` for anywhere else, `--phone` for a phone's screen, `--hud` to keep the HUD, `--bare` for the clearing before anything is built, and `--filled` for camp once the order is.
 - `npm run moves -- heavySwing` puts one movement on a sheet, with the time of each frame. It steps the game's clock, so the timing is exact however slow the computer is. Choose the side with `--from side|front|back`, and the detail with `--every` (ms) and `--frames`.
 - `npm run work -- chop fell` does the same for work: `chop`, `mine`, `smith`, `build` and `fell`.
 

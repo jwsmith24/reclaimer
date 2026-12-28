@@ -117,26 +117,32 @@ function NoticeBoard({ id, x, z, yaw = 0 }: StructureConfig) {
   );
 }
 
+/** What there is to hit things on lies apart from the rest: a lump of iron, until home sends a proper anvil. */
 function Forge() {
   const lit = useGame((s) => s.flags.fireLit);
+  const anvil = useGame((s) => s.flags.orderFilled);
   const light = useRef<THREE.PointLight>(null);
   const coals = useRef<THREE.MeshBasicMaterial>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (coals.current) coals.current.opacity = 0.85 + 0.1 * Math.sin(t * 2.1) * Math.sin(t * 0.9);
-    if (light.current) light.current.intensity = +lit * (18 + Math.sin(t * 9) * 4);
+    if (light.current) light.current.intensity = +lit * (10 + Math.sin(t * 9) * 2.5);
   });
   return (
     <>
       <Prop name="forge" />
-      <Prop name="weapon_rack" position={[3.4, 0, 2.5]} rotation={[0, -0.4, 0]} />
-      <Prop name="barrel" position={[-3.2, 0, 2.4]} />
+      <group visible={!anvil}>
+        <Prop name="lump_anvil" />
+      </group>
+      <group visible={anvil}>
+        <Prop name="steel_anvil" />
+      </group>
       {/* Embers between the coals in the hearth */}
-      <mesh position={[-1.2, 0.975, -1.58]} rotation={[-Math.PI / 2, 0, 0]} visible={lit}>
-        <planeGeometry args={[1.35, 0.95]} />
+      <mesh position={[-1.2, 0.525, -1.15]} rotation={[-Math.PI / 2, 0, 0]} visible={lit}>
+        <circleGeometry args={[0.55, 14]} />
         <meshBasicMaterial ref={coals} color="#ff5a1c" transparent />
       </mesh>
-      <pointLight ref={light} position={[-1.2, 1.5, -0.7]} color="#ff7a30" distance={10} decay={1.6} />
+      <pointLight ref={light} position={[-1.2, 1.2, -0.8]} color="#ff7a30" distance={10} decay={1.6} />
     </>
   );
 }
@@ -220,8 +226,8 @@ function MapTable() {
 
 /** Each with the box to test for clicks, and how far its middle is behind the front. */
 const WORKPLACES: Record<string, { what: () => React.JSX.Element; size: [number, number, number]; back: number }> = {
-  forge: { what: Forge, size: [8, 4.2, 7], back: 0 },
-  workbench: { what: Workbench, size: [3.6, 2, 2], back: 0 },
+  forge: { what: Forge, size: [6.6, 2.9, 5.4], back: 0 },
+  workbench: { what: Workbench, size: [3.6, 1.2, 2], back: 0 },
   map: { what: MapTable, size: [2.6, 1.6, 2.2], back: 0 },
 };
 
