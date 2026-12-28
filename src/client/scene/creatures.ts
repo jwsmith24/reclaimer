@@ -31,11 +31,18 @@ import { SURFACE, surfaceMaterial } from './surfaces';
 
 export type Angles = [x: number, y: number, z: number];
 
+/** What the lighter pieces have after their names, and how far off a person has to be to be drawn with them (meters). */
+const LIGHT = '_far';
+const LIGHT_FROM = 9.5;
+
 /**
  * Turns bones by angles around the creature's own axes, measured from its rest pose:
  * +x pitches forward and down (and swings a hanging limb back), +y turns left, +z rolls.
  */
 export class Rig {
+  /** Each piece that has a lighter version for further off (art/lighten.mjs), with both. */
+  private twins: { mesh: THREE.SkinnedMesh; full: THREE.BufferGeometry; light: THREE.BufferGeometry }[] = [];
+  private isLight = false;
   readonly root: THREE.Object3D;
   readonly meshes: THREE.SkinnedMesh[] = [];
   private bones = new Map<string, { bone: THREE.Object3D; rest: THREE.Quaternion; world: THREE.Quaternion; unbind: THREE.Matrix4; now: Angles; goal: Angles; base: THREE.Quaternion; mix: THREE.Vector4; share: number }>();
@@ -52,6 +59,7 @@ export class Rig {
   constructor(scene: THREE.Object3D) {
     this.root = cloneSkinned(scene);
     this.root.updateMatrixWorld(true);
+    const light = new Map<string, THREE.SkinnedMesh>();
     this.root.traverse((o) => {
       if ((o as THREE.Bone).isBone) {
         this.bones.set(o.name, {
@@ -68,6 +76,7 @@ export class Rig {
       }
       const m = o as THREE.SkinnedMesh;
       if (!m.isMesh) return;
+      if (m.name.endsWith(LIGHT)) return void light.set(m.name.slice(0, -LIGHT.length), m);
       this.meshes.push(m);
       m.material = m.geometry.hasAttribute(SURFACE) ? surfaceMaterial() : forestMaterial();
       m.castShadow = true;
@@ -76,6 +85,22 @@ export class Rig {
       // Clicks test a simple shape instead; checking every skinned triangle is slow.
       m.raycast = () => {};
     });
+    for (const mesh of this.meshes) {
+      const twin = light.get(mesh.name);
+      if (!twin) continue;
+      twin.removeFromParent();
+      this.twins.push({ mesh, full: mesh.geometry, light: twin.geometry });
+    }
+  }
+
+  /** Draws it with fewer triangles from far enough off that nobody can tell. A big body has to be further off for that. */
+  detail(distance: number, height = 1.9) {
+    const far = LIGHT_FROM * (height / 1.9);
+    // Neither one nor the other for a stretch, so it doesn't go back and forth
+    const isLight = distance > (this.isLight ? far * 0.9 : far);
+    if (isLight === this.isLight) return;
+    this.isLight = isLight;
+    for (const { mesh, full, light } of this.twins) mesh.geometry = isLight ? light : full;
   }
 
   /** Whether to draw it, and its shadow. */

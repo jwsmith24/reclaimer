@@ -1,4 +1,5 @@
-// Compresses the models the art scripts wrote, for a smaller download. Run it after any of them:
+// Compresses the models the art scripts wrote, for a smaller download, and gives those with bones a lighter version
+// for further off (lighten.mjs). Run it after any of them:
 //
 //     npm run pack-models
 //
@@ -10,6 +11,7 @@ import { Logger, NodeIO, VertexLayout } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { reorder } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import { lighten } from './lighten.mjs';
 
 const root = path.join(import.meta.dirname, '../public/models');
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
@@ -23,9 +25,13 @@ let [before, after, packed] = [0, 0, 0];
 for (const file of fs.readdirSync(root, { recursive: true }).filter((f) => f.endsWith('.glb'))) {
   const at = path.join(root, file);
   const doc = await io.read(at);
-  if (doc.getRoot().listExtensionsUsed().some((e) => e.extensionName === EXTMeshoptCompression.EXTENSION_NAME)) continue;
-  doc.setLogger(new Logger(Logger.Verbosity.WARN));
-  await doc.transform(reorder({ encoder: MeshoptEncoder, target: 'size' }));
+  if (doc.getRoot().listExtensionsUsed().some((e) => e.extensionName === EXTMeshoptCompression.EXTENSION_NAME)) {
+    if (!doc.getRoot().listSkins().length || !(await lighten(doc))) continue;
+  } else {
+    doc.setLogger(new Logger(Logger.Verbosity.WARN));
+    await doc.transform(reorder({ encoder: MeshoptEncoder, target: 'size' }));
+    await lighten(doc);
+  }
   doc
     .createExtension(EXTMeshoptCompression)
     .setRequired(true)

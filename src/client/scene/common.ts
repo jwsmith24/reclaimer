@@ -38,6 +38,10 @@ export const view = {
     camera.getWorldDirection(ahead);
     camera.getWorldPosition(eye);
   },
+  /** How far from the camera this is. */
+  distance(x: number, y: number, z: number) {
+    return Math.hypot(x - eye.x, y - eye.y, z - eye.z);
+  },
   /** Whether any of a ball is in view and this side of the mist. */
   sees(x: number, y: number, z: number, radius: number) {
     if ((x - eye.x) * ahead.x + (y - eye.y) * ahead.y + (z - eye.z) * ahead.z > MIST_END + radius) return false;

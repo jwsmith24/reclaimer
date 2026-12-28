@@ -342,6 +342,7 @@ function PlayerModel({ id }: { id: string }) {
       rig.turn('head', -0.05, 0, -0.03 * sway);
     }
     // Running legs are already smooth, and easing them any more would only make them lag.
+    rig.detail(view.distance(g.position.x, g.position.y + 1, g.position.z));
     rig.settle(smoothing(dt, 26 + 50 * Math.min(1, m.pace)));
     if (riding) inner.current.position.y = -SEAT;
     else groundHero(rig, inner.current, float);
@@ -621,6 +622,7 @@ function EnemyModel({ id }: { id: string }) {
     const shaded = Math.hypot(x - controller.pos.x, z - controller.pos.z) < SHADOWS_END && view.seesShadow(x, middle, z, size);
     const drawn = view.sees(x, middle, z, size);
     rig.show(drawn || shaded, shaded);
+    rig.detail(view.distance(x, middle, z), kind.hit.size[1]);
     if (inner.current && (drawn || shaded)) {
       const spun = kind.pose(
         rig,
