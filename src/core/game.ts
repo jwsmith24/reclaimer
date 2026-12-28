@@ -27,7 +27,7 @@ import type {
   StructureEntity,
   Vec2,
 } from './types';
-import { goalProgress, isSought, packQuest, stepDone } from './quests';
+import { goalProgress, packQuest, stepDone } from './quests';
 import { EQUIP_SLOTS, isFood, isGear, isMaterial, MATERIALS, type EquipSlot, type FoodId, isUpgrade, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { onWagon, seatAt, wagonAt } from './road';
 import { makeSave, type Save } from './save';
@@ -879,7 +879,7 @@ export class Game {
   private dropLoot(t: EnemyEntity, killer: PlayerEntity) {
     t.loot = [];
     for (const l of this.cfg.enemies.types[t.enemyType].loot ?? []) {
-      if (this.rand() < (isSought(l.item, this.state, killer, this.cfg, this.world) ? 1 : l.chance)) t.loot.push({ item: l.item, count: this.randInt(l.min, l.max) });
+      if (this.rand() < l.chance) t.loot.push({ item: l.item, count: this.randInt(l.min, l.max) });
     }
     const chance = this.cfg.abilities.abilities.shoot.arrowRecoverChance ?? 0;
     const whole = Array.from({ length: t.arrowsIn }, () => this.rand()).filter((r) => r < chance).length;

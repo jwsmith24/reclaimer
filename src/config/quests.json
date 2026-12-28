@@ -29,8 +29,7 @@
         "doneWhen": {
           "type": "carrying",
           "item": "pelt",
-          "count": 5,
-          "sure": true
+          "count": 5
         }
       },
       {

@@ -101,10 +101,6 @@ describe('the opening', () => {
     game.handle({ type: 'order', entityId: p().id, shop: 'forge', output: 'wolfhideJerkin' });
     run();
   };
-  const loot = (...ids: string[]) => {
-    kill(...ids);
-    return ids.flatMap((id) => (game.state.entities[id] as EnemyEntity).loot.filter((l) => l.item === 'pelt')).length;
-  };
 
   it('goes from Pell to the forge, to the wolves and back, and ends with the contract for the mine', () => {
     game = new Game({ clock: () => now, seed: 1 });
@@ -117,18 +113,9 @@ describe('the opening', () => {
     expect(up()).not.toContain('mine');
     see('joss');
     expect(currentStep(quest('gear'))).toBe(2);
-    // Every one of them has a pelt, until there are enough.
-    const wolves = Object.values(game.state.entities).flatMap((e) => (e.type === 'enemy' && e.enemyType === 'wolf' ? [e.id] : []));
-    expect(loot(...wolves.slice(0, 5))).toBe(5);
     p().bag[0] = { item: 'pelt', count: 5 };
     run();
     expect(currentStep(quest('gear'))).toBe(3);
-    expect(loot(...wolves.slice(5))).toBeLessThan(wolves.length - 5);
-    // Lost on the way back, they are to be had again.
-    p().bag[0] = null;
-    for (const id of wolves) Object.assign(game.state.entities[id], { state: 'idle', hp: 75 });
-    expect(loot(...wolves.slice(0, 5))).toBe(5);
-    p().bag[0] = { item: 'pelt', count: 5 };
     order();
     expect(p().equipment.chest).toBe('wolfhideJerkin');
     expect(p().gold).toBe(gold);

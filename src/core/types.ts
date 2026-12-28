@@ -224,8 +224,8 @@ export interface When {
 /** What finishes a quest step. */
 export type QuestGoal =
   | { type: 'flag'; flag: keyof GameState['flags'] }
-  /** In the bag, or for materials in the stash too. Whatever may drop it is `sure` to, as long as there is not enough of it. */
-  | { type: 'carrying'; item: ItemId; count?: number; sure?: boolean }
+  /** In the bag, or for materials in the stash too. */
+  | { type: 'carrying'; item: ItemId; count?: number }
   /** Anything at all there. */
   | { type: 'wearing'; slot: EquipSlot }
   /** So many of these kinds, or of one pack, killed since the quest was taken on. */
