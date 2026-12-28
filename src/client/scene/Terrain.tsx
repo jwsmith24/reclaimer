@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { use, useMemo } from 'react';
 import * as THREE from 'three';
 import { useLoader } from '@react-three/fiber';
 import { modelUrl } from './assets';
@@ -70,8 +70,18 @@ function colorAt(x: number, z: number, n: number, out: THREE.Color) {
 /** Each square of the ground is cut into this many by this many near the stream, whose banks are steeper than the rest can show. */
 const CUTS = 5;
 
-/** The ground, in tiles that share their points. */
-function makeGround(): THREE.BufferGeometry[] {
+/** The most time to spend on the ground without a break, in milliseconds. */
+const SPELL = 10;
+
+/** The ground, in tiles that share their points. It is a lot of work, so it's done in short spells while the models download. */
+async function makeGround(): Promise<THREE.BufferGeometry[]> {
+  let since = performance.now();
+  const tired = () => performance.now() - since > SPELL;
+  const rest = async () => {
+    await new Promise((done) => setTimeout(done));
+    since = performance.now();
+  };
+
   const plane = new THREE.PlaneGeometry(WIDTH, DEPTH, COLS, ROWS);
   plane.rotateX(-Math.PI / 2);
   plane.translate(0, 0, MIDDLE);
@@ -82,6 +92,7 @@ function makeGround(): THREE.BufferGeometry[] {
   const color: number[] = [];
   const wet = new Uint8Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
+    if (i % 32 === 0 && tired()) await rest();
     const x = pos.getX(i);
     const z = pos.getZ(i);
     pos.setY(i, world.groundAt(x, z));
@@ -131,6 +142,7 @@ function makeGround(): THREE.BufferGeometry[] {
     for (let col = 0; col < COLS; col += TILE) {
       const index: number[] = [];
       for (let j = row; j < Math.min(ROWS, row + TILE); j++) {
+        if (tired()) await rest();
         for (let i = col; i < Math.min(COLS, col + TILE); i++) {
           const a = j * across + i;
           const [b, c, d] = [a + across, a + across + 1, a + 1];
@@ -158,8 +170,10 @@ function makeGround(): THREE.BufferGeometry[] {
   return tiles;
 }
 
+const ground = makeGround();
+
 export function Terrain() {
-  const tiles = useMemo(makeGround, []);
+  const tiles = use(ground);
 
   const loaded = useLoader(THREE.TextureLoader, modelUrl('forest/ground.png'));
   const soil = useMemo(() => {
