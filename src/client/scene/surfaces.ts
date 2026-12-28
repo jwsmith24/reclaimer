@@ -1,5 +1,6 @@
 // How skin, cloth, leather, metal and hair catch the light. The art scripts say which of them each vertex is
-// (`SURFACES` in art/kit.py). Models that don't say are drawn with the forest's plain material instead.
+// (`SURFACES` in art/kit.py). Bodies get `surfaceMaterial`. What stays put gets `weathered`, which is cheaper, and
+// adds the grain of wood and stone and a wet sheen to the forest's plain material.
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/world';
 
@@ -31,6 +32,10 @@ const SURFACES: Surface[] = [
   { rough: 0.42, metal: 0.9, sky: 1, rim: 0.1, blotch: 0.5 }, // metal
   { rough: 0.48, sky: 0.08, rim: 0.2, blotch: 0.3 }, // hair
   { rough: 0.12, sky: 1, rim: 0, blotch: 0 }, // gloss: eyes and gems
+  { rough: 0.75, sky: 0.15, rim: 0.12, blotch: 0.35 }, // wood
+  { rough: 0.95, sky: 0.1, rim: 0.12, blotch: 0.4 }, // bark
+  { rough: 0.8, sky: 0.2, rim: 0.12, pebble: 0.5, blotch: 0.4 }, // stone
+  { rough: 0.55, sky: 0.25, rim: 0.12, blotch: 0.3 }, // bone
 ];
 
 const floats = (of: (s: Surface) => number) => SURFACES.map((s) => of(s).toFixed(3)).join(', ');
@@ -39,17 +44,17 @@ const floats = (of: (s: Surface) => number) => SURFACES.map((s) => of(s).toFixed
 const TILE = 0.11;
 const SIZE = 256;
 
-/** Threads in red, pebbles in green, blotches in blue. It tiles. */
+/** Threads in red, pebbles in green, blotches in blue, and in alpha the fibers of wood, which run up it. It tiles. */
 function makeGrain(): THREE.DataTexture {
   const rand = mulberry32(17);
-  /** Smooth noise with `n` bumps across the tile. */
-  const bumps = (n: number) => {
-    const at = Float32Array.from({ length: n * n }, rand);
+  /** Smooth noise with `n` bumps across the tile, and `m` up it. */
+  const bumps = (n: number, m = n) => {
+    const at = Float32Array.from({ length: n * m }, rand);
     return (x: number, y: number) => {
-      const [u, v] = [(x / SIZE) * n, (y / SIZE) * n];
+      const [u, v] = [(x / SIZE) * n, (y / SIZE) * m];
       const [i, j] = [Math.floor(u), Math.floor(v)];
       const [s, t] = [u - i, v - j].map((k) => k * k * (3 - 2 * k));
-      const get = (a: number, b: number) => at[(b % n) * n + (a % n)];
+      const get = (a: number, b: number) => at[(b % m) * n + (a % n)];
       return (get(i, j) * (1 - s) + get(i + 1, j) * s) * (1 - t) + (get(i, j + 1) * (1 - s) + get(i + 1, j + 1) * s) * t;
     };
   };
@@ -80,13 +85,20 @@ function makeGrain(): THREE.DataTexture {
     return Math.min(1, (second - first) * 2.2);
   };
 
+  const [bands, fibers, cracks] = [bumps(9, 2), bumps(34, 4), bumps(22, 3)];
+  const wood = (x: number, y: number) => {
+    // A crack is where the noise crosses its middle.
+    const crack = Math.max(0, 1 - Math.abs(cracks(x, y) - 0.5) * 14) * (bands(x, y) > 0.5 ? 1 : 0.35);
+    return Math.max(0, bands(x, y) * 0.4 + fibers(x, y) * 0.6 - crack * 0.45);
+  };
+
   const data = new Uint8Array(SIZE * SIZE * 4);
   for (let y = 0, k = 0; y < SIZE; y++)
     for (let x = 0; x < SIZE; x++, k += 4) {
       data[k] = weave(x, y) * 255;
       data[k + 1] = pebble(x, y) * 255;
       data[k + 2] = (broad(x, y) * 0.5 + middling(x, y) * 0.3 + fine(x, y) * 0.2) * 255;
-      data[k + 3] = 255;
+      data[k + 3] = wood(x, y) * 255;
     }
   const t = new THREE.DataTexture(data, SIZE, SIZE);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -100,17 +112,7 @@ function makeGrain(): THREE.DataTexture {
 }
 const grain: { value: THREE.DataTexture | null } = { value: null };
 
-const VARYINGS = /* glsl */ `
-varying vec3 vRest;
-varying vec3 vRestNormal;
-varying vec4 vLook; // rough, metal, soft, rim
-varying vec4 vGrain; // weave, pebble, blotch, and how much of the sky it mirrors
-`;
-
-const FRAGMENT = /* glsl */ `
-${VARYINGS}
-uniform sampler2D uGrain;
-
+const RAISED = /* glsl */ `
 /** Leans a normal the way a surface this high (in meters) would. */
 vec3 raised(vec3 n, float height, vec3 at) {
   vec3 dx = dFdx(at);
@@ -121,6 +123,19 @@ vec3 raised(vec3 n, float height, vec3 at) {
   vec3 slope = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
   return normalize(max(abs(det), 1e-12) * n - slope);
 }
+`;
+
+const VARYINGS = /* glsl */ `
+varying vec3 vRest;
+varying vec3 vRestNormal;
+varying vec4 vLook; // rough, metal, soft, rim
+varying vec4 vGrain; // weave, pebble, blotch, and how much of the sky it mirrors
+`;
+
+const FRAGMENT = /* glsl */ `
+${VARYINGS}
+uniform sampler2D uGrain;
+${RAISED}
 `;
 
 /** Swaps one piece of a shader for another, and says so if three has changed under us. */
@@ -210,4 +225,131 @@ export function surfaceMaterial(): THREE.MeshStandardMaterial {
   };
   m.customProgramCacheKey = () => 'surfaces';
   return m;
+}
+
+/** How something that stays put looks. */
+interface Weathered {
+  /** How wide one tile of the grain is on it, in meters, and how long the way the wood runs. */
+  tile: [across: number, along: number];
+  /** How much of each pattern in the grain shows. */
+  fibers?: number;
+  pebble?: number;
+  weave?: number;
+  blotch: number;
+  /** How deep the pattern is cut, in meters. Fibers are too fine for it: they come out as rows of dots. */
+  deep: number;
+  /** How wet it looks, and how sharp what shines on it is. */
+  sheen: number;
+  sharp: number;
+}
+
+/** In the order of `SURFACES` in art/kit.py. */
+const WEATHERED: Weathered[] = [
+  { tile: [3.1, 3.1], blotch: 0.22, deep: 0, sheen: 0, sharp: 8 }, // plain, and floors of dirt, where a small tile would show
+  { tile: [0.3, 0.3], blotch: 0.2, deep: 0, sheen: 0.2, sharp: 16 }, // skin
+  { tile: [0.35, 0.35], weave: 0.6, blotch: 0.35, deep: 0.001, sheen: 0.05, sharp: 8 }, // cloth
+  { tile: [0.3, 0.3], pebble: 0.6, blotch: 0.45, deep: 0.001, sheen: 0.35, sharp: 20 }, // leather
+  { tile: [0.5, 0.5], blotch: 0.6, deep: 0.001, sheen: 1.6, sharp: 45 }, // metal
+  { tile: [0.3, 0.3], blotch: 0.3, deep: 0, sheen: 0.1, sharp: 12 }, // hair
+  { tile: [0.3, 0.3], blotch: 0, deep: 0, sheen: 1.5, sharp: 90 }, // gloss
+  { tile: [0.42, 2.2], fibers: 1, blotch: 0.3, deep: 0, sheen: 0.35, sharp: 18 }, // wood
+  { tile: [0.8, 2], fibers: 1.5, blotch: 0.3, deep: 0, sheen: 0.2, sharp: 12 }, // bark
+  { tile: [1.1, 1.1], pebble: 0.08, blotch: 0.85, deep: 0.012, sheen: 0.45, sharp: 22 }, // stone
+  { tile: [0.4, 0.4], blotch: 0.35, deep: 0.001, sheen: 0.3, sharp: 25 }, // bone
+];
+
+const each = (of: (w: Weathered) => number) => `float[](${WEATHERED.map((w) => of(w).toFixed(4)).join(', ')})`;
+
+const WORN = /* glsl */ `
+varying vec3 vWornAt; // Where it is in the grain: across, across, and the way the wood runs
+varying vec3 vWornSide; // Which way it faces, the same way
+varying vec4 vWorn; // fibers, pebble, weave, blotch
+varying vec3 vWet; // depth, sheen, sharpness
+`;
+
+/**
+ * Adds grain and a wet sheen to a Lambert shader, for models that don't bend. It costs four reads of one small texture.
+ * A model that doesn't say what it is made of is plain all over.
+ */
+export function weathered(s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }) {
+  grain.value ??= makeGrain();
+  s.uniforms.uGrain = grain;
+  s.vertexShader = swap(
+    s.vertexShader,
+    '#include <common>',
+    `#include <common>
+    attribute float ${SURFACE};
+    attribute vec3 _along;
+    ${WORN}
+    const float ACROSS[${WEATHERED.length}] = ${each((w) => 1 / w.tile[0])};
+    const float ALONG[${WEATHERED.length}] = ${each((w) => 1 / w.tile[1])};
+    const float FIBERS[${WEATHERED.length}] = ${each((w) => w.fibers ?? 0)};
+    const float PEBBLES[${WEATHERED.length}] = ${each((w) => w.pebble ?? 0)};
+    const float WEAVES[${WEATHERED.length}] = ${each((w) => w.weave ?? 0)};
+    const float BLOTCHES[${WEATHERED.length}] = ${each((w) => w.blotch)};
+    const float DEEP[${WEATHERED.length}] = ${each((w) => w.deep)};
+    const float SHEEN[${WEATHERED.length}] = ${each((w) => w.sheen)};
+    const float SHARP[${WEATHERED.length}] = ${each((w) => w.sharp)};`,
+  );
+  s.vertexShader = swap(
+    s.vertexShader,
+    '#include <begin_vertex>',
+    `#include <begin_vertex>
+    {
+      int kind = int(${SURFACE} + 0.5);
+      bool runs = dot(_along, _along) > 0.25;
+      vec3 way = runs ? normalize(_along) : vec3(0.0, 1.0, 0.0);
+      vec3 one = normalize(cross(way, abs(way.y) < 0.8 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+      vec3 other = cross(way, one);
+      vWornAt = vec3(dot(position, one), dot(position, other), dot(position, way)) * vec3(ACROSS[kind], ACROSS[kind], ALONG[kind]);
+      vWornSide = vec3(dot(normal, one), dot(normal, other), dot(normal, way));
+      vWorn = vec4(runs ? FIBERS[kind] : 0.0, PEBBLES[kind], WEAVES[kind], BLOTCHES[kind]);
+      vWet = vec3(DEEP[kind], SHEEN[kind], SHARP[kind]);
+    }`,
+  );
+  let f = swap(s.fragmentShader, '#include <common>', `#include <common>\nuniform sampler2D uGrain;${WORN}${RAISED}`);
+  f = swap(
+    f,
+    '#include <lights_lambert_pars_fragment>',
+    swap(
+      THREE.ShaderChunk.lights_lambert_pars_fragment,
+      'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
+      `reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
+      float shine = pow(saturate(dot(geometryNormal, normalize(directLight.direction + geometryViewDir))), vWet.z);
+      // A film of water shines white, whatever is under it, but more so on what is pale or bare metal.
+      reflectedLight.directDiffuse += irradiance * shine * vWet.y * (0.012 + 0.35 * material.diffuseColor);`,
+    ),
+  );
+  f = swap(
+    f,
+    '#include <color_fragment>',
+    `#include <color_fragment>
+    vec3 wornSide = pow(abs(normalize(vWornSide)), vec3(4.0));
+    wornSide /= wornSide.x + wornSide.y + wornSide.z;
+    vec4 wornEnd = texture2D(uGrain, vWornAt.xy);
+    // The end of a log has no fibers to show.
+    wornEnd.a = 0.5;
+    vec4 wear = texture2D(uGrain, vWornAt.yz) * wornSide.x + texture2D(uGrain, vWornAt.xz) * wornSide.y + wornEnd * wornSide.z;
+    // Once more, turned and larger, so that wide floors and walls don't show the tiles
+    wear.b = mix(wear.b, texture2D(uGrain, mat2(0.8, 0.6, -0.6, 0.8) * (vWornAt.xz + vWornAt.y) * 0.37).b, 0.5);
+    diffuseColor.rgb *= (1.0 + vWorn.x * (wear.a - 0.45) * 1.3) * (1.0 + vWorn.y * (wear.g - 0.7)) * (1.0 + vWorn.z * (wear.r - 0.45) * 0.6) * (1.0 + vWorn.w * (wear.b - 0.5) * 3.0);`,
+  );
+  f = swap(
+    f,
+    '#include <normal_fragment_maps>',
+    `#include <normal_fragment_maps>
+    // Seen edge on, neighboring pixels are too far apart to tell a slope by.
+    float wornFacing = smoothstep(0.1, 0.45, abs(dot(normal, normalize(vViewPosition))));
+    normal = raised(normal, wornFacing * vWet.x * (vWorn.y * wear.g + vWorn.z * wear.r + wear.b), -vViewPosition);`,
+  );
+  s.fragmentShader = swap(
+    f,
+    '#include <lights_fragment_end>',
+    `#include <lights_fragment_end>
+    #if NUM_HEMI_LIGHTS > 0
+      // The sky in the wet, where it is seen at a slant
+      float wetEdge = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+      reflectedLight.indirectDiffuse += vWet.y * (0.01 + 0.12 * wetEdge * wetEdge * wetEdge * wetEdge) * (0.4 + wear.b) * saturate(dot(normal, hemisphereLights[0].direction)) * hemisphereLights[0].skyColor;
+    #endif`,
+  );
 }

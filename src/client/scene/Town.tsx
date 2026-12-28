@@ -271,7 +271,7 @@ function Raised({ s }: { s: StructureConfig }) {
   return (
     <>
       {unbuilt && !s.with && <Plot {...s} />}
-      <group ref={group} visible={!unbuilt} position={[0, h(s.x, s.z), 0]}>
+      <group ref={group} name={unbuilt ? 'unbuilt' : s.id} visible={!unbuilt} position={[0, h(s.x, s.z), 0]}>
         <group position={[0, -h(s.x, s.z), 0]}>
           <Use {...s} />
         </group>

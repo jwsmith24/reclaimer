@@ -25,7 +25,7 @@ export const ALL_MODELS = [
   'creatures/spider.glb',
   ...['old_pine_a', 'old_pine_b', 'old_pine_c', 'dead_pine'].flatMap((n) => [`forest/${n}.glb`, `forest/${n}_far.glb`]),
   ...['silverleaf', 'silverleaf_cut', 'young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
-  ...['grass', 'fern', 'bramble', 'deadwood'].map((n) => `forest/${n}.glb`),
+  ...['grass', 'fern', 'bramble', 'deadwood', 'pebbles', 'litter'].map((n) => `forest/${n}.glb`),
   ...[
     ...['campfire', 'log_seat', 'chest', 'barrel', 'crate', 'crate_open', 'sacks'],
     ...['forge', 'lump_anvil', 'steel_anvil', 'workbench', 'tan_frame', 'hide_scraped', 'map_table'],

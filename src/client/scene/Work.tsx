@@ -7,7 +7,7 @@ import { controller } from '../controller';
 import { game, gameStore, onGameEvent, world } from '../store';
 import { useGltf } from './assets';
 import { fallMs } from './fall';
-import { forestMaterial, geometryOf, standing } from './Forest';
+import { forestMaterial, geometryOf, oldPines } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 
@@ -136,8 +136,8 @@ function FallingTrees() {
       onGameEvent((e) => {
         if (e.type !== 'felled' || !e.wood || !group.current) return;
         const old = e.treeIndex !== undefined;
-        const mesh = new THREE.Mesh(old ? standing.geometry(e.treeIndex!) : geometryOf(young), looks);
-        if (old) standing.matrix(e.treeIndex!).decompose(mesh.position, mesh.quaternion, mesh.scale);
+        const mesh = new THREE.Mesh(old ? oldPines.geometry(e.treeIndex!) : geometryOf(young), looks);
+        if (old) oldPines.matrix(e.treeIndex!).decompose(mesh.position, mesh.quaternion, mesh.scale);
         else {
           mesh.position.set(e.at.x, h(e.at.x, e.at.z), e.at.z);
           mesh.rotation.y = nodeTurn(e.at.x, e.at.z);
@@ -232,12 +232,12 @@ function Sap() {
     const m = new THREE.Matrix4();
     (mesh.instanceMatrix.array as Float32Array).fill(0);
     trees.forEach((i, k) => {
-      const geometry = standing.geometry(i);
+      const geometry = oldPines.geometry(i);
       if (!known.has(geometry)) known.set(geometry, onBark(geometry));
       const at = known.get(geometry)!;
-      at.forEach((drop, d) => mesh.setMatrixAt(k * EACH + d, m.multiplyMatrices(standing.matrix(i), drop)));
+      at.forEach((drop, d) => mesh.setMatrixAt(k * EACH + d, m.multiplyMatrices(oldPines.matrix(i), drop)));
       const glow = new THREE.Sprite(halo);
-      glow.position.set(0, 1.8, 0).applyMatrix4(standing.matrix(i));
+      glow.position.set(0, 1.8, 0).applyMatrix4(oldPines.matrix(i));
       glow.scale.set(4.5, 5.5, 1);
       glow.raycast = () => {};
       halos.add(glow);

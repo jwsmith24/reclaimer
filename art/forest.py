@@ -2,7 +2,7 @@
 
     uv run --python 3.13 --with bpy==5.3.1 --with numpy art/forest.py
 
-Writes public/models/forest/*.glb and ground.png. Models are in meters, colored per
+Writes public/models/forest/*.glb. Models are in meters, colored per
 vertex (no textures), and seeded, so a rerun gives the same forest. Old pines come in
 two levels of detail: `<name>.glb` up close and `<name>_far.glb` in the distance.
 """
@@ -14,7 +14,7 @@ import bpy
 import numpy as np
 from mathutils import Vector as V
 
-from kit import BARK, CUT, DEAD, MOSS, OLD_NEEDLE, UP, YOUNG_NEEDLE, Builder, boulder, mix, out_dir, shade
+from kit import BARK, CUT, DEAD, MOSS, OLD_NEEDLE, UP, YOUNG_NEEDLE, Builder, boulder, mix, of, out_dir, shade
 
 OUT = out_dir("forest")
 
@@ -75,15 +75,19 @@ def pine(name, seed, height, girth, lean, bare, reach, tones, boughs, far, dead=
             P.append(P[-1] + (d + V((r.uniform(-0.2, 0.2), r.uniform(-0.2, 0.2), 0.22 - (i + 1) * droop * 0.36))) * L / segs)
         if snag or not far:
             b.tube(P, [girth * 0.2 * (1 - t * 0.6) * (1 - i / segs) + 0.006 for i in range(segs + 1)], 3, DEAD if snag else BARK)
+        # No shadows fall on the far ones, so the dark inside the crown is painted on.
+        shaded = [shade(c, 0.5 + 0.4 * crown) for c in tones] if far else tones
         if not snag:
             for i in range(1, segs + 1):
                 size = L * 0.5 + 0.22
-                b.bough(P[i - 1].lerp(P[i], 0.4), (P[i] - P[i - 1]).normalized(), size, 2 if far else 9, tones, r, axis(z))
+                if far and i == 1:
+                    continue  # hidden by the two further out
+                b.bough(P[i - 1].lerp(P[i], 0.4 if not far or i > 2 else 0), (P[i] - P[i - 1]).normalized(), size, 5 if far else 9, shaded, r, axis(z), 0.8 if far else 1)
     if not dead:
         r = random.Random(seed)
         for k in range(3):
             a = k * 2.1
-            b.bough(axis(H * 0.955), (UP + V((math.cos(a), math.sin(a), 0)) * 0.25).normalized(), 0.6, 2 if far else 5, tones, r, axis(H))
+            b.bough(axis(H * 0.955), (UP + V((math.cos(a), math.sin(a), 0)) * 0.25).normalized(), 0.6, 3 if far else 5, tones, r, axis(H))
     b.export(OUT, name + ("_far" if far else ""))
 
 
@@ -99,12 +103,14 @@ def stump(name, seed, r, h):
         a = rnd.uniform(0, 1.6)
         p = V((math.cos(a) * r * 0.75, math.sin(a) * r * 0.75, h - 0.05))
         b.tube([p, p + V((rnd.uniform(-0.04, 0.04), rnd.uniform(-0.04, 0.04), rnd.uniform(0.12, 0.32)))], [r * 0.14, 0.005], 3, CUT)
+    b.occlude(floor=0.45, reach=0.6)
     b.export(OUT, name)
 
 
 def rock(name, *shape):
     b = Builder()
     boulder(b, *shape)
+    b.occlude(floor=0.45, reach=0.9)
     b.export(OUT, name)
 
 
@@ -154,6 +160,30 @@ def undergrowth():
     for x, s in ((-0.5, 1), (0.2, -1), (0.8, 1)):
         b.tube([V((x, 0, 0.12)), V((x + 0.3, s * 0.4, 0.28)), V((x + 0.45, s * 0.7, 0.2))], [0.04, 0.025, 0.004], 4, DEAD)
     b.export(OUT, "deadwood")
+
+    b, rnd = Builder(), random.Random(5)
+    for k in range(6):  # small stones, sunk halfway in, each a lopsided gem
+        a, far = k * 1.1 + rnd.uniform(-0.4, 0.4), rnd.uniform(0.05, 0.42)
+        p = V((math.cos(a), math.sin(a), 0)) * far
+        r = rnd.uniform(0.025, 0.07)
+        tone = shade((0.095, 0.09, 0.078), rnd.uniform(0.6, 1.3))
+        o = [V((math.cos(i * math.tau / 5 + a), math.sin(i * math.tau / 5 + a), 0)) * rnd.uniform(0.75, 1.25) for i in range(5)]
+        top = p + UP * r * 0.75 + o[0] * r * 0.2
+        b.add([top] + [p + q * r - UP * 0.01 for q in o], [tone] + [shade(tone, 0.45)] * 5, [UP] + [q + UP * 0.5 for q in o], [(0, i + 1, (i + 1) % 5 + 1) for i in range(5)])
+    b.export(OUT, "pebbles")
+
+    b, rnd = Builder(), random.Random(6)
+    for k in range(3):  # twigs
+        a, t = rnd.uniform(0, 6.28), rnd.uniform(0, 6.28)
+        p = V((math.cos(a), math.sin(a), 0)) * rnd.uniform(0, 0.4) + UP * 0.012
+        d = V((math.cos(t), math.sin(t), 0)) * rnd.uniform(0.08, 0.2)
+        b.tube([p - d, p + d + UP * 0.012], [0.009, 0.003], 3, shade(DEAD, rnd.uniform(0.5, 0.9)))
+    for k in range(2):  # pine cones
+        a, t = rnd.uniform(0, 6.28), rnd.uniform(0, 6.28)
+        p = V((math.cos(a), math.sin(a), 0)) * rnd.uniform(0.1, 0.45) + UP * 0.025
+        d = V((math.cos(t), math.sin(t), 0)) * 0.055
+        b.tube([p - d, p - d * 0.3, p + d], [0.012, 0.034, 0.004], 4, (0.10, 0.062, 0.035))
+    b.export(OUT, "litter")
 
 
 def silverleaf():
@@ -205,31 +235,6 @@ def silverleaf():
     b.export(OUT, "silverleaf_cut")
 
 
-def ground():
-    """A seamless grayscale soil texture: filtered noise plus grit. It multiplies the terrain colors."""
-    n = 512
-    rng = np.random.default_rng(5)
-    fy, fx = np.meshgrid(np.fft.fftfreq(n), np.fft.fftfreq(n), indexing="ij")
-    k = np.hypot(fx, fy) * n
-    k[0, 0] = 1
-
-    def layer(power, lo):
-        a = np.fft.ifft2(np.fft.fft2(rng.standard_normal((n, n))) * k**-power * (k > lo)).real
-        return a / a.std()
-
-    a = 0.76 + 0.085 * layer(1.3, 3) + 0.05 * layer(0.6, 20)
-    a -= 0.16 * (layer(0.9, 12) > 1.7)  # dark specks: needles, wet hollows
-    a += 0.13 * (layer(0.9, 16) > 2.2)  # pale grit
-    a = np.clip(a, 0.25, 1)
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    img = bpy.data.images.new("ground", n, n)
-    img.pixels.foreach_set(np.dstack([a, a * 0.985, a * 0.96, np.ones_like(a)]).astype("f").ravel())
-    img.filepath_raw = f"{OUT}/ground.png"
-    img.file_format = "PNG"
-    img.save()
-    print("ART ground.png", os.path.getsize(f"{OUT}/ground.png") // 1024, "KB")
-
-
 for far in (False, True):
     pine("old_pine_a", 11, 11.5, 0.36, 0.8, 0.36, 2.5, OLD_NEEDLE, 58, far)
     pine("old_pine_b", 23, 13.0, 0.40, -1.3, 0.42, 2.2, OLD_NEEDLE, 54, far, droop=0.75)
@@ -243,4 +248,3 @@ rock("rock_b", 9, 0.85, 0.7, 1.05, 9, 2)
 rock("rock_c", 14, 1.0, 0.8, 0.6, 9, 2)
 undergrowth()
 silverleaf()
-ground()

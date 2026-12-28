@@ -1,16 +1,17 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { Below } from '../../core/types';
+import type { Below, StructureEntity } from '../../core/types';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
-import { uiStore, world } from '../store';
+import { uiStore, useGame, world } from '../store';
 import { Sharpness } from '../sharpness';
 import { CryptGrounds, CryptInterior } from './Crypt';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
 import { FINEST, MIST_END, view } from './common';
-import { Drizzle } from './Forest';
+import { contacts, layContacts } from './contacts';
+import { Drizzle, standing } from './Forest';
 import { MineDoor, MineInterior, OldHunter } from './Mine';
 import { Work } from './Work';
 import { Terrain } from './Terrain';
@@ -156,11 +157,31 @@ function Focus() {
 }
 /** Pictures of the game are taken as sharp as can be, however long that takes (tools/studio.ts). */
 export const focus = { adapts: true };
-if (import.meta.env.DEV) Object.assign((window as unknown as { __reclaimer: object }).__reclaimer, { focus });
+if (import.meta.env.DEV) Object.assign((window as unknown as { __reclaimer: object }).__reclaimer, { focus, contacts });
 
 function OverlaySync() {
   const { camera, size } = useThree();
   useFrame(() => overlay.update(camera, size.width, size.height));
+  return null;
+}
+
+/** How long something that is built takes to come up out of the ground, and a little over (ms). */
+const RISEN_MS = 900;
+let laying = Promise.resolve();
+/** Darkens the ground under everything that stands on it: once it is all in place, and again when more of the camp is up. */
+function Contacts() {
+  const { scene } = useThree();
+  const up = useGame((s) => world.zone.structures.filter((x) => !(s.entities[x.id] as StructureEntity).unbuilt).map((x) => x.id).join());
+  useEffect(() => {
+    const lay = () => {
+      const trees = world.trees.map((t) => ({ x: t.x, z: t.z, r: 0.75 * t.scale }));
+      const nodes = world.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: { tree: 0.3, oldTree: 0.75, heartPine: 0.75, herb: 0.2, rock: 1.1, richOre: 1.5 }[n.type] }));
+      return layContacts(standing(scene.getObjectByName('above')!, ['work', 'unbuilt']), [...trees, ...nodes], (x, z) => world.heightAt(x, z));
+    };
+    // One at a time, so that the last to finish is the latest.
+    const wait = setTimeout(() => void (laying = laying.then(lay)), contacts.version ? RISEN_MS : 0);
+    return () => clearTimeout(wait);
+  }, [scene, up]);
   return null;
 }
 
@@ -231,8 +252,11 @@ export function Scene() {
           <CryptGrounds />
           <OldHunter />
           <MineDoor />
-          <Work />
+          <group name="work">
+            <Work />
+          </group>
         </group>
+        <Contacts />
         <Underground below={below} />
         <group name="entities">
           <Entities />

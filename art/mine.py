@@ -14,12 +14,12 @@ import bpy  # noqa: F401  (mathutils only exists once bpy is loaded)
 from mathutils import Vector as V, noise
 
 from crypt import BONE, DARK_WOOD, IRON, LEATHER, RUST, WOOD, bone, face_out, lump, remains, skull, tuft
-from kit import MOSS, UP, Builder, compact, mix, out_dir, shade, stave
+from kit import MOSS, UP, Builder, compact, mix, of, out_dir, shade, stave
 
 OUT = out_dir("mine")
 CFG = json.load(open("src/config/mine.json"))["interior"]
-ROCK, SEAM, DIRT = (0.098, 0.092, 0.088), (0.140, 0.112, 0.088), (0.062, 0.050, 0.040)
-YEW = (0.150, 0.125, 0.100)
+ROCK, SEAM, DIRT = of("stone", (0.098, 0.092, 0.088)), of("stone", (0.140, 0.112, 0.088)), (0.062, 0.050, 0.040)
+YEW = of("wood", (0.150, 0.125, 0.100))
 SILK = (0.340, 0.335, 0.310)
 FLETCH = (0.200, 0.190, 0.170)
 

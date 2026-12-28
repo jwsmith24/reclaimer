@@ -19,24 +19,24 @@ def out_dir(name):
     return path
 
 
-# Linear RGB. Everything stays dark and desaturated: the light does the rest.
-BARK = (0.100, 0.080, 0.064)
-DEAD = (0.150, 0.135, 0.118)
-CUT = (0.300, 0.215, 0.130)
-MOSS = (0.070, 0.092, 0.028)
-OLD_NEEDLE = ((0.032, 0.050, 0.034), (0.090, 0.118, 0.072))
-YOUNG_NEEDLE = ((0.045, 0.080, 0.030), (0.150, 0.195, 0.070))
-STONE = (0.150, 0.150, 0.148)
-
-
 # What a color can be the color of. src/client/scene/surfaces.ts gives each its shine and grain, in this order.
-SURFACES = ("plain", "skin", "cloth", "leather", "metal", "hair", "gloss")
+SURFACES = ("plain", "skin", "cloth", "leather", "metal", "hair", "gloss", "wood", "bark", "stone", "bone")
 
 
 def of(surface, c):
     """A color that knows what it is the color of. `mix` and `shade` keep that."""
     assert surface in SURFACES, surface
     return (*c[:3], surface)
+
+
+# Linear RGB. Everything stays dark and desaturated: the light does the rest.
+BARK = of("bark", (0.100, 0.080, 0.064))
+DEAD = of("bark", (0.150, 0.135, 0.118))
+CUT = of("wood", (0.300, 0.215, 0.130))
+MOSS = (0.070, 0.092, 0.028)
+OLD_NEEDLE = ((0.032, 0.050, 0.034), (0.090, 0.118, 0.072))
+YOUNG_NEEDLE = ((0.045, 0.080, 0.030), (0.150, 0.195, 0.070))
+STONE = of("stone", (0.150, 0.150, 0.148))
 
 
 def mix(a, b, t):
@@ -108,13 +108,13 @@ class Builder:
         ]
         self.add(P, C, N, F)
 
-    def bough(self, p, d, size, pairs, tones, rnd, axis):
-        """A drooping spray of needles. Normals point up and out, so crowns light softly."""
+    def bough(self, p, d, size, pairs, tones, rnd, axis, broad=1.0):
+        """A drooping spray of needles. Normals point up and out, so crowns light softly. `broad` widens each needle spray."""
         side = d.cross(UP)
         side = side.normalized() if side.length > 0.1 else V((1, 0, 0))
         out = V((p.x - axis.x, p.y - axis.y, 0))
         nrm = UP * 0.9 + (out.normalized() * 0.6 if out.length > 0.05 else V((0, 0, 0)))
-        width = 0.62 / pairs
+        width = 0.62 / pairs * broad
         for j in range(pairs):
             f = j / max(1, pairs - 1)
             c = p + d * size * f * 0.85
@@ -232,8 +232,37 @@ class Builder:
                 open_ += w if hit[0] is None else w * (hit[3] / reach) ** 1.5
             self.c[i] = shade(self.c[i], floor + (1 - floor) * (open_ / total if total else 1))
 
-    def mesh_object(self, name, surfaces=False):
-        """The collected mesh as an object in the scene, colored per vertex. `surfaces` also writes what each color is of."""
+    def along(self, kinds):
+        """Which way the grain runs at each point, in game axes: the long way of the plank, pole or trunk it belongs to."""
+        P = np.array([tuple(p) for p in self.v])
+        part = np.arange(len(P))
+
+        def root(i):
+            while part[i] != i:
+                part[i] = part[part[i]]
+                i = part[i]
+            return i
+
+        for f in self.f:
+            a = root(f[0])
+            for i in f[1:]:
+                part[root(i)] = a
+        roots = np.array([root(i) for i in range(len(P))])
+        out = np.zeros((len(P), 3))
+        fibrous = np.isin(kinds, [SURFACES.index("wood"), SURFACES.index("bark")])
+        order = np.argsort(roots, kind="stable")
+        for own in np.split(order, np.flatnonzero(np.diff(roots[order])) + 1):
+            if not fibrous[own].any():
+                continue
+            size, ways = np.linalg.eigh(np.cov(P[own].T) if len(own) > 1 else np.eye(3))
+            if size[1] > 0.8 * size[2]:
+                continue  # as wide as it is long, such as the end of a log
+            x, y, z = ways[:, 2]
+            out[own] = np.array((x, z, -y)) * (1 if x + 1.1 * z - 1.2 * y > 0 else -1)
+        return out
+
+    def mesh_object(self, name, surfaces=False, grain=False):
+        """The collected mesh as an object in the scene, colored per vertex. `surfaces` also writes what each color is of, and `grain` which way wood runs."""
         me = bpy.data.meshes.new(name)
         me.from_pydata(self.v, [], self.f)
         me.update()
@@ -243,6 +272,8 @@ class Builder:
         if surfaces:
             kinds = np.array([SURFACES.index(c[3]) if len(c) > 3 else 0 for c in self.c], "f")
             me.attributes.new("_SURFACE", "FLOAT", "POINT").data.foreach_set("value", kinds)
+            if grain and np.isin(kinds, [SURFACES.index("wood"), SURFACES.index("bark")]).any():
+                me.attributes.new("_ALONG", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", self.along(kinds).astype("f").ravel())
         me.shade_smooth()
         me.normals_split_custom_set_from_vertices(self.n)
         me.materials.append(painted())
@@ -280,7 +311,7 @@ def export_parts(out, name, parts, bones=None):
     """
     bpy.ops.wm.read_factory_settings(use_empty=True)
     surfaces = any(len(c) > 3 for b, _ in parts.values() for c in b.c)
-    objects = [(b.mesh_object(part, surfaces), weights) for part, (b, weights) in parts.items()]
+    objects = [(b.mesh_object(part, surfaces, not bones), weights) for part, (b, weights) in parts.items()]
     if bones:
         attach_skeleton(objects, bones)
     path = f"{out}/{name}.glb"
