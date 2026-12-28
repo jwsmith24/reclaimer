@@ -127,7 +127,6 @@ export class World {
       if (s.structure === 'stash') this.circles.push({ x: s.x, z: s.z, r: 0.9, of: s.id });
       if (s.structure === 'tent') this.circles.push({ x: s.x, z: s.z, r: 1.4, of: s.id });
       if (s.structure === 'crate') this.circles.push({ x: s.x, z: s.z, r: 0.9 });
-      if (s.structure === 'board') this.circles.push({ x: s.x, z: s.z, r: 0.8 });
       if (s.structure === 'campfire') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
       if (s.structure === 'map') this.circles.push({ x: s.x, z: s.z, r: 1.0, of: s.id });
     }
@@ -416,7 +415,7 @@ export class World {
     return { x, z };
   }
 
-  /** Name of the closest named area, used to word vague rumors. */
+  /** Name of the closest named area, to say where something is. */
   nearestAreaName(p: Vec2): string {
     const { crypt, mine, areas } = this.zone;
     const below = this.below(p);

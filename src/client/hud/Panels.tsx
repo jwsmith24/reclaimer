@@ -1,11 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
-import type { BagSlot, DebugKey, Material, ShopId, StackPlace, Wares } from '../../core/types';
+import type { BagSlot, DebugKey, Material, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
 import { isFood, isGear, isMaterial, isUpgrade, MATERIALS } from '../../core/types';
 import { canWork, levelFor } from '../../core/skills';
 import { holds, salvageOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
-import { charted, FINDS, isExplored, PLACES } from '../chart';
+import { charted, FINDS, isExplored, PLACES, useLostPacks, whereabouts } from '../chart';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
 import { amountOf, slotProps, type Amount } from './Slots';
@@ -200,39 +200,6 @@ function HunterPanel() {
   );
 }
 
-/** Word of whatever you have lost. */
-function BoardPanel() {
-  const rumors = useGame((s) => s.rumors);
-  const quests = useGame((s) => s.quests);
-  return (
-    <Modal title="Notice Board" onClose={close} wide>
-      {!rumors.length && <p className="dim">Old nails, and nothing on them. If you ever lose your pack, somebody passing will leave word of it here.</p>}
-      <div className="notice-cards">
-        {rumors.map((r) => {
-          const quest = quests.find((q) => q.leadId === r.id);
-          return (
-            <div key={r.id} className="notice-card lost">
-              <div className="notice-kind">Found</div>
-              <div className="notice-text">{r.text}</div>
-              {quest && (
-                <div className="notice-foot">
-                  {quest.status === 'offered' ? (
-                    <button className="primary" onClick={() => sendIntent({ type: 'acceptQuest', questId: quest.id })}>
-                      Go after it
-                    </button>
-                  ) : (
-                    <span>In your quest log</span>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </Modal>
-  );
-}
-
 const statOf = (g: Wares) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : null);
 
 /** What can be made here, and what can be broken down. */
@@ -294,6 +261,7 @@ function ShopPanel({ id }: { id: ShopId }) {
 function MapTablePanel() {
   const map = useGame((s) => s.map);
   const known = PLACES.filter((p) => isExplored(map, p.x, p.z));
+  const packs = useLostPacks();
   return (
     <Modal title="Map Table" onClose={close}>
       <div className="survey">
@@ -308,6 +276,11 @@ function MapTablePanel() {
           </span>
         </div>
         <p>{known.map((p) => p.name.replace(/^the /, '')).join(' · ')}</p>
+        {packs.map((b) => (
+          <p key={b.id} className="lost">
+            Your lost pack lies {whereabouts(b.pos)}.
+          </p>
+        ))}
         <button className="primary" onClick={() => setUi({ panel: null, mapOpen: true })}>
           Open the map
         </button>
@@ -469,7 +442,6 @@ export function StructurePanels() {
   if (panel.kind === 'stash') return <StashPanel />;
   if (panel.kind === 'campfire') return <CampfirePanel />;
   if (panel.kind === 'hunter') return <HunterPanel />;
-  if (panel.kind === 'board') return <BoardPanel />;
   if (panel.kind === 'site') return <SitePanel id={panel.structureId} />;
   if (panel.kind === 'crate') return <CratePanel />;
   if (panel.kind === 'map') return <MapTablePanel />;
@@ -489,6 +461,14 @@ const hexPoints = (cx: number, cy: number, size = HEX) =>
     return `${(cx + size * Math.cos(a)).toFixed(1)},${(cy + size * Math.sin(a)).toFixed(1)}`;
   }).join(' ');
 
+/** Where you fell: a cross, over a dark one so that it shows on anything. */
+const PackMark = () => (
+  <g fill="none" strokeLinecap="round">
+    <path d="M-5 -5 L5 5 M5 -5 L-5 5" stroke="#1c1a14" strokeWidth={5.5} />
+    <path d="M-5 -5 L5 5 M5 -5 L-5 5" stroke="#ff5a3c" strokeWidth={3} />
+  </g>
+);
+
 /** Drawn about the middle. */
 const FIND_MARK = {
   ore: <polygon points="0,-3.6 3.4,0.4 2,3 -2,3 -3.4,0.4" />,
@@ -500,6 +480,7 @@ export function HexMap() {
   const open = useUi((u) => u.mapOpen);
   const map = useGame((s) => s.map);
   const p = useGame((s) => localPlayer(s)!);
+  const packs = useLostPacks();
   if (!open) return null;
   const zone = config.zone;
   const f = zone.forest;
@@ -517,10 +498,13 @@ export function HexMap() {
     x: oc.x - ((x - (o.minX + o.maxX) / 2) * oScale),
     y: oc.y - ((z - (o.minZ + o.maxZ) / 2) * oScale),
   });
-  // Under the ground, you are still where its door is.
-  const below = world.below(p.pos);
-  const at = below ? zone[below].door : p.pos;
-  const me = at.z < 0 ? toTown(at.x, at.z) : toForest(at.x, at.z);
+  // Under the ground is where its door is.
+  const onMap = (pos: Vec2) => {
+    const below = world.below(pos);
+    const at = below ? zone[below].door : pos;
+    return at.z < 0 ? toTown(at.x, at.z) : toForest(at.x, at.z);
+  };
+  const me = onMap(p.pos);
   const cell = side / map.cols;
   const ridge = map.hexes.find((h) => h.id === 'ridge')!;
   const rc = hexCenter(ridge.q, ridge.r);
@@ -631,6 +615,14 @@ export function HexMap() {
             </text>
           ))}
         </g>
+        {packs.map((b) => {
+          const pt = onMap(b.pos);
+          return (
+            <g key={b.id} className="pack-mark" transform={`translate(${pt.x} ${pt.y})`}>
+              <PackMark />
+            </g>
+          );
+        })}
         {/* You */}
         <g transform={`translate(${me.x} ${me.y}) rotate(${(-p.yaw * 180) / Math.PI})`}>
           <polygon points="0,-9 6,7 0,3 -6,7" fill="#ffe27a" stroke="#000" strokeWidth={1} />
@@ -645,6 +637,14 @@ export function HexMap() {
               {label}
             </span>
           ))}
+          {packs.length > 0 && (
+            <span>
+              <svg viewBox="-8 -8 16 16">
+                <PackMark />
+              </svg>
+              Your lost pack
+            </span>
+          )}
         </div>
       <p className="hint">
         North is up. Hazy ground is unexplored. What you walk past, you mark.

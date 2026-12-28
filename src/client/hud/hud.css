@@ -885,50 +885,6 @@ button.glow {
   margin: 0;
 }
 
-.notice-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
-  gap: 12px;
-}
-.notice-card {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  background: #efe3c2;
-  color: #2a2014;
-  padding: 10px 12px;
-  border-radius: 2px;
-  box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.5);
-  transform: rotate(-0.6deg);
-  font-family: Georgia, serif;
-}
-.notice-card:nth-child(2n) {
-  transform: rotate(0.7deg);
-  background: #e8dab5;
-}
-.notice-card.lost {
-  border-left: 4px solid #8a2d22;
-}
-.notice-kind {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #8a2d22;
-}
-.notice-text {
-  font-size: 14px;
-  line-height: 1.4;
-}
-.notice-foot {
-  display: flex;
-  flex-direction: column;
-  padding-top: 5px;
-}
-.notice-foot span {
-  font-size: 13px;
-  color: #6a5a40;
-}
-
 .wo-title {
   font-weight: bold;
   color: var(--gold-bright);
@@ -1873,10 +1829,8 @@ button.glow {
   padding-top: 12px;
   border-top: 1px solid var(--panel-edge);
 }
-.quest-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.survey .lost {
+  color: #ff8a6c;
 }
 .quest-lead {
   margin: 4px 0 8px;
@@ -2282,9 +2236,6 @@ body {
   }
   .touch .intro-sign input {
     width: 60vw;
-  }
-  .touch .notice-cards {
-    grid-template-columns: 1fr;
   }
 }
 

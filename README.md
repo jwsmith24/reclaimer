@@ -12,7 +12,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-You step out of the gate into what the last crew left of Harrow's Watch: a cold fire and a notice board. You have a worn blade, a borrowed hatchet and an empty crate to fill. Chop three lengths of wood from the young pines on the way out, and light the campfire. Then put up your camp, piece by piece, and make an iron axe, which is what it takes to fell an old pine.
+You step out of the gate into what the last crew left of Harrow's Watch: a cold fire, and not much else. You have a worn blade, a borrowed hatchet and an empty crate to fill. Chop three lengths of wood from the young pines on the way out, and light the campfire. Then put up your camp, piece by piece, and make an iron axe, which is what it takes to fell an old pine.
 
 Heartwood is in the pines that bleed amber, far to the north. It is long and heavy: two lengths fill a slot in your bag, so it takes several trips. Put it in the crate by the gate, or keep some, since it makes the best axe there is. When all twelve have gone through, home sends you a proper anvil. That is the end of the test, and the camp stays yours.
 
@@ -82,7 +82,6 @@ Each piece has its own ground, marked out with pegs and string. Walk up to it to
 - **The workbench** makes everything out of hide, and arrows and bows.
 - **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. It is lit from the campfire. You hammer on a lump of raw iron until home sends a proper anvil, which takes its place.
 - **The crate** by the gate goes home. What you send does not come back.
-- **The notice board** has word of your pack if you die. Take that up, and it is in your quest log (J).
 
 You make things with your own hands: three blows of the hammer, and moving away breaks it off at no cost. Old gear and the crypt's grave goods can be broken down for some of what is in them: iron at the forge, the rest at the workbench. What comes of it goes in the chest. Recipes are in `src/config/shops.json`, and what things break down into is in `items.json`.
 
@@ -105,7 +104,7 @@ Tips:
 - Armor from every slot adds up: a Wolfhide Jerkin (15% less damage taken) and Helmet (5%), or Iron Armor (25%), Helmet (10%) and Shield (10%). The Wolfhide Satchel gives 3 more bag slots, kept for good even if you die.
 - The Iron Axe fells old pines and hits for 12, and the Heartwood Axe does it in fewer swings and hits for 15. The Iron Blade hits for 14, and the Broad Blade, which wants the anvil from home, for 18. The Iron Pickaxe hangs from your belt and is yours for good.
 - You start with a Worn Blade (10 damage). Bare hands hit for 4. New gear lands in your bag: click it to equip, and what it replaces goes back in the bag.
-- If you die, your bag and your equipped gear drop where you fell, and you wake in your tent, or at the gate, empty-handed. What you have learned stays with you. The pack never expires, and picking it up puts your weapon back in your hand.
+- If you die, your bag and your equipped gear drop where you fell, and you wake in your tent, or at the gate, empty-handed. What you have learned stays with you. The place is marked with a red cross on your map (M) and on the map table, and the pack is in your quest log (J) until you have it back. It never expires, and picking it up puts your weapon back in your hand.
 - If you can't get back to your pack, two lumps of ore and a length of wood make a Worn Blade at the forge.
 - The campfire roasts wolf meat into a meal: click it in your bag, outside a fight, for more health and faster energy for 15 minutes. Between fights you recover slowly, and half as fast again on a full stomach (`restingEnergyRegenPerSecond` and `healthRegenPercentPerSecond` in `player.json`, `restMultiplier` in `items.json`). Eating again starts the time over, except within a minute of the last meal, when it would be wasted. Dying ends it. It uses what is in your bag first, then what is in the chest.
 - Shoot takes 1.2 seconds, and moving spoils it. New arrows go in your quiver, which holds 30, then in your bag. They are used up, though each one that hits has a 20% chance to be found whole on the body. With a bow on your back, your blade hangs at your hip. The bow has a slot of its own, so your blade stays ready: the first blow in reach puts the bow away.
@@ -133,7 +132,7 @@ The menu in the top right corner has volumes for music and effects, kept for you
 
 - `src/client/audio/music.ts` picks the music: a piece for each of the camp, the forest, the crypt and the mine, one each for fights in the open, in the crypt and in the mine that last more than a few seconds, and one for the ogre. Rain falls outdoors, and the campfire crackles once it is lit.
 - `src/client/audio/effects.ts` says which sound goes with what.
-- `art/hand_drum.py` makes the few taps on a hand drum for taking on a quest, from recordings. `art/fanfares.py` holds the other short pieces of our own: a horn call for lighting the fire, trumpets for a piece of iron gear, war drums when goblins come at you out of their camp, and full brass when the ogre falls.
+- `art/hand_drum.py` makes the few taps on a hand drum for getting better at something, from recordings. `art/fanfares.py` holds the other short pieces of our own: a horn call for lighting the fire, trumpets for a piece of iron gear, war drums when goblins come at you out of their camp, and full brass when the ogre falls.
 - `art/sounds.py` cuts, levels and packs the recordings. All the short effects are in one file, `effects.mp3`.
 
 ## Tuning
@@ -153,7 +152,6 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `crypt.json` | The Morvane crypt: goblins, rooms, zombies, the tomb and its seal, and where it all stands |
 | `mine.json` | The old mine: rooms, fungus, cocoons, ore, and spiders |
 | `jobs.json` | Things to burn: the nests in the mine and the goblins' totem |
-| `rumors.json` | What the board says of a pack you dropped |
 
 The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, and enemy damage live. It can also put up the whole camp, give practice at every skill, give materials, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you the bow with arrows, and teleport you to the ogre, the crypt, the goblin camps, the old hunter, the mine, or back to camp. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
 

@@ -4,7 +4,7 @@ import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, stockOf, totalArmor } from '../../core/interact';
-import { AmuletIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { AmuletIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -499,11 +499,6 @@ function NameplateCast({ cast }: { cast: Cast }) {
 
 // --------------------------------------------------------------------------
 
-const atHome = () => {
-  const { pos } = localPlayer(gameStore.get())!;
-  return !world.below(pos) && pos.z < 0;
-};
-
 /** Long enough to read, and brisker when more are waiting. */
 const readingMs = (text: string, waiting: number) => Math.min(6500, Math.max(2500, 1200 + text.length * 50)) * (waiting > 2 ? 0.7 : 1);
 
@@ -515,12 +510,7 @@ export function Messages() {
     let seq = 0;
     return onGameEvent((e) => {
       if (e.type === 'error') setError({ id: ++seq, text: e.message });
-      const notice =
-        e.type === 'notice'
-          ? { text: e.message, tone: e.tone ?? 'info' }
-          : e.type === 'rumorAdded'
-            ? { text: atHome() ? 'There is something new on the notice board.' : 'Somebody will have seen where your pack fell. Look at the notice board at camp.', tone: 'info' }
-            : null;
+      const notice = e.type === 'notice' ? { text: e.message, tone: e.tone ?? 'info' } : null;
       const id = ++seq;
       // Said once is enough while it is still to be read.
       if (notice) setNotices((l) => (l.some((x) => x.text === notice.text) ? l : [...l, { id, ...notice }]));
@@ -715,7 +705,6 @@ export function Tooltip() {
 
 const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   stash: { verb: 'Stash', icon: <ChestIcon /> },
-  board: { verb: 'Read', icon: <ScrollIcon /> },
   campfire: { verb: 'Cook', icon: <FlameIcon /> },
   cryptDoor: { verb: 'Enter', icon: <DoorIcon /> },
   cryptExit: { verb: 'Leave', icon: <DoorIcon /> },

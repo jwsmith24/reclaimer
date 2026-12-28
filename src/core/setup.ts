@@ -154,8 +154,6 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     entities,
     stash: { wood: 0, ore: 0, herb: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0 },
     felledTrees: {},
-    rumors: [],
-    quests: [],
     map: {
       hexes: [
         { id: 'town', name: zone.town.name, q: 0, r: 1, status: 'revealed' },

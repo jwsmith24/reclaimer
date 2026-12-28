@@ -69,7 +69,7 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' |
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree' | 'heartPine';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider';
 export type ShopId = 'forge' | 'workbench';
-export type StructureKind = 'stash' | 'board' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate';
+export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate';
 
 export interface Aura {
   id: 'slow' | 'ward' | 'fed';
@@ -206,15 +206,6 @@ export interface StructureEntity extends BaseEntity {
 
 export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | StructureEntity;
 
-/** Word on the board: for now, only of packs that somebody has seen lying about. */
-export interface Rumor {
-  id: string;
-  text: string;
-  /** World entity id. It comes down once that is gone. */
-  pointsTo: string;
-  createdAt: number;
-}
-
 /** Something that depends on what has happened so far. Everything named has to hold. */
 export interface When {
   flags?: (keyof GameState['flags'])[];
@@ -224,22 +215,6 @@ export interface When {
 
 /** The places under the ground. */
 export type Below = 'crypt' | 'mine';
-
-/** Something the player has set out to do. For now that is only ever to fetch back a lost pack. */
-export interface Quest {
-  id: string;
-  name: string;
-  /** What it is about. */
-  lead: string;
-  /** The rumor it is picked up from. */
-  leadId: string;
-  /** What to do. */
-  step: string;
-  /** World entity id. It is done once that is gone. */
-  pointsTo: string;
-  /** Offered until the player picks it up at the board. It is gone once it is done. */
-  status: 'offered' | 'active';
-}
 
 export interface HexState {
   id: 'town' | 'forest' | 'ridge';
@@ -275,8 +250,6 @@ export interface GameState {
   stash: Record<Material, number>;
   /** Felled decor trees: index into world.trees -> the timestamp it regrows. */
   felledTrees: Record<number, number>;
-  rumors: Rumor[];
-  quests: Quest[];
   map: MapState;
   flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; amuletFound: boolean; hunterFound: boolean; fireLit: boolean; orderFilled: boolean };
   /** How much of the order has gone home. */
@@ -318,8 +291,6 @@ export type Intent =
   | { type: 'setName'; entityId: string; name: string }
   | { type: 'cancel'; entityId: string }
   | { type: 'deposit'; entityId: string }
-  /** Take word of a lost pack from the board. */
-  | { type: 'acceptQuest'; entityId: string; questId: string }
   | { type: 'eat'; entityId: string; bagIndex: number }
   /** Puts some of a stack somewhere else: on more of the same, in an empty slot, or in place of what is there. */
   | { type: 'moveStack'; entityId: string; from: StackPlace; to: StackPlace; count: number }
@@ -364,7 +335,7 @@ export type DebugKey =
 // ---------------------------------------------------------------------------
 // Events: core -> client
 
-export type PanelId = 'stash' | 'board' | 'shop' | 'map' | 'loot' | 'campfire' | 'hunter' | 'site' | 'crate';
+export type PanelId = 'stash' | 'shop' | 'map' | 'loot' | 'campfire' | 'hunter' | 'site' | 'crate';
 
 export type GameEvent =
   | {
@@ -413,10 +384,7 @@ export type GameEvent =
       sourceIds?: string[];
     }
   | { type: 'correction'; entityId: string; pos: Vec2; yaw: number }
-  | { type: 'rumorAdded'; rumorId: string }
-  | { type: 'rumorCleared'; rumorId: string }
   | { type: 'jobDone'; jobId: string }
-  | { type: 'questStarted' | 'questCompleted'; questId: string; name: string }
   | { type: 'made'; shop: ShopId; item: Wares }
   /** Something was broken down, and what was left of it is in the chest. */
   | { type: 'salvaged'; shop: ShopId; item: ItemId; into: Partial<Record<Material, number>> };

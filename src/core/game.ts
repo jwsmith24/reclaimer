@@ -22,13 +22,11 @@ import type {
   Material,
   NodeEntity,
   PlayerEntity,
-  Rumor,
   ShopId,
   SkillId,
   StructureEntity,
   Vec2,
 } from './types';
-import { packQuest } from './quests';
 import { EQUIP_SLOTS, isFood, isGear, isMaterial, MATERIALS, SKILLS, type EquipSlot, type FoodId, isUpgrade, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { makeSave, type Save } from './save';
 import { dist, forward, inRect, isFacing, mulberry32, World, yawTo } from './world';
@@ -140,8 +138,6 @@ export class Game {
       if (now >= readyAt) delete this.state.felledTrees[Number(i)];
     }
     this.updateSeal(dt);
-    this.updateRumors();
-    this.updateQuests();
   }
 
   /** Validate and apply one intent from a client. */
@@ -175,8 +171,6 @@ export class Game {
       case 'cancel':
         if (p.cast) this.cancelCast(p, null);
         return;
-      case 'acceptQuest':
-        return this.acceptQuest(p, intent.questId);
       case 'deposit':
         return this.deposit(p);
       case 'eat':
@@ -245,12 +239,10 @@ export class Game {
     if (ridge && save.flags.ogreDefeated) ridge.status = 'teaser';
 
     this.bagSeq = 0;
-    for (const { id, pos, items, droppedAt, rumor } of save.packs) {
+    for (const { id, pos, items, droppedAt } of save.packs) {
       this.bagSeq = Math.max(this.bagSeq, Number(id.slice('bag-'.length)));
       state.entities[id] = { id, type: 'bag', name: 'Your Dropped Pack', pos, items, droppedAt, ownerId: p.id };
-      this.addPackRumor(id, rumor);
     }
-    for (const q of state.quests) if (save.quests.includes(q.id)) q.status = 'active';
 
     const { hero } = save;
     this.setName(p, hero.name);
@@ -947,12 +939,6 @@ export class Game {
         ownerId: p.id,
       };
       this.state.entities[bag.id] = bag;
-      const templates = this.cfg.rumors.death.templates;
-      const text = templates[this.bagSeq % templates.length].replace(
-        '{area}',
-        this.world.nearestAreaName(deathPos),
-      );
-      this.addPackRumor(bag.id, text);
     }
 
     p.bag = p.bag.map(() => null);
@@ -970,7 +956,7 @@ export class Game {
     this.emit({
       type: 'notice',
       message: items.length
-        ? `${where}, empty-handed. Your pack and gear lie where you fell, and word of them will be on the notice board. What is in your chest is still there, and so is everything you have learned.`
+        ? `${where}, empty-handed. Your pack and gear lie where you fell, and the place is marked on your map. What is in your chest is still there, and so is everything you have learned.`
         : `${where}.`,
       tone: 'warn',
     });
@@ -1749,50 +1735,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------------------
-  // Rumors and map
-
-  private addPackRumor(bagId: string, text: string) {
-    this.addRumor({
-      id: `rumor-${bagId}`,
-      text,
-      pointsTo: bagId,
-      createdAt: this.state.now,
-    });
-  }
-
-  private addRumor(r: Rumor) {
-    this.state.rumors.push(r);
-    this.emit({ type: 'rumorAdded', rumorId: r.id });
-    this.state.quests.push(packQuest(r));
-  }
-
-  private acceptQuest(p: PlayerEntity, id: string) {
-    if (!this.near(p, 'board')) return this.error(p, 'You need to be at the notice board');
-    const q = this.state.quests.find((x) => x.id === id);
-    if (!q || q.status !== 'offered') return;
-    q.status = 'active';
-    this.emit({ type: 'questStarted', questId: q.id, name: q.name });
-  }
-
-  /** One never picked up goes quietly. */
-  private updateQuests() {
-    const { state } = this;
-    for (const q of state.quests) {
-      if (state.entities[q.pointsTo]) continue;
-      state.quests = state.quests.filter((x) => x !== q);
-      if (q.status === 'active') this.emit({ type: 'questCompleted', questId: q.id, name: q.name });
-    }
-  }
-
-  /** Word of a pack comes down once the pack is gone. */
-  private updateRumors() {
-    const { state } = this;
-    for (const r of state.rumors) {
-      if (state.entities[r.pointsTo]) continue;
-      state.rumors = state.rumors.filter((x) => x !== r);
-      this.emit({ type: 'rumorCleared', rumorId: r.id });
-    }
-  }
+  // The map
 
   private exploreAround(pos: Vec2) {
     const m = this.state.map;

@@ -125,7 +125,7 @@ describe('inside the crypt', () => {
     expect(z.pos).not.toEqual(from);
   });
 
-  it('dying there drops your pack there, and the board says so', () => {
+  it('dying there drops your pack there, and the map can say where', () => {
     const { game, advance, p, teleport, enemy } = setup();
     const z = enemy('zombie-0');
     teleport(z.pos.x - 1.8, z.pos.z);
@@ -134,7 +134,7 @@ describe('inside the crypt', () => {
     expect(p().deaths).toBe(1);
     const bag = Object.values(game.state.entities).find((e) => e.type === 'bag')!;
     expect(game.world.below(bag.pos)).toBe('crypt');
-    expect(game.state.rumors.some((r) => r.text.includes('the Morvane crypt'))).toBe(true);
+    expect(game.world.nearestAreaName(bag.pos)).toContain('the Morvane crypt');
     expect(z.state).not.toBe('dead');
     expect(z.targetId).toBeNull();
   });

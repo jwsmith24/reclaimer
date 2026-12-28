@@ -119,23 +119,27 @@ test('a dead ranger shows how a bow is made', async ({ play }) => {
   await expect.poll(() => play.state()).toMatchObject({ stash: { wood: 5, silk: 5 } });
 });
 
-test('word of a lost pack is on the board, and is a quest if you take it up', async ({ play, page }) => {
-  await play.start('', 'cold');
-  await play.use('board', 'Read');
-  await expect(play.modal).toContainText('nothing on them');
-  await play.closeModal();
+test('a lost pack is marked on the map until you have it back', async ({ play, page }) => {
+  await play.start();
+  await play.give([{ item: 'ore', count: 4 }]);
   await play.stand(5, 50);
   await page.evaluate(() => {
     const game = window.__reclaimer.game as unknown as { killPlayer(p: object): void };
     game.killPlayer(window.__reclaimer.game.state.entities['player-1']);
   });
-  await play.use('board', 'Read');
-  await play.press(play.modal.getByRole('button', { name: 'Go after it' }));
-  await expect(play.modal).toContainText('In your quest log');
+  const tracker = page.locator('.quest-tracker');
+  await expect(tracker).toContainText('Your Lost Pack');
+  await play.use('map', 'Map');
+  await expect(play.modal).toContainText('Your lost pack lies by');
+  await play.say('Open the map');
+  await expect(play.modal.locator('.pack-mark')).toHaveCount(1);
+  await expect(play.modal.locator('.map-key')).toContainText('Your lost pack');
   await play.closeModal();
-  await expect(page.locator('.quest-banner')).toContainText('New quest');
   await play.press(page.getByRole('button', { name: /^Quests/ }));
   await expect(play.modal.locator('.quest')).toHaveCount(1);
+  await play.closeModal();
+  await play.use('bag-1', 'Recover');
+  await expect(tracker).not.toContainText('Your Lost Pack');
 });
 
 test('the goblin totem can be burnt', async ({ play, page }) => {

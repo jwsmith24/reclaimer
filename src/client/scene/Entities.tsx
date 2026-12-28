@@ -901,7 +901,7 @@ function BagModel({ id }: { id: string }) {
   useEffect(() => overlay.setPosition(id, x, y, z), [id, x, y, z]);
   useFrame(({ clock }) => {
     if (!glint.current) return;
-    // A faint glint you only notice up close: rumors stay vague.
+    // A faint glint you only notice up close: the map says about where.
     const d = Math.hypot(controller.pos.x - x, controller.pos.z - z);
     const m = glint.current.material as THREE.MeshBasicMaterial;
     m.opacity = Math.max(0, 1 - d / 22) * (0.35 + 0.2 * Math.sin(clock.elapsedTime * 3));

@@ -123,14 +123,9 @@ describe('saving', () => {
     hero(game).pos = { x: 5, z: 50 };
     die(game);
     game.tick();
-    hero(game).pos = { ...game.state.entities.board.pos };
-    game.handle({ type: 'acceptQuest', entityId: hero(game).id, questId: game.state.quests[0].id });
     const { game: later } = reopen(game.save(), START + 1000);
     later.tick();
     expect(later.state.entities['bag-1']).toEqual(game.state.entities['bag-1']);
-    expect(later.state.rumors.find((r) => r.pointsTo === 'bag-1')!.text).toBe(game.state.rumors.find((r) => r.pointsTo === 'bag-1')!.text);
-    expect(later.state.quests).toEqual(game.state.quests);
-    expect(later.state.quests[0].status).toBe('active');
     hero(later).equipment.mainHand = 'wornBlade';
     die(later);
     expect(later.state.entities['bag-2']).toBeDefined();
@@ -169,7 +164,6 @@ describe('reading a save', () => {
         version: SAVE_VERSION,
         hero: { name: 7, bag: [{ item: 'excalibur', count: 1 }, { item: 'wood', count: 1e9 }, 5], equipment: { mainHand: 'ironArmor', head: 'ironHelmet' }, hp: NaN, upgrades: ['wings'] },
         stash: { wood: -4, ore: 'lots', herb: 2.7 },
-        quests: [{ id: 'x' }],
         packs: [{ id: '__proto__', items: [] }],
         dead: { ogre: null },
       },

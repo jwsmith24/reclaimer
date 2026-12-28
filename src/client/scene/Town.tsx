@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { StructureConfig } from '../../core/config';
-import type { GameState, StructureEntity } from '../../core/types';
-import { isExplored } from '../chart';
+import type { BagEntity, GameState, StructureEntity } from '../../core/types';
+import { isExplored, useLostPacks } from '../chart';
 import { config, gameStore, useGame, world } from '../store';
 import { controller } from '../controller';
 import { clickable, smoothing } from './common';
@@ -100,23 +100,6 @@ function Stash({ id, x, z, yaw }: StructureConfig) {
   );
 }
 
-/** As many papers hang on it as there is news of what you have lost. */
-function NoticeBoard({ id, x, z, yaw = 0 }: StructureConfig) {
-  const count = useGame((s) => s.rumors.length);
-  // The model faces the other way, and leans a little.
-  return (
-    <group position={[x, h(x, z), z]} rotation={[0, yaw + Math.PI, 0.05]} {...clickable(id, 'interact')}>
-      <Prop name="board" />
-      {Array.from({ length: Math.min(count, 9) }, (_, i) => (
-        <mesh key={i} position={[-0.72 + (i % 5) * 0.36, (i < 5 ? 1.82 : 1.36) - (i % 2) * 0.05, -0.07 - (i % 3) * 0.004]} rotation={[0, Math.PI, ((i * 7) % 5) * 0.05 - 0.1]}>
-          <planeGeometry args={[0.31, 0.38]} />
-          <meshLambertMaterial color={['#cdbf9b', '#c2b185', '#d6cbab'][i % 3]} side={THREE.DoubleSide} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
 /** What there is to hit things on lies apart from the rest: a lump of iron, until home sends a proper anvil. */
 function Forge() {
   const lit = useGame((s) => s.flags.fireLit);
@@ -169,7 +152,7 @@ function chartTexture() {
   return { canvas, texture };
 }
 
-function drawChart(canvas: HTMLCanvasElement, map: GameState['map']) {
+function drawChart(canvas: HTMLCanvasElement, map: GameState['map'], packs: BagEntity[]) {
   const g = canvas.getContext('2d')!;
   const { forest: f, areas, nodes } = config.zone;
   const pad = 14;
@@ -201,18 +184,33 @@ function drawChart(canvas: HTMLCanvasElement, map: GameState['map']) {
     g.arc(x, y, 4, 0, Math.PI * 2);
     g.stroke();
   }
+  // A cross where you fell. Under the ground, that is at its door.
+  g.strokeStyle = '#c8321c';
+  g.lineWidth = 5;
+  for (const { pos } of packs) {
+    const below = world.below(pos);
+    const on = below ? config.zone[below].door : pos;
+    const [x, y] = at(on.x, Math.max(on.z, f.minZ));
+    g.beginPath();
+    for (const s of [-1, 1]) {
+      g.moveTo(x - 7, y - 7 * s);
+      g.lineTo(x + 7, y + 7 * s);
+    }
+    g.stroke();
+  }
 }
 
 /** The map of the Reach, which grows as you walk it. */
 function MapTable() {
   const known = useGame((s) => s.map.explored.reduce((n, v) => n + v, 0));
+  const packs = useLostPacks();
   const { canvas, texture } = useMemo(chartTexture, []);
   useEffect(() => () => texture.dispose(), [texture]);
   useEffect(() => {
-    drawChart(canvas, gameStore.get()!.map);
+    drawChart(canvas, gameStore.get()!.map, packs);
     texture.needsUpdate = true;
-    // A new `map` comes with every tick, but only this changes it.
-  }, [canvas, texture, known]);
+    // A new `map` comes with every tick, but only these change it.
+  }, [canvas, texture, known, packs]);
   return (
     <>
       <Prop name="map_table" />
@@ -255,7 +253,7 @@ const CampTent = ({ id, x, z, yaw = 0 }: StructureConfig) => (
   </group>
 );
 
-const USES: Partial<Record<StructureConfig['structure'], (s: StructureConfig) => React.JSX.Element>> = { campfire: Campfire, stash: Stash, board: NoticeBoard, shop: Workplace, map: Workplace, tent: CampTent, crate: Crate };
+const USES: Partial<Record<StructureConfig['structure'], (s: StructureConfig) => React.JSX.Element>> = { campfire: Campfire, stash: Stash, shop: Workplace, map: Workplace, tent: CampTent, crate: Crate };
 
 /** Comes up out of the ground when it is built, and is simply there from then on. */
 function Raised({ s }: { s: StructureConfig }) {

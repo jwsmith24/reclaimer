@@ -41,10 +41,8 @@ export interface Save {
   built: string[];
   /** How much of the order has gone home. */
   sent: number;
-  /** Those the player has taken on, by id. */
-  quests: string[];
-  /** Packs dropped on dying, each with what the board says of it. */
-  packs: { id: string; pos: Vec2; items: BagSlot[]; droppedAt: number; rumor: string }[];
+  /** Packs dropped on dying. */
+  packs: { id: string; pos: Vec2; items: BagSlot[]; droppedAt: number }[];
   /** Enemies lying dead: when each comes back, if it does, and what is still on it. */
   dead: Record<string, { pos: Vec2; respawnAt: number | null; loot: BagSlot[] }>;
   /** What has been gathered, and when it is back. */
@@ -83,10 +81,9 @@ export function makeSave(state: GameState): Save {
     jobs: state.jobs,
     built: all.flatMap((e) => (e.type === 'structure' && e.unbuilt === false ? [e.id] : [])),
     sent: state.sent,
-    quests: state.quests.filter((q) => q.status === 'active').map((q) => q.id),
     packs: all
       .filter((e): e is BagEntity => e.type === 'bag')
-      .map((b) => ({ id: b.id, pos: b.pos, items: b.items, droppedAt: b.droppedAt, rumor: state.rumors.find((r) => r.pointsTo === b.id)?.text ?? '' })),
+      .map((b) => ({ id: b.id, pos: b.pos, items: b.items, droppedAt: b.droppedAt })),
     dead: Object.fromEntries(all.flatMap((e) => (e.type === 'enemy' && e.state === 'dead' ? [[e.id, { pos: e.pos, respawnAt: e.respawnAt, loot: e.loot }]] : []))),
     nodes: Object.fromEntries(all.flatMap((e) => (e.type === 'node' && e.readyAt > now ? [[e.id, e.readyAt]] : []))),
     trees: { ...state.felledTrees },
@@ -182,11 +179,10 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
     built: cfg.zone.structures.filter((x) => (x.build || x.with) && arr(s.built).includes(x.id)).map((x) => x.id),
     sent: int(s.sent, cfg.zone.order.count),
-    quests: arr(s.quests, 100).map((id) => str(id)),
     packs: arr(s.packs, 100).flatMap((v) => {
       const b = obj(v);
       const items = slots(b.items);
-      return /^bag-\d{1,9}$/.test(str(b.id)) && items.length ? [{ id: str(b.id), pos: vec(b.pos), items, droppedAt: num(b.droppedAt), rumor: str(b.rumor) }] : [];
+      return /^bag-\d{1,9}$/.test(str(b.id)) && items.length ? [{ id: str(b.id), pos: vec(b.pos), items, droppedAt: num(b.droppedAt) }] : [];
     }),
     dead: Object.fromEntries(
       Object.entries(obj(s.dead)).slice(0, 500).filter(([, v]) => obj(v).pos).map(([id, v]) => {

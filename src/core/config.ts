@@ -7,7 +7,6 @@ import nodesJson from '../config/nodes.json';
 import skillsJson from '../config/skills.json';
 import shopsJson from '../config/shops.json';
 import zoneJson from '../config/zone-forest.json';
-import rumorsJson from '../config/rumors.json';
 import jobsJson from '../config/jobs.json';
 import itemsJson from '../config/items.json';
 import cryptJson from '../config/crypt.json';
@@ -386,10 +385,6 @@ export interface ZoneConfig {
   fog: { cellSize: number; revealRadius: number };
 }
 
-export interface RumorsConfig {
-  death: { templates: string[] };
-}
-
 /** Something to be put right, once. */
 export interface JobConfig {
   id: string;
@@ -414,7 +409,6 @@ export interface GameConfig {
   shops: Record<ShopId, ShopConfig>;
   skills: SkillsConfig;
   zone: ZoneConfig;
-  rumors: RumorsConfig;
   jobs: JobConfig[];
 }
 
@@ -431,7 +425,6 @@ export function loadConfig(): GameConfig {
     shops: clone(shopsJson) as Record<ShopId, ShopConfig>,
     skills: clone(skillsJson) as SkillsConfig,
     zone: clone({ ...zoneJson, crypt: cryptJson, mine: mineJson }) as unknown as ZoneConfig,
-    rumors: clone(rumorsJson) as RumorsConfig,
     jobs: clone(jobsJson) as JobConfig[],
   };
 }

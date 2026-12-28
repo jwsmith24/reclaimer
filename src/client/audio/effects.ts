@@ -88,12 +88,8 @@ onGameEvent((e: GameEvent) => {
       return play('no', { volume: 0.3 });
     case 'openPanel':
       return play(e.panel === 'stash' ? 'chest' : e.panel === 'loot' ? 'take' : 'page', { volume: 0.4 });
-    case 'rumorAdded':
-      return play('page', { volume: 0.4 });
     case 'jobDone':
       return play('slam', { volume: 0.6 });
-    case 'questStarted':
-      return playTune('questStart', { volume: 0.7, over: true });
     case 'fireLit':
       return playTune('questDone', { over: true });
     case 'made':
@@ -123,8 +119,6 @@ onGameEvent((e: GameEvent) => {
       return playTune('victory', { volume: 0.7, over: true });
     case 'salvaged':
       return play(e.shop === 'forge' ? 'smith' : 'hammer', { volume: 0.4 });
-    case 'questCompleted':
-      return play('done', { volume: 0.5 });
     case 'travelled':
       return play('door', { volume: 0.7 });
   }

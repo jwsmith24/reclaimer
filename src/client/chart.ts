@@ -1,7 +1,8 @@
 // The map of the Reach. Walking lifts the haze from it, and marks what is there: the names of places, and what is to be
 // had at them. Shared by the map (M) and the one on the table at camp.
-import type { GameState } from '../core/types';
-import { config } from './store';
+import { useMemo } from 'react';
+import type { BagEntity, GameState, Vec2 } from '../core/types';
+import { config, gameStore, useGame, world } from './store';
 
 type Chart = GameState['map'];
 const { zone } = config;
@@ -21,3 +22,12 @@ export const FINDS = [
 
 /** How much of the forest has been walked, from 0 to 1. */
 export const charted = (map: Chart) => map.explored.reduce((n, v) => n + v, 0) / map.explored.length;
+
+/** The packs lying where the player fell. The same list until there is one more or one fewer. */
+export function useLostPacks(): BagEntity[] {
+  const ids = useGame((s) => Object.keys(s.entities).filter((id) => s.entities[id].type === 'bag').join());
+  return useMemo(() => (ids ? ids.split(',').map((id) => gameStore.get()!.entities[id] as BagEntity) : []), [ids]);
+}
+
+/** Said of something lying there: "by the old mine". */
+export const whereabouts = (pos: Vec2) => `${world.below(pos) ? 'in' : 'by'} ${world.nearestAreaName(pos)}`;

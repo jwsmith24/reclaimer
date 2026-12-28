@@ -208,40 +208,6 @@ def chest():
     save(b, "chest")
 
 
-OLD = mix((0.092, 0.084, 0.072), MOSS, 0.22)  # wood nobody has looked after: gray, and going green
-
-
-def settle(b, start, drop):
-    """Lets everything added since `start` sink: `drop(x, front)` is how far."""
-    for i in range(start, len(b.v)):
-        p = b.v[i]
-        b.v[i] = p - UP * drop(p.x, -p.y)
-
-
-def board():
-    """The last crew's notice board, and years of weather. Notices are pinned in code, on the side facing away from
-    +front, so the planks they hang on have held. It leans in code too."""
-    b, rnd = Builder(), random.Random(8)
-    b.log(G(-1.0, -0.2, 0), G(-1.04, 2.7, 0.03), 0.12, 0.09, OLD, 7, 0.3, 5, moss_to=1.9)
-    b.log(G(1.0, -0.2, 0), G(1.05, 2.45, -0.03), 0.12, 0.08, OLD, 7, 0.3, 5, moss_to=1.9)
-    b.log(G(1.5, -0.1, 0.95), G(1.02, 1.6, 0.08), 0.055, 0.045, BARK, 6, 0.25, 3)  # somebody propped it up once
-    # The top and bottom planks have broken off short, and none of them is straight
-    for k, (x0, x1, tilt) in enumerate(((-1.12, 0.12, -0.02), (-1.14, 1.10, 0.03), (-1.08, 1.13, -0.035), (-1.13, 1.12, 0.02), (-0.42, 1.12, -0.05))):
-        y = 1.05 + k * 0.245
-        b.box(G(x0, y + tilt, 0), G(x1, y - tilt, 0), 0.07, 0.225, mix(shade(OLD, rnd.uniform(0.8, 1.15)), MOSS, 0.15 * (k % 3)), 5, 0.02)
-    for x0, y0, x1, y1 in ((0.12, 1.08, 0.3, 1.13), (0.1, 0.99, 0.22, 0.98), (-0.42, 2.1, -0.6, 2.14)):  # splinters
-        b.box(G(x0, y0, 0), G(x1, y1, 0), 0.06, 0.05, shade(OLD, 1.2), 1, taper=0.1)
-    b.box(G(-0.35, 0.03, 0.55), G(0.75, 0.06, 0.8), 0.2, 0.05, mix(OLD, MOSS, 0.35), 4, 0.02)  # the rest of one, in the grass
-    start = len(b.v)
-    boards(b, rnd, -1.3, 1.3, (2.35, -0.55), (2.8, 0.0), 2, OLD, 0.35)
-    boards(b, rnd, -1.3, 1.3, (2.35, 0.55), (2.8, 0.0), 2, OLD, 0.7)
-    b.box(G(-1.4, 2.86, 0), G(0.55, 2.84, 0), 0.11, 0.07, mix(DARK, MOSS, 0.2), 3, 0.015)
-    for x, w in ((-0.9, 0.2), (-0.35, 0.13), (0.3, 0.16)):
-        lump(b, G(x, 2.86, -0.02), w, 0.12, 0.05, shade(MOSS, 0.9), rnd, 0.4, 4, 8)
-    settle(b, start, lambda x, z: 0.075 * max(0, x + 0.9) ** 2)
-    save(b, "board", floor=0.45)
-
-
 # --------------------------------------------------------------------------
 # Loose props
 
@@ -1357,7 +1323,7 @@ def bridge():
     save(b, "bridge", ground=False)
 
 
-ALL = (camp_fire, chest, board, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, workbench, map_table, mine, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
+ALL = (camp_fire, chest, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, workbench, map_table, mine, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

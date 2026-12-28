@@ -42,14 +42,6 @@
       }
     },
     {
-      "id": "board",
-      "structure": "board",
-      "x": -4.8,
-      "z": -12.2,
-      "yaw": 2.7,
-      "name": "Notice Board"
-    },
-    {
       "id": "forge",
       "structure": "shop",
       "x": 9.4,

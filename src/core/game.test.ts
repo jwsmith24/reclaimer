@@ -137,7 +137,7 @@ describe('combat', () => {
 });
 
 describe('death and the dropped bag', () => {
-  it('drops the bag with a rumor and clears it on pickup', () => {
+  it('drops the bag where you fell, and it is gone once picked up', () => {
     const { game, advance, p, teleport } = setup();
     p().bag[0] = { item: 'wood', count: 7 };
     const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
@@ -149,9 +149,7 @@ describe('death and the dropped bag', () => {
     expect(p().bag.every((s) => !s)).toBe(true);
     expect(p().hp).toBe(p().maxHp);
     const bag = Object.values(game.state.entities).find((e) => e.type === 'bag')!;
-    expect(bag).toBeDefined();
-    const rumor = game.state.rumors.find((r) => r.pointsTo === bag.id)!;
-    expect(rumor.text).toMatch(/near/);
+    expect(bag.type === 'bag' && bag.pos).toEqual(deathPos);
 
     advance(20000); // let the wolf go home
     teleport(bag.pos.x, bag.pos.z);
@@ -159,7 +157,6 @@ describe('death and the dropped bag', () => {
     expect(p().bag[0]).toEqual({ item: 'wood', count: 7 });
     advance(100);
     expect(game.state.entities[bag.id]).toBeUndefined();
-    expect(game.state.rumors.find((r) => r.pointsTo === bag.id)).toBeUndefined();
   });
 });
 
@@ -486,8 +483,6 @@ describe('the Mine Ogre', () => {
     advance(200);
     expect(game.state.flags.ogreDefeated).toBe(true);
     expect(game.state.map.hexes.find((h) => h.id === 'ridge')!.status).toBe('teaser');
-    // The board is for what has been lost.
-    expect(game.state.rumors).toEqual([]);
   });
 });
 

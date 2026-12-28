@@ -137,25 +137,6 @@ describe('the fire', () => {
   });
 });
 
-describe('losing your pack', () => {
-  it('is a quest only if you take it up, and over once you have it back', () => {
-    p().pos = { x: 5, z: 50 };
-    p().bag[0] = { item: 'ore', count: 4 };
-    (game as unknown as { killPlayer(x: PlayerEntity): void }).killPlayer(p());
-    run();
-    const [quest] = game.state.quests;
-    expect(quest).toMatchObject({ status: 'offered', pointsTo: 'bag-1' });
-    p().pos = { ...thing('board').pos };
-    game.handle({ type: 'acceptQuest', entityId: p().id, questId: quest.id });
-    expect(game.state.quests[0].status).toBe('active');
-    p().pos = { ...thing('bag-1').pos };
-    game.handle({ type: 'interact', entityId: p().id, targetId: 'bag-1' });
-    run();
-    expect(game.state.quests).toEqual([]);
-    expect(events.filter((e) => e.type === 'questCompleted')).toHaveLength(1);
-  });
-});
-
 describe('the goblins', () => {
   const kill = (id: string) => {
     p().targetId = id;

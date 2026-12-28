@@ -1,9 +1,0 @@
-{
-  "death": {
-    "templates": [
-      "There's a pack lying out by {area}, still buckled. I didn't touch it. I didn't like the look of the place.",
-      "Good bag on the ground near {area}. Nobody anywhere near it, which seemed reason enough to keep walking.",
-      "If someone's missing a pack, it's out by {area}. Something had been at the strap, but not the rest."
-    ]
-  }
-}

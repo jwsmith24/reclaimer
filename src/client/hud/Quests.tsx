@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { canFellOldTrees, holds, stockOf } from '../../core/interact';
 import { perksOf } from '../../core/skills';
-import type { Quest, StructureEntity } from '../../core/types';
+import type { StructureEntity } from '../../core/types';
 import { config, gameStore, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
+import { useLostPacks, whereabouts } from '../chart';
 import { partsOf } from './Frames';
 import { Modal } from './Panels';
 
@@ -33,11 +34,6 @@ export function QuestBanner() {
         }
         if (e.type === 'orderFilled') return add({ key: 'order', heading: 'Order filled', name: `${order.count} Heartwood`, step: 'An anvil has come through the gate for your forge' });
         if (e.type === 'built' && e.structureId !== 'map') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
-        if (e.type !== 'questStarted' && e.type !== 'questCompleted') return;
-        const started = e.type === 'questStarted';
-        const quest = gameStore.get()?.quests.find((q) => q.id === e.questId);
-        const banner = { key: `${e.type} ${e.questId}`, heading: started ? 'New quest' : 'Quest complete', name: e.name, step: started ? quest?.step : undefined };
-        add(banner);
       }),
     [],
   );
@@ -122,11 +118,11 @@ function OrderHint() {
 
 /** What the player has set out to do, under the player frame. */
 export function QuestTracker() {
-  const active = useGame((s) => s.quests).filter((q) => q.status === 'active');
+  const packs = useLostPacks();
   return (
     <div className="quest-tracker" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
       <button className="quest-toggle" onClick={() => setUi({ questsOpen: !uiStore.get().questsOpen, panel: null, mapOpen: false, skillsOpen: false })}>
-        Quests (J){active.length > 0 && ` ${active.length}`}
+        Quests (J){packs.length > 0 && ` ${packs.length}`}
       </button>{' '}
       <button className="quest-toggle" onClick={() => setUi({ skillsOpen: !uiStore.get().skillsOpen, questsOpen: false, panel: null, mapOpen: false })}>
         Skills (K)
@@ -134,40 +130,39 @@ export function QuestTracker() {
       <FireHint />
       <OrderHint />
       <CampHint />
-      {active.map((q) => (
-        <div key={q.id} className="tracked">
-          <div className="tracked-name">{q.name}</div>
-          <div className="tracked-step">{q.step}</div>
-        </div>
-      ))}
+      <PackHint />
     </div>
   );
 }
 
-const QuestEntry = ({ q }: { q: Quest }) => (
-  <section className="quest">
-    <div className="quest-head">
-      <span className="wo-title">{q.name}</span>
+/** Each pack left where you fell. */
+function PackHint() {
+  return useLostPacks().map((b) => (
+    <div key={b.id} className="tracked">
+      <div className="tracked-name">Your Lost Pack</div>
+      <div className="tracked-step">It lies {whereabouts(b.pos)}, and is marked on your map</div>
     </div>
-    <p className="quest-lead">{q.lead}</p>
-    <ul>
-      <li className="current">
-        <span className="quest-mark">◆</span>
-        {q.step}
-      </li>
-    </ul>
-  </section>
-);
+  ));
+}
 
 export function QuestLog() {
   const open = useUi((u) => u.questsOpen);
-  const active = useGame((s) => s.quests).filter((q) => q.status === 'active');
+  const packs = useLostPacks();
   if (!open) return null;
   return (
     <Modal title="Quest Log" onClose={() => setUi({ questsOpen: false })} wide>
-      {active.length === 0 && <p className="dim">Nothing but the order. The forest is north, and where you go in it is up to you.</p>}
-      {active.map((q) => (
-        <QuestEntry key={q.id} q={q} />
+      {packs.length === 0 && <p className="dim">Nothing but the order. The forest is north, and where you go in it is up to you.</p>}
+      {packs.map((b) => (
+        <section key={b.id} className="quest">
+          <span className="wo-title">Your Lost Pack</span>
+          <p className="quest-lead">It lies {whereabouts(b.pos)}, where you fell, with everything you were carrying.</p>
+          <ul>
+            <li>
+              <span className="quest-mark">◆</span>
+              Fetch it back. The place is marked on your map
+            </li>
+          </ul>
+        </section>
       ))}
     </Modal>
   );
