@@ -772,6 +772,10 @@ button.glow {
   color: #ffd27a;
   font-size: 15px;
 }
+.fct-xp {
+  color: #9ad0e8;
+  font-size: 13px;
+}
 .fct-howl {
   color: #d0d0ff;
   font-style: italic;
@@ -1356,6 +1360,37 @@ button.glow {
 }
 .craft-info {
   flex: 1;
+}
+.hint.short {
+  color: #e08a78;
+}
+.hint.first {
+  color: #9ad0e8;
+}
+.skills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px 24px;
+}
+.skill-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.skill-level {
+  font-size: 22px;
+  font-weight: bold;
+  color: var(--gold-bright);
+}
+.skill-next {
+  margin-top: 5px;
+  font-size: 13px;
+}
+.skill-at {
+  display: inline-block;
+  min-width: 18px;
+  text-align: center;
+  color: var(--gold-bright);
 }
 .craft-info .hint {
   margin: 2px 0 0;

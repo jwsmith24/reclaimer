@@ -10,6 +10,7 @@ import { ActionBar, ActionPrompt, BagPanel, CombatFlash, Messages, Nameplates, P
 import { Compass } from './Compass';
 import { CombatLog } from './CombatLog';
 import { QuestBanner, QuestLog, QuestTracker } from './Quests';
+import { SkillsPanel } from './Skills';
 import { CogIcon } from './icons';
 import { Menu } from './Menu';
 import { StanceBar } from './StanceBar';
@@ -286,6 +287,7 @@ export function Hud() {
       <HeldStack />
       <HexMap />
       <QuestLog />
+      <SkillsPanel />
       <HelpPanel />
       <Menu />
       <Tooltip />

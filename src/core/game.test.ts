@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from './config';
 import { Game } from './game';
-import type { EnemyEntity, GameEvent, ItemId, Material, NodeEntity, PlayerEntity } from './types';
+import type { EnemyEntity, GameEvent, ItemId, Material, NodeEntity, PlayerEntity, ShopId, Wares } from './types';
 
 function setup() {
   let t = 1_000_000;
   const game = new Game({ clock: () => t, seed: 1 });
+  // With the camp up and standing by the fire, as most of what is tested here comes later
+  const id = game.state.playerId;
+  game.handle({ type: 'debug', entityId: id, action: { kind: 'buildCamp' } });
+  Object.assign(game.state.entities[id], { pos: { ...game.cfg.zone.respawnPoint }, yaw: 0 });
+  game.drainEvents();
   const advance = (ms: number) => {
     const end = t + ms;
     while (t < end) {
@@ -18,7 +23,12 @@ function setup() {
     p().pos = { x, z };
     p().yaw = yaw;
   };
-  return { game, advance, p, teleport, clock: () => t };
+  /** Makes something, start to finish. */
+  const make = (shop: ShopId, output: Wares) => {
+    game.handle({ type: 'order', entityId: p().id, shop, output });
+    advance(2500);
+  };
+  return { game, advance, p, teleport, make, clock: () => t };
 }
 
 const errors = (events: GameEvent[]) => events.filter((e) => e.type === 'error').map((e) => (e as { message: string }).message);
@@ -219,9 +229,10 @@ describe('making and breaking down', () => {
     return s;
   };
 
-  it('makes things at once, of what is in the bag and the chest', () => {
-    const { game, p } = at('forge');
-    const order = () => game.handle({ type: 'order', entityId: p().id, shop: 'forge', output: 'ironBlade' });
+  it('makes things of what is in the bag and the chest', () => {
+    const { game, p, make } = at('forge');
+    p().xp.smithing = 1000;
+    const order = () => make('forge', 'ironBlade');
     const { input } = game.cfg.shops.forge.makes.find((m) => m.output === 'ironBlade')!;
     order();
     expect(errors(game.drainEvents())).toEqual(['Not enough materials']);
@@ -237,9 +248,9 @@ describe('making and breaking down', () => {
   });
 
   it('puts on what there is an empty place for, and takes nothing when there is no room', () => {
-    const { game, p } = at('workbench');
+    const { game, p, make } = at('workbench');
     game.state.stash.pelt = 50;
-    const order = () => game.handle({ type: 'order', entityId: p().id, shop: 'workbench', output: 'wolfhideJerkin' });
+    const order = () => make('workbench', 'wolfhideJerkin');
     order();
     expect(p().equipment.chest).toBe('wolfhideJerkin');
     p().bag = p().bag.map(() => ({ item: 'herb', count: 1 }));
@@ -249,10 +260,11 @@ describe('making and breaking down', () => {
   });
 
   it('knows how to make a good bow only once one has been looked at', () => {
-    const { game, p, teleport } = at('workbench');
+    const { game, p, teleport, make } = at('workbench');
+    p().xp.leatherworking = 1000;
     const { workbench } = game.state.entities;
     Object.assign(game.state.stash, { wood: 50, silk: 50 });
-    const order = () => game.handle({ type: 'order', entityId: p().id, shop: 'workbench', output: 'huntersBow' });
+    const order = () => make('workbench', 'huntersBow');
     order();
     expect(p().equipment.ranged).toBeNull();
     const { hunter } = game.cfg.zone;
@@ -447,14 +459,14 @@ describe('equipment', () => {
   });
 
   it('lets somebody who has lost everything make another blade out of next to nothing', () => {
-    const { game, p, teleport } = setup();
+    const { game, p, teleport, make } = setup();
     p().equipment.mainHand = null;
     game.state.flags.fireLit = true;
     const { pos } = game.state.entities.forge;
     teleport(pos.x - 2, pos.z);
     p().bag[0] = { item: 'ore', count: 2 };
     p().bag[1] = { item: 'wood', count: 1 };
-    game.handle({ type: 'order', entityId: p().id, shop: 'forge', output: 'wornBlade' });
+    make('forge', 'wornBlade');
     expect(p().equipment.mainHand).toBe('wornBlade');
     expect(p().bag.every((x) => !x)).toBe(true);
   });
@@ -647,14 +659,14 @@ describe('the Iron Axe', () => {
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') delete game.state.entities[e.id];
     if (where === 'hand') p().equipment.mainHand = 'ironAxe';
     else p().bag[0] = { item: 'ironAxe', count: 1 };
-    const i = game.world.trees.findIndex((t) => !t.border);
+    const i = game.world.trees.findIndex((t) => !t.border && !t.heart);
     const tree = game.world.trees[i];
     game.handle({ type: 'interact', entityId: p().id, treeIndex: i });
     expect(errors(game.drainEvents())).toContain('Too far away');
     teleport(tree.x + 2, tree.z);
     game.handle({ type: 'interact', entityId: p().id, treeIndex: i });
     expect(p().cast?.kind).toBe('gather');
-    advance(3600);
+    advance(6500);
     const wood = p().bag.find((s) => s?.item === 'wood')!.count;
     expect(wood).toBeGreaterThanOrEqual(5);
     expect(game.state.felledTrees[i]).toBeGreaterThan(0);
@@ -842,7 +854,8 @@ describe('ore placement', () => {
 
 describe('the strongbox', () => {
   it('opens with the key the ogre carries, once, and shows how to make iron armor', () => {
-    const { game, advance, p, teleport } = setup();
+    const { game, advance, p, teleport, make } = setup();
+    p().xp.smithing = 1000;
     p().targetId = 'ogre';
     game.handle({ type: 'debug', entityId: p().id, action: { kind: 'killTarget' } });
     const { strongbox } = game.cfg.zone;
@@ -856,7 +869,7 @@ describe('the strongbox', () => {
       teleport(pos.x - 2, pos.z);
       Object.assign(game.state.stash, { ore: 50, pelt: 50 });
       game.state.flags.fireLit = true;
-      game.handle({ type: 'order', entityId: p().id, shop: 'forge', output: 'ironArmor' });
+      make('forge', 'ironArmor');
     };
     order();
     expect(p().equipment.chest).toBeNull();
@@ -882,12 +895,13 @@ describe('the strongbox', () => {
 
 describe('Wolfhide Satchel', () => {
   it('adds three bag slots once, keeps the contents, and survives death', () => {
-    const { game, p, teleport } = setup();
+    const { game, p, teleport, make } = setup();
+    p().xp.leatherworking = 1000;
     game.state.stash.pelt = 20;
     p().bag[0] = { item: 'wood', count: 3 };
     const { workbench } = game.state.entities;
     teleport(workbench.pos.x + 1.6, workbench.pos.z);
-    const order = () => game.handle({ type: 'order', entityId: p().id, shop: 'workbench', output: 'wolfhideSatchel' });
+    const order = () => make('workbench', 'wolfhideSatchel');
     order();
     order();
     expect(game.state.stash.pelt).toBe(14);

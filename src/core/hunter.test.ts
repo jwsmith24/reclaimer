@@ -9,6 +9,11 @@ import { direction, dist, World, yawTo } from './world';
 function setup() {
   let t = 1_000_000;
   const game = new Game({ clock: () => t, seed: 1 });
+  // With the camp up and standing by the fire, as most of what is tested here comes later
+  const id = game.state.playerId;
+  game.handle({ type: 'debug', entityId: id, action: { kind: 'buildCamp' } });
+  Object.assign(game.state.entities[id], { pos: { ...game.cfg.zone.respawnPoint }, yaw: 0 });
+  game.drainEvents();
   const advance = (ms: number) => {
     const end = t + ms;
     while (t < end) {
@@ -33,6 +38,7 @@ function setup() {
     const { pos } = game.state.entities.workbench;
     stand(pos.x + 1.6, pos.z);
     game.handle({ type: 'order', entityId: p.id, shop: 'workbench', output: 'arrow' });
+    advance(2500);
   };
   /** Stands a wolf up in the open, well within bowshot. */
   const mark = (gap = 14) => {

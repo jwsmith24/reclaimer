@@ -22,6 +22,8 @@ beforeEach(() => {
   events = [];
 });
 
+const build = () => game.handle({ type: 'debug', entityId: p().id, action: { kind: 'buildCamp' } });
+
 /** Everywhere that can be walked to from the campfire, on a grid. */
 function reachable(g: Game) {
   const STEP = 0.8;
@@ -43,13 +45,16 @@ function reachable(g: Game) {
 }
 
 describe('the camp', () => {
-  it('has everything where it can be walked up to', () => {
+  it.each(['bare', 'built'])('has everything where it can be walked up to when it is %s', (state) => {
     const { zone } = game.cfg;
+    if (state === 'built') build();
+    const start = { ...p().pos };
     const spots = reachable(game);
     const close = (at: Vec2, r: number) => spots.some((s) => dist(s, at) < r);
-    for (const s of zone.structures) expect(close(s, s.structure === 'shop' ? 2.4 : 3), s.id).toBe(true);
+    for (const s of zone.structures) expect(close(s, s.structure === 'shop' ? 2.4 : s.structure === 'crate' ? 1.9 : 3), s.id).toBe(true);
     for (const n of zone.nodes.filter((n) => n.z < 5)) expect(close(n, 2.2), `tree at ${n.x}, ${n.z}`).toBe(true);
     expect(close({ x: 0, z: 5 }, 1.5)).toBe(true);
+    expect(close(start, 1)).toBe(true);
   });
 
   it('has wood enough for the fire just outside', () => {
@@ -108,6 +113,10 @@ describe('the fire', () => {
   });
 
   it('is needed for the forge as well', () => {
+    build();
+    game.state.flags.fireLit = false;
+    events = [];
+    game.drainEvents();
     const { pos } = thing('forge');
     p().pos = { x: pos.x - 2, z: pos.z };
     p().bag = p().bag.map(() => ({ item: 'ore', count: 10 }));

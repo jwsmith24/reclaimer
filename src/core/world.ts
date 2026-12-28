@@ -7,9 +7,13 @@ export interface Circle {
   x: number;
   z: number;
   r: number;
+  /** The part of the camp it belongs to. Nothing is in the way until that has been put up. */
+  of?: string;
 }
 
-export interface Box extends Rect {}
+export interface Box extends Rect {
+  of?: string;
+}
 
 export interface DecorTree {
   x: number;
@@ -17,6 +21,8 @@ export interface DecorTree {
   scale: number;
   /** Border trees sit outside the walkable area and have no collider. */
   border: boolean;
+  /** Has heartwood in it. */
+  heart?: boolean;
 }
 
 // --------------------------------------------------------------------------
@@ -105,6 +111,8 @@ export class World {
   readonly boxes: Box[] = [];
   readonly trees: DecorTree[] = [];
   readonly streams: Stream[];
+  /** Parts of the camp that are not up yet, by id. */
+  missing = new Set<string>();
   /** Ground that lies level, whatever the hills do. */
   private readonly level: Rect[];
 
@@ -116,10 +124,12 @@ export class World {
 
     // Structures get small colliders so the player walks around them.
     for (const s of zone.structures) {
-      if (s.structure === 'stash') this.circles.push({ x: s.x, z: s.z, r: 0.9 });
+      if (s.structure === 'stash') this.circles.push({ x: s.x, z: s.z, r: 0.9, of: s.id });
+      if (s.structure === 'tent') this.circles.push({ x: s.x, z: s.z, r: 1.4, of: s.id });
+      if (s.structure === 'crate') this.circles.push({ x: s.x, z: s.z, r: 0.9 });
       if (s.structure === 'board') this.circles.push({ x: s.x, z: s.z, r: 0.8 });
       if (s.structure === 'campfire') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
-      if (s.structure === 'map') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
+      if (s.structure === 'map') this.circles.push({ x: s.x, z: s.z, r: 1.0, of: s.id });
     }
     const { bank, interior } = zone.crypt;
     this.boxes.push(...bank);
@@ -133,7 +143,10 @@ export class World {
     const mine = zone.mine.interior;
     for (const p of mine.props) this.circles.push({ x: p.x, z: p.z, r: 0.35 });
     for (const c of mine.cocoons) this.circles.push({ x: c.x, z: c.z, r: c.r });
-    this.circles.push(...town.trees, { ...town.well, r: 1.1 }, { ...town.tent, r: 1.4 });
+    this.circles.push(...town.trees, { ...town.well, r: 1.1 });
+    // The stones either side of the gate
+    const { gate } = zone;
+    for (const side of [-1.7, 1.7]) this.circles.push({ x: gate.x + Math.cos(gate.yaw) * side, z: gate.z - Math.sin(gate.yaw) * side, r: 0.6 });
     this.boxes.push(...town.solid);
     for (const c of zone.camps) this.circles.push({ ...c.fire, r: 0.8 }, ...c.tents.map((t) => ({ x: t.x, z: t.z, r: 1.3 })));
     for (const j of jobs) this.circles.push({ x: j.x, z: j.z, r: 0.85 });
@@ -231,6 +244,15 @@ export class World {
       if (cleared.some((c) => Math.hypot(c.x - x, c.z - z) < c.r) || (this.toStream({ x, z })?.gap ?? 9) < 3) continue;
       this.trees.push({ x, z, scale, border: false });
       this.circles.push({ x, z, r: decor.treeRadius * scale });
+    }
+    // The best of the old pines, well spread out, wherever there is a big one
+    const hearts: DecorTree[] = [];
+    const { heartPines } = decor;
+    for (const t of [...this.trees].sort((a, b) => b.scale - a.scale)) {
+      if (hearts.length >= heartPines.count) break;
+      if (t.z < heartPines.minZ || hearts.some((o) => dist(o, t) < heartPines.apart)) continue;
+      t.heart = true;
+      hearts.push(t);
     }
     // Dense border rows frame the forest and the town.
     const s = decor.borderTreeSpacing;
@@ -349,6 +371,7 @@ export class World {
     for (let iter = 0; iter < 3; iter++) {
       for (const list of [this.circles, extra]) {
         for (const c of list) {
+          if (c.of && this.missing.has(c.of)) continue;
           const dx = x - c.x;
           const dz = z - c.z;
           const min = c.r + radius;
@@ -364,6 +387,7 @@ export class World {
         }
       }
       for (const b of this.boxes) {
+        if (b.of && this.missing.has(b.of)) continue;
         const cx = Math.min(b.maxX, Math.max(b.minX, x));
         const cz = Math.min(b.maxZ, Math.max(b.minZ, z));
         const dx = x - cx;

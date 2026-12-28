@@ -5,6 +5,7 @@ import type { GameConfig } from './config';
 import { bagCount } from './bag';
 import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, ShopId, Vec2, When } from './types';
 import { isGear, isRelic } from './types';
+import { axeTier } from './skills';
 import { dist, isFacing, type World } from './world';
 
 /** Collision radius used for edge-to-edge reach checks. */
@@ -21,7 +22,7 @@ export function isLootableBy(e: Entity, playerId: string): e is EnemyEntity {
 }
 
 function isInteractable(e: Entity, playerId: string) {
-  return (e.type === 'node' && !e.readyAt) || e.type === 'bag' || (e.type === 'structure' && !e.spent) || isLootableBy(e, playerId);
+  return (e.type === 'node' && !e.readyAt) || e.type === 'bag' || (e.type === 'structure' && !e.spent && !(e.unbuilt && e.structure === 'map')) || isLootableBy(e, playerId);
 }
 
 /** Edge-to-edge distance from a player at `pos` to a decor tree. */
@@ -32,9 +33,7 @@ export function treeGap(world: World, cfg: GameConfig, index: number, pos: Vec2)
 
 /** True when the player's gear, worn or in the bag, can fell the old decor trees. */
 export function canFellOldTrees(p: PlayerEntity, cfg: GameConfig): boolean {
-  const need = cfg.nodes.oldTree.axeTier ?? 1;
-  const carried = [...Object.values(p.equipment), ...p.bag.map((s) => s?.item)];
-  return carried.some((i) => !!i && isGear(i) && (cfg.items.gear[i].axeTier ?? 0) >= need);
+  return axeTier(p, cfg) >= (cfg.nodes.oldTree.axeTier ?? 1);
 }
 
 /** True when an ability is yours to use: either everyone has it, or you are wearing the gear that grants it. */

@@ -4,7 +4,7 @@ import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, stockOf, totalArmor } from '../../core/interact';
-import { AmuletIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { AmuletIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -249,12 +249,16 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   meat: <MeatIcon />,
   roastMeat: <RoastIcon />,
   silk: <SilkIcon />,
+  heartwood: <HeartwoodIcon />,
   arrow: <ArrowIcon />,
   huntersBow: <BowIcon />,
   goblinBow: <BowIcon wood="#6f6a4c" />,
   wornBlade: <SwordIcon blade="#99948a" edge="#5c4f44" />,
   ironBlade: <SwordIcon blade="#dfe6ef" edge="#7d8896" />,
+  broadBlade: <SwordIcon blade="#c3d2dd" edge="#8a4a22" />,
   ironAxe: <AxeIcon />,
+  heartwoodAxe: <AxeIcon haft="#d9772e" />,
+  ironPickaxe: <PickaxeIcon />,
   ironShield: <ShieldIcon />,
   ironHelmet: <HelmetIcon />,
   ironArmor: <PlateIcon />,
@@ -273,6 +277,7 @@ const MAT_NAME = {
   pelt: 'Wolf Pelt',
   meat: 'Wolf Meat',
   silk: 'Spider Silk',
+  heartwood: 'Heartwood',
   arrow: config.items.ammo.arrow.name,
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
   ...Object.fromEntries(UPGRADES.map((u) => [u, config.items.upgrades[u].name])),
@@ -359,7 +364,10 @@ export const gearStat = (g: GearId) => {
   return stats.join(' · ');
 };
 
-export const upgradeStat = (u: UpgradeId) => `+${config.items.upgrades[u].bagSlots} bag slots, yours for good`;
+export const upgradeStat = (u: UpgradeId) => {
+  const { bagSlots, pickTier } = config.items.upgrades[u];
+  return pickTier ? 'breaks rock in far fewer blows, yours for good' : `+${bagSlots} bag slots, yours for good`;
+};
 
 const gearTip = (g: GearId, action: string) => {
   const gc = config.items.gear[g];
@@ -605,12 +613,14 @@ function worldTip(e: Entity | undefined, tree: number | null): { title: string; 
       if (e.spent) return null;
       return { title: e.name, lines: [`Click or press E to ${j.verb.toLowerCase()}`] };
     }
-    if (e.type === 'structure') return { title: e.name, lines: ['Click or press E'] };
+    if (e.type === 'structure' && e.unbuilt) return { title: `${e.name}: not built`, lines: ['Click or press E to see what it takes'] };
+    if (e.type === 'structure') return { title: e.name, lines: e.structure === 'tent' ? ['You wake here if you fall.'] : ['Click or press E'] };
   }
   if (tree !== null) {
     const p = localPlayer();
     const able = !!p && canFellOldTrees(p, config);
-    return { title: config.nodes.oldTree.name, lines: ['Tier 2 tree', able ? 'Click or E to chop for wood' : 'Too tough for your axe. Needs an Iron Axe.'] };
+    const { name, action, material } = config.nodes[world.trees[tree].heart ? 'heartPine' : 'oldTree'];
+    return { title: name, lines: ['Tier 2 tree', able ? `Click or E to ${action.toLowerCase()} for ${MAT_NAME[material].toLowerCase()}` : 'Too tough for your axe. Needs an Iron Axe.'] };
   }
   return null;
 }
@@ -715,6 +725,7 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   mineExit: { verb: 'Leave', icon: <DoorIcon /> },
   shop: { verb: 'Craft', icon: <HammerIcon /> },
   map: { verb: 'Map', icon: <MapIcon /> },
+  crate: { verb: 'Send', icon: <HeartwoodIcon /> },
 };
 const NODE_ICON: Record<string, ReactNode> = { tree: <AxeIcon />, rock: <PickaxeIcon />, richOre: <PickaxeIcon />, herb: <HerbIcon /> };
 
@@ -723,12 +734,13 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   if (!p || p.cast) return null;
   const near = nearestInteraction(s, world, config, p.id, controller.pos);
   if (!near) return null;
-  if (near.kind === 'tree') return { verb: 'Chop', icon: <AxeIcon />, locked: !canFellOldTrees(p, config) };
+  if (near.kind === 'tree') return { verb: world.trees[near.index].heart ? 'Fell' : 'Chop', icon: <AxeIcon />, locked: !canFellOldTrees(p, config) };
   const e = near.entity;
   if (e.type === 'node') return { verb: config.nodes[e.nodeType].action, icon: NODE_ICON[e.nodeType] };
   if (e.type === 'enemy') return { verb: 'Loot', icon: <PurseIcon /> };
   if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };
   if (e.type === 'structure') {
+    if (e.unbuilt) return { verb: 'Build', icon: <HammerIcon /> };
     if (e.structure === 'campfire' && !s.flags.fireLit) return { verb: 'Light', icon: <FlameIcon />, locked: stockOf(s, p, 'wood') < config.zone.fire.wood };
     if (e.structure === 'tomb' && !s.flags.tombUnsealed) return { verb: 'Cut', icon: <TombIcon /> };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };

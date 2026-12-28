@@ -24,6 +24,14 @@ export const WoodIcon = draw(
     <path d="M12.5 14.6 L18.5 11.6 M13.5 17 L19.4 13.8 M9 7.6 L14.6 5.4" stroke="#4a3019" fill="none" />
   </g>,
 );
+export const HeartwoodIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M2.4 13.6 L15.6 5.4 Q21 6 21.8 11.6 L8.8 20.4 Z" fill="#7a3a1a" />
+    <ellipse cx="5.8" cy="17" rx="4.2" ry="4.6" fill="#d9772e" />
+    <ellipse cx="5.8" cy="17" rx="2.1" ry="2.4" fill="#ffc05a" stroke="#a34c16" />
+    <path d="M11 12.4 L18 8 M12 15 L19.6 10" stroke="#ffb14a" fill="none" />
+  </g>,
+);
 export const HerbIcon = draw(
   <g stroke="#22301f" strokeWidth="0.8">
     <path d="M12 22.5 Q11.4 14 12.6 4" fill="none" stroke="#5f7a4c" strokeWidth="1.6" />
@@ -366,10 +374,10 @@ export function ShieldIcon() {
   );
 }
 
-export function AxeIcon() {
+export function AxeIcon({ haft = '#8a5a32' }: { haft?: string }) {
   return (
     <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <rect x="11" y="2" width="2.4" height="21" rx="1" transform="rotate(35 12 12)" fill="#8a5a32" />
+      <rect x="11" y="2" width="2.4" height="21" rx="1" transform="rotate(35 12 12)" fill={haft} />
       <path d="M13 3 L20 7 Q22 13 17 16 Q15 12 10 9 Z" fill="#dfe6ef" stroke="#7d8896" strokeWidth="1" />
     </svg>
   );

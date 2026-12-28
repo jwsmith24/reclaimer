@@ -31,6 +31,10 @@ function underWay() {
   const { state } = game;
   game.handle({ type: 'setName', entityId: p.id, name: 'Ash' });
   p.upgrades = ['wolfhideSatchel'];
+  p.xp.mining = 90;
+  p.made = ['wornBlade'];
+  state.sent = 4;
+  game.handle({ type: 'debug', entityId: p.id, action: { kind: 'buildCamp' } });
   p.bag = [{ item: 'ore', count: 7 }, null, { item: 'burialSword', count: 2 }, null, null, null, null, null, { item: 'mineKey', count: 1 }];
   Object.assign(p.equipment, { mainHand: 'ironBlade', neck: 'morvaneAmulet', ranged: 'huntersBow' });
   Object.assign(p, { quiver: 12, deaths: 2, hp: 140, pos: { x: 3, z: 40 }, yaw: 1, cooldowns: { mercy: START + 900_000, kick: START - 5 } });
@@ -132,13 +136,15 @@ describe('saving', () => {
     expect(later.state.entities['bag-2']).toBeDefined();
   });
 
-  it('starts again at the way in when saved underground, and at the fire when saved nowhere', () => {
+  it('starts again at the way in when saved underground, and at the gate or the tent when saved nowhere', () => {
     const { game } = at(START);
     const { interior } = cfg.zone.crypt;
     const save = game.save();
     save.hero.pos = { x: interior.tomb.x, z: interior.tomb.z };
     expect(hero(reopen(save, START).game).pos).toEqual({ x: interior.entry.x, z: interior.entry.z });
     save.hero.pos = { x: 0, z: 9999 };
+    expect(hero(reopen(save, START).game).pos).toEqual(hero(game).pos);
+    save.built = ['tent'];
     expect(hero(reopen(save, START).game).pos).toMatchObject(cfg.zone.respawnPoint);
   });
 
@@ -153,8 +159,8 @@ describe('reading a save', () => {
   it('refuses what is not one, and one from a newer game', () => {
     for (const bad of [null, 'hello', [], {}, { version: 'x' }, { version: 1 }]) expect(readSave(bad, cfg)).toBe('unreadable');
     expect(readSave({ ...at(START).game.save(), version: SAVE_VERSION + 1 }, cfg)).toBe('newer');
-    // From when the camp was a town
-    for (const version of [2, 5]) expect(readSave({ ...at(START).game.save(), version }, cfg)).toBe('outdated');
+    // From when the camp was a town, and from when it was already built
+    for (const version of [2, 5, 6]) expect(readSave({ ...at(START).game.save(), version }, cfg)).toBe('outdated');
   });
 
   it('makes do with a broken one', () => {

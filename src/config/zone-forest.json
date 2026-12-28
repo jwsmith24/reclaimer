@@ -1,11 +1,11 @@
 {
   "name": "Thornwood",
   "intro": {
-    "title": "The Reach",
+    "title": "Heartwood",
     "paragraphs": [
-      "A generation ago the eastern border gave way, and everyone east of it left in a hurry, or didn’t leave at all. Ask what came over and you’ll hear plague, or bandits, or a sudden change of subject.",
-      "A few people go in anyway. Nobody sends them. They want to see what’s there, and they come back with whatever they can carry. They’re called reclaimers, which sounds better than the other words for it.",
-      "Harrow’s Watch was the last fire on the road. It has been out for years. You have a worn blade and the rest of the day."
+      "The lamps at home burn on what grows nowhere near home. So there are gates, and there are people who go through them with an axe and a sack. It’s steady work, for anyone who comes back.",
+      "This is the Thornwood. The last crew lit a fire here and called it Harrow’s Watch. They didn’t come back.",
+      "You have a worn blade, a borrowed hatchet and an order: twelve lengths of heartwood, from the old pines in the north. How you live until then is up to you."
     ],
     "prompt": "What are you called?"
   },
@@ -33,7 +33,13 @@
       "x": 1.6,
       "z": -30.8,
       "yaw": -0.1,
-      "name": "Camp Chest"
+      "name": "Camp Chest",
+      "build": {
+        "does": "Keeps what you bring back safe if you fall, and counts whenever you make something.",
+        "cost": {
+          "wood": 6
+        }
+      }
     },
     {
       "id": "board",
@@ -49,7 +55,24 @@
       "x": 9.4,
       "z": -23.6,
       "yaw": -1.5708,
-      "name": "Forge"
+      "name": "Forge",
+      "build": {
+        "does": "For iron tools, blades and armor. An iron axe is what it takes to fell an old pine.",
+        "cost": {
+          "ore": 8,
+          "wood": 6
+        }
+      },
+      "work": {
+        "stand": {
+          "x": 8.3,
+          "z": -22.9
+        },
+        "face": {
+          "x": 9.3,
+          "z": -22.9
+        }
+      }
     },
     {
       "id": "workbench",
@@ -57,7 +80,24 @@
       "x": -9.4,
       "z": -23.4,
       "yaw": 1.5708,
-      "name": "Workbench"
+      "name": "Workbench",
+      "build": {
+        "does": "For leather, packs and arrows.",
+        "cost": {
+          "wood": 8,
+          "ore": 2
+        }
+      },
+      "work": {
+        "stand": {
+          "x": -8.7,
+          "z": -23.4
+        },
+        "face": {
+          "x": -9.8,
+          "z": -23.4
+        }
+      }
     },
     {
       "id": "map",
@@ -65,7 +105,31 @@
       "x": -3.8,
       "z": -31.2,
       "yaw": 0.12,
-      "name": "Map Table"
+      "name": "Map Table",
+      "with": "tent"
+    },
+    {
+      "id": "tent",
+      "structure": "tent",
+      "x": 5.6,
+      "z": -30.6,
+      "yaw": -0.5,
+      "name": "Tent",
+      "build": {
+        "does": "Somewhere dry. Fall out there, and you wake here by the fire instead of at the gate. The map goes up beside it.",
+        "cost": {
+          "wood": 4,
+          "pelt": 2
+        }
+      }
+    },
+    {
+      "id": "crate",
+      "structure": "crate",
+      "x": -10.9,
+      "z": -27.6,
+      "yaw": 0.9,
+      "name": "Outbound Crate"
     }
   ],
   "nodes": [
@@ -439,7 +503,7 @@
     }
   ],
   "decor": {
-    "treeLockedMessage": "This old pine is too tough for your axe. You need an Iron Axe.",
+    "treeLockedMessage": "Too tough for a borrowed hatchet. It wants an Iron Axe.",
     "seed": 1337,
     "treeCount": 160,
     "treeRadius": 0.7,
@@ -465,7 +529,12 @@
         "z": 70,
         "r": 8
       }
-    ]
+    ],
+    "heartPines": {
+      "count": 16,
+      "minZ": 72,
+      "apart": 9
+    }
   },
   "fog": {
     "cellSize": 10,
@@ -486,11 +555,6 @@
     "well": {
       "x": -10.2,
       "z": -15.2
-    },
-    "tent": {
-      "x": 5.6,
-      "z": -30.6,
-      "yaw": -0.5
     },
     "trees": [
       {
@@ -514,7 +578,8 @@
         "minX": -10.3,
         "maxX": -9.35,
         "minZ": -25,
-        "maxZ": -21.8
+        "maxZ": -21.8,
+        "of": "workbench"
       }
     ]
   },
@@ -736,8 +801,20 @@
   "fire": {
     "wood": 3,
     "seconds": 2.5,
-    "cold": "The ashes are years old. Three lengths of wood would get it going, and there are young pines on the way out.",
-    "lit": "The fire takes. That is light, supper and a hot forge, which makes it the best address for thirty miles.",
+    "cold": "Old ashes. Three lengths of wood would get it going, and there are young pines on the way out.",
+    "lit": "The fire takes. That is light, supper and somewhere to come back to.",
     "coldForge": "Cold, like everything else here. Light the campfire first, and carry some over."
+  },
+  "gate": {
+    "x": -8.4,
+    "z": -30.2,
+    "yaw": 0.7
+  },
+  "order": {
+    "material": "heartwood",
+    "count": 12,
+    "text": "Twelve lengths of heartwood, off the old pines in the north. You’ll know them by the sap. Send it as you get it.",
+    "filled": "The gate hums, and something heavy slides out of it: a proper steel anvil, with a note. “Good wood. Keep the fire in. We’ll find you somewhere stranger.” You could work more steel on this.",
+    "thanks": "Order filled. The next gate isn’t open yet, and this camp is yours for as long as you like."
   }
 }

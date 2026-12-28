@@ -74,6 +74,7 @@ export interface UiState {
   bagOpen: boolean;
   mapOpen: boolean;
   questsOpen: boolean;
+  skillsOpen: boolean;
   debugOpen: boolean;
   helpOpen: boolean;
   /** Played with fingers rather than a mouse. */
@@ -97,6 +98,7 @@ export const uiStore = createStore<UiState>({
   bagOpen: !touchFirst,
   mapOpen: false,
   questsOpen: false,
+  skillsOpen: false,
   debugOpen: false,
   helpOpen: !touchFirst,
   touch: touchFirst,
@@ -114,5 +116,5 @@ export function useUi<T>(select: (s: UiState) => T): T {
 export const setUi = (patch: Partial<UiState>) => uiStore.set((s) => ({ ...s, ...patch }));
 
 onGameEvent((e) => {
-  if (e.type === 'openPanel') setUi({ panel: { kind: e.panel, structureId: e.structureId, sourceIds: e.sourceIds }, mapOpen: false, questsOpen: false });
+  if (e.type === 'openPanel') setUi({ panel: { kind: e.panel, structureId: e.structureId, sourceIds: e.sourceIds }, mapOpen: false, questsOpen: false, skillsOpen: false });
 });

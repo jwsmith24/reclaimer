@@ -3,14 +3,14 @@
 // old saves too. Whatever is read back is checked, since it may be old or edited.
 import { stackCap } from './bag';
 import type { GameConfig } from './config';
-import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic, MATERIALS, UPGRADES } from './types';
-import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, Stats, UpgradeId, Vec2 } from './types';
+import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic, MATERIALS, SKILLS, UPGRADES } from './types';
+import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 /**
- * By version: turns a save of that version into the next. Up to 5 the player was a hired hand in a town, with other
- * people's work to do, and there is no making this game of that.
+ * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
+ * learn and nobody had ordered anything, and there is no making this game of that.
  */
 const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
 
@@ -27,6 +27,8 @@ export interface Save {
     equipment: Record<EquipSlot, GearId | null>;
     quiver: number;
     upgrades: UpgradeId[];
+    xp: Record<SkillId, number>;
+    made: Wares[];
     deaths: number;
     cooldowns: Partial<Record<AbilityId, number>>;
     /** Time left rather than when it ends, so that a meal keeps while the game is closed. */
@@ -35,6 +37,10 @@ export interface Save {
   stash: Record<Material, number>;
   flags: GameState['flags'];
   jobs: string[];
+  /** Parts of the camp that are up, by id. */
+  built: string[];
+  /** How much of the order has gone home. */
+  sent: number;
   /** Those the player has taken on, by id. */
   quests: string[];
   /** Packs dropped on dying, each with what the board says of it. */
@@ -66,6 +72,8 @@ export function makeSave(state: GameState): Save {
       equipment: p.equipment,
       quiver: p.quiver,
       upgrades: p.upgrades,
+      xp: p.xp,
+      made: p.made,
       deaths: p.deaths,
       cooldowns: Object.fromEntries(Object.entries(p.cooldowns).filter(([, at]) => at > now)),
       meal: fed?.meal ? { item: fed.meal.item, msLeft: fed.expiresAt - now } : null,
@@ -73,6 +81,8 @@ export function makeSave(state: GameState): Save {
     stash: state.stash,
     flags: state.flags,
     jobs: state.jobs,
+    built: all.flatMap((e) => (e.type === 'structure' && e.unbuilt === false ? [e.id] : [])),
+    sent: state.sent,
     quests: state.quests.filter((q) => q.status === 'active').map((q) => q.id),
     packs: all
       .filter((e): e is BagEntity => e.type === 'bag')
@@ -153,6 +163,8 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       ) as Save['hero']['equipment'],
       quiver: int(h.quiver, stackCap('arrow', cfg.player.stackSize)),
       upgrades,
+      xp: Object.fromEntries(SKILLS.map((k) => [k, int(obj(h.xp)[k])])) as Save['hero']['xp'],
+      made: Object.values(cfg.shops).flatMap((x) => x.makes.map((w) => w.output)).filter((w) => arr(h.made).includes(w)),
       deaths: int(h.deaths),
       cooldowns: Object.fromEntries(Object.entries(times(h.cooldowns)).filter(([id]) => has(ABILITY_ORDER, id))),
       meal: has(FOODS, meal.item) ? { item: meal.item, msLeft: num(meal.msLeft, 0, 0, cfg.items.food[meal.item].seconds * 1000) } : null,
@@ -165,8 +177,11 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       amuletFound: flags.amuletFound === true,
       hunterFound: flags.hunterFound === true,
       fireLit: flags.fireLit === true,
+      orderFilled: flags.orderFilled === true,
     },
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
+    built: cfg.zone.structures.filter((x) => (x.build || x.with) && arr(s.built).includes(x.id)).map((x) => x.id),
+    sent: int(s.sent, cfg.zone.order.count),
     quests: arr(s.quests, 100).map((id) => str(id)),
     packs: arr(s.packs, 100).flatMap((v) => {
       const b = obj(v);

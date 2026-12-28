@@ -190,6 +190,12 @@ const PINE_SWAY = 0.0006;
 const TURNED = 0.07;
 const MOVED = 2;
 
+/** How each old pine looks where it stands, for when it comes down. Set once they are planted. */
+export const standing = {
+  geometry: (_tree: number): THREE.BufferGeometry => new THREE.BufferGeometry(),
+  matrix: (_tree: number): THREE.Matrix4 => new THREE.Matrix4(),
+};
+
 /**
  * Every tree is one instance of its pine's near, far, or see-through ghost mesh. The
  * ghosts are trees standing between the camera and the player. Felled trees show a stump
@@ -208,7 +214,9 @@ export function Forest() {
     const variant: number[] = [];
     const matrices = world.trees.map((t) => {
       const s = t.scale * (t.border ? 1.2 : 1);
-      variant.push(PINE_MIX[Math.floor(rand() * PINE_MIX.length)]);
+      const kind = PINE_MIX[Math.floor(rand() * PINE_MIX.length)];
+      // There is no heartwood in a dead one.
+      variant.push(t.heart && kind === 3 ? 0 : kind);
       e.set((rand() - 0.5) * 0.1, rand() * Math.PI * 2, (rand() - 0.5) * 0.1);
       return new THREE.Matrix4().compose(
         new THREE.Vector3(t.x, h(t.x, t.z) - 0.05, t.z),
@@ -248,6 +256,8 @@ export function Forest() {
       if (!g.boundingSphere) g.computeBoundingSphere();
       return g.boundingSphere!.clone().applyMatrix4(m);
     });
+    standing.geometry = (i) => pines[variant[i]].near.geometry;
+    standing.matrix = (i) => matrices[i];
     return { group, pines, stumps, matrices, variant, balls };
   }, [...near, ...far, cut]);
 
@@ -354,7 +364,7 @@ function trodden(x: number, z: number) {
 function kept(x: number, z: number) {
   const { town } = config.zone;
   if (trod(x, z) > 0.1 || (world.toStream({ x, z })?.gap ?? 9) < 2.2) return 0;
-  if (Math.hypot(x - town.tent.x, z - town.tent.z) < 2.4) return 0;
+  if (config.zone.structures.some((s) => s.structure === 'tent' && Math.hypot(x - s.x, z - s.z) < 2.4)) return 0;
   if (town.solid.some((b) => x > b.minX - 0.4 && x < b.maxX + 0.4 && z > b.minZ - 0.4 && z < b.maxZ + 0.4)) return 0;
   const edge = Math.min(x - town.minX, town.maxX - x, z - town.minZ);
   return edge < 0 ? 0.6 : Math.max(0.16, 0.7 - edge * 0.07);

@@ -12,8 +12,6 @@ test('the fire is lit with wood from the young pines, and lights the forge as we
   await expect(page.locator('.zone-label')).toContainText("Harrow's Watch");
   const tracker = page.locator('.quest-tracker');
   await expect(tracker).toContainText('Chop wood');
-  await play.use('forge', 'Craft');
-  await expect(page.locator('.notices')).toContainText('Light the campfire first');
   await play.use('campfire', 'Light');
   await expect(page.locator('.notices')).toContainText('The ashes are years old');
   await play.use('tree', 'Chop');
@@ -23,8 +21,50 @@ test('the fire is lit with wood from the young pines, and lights the forge as we
   await play.use('campfire', 'Light');
   await expect(tracker).not.toContainText('A Cold Fire');
   await expect.poll(async () => (await play.state()).bag).toEqual([]);
+  // Then there is a camp to put up, and an order to fill.
+  await expect(tracker).toContainText('0/12');
+  await expect(tracker).toContainText('Camp Chest: 6 wood');
+  await play.give([{ item: 'wood', count: 6 }]);
+  await play.use('stash', 'Build');
+  await play.say('Build it');
+  await expect(tracker).not.toContainText('Camp Chest', { timeout: 10_000 });
+  await play.use('stash', 'Stash');
+  await expect(play.modal).toContainText('Your bag');
+});
+
+test('heartwood is felled in the north, sent home in the crate, and answered with an anvil', async ({ play, page }) => {
+  await play.start();
+  await play.practise(300);
+  await play.give([{ item: 'ironAxe', count: 1 }]);
+  await page.evaluate(() => {
+    const { game } = window.__reclaimer;
+    const { trees } = (game as unknown as { world: { trees: { x: number; z: number; heart?: boolean }[] } }).world;
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') e.state = 'dead';
+    const treeIndex = trees.findIndex((t) => t.heart);
+    game.placePlayer(game.state.entities['player-1'] as Parameters<typeof game.placePlayer>[0], { x: trees[treeIndex].x + 1.8, z: trees[treeIndex].z }, -Math.PI / 2);
+    game.handle({ type: 'interact', entityId: 'player-1', treeIndex });
+  });
+  await expect.poll(async () => (await play.state()).bag, { timeout: 15_000 }).toEqual(['ironAxe 1', 'heartwood 2', 'heartwood 1']);
+  await play.use('crate', 'Send');
+  await play.say('Send 3');
+  await expect(play.modal).toContainText('3 of 12');
+  await play.give([], { heartwood: 10 });
+  await play.say('Send 9');
+  await expect(play.modal).toContainText('12 of 12');
+  await play.closeModal();
+  await expect(page.locator('.quest-banner')).toContainText('Order filled', { timeout: 20_000 });
   await play.use('forge', 'Craft');
-  await expect(play.modal).toContainText('Worn Blade');
+  await expect(play.modal).toContainText('anvil');
+});
+
+test('skills say how good you are and what comes next', async ({ play, page }) => {
+  await play.start();
+  await play.practise(100);
+  if (play.touch) await play.press(page.getByRole('button', { name: 'Skills', exact: true }));
+  else await page.keyboard.press('k');
+  await expect(play.modal.locator('.skill')).toHaveCount(4);
+  await expect(play.modal.locator('.skill-level').first()).toHaveText('3');
+  await expect(play.modal).toContainText('one swing less');
 });
 
 test('old gear and grave goods are broken down, with two presses, and never what is worn', async ({ play }) => {
@@ -47,6 +87,10 @@ test('old gear and grave goods are broken down, with two presses, and never what
 
 test('things are made by hand at the forge and the workbench', async ({ play }) => {
   await play.start();
+  await play.use('forge', 'Craft');
+  await expect(play.modal).toContainText('Takes Smithing 2');
+  await play.closeModal();
+  await play.practise(200);
   await play.give([{ item: 'pelt', count: 3 }], { pelt: 1, ore: 10 });
   await play.use('workbench', 'Craft');
   const jerkin = play.modal.getByRole('button', { name: 'Make Wolfhide Jerkin' });
@@ -55,16 +99,17 @@ test('things are made by hand at the forge and the workbench', async ({ play }) 
   await expect(play.modal).not.toContainText('Bow');
   await play.give([{ item: 'pelt', count: 3 }], { pelt: 2 });
   await play.press(jerkin);
-  await expect.poll(() => play.state()).toMatchObject({ bag: [], stash: { pelt: 0 } });
-  await expect(jerkin).toBeDisabled();
-  await play.closeModal();
+  // It gets out of the way, and takes a few blows.
+  await expect(play.modal).toHaveCount(0);
+  await expect.poll(() => play.state()).toMatchObject({ bag: [], stash: { pelt: 0 }, chest: 'wolfhideJerkin' });
   await play.use('forge', 'Craft');
   await play.press(play.modal.getByRole('button', { name: 'Make Iron Blade' }));
   await expect.poll(() => play.state()).toMatchObject({ bag: ['ironBlade 1'], stash: { ore: 0 } });
 });
 
 test('a dead ranger shows how a bow is made', async ({ play }) => {
-  await play.start('', 'cold');
+  await play.start();
+  await play.practise(200);
   await play.use('hunter', 'Search');
   await expect(play.modal).toContainText('You learn');
   await play.closeModal();
@@ -176,7 +221,7 @@ test('the seal is cut by hand, the dead come to see about it, and the lid gives 
 });
 
 test('the map is filled in by walking, and lies on the table at camp too', async ({ play, page }) => {
-  await play.start('', 'cold');
+  await play.start();
   await page.keyboard.press('m');
   await expect(play.modal).toContainText('as far as you know it');
   await expect(play.modal.locator('.area-label', { hasText: 'Morvane crypt' })).toHaveCount(0);

@@ -6,6 +6,11 @@ import { direction, heading, yawTo } from './world';
 function setup() {
   let t = 1_000_000;
   const game = new Game({ clock: () => t, seed: 1 });
+  // With the camp up and standing by the fire, as most of what is tested here comes later
+  const id = game.state.playerId;
+  game.handle({ type: 'debug', entityId: id, action: { kind: 'buildCamp' } });
+  Object.assign(game.state.entities[id], { pos: { ...game.cfg.zone.respawnPoint }, yaw: 0 });
+  game.drainEvents();
   const advance = (ms: number) => {
     const end = t + ms;
     while (t < end) {

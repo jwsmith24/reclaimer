@@ -4,6 +4,7 @@ import abilitiesJson from '../config/abilities.json';
 import playerJson from '../config/player.json';
 import enemiesJson from '../config/enemies.json';
 import nodesJson from '../config/nodes.json';
+import skillsJson from '../config/skills.json';
 import shopsJson from '../config/shops.json';
 import zoneJson from '../config/zone-forest.json';
 import rumorsJson from '../config/rumors.json';
@@ -11,7 +12,7 @@ import jobsJson from '../config/jobs.json';
 import itemsJson from '../config/items.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
-import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, StructureKind, UpgradeId, Vec2, Wares, When } from './types';
+import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, UpgradeId, Vec2, Wares, When } from './types';
 
 export interface GearConfig {
   name: string;
@@ -35,6 +36,8 @@ export interface UpgradeConfig {
   name: string;
   /** Extra bag slots, added for good. */
   bagSlots: number;
+  /** Rocks take fewer blows the higher this is. Without one it is 1. */
+  pickTier?: number;
   description: string;
 }
 
@@ -162,7 +165,13 @@ export interface EnemiesConfig {
 export interface NodeConfig {
   name: string;
   material: Material;
-  gatherSeconds: number;
+  /** For what is not done in blows. */
+  gatherSeconds?: number;
+  /** Blows it takes with an axe or a pickaxe of each tier, before any skill. */
+  blows?: Record<string, number>;
+  /** What it teaches, and how much. */
+  skill?: 'woodcutting' | 'mining';
+  xp?: number;
   yieldMin: number;
   yieldMax: number;
   respawnSeconds: number;
@@ -179,6 +188,10 @@ export interface WareConfig {
   /** How many come of it, if more than one. */
   count?: number;
   input: Partial<Record<Material, number>>;
+  /** What it teaches. */
+  xp: number;
+  /** The skill it takes, if more than a beginner's. */
+  level?: number;
   /** Unknown until this holds, and not shown before. */
   when?: When;
 }
@@ -186,7 +199,10 @@ export interface WareConfig {
 /** Somewhere to make things. */
 export interface ShopConfig {
   name: string;
-  /** Made at once, of the player's own materials. */
+  /** What is learned here, and what making something is called. */
+  skill: SkillId;
+  verb: string;
+  /** Made of the player's own materials. */
   makes: WareConfig[];
 }
 
@@ -280,6 +296,27 @@ export interface HunterConfig {
   text: string;
 }
 
+export interface SkillConfig {
+  name: string;
+  /** How to get better at it. */
+  how: string;
+  /** Levels at which everything takes a blow less, and at which it gives one more. */
+  fewerBlows?: number[];
+  extraYield?: number[];
+  /** From this level on, a heartwood pine gives one more length. */
+  cleanHeartwood?: number;
+  /** From this level on, how likely a rock is to hold twice as much. */
+  richFind?: { level: number; chance: number };
+}
+
+export interface SkillsConfig {
+  /** All that has to be learned to reach each level, from the first. */
+  xpForLevel: number[];
+  /** How many times as much the first of a kind teaches. */
+  firstTimeMultiplier: number;
+  skills: Record<SkillId, SkillConfig>;
+}
+
 export interface StructureConfig {
   id: string;
   structure: StructureKind;
@@ -287,6 +324,12 @@ export interface StructureConfig {
   z: number;
   yaw?: number;
   name: string;
+  /** Where to stand to make something here, and what to turn to: the anvil, or the bench. */
+  work?: { stand: Vec2; face: Vec2 };
+  /** Not there until the player puts it up. */
+  build?: { does: string; cost: Partial<Record<Material, number>> };
+  /** Comes with another, by its id. */
+  with?: string;
 }
 
 export interface ZoneConfig {
@@ -299,15 +342,19 @@ export interface ZoneConfig {
     name: string;
     /** The open ground between it and the forest. */
     pass: Rect;
-    /** What can't be walked through, such as the workbench. */
-    solid: Rect[];
+    /** What can't be walked through. `of` is the part of the camp it belongs to. */
+    solid: (Rect & { of?: string })[];
     well: Vec2;
-    tent: { x: number; z: number; yaw: number };
     trees: { x: number; z: number; r: number }[];
   };
   /** What it takes to light the campfire the first time. `cold` is said when there isn't enough wood, and `coldForge` at the forge until then. */
   fire: { wood: number; seconds: number; cold: string; lit: string; coldForge: string };
+  /** By the fire, where you wake once there is a tent. */
   respawnPoint: { x: number; z: number };
+  /** The way in from home, and which way it faces. */
+  gate: { x: number; z: number; yaw: number };
+  /** What home wants from here. `filled` is said when the last of it has gone, and `thanks` after that. */
+  order: { material: Material; count: number; text: string; filled: string; thanks: string };
   structures: StructureConfig[];
   nodes: { type: NodeType; x: number; z: number }[];
   packs: { id: string; wolves: { x: number; z: number }[] }[];
@@ -333,6 +380,8 @@ export interface ZoneConfig {
     treeCount: number;
     treeRadius: number;
     borderTreeSpacing: number;
+    /** How many of the old pines have heartwood in them, how far north they begin, and how far apart they stand. */
+    heartPines: { count: number; minZ: number; apart: number };
     clearings: { x: number; z: number; r: number }[];
   };
   fog: { cellSize: number; revealRadius: number };
@@ -364,6 +413,7 @@ export interface GameConfig {
   enemies: EnemiesConfig;
   nodes: Record<NodeType, NodeConfig>;
   shops: Record<ShopId, ShopConfig>;
+  skills: SkillsConfig;
   zone: ZoneConfig;
   rumors: RumorsConfig;
   jobs: JobConfig[];
@@ -380,6 +430,7 @@ export function loadConfig(): GameConfig {
     enemies: clone(enemiesJson) as EnemiesConfig,
     nodes: clone(nodesJson) as Record<NodeType, NodeConfig>,
     shops: clone(shopsJson) as Record<ShopId, ShopConfig>,
+    skills: clone(skillsJson) as SkillsConfig,
     zone: clone({ ...zoneJson, crypt: cryptJson, mine: mineJson }) as unknown as ZoneConfig,
     rumors: clone(rumorsJson) as RumorsConfig,
     jobs: clone(jobsJson) as JobConfig[],

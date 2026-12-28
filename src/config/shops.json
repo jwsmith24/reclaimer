@@ -1,51 +1,94 @@
 {
   "forge": {
     "name": "Forge",
+    "skill": "smithing",
+    "verb": "Forging",
     "makes": [
       {
         "output": "wornBlade",
         "input": {
           "ore": 2,
           "wood": 1
-        }
-      },
-      {
-        "output": "ironBlade",
-        "input": {
-          "ore": 10
-        }
+        },
+        "xp": 8
       },
       {
         "output": "ironAxe",
         "input": {
           "ore": 8,
           "wood": 4
-        }
+        },
+        "xp": 40
+      },
+      {
+        "output": "ironPickaxe",
+        "input": {
+          "ore": 6,
+          "wood": 3
+        },
+        "xp": 35
+      },
+      {
+        "output": "ironBlade",
+        "level": 2,
+        "input": {
+          "ore": 10
+        },
+        "xp": 45
+      },
+      {
+        "output": "ironHelmet",
+        "level": 3,
+        "input": {
+          "ore": 8,
+          "pelt": 2
+        },
+        "xp": 45
       },
       {
         "output": "ironShield",
+        "level": 3,
         "input": {
           "ore": 8,
           "wood": 6,
           "pelt": 1
-        }
+        },
+        "xp": 50
       },
       {
-        "output": "ironHelmet",
+        "output": "heartwoodAxe",
+        "level": 4,
         "input": {
-          "ore": 8,
-          "pelt": 2
-        }
+          "ore": 6,
+          "heartwood": 3
+        },
+        "xp": 70
       },
       {
         "output": "ironArmor",
+        "level": 5,
         "input": {
           "ore": 16,
           "pelt": 4
         },
+        "xp": 90,
         "when": {
           "flags": [
             "strongboxOpened"
+          ]
+        }
+      },
+      {
+        "output": "broadBlade",
+        "level": 4,
+        "input": {
+          "ore": 14,
+          "heartwood": 2
+        },
+        "xp": 100,
+        "when": {
+          "flags": [
+            "orderFilled"
           ]
         }
       }
@@ -53,24 +96,22 @@
   },
   "workbench": {
     "name": "Workbench",
+    "skill": "leatherworking",
+    "verb": "Making",
     "makes": [
-      {
-        "output": "wolfhideJerkin",
-        "input": {
-          "pelt": 5
-        }
-      },
       {
         "output": "wolfhideHelmet",
         "input": {
           "pelt": 3
-        }
+        },
+        "xp": 25
       },
       {
-        "output": "wolfhideSatchel",
+        "output": "wolfhideJerkin",
         "input": {
-          "pelt": 6
-        }
+          "pelt": 5
+        },
+        "xp": 35
       },
       {
         "output": "arrow",
@@ -78,14 +119,25 @@
         "input": {
           "wood": 2,
           "ore": 1
-        }
+        },
+        "xp": 8
+      },
+      {
+        "output": "wolfhideSatchel",
+        "level": 2,
+        "input": {
+          "pelt": 6
+        },
+        "xp": 50
       },
       {
         "output": "huntersBow",
+        "level": 2,
         "input": {
           "wood": 4,
           "silk": 4
         },
+        "xp": 60,
         "when": {
           "flags": [
             "hunterFound"

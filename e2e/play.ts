@@ -76,11 +76,11 @@ export class Play {
     });
   }
 
-  /** Begins a new game, with the fire lit unless it is about how that comes about. */
+  /** Begins a new game, with the camp up and the fire lit unless it is about how that comes about. */
   async start(name = '', from: 'camp' | 'cold' = 'camp') {
     await this.page.goto('/');
     await this.begin(name);
-    if (from === 'camp') await this.page.evaluate(() => void (window.__reclaimer.game.state.flags.fireLit = true));
+    if (from === 'camp') await this.page.evaluate(() => void (window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'buildCamp' } })));
   }
 
   /** Gives a name on the opening screen, and goes in. */
@@ -164,6 +164,14 @@ export class Play {
     if (this.touch) await this.press(this.page.getByRole('button', { name: 'Bag' }));
   }
 
+  /** Gives this much practice at everything. */
+  practise(xp: number) {
+    return this.page.evaluate((xp) => {
+      const p = window.__reclaimer.game.state.entities['player-1'] as PlayerEntity;
+      for (const k of Object.keys(p.xp) as (keyof typeof p.xp)[]) p.xp[k] = xp;
+    }, xp);
+  }
+
   /** The hero and the chest, as the core has them. */
   state() {
     return this.page.evaluate(() => {
@@ -175,6 +183,7 @@ export class Play {
         hp: p.hp,
         maxHp: p.maxHp,
         stash: { ...state.stash },
+        chest: p.equipment.chest,
       };
     });
   }

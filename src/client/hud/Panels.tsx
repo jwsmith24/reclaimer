@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
 import type { BagSlot, DebugKey, Material, ShopId, StackPlace, Wares } from '../../core/types';
 import { isFood, isGear, isMaterial, isUpgrade, MATERIALS } from '../../core/types';
+import { canWork, levelFor } from '../../core/skills';
 import { holds, salvageOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { charted, FINDS, isExplored, PLACES } from '../chart';
@@ -129,7 +130,7 @@ function StashPanel() {
   };
   return (
     <Modal title="Camp Chest" onClose={close}>
-      <p className="flavor">What is in here stays here if you fall, and counts when you make something at camp.</p>
+      <p className="flavor">What is in here stays here if you fall, and counts when you make or build something at camp, or send it home.</p>
       <div className="chest">
         {MATERIALS.map((m) => {
           const stack = stash[m] ? { item: m, count: stash[m] } : null;
@@ -240,7 +241,12 @@ function ShopPanel({ id }: { id: ShopId }) {
   const s = useGame((x) => x);
   const makes = config.shops[id].makes.filter((w) => holds(w.when, s));
   const p = localPlayer(s)!;
-  const row = (item: Wares, count: number, cost: ReactNode, does: string, short: boolean, act: () => void) => {
+  const { skill } = config.shops[id];
+  const { name: skillName } = config.skills.skills[skill];
+  const row = (w: WareConfig) => {
+    const { output: item, count = 1 } = w;
+    const able = canWork(p, config.shops[id], w, config);
+    const short = !Object.entries(w.input).every(([m, n]) => stockOf(s, p, m as Material) >= n);
     // Upgrades are one of a kind.
     const owned = isUpgrade(item) && p.upgrades.includes(item);
     return (
@@ -252,18 +258,32 @@ function ShopPanel({ id }: { id: ShopId }) {
             {count > 1 && ` ×${count}`}
           </div>
           {statOf(item) && <div className="hint">{statOf(item)}</div>}
-          <div className="hint">{cost}</div>
+          <div className="hint">
+            <Cost cost={w.input} />
+          </div>
+          {!owned && !able && <div className="hint short">Takes {skillName} {w.level}</div>}
+          {!owned && able && !p.made.includes(item) && <div className="hint first">First time: {w.xp * config.skills.firstTimeMultiplier} {skillName}</div>}
         </div>
-        <button disabled={short || owned} aria-label={`${does} ${MAT_NAME[item]}`} onClick={act}>
-          {owned ? 'Owned' : does}
+        <button
+          disabled={short || owned || !able}
+          aria-label={`Make ${MAT_NAME[item]}`}
+          onClick={() => {
+            // Out of the way, to see it made.
+            controller.goTo({ at: config.zone.structures.find((x) => x.id === id)!.work!.stand, then: () => sendIntent({ type: 'order', shop: id, output: item }) });
+            close();
+          }}
+        >
+          {owned ? 'Owned' : 'Make'}
         </button>
       </div>
     );
   };
-  const canMake = (w: WareConfig) => Object.entries(w.input).every(([m, n]) => stockOf(s, p, m as Material) >= n);
   return (
     <Modal title={name} onClose={close}>
-      {makes.map((w) => row(w.output, w.count ?? 1, <Cost cost={w.input} />, 'Make', !canMake(w), () => sendIntent({ type: 'order', shop: id, output: w.output })))}
+      <p className="flavor">
+        {skillName} {levelFor(p.xp[skill], config)}. {id === 'forge' && s.flags.orderFilled ? 'The new anvil rings like a bell.' : config.skills.skills[skill].how}
+      </p>
+      {makes.map(row)}
       {makes.length > 0 && <p className="hint">What is in the camp chest counts too.</p>}
       <SalvageList shop={id} />
     </Modal>
@@ -353,7 +373,7 @@ function CampfirePanel() {
   const p = localPlayer(s)!;
   return (
     <Modal title="Campfire" onClose={close}>
-      <p className="flavor">This is where you wake if you fall, with nothing in your hands.</p>
+      <p className="flavor">Sit by it and you mend.</p>
       {config.items.campfireRecipes.map((r) => {
         const short = (Object.entries(r.cost) as [Material, number][]).find(([m, n]) => stockOf(s, p, m) < n)?.[0];
         return (
@@ -383,6 +403,65 @@ function CampfirePanel() {
   );
 }
 
+/** Somewhere a part of the camp could go. */
+function SitePanel({ id }: { id: string }) {
+  const s = useGame((x) => x);
+  const p = localPlayer(s)!;
+  const { name, build } = config.zone.structures.find((x) => x.id === id)!;
+  const { cost, does } = build!;
+  const short = Object.entries(cost).some(([m, n]) => stockOf(s, p, m as Material) < n);
+  return (
+    <Modal title={name} onClose={close}>
+      <p className="flavor">{does}</p>
+      <div className="row">
+        <Cost cost={cost} />
+      </div>
+      <button
+        className="primary"
+        disabled={short}
+        onClick={() => {
+          sendIntent({ type: 'build', structureId: id });
+          close();
+        }}
+      >
+        Build it
+      </button>
+    </Modal>
+  );
+}
+
+/** What home has asked for, and what has gone so far. */
+function CratePanel() {
+  const sent = useGame((s) => s.sent);
+  const have = useGame((s) => stockOf(s, localPlayer(s)!, config.zone.order.material));
+  const { material, count, text, thanks } = config.zone.order;
+  const left = count - sent;
+  const all = Math.min(have, left);
+  const send = (n: number) => sendIntent({ type: 'send', count: n });
+  return (
+    <Modal title="Crate for Home" onClose={close}>
+      <p className="clue-text">{left > 0 ? text : thanks}</p>
+      <div className="bar wo">
+        <div className="bar-fill" style={{ width: `${(sent / count) * 100}%` }} />
+        <div className="bar-text">
+          {sent} of {count} {MAT_NAME[material]} sent
+        </div>
+      </div>
+      {left > 0 && (
+        <>
+          <div className="buttons row">
+            <button className="primary" disabled={!all} onClick={() => send(all)}>
+              Send {all > 0 ? all : MAT_NAME[material].toLowerCase()}
+            </button>
+            {all > 1 && <button onClick={() => send(1)}>Send one</button>}
+          </div>
+          <p className="hint">Counts what is in the chest as well. What goes through does not come back, so keep what you want for yourself.</p>
+        </>
+      )}
+    </Modal>
+  );
+}
+
 export function StructurePanels() {
   const panel = useUi((u) => u.panel);
   if (!panel) return null;
@@ -391,6 +470,8 @@ export function StructurePanels() {
   if (panel.kind === 'campfire') return <CampfirePanel />;
   if (panel.kind === 'hunter') return <HunterPanel />;
   if (panel.kind === 'board') return <BoardPanel />;
+  if (panel.kind === 'site') return <SitePanel id={panel.structureId} />;
+  if (panel.kind === 'crate') return <CratePanel />;
   if (panel.kind === 'map') return <MapTablePanel />;
   if (panel.kind === 'shop') return <ShopPanel key={panel.structureId} id={panel.structureId as ShopId} />;
   return null;
@@ -630,6 +711,8 @@ export function DebugPanel() {
           ))}
           <div className="debug-buttons">
             <button onClick={() => sendDebug({ kind: 'giveMaterials' })}>Give materials</button>
+            <button onClick={() => sendDebug({ kind: 'buildCamp' })}>Build the whole camp</button>
+            <button onClick={() => sendDebug({ kind: 'giveXp' })}>+100 to every skill</button>
             <button onClick={() => sendDebug({ kind: 'killTarget' })}>Kill target</button>
             <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal, reset cooldowns</button>
             <button onClick={() => sendDebug({ kind: 'giveBow' })}>Give bow and arrows</button>
@@ -712,7 +795,7 @@ export function HelpPanel() {
             ['7', 'Shoot, once you have a bow'],
             ['E / Shift+E', 'Interact with nearest / take all loot'],
             ['Esc', 'Clear target, cancel cast'],
-            ['J / M / B', 'Quest log / map / bag and equipment'],
+            ['K / J / M / B', 'Skills / quest log / map / bag and equipment'],
           ]).map(([k, v]) => (
             <tr key={k}>
               <td className="key">{k}</td>
@@ -721,7 +804,7 @@ export function HelpPanel() {
           ))}
         </tbody>
       </table>
-      <p className="hint">Harrow's Watch is safe ground. Nowhere else is.</p>
+      <p className="hint">Harrow's Watch is safe ground. Nowhere else is. Once the fire is lit, you mend here.</p>
     </div>
   );
 }

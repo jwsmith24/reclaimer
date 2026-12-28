@@ -7,13 +7,19 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'pelt' | 'meat' | 'silk';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'pelt', 'meat', 'silk'];
+export type Material = 'wood' | 'ore' | 'herb' | 'pelt' | 'meat' | 'silk' | 'heartwood';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'pelt', 'meat', 'silk', 'heartwood'];
+
+/** What the player gets better at by doing it. It goes with them wherever they go. */
+export const SKILLS = ['woodcutting', 'mining', 'smithing', 'leatherworking'] as const;
+export type SkillId = (typeof SKILLS)[number];
 
 export const GEAR = [
   'wornBlade',
   'ironBlade',
+  'broadBlade',
   'ironAxe',
+  'heartwoodAxe',
   'ironShield',
   'ironHelmet',
   'ironArmor',
@@ -44,10 +50,10 @@ export const isFood = (item: ItemId | UpgradeId): item is FoodId => (FOODS as re
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
-export const UPGRADES = ['wolfhideSatchel'] as const;
+export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: Wares): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
-/** Anything that can be had for money. */
+/** Anything that can be made. */
 export type Wares = ItemId | UpgradeId;
 
 export interface BagSlot {
@@ -59,11 +65,11 @@ export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'k
 export type AbilityId = (typeof ABILITY_ORDER)[number];
 export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose';
 
-/** `oldTree` is the decor forest (world.trees); it never appears as a node entity. */
-export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
+/** `oldTree` is the decor forest (world.trees), and `heartPine` the best of it. Neither appears as a node entity. */
+export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree' | 'heartPine';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider';
 export type ShopId = 'forge' | 'workbench';
-export type StructureKind = 'stash' | 'board' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'job';
+export type StructureKind = 'stash' | 'board' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate';
 
 export interface Aura {
   id: 'slow' | 'ward' | 'fed';
@@ -74,6 +80,9 @@ export interface Aura {
   /** What a meal adds while it lasts: most health, energy every second, and faster recovery between fights. */
   meal?: { item: FoodId; health: number; energyPerSecond: number; restMultiplier: number };
 }
+
+/** The axe, the pickaxe, or a hammer at the forge or on wood. */
+export type BlowKind = 'chop' | 'mine' | 'forge' | 'build';
 
 export interface Cast {
   kind: 'cast' | 'channel' | 'gather';
@@ -86,6 +95,10 @@ export interface Cast {
   interruptible?: boolean;
   /** Gathering a decor tree (world.trees) rather than a node entity. */
   treeIndex?: number;
+  /** Work done a blow at a time: what with, how many this will take, and how many have landed. */
+  blows?: { kind: BlowKind; total: number; landed: number };
+  /** What is being made, at the forge or the workbench in `targetId`. */
+  making?: Wares;
   /** Channels tick periodically (bandage). */
   nextTickAt?: number;
 }
@@ -121,6 +134,10 @@ export interface PlayerEntity extends BaseEntity {
   /** Arrows in the quiver. Any more than it holds go in the bag. */
   quiver: number;
   upgrades: UpgradeId[];
+  /** How much has been learned of each skill. */
+  xp: Record<SkillId, number>;
+  /** Everything made at least once. The first of a kind teaches more. */
+  made: Wares[];
   auras: Aura[];
   deaths: number;
 }
@@ -183,6 +200,8 @@ export interface StructureEntity extends BaseEntity {
   name: string;
   /** Nothing to do here, or not yet: an opened tomb or strongbox, or a job that is done. */
   spent?: boolean;
+  /** A part of the camp that has yet to be put up. */
+  unbuilt?: boolean;
 }
 
 export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | StructureEntity;
@@ -259,7 +278,11 @@ export interface GameState {
   rumors: Rumor[];
   quests: Quest[];
   map: MapState;
-  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; amuletFound: boolean; hunterFound: boolean; fireLit: boolean };
+  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; amuletFound: boolean; hunterFound: boolean; fireLit: boolean; orderFilled: boolean };
+  /** How much of the order has gone home. */
+  sent: number;
+  /** Blows already landed on what is still standing, by a node's id or `treeKey`. */
+  struck: Record<string, number>;
   /** Ids of the jobs that are done, in jobs.json. */
   jobs: string[];
   /** Once the tomb's seal has been cut into: how many seconds of it are done, and how many of the dead have come. */
@@ -286,7 +309,6 @@ export type Intent =
    * `treeIndex` is a decor tree (world.trees), which takes an Iron Axe to chop.
    */
   | { type: 'interact'; entityId: string; targetId?: string; lootAll?: boolean; treeIndex?: number }
-  /** Hear what somebody has to say. Interacting with one who has a trade only asks what you came for. */
   | { type: 'takeLoot'; entityId: string; sourceId: string; item: ItemId }
   | { type: 'equip'; entityId: string; bagIndex: number }
   /** Taking off the quiver tips its arrows into the bag. */
@@ -304,6 +326,10 @@ export type Intent =
   | { type: 'withdraw'; entityId: string; material: Material; count: number }
   /** Make something at the forge or the workbench, of the bag and the stash together. */
   | { type: 'order'; entityId: string; shop: ShopId; output: Wares }
+  /** Puts up a part of the camp, of the bag and the stash together. */
+  | { type: 'build'; entityId: string; structureId: string }
+  /** Sends some of what was ordered home, out of the bag and the stash together. */
+  | { type: 'send'; entityId: string; count: number }
   /** Breaks down what is in a bag slot, all of it, for the materials in it. `item` guards against the slot having changed since the click. */
   | { type: 'salvage'; entityId: string; shop: ShopId; bagIndex: number; item: ItemId }
   | { type: 'debug'; entityId: string; action: DebugAction };
@@ -317,6 +343,9 @@ export type DebugAction =
   /** A Hunter's Bow and a full quiver. */
   | { kind: 'giveBow' }
   | { kind: 'giveAmulet' }
+  /** The fire lit and everything put up. */
+  | { kind: 'buildCamp' }
+  | { kind: 'giveXp' }
   | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'hunter' | 'insideMine' | 'raiders' | 'clearing' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
@@ -335,7 +364,7 @@ export type DebugKey =
 // ---------------------------------------------------------------------------
 // Events: core -> client
 
-export type PanelId = 'stash' | 'board' | 'shop' | 'map' | 'loot' | 'campfire' | 'hunter';
+export type PanelId = 'stash' | 'board' | 'shop' | 'map' | 'loot' | 'campfire' | 'hunter' | 'site' | 'crate';
 
 export type GameEvent =
   | {
@@ -359,6 +388,15 @@ export type GameEvent =
   | { type: 'died'; entityId: string }
   /** The campfire has been lit, once and for all. */
   | { type: 'fireLit' }
+  /** An axe, a pickaxe or a hammer comes down. `left` is how many more it takes. */
+  | { type: 'blow'; entityId: string; kind: BlowKind; at: Vec2; targetId: string | null; treeIndex?: number; left: number }
+  /** A tree comes down, away from whoever felled it, or a rock breaks up. */
+  | { type: 'felled'; targetId: string | null; treeIndex?: number; at: Vec2; from: Vec2; wood: boolean }
+  | { type: 'xp'; entityId: string; skill: SkillId; amount: number }
+  | { type: 'skillUp'; entityId: string; skill: SkillId; level: number }
+  | { type: 'built'; structureId: string }
+  | { type: 'sent'; count: number }
+  | { type: 'orderFilled' }
   | { type: 'howl'; entityId: string }
   /** An arrow leaves the bow. It lands, and does its damage, `flightMs` later. */
   | { type: 'shot'; sourceId: string; targetId: string; flightMs: number; /** Where it comes down, if it was aimed at a spot. */ at?: Vec2 }

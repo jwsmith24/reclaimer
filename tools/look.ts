@@ -2,7 +2,7 @@
 //   npm run look                          every view
 //   npm run look -- crypt hero            only these
 //   npm run look -- --at 12,30,1.57       anywhere: x,z and which way to face
-// --gear wolfhide|iron, --hud, --phone
+// --gear wolfhide|iron, --hud, --phone, --bare (before anything is built)
 import { parseArgs } from 'node:util';
 import type { DebugGearSet } from '../src/core/types';
 import zone from '../src/config/zone-forest.json' with { type: 'json' };
@@ -11,6 +11,9 @@ import { OUT, studio, type View } from './studio.ts';
 /** Add a view here for each new place. */
 const VIEWS: Record<string, View> = {
   hero: { x: 0, z: -25, camYaw: Math.PI + 0.5, pitch: 0.15, dist: 4 },
+  arrival: { x: zone.gate.x + 2.2, z: zone.gate.z + 2.6, yaw: Math.PI + 0.7, dist: 7, pitch: 0.2 },
+  crate: { x: -8.6, z: -26, yaw: Math.PI + 0.9, pitch: 0.35, dist: 4 },
+  heartwood: { x: 0, z: 0, dist: 8, pitch: 0.1 },
   camp: { x: 0.6, z: -26, yaw: 0, pitch: 0.4, dist: 12 },
   fire: { x: 0.6, z: -23.6, yaw: -0.2, pitch: 0.25, dist: 5 },
   forge: { x: 5.4, z: -23.6, yaw: 1.57, dist: 6 },
@@ -32,7 +35,7 @@ const VIEWS: Record<string, View> = {
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { at: { type: 'string' }, gear: { type: 'string' }, hud: { type: 'boolean' }, phone: { type: 'boolean' } },
+  options: { at: { type: 'string' }, gear: { type: 'string' }, hud: { type: 'boolean' }, phone: { type: 'boolean' }, bare: { type: 'boolean' } },
 });
 const chosen = Object.entries(VIEWS).filter(([name]) => (positionals.length ? positionals.includes(name) : !values.at));
 const unknown = positionals.filter((name) => !VIEWS[name]);
@@ -44,6 +47,9 @@ if (values.at) {
 
 await studio(values, async (s) => {
   if (values.gear) await s.debug({ kind: 'equipSet', set: values.gear as DebugGearSet });
+  // Wherever the first of them happens to grow
+  const pine = await s.page.evaluate(() => (window.__reclaimer.game as unknown as { world: { trees: { x: number; z: number; heart?: boolean }[] } }).world.trees.find((t) => t.heart)!);
+  Object.assign(VIEWS.heartwood, { x: pine.x, z: pine.z - 3 });
   for (const [name, view] of chosen) {
     await s.stand(view);
     // For the camera to arrive and what is new here to load.

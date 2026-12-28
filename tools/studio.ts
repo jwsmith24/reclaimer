@@ -20,7 +20,7 @@ export interface View {
 export const OUT = 'shots';
 
 /** Opens the game with enemies minding their own business, does the work, and closes everything again. */
-export async function studio(options: { phone?: boolean; hud?: boolean }, work: (s: Studio) => Promise<void>) {
+export async function studio(options: { phone?: boolean; hud?: boolean; bare?: boolean }, work: (s: Studio) => Promise<void>) {
   const server = await createServer({ server: { port: 5200 }, logLevel: 'error' });
   await server.listen();
   // The full browser uses a graphics card if there is one.
@@ -37,7 +37,7 @@ export async function studio(options: { phone?: boolean; hud?: boolean }, work: 
     });
     await page.clock.install();
     const play = new Play(page, !!options.phone);
-    await play.start();
+    await play.start('', options.bare ? 'cold' : 'camp');
     await page.evaluate(() => void (window.__reclaimer.focus.adapts = false));
     if (!options.phone) await page.keyboard.press('h');
     if (!options.hud) await page.addStyleTag({ content: '.hud { display: none }' });
@@ -103,6 +103,20 @@ export class Studio {
 
   async step(ms: number) {
     await this.page.clock.runFor(ms);
+  }
+
+  /** The same, drawing only the end of it, which is much quicker without a graphics card. */
+  async skip(ms: number) {
+    await this.page.evaluate(() => {
+      const gl = WebGL2RenderingContext.prototype;
+      for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'] as const) Object.defineProperty(gl, k, { value: Object.assign(() => {}, { drawn: gl[k] }), configurable: true, writable: true });
+    });
+    await this.step(Math.max(0, ms - 34));
+    await this.page.evaluate(() => {
+      const gl = WebGL2RenderingContext.prototype;
+      for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'] as const) Object.defineProperty(gl, k, { value: (gl[k] as unknown as { drawn: unknown }).drawn, configurable: true, writable: true });
+    });
+    await this.step(Math.min(ms, 34));
   }
 
   shoot(name: string) {

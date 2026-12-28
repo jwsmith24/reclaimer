@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { EnemyEntity, EnemyType, Entity, NodeEntity, PlayerEntity, StructureKind } from '../../core/types';
 import type { EnemySpecialConfig } from '../../core/config';
-import { footstep, heavyStep, toolBlow } from '../audio/effects';
+import { footstep, heavyStep, picking } from '../audio/effects';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
@@ -12,7 +12,8 @@ import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGo
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
 import { ForestModel, light } from './Forest';
-import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, poseHero, stillSwinging, STRING_HAND, stringHeld, toolBeat, WALK_LEAD, type HeroMotion, type Swing } from './hero';
+import { nodeTurn } from './Work';
+import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, GRIP, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
 import { poseFace } from './face';
 import { poseSpider, spiderStride } from './spider';
 import { Arrows, useArrow } from './Arrows';
@@ -65,15 +66,14 @@ function setEmissive(group: THREE.Object3D, color: string, intensity: number) {
 // --------------------------------------------------------------------------
 // Player
 
-/** What the hero is gathering, if anything. */
-function gathering(p: PlayerEntity): 'chop' | 'mine' | 'pick' | null {
+/** What the hero is working at, if anything. */
+function laboring(p: PlayerEntity): Labor | null {
   const c = p.cast;
   if (c?.kind !== 'gather') return null;
-  if (c.treeIndex !== undefined) return 'chop';
+  if (c.blows) return c.blows.kind;
   const n = c.targetId ? get(c.targetId) : undefined;
-  if (n?.type === 'structure' && n.structure === 'job') return 'pick';
-  if (n?.type !== 'node') return null;
-  return n.nodeType === 'tree' ? 'chop' : n.nodeType === 'herb' ? 'pick' : 'mine';
+  if (n?.type === 'structure' && (n.structure === 'job' || n.structure === 'campfire')) return 'pick';
+  return n?.type === 'node' ? 'pick' : null;
 }
 
 /** The blow each ability strikes, by its name in the combat events. Anything else is a plain slash. */
@@ -136,12 +136,27 @@ export const contactShadow = () => {
 };
 
 
+/** For the forge and for putting up the camp. It lies along z, held near the end. */
+function makeHammer() {
+  const group = new THREE.Group();
+  const haft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.5, 7).rotateX(Math.PI / 2).translate(0, 0, 0.16), new THREE.MeshLambertMaterial({ color: '#6b4a2c' }));
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.17, 0.08).translate(0, 0, 0.4), new THREE.MeshLambertMaterial({ color: '#6f757c' }));
+  group.add(haft, head);
+  group.traverse((o) => {
+    o.castShadow = true;
+    o.raycast = () => {};
+  });
+  group.visible = false;
+  return group;
+}
+
 function PlayerModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
   const rig = useRig('hero.glb');
   const shadow = useMemo(contactShadow, []);
   const arrow = useArrow();
+  const hammer = useMemo(makeHammer, []);
   const glow = useRef<THREE.Mesh>(null);
   const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, kneltAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'], beat: 0, wardAt: 0, wardEnds: 0, lit: false });
 
@@ -261,12 +276,12 @@ function PlayerModel({ id }: { id: string }) {
     else if (blow) m.draw = 1;
     else if (m.drawn) m.draw = Math.min(1, m.draw + (dt * 1000) / (inCombat ? DRAW_IN_FIGHT_MS : DRAW_MS));
     else m.draw = Math.max(0, m.draw - (dt * 1000) / SHEATHE_MS);
-    const gather = gathering(p);
+    const gather = laboring(p);
     const bandaging = p.cast?.ability === 'bandage';
     const push = opening(p);
     if (gather === 'pick' || bandaging) m.kneltAt = now;
-    const beat = gather ? toolBeat(now / 1000, gather) : 0;
-    if (gather && beat > m.beat && m.beat) toolBlow(gather);
+    const beat = gather === 'pick' ? pickBeat(now / 1000) : 0;
+    if (beat > m.beat && m.beat) picking();
     m.beat = beat;
 
     dressHero(rig, {
@@ -276,7 +291,7 @@ function PlayerModel({ id }: { id: string }) {
       draw: m.draw,
       bow: m.bow,
       pulled: stringHeld(aim),
-      holding: gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather || bandaging || push !== null ? 'nothing' : undefined,
+      holding: gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather === 'forge' || gather === 'build' ? 'hammer' : gather || bandaging || push !== null ? 'nothing' : undefined,
     });
     const float = poseHero(
       rig,
@@ -294,6 +309,7 @@ function PlayerModel({ id }: { id: string }) {
         hasShield: p.equipment.offHand === 'ironShield',
         shield: p.equipment.offHand === 'ironShield' && m.draw > 0.7 && !gather && !bandaging && push === null,
         gather,
+        swings: gather && p.cast ? (Date.now() - p.cast.startedAt) / 1000 / config.player.swingSeconds : 0,
         bandaging,
         opening: push,
         settingOff: m.settingOff,
@@ -335,6 +351,11 @@ function PlayerModel({ id }: { id: string }) {
       rig.point('hand_r', STRING_HAND, arrow.position);
       arrow.lookAt(rig.point('hand_l', BOW_HAND, nockTo));
     }
+    hammer.visible = gather === 'forge' || gather === 'build';
+    if (hammer.visible) {
+      rig.point('hand_r', GRIP[0], hammer.position);
+      hammer.lookAt(rig.point('hand_r', GRIP[1], nockTo));
+    }
     // The amulet at work: a ring of light opens around the hero and stays for as long as the ward does, flaring when it turns a blow.
     const ward = p.auras.find((o) => o.id === 'ward');
     if (ward && ward.expiresAt !== m.wardEnds) {
@@ -358,6 +379,7 @@ function PlayerModel({ id }: { id: string }) {
   return (
     <>
     <primitive object={arrow} />
+      <primitive object={hammer} />
     <group ref={group}>
       <primitive object={shadow} />
       <mesh ref={glow} position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false} raycast={() => null}>
@@ -781,14 +803,28 @@ function NodeModel({ id }: { id: string }) {
   const rocks = useRef<THREE.Group>(null);
   const { x, z } = node.pos;
   const y = h(x, z);
-  // Stable per-node variety from the position.
-  const rot = ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) * Math.PI * 2;
+  const rot = nodeTurn(x, z);
+  /** The last blow: when, from where, and how much of the ore is left on it. */
+  const struck = useRef({ at: -1e9, dx: 0, dz: 0, lumps: null as THREE.InstancedMesh | null, whole: 0 });
+  useEffect(
+    () =>
+      onGameEvent((e) => {
+        if (e.type !== 'blow' || e.targetId !== id) return;
+        const k = struck.current;
+        const far = Math.hypot(x - controller.pos.x, z - controller.pos.z) || 1;
+        Object.assign(k, { at: performance.now(), dx: (x - controller.pos.x) / far, dz: (z - controller.pos.z) / far });
+        const done = gameStore.get()?.struck[id] ?? 1;
+        if (k.lumps) k.lumps.count = Math.ceil((k.whole * e.left) / (e.left + done));
+      }),
+    [id, x, z],
+  );
   useEffect(() => overlay.setPosition(id, x, y, z), [id, x, y, z]);
   useLayoutEffect(() => {
     if (!rocks.current) return;
     const lumps = oreLumps(node.nodeType === 'richOre' ? 12 : 9, rot, rocks.current);
     const parent = full.current!;
     parent.add(lumps);
+    Object.assign(struck.current, { lumps, whole: lumps.count });
     return () => {
       parent.remove(lumps);
       lumps.dispose();
@@ -799,6 +835,12 @@ function NodeModel({ id }: { id: string }) {
     const n = get(id);
     if (!n || n.type !== 'node') return;
     const ready = !n.readyAt;
+    const k = struck.current;
+    // It shudders under each blow, away from whoever is hitting it.
+    const since = (performance.now() - k.at) / 1000;
+    const jolt = since < 0.6 ? Math.exp(-since * 7) * Math.cos(since * 38) * (node.nodeType === 'tree' ? 0.05 : 0.03) : 0;
+    group.current?.rotation.set(k.dz * jolt, 0, -k.dx * jolt);
+    if (!ready && k.lumps) k.lumps.count = k.whole;
     if (full.current) full.current.visible = ready;
     if (depleted.current) depleted.current.visible = !ready;
     const glows = uiStore.get().hoverId === id && ready;

@@ -3,13 +3,14 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { StructureConfig } from '../../core/config';
-import type { GameState } from '../../core/types';
+import type { GameState, StructureEntity } from '../../core/types';
 import { isExplored } from '../chart';
 import { config, gameStore, useGame, world } from '../store';
 import { controller } from '../controller';
 import { clickable, smoothing } from './common';
 import { Flames } from './Fire';
 import { Jobs } from './Jobs';
+import { Crate, Gate, Plot } from './Gate';
 import { ForestModel, HeroInView, OwnModel, Windowed } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
@@ -241,25 +242,54 @@ function Workplace({ id, x, z, yaw = 0 }: StructureConfig) {
   );
 }
 
-const USES: Partial<Record<StructureConfig['structure'], (s: StructureConfig) => React.JSX.Element>> = { campfire: Campfire, stash: Stash, board: NoticeBoard, shop: Workplace, map: Workplace };
+const CampTent = ({ id, x, z, yaw = 0 }: StructureConfig) => (
+  <group {...clickable(id, 'interact')}>
+    <Tent name="tent" x={x} z={z} yaw={yaw} />
+    <Placed name="sacks" x={x + 2.4} z={z + 0.9} yaw={0.8} />
+  </group>
+);
+
+const USES: Partial<Record<StructureConfig['structure'], (s: StructureConfig) => React.JSX.Element>> = { campfire: Campfire, stash: Stash, board: NoticeBoard, shop: Workplace, map: Workplace, tent: CampTent, crate: Crate };
+
+/** Comes up out of the ground when it is built, and is simply there from then on. */
+function Raised({ s }: { s: StructureConfig }) {
+  const unbuilt = useGame((g) => !!(g.entities[s.id] as StructureEntity).unbuilt);
+  const group = useRef<THREE.Group>(null);
+  const up = useRef(unbuilt ? 0 : 1);
+  useFrame((_, dt) => {
+    if (unbuilt) up.current = 0;
+    else if (up.current < 1) up.current = Math.min(1, up.current + dt * 1.6);
+    const t = up.current;
+    group.current?.scale.set(1, t === 1 ? 1 : Math.max(0.01, 1 + 0.12 * Math.sin(t * Math.PI) - (1 - t) ** 3), 1);
+  });
+  const Use = USES[s.structure]!;
+  // It is there all along, unseen, so that nothing stops for new shaders when it goes up.
+  return (
+    <>
+      {unbuilt && !s.with && <Plot {...s} />}
+      <group ref={group} visible={!unbuilt} position={[0, h(s.x, s.z), 0]}>
+        <group position={[0, -h(s.x, s.z), 0]}>
+          <Use {...s} />
+        </group>
+      </group>
+    </>
+  );
+}
 
 /** Everything that is only there to be looked at, or walked round. */
 function Surroundings() {
   const { town, structures } = config.zone;
-  const { tent, well } = town;
+  const { well } = town;
   const fire = structures.find((s) => s.structure === 'campfire')!;
   return (
     <group>
-      <Tent name="tent" {...tent} />
       <Placed name="well" {...well} yaw={0.5} />
       {town.trees.map((t) => (
         <ForestModel key={t.x} name="old_pine_b" position={[t.x, h(t.x, t.z) - 0.1, t.z]} rotation={[0, 2, 0]} />
       ))}
       <Placed name="log_seat" x={fire.x - 2.5} z={fire.z + 1.9} yaw={-0.92} />
       <Placed name="log_seat" x={fire.x + 2.4} z={fire.z + 2} yaw={0.88} />
-      <Placed name="crate" x={2.9} z={-31.4} yaw={0.3} />
       <Placed name="barrel" x={-8.6} z={-14.2} />
-      <Placed name="sacks" x={8.2} z={-29.6} yaw={0.8} />
     </group>
   );
 }
@@ -269,9 +299,11 @@ export function Town() {
     <group>
       <HeroInView />
       <Surroundings />
+      <Gate />
       {config.zone.structures.map((s) => {
         const Use = USES[s.structure];
-        return Use && <Use key={s.id} {...s} />;
+        if (!Use) return null;
+        return s.build || s.with ? <Raised key={s.id} s={s} /> : <Use key={s.id} {...s} />;
       })}
     </group>
   );

@@ -16,13 +16,22 @@ const STUCK_MS = 1500;
 const DETOURS = [0, 0.4, 0.8, 1.2, 1.6, 2];
 const FORWARD_KEYS = ['KeyW', 'ArrowUp'];
 
-/** Somewhere a tap has sent the hero: a spot, or a thing to use or fight once in reach. */
-export type Goal = { at: Vec2 } | { id: string; act: 'interact' | 'attack' } | { tree: number };
+/** Somewhere a tap has sent the hero: a spot, perhaps with something to do there, or a thing to use or fight once in reach. */
+export type Goal = { at: Vec2; then?: () => void } | { id: string; act: 'interact' | 'attack' } | { tree: number };
 
 const livingTarget = (s: GameState, p: PlayerEntity): EnemyEntity | null => {
   const t = p.targetId ? s.entities[p.targetId] : undefined;
   return t?.type === 'enemy' && t.state !== 'dead' ? t : null;
 };
+
+/** What the hero is busy with, to turn to. */
+function workAt(s: GameState, p: PlayerEntity): Vec2 | null {
+  const c = p.cast;
+  if (!c?.blows) return null;
+  if (c.treeIndex !== undefined) return world.trees[c.treeIndex];
+  const made = c.making && config.zone.structures.find((x) => x.id === c.targetId)?.work?.face;
+  return made || (c.targetId ? (s.entities[c.targetId]?.pos ?? null) : null);
+}
 
 export const controller = {
   ready: false,
@@ -62,7 +71,6 @@ export const controller = {
   goalNearedAt: 0,
   /** Which way round the last obstacle we went, so as not to dither in front of it. */
   goalSide: 1,
-  /** The ride the camera has already been turned for, by when it began. */
   /** What to do once the core knows we have stopped, since moving would interrupt it. */
   onArrival: null as (() => void) | null,
 
@@ -125,6 +133,7 @@ export const controller = {
     if ('at' in g) {
       at = g.at;
       left = dist(this.pos, at) - 0.2;
+      if (g.then) arrived = g.then;
     } else if ('tree' in g) {
       at = world.trees[g.tree];
       left = treeGap(world, config, g.tree, this.pos) - config.player.interactRange + 1;
@@ -147,7 +156,8 @@ export const controller = {
     }
     if (left > 0 && now - this.goalNearedAt < STUCK_MS) return this.wayAround(yawTo(this.pos, at), Math.min(1.4, dist(this.pos, at)));
     this.goal = null;
-    if (left <= 0) this.onArrival = arrived;
+    // Something to do is worth trying from as near as we got.
+    if (left <= 0 || 'at' in g) this.onArrival = arrived;
     return null;
   },
 
@@ -179,6 +189,8 @@ export const controller = {
     // Keep facing the enemy through a swing, and when standing near one. Otherwise face the way we go.
     const swinging = p.cast?.kind === 'cast' && config.abilities.abilities[p.cast.ability as AbilityId]?.needsTarget;
     const facing = foe && (swinging || (course === null && !fwdIn && !strafeIn && dist(this.pos, foe.pos) < 8)) ? yawTo(this.pos, foe.pos) : course;
+    const work = facing === null && !fwdIn && !strafeIn && !turn && !this.rmb && workAt(s, p);
+    if (work) this.yaw += angleDiff(this.yaw, yawTo(this.pos, work)) * Math.min(1, dt * 12);
     if (facing !== null) this.yaw += Math.max(-SWING_ROUND * dt, Math.min(SWING_ROUND * dt, angleDiff(this.yaw, facing)));
     if (course !== null) {
       const off = facing === course ? 0 : course - this.yaw;
@@ -313,8 +325,8 @@ export function installKeyboard() {
         sendIntent({ type: 'interact', lootAll: e.shiftKey });
         return;
       case 'Escape':
-        if (ui.panel || ui.mapOpen || ui.questsOpen || ui.debugOpen || ui.helpOpen) {
-          setUi({ panel: null, mapOpen: false, questsOpen: false, debugOpen: false, helpOpen: false });
+        if (ui.panel || ui.mapOpen || ui.questsOpen || ui.skillsOpen || ui.debugOpen || ui.helpOpen) {
+          setUi({ panel: null, mapOpen: false, questsOpen: false, skillsOpen: false, debugOpen: false, helpOpen: false });
           return;
         }
         sendIntent({ type: 'cancel' });
@@ -327,10 +339,13 @@ export function installKeyboard() {
         setUi({ walking: !ui.walking });
         return;
       case 'KeyM':
-        setUi({ mapOpen: !ui.mapOpen, panel: null, questsOpen: false });
+        setUi({ mapOpen: !ui.mapOpen, panel: null, questsOpen: false, skillsOpen: false });
+        return;
+      case 'KeyK':
+        setUi({ skillsOpen: !ui.skillsOpen, panel: null, questsOpen: false, mapOpen: false });
         return;
       case 'KeyJ':
-        setUi({ questsOpen: !ui.questsOpen, panel: null, mapOpen: false });
+        setUi({ questsOpen: !ui.questsOpen, panel: null, mapOpen: false, skillsOpen: false });
         return;
       case 'KeyB':
         setUi({ bagOpen: !ui.bagOpen });

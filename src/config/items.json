@@ -19,6 +19,16 @@
         "ore": 5
       }
     },
+    "broadBlade": {
+      "name": "Broad Blade",
+      "slot": "mainHand",
+      "damage": 18,
+      "description": "Too much steel for a camp anvil. You needed a proper one.",
+      "salvage": {
+        "ore": 7,
+        "heartwood": 1
+      }
+    },
     "wolfhideJerkin": {
       "name": "Wolfhide Jerkin",
       "slot": "chest",
@@ -37,6 +47,17 @@
       "salvage": {
         "ore": 4,
         "wood": 1
+      }
+    },
+    "heartwoodAxe": {
+      "name": "Heartwood Axe",
+      "slot": "mainHand",
+      "damage": 15,
+      "axeTier": 3,
+      "description": "An iron head on a heartwood haft. It springs back out of the cut, ready for the next.",
+      "salvage": {
+        "ore": 3,
+        "heartwood": 1
       }
     },
     "ironShield": {
@@ -160,6 +181,12 @@
       "name": "Wolfhide Satchel",
       "bagSlots": 3,
       "description": "Sewn onto your pack for good. You keep the extra room even if you fall."
+    },
+    "ironPickaxe": {
+      "name": "Iron Pickaxe",
+      "bagSlots": 0,
+      "pickTier": 2,
+      "description": "Halves the work of breaking rock. It hangs from your belt, and you keep it even if you fall."
     }
   }
 }
