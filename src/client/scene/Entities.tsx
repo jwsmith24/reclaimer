@@ -116,8 +116,8 @@ const FETCH = 0.36;
 const WARD_OPENS = 350;
 const WARD_FADES = 500;
 
-/** A soft dark patch underfoot. Under the trees there is no sunlit shadow to tie the hero to the ground. */
-export const contactShadow = () => {
+let patch: { geometry: THREE.BufferGeometry; material: THREE.Material } | undefined;
+function makePatch() {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const ctx = c.getContext('2d')!;
@@ -127,10 +127,15 @@ export const contactShadow = () => {
   fade.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = fade;
   ctx.fillRect(0, 0, 64, 64);
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.15, 1.5).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
-  );
+  return {
+    geometry: new THREE.PlaneGeometry(1.15, 1.5).rotateX(-Math.PI / 2),
+    material: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+  };
+}
+/** A soft dark patch underfoot. Under the trees there is no sunlit shadow to tie a body to the ground. They all share the one picture. */
+export const contactShadow = () => {
+  patch ??= makePatch();
+  const mesh = new THREE.Mesh(patch.geometry, patch.material);
   mesh.raycast = () => {};
   return mesh;
 };
@@ -532,6 +537,7 @@ function EnemyModel({ id }: { id: string }) {
   const pos = useRef(new THREE.Vector3(initial.pos.x, h(initial.pos.x, initial.pos.z), initial.pos.z));
   const yaw = useRef(initial.yaw);
   const rig = useRig(`creatures/${initial.enemyType}.glb`);
+  const shadow = useMemo(contactShadow, []);
   // What the pose needs to remember between frames
   const track = useRef({
     speed: 0,
@@ -669,9 +675,14 @@ function EnemyModel({ id }: { id: string }) {
         inner.current.position.y = m.lies + (dead ? inner.current.position.y * size : 0);
         if (dead) inner.current.position.z *= size;
       } else m.lain = 0;
+      const flat = !!kind.falls && (dead || (riseSeconds > 0 && !stands && sinceRise === null));
+      // The patch under it goes where the body does, and is as long as the body when that lies down. Up on a thread there is none.
+      const [wide, tall, deep] = kind.hit.size;
+      shadow.visible = !thread.current?.visible;
+      shadow.position.set(inner.current.position.x, 0.03, inner.current.position.z);
+      shadow.scale.set(wide, 1, (flat ? tall : deep) / 1.3);
       if (kind.falls && hitBox.current) {
         // The box to click lies down with it.
-        const flat = dead || (riseSeconds > 0 && !stands && sinceRise === null);
         hitBox.current.rotation.x = flat ? -Math.PI / 2 : 0;
         hitBox.current.position.y = flat ? kind.hit.size[2] / 2 - inner.current.position.y : kind.hit.y;
       }
@@ -723,6 +734,7 @@ function EnemyModel({ id }: { id: string }) {
   });
   return (
     <group ref={group} {...clickable(id, 'target')}>
+      <primitive object={shadow} />
       <group ref={inner}>
         <group scale={kind.scale ?? 1}>
           <primitive object={rig.root} />

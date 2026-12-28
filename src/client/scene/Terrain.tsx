@@ -4,6 +4,7 @@ import { useLoader } from '@react-three/fiber';
 import { modelUrl } from './assets';
 import { world } from '../store';
 import { clickGround } from './common';
+import { contacts, MAP } from './contacts';
 import { trod } from './ground';
 import { mulberry32 } from '../../core/world';
 
@@ -24,15 +25,12 @@ const STONY = c('#66645f');
 const tmp = new THREE.Color();
 const oreNodes = world.zone.nodes.filter((n) => n.type === 'rock' || n.type === 'richOre');
 const STONY_RADIUS = 4.5;
-const WIDTH = 240;
-const DEPTH = 315;
+const { width: WIDTH, depth: DEPTH, middle: MIDDLE } = MAP;
 /** How many squares that is each way, 1.5 m across. */
 const COLS = 160;
 const ROWS = 210;
 /** The ground is drawn in tiles of this many squares by this many, so that what is behind the camera can be left out. */
 const TILE = 32;
-/** Of the whole map, which reaches further north than south. */
-const MIDDLE = 29.5;
 
 function colorAt(x: number, z: number, n: number, out: THREE.Color) {
   const zone = world.zone;
@@ -188,7 +186,20 @@ export function Terrain() {
   }, [loaded]);
 
   // A little darker than it is painted, so that whoever stands on it stands out.
-  const material = useMemo(() => new THREE.MeshLambertMaterial({ color: '#dcdcdc', vertexColors: true, map: soil }), [soil]);
+  const material = useMemo(() => {
+    const m = new THREE.MeshLambertMaterial({ color: '#dcdcdc', vertexColors: true, map: soil });
+    // And darker still where something stands on it.
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uContacts = { value: contacts };
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uContacts;').replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        diffuseColor.rgb *= 1.0 - texture2D(uContacts, vMapUv / vec2(${(WIDTH / 7).toFixed(5)}, ${(DEPTH / 7).toFixed(5)})).r;`,
+      );
+    };
+    m.customProgramCacheKey = () => 'ground';
+    return m;
+  }, [soil]);
 
   return (
     <group onClick={clickGround}>

@@ -110,6 +110,19 @@ function sharedMaterial(sway: number, windowed: boolean, lit = false): THREE.Mat
   return m;
 }
 
+/** Every one of our own models in a group, but for what is in groups by these names: those move. */
+export function standing(group: THREE.Object3D, moving: string[]): THREE.Mesh[] {
+  const out: THREE.Mesh[] = [];
+  const look = (o: THREE.Object3D) => {
+    if (moving.includes(o.name)) return;
+    const mesh = o as THREE.Mesh;
+    if (mesh.isMesh && (mesh.material as THREE.Material).userData.twin) out.push(mesh);
+    o.children.forEach(look);
+  };
+  look(group);
+  return out;
+}
+
 /** Makes our own models in a group glow, or stop. */
 export function light(group: THREE.Object3D, lit: boolean) {
   group.traverse((o) => {

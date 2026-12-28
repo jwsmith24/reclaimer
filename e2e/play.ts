@@ -16,6 +16,8 @@ interface Handle {
   /** Where the client has the hero and the camera, which the tools set directly. */
   controller: object;
   focus: { adapts: boolean };
+  /** The dark under what stands on the ground. Its version goes up when it has been worked out. */
+  contacts: { version: number };
 }
 declare global {
   interface Window {
