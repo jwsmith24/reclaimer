@@ -12,7 +12,6 @@ const WAYS: { half: number; way: [x: number, z: number][] }[] = [
   { half: 1.1, way: [[0, -24], [-3.6, -29.6]] },
   { half: 1.1, way: [[-1, -17], [-4.4, -13.4]] },
   { half: 1.3, way: [[-1, -21], [-7.6, -29.2]] },
-  { half: 1.1, way: [[-3, -18], [-9.4, -15.6]] },
 ];
 
 /** How bare it is trodden, from 0 to 1. */

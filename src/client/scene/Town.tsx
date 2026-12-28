@@ -285,17 +285,14 @@ function Raised({ s }: { s: StructureConfig }) {
 /** Everything that is only there to be looked at, or walked round. */
 function Surroundings() {
   const { town, structures } = config.zone;
-  const { well } = town;
   const fire = structures.find((s) => s.structure === 'campfire')!;
   return (
     <group>
-      <Placed name="well" {...well} yaw={0.5} />
       {town.trees.map((t) => (
         <ForestModel key={t.x} name="old_pine_b" position={[t.x, h(t.x, t.z) - 0.1, t.z]} rotation={[0, 2, 0]} />
       ))}
       <Placed name="log_seat" x={fire.x - 2.5} z={fire.z + 1.9} yaw={-0.92} />
       <Placed name="log_seat" x={fire.x + 2.4} z={fire.z + 2} yaw={0.88} />
-      <Placed name="barrel" x={-8.6} z={-14.2} />
     </group>
   );
 }

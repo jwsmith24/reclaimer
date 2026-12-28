@@ -1335,44 +1335,6 @@ def store():
     save(b, "store")
 
 
-def well():
-    """Older than the last crew. The roof has gone at one end, and the bucket has come off its rope."""
-    b, rnd = Builder(), random.Random(75)
-    gap = (1, 2, 3, 7)
-    for row in range(3):
-        for k in range(11):
-            if row == 2 and k in gap:
-                continue
-            a = (k + 0.5 * (row % 2)) / 11 * math.tau
-            r = 0.82 + rnd.uniform(-0.03, 0.05) * row
-            b.block(G(math.cos(a) * r, 0.15 + row * 0.27 - rnd.uniform(0, 0.03) * row, math.sin(a) * r), (0.30, 0.49, 0.28), STONE, rnd, -a + rnd.uniform(-0.08, 0.08) * row, 0.12, 0.95 if row == 2 or k in gap else 0.45)
-    for a, r in ((0.75, 1.3), (1.5, 1.42), (2.1, 1.22), (4.3, 1.28)):  # where the missing ones went
-        b.block(G(math.cos(a) * r, 0.09, math.sin(a) * r), (0.30, 0.42, 0.26), STONE, rnd, a * 2, 0.17, 0.9)
-    b.tube([G(0, 0.30, 0), G(0, 0.31, 0)], [0.7, 0.01], 12, (0.012, 0.018, 0.022))
-    b.log(G(-0.98, -0.1, 0), G(-1.0, 2.2, 0.02), 0.095, 0.08, OLD, 7, 0.25, 4, moss_to=1.8)
-    b.log(G(0.98, -0.1, 0), G(1.14, 2.32, -0.05), 0.095, 0.075, OLD, 7, 0.25, 4, moss_to=1.8)
-    b.log(G(1.75, -0.1, 0.35), G(1.12, 1.45, 0.0), 0.05, 0.045, BARK, 6, 0.25, 3)  # a branch to keep it from going further
-    b.log(G(-1.2, 1.5, 0), G(1.25, 1.36, -0.03), 0.085, 0.075, OLD, 8, 0.2, 3)
-    b.tube([G(1.25, 1.36, -0.03), G(1.38, 1.35, -0.03), G(1.38, 1.05, 0)], [0.022] * 3, 5, RUST)
-    wrap(b, G(0.05, 1.43, 0), V((1, 0, 0)), 0.10, 5)
-    b.tube([G(0.12, 1.4, 0.1), G(0.13, 1.18, 0.1), G(0.16, 1.02, 0.11)], [0.014, 0.013, 0.004], 5, ROPE)  # frayed through
-    # The bucket on its side, with a stave out
-    c, d = G(-0.35, 0.13, 1.35), V((0.9, 0.35, 0.05)).normalized()
-    b.log(c - d * 0.15, c + d * 0.15, 0.12, 0.15, OLD, 9, 0.08, 2, shade(DARK, 0.4))
-    b.tube([c - d * 0.09, c - d * 0.06], [0.134, 0.137], 9, RUST)
-    b.box(G(0.05, 0.03, 1.45), G(0.33, 0.03, 1.35), 0.07, 0.02, OLD, 1)
-    start = len(b.v)
-    boards(b, rnd, -1.3, 1.3, (2.05, 0.95), (2.75, 0), 3, OLD, 0.5, 0.34)
-    boards(b, rnd, -1.3, 1.3, (2.05, -0.95), (2.75, 0), 3, OLD, 0.3, 0.34)
-    b.box(G(-1.4, 2.86, 0), G(0.7, 2.84, 0), 0.15, 0.08, mix(DARK, MOSS, 0.2), 3, 0.02)
-    for x, w in ((-1.0, 0.18), (-0.4, 0.26), (0.35, 0.16)):
-        lump(b, G(x, 2.86, 0.0), w, 0.15, 0.055, shade(MOSS, 0.9), rnd, 0.4, 4, 8)
-    settle(b, start, lambda x, z: 0.12 * max(0, x + 0.9) ** 2)
-    for x, z, a in ((1.5, 0.95, 0.4), (1.75, -0.6, 2.2), (0.75, 1.5, 1.3)):  # shingles in the grass
-        b.box(G(x, 0.03, z), G(x + math.cos(a) * 0.4, 0.045, z + math.sin(a) * 0.4), 0.28, 0.04, mix(OLD, MOSS, 0.3), 1, 0.015)
-    save(b, "well")
-
-
 def bridge():
     """Planks on three trunks, over 6.8 meters, and low enough for a wagon to take at a walk. The deck is where World.heightAt says."""
     b, rnd = Builder(), random.Random(76)
@@ -1395,7 +1357,7 @@ def bridge():
     save(b, "bridge", ground=False)
 
 
-ALL = (camp_fire, chest, board, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, workbench, map_table, mine, mill, spoil, bones, signpost, strongbox, houses, store, well, bridge)
+ALL = (camp_fire, chest, board, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, workbench, map_table, mine, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

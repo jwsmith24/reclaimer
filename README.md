@@ -12,7 +12,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-You step out of the gate into what the last crew left of Harrow's Watch: a cold fire, a well and a notice board. You have a worn blade, a borrowed hatchet and an empty crate to fill. Chop three lengths of wood from the young pines on the way out, and light the campfire. Then put up your camp, piece by piece, and make an iron axe, which is what it takes to fell an old pine.
+You step out of the gate into what the last crew left of Harrow's Watch: a cold fire and a notice board. You have a worn blade, a borrowed hatchet and an empty crate to fill. Chop three lengths of wood from the young pines on the way out, and light the campfire. Then put up your camp, piece by piece, and make an iron axe, which is what it takes to fell an old pine.
 
 Heartwood is in the pines that bleed amber, far to the north. It is long and heavy: two lengths fill a slot in your bag, so it takes several trips. Put it in the crate by the gate, or keep some, since it makes the best axe there is. When all twelve have gone through, home sends you a proper anvil. That is the end of the test, and the camp stays yours.
 

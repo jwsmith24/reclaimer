@@ -143,7 +143,7 @@ export class World {
     const mine = zone.mine.interior;
     for (const p of mine.props) this.circles.push({ x: p.x, z: p.z, r: 0.35 });
     for (const c of mine.cocoons) this.circles.push({ x: c.x, z: c.z, r: c.r });
-    this.circles.push(...town.trees, { ...town.well, r: 1.1 });
+    this.circles.push(...town.trees);
     // The stones either side of the gate
     const { gate } = zone;
     for (const side of [-1.7, 1.7]) this.circles.push({ x: gate.x + Math.cos(gate.yaw) * side, z: gate.z - Math.sin(gate.yaw) * side, r: 0.6 });

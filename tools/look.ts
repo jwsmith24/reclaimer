@@ -21,7 +21,6 @@ const VIEWS: Record<string, View> = {
   anvil: { x: 8.3, z: -22.9, yaw: 1.57, camYaw: 0.5, pitch: 0.3, dist: 4.5 },
   workbench: { x: -6.6, z: -23.4, yaw: -1.57, dist: 5 },
   map: { x: -2.6, z: -29, yaw: -2.6, pitch: 0.45, dist: 4 },
-  well: { x: -8.4, z: -13.4, yaw: -2.3, camYaw: -1.5, dist: 5, pitch: 0.2 },
   board: { x: -2.7, z: -13.2, yaw: -1, camYaw: -0.45, dist: 4.5 },
   gate: { x: 0, z: 9, yaw: Math.PI, camYaw: Math.PI, pitch: 0.3, dist: 10 },
   clearing: { x: -52, z: 53, yaw: -0.75, dist: 9, pitch: 0.3 },

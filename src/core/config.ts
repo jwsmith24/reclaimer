@@ -344,7 +344,6 @@ export interface ZoneConfig {
     pass: Rect;
     /** What can't be walked through. `of` is the part of the camp it belongs to. */
     solid: (Rect & { of?: string })[];
-    well: Vec2;
     trees: { x: number; z: number; r: number }[];
   };
   /** What it takes to light the campfire the first time. `cold` is said when there isn't enough wood, and `coldForge` at the forge until then. */
