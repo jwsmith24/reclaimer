@@ -118,7 +118,8 @@ export class Play {
       for (const e of all) if (e.type === 'enemy') e.state = 'dead';
       const at = all.find((e) => e.id === kind || (e.type === 'structure' && e.structure === kind) || (e.type === 'node' && e.nodeType === kind))!;
       const { pos } = at;
-      game.placePlayer(game.state.entities['player-1'] as PlayerEntity, { x: pos.x, z: pos.z + 2 }, Math.PI);
+      // The workbench is on the other side of the crate, and nearer.
+      game.placePlayer(game.state.entities['player-1'] as PlayerEntity, kind === 'crate' ? { x: pos.x + 1.8, z: pos.z } : { x: pos.x, z: pos.z + 2 }, Math.PI);
       return { ...game.state.entities['player-1'].pos };
     }, kind);
     // Until the page has caught up it still thinks, and says, that the hero is where he was, next to somebody else.

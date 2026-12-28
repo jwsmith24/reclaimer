@@ -13,7 +13,7 @@ test('the fire is lit with wood from the young pines, and lights the forge as we
   const tracker = page.locator('.quest-tracker');
   await expect(tracker).toContainText('Chop wood');
   await play.use('campfire', 'Light');
-  await expect(page.locator('.notices')).toContainText('The ashes are years old');
+  await expect(page.locator('.notices')).toContainText('Old ashes');
   await play.use('tree', 'Chop');
   await expect.poll(async () => (await play.state()).bag.join()).toMatch(/^wood/);
   await play.give([{ item: 'wood', count: 3 }]);
@@ -238,7 +238,7 @@ test('stacks are tapped across to and from the chest, and dragged to where they 
   await play.start();
   await play.give([{ item: 'ore', count: 7 }], { wood: 25 });
   await play.use('stash', 'Stash');
-  const stored = play.modal.getByRole('button', { name: 'Wood in the chest' });
+  const stored = play.modal.getByRole('button', { name: 'Wood in the chest', exact: true });
   const slot = (i: number) => play.modal.locator(`[data-slot="${i}"]`);
   await play.press(stored);
   expect(await play.state()).toMatchObject({ bag: ['ore 7', 'wood 10'], stash: { wood: 15 } });
