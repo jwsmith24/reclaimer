@@ -108,13 +108,13 @@ class Builder:
         ]
         self.add(P, C, N, F)
 
-    def bough(self, p, d, size, pairs, tones, rnd, axis):
-        """A drooping spray of needles. Normals point up and out, so crowns light softly."""
+    def bough(self, p, d, size, pairs, tones, rnd, axis, broad=1.0):
+        """A drooping spray of needles. Normals point up and out, so crowns light softly. `broad` widens each needle spray."""
         side = d.cross(UP)
         side = side.normalized() if side.length > 0.1 else V((1, 0, 0))
         out = V((p.x - axis.x, p.y - axis.y, 0))
         nrm = UP * 0.9 + (out.normalized() * 0.6 if out.length > 0.05 else V((0, 0, 0)))
-        width = 0.62 / pairs
+        width = 0.62 / pairs * broad
         for j in range(pairs):
             f = j / max(1, pairs - 1)
             c = p + d * size * f * 0.85

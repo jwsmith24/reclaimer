@@ -157,12 +157,53 @@ def rail(b, p0, p1, r=0.1, color=WOOD):
 # Around the fire
 
 
+def log_seat(b, rnd, half=1.1, r=0.25):
+    """A length of trunk to sit on: ridged bark, a slight bend, ends sawn askew, and a top worn smooth."""
+    rings, sides = 12, 26
+    P, C, N = [], [], []
+    # Every other one is a crack.
+    ridges = [rnd.uniform(0.2, 1) * (1 if k % 2 else -1) for k in range(sides)]
+    for i in range(rings + 1):
+        t = i / rings
+        for k in range(sides):
+            a = k / sides * math.tau
+            out = G(0, math.cos(a), math.sin(a))
+            # The saw came through at a slant.
+            x = (t * 2 - 1) * half + (0.05 * math.cos(a) if t == 1 else -0.07 * math.sin(a + 0.6) if t == 0 else 0)
+            worn = max(0, math.cos(a) - 0.8) / 0.2 * max(0, 1 - (abs(t - 0.5) * 2.3) ** 2)
+            ridge = ridges[k] * 0.6 + noise.noise(V((t * 5, k * 1.7, 2))) * 0.9
+            knot = max(0, 1 - math.hypot((t - 0.27) * 9, (a - 1.25) * 2.4)) + max(0, 1 - math.hypot((t - 0.78) * 9, (a - 5.2) * 2.4))
+            q = r * (1.04 - 0.1 * t) * (1 + 0.12 * ridge * (1 - worn) + 0.2 * knot - 0.1 * worn) + (0.02 if i in (0, rings) else 0)
+            P.append(G(x, 0.21, 0.05 * math.sin(t * math.pi)) + out * q)
+            c = shade(BARK, max(0.18, 0.62 + 0.75 * ridge + 0.4 * noise.noise(P[-1] * 3)))
+            damp = max(0, 0.3 + 1.2 * noise.noise(P[-1] * 1.6 + V((4, 0, 0)))) * max(0, 0.45 - math.cos(a) * 0.55)
+            C.append(mix(mix(c, MOSS, min(0.8, damp)), shade(CUT, 0.42), 0.6 * worn))
+            N.append(out + G(0, -math.sin(a), math.cos(a)) * (ridges[(k + 1) % sides] - ridges[k - 1]) * -0.22 * (1 - worn))
+    F = [(i * sides + k, (i + 1) * sides + k, (i + 1) * sides + (k + 1) % sides, i * sides + (k + 1) % sides) for i in range(rings) for k in range(sides)]
+    b.add(P, C, N, F)
+    for at, n in ((0, G(-1, 0, 0)), (rings * sides, G(1, 0, 0))):
+        rim = P[at:at + sides]
+        mid = sum(rim, V((0, 0, 0))) / sides
+        # Bark, sapwood, rings and heart
+        P2, C2 = [], []
+        for f, tone in ((1, 0.35), (0.9, 1.0), (0.62, 0.72), (0.58, 0.95), (0.3, 0.62)):
+            P2 += [mid.lerp(p, f) for p in rim]
+            C2 += [shade(CUT, tone * rnd.uniform(0.85, 1.1) * (0.6 if k == 7 else 1)) for k in range(sides)]
+        faces = [(j * sides + k, j * sides + (k + 1) % sides, (j + 1) * sides + (k + 1) % sides, (j + 1) * sides + k) for j in range(4) for k in range(sides)]
+        faces += [(4 * sides + k, 4 * sides + (k + 1) % sides, 5 * sides) for k in range(sides)]
+        b.add(P2 + [mid], C2 + [shade(CUT, 0.4)], [n] * (5 * sides + 1), faces)
+
+
 def camp_fire():
     b, rnd = Builder(), random.Random(6)
     for k in range(10):
         a = k / 10 * math.tau + rnd.uniform(-0.1, 0.1)
-        s = rnd.uniform(0.3, 0.46)
-        b.block(G(math.sin(a) * 0.85, 0.12, math.cos(a) * 0.85), (s, s * 0.8, rnd.uniform(0.26, 0.4)), shade(STONE, 0.7), rnd, -a, 0.17)
+        s = rnd.uniform(0.17, 0.25)
+        # Field stones, bedded in the ash and black on the side of the fire
+        start = len(b.c)
+        boulder(b, 60 + k, s, s * rnd.uniform(0.75, 1.1), rnd.uniform(0.2, 0.32), 5, 2, G(math.sin(a) * 0.87, -0.02, math.cos(a) * 0.87))
+        for i in range(start, len(b.c)):
+            b.c[i] = mix(shade(b.c[i], 0.85), CHAR, max(0, min(0.8, (0.92 - b.v[i].xy.length) * 4)))
     lump(b, G(0, 0, 0), 0.72, 0.72, 0.1, CHAR, rnd, 0.3)
     for k in range(5):
         a = k * 1.26 + 0.3
@@ -179,8 +220,8 @@ def camp_fire():
     b.add([G(0, 1.03, 0)] + [G(math.cos(k / 8 * math.tau) * 0.25, 1.03, math.sin(k / 8 * math.tau) * 0.25) for k in range(8)], [(0.09, 0.055, 0.025)] * 9, [UP] * 9, [(0, k + 1, (k + 1) % 8 + 1) for k in range(8)])
     save(b, "campfire", floor=0.45)
 
-    b = Builder()
-    b.log(G(-1.1, 0.24, 0), G(1.1, 0.22, 0.05), 0.26, 0.23, BARK, 9, 0.25, 4, moss_to=0.6)
+    b, rnd = Builder(), random.Random(16)
+    log_seat(b, rnd)
     save(b, "log_seat")
 
 

@@ -10,7 +10,8 @@ import { CryptGrounds, CryptInterior } from './Crypt';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
 import { FINEST, MIST_END, view } from './common';
-import { Drizzle } from './Forest';
+import { contacts, layContacts } from './contacts';
+import { Drizzle, standing } from './Forest';
 import { Folk } from './Folk';
 import { Road } from './Road';
 import { MineDoor, MineInterior, OldHunter } from './Mine';
@@ -157,11 +158,25 @@ function Focus() {
 }
 /** Pictures of the game are taken as sharp as can be, however long that takes (tools/studio.ts). */
 export const focus = { adapts: true };
-if (import.meta.env.DEV) Object.assign((window as unknown as { __reclaimer: object }).__reclaimer, { focus });
+if (import.meta.env.DEV) Object.assign((window as unknown as { __reclaimer: object }).__reclaimer, { focus, contacts });
 
 function OverlaySync() {
   const { camera, size } = useThree();
   useFrame(() => overlay.update(camera, size.width, size.height));
+  return null;
+}
+
+let laid = false;
+/** Darkens the ground under everything that stands on it, once it is all in place. */
+function Contacts() {
+  const { scene } = useThree();
+  useEffect(() => {
+    if (laid) return;
+    laid = true;
+    const trees = world.trees.map((t) => ({ x: t.x, z: t.z, r: 0.75 * t.scale }));
+    const nodes = world.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: { tree: 0.3, oldTree: 0.75, herb: 0.2, rock: 1.1, richOre: 1.5 }[n.type] }));
+    void layContacts(standing(scene.getObjectByName('above')!, ['road']), [...trees, ...nodes], (x, z) => world.groundAt(x, z));
+  }, [scene]);
   return null;
 }
 
@@ -231,9 +246,12 @@ export function Scene() {
           <Environment />
           <CryptGrounds />
           <OldHunter />
-          <Road />
+          <group name="road">
+            <Road />
+          </group>
           <MineDoor />
         </group>
+        <Contacts />
         {/* One of them can be taken underground. */}
         <Folk />
         <Underground below={below} />

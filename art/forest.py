@@ -75,15 +75,19 @@ def pine(name, seed, height, girth, lean, bare, reach, tones, boughs, far, dead=
             P.append(P[-1] + (d + V((r.uniform(-0.2, 0.2), r.uniform(-0.2, 0.2), 0.22 - (i + 1) * droop * 0.36))) * L / segs)
         if snag or not far:
             b.tube(P, [girth * 0.2 * (1 - t * 0.6) * (1 - i / segs) + 0.006 for i in range(segs + 1)], 3, DEAD if snag else BARK)
+        # No shadows fall on the far ones, so the dark inside the crown is painted on.
+        shaded = [shade(c, 0.5 + 0.4 * crown) for c in tones] if far else tones
         if not snag:
             for i in range(1, segs + 1):
                 size = L * 0.5 + 0.22
-                b.bough(P[i - 1].lerp(P[i], 0.4), (P[i] - P[i - 1]).normalized(), size, 2 if far else 9, tones, r, axis(z))
+                if far and i == 1:
+                    continue  # hidden by the two further out
+                b.bough(P[i - 1].lerp(P[i], 0.4 if not far or i > 2 else 0), (P[i] - P[i - 1]).normalized(), size, 5 if far else 9, shaded, r, axis(z), 0.8 if far else 1)
     if not dead:
         r = random.Random(seed)
         for k in range(3):
             a = k * 2.1
-            b.bough(axis(H * 0.955), (UP + V((math.cos(a), math.sin(a), 0)) * 0.25).normalized(), 0.6, 2 if far else 5, tones, r, axis(H))
+            b.bough(axis(H * 0.955), (UP + V((math.cos(a), math.sin(a), 0)) * 0.25).normalized(), 0.6, 3 if far else 5, tones, r, axis(H))
     b.export(OUT, name + ("_far" if far else ""))
 
 
@@ -99,12 +103,14 @@ def stump(name, seed, r, h):
         a = rnd.uniform(0, 1.6)
         p = V((math.cos(a) * r * 0.75, math.sin(a) * r * 0.75, h - 0.05))
         b.tube([p, p + V((rnd.uniform(-0.04, 0.04), rnd.uniform(-0.04, 0.04), rnd.uniform(0.12, 0.32)))], [r * 0.14, 0.005], 3, CUT)
+    b.occlude(floor=0.45, reach=0.6)
     b.export(OUT, name)
 
 
 def rock(name, *shape):
     b = Builder()
     boulder(b, *shape)
+    b.occlude(floor=0.45, reach=0.9)
     b.export(OUT, name)
 
 
