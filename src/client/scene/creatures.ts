@@ -34,6 +34,8 @@ export type Angles = [x: number, y: number, z: number];
 /** What the lighter pieces have after their names, and how far off a person has to be to be drawn with them (meters). */
 const LIGHT = '_far';
 const LIGHT_FROM = 9.5;
+/** How brightly the edges of a body catch the sky. Those that say what they are made of have their own (surfaces.ts). */
+const RIM = 0.3;
 
 /**
  * Turns bones by angles around the creature's own axes, measured from its rest pose:
@@ -78,7 +80,7 @@ export class Rig {
       if (!m.isMesh) return;
       if (m.name.endsWith(LIGHT)) return void light.set(m.name.slice(0, -LIGHT.length), m);
       this.meshes.push(m);
-      m.material = m.geometry.hasAttribute(SURFACE) ? surfaceMaterial() : forestMaterial();
+      m.material = m.geometry.hasAttribute(SURFACE) ? surfaceMaterial() : forestMaterial(0, false, RIM);
       m.castShadow = true;
       m.receiveShadow = true;
       m.frustumCulled = false;

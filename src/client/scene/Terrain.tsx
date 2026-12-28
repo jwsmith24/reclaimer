@@ -187,7 +187,8 @@ export function Terrain() {
     return t;
   }, [loaded]);
 
-  const material = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true, map: soil }), [soil]);
+  // A little darker than it is painted, so that whoever stands on it stands out.
+  const material = useMemo(() => new THREE.MeshLambertMaterial({ color: '#dcdcdc', vertexColors: true, map: soil }), [soil]);
 
   return (
     <group onClick={clickGround}>
