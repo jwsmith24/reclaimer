@@ -95,20 +95,19 @@ onGameEvent((e: GameEvent) => {
       return play('slam', { volume: 0.6 });
     case 'questStarted':
       return playTune('questStart', { volume: 0.7, over: true });
-    case 'turnedIn':
-      return playTune('questDone');
+    case 'fireLit':
+      return playTune('questDone', { over: true });
     case 'gold':
       return play('coins', { volume: 0.5 });
     case 'traded': {
       if (e.what !== 'made') return;
-      // Iron is what the money was saved up for.
+      // Iron is what all the digging was for.
       if (METAL.test(e.item)) playTune('built');
       if (e.shop === 'forge') play('smith', { volume: 0.4 });
-      return play(e.shop === 'sawmill' ? 'hammer' : 'done', { volume: 0.4 });
+      return play(e.shop === 'workbench' ? 'hammer' : 'done', { volume: 0.4 });
     }
     case 'questCompleted':
-      // Getting your own pack back is nothing to blow a horn about.
-      return config.quests.some((q) => q.id === e.questId) ? playTune('questDone') : play('done', { volume: 0.5 });
+      return play('done', { volume: 0.5 });
     case 'travelled':
       return play('door', { volume: 0.7 });
   }
@@ -182,9 +181,3 @@ export function toolBlow(kind: 'chop' | 'mine' | 'pick') {
 }
 
 export const heavyStep = (at: { x: number; z: number }) => play('slam', { at, volume: 0.22, pitch: 1.15 });
-
-export const minersBlow = (at: { x: number; z: number }) => play('mine', { at, volume: 0.4, pitch: 0.95 });
-
-export const axeBlow = (at: { x: number; z: number }) => play('chop', { at, volume: 0.4, pitch: 0.95 });
-
-export const anvilBlow = (at: { x: number; z: number }) => play('mine', { at, volume: 0.35, pitch: 1.35 });

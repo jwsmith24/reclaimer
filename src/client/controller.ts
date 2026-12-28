@@ -2,7 +2,6 @@
 // movement prediction, and the orbit camera. The core validates every move.
 import { autoTarget, radiusOf, treeGap } from '../core/interact';
 import { angleDiff, dist, forward, yawTo } from '../core/world';
-import { seatAt } from '../core/road';
 import type { AbilityId, EnemyEntity, GameState, PlayerEntity, Vec2 } from '../core/types';
 import { debugging, config, game, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, world } from './store';
 
@@ -64,7 +63,6 @@ export const controller = {
   /** Which way round the last obstacle we went, so as not to dither in front of it. */
   goalSide: 1,
   /** The ride the camera has already been turned for, by when it began. */
-  rideSeen: 0,
   /** What to do once the core knows we have stopped, since moving would interrupt it. */
   onArrival: null as (() => void) | null,
 
@@ -187,17 +185,6 @@ export const controller = {
       fwdIn = Math.round(Math.cos(off));
       strafeIn = Math.round(-Math.sin(off));
     }
-    // On the wagon there is nothing to do but look around.
-    if (s.road) {
-      this.pos = seatAt(config.zone.road, s.road, Date.now());
-      this.goal = null;
-      fwdIn = strafeIn = 0;
-      // From behind there would only be the cover to see.
-      if (this.rideSeen !== s.road.since) {
-        this.rideSeen = s.road.since;
-        Object.assign(this, { camYaw: config.zone.road.yaw + 0.62, camPitch: 0.3, camDist: 9 });
-      }
-    }
     this.moving = false;
     this.moveFwd = fwdIn;
     this.moveStrafe = strafeIn;
@@ -276,7 +263,7 @@ onGameEvent((e) => {
   }
 });
 
-// Wherever you come out, you look the way you face. Off the wagon that is not the way you were looking.
+// Wherever you come out, you look the way you face.
 onGameEvent((e) => {
   // The correction just before said which way that is. The state isn't here yet.
   if (e.type === 'travelled' && e.entityId === gameStore.get()?.playerId) controller.yaw = controller.camYaw = controller.lastSent.yaw;

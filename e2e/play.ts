@@ -2,7 +2,6 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import type { GameConfig } from '../src/core/config';
 import type { GameState, ItemId, Material, NodeType, PlayerEntity, StructureKind } from '../src/core/types';
 
-type PersonId = 'pell' | 'wick' | 'bess' | 'joss' | 'edda' | 'anna' | 'nessa';
 type Slot = { item: ItemId; count: number };
 
 /** The parts of the dev handle in controller.ts that the tests reach for. */
@@ -77,25 +76,23 @@ export class Play {
     });
   }
 
-  /** Begins a new game, in town and with the contract for the mine in hand, unless it is about the road there or about Pell. */
-  async start(name = '', from: 'town' | 'pell' | 'road' = 'town') {
+  /** Begins a new game, with the fire lit and Bess beside it unless it is about how that comes about. */
+  async start(name = '', from: 'camp' | 'cold' = 'camp') {
     await this.page.goto('/');
     await this.begin(name);
-    if (from === 'road') return;
-    await this.page.evaluate(() => window.__reclaimer.game.handle({ type: 'skipRoad', entityId: 'player-1' }));
-    // Until the page has caught up, it holds the hero to the wagon.
-    await expect(this.page.locator('.skip-ride')).toHaveCount(0);
-    if (from === 'pell') return;
-    await this.page.evaluate(() => {
-      const { state } = window.__reclaimer.game;
-      state.told.push('pell-hello', 'pell-ready');
-      state.quests.find((q) => q.id === 'gear')!.status = 'done';
-      state.quests.find((q) => q.id === 'mine')!.status = 'active';
-    });
-    await expect(this.page.locator('.quest-tracker')).toContainText('Clear the Mine');
+    if (from === 'cold') return;
+    await this.page.evaluate(() => void (window.__reclaimer.game.state.flags.fireLit = true));
+    await this.goAway();
   }
 
-  /** Takes the contract, from the opening screen. */
+  /** Far enough off, for long enough, for Bess to have come, and then back at the fire. */
+  async goAway() {
+    await this.stand(0, 48);
+    await this.page.waitForFunction(() => 'bess' in window.__reclaimer.game.state.entities);
+    await this.stand(0.6, -24.6);
+  }
+
+  /** Gives a name on the opening screen, and goes in. */
   async begin(name = '') {
     await this.page.locator('#player-name').fill(name);
     await this.press(this.page.locator('.intro-sign button'));
@@ -124,7 +121,7 @@ export class Play {
   }
 
   /** Stands the hero in front of something, given its kind or its id, with nothing alive to interrupt, then uses it as a player would. */
-  async use(kind: StructureKind | NodeType | PersonId | 'goblin-totem' | 'nest-hall', verb: string) {
+  async use(kind: StructureKind | NodeType | 'bess' | 'forge' | 'workbench' | 'goblin-totem' | 'nest-hall', verb: string) {
     const to = await this.page.evaluate((kind) => {
       const { game } = window.__reclaimer;
       const all = Object.values(game.state.entities);

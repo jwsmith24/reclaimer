@@ -930,28 +930,9 @@ button.glow {
   text-transform: uppercase;
   color: #8a2d22;
 }
-.notice-name {
-  font-size: 17px;
-  font-weight: bold;
-}
 .notice-text {
   font-size: 14px;
   line-height: 1.4;
-}
-.notice-terms {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px 8px;
-  margin: auto 0 0;
-  padding-top: 6px;
-  font-size: 13px;
-}
-.notice-terms dt {
-  color: #6a5a40;
-}
-.notice-terms dd {
-  margin: 0;
-  font-weight: bold;
 }
 .notice-foot {
   display: flex;
@@ -964,10 +945,6 @@ button.glow {
 }
 .purse {
   margin: 0 0 8px;
-  color: var(--gold-bright);
-}
-.quest-terms {
-  margin: 0 0 6px;
   color: var(--gold-bright);
 }
 
@@ -1811,35 +1788,13 @@ button.glow {
 
 /* -------------------------------------------------------------- crypt */
 
-/* Clear of the messages above, and of the bars and a phone's thumbstick below */
-.skip-ride {
-  position: absolute;
-  left: 50%;
-  bottom: calc(108px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  padding: 9px 16px;
-  pointer-events: auto;
-}
-@media (orientation: portrait) and (max-width: 700px) {
-  /* Over the buttons, where there is nothing else to press on the way in. */
-  .skip-ride {
-    left: auto;
-    right: 8px;
-    bottom: calc(180px + env(safe-area-inset-bottom));
-    transform: none;
-  }
-}
-.travel-fade,
-.travel-dusk {
+.travel-fade {
   position: absolute;
   inset: 0;
   background: #000;
 }
 .travel-fade {
   animation: travel-fade 1.6s ease-in-out forwards;
-}
-.travel-dusk {
-  animation: fade-in ease-in-out both;
 }
 @keyframes travel-fade {
   0%,
@@ -1879,10 +1834,6 @@ button.glow {
 .quest-toggle {
   text-shadow: none;
 }
-.quest-hint {
-  margin-top: 6px;
-  color: var(--dim);
-}
 .tracked {
   margin-top: 8px;
   padding-left: 8px;
@@ -1915,13 +1866,6 @@ button.glow {
   justify-content: space-between;
   align-items: center;
 }
-.quest-track {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--dim);
-  cursor: var(--cursor-use);
-}
 .quest-lead {
   margin: 4px 0 8px;
   font-family: Georgia, serif;
@@ -1936,20 +1880,10 @@ button.glow {
 .quest li {
   padding: 2px 0;
 }
-.quest li.done,
-.quest li.skipped {
-  color: var(--dim);
-}
 .quest-mark {
   display: inline-block;
   width: 20px;
   color: var(--gold);
-}
-.quest-divider {
-  margin: 16px 0 8px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--panel-edge);
-  color: var(--dim);
 }
 
 /* -------------------------------------------------------------- touch */
@@ -1999,7 +1933,6 @@ body {
 .touch .bag-toggle,
 .touch .help-toggle,
 .touch .quest-toggle,
-.touch .quest-hint,
 .touch .weapon-line,
 .touch .portrait {
   display: none;
@@ -2244,50 +2177,6 @@ body {
 }
 
 /* Held sideways there is no height to spare. */
-/* ----------------------------------------------------------- company */
-
-.companion-frame {
-  align-items: center;
-  margin-top: 6px;
-  padding: 5px 9px;
-}
-.companion-frame button {
-  padding: 3px 8px;
-  font-size: 12px;
-}
-.companion-frame.down {
-  border-color: #a8392c;
-}
-.companion-frame.down .dim {
-  color: #ff8a7a;
-}
-.touch .companion-frame {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  margin-top: 0;
-  padding: 5px 7px;
-}
-.touch .companion-frame button {
-  min-height: 32px;
-}
-.said {
-  position: absolute;
-  bottom: calc(100% + 4px);
-  left: 50%;
-  width: 230px;
-  transform: translateX(calc(-50% + var(--keep, 0px)));
-  padding: 7px 10px;
-  border: 1px solid var(--panel-edge);
-  border-radius: 6px;
-  background: var(--panel);
-  color: #eadfc6;
-  font-size: 13px;
-  line-height: 1.35;
-}
-.log-say {
-  color: #e8dcc4;
-}
 .map-key {
   display: flex;
   flex-wrap: wrap;
@@ -2358,10 +2247,6 @@ body {
   }
   .touch .zone-label {
     top: calc(var(--top) + 90px);
-  }
-  /* Clear of the compass and the name of the place. */
-  .touch .companion-frame {
-    margin-top: 54px;
   }
   .touch .frame-column {
     gap: 6px;

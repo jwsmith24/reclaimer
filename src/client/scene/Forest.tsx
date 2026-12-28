@@ -337,7 +337,7 @@ const UNDERGROWTH = [
   { name: 'deadwood', count: 130, min: 0.7, max: 1.2, clear: 2.2, sway: 0 },
 ];
 
-/** True where the ground should stay bare: the road, the ore camp, around ore and around what is worth finding. */
+/** True where the ground should stay bare: the ore camp, around ore and around what is worth finding. */
 function trodden(x: number, z: number) {
   const { camp, camps, nodes, crypt, hunter } = config.zone;
   if ((world.toStream({ x, z })?.gap ?? 9) < 2) return true;
@@ -350,11 +350,11 @@ function trodden(x: number, z: number) {
   return nodes.some((n) => (n.type === 'rock' || n.type === 'richOre') && Math.hypot(n.x - x, n.z - z) < 3.4);
 }
 
-/** How thickly plants grow in town, against 1 out in the forest: thin but for the edges, and nothing where people walk. */
+/** How thickly plants grow in camp, against 1 out in the forest: thin but for the edges, and nothing where people walk. */
 function kept(x: number, z: number) {
   const { town } = config.zone;
   if (trod(x, z) > 0.1 || (world.toStream({ x, z })?.gap ?? 9) < 2.2) return 0;
-  if (town.houses.some((o) => Math.hypot(x - o.x, z - o.z) < 3.9)) return 0;
+  if (Math.hypot(x - town.tent.x, z - town.tent.z) < 2.4) return 0;
   if (town.solid.some((b) => x > b.minX - 0.4 && x < b.maxX + 0.4 && z > b.minZ - 0.4 && z < b.maxZ + 0.4)) return 0;
   const edge = Math.min(x - town.minX, town.maxX - x, z - town.minZ);
   return edge < 0 ? 0.6 : Math.max(0.16, 0.7 - edge * 0.07);
@@ -392,7 +392,7 @@ function Scatter({ name, count, min, max, clear, sway, seed }: (typeof UNDERGROW
       plant(x, z, s, rand() * Math.PI * 2);
       n++;
     }
-    // The same again in town, where most of it is kept down
+    // The same again in camp, where most of it is kept down
     const { town } = config.zone;
     const EDGE = 7;
     const wide = town.maxX - town.minX + EDGE * 2;

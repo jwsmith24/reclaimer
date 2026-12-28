@@ -749,6 +749,74 @@ def leather():
     hide("hide_scraped", (0.26, 0.20, 0.14), (0.20, 0.14, 0.09))
 
 
+def workbench():
+    """A lean-to over a bench, for hides, bows and arrows: one person's work, not a trade. The front is open."""
+    b, rnd = Builder(), random.Random(83)
+    for x in (-1.9, 1.9):
+        post(b, x, -1.15, 2.15, 0.10)
+        post(b, x, 1.05, 2.75, 0.10)
+        rail(b, G(x, 2.08, -1.35), G(x, 2.72, 1.3), 0.07)
+        wrap(b, G(x, 2.62, 1.05), UP, 0.13, 3)
+    rail(b, G(-2.15, 2.12, -1.15), G(2.15, 2.12, -1.15), 0.08)
+    rail(b, G(-2.15, 2.72, 1.05), G(2.15, 2.72, 1.05), 0.08)
+    boards(b, rnd, -2.2, 2.2, (2.18, -1.55), (2.88, 1.45), 4, WOOD, 0.0, 0.36)
+    # The bench: thick planks on split trunks, and a shelf under it
+    for k in range(3):
+        b.box(G(-1.6, 0.86, -0.72 + k * 0.29), G(1.6, 0.86, -0.72 + k * 0.29), 0.28, 0.09, shade(SAWN, 0.72 + 0.12 * (k % 2)), 5, 0.006)
+    for x in (-1.35, 1.35):
+        for z in (-0.72, -0.14):
+            b.log(G(x, -0.05, z), G(x, 0.83, z), 0.085, 0.075, DARK, 7, 0.1, 2)
+    b.box(G(-1.4, 0.3, -0.43), G(1.4, 0.3, -0.43), 0.5, 0.05, WOOD, 4, 0.006)
+    top = lambda x, z, y=0.0: G(x, 0.91 + y, z)
+    # A bow stave being shaped, a drawknife across the shavings, a mallet, and a cord
+    b.tube([top(-1.35, -0.62, 0.03), top(-0.6, -0.5, 0.045), top(0.1, -0.52, 0.045), top(0.75, -0.68, 0.03)], [0.012, 0.026, 0.026, 0.012], 6, shade(SAWN, 1.2))
+    b.box(top(-0.2, -0.24, 0.02), top(0.2, -0.2, 0.02), 0.05, 0.012, STEEL, 1)
+    for x, z in ((-0.25, -0.24), (0.25, -0.2)):
+        b.log(top(x, z, 0.02), top(x, z + 0.12, 0.03), 0.018, 0.016, DARK, 6)
+    b.log(top(0.72, -0.3, 0.02), top(1.05, -0.2, 0.02), 0.018, 0.018, SAWN, 6)
+    b.log(top(1.03, -0.29, 0.06), top(1.10, -0.10, 0.06), 0.06, 0.06, WOOD, 8, 0.03, 1, SAWN)
+    for k in range(9):
+        lump(b, top(rnd.uniform(-0.7, 0.5), rnd.uniform(-0.4, -0.06), 0.01), 0.05, 0.03, 0.012, shade(SAWN, rnd.uniform(1.0, 1.4)), rnd, 0.4, 3, 5)
+    for k in range(3):
+        wrap(b, top(-1.2, -0.25, 0.02 + k * 0.018), UP, 0.075 - k * 0.012, 1)
+    # Shafts in a crock under it, a folded hide, and a chopping block with offcuts beside it
+    b.log(G(-0.9, 0.32, -0.42), G(-0.9, 0.6, -0.42), 0.12, 0.14, STONE, 9, 0.03, 2, CHAR)
+    for k in range(7):
+        a = k * 0.9
+        b.log(G(-0.9 + math.cos(a) * 0.05, 0.4, -0.42 + math.sin(a) * 0.05), G(-0.9 + math.cos(a) * 0.11, 0.79, -0.42 + math.sin(a) * 0.11), 0.009, 0.009, SAWN, 4)
+    for k in range(3):
+        lump(b, G(0.7, 0.37 + k * 0.07, -0.42), 0.36 - k * 0.03, 0.05, 0.19, shade(WOLF, 1 - k * 0.12), rnd, 0.15, 4, 9)
+    b.log(G(1.35, -0.1, 0.55), G(1.35, 0.46, 0.55), 0.27, 0.25, BARK, 10, 0.08, 2, CUT)
+    for k in range(5):
+        a = rnd.uniform(0, math.tau)
+        c = G(1.35 + math.cos(a) * 0.5, 0.05, 0.55 + math.sin(a) * 0.4)
+        d = V((math.cos(a * 3), math.sin(a * 3), 0)) * 0.18
+        b.log(c - d, c + d, 0.045, 0.04, SAWN, 5)
+    save(b, "workbench")
+
+
+def map_table():
+    """A trestle table in the open, with a lantern to read by. The map lies on it in code, at 0.90."""
+    b, rnd = Builder(), random.Random(84)
+    for k in range(5):
+        b.box(G(-1.15, 0.86, -0.64 + k * 0.32), G(1.15, 0.86, -0.64 + k * 0.32), 0.312, 0.07, shade(WOOD, 0.95 + 0.12 * (k % 2)), 4, 0.004)
+    for x in (-0.85, 0.85):
+        for s in (-1, 1):
+            b.log(G(x, -0.05, s * 0.68), G(x, 0.84, -s * 0.12), 0.055, 0.05, DARK, 6, 0.06, 2)
+        wrap(b, G(x, 0.52, 0), V((1, 0, 0)), 0.1, 2)
+    b.log(G(-0.95, 0.46, 0), G(0.95, 0.46, 0), 0.045, 0.045, DARK, 6)
+    top = lambda x, z, y=0.0: G(x, 0.895 + y, z)
+    # Stones to hold the corners down, a stub of charcoal, and a candle
+    for x, z in ((-0.86, -0.62), (0.88, -0.6), (0.84, 0.62)):
+        lump(b, top(x, z, 0.035), 0.075, 0.045, 0.06, STONE, rnd, 0.25, 4, 7)
+    b.log(top(0.94, 0.1, 0.014), top(1.02, 0.24, 0.014), 0.013, 0.010, CHAR, 5)
+    b.log(top(-0.98, 0.55), top(-0.98, 0.55, 0.11), 0.028, 0.026, (0.42, 0.38, 0.28), 7)
+    b.log(top(-0.98, 0.55), top(-0.98, 0.55, 0.015), 0.075, 0.07, IRON, 9)
+    # A round to sit on
+    b.log(G(0.35, -0.05, 1.35), G(0.35, 0.44, 1.35), 0.21, 0.2, BARK, 10, 0.08, 2, CUT)
+    save(b, "map_table")
+
+
 # --------------------------------------------------------------------------
 # The old ore camp
 
@@ -1274,7 +1342,7 @@ def bridge():
     save(b, "bridge", ground=False)
 
 
-ALL = (camp_fire, chest, board, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, mine, mill, spoil, bones, signpost, strongbox, houses, store, well, bridge)
+ALL = (camp_fire, chest, board, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, workbench, map_table, mine, mill, spoil, bones, signpost, strongbox, houses, store, well, bridge)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

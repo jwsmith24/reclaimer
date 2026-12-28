@@ -3,16 +3,12 @@ import { arrowsOf } from './bag';
 import { loadConfig } from './config';
 import { Game } from './game';
 import { nearestInteraction } from './interact';
-import { pastOpening } from './testing';
 import type { EnemyEntity, GameEvent, PlayerEntity } from './types';
 import { direction, dist, World, yawTo } from './world';
-
-const isPerson = (g: Game, id: string) => g.cfg.people.some((who) => who.id === id);
 
 function setup() {
   let t = 1_000_000;
   const game = new Game({ clock: () => t, seed: 1 });
-  pastOpening(game);
   const advance = (ms: number) => {
     const end = t + ms;
     while (t < end) {
@@ -25,18 +21,18 @@ function setup() {
     p.pos = { x, z };
     p.yaw = yaw;
   };
-  const use = (targetId: string) => game.handle({ type: isPerson(game, targetId) ? 'chat' : 'interact', entityId: p.id, targetId });
+  const use = (targetId: string) => game.handle({ type: 'interact', entityId: p.id, targetId });
   const enemy = (id: string) => game.state.entities[id] as EnemyEntity;
   const findHunter = () => {
     const { hunter } = game.cfg.zone;
     stand(hunter.x + 2, hunter.z);
     use('hunter');
   };
-  /** Has Edda make some arrows. */
+  /** Makes some arrows. */
   const fletch = () => {
-    const { pos } = game.state.entities.edda;
-    stand(pos.x, pos.z - 1.5);
-    game.handle({ type: 'order', entityId: p.id, shop: 'sawmill', output: 'arrow' });
+    const { pos } = game.state.entities.workbench;
+    stand(pos.x + 1.6, pos.z);
+    game.handle({ type: 'order', entityId: p.id, shop: 'workbench', output: 'arrow' });
   };
   /** Stands a wolf up in the open, well within bowshot. */
   const mark = (gap = 14) => {
@@ -54,7 +50,7 @@ function setup() {
 const errors = (events: GameEvent[]) => events.flatMap((e) => (e.type === 'error' ? [e.message] : []));
 
 describe('the old hunter', () => {
-  it('lies east of the gate, closer than the first rocks, away from any wolves', () => {
+  it('lies east of the camp, closer than the first rocks, away from any wolves', () => {
     const { zone, enemies, jobs } = loadConfig();
     const gate = { x: 0, z: 0 };
     expect(zone.hunter.x).toBeLessThan(-15);
@@ -64,72 +60,15 @@ describe('the old hunter', () => {
     expect(new World(zone, jobs).trees.every((t) => dist(t, zone.hunter) >= zone.hunter.clear)).toBe(true);
   });
 
-  it('gives up the bow once, and nothing to shoot with it', () => {
+  it('teaches how the bow was made, once, and gives nothing to shoot with', () => {
     const { game, findHunter, p } = setup();
     findHunter();
     const notices = () => game.drainEvents().filter((e) => e.type === 'notice').length;
+    expect(game.state.flags.hunterFound).toBe(true);
     expect(notices()).toBe(1);
     findHunter();
     expect(notices()).toBe(0);
     expect(p.equipment.ranged).toBeNull();
-  });
-
-  it('has Edda string the bow, from silk in the bag and the stash together, only once', () => {
-    const { game, findHunter, advance, use, stand, p } = setup();
-    const { edda } = game.state.entities;
-    stand(edda.pos.x, edda.pos.z + 1.5);
-    const strung = () => p.equipment.ranged;
-    use('edda');
-    findHunter();
-    stand(edda.pos.x, edda.pos.z + 1.5);
-    use('edda');
-    expect(game.state.told).toEqual(['pell-hello', 'pell-ready', 'edda-hello', 'edda-bow']);
-    p.bag[0] = { item: 'silk', count: 3 };
-    use('edda');
-    expect(strung()).toBeNull();
-    game.state.stash.silk = 2;
-    use('edda');
-    expect(strung()).toBe('huntersBow');
-    expect(game.state.flags.bowMended).toBe(true);
-    expect(game.state.stash.silk).toBe(1);
-    expect(p.bag[0]).toBeNull();
-    game.state.stash.silk = 9;
-    use('edda');
-    advance(100);
-    expect(game.state.stash.silk).toBe(9);
-  });
-
-  it('runs the whole quest from the body in the woods to the finished bow', () => {
-    const { game, findHunter, advance, stand, use, p } = setup();
-    const quest = () => game.state.quests.find((q) => q.id === 'hunter')!;
-    const have = () => quest().steps.map((s) => s.have);
-    const { edda } = game.state.entities;
-    const see = (who: typeof edda) => {
-      stand(who.pos.x + 1, who.pos.z + 1);
-      use(who.id);
-      advance(100);
-    };
-    expect(quest().status).toBe('offered');
-    findHunter();
-    advance(100);
-    expect(have()).toEqual([1, 0, 0, 0, 0]);
-    game.state.told.push('edda-hello');
-    see(edda);
-    expect(have()).toEqual([1, 1, 0, 0, 0]);
-    game.state.flags.ogreDefeated = true;
-    const { door } = game.cfg.zone.mine;
-    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') e.state = 'dead';
-    stand(door.x, door.z - 3);
-    use('mine-door');
-    advance(1500);
-    p.bag[0] = { item: 'silk', count: 3 };
-    advance(100);
-    expect(have()).toEqual([1, 1, 1, 3, 0]);
-    p.bag[0].count = 4;
-    advance(100);
-    expect(quest().status).toBe('active');
-    see(edda);
-    expect(quest().status).toBe('done');
   });
 });
 
@@ -137,7 +76,6 @@ describe('the quiver', () => {
   it('fills before the bag, is used after it, and tips out and back', () => {
     const { game, advance, p, fletch, mark, shoot, arrows } = setup();
     game.state.stash.wood = game.state.stash.ore = 50;
-    p.gold = 50;
     for (let i = 0; i < 2; i++) fletch();
     expect(p.quiver).toBe(30);
     expect(p.bag[0]).toEqual({ item: 'arrow', count: 10 });

@@ -1,7 +1,6 @@
 // Static world geometry shared by the core (authoritative validation, AI) and
 // the client (movement prediction, rendering). No Three.js imports here.
 import type { Rect, JobConfig, ZoneConfig } from './config';
-import { onWagon } from './road';
 import type { Below, Vec2 } from './types';
 
 export interface Circle {
@@ -88,8 +87,6 @@ export const inRect = (p: Vec2, r: Rect) => p.x >= r.minX && p.x <= r.maxX && p.
 /** How far from its middle a stream has worn the ground down, and how deep the water is. In meters. */
 const VALLEY = 3.6;
 const BED = 0.3;
-/** Of a house, along its front and from front to back. */
-const HOUSE = { w: 6.6, d: 5.2 };
 
 export interface Stream {
   /** The middle of it, a point to every meter or so, and how high the water stands there. */
@@ -105,7 +102,7 @@ export class World {
   readonly zone: ZoneConfig;
   readonly walkable: Rect[];
   readonly circles: Circle[] = [];
-  /** Those who live in town, who take up room too. */
+  /** Those who have come to the camp, and what they came with, which take up room too. */
   people: Circle[] = [];
   readonly boxes: Box[] = [];
   readonly trees: DecorTree[] = [];
@@ -115,15 +112,16 @@ export class World {
 
   constructor(zone: ZoneConfig, jobs: JobConfig[] = []) {
     this.zone = zone;
-    const { town, road } = zone;
+    const { town } = zone;
     this.walkable = [zone.forest, town, town.pass, ...zone.crypt.interior.rooms, ...zone.mine.interior.rooms];
-    this.level = [town, town.pass, town.hollow, road.level];
+    this.level = [town, town.pass];
 
     // Structures get small colliders so the player walks around them.
     for (const s of zone.structures) {
       if (s.structure === 'stash') this.circles.push({ x: s.x, z: s.z, r: 0.9 });
       if (s.structure === 'board') this.circles.push({ x: s.x, z: s.z, r: 0.8 });
       if (s.structure === 'campfire') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
+      if (s.structure === 'map') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
     }
     const { bank, interior } = zone.crypt;
     this.boxes.push(...bank);
@@ -137,15 +135,9 @@ export class World {
     const mine = zone.mine.interior;
     for (const p of mine.props) this.circles.push({ x: p.x, z: p.z, r: 0.35 });
     for (const c of mine.cocoons) this.circles.push({ x: c.x, z: c.z, r: c.r });
-    this.circles.push(...zone.mill.solid, ...town.trees, { ...town.well, r: 1.1 }, { ...zone.mill.wheel, r: 1.1 });
-    for (const c of zone.camps) this.circles.push({ ...c.fire, r: 0.8 }, ...c.tents.map((t) => ({ x: t.x, z: t.z, r: 1.3 })));
+    this.circles.push(...town.trees, { ...town.well, r: 1.1 }, { ...town.tent, r: 1.4 });
     this.boxes.push(...town.solid);
-    for (const h of town.houses) {
-      const [w, d] = Math.abs(Math.sin(h.yaw)) > 0.7 ? [HOUSE.d, HOUSE.w] : [HOUSE.w, HOUSE.d];
-      this.boxes.push({ minX: h.x - w / 2, maxX: h.x + w / 2, minZ: h.z - d / 2, maxZ: h.z + d / 2 });
-    }
-    // The wagon that brought the player, and its mules
-    for (const ahead of [-1.1, 0, 1.1, 3.4, 4.6]) this.circles.push({ ...onWagon(road, { x: road.stop, z: road.z }, { x: 0, z: ahead }), r: 0.95 });
+    for (const c of zone.camps) this.circles.push({ ...c.fire, r: 0.8 }, ...c.tents.map((t) => ({ x: t.x, z: t.z, r: 1.3 })));
     for (const j of jobs) this.circles.push({ x: j.x, z: j.z, r: 0.85 });
     // Gatherable trees and rocks block movement; herbs do not.
     for (const n of [...zone.nodes, ...mine.nodes]) {
@@ -156,7 +148,6 @@ export class World {
     this.streams = [];
     for (const { way, pond } of zone.streams) this.streams.push(this.runStream(way, pond));
     this.generateTrees();
-    this.lineRoad();
   }
 
   /** Lets the water find its level: below the ground on both sides, and never uphill. */
@@ -232,7 +223,7 @@ export class World {
       attempts++;
       const x = forest.minX + 3 + rand() * (forest.maxX - forest.minX - 6);
       const z = forest.minZ + 3 + rand() * (forest.maxZ - forest.minZ - 6);
-      if (Math.abs(x) < 6 && z < 24) continue; // the track out of town
+      if (Math.abs(x) < 6 && z < 24) continue; // the track out of camp
       if (keepClear.some((c) => Math.hypot(c.x - x, c.z - z) < c.r)) continue;
       if (spots.some((t) => Math.hypot(t.x - x, t.z - z) < 3.2)) continue;
       const scale = 0.8 + rand() * 0.6;
@@ -262,41 +253,21 @@ export class World {
       border(forest.minX - 3 - rand() * 6, z);
       border(forest.maxX + 3 + rand() * 6, z);
     }
-    // Behind the houses, but for the road and the way the stream goes
-    const { level } = this.zone.road;
-    for (let z = town.minZ - 6; z <= town.maxZ + 4; z += s) {
-      if (z > level.minZ - 3 && z < level.maxZ + 3) continue;
-      border(town.minX - 3 - rand() * 7, z);
-      border(town.maxX + 3 + rand() * 7, z);
+    // Close in round the camp
+    for (let z = town.minZ - 2; z <= town.maxZ + 2; z += s) {
+      border(town.minX - 2.5 - rand() * 4, z);
+      border(town.maxX + 2.5 + rand() * 4, z);
     }
-    for (let x = town.minX - 6; x <= town.maxX + 6; x += s) if (x < town.hollow.minX || x > town.hollow.maxX) border(x, town.minZ - 3 - rand() * 7);
-  }
-
-  /** The woods along the road, out of town both ways. They come after all the others, which are known by their number. */
-  private lineRoad() {
-    const { town, road } = this.zone;
-    const { trees, z } = road;
-    const rand = mulberry32(trees.seed);
-    const spots: Vec2[] = [];
-    for (let i = 0; i < trees.count * 8 && spots.length < trees.count; i++) {
-      const out = 4 + rand() * 90;
-      const p = { x: rand() < 0.5 ? town.minX - out : town.maxX + out, z: z + (rand() - 0.5) * 70 };
-      const scale = 0.85 + rand() * 0.75;
-      if (Math.abs(p.z - z) < trees.openHalfWidth + rand() * 3.5 || spots.some((t) => dist(t, p) < 3.4) || (this.toStream(p)?.gap ?? 9) < 2.6) continue;
-      spots.push(p);
-      this.trees.push({ ...p, scale, border: true });
+    for (let x = town.minX - 6; x <= town.maxX + 6; x += s) border(x, town.minZ - 2.5 - rand() * 5);
+    // And a few deep all the way round that, so that there is no seeing out
+    for (let i = 0; i < 90; i++) {
+      const [x, z] = [(rand() - 0.5) * 110, town.minZ + 30 - rand() * 75];
+      if (distToRect(x, z, town) > 9 && z < this.zone.forest.minZ - 8) border(x, z, 1);
     }
   }
 
-  /** Where feet go: on the ground, or on the bridge over it. */
+  /** Gentle rolling terrain, flat in camp, rising past the edges of what can be walked. */
   heightAt(x: number, z: number): number {
-    const { bridge: b } = this.zone.town;
-    const across = Math.abs(x - b.x) / b.halfLength;
-    return across < 1 && Math.abs(z - b.z) < b.halfWidth ? 0.1 + 0.16 * (1 - across * across) : this.groundAt(x, z);
-  }
-
-  /** Gentle rolling terrain, flat in town, rising past the edges of what can be walked. */
-  groundAt(x: number, z: number): number {
     if (this.below({ x, z })) return 0;
     // Level ground at the crypt's door, and a hillside that has slid down over the rest of it.
     const b = this.zone.crypt.building;
@@ -329,7 +300,7 @@ export class World {
     return h;
   }
 
-  /** Whether this is where nothing comes that means any harm: the town, and the open ground before the woods. */
+  /** Whether this is where nothing comes that means any harm: the camp, and the open ground before the woods. */
   inTown(p: Vec2): boolean {
     return p.z < this.zone.forest.minZ && !this.below(p);
   }
@@ -354,7 +325,7 @@ export class World {
     return inRect(p, this.zone.forest);
   }
 
-  /** Clamp a point onto the walkable area (town, forest, and the open ground between). */
+  /** Clamp a point onto the walkable area (camp, forest, and the open ground between). */
   clampWalkable(p: Vec2): Vec2 {
     if (this.walkable.some((r) => inRect(p, r))) return p;
     let best = p;

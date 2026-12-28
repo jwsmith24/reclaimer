@@ -17,15 +17,6 @@ export const useGltf = (path: string): GLTF => useLoader(GLTFLoader, modelUrl(pa
 export const ALL_MODELS = [
   'hero.glb',
   'folk/bess.glb',
-  'folk/anna.glb',
-  'folk/joss.glb',
-  'folk/wick.glb',
-  'folk/edda.glb',
-  'folk/pell.glb',
-  'folk/garrick.glb',
-  'folk/nessa.glb',
-  'folk/tam.glb',
-  'folk/hob.glb',
   'creatures/wolf.glb',
   'creatures/ogre.glb',
   'creatures/goblin.glb',
@@ -38,8 +29,8 @@ export const ALL_MODELS = [
   ...['silverleaf', 'silverleaf_cut', 'young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
   ...['grass', 'fern', 'bramble', 'deadwood'].map((n) => `forest/${n}.glb`),
   ...[
-    ...['house_a', 'house_b', 'office', 'store', 'well', 'bridge', 'campfire', 'log_seat', 'chest', 'board', 'barrel', 'crate', 'crate_open', 'sacks'],
-    ...['lumber_yard', 'saw', 'mill_sound', 'mill_saw', 'mill_wheel', 'mill_wheel_frame', 'forge', 'weapon_rack', 'tan_frame', 'hide_scraped', 'study'],
+    ...['well', 'campfire', 'log_seat', 'chest', 'board', 'barrel', 'crate', 'crate_open', 'sacks'],
+    ...['forge', 'weapon_rack', 'workbench', 'tan_frame', 'hide_scraped', 'map_table'],
     ...['road_wagon', 'road_wheel', 'road_camp', 'tent', 'tent_torn', 'totem', 'totem_burnt', 'mine', 'mine_boards', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
   ...[

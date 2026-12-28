@@ -74,12 +74,6 @@ export interface UiState {
   bagOpen: boolean;
   mapOpen: boolean;
   questsOpen: boolean;
-  /** Quests kept off the tracker. New ones are tracked. */
-  untracked: string[];
-  /** Quests as they were taken on or picked to be tracked, latest first. There is only room to show a few. */
-  lately: string[];
-  /** Has asked to be set down, and will be once it has gone dark. */
-  alighting: boolean;
   debugOpen: boolean;
   helpOpen: boolean;
   /** Played with fingers rather than a mouse. */
@@ -103,9 +97,6 @@ export const uiStore = createStore<UiState>({
   bagOpen: !touchFirst,
   mapOpen: false,
   questsOpen: false,
-  untracked: [],
-  lately: [],
-  alighting: false,
   debugOpen: false,
   helpOpen: !touchFirst,
   touch: touchFirst,
@@ -123,11 +114,5 @@ export function useUi<T>(select: (s: UiState) => T): T {
 export const setUi = (patch: Partial<UiState>) => uiStore.set((s) => ({ ...s, ...patch }));
 
 onGameEvent((e) => {
-  if (e.type === 'questStarted') {
-    // The same notice may have been taken before, and kept off the tracker then.
-    const but = (ids: string[]) => ids.filter((id) => id !== e.questId);
-    const { lately, untracked } = uiStore.get();
-    setUi({ lately: [e.questId, ...but(lately)], untracked: but(untracked) });
-  }
   if (e.type === 'openPanel') setUi({ panel: { kind: e.panel, structureId: e.structureId, sourceIds: e.sourceIds, talk: e.talk }, mapOpen: false, questsOpen: false });
 });

@@ -3,7 +3,7 @@ import { loadConfig } from './config';
 import { Game } from './game';
 import { readSave, SAVE_VERSION, type Save } from './save';
 import { fromCode, toCode } from './saveCode';
-import type { EnemyEntity, ItemId, PlayerEntity } from './types';
+import type { EnemyEntity, PlayerEntity } from './types';
 
 const START = 1_000_000;
 const cfg = loadConfig();
@@ -35,16 +35,13 @@ function underWay() {
   Object.assign(p.equipment, { mainHand: 'ironBlade', neck: 'morvaneAmulet', ranged: 'huntersBow' });
   Object.assign(p, { quiver: 12, gold: 37, deaths: 2, hp: 140, pos: { x: 3, z: 40 }, yaw: 1, cooldowns: { mercy: START + 900_000, kick: START - 5 } });
   Object.assign(state.stash, { wood: 12, silk: 3 });
-  Object.assign(state.flags, { hunterFound: true, tombUnsealed: true, amuletFound: true });
-  const wolves = state.quests.find((q) => q.id === 'wolves')!;
-  wolves.readyAt = START + 30_000;
+  Object.assign(state.flags, { fireLit: true, hunterFound: true, tombUnsealed: true, amuletFound: true });
   state.map.explored[17] = 1;
   state.felledTrees[4] = START + 100_000;
   const node = Object.values(state.entities).find((e) => e.type === 'node')!;
   if (node.type === 'node') node.readyAt = START + 40_000;
   const wolf = state.entities['pack-a-wolf-0'] as EnemyEntity;
   Object.assign(wolf, { state: 'dead', hp: 0, respawnAt: START + 90_000, loot: [{ item: 'pelt', count: 1 }], lootOwnerId: p.id });
-  state.quests.find((q) => q.id === 'hunter')!.status = 'active';
   game.tick();
   return { game, clock, node };
 }
@@ -91,48 +88,16 @@ describe('saving', () => {
     expect(later.state.entities[node.id]).toMatchObject({ readyAt: 0 });
   });
 
-  it('keeps the ogre dead, his key on him, and the quest that far along', () => {
+  it('keeps the ogre dead, and his key on him', () => {
     const { game } = at(START);
     const ogre = game.state.entities.ogre as EnemyEntity;
     (game as unknown as { onOgreDefeated(): void }).onOgreDefeated();
     Object.assign(ogre, { state: 'dead', hp: 0, respawnAt: null, loot: [{ item: 'mineKey', count: 1 }], lootOwnerId: 'player-1' });
-    game.state.quests.find((q) => q.id === 'mine')!.status = 'active';
     game.tick();
-    const quests = structuredClone(game.state.quests);
     const { game: later } = reopen(game.save(), START + 86_400_000);
     later.tick();
     expect(later.state.entities.ogre).toMatchObject({ state: 'dead', loot: [{ item: 'mineKey', count: 1 }] });
-    expect(later.state.quests).toEqual(quests);
     expect(later.state.map.hexes.find((h) => h.id === 'ridge')!.status).toBe('teaser');
-  });
-
-  it('lets whoever had the contract before there was an opening go on with it, and sends anybody else to the forge', () => {
-    const old = (told: string[], mine: number[]) => {
-      const { game } = at(START);
-      const save = JSON.parse(JSON.stringify(game.save())) as Save;
-      Object.assign(save, { version: 4, told, quests: [{ id: 'mine', status: 'active', have: mine, readyAt: 0 }] });
-      const again = reopen(save, START).game;
-      again.tick();
-      return Object.fromEntries(again.state.quests.map((q) => [q.id, q]));
-    };
-    const met = old(['pell-hello'], [1, 1, 0, 0, 0]);
-    expect(met.gear.status).toBe('done');
-    expect(met.mine).toMatchObject({ status: 'active', steps: [{ have: 1 }, { have: 0 }, { have: 0 }, { have: 0 }] });
-    const fresh = old([], [0, 0, 0, 0, 0]);
-    expect(fresh.gear.status).toBe('active');
-    expect(fresh.mine.status).toBe('offered');
-  });
-
-  it('turns a wooden sword from before into a worn one, wherever it was', () => {
-    const { game } = underWay();
-    const old = JSON.parse(JSON.stringify(game.save())) as Save;
-    Object.assign(old, { version: 3 });
-    Object.assign(old.hero.equipment, { mainHand: 'woodenSword' });
-    old.hero.bag[0] = { item: 'woodenSword' as ItemId, count: 1 };
-    const { hero: h } = readSave(old, cfg) as Save;
-    expect(h.equipment.mainHand).toBe('wornBlade');
-    expect(h.bag[0]).toEqual({ item: 'wornBlade', count: 1 });
-    expect(h.gold).toBe(old.hero.gold);
   });
 
   it('holds a meal for as long as the game is closed', () => {
@@ -154,10 +119,14 @@ describe('saving', () => {
     hero(game).pos = { x: 5, z: 50 };
     die(game);
     game.tick();
+    hero(game).pos = { ...game.state.entities.board.pos };
+    game.handle({ type: 'acceptQuest', entityId: hero(game).id, questId: game.state.quests[0].id });
     const { game: later } = reopen(game.save(), START + 1000);
     later.tick();
     expect(later.state.entities['bag-1']).toEqual(game.state.entities['bag-1']);
     expect(later.state.rumors.find((r) => r.pointsTo === 'bag-1')!.text).toBe(game.state.rumors.find((r) => r.pointsTo === 'bag-1')!.text);
+    expect(later.state.quests).toEqual(game.state.quests);
+    expect(later.state.quests[0].status).toBe('active');
     hero(later).equipment.mainHand = 'wornBlade';
     die(later);
     expect(later.state.entities['bag-2']).toBeDefined();
@@ -176,7 +145,7 @@ describe('saving', () => {
   it('does not leave you waiting when another clock was ahead', () => {
     const { game } = underWay();
     const { game: behind } = reopen(game.save(), START - 7_200_000);
-    expect(behind.state.quests.find((q) => q.id === 'wolves')!.readyAt! - behind.now).toBe(30_000);
+    expect((behind.state.entities['pack-a-wolf-0'] as EnemyEntity).respawnAt! - behind.now).toBe(90_000);
   });
 });
 
@@ -184,8 +153,8 @@ describe('reading a save', () => {
   it('refuses what is not one, and one from a newer game', () => {
     for (const bad of [null, 'hello', [], {}, { version: 'x' }, { version: 1 }]) expect(readSave(bad, cfg)).toBe('unreadable');
     expect(readSave({ ...at(START).game.save(), version: SAVE_VERSION + 1 }, cfg)).toBe('newer');
-    // From when the player owned the place
-    expect(readSave({ ...at(START).game.save(), version: 2 }, cfg)).toBe('outdated');
+    // From when the camp was a town
+    for (const version of [2, 5]) expect(readSave({ ...at(START).game.save(), version }, cfg)).toBe('outdated');
   });
 
   it('makes do with a broken one', () => {

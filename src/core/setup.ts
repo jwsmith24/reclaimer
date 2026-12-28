@@ -1,5 +1,4 @@
 // Builds the initial game state from the zone layout.
-import { storyQuests } from './quests';
 import type { GameConfig } from './config';
 import type {
   EnemyEntity,
@@ -156,7 +155,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     stash: { wood: 0, ore: 0, herb: 0, pelt: 0, meat: 0, silk: 0 },
     felledTrees: {},
     rumors: [],
-    quests: storyQuests(cfg),
+    quests: [],
     map: {
       hexes: [
         { id: 'town', name: zone.town.name, q: 0, r: 1, status: 'revealed' },
@@ -168,11 +167,10 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, amuletFound: false, hunterFound: false, bowMended: false },
+    flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, amuletFound: false, hunterFound: false, fireLit: false },
     told: [],
     jobs: [],
     seal: null,
-    road: null,
     stats: { autoAttackDamage: 0, abilityDamage: 0, enemiesKilled: 0, bagsRecovered: 0 },
     tuning: {
       energyRegen: cfg.player.energyRegenPerSecond,

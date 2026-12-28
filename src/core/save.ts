@@ -1,26 +1,18 @@
 // Saved progress. A save holds only what the player did: what things are worth, how
 // hard they hit and where they stand still comes from the config, so tuning reaches
 // old saves too. Whatever is read back is checked, since it may be old or edited.
-import { escortOf } from './interact';
 import { stackCap } from './bag';
 import type { GameConfig } from './config';
 import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic, MATERIALS, UPGRADES } from './types';
-import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, Quest, Stats, UpgradeId, Vec2 } from './types';
+import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, Stats, UpgradeId, Vec2 } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 5;
-/** By version: turns a save of that version into the next. Up to 2 the player was lord of an outpost, and there is no making a hired hand of that. */
-const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
-  // There were wooden swords, worn, carried or lying in a dropped pack.
-  3: (old) => JSON.parse(JSON.stringify(old).replaceAll('"woodenSword"', '"wornBlade"')) as Record<string, unknown>,
-  // Pell gave out the contract for the mine at once. Whoever has it already is past being sent to the forge.
-  4: (old) => {
-    const told = arr(old.told);
-    const met = told.includes('pell-hello');
-    const quests = arr(old.quests).map(obj).map((q) => (q.id === 'mine' ? { ...q, status: met ? q.status : 'offered', have: arr(q.have).slice(1) } : q));
-    return met ? { ...old, told: [...told, 'pell-ready'], quests: [...quests, { id: 'gear', status: 'done', have: [1, 1, 5, 1, 1] }] } : { ...old, quests };
-  },
-};
+export const SAVE_VERSION = 6;
+/**
+ * By version: turns a save of that version into the next. Up to 5 the player was a hired hand in a town, with other
+ * people's work to do, and there is no making this game of that.
+ */
+const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
 
 export interface Save {
   version: number;
@@ -45,9 +37,8 @@ export interface Save {
   flags: GameState['flags'];
   told: string[];
   jobs: string[];
-  /** Whoever is out with the player comes back beside them. */
-  escorting: boolean;
-  quests: { id: string; status: Quest['status']; have: number[]; readyAt: number }[];
+  /** Those the player has taken on, by id. */
+  quests: string[];
   /** Packs dropped on dying, each with what the board says of it. */
   packs: { id: string; pos: Vec2; items: BagSlot[]; droppedAt: number; rumor: string }[];
   /** Enemies lying dead: when each comes back, if it does, and what is still on it. */
@@ -59,7 +50,7 @@ export interface Save {
   stats: Stats;
 }
 
-export function makeSave(state: GameState, cfg: GameConfig): Save {
+export function makeSave(state: GameState): Save {
   const p = state.entities[state.playerId] as PlayerEntity;
   const { now } = state;
   const all = Object.values(state.entities);
@@ -70,8 +61,7 @@ export function makeSave(state: GameState, cfg: GameConfig): Save {
     playedMs: now - state.startedAt,
     hero: {
       name: p.name,
-      // There is no going back to the road.
-      pos: state.road ? cfg.zone.respawnPoint : p.pos,
+      pos: p.pos,
       yaw: p.yaw,
       hp: p.hp,
       bag: p.bag,
@@ -87,8 +77,7 @@ export function makeSave(state: GameState, cfg: GameConfig): Save {
     flags: state.flags,
     told: state.told,
     jobs: state.jobs,
-    escorting: !!escortOf(state, cfg)?.escort.following,
-    quests: state.quests.map((q) => ({ id: q.id, status: q.status, have: q.steps.map((s) => s.have), readyAt: q.readyAt ?? 0 })),
+    quests: state.quests.filter((q) => q.status === 'active').map((q) => q.id),
     packs: all
       .filter((e): e is BagEntity => e.type === 'bag')
       .map((b) => ({ id: b.id, pos: b.pos, items: b.items, droppedAt: b.droppedAt, rumor: state.rumors.find((r) => r.pointsTo === b.id)?.text ?? '' })),
@@ -180,16 +169,11 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       tombUnsealed: flags.tombUnsealed === true || flags.amuletFound === true,
       amuletFound: flags.amuletFound === true,
       hunterFound: flags.hunterFound === true,
-      bowMended: flags.bowMended === true,
+      fireLit: flags.fireLit === true,
     },
     told: cfg.people.flatMap((x) => x.talks.map((t) => t.id)).filter((id) => arr(s.told).includes(id)),
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
-    escorting: s.escorting === true,
-    quests: arr(s.quests).flatMap((v) => {
-      const q = obj(v);
-      const status = q.status;
-      return has(['offered', 'active', 'done'] as const, status) ? [{ id: str(q.id), status, have: arr(q.have).map((n) => int(n)), readyAt: num(q.readyAt) }] : [];
-    }),
+    quests: arr(s.quests, 100).map((id) => str(id)),
     packs: arr(s.packs, 100).flatMap((v) => {
       const b = obj(v);
       const items = slots(b.items);

@@ -54,8 +54,6 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
       return { text: `${nameOf(e.entityId)} ${isGoblin(e.entityId) ? 'shrieks' : 'howls'} for help!`, kind: 'warn' };
     case 'died':
       return e.entityId === me ? { text: 'You die.', kind: 'death' } : { text: `${nameOf(e.entityId)} dies.`, kind: 'death' };
-    case 'said':
-      return { text: `${nameOf(e.entityId)}: “${e.text.replace(/[“”]/g, "'")}”`, kind: 'say' };
     case 'itemAdded':
       return e.entityId === me ? { text: `You receive ${e.count} ${MAT_NAME[e.item] ?? e.item}.`, kind: 'loot' } : null;
     default:
