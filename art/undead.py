@@ -13,11 +13,11 @@ import bpy  # noqa: F401  (must load before mathutils)
 from mathutils import Vector as V, noise
 
 from body import Capsule, Creature, G, Lump, fuse
-from kit import mix, out_dir, shade
+from kit import mix, of, out_dir, shade
 
 OUT = out_dir("creatures")
-DARK, IVORY = (0.012, 0.010, 0.009), (0.36, 0.31, 0.20)
-LEATHER, RUST = (0.075, 0.048, 0.030), (0.130, 0.062, 0.034)
+DARK, IVORY = (0.012, 0.010, 0.009), of("bone", (0.36, 0.31, 0.20))
+LEATHER, RUST = of("leather", (0.075, 0.048, 0.030)), (0.130, 0.062, 0.034)
 
 
 def limbs(rows):
@@ -91,7 +91,7 @@ def heavier(p, k):
 
 def armed(o, rnd):
     """What a brute wears: somebody's cooking pot, half a door on its shoulder, and a young tree with nails in it."""
-    iron = (0.070, 0.064, 0.058)
+    iron = of("metal", (0.070, 0.064, 0.058))
     c = G(0, 1.150, 0.165)
     prof = [(0.165, -0.005), (0.158, 0.010), (0.160, 0.060), (0.145, 0.110), (0.095, 0.142), (0.004, 0.150)]
     tilt = lambda x, y, z: c + G(x, y - z * 0.18 + x * 0.10, z)
@@ -109,7 +109,7 @@ def armed(o, rnd):
     for s in (-1, 1):  # the pot's handles stick out like a second pair of ears
         o.b.tube([tilt(s * 0.158, 0.035, 0.045), tilt(s * 0.205, 0.045, 0.040), tilt(s * 0.205, 0.045, -0.030), tilt(s * 0.158, 0.035, -0.035)], [0.010] * 4, 5, shade(iron, 1.2))
     o.tie("head")
-    wood = (0.120, 0.088, 0.060)
+    wood = of("wood", (0.120, 0.088, 0.060))
     for k in range(3):
         a, b = G(0.150 + k * 0.052, 0.985 - k * 0.030, -0.110), G(0.156 + k * 0.052, 0.980 - k * 0.030, 0.150)
         o.b.box(a, b, 0.050, 0.018, shade(wood, 0.8 + 0.25 * k), 3, 0.004)
@@ -131,7 +131,7 @@ def armed(o, rnd):
 
 def with_bow(o, rnd):
     """An archer's: a bow of its own making in the left hand, one arrow with it, and more in a skin on its back."""
-    wood, gut, shaft = (0.110, 0.072, 0.042), (0.260, 0.235, 0.190), (0.200, 0.165, 0.115)
+    wood, gut, shaft = of("wood", (0.110, 0.072, 0.042)), (0.260, 0.235, 0.190), of("wood", (0.200, 0.165, 0.115))
     # It points down along the arm when the arm hangs, so it is upright and aimed ahead once the arm is up.
     at = lambda along, out=0.0, side=0.0: G(0.287 + side, 0.312 - out, 0.145 + along)
     bend = [(-0.50, -0.13), (-0.42, -0.045), (-0.24, 0.022), (-0.06, 0.012), (0.06, 0.012), (0.24, 0.022), (0.42, -0.045), (0.50, -0.13)]
@@ -195,10 +195,10 @@ def goblin(brute=False, archer=False):
     if brute:
         parts = [heavier(p, fat if p.bone not in ("head", "neck") else 1.0) for p in parts]
         parts += [Lump("spine", (0, 0.60, 0.065), (0.150, 0.125, 0.125)), Capsule("chest", (-0.13, 0.90, 0.0), 0.080, (0.13, 0.90, 0.0), 0.080)]
-    skin, deep, pale, sore = (0.128, 0.142, 0.082), (0.050, 0.056, 0.034), (0.215, 0.205, 0.130), (0.17, 0.070, 0.050)
+    skin, deep, pale, sore = of("skin", (0.128, 0.142, 0.082)), of("skin", (0.050, 0.056, 0.034)), of("skin", (0.215, 0.205, 0.130)), of("skin", (0.17, 0.070, 0.050))
 
     if brute:
-        skin, pale = (0.110, 0.112, 0.082), (0.190, 0.165, 0.115)
+        skin, pale = of("skin", (0.110, 0.112, 0.082)), of("skin", (0.190, 0.165, 0.115))
 
     def hide(p, n):
         x, y, z = p.x, p.z, -p.y
@@ -228,7 +228,7 @@ def goblin(brute=False, archer=False):
             if k:
                 o.spike(G(s * (x - 0.012), 0.995, z), G(s * (x - 0.012), 0.962, z + 0.002), 0.0075, shade(IVORY, 0.8), "head", 4)
         o.lump((s * 0.050, 1.082, 0.322), (0.026, 0.021, 0.020), DARK, "head", 6, 9)
-        o.lump((s * 0.050, 1.081, 0.331), (0.0165, 0.0145, 0.014), (0.66, 0.50, 0.08), "head", 5, 8)
+        o.lump((s * 0.050, 1.081, 0.331), (0.0165, 0.0145, 0.014), of("gloss", (0.66, 0.50, 0.08)), "head", 5, 8)
         o.lump((s * 0.049, 1.081, 0.3445), (0.0045, 0.010, 0.003), DARK, "head", 4, 6)
         # Ears: long, thin and torn
         droop = -0.015 if s > 0 else -0.055
@@ -265,7 +265,7 @@ def goblin(brute=False, archer=False):
     # The cleaver: somebody's hoe blade, once
     a, z = G(-0.285, 0.302, 0.075), G(-0.292, 0.300, 0.265)
     o.b.tube([a, a.lerp(z, 0.5), z], [0.012, 0.013, 0.012], 6, (0.12, 0.088, 0.06))
-    steel = (0.105, 0.095, 0.085)
+    steel = of("metal", (0.105, 0.095, 0.085))
     blade = [G(-0.292, 0.268, 0.255), G(-0.292, 0.232, 0.330), G(-0.292, 0.245, 0.500), G(-0.292, 0.300, 0.560), G(-0.292, 0.335, 0.470), G(-0.292, 0.332, 0.255)]
     o.tie("hand_r")
     quad(o, blade, steel, "hand_r", 0.006)
@@ -329,8 +329,8 @@ def zombie():
             parts.append(Capsule(hand, (s * 0.256, 0.760, z + 0.012), 0.008, (s * 0.244, 0.718, z + 0.020), 0.0055))
         parts.append(Capsule(hand, (s * 0.246, 0.850, 0.088), 0.010, (s * 0.238, 0.795, 0.112), 0.007))
 
-    skin, dark, bone = (0.155, 0.148, 0.112), (0.052, 0.045, 0.034), (0.330, 0.290, 0.200)
-    coat, trim, hose = (0.072, 0.026, 0.026), (0.150, 0.112, 0.045), (0.050, 0.046, 0.042)
+    skin, dark, bone = of("skin", (0.155, 0.148, 0.112)), (0.052, 0.045, 0.034), of("bone", (0.330, 0.290, 0.200))
+    coat, trim, hose = of("cloth", (0.072, 0.026, 0.026)), of("cloth", (0.150, 0.112, 0.045)), of("cloth", (0.050, 0.046, 0.042))
 
     def flesh(p, n):
         y, z = p.z, -p.y
@@ -361,7 +361,7 @@ def zombie():
             o.spike(G(s * x, 1.588, z), G(s * x, 1.604, z + 0.001), 0.0048, bone, "jaw", 4)
             o.spike(G(s * x, 1.622, z + 0.006), G(s * x, 1.604, z + 0.007), 0.0048, bone, "head", 4)
         o.lump((s * 0.031, 1.690, 0.166), (0.020, 0.0165, 0.018), DARK, "head", 6, 9)
-        o.lump((s * 0.031, 1.689, 0.1795), (0.0072, 0.0066, 0.005), (0.55, 0.85, 0.62), "head", 4, 7)
+        o.lump((s * 0.031, 1.689, 0.1795), (0.0072, 0.0066, 0.005), of("gloss", (0.55, 0.85, 0.62)), "head", 4, 7)
     for k in range(70):  # hair that kept growing
         a = rnd.uniform(-2.5, 2.5)
         q = G(math.sin(a) * 0.066, 1.755 + rnd.uniform(-0.02, 0.02), 0.075 - math.cos(a) * 0.070)

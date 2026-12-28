@@ -18,7 +18,7 @@ from hero import BONES, Looks, along, band, head_point, headed, skin_of
 from kit import UP, mix, of, out_dir, shade
 
 OUT = out_dir("folk")
-WOODEN, IRON, BRASS = (0.135, 0.088, 0.052), of("metal", (0.046, 0.046, 0.048)), of("metal", (0.200, 0.140, 0.055))
+WOODEN, IRON, BRASS = of("wood", (0.135, 0.088, 0.052)), of("metal", (0.046, 0.046, 0.048)), of("metal", (0.200, 0.140, 0.055))
 SHOE = of("leather", (0.050, 0.032, 0.021))
 
 

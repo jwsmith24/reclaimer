@@ -13,7 +13,7 @@ export function Rooms({ path, x }: { path: string; x: number }) {
   /** Where the hero is, as the camera sees it. */
   const hero = useMemo(() => ({ value: new THREE.Vector3(0, 0, -1) }), []);
   const { geometry, material } = useMemo(() => {
-    const material = forestMaterial();
+    const material = forestMaterial(0, false, 0, 0, true);
     // Walls show only from inside, so the camera can stand behind them and look in.
     material.side = THREE.FrontSide;
     // Any wall that still comes between the camera and the hero opens up around them.
