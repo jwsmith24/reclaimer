@@ -1,14 +1,14 @@
 [
   {
-    "id": "mine",
-    "name": "Clear the Mine",
+    "id": "gear",
+    "name": "Dressed for the Work",
     "kind": "contract",
     "from": "pell",
     "starts": true,
     "reward": {
-      "gold": 120
+      "gold": 10
     },
-    "lead": "The Frontier Mining Company has a mine it can't use. Make it safe for the miners. Payment when it's done, not before.",
+    "lead": "The company won't send anybody to its mine in a shirt. Get something made at the forge that a wolf can't bite through. The wolves will provide the material.",
     "steps": [
       {
         "text": "See Pell at the mining company's office",
@@ -18,7 +18,54 @@
         }
       },
       {
-        "text": "Find the old ore camp, far to the north-east",
+        "text": "See Joss Hadley at the forge, in the south-west corner of town",
+        "doneWhen": {
+          "type": "told",
+          "talk": "joss-hello"
+        }
+      },
+      {
+        "text": "Kill wolves in the meadow, north of town, and take their pelts",
+        "doneWhen": {
+          "type": "carrying",
+          "item": "pelt",
+          "count": 5,
+          "sure": true
+        }
+      },
+      {
+        "text": "Go back to Joss at the forge, and have a Wolfhide Jerkin made: 5 pelts and 10 gold",
+        "doneWhen": {
+          "type": "wearing",
+          "slot": "chest"
+        }
+      },
+      {
+        "text": "Show Pell what you are wearing",
+        "doneWhen": {
+          "type": "told",
+          "talk": "pell-ready"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mine",
+    "name": "Clear the Mine",
+    "kind": "contract",
+    "from": "pell",
+    "reward": {
+      "gold": 120
+    },
+    "when": {
+      "told": [
+        "pell-ready"
+      ]
+    },
+    "lead": "The Frontier Mining Company has a mine it can't use. Make it safe for the miners. Payment when it's done, not before.",
+    "steps": [
+      {
+        "text": "Take work from the notice board, and buy better gear with what it pays. Then find the old ore camp, far to the north-east",
         "doneWhen": {
           "type": "near",
           "place": "camp",
@@ -26,7 +73,7 @@
         }
       },
       {
-        "text": "Kill the ogre in front of the mine. Take on smaller work first, and get better gear than you came with",
+        "text": "Kill the ogre in front of the mine. The better your gear, the easier it goes",
         "doneWhen": {
           "type": "flag",
           "flag": "ogreDefeated"

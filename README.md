@@ -12,7 +12,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-You arrive in Harrow's Watch on the timber wagon, with a worn blade, five gold, and a contract from the mining company: clear out the old mine, so that miners can work it. J. Pell at the company's office has the details. The ogre in front of the mine is more than you can manage yet, so take smaller work from the notice board, put the money into gear, and go back for it. The town is safe. North of it is Thornwood, which isn't. The road and the hills beyond the forest are lost in mist, and that is as far as you can go.
+You arrive in Harrow's Watch on the timber wagon, with a worn blade, five gold, and a contract from the mining company: clear out the old mine, so that miners can work it. J. Pell at the company's office won't send you there in a shirt: get five pelts from the wolves in the meadow north of town, and have Joss at the forge make them into a jerkin. With that on, Pell gives you the contract. The ogre in front of the mine is still more than you can manage, so take smaller work from the notice board, put the money into gear, and go back for it. The town is safe. North of it is Thornwood, which isn't. The road and the hills beyond the forest are lost in mist, and that is as far as you can go.
 
 A short scene-setting card greets you once the world loads; sign the contract with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. If you have played before in this browser, it offers to continue instead. The ride can be skipped with a button.
 

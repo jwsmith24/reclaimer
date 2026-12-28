@@ -3,7 +3,7 @@
 import type { GameConfig } from './config';
 import { bagCount } from './bag';
 import { isMaterial } from './types';
-import type { GameState, PlayerEntity, Quest, QuestGoal, QuestStep, Rumor } from './types';
+import type { GameState, ItemId, PlayerEntity, Quest, QuestGoal, QuestStep, Rumor } from './types';
 import { dist, type World } from './world';
 
 export const stepNeeds = (g: QuestGoal) => (g.type === 'jobs' ? g.ids.length : g.type === 'slain' ? g.count : g.type === 'carrying' ? (g.count ?? 1) : 1);
@@ -38,6 +38,10 @@ export const isPayable = (q: Quest, who: string) => {
   return q.status === 'active' && last.goal.type === 'paid' && last.goal.who === who && q.steps.slice(0, -1).every(stepDone);
 };
 
+/** Whether a quest is short of this, and it is sure to be found. That goes on until the step after it is done, since it may be lost again. */
+export const isSought = (item: ItemId, state: GameState, p: PlayerEntity, cfg: GameConfig, world: World) =>
+  state.quests.some((q) => q.status === 'active' && q.steps.some(({ goal: g }, i) => g.type === 'carrying' && g.sure && g.item === item && currentStep(q) <= i + 1 && goalProgress(g, state, p, cfg, world) < stepNeeds(g)));
+
 /** What word of a dropped pack opens. */
 export const packQuest = (r: Rumor): Quest => ({
   id: `quest-${r.pointsTo}`,
@@ -56,6 +60,8 @@ export function goalProgress(g: QuestGoal, state: GameState, p: PlayerEntity, cf
       return +state.flags[g.flag];
     case 'carrying':
       return Math.min(stepNeeds(g), bagCount(p.bag, g.item) + (isMaterial(g.item) ? state.stash[g.item] : 0));
+    case 'wearing':
+      return +!!p.equipment[g.slot];
     case 'near':
       return +(dist(p.pos, cfg.zone[g.place]) <= g.range);
     case 'inside':

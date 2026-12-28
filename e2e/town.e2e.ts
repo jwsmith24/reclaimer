@@ -143,10 +143,10 @@ test('the goblins in the clearing are dealt with, totem and all', async ({ play,
   await expect.poll(async () => (await play.state()).gold).toBe(35);
 });
 
-test('the mine is cleared for Pell, who pays for it once', async ({ play, page }) => {
+test('the opening goes from Pell to the forge, to the wolves, and back to Pell for the contract', async ({ play, page }) => {
   await play.start('', 'pell');
-  // It is what you came for, so it is yours from the start.
-  await expect(page.locator('.quest-tracker')).toContainText('See Pell');
+  const tracker = page.locator('.quest-tracker');
+  await expect(tracker).toContainText('See Pell');
   await play.use('board', 'Read');
   await expect(play.modal).toContainText('See J. Pell first');
   await play.closeModal();
@@ -154,21 +154,45 @@ test('the mine is cleared for Pell, who pays for it once', async ({ play, page }
   await expect(play.modal).toContainText('The last one was taller');
   await play.say('Go on');
   await play.say("I'll see to it");
-  await expect(page.locator('.quest-tracker')).toContainText('Find the old ore camp');
+  await expect.poll(async () => (await play.state()).gold).toBe(15);
+  await expect(tracker).toContainText('See Joss Hadley at the forge');
+  // The mine can wait.
+  await expect(tracker).not.toContainText('Clear the Mine');
+  await play.use('joss', 'Turn in');
+  await play.say('Go on');
+  await play.say('Leave');
+  await expect(tracker).toContainText('Kill wolves in the meadow');
+  await play.give([{ item: 'pelt', count: 5 }]);
+  await expect(tracker).toContainText('have a Wolfhide Jerkin made');
+  await play.use('joss', 'Talk');
+  await play.say('Have something made');
+  await play.press(play.modal.getByRole('button', { name: 'Order Wolfhide Jerkin' }));
+  await play.closeModal();
+  await expect(tracker).toContainText('Show Pell');
+  await play.use('pell', 'Turn in');
+  await play.say('Go on');
+  await expect(play.modal).toContainText('more work on the board');
+  await play.say("I'll see to it");
+  await expect(page.locator('.quest-banner')).toContainText('Dressed for the Work');
+  await expect(page.locator('.quest-banner')).toContainText('Clear the Mine', { timeout: 15_000 });
+  await expect(tracker).toContainText('Take work from the notice board');
   await play.use('board', 'Read');
   await expect(play.modal.locator('.notice-card').first()).toBeVisible();
-  await play.closeModal();
+});
+
+test('the mine is cleared for Pell, who pays for it once', async ({ play, page }) => {
+  await play.start();
   await page.evaluate(() => {
     const { state } = window.__reclaimer.game;
     state.flags.ogreDefeated = true;
-    for (const s of state.quests.find((q) => q.id === 'mine')!.steps.slice(0, 3)) s.have = s.need;
+    for (const s of state.quests.find((q) => q.id === 'mine')!.steps.slice(0, 2)) s.have = s.need;
   });
   await play.use('nest-hall', 'Burn');
   await expect.poll(() => page.evaluate(() => window.__reclaimer.game.state.jobs)).toEqual(['nest-hall']);
   await page.evaluate(() => {
     const { state, cfg } = window.__reclaimer.game;
     state.jobs = cfg.jobs.map((j) => j.id);
-    const burnt = state.quests.find((q) => q.id === 'mine')!.steps[3];
+    const burnt = state.quests.find((q) => q.id === 'mine')!.steps[2];
     burnt.have = burnt.need;
   });
   await play.stand(0, -30);

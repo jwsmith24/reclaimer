@@ -10,15 +10,33 @@
         "id": "pell-hello",
         "close": "I'll see to it",
         "text": [
-          "“You're the reclaimer. The last one was taller.” He finds the page. “Pell, for the company. The mine is far up in the north-east, past the old ore camp. It has an ogre in it. In front of it, strictly. Behind the ogre, spiders.”",
-          "“Kill the one, burn the nests of the other, and my miners can go in. A hundred and twenty gold. No advance. The last one had an advance.” He looks at your sword for some time. “There's smaller work on the board. I should start there.”"
+          "“You're the reclaimer. The last one was taller.” He finds the page. “Pell, for the company. The mine is far up in the north-east. It has an ogre in front of it, and spiders behind the ogre. A hundred and twenty gold, once it hasn't. No advance. The last one had an advance.”",
+          "He looks at your shirt for some time. “The last one wore that, too. See Joss Hadley at the forge, in the south-west corner, and have something made that a wolf can't bite through. Ten gold, for the smith. That isn't an advance. It's equipment.”"
+        ],
+        "pays": 10
+      },
+      {
+        "id": "pell-ready",
+        "when": {
+          "told": [
+            "pell-hello"
+          ],
+          "wearing": [
+            "chest"
+          ]
+        },
+        "starts": "mine",
+        "close": "I'll see to it",
+        "text": [
+          "“Jerkin, one.” He ticks it. “Now it would take two bites. Ten gold for your trouble, and here is the contract: kill the ogre, burn the nests, and my miners can go in.”",
+          "“Not today, please. There's more work on the board, and it pays. Put it into a helmet, a shield, a better blade. The ogre goes easier on people who are hard to dent. It'll keep. That's the whole trouble with it.”"
         ]
       },
       {
         "id": "pell-done",
         "when": {
           "told": [
-            "pell-hello"
+            "pell-ready"
           ],
           "flags": [
             "ogreDefeated"
@@ -161,8 +179,8 @@
       {
         "id": "joss-hello",
         "text": [
-          "“Hadley. Smith. You bring the ore, you bring the money, and I do the part in the middle.”",
-          "“Hide's cheap. Iron isn't. People ask me why. I ask them to hold the hammer.”"
+          "“Hadley. Smith. You bring the hide, you bring the money, and I do the part in the middle.” He looks at your shirt. “People get buried in better.”",
+          "“Five wolf pelts, and I'll make you a jerkin. They're in the meadow, straight out of town to the north. They go about in twos and threes. Start with a two.”"
         ]
       }
     ],
@@ -171,12 +189,15 @@
         "text": "“Swords, always swords. Nobody ever wrote a ballad about a hinge.”"
       },
       {
+        "text": "“Hide's cheap. Iron isn't. People ask me why. I ask them to hold the hammer.”"
+      },
+      {
         "when": {
           "unless": [
             "ogreDefeated"
           ]
         },
-        "text": "“You fight in that? That's a shirt. People get buried in better.”"
+        "text": "“You fight in that? I've seen thicker soup.”"
       },
       {
         "text": "“I've eaten through two sieges. Bess's stew would have shortened both.”"

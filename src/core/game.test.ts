@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from './config';
 import { Game } from './game';
+import { pastOpening } from './testing';
 import type { EnemyEntity, GameEvent, Material, NodeEntity, PlayerEntity } from './types';
 
 function setup() {
@@ -492,6 +493,8 @@ describe('wolf loot', () => {
     for (const l of config.enemies.types.wolf.loot!) l.chance = chance;
     let t = 1_000_000;
     const game = new Game({ config, clock: () => t, seed: 5 });
+    // Until there is enough for a jerkin, pelts are not left to chance.
+    pastOpening(game);
     const p = game.state.entities[game.state.playerId] as PlayerEntity;
     const wolves = ids.map((id) => game.state.entities[id] as EnemyEntity);
     for (const w of wolves) {

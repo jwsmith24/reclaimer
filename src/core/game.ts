@@ -27,7 +27,7 @@ import type {
   StructureEntity,
   Vec2,
 } from './types';
-import { goalProgress, packQuest, stepDone } from './quests';
+import { goalProgress, isSought, packQuest, stepDone } from './quests';
 import { EQUIP_SLOTS, isFood, isGear, isMaterial, MATERIALS, type EquipSlot, type FoodId, isUpgrade, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { onWagon, seatAt, wagonAt } from './road';
 import { makeSave, type Save } from './save';
@@ -879,7 +879,7 @@ export class Game {
   private dropLoot(t: EnemyEntity, killer: PlayerEntity) {
     t.loot = [];
     for (const l of this.cfg.enemies.types[t.enemyType].loot ?? []) {
-      if (this.rand() < l.chance) t.loot.push({ item: l.item, count: this.randInt(l.min, l.max) });
+      if (this.rand() < (isSought(l.item, this.state, killer, this.cfg, this.world) ? 1 : l.chance)) t.loot.push({ item: l.item, count: this.randInt(l.min, l.max) });
     }
     const chance = this.cfg.abilities.abilities.shoot.arrowRecoverChance ?? 0;
     const whole = Array.from({ length: t.arrowsIn }, () => this.rand()).filter((r) => r < chance).length;
@@ -1606,8 +1606,10 @@ export class Game {
       for (const [m, n] of Object.entries(next.takes ?? {}) as [Material, number][]) this.state.stash[m] -= n - bagRemove(p.bag, m, n);
       if (next.gives) this.giveGear(p, next.gives);
       if (next.sets) this.state.flags[next.sets] = true;
-      if (next.starts) this.beginQuest(next.starts);
+      this.pay(p, next.pays ?? 0);
+      // One quest may end where the next begins.
       this.updateQuests();
+      if (next.starts) this.beginQuest(next.starts);
     }
     const small = who.smallTalk.flatMap((t, i) => (holds(t.when, this.state) ? [i] : []));
     const talk = next?.id ?? String(small[this.smallTalks++ % small.length]);

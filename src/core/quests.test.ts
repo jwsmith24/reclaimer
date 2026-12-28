@@ -4,6 +4,7 @@ import { Game } from './game';
 import { newsOf, noticesUp } from './interact';
 import { currentStep } from './quests';
 import { readSave } from './save';
+import { pastOpening } from './testing';
 import type { EnemyEntity, GameEvent, PlayerEntity, StructureEntity } from './types';
 
 let game: Game;
@@ -64,8 +65,7 @@ beforeEach(() => {
   now = 1_000_000;
   game = new Game({ clock: () => now, seed: 1 });
   events = [];
-  // Seen Pell already, as anybody has to before there is other work.
-  game.state.told.push('pell-hello');
+  pastOpening(game);
   run();
 });
 
@@ -79,17 +79,82 @@ describe('before Pell has been seen', () => {
     accept('wood');
     see('anna');
     see('anna');
-    expect(game.state.quests.filter((q) => q.status === 'active').map((q) => q.id)).toEqual(['mine']);
+    expect(game.state.quests.filter((q) => q.status === 'active').map((q) => q.id)).toEqual(['gear']);
     // Whoever keeps a shop still keeps it.
     events = [];
     see('joss');
     expect(events.flatMap((e) => (e.type === 'openPanel' ? [[e.structureId, e.talk]] : []))).toEqual([['joss', undefined]]);
     see('pell');
     expect(mark('pell')).toBeNull();
-    expect(currentStep(quest('mine'))).toBe(1);
+    expect(mark('joss')).toBe('turnIn');
+    expect(currentStep(quest('gear'))).toBe(1);
     expect(mark('anna')).toBe('quest');
     expect(mark('wick')).toBe('talk');
     expect(up()).toContain('wood');
+  });
+});
+
+describe('the opening', () => {
+  const order = () => {
+    go('joss');
+    p().pos = { ...p().pos, x: p().pos.x - 1 };
+    game.handle({ type: 'order', entityId: p().id, shop: 'forge', output: 'wolfhideJerkin' });
+    run();
+  };
+  const loot = (...ids: string[]) => {
+    kill(...ids);
+    return ids.flatMap((id) => (game.state.entities[id] as EnemyEntity).loot.filter((l) => l.item === 'pelt')).length;
+  };
+
+  it('goes from Pell to the forge, to the wolves and back, and ends with the contract for the mine', () => {
+    game = new Game({ clock: () => now, seed: 1 });
+    run();
+    const { gold } = p();
+    see('pell');
+    expect(p().gold).toBe(gold + 10);
+    expect(mark('pell')).toBeNull();
+    expect(quest('mine').status).toBe('offered');
+    expect(up()).not.toContain('mine');
+    see('joss');
+    expect(currentStep(quest('gear'))).toBe(2);
+    // Every one of them has a pelt, until there are enough.
+    const wolves = Object.values(game.state.entities).flatMap((e) => (e.type === 'enemy' && e.enemyType === 'wolf' ? [e.id] : []));
+    expect(loot(...wolves.slice(0, 5))).toBe(5);
+    p().bag[0] = { item: 'pelt', count: 5 };
+    run();
+    expect(currentStep(quest('gear'))).toBe(3);
+    expect(loot(...wolves.slice(5))).toBeLessThan(wolves.length - 5);
+    // Lost on the way back, they are to be had again.
+    p().bag[0] = null;
+    for (const id of wolves) Object.assign(game.state.entities[id], { state: 'idle', hp: 75 });
+    expect(loot(...wolves.slice(0, 5))).toBe(5);
+    p().bag[0] = { item: 'pelt', count: 5 };
+    order();
+    expect(p().equipment.chest).toBe('wolfhideJerkin');
+    expect(p().gold).toBe(gold);
+    expect(currentStep(quest('gear'))).toBe(4);
+    expect(mark('pell')).toBe('turnIn');
+    news();
+    see('pell');
+    expect(news()).toEqual(['questCompleted gear', 'questStarted mine']);
+    expect(p().gold).toBe(gold + 10);
+    expect(currentStep(quest('mine'))).toBe(0);
+  });
+
+  it('is not needed to have the ogre dead count', () => {
+    game = new Game({ clock: () => now, seed: 1 });
+    see('pell');
+    quiet();
+    (game.state.entities.ogre as EnemyEntity).state = 'idle';
+    kill('ogre');
+    burn('nest-hall', 'nest-side', 'nest-seam');
+    expect(mark('pell')).toBeNull();
+    p().equipment.chest = 'wolfhideJerkin';
+    run();
+    see('pell');
+    expect(mark('pell')).toBe('turnIn');
+    see('pell');
+    expect(quest('mine').status).toBe('done');
   });
 });
 
@@ -195,17 +260,17 @@ describe('the board', () => {
 describe('the contract', () => {
   it('runs from Pell to the ogre and the nests, and back for the money, and the miners go to work', () => {
     const { gold } = p();
-    expect(currentStep(quest('mine'))).toBe(1);
+    expect(currentStep(quest('mine'))).toBe(0);
     const { camp } = game.cfg.zone;
     quiet();
     p().pos = { x: camp.x, z: camp.z - 12 };
     run();
-    expect(currentStep(quest('mine'))).toBe(2);
+    expect(currentStep(quest('mine'))).toBe(1);
     (game.state.entities.ogre as EnemyEntity).state = 'idle';
     kill('ogre');
-    expect(currentStep(quest('mine'))).toBe(3);
+    expect(currentStep(quest('mine'))).toBe(2);
     see('pell');
-    expect(game.state.told).toEqual(['pell-hello']);
+    expect(game.state.told).toEqual(['pell-hello', 'pell-ready']);
     burn('nest-hall', 'nest-side', 'nest-seam');
     expect(mark('pell')).toBe('turnIn');
     news();
