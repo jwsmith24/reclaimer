@@ -13,6 +13,7 @@ import { FINEST, MIST_END, view } from './common';
 import { contacts, layContacts } from './contacts';
 import { Drizzle, standing } from './Forest';
 import { Folk } from './Folk';
+import { WindowHalos } from './Halo';
 import { Road } from './Road';
 import { MineDoor, MineInterior, OldHunter } from './Mine';
 import { Terrain } from './Terrain';
@@ -252,6 +253,9 @@ export function Scene() {
           <MineDoor />
         </group>
         <Contacts />
+        <group name="halos" visible={!below}>
+          <WindowHalos />
+        </group>
         {/* One of them can be taken underground. */}
         <Folk />
         <Underground below={below} />

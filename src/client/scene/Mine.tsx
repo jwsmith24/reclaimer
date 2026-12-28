@@ -7,6 +7,7 @@ import { config, useGame, world } from '../store';
 import { useGltf } from './assets';
 import { clickable } from './common';
 import { geometryOf, OwnModel } from './Forest';
+import { Halo } from './Halo';
 import { Jobs } from './Jobs';
 import { BareFloor, Lantern, Rooms } from './Rooms';
 
@@ -49,6 +50,7 @@ function Glowcaps() {
   return interior.glows.map(({ x, z }, i) => (
     <group key={i} position={[x, 0, z]}>
       <mesh geometry={geometry} material={material} rotation={[0, i * 2.1, 0]} raycast={() => null} />
+      <Halo kind="fungus" size={2.6} y={0.3} />
       <pointLight ref={(l) => void (lights.current[i] = l)} position={[0, 1.7, 0]} color={GLOW} distance={20} decay={1.35} />
     </group>
   ));

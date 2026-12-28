@@ -6,6 +6,8 @@ import { mulberry32 } from '../../core/world';
 
 /** The attribute they say it in, as the loader names it. */
 export const SURFACE = '_surface';
+/** Which of the surfaces is a lamp behind a pane. */
+export const LIT = 11;
 
 interface Surface {
   /** 0 is a mirror, 1 is chalk. */
@@ -36,6 +38,7 @@ const SURFACES: Surface[] = [
   { rough: 0.95, sky: 0.1, rim: 0.12, blotch: 0.4 }, // bark
   { rough: 0.8, sky: 0.2, rim: 0.12, pebble: 0.5, blotch: 0.4 }, // stone
   { rough: 0.55, sky: 0.25, rim: 0.12, blotch: 0.3 }, // bone
+  { rough: 0.9, sky: 0, rim: 0, blotch: 0 }, // lit: no body has any
 ];
 
 const floats = (of: (s: Surface) => number) => SURFACES.map((s) => of(s).toFixed(3)).join(', ');
@@ -241,6 +244,8 @@ interface Weathered {
   /** How wet it looks, and how sharp what shines on it is. */
   sheen: number;
   sharp: number;
+  /** How much light it gives off by itself. */
+  lit?: number;
 }
 
 /** In the order of `SURFACES` in art/kit.py. */
@@ -256,6 +261,7 @@ const WEATHERED: Weathered[] = [
   { tile: [0.8, 2], fibers: 1.5, blotch: 0.3, deep: 0, sheen: 0.2, sharp: 12 }, // bark
   { tile: [1.1, 1.1], pebble: 0.08, blotch: 0.85, deep: 0.012, sheen: 0.45, sharp: 22 }, // stone
   { tile: [0.4, 0.4], blotch: 0.35, deep: 0.001, sheen: 0.3, sharp: 25 }, // bone
+  { tile: [0.9, 0.9], blotch: 0.15, deep: 0, sheen: 0, sharp: 8, lit: 1 }, // lit
 ];
 
 const each = (of: (w: Weathered) => number) => `float[](${WEATHERED.map((w) => of(w).toFixed(4)).join(', ')})`;
@@ -264,7 +270,7 @@ const WORN = /* glsl */ `
 varying vec3 vWornAt; // Where it is in the grain: across, across, and the way the wood runs
 varying vec3 vWornSide; // Which way it faces, the same way
 varying vec4 vWorn; // fibers, pebble, weave, blotch
-varying vec3 vWet; // depth, sheen, sharpness
+varying vec4 vWet; // depth, sheen, sharpness, and how much light it gives off
 `;
 
 /**
@@ -289,7 +295,8 @@ export function weathered(s: { uniforms: Record<string, THREE.IUniform>; vertexS
     const float BLOTCHES[${WEATHERED.length}] = ${each((w) => w.blotch)};
     const float DEEP[${WEATHERED.length}] = ${each((w) => w.deep)};
     const float SHEEN[${WEATHERED.length}] = ${each((w) => w.sheen)};
-    const float SHARP[${WEATHERED.length}] = ${each((w) => w.sharp)};`,
+    const float SHARP[${WEATHERED.length}] = ${each((w) => w.sharp)};
+    const float GIVES[${WEATHERED.length}] = ${each((w) => w.lit ?? 0)};`,
   );
   s.vertexShader = swap(
     s.vertexShader,
@@ -304,7 +311,7 @@ export function weathered(s: { uniforms: Record<string, THREE.IUniform>; vertexS
       vWornAt = vec3(dot(position, one), dot(position, other), dot(position, way)) * vec3(ACROSS[kind], ACROSS[kind], ALONG[kind]);
       vWornSide = vec3(dot(normal, one), dot(normal, other), dot(normal, way));
       vWorn = vec4(runs ? FIBERS[kind] : 0.0, PEBBLES[kind], WEAVES[kind], BLOTCHES[kind]);
-      vWet = vec3(DEEP[kind], SHEEN[kind], SHARP[kind]);
+      vWet = vec4(DEEP[kind], SHEEN[kind], SHARP[kind], GIVES[kind]);
     }`,
   );
   let f = swap(s.fragmentShader, '#include <common>', `#include <common>\nuniform sampler2D uGrain;${WORN}${RAISED}`);
@@ -346,6 +353,7 @@ export function weathered(s: { uniforms: Record<string, THREE.IUniform>; vertexS
     f,
     '#include <lights_fragment_end>',
     `#include <lights_fragment_end>
+    totalEmissiveRadiance += vWet.w * diffuseColor.rgb;
     #if NUM_HEMI_LIGHTS > 0
       // The sky in the wet, where it is seen at a slant
       float wetEdge = 1.0 - abs(dot(normal, normalize(vViewPosition)));

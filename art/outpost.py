@@ -1071,7 +1071,7 @@ def strongbox():
 # The town
 
 DAUB = (0.265, 0.232, 0.172)
-GLOW = (0.560, 0.270, 0.070)  # a lamp behind a small pane
+GLOW = of("lit", (0.560, 0.270, 0.070))  # a lamp behind a small pane
 
 
 def window(b, x, y, z, s, lit=True):

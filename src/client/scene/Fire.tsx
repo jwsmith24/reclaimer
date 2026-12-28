@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { Halo } from './Halo';
 
 const NOISE = `
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -157,6 +158,7 @@ export function Flames() {
       {SHEETS.map(([x, z, w, height], i) => (
         <mesh key={i} geometry={p.sheet} material={p.flames[i]} position={[x, 0, z]} scale={[w, height, 1]} renderOrder={i + 1} frustumCulled={false} raycast={unseen} />
       ))}
+      <Halo kind="fire" size={3.4} y={0.55} />
       <points geometry={p.sparks} material={p.spark} frustumCulled={false} raycast={unseen} />
     </group>
   );
