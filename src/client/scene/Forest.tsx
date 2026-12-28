@@ -19,10 +19,14 @@ const wind = { value: 0 };
 /** Where the hero is, as the camera sees it, and how high the ground is there. */
 const hero = { at: { value: new THREE.Vector3(0, 0, -1) }, ground: { value: 0 } };
 
-/** Keeps track of the hero for everything with a window in it. */
+/** And on the map */
+const walker = { value: new THREE.Vector2() };
+
+/** Keeps track of the hero for everything with a window in it, and for what only grows near them. */
 export function HeroInView() {
   useFrame(({ camera }) => {
     const { x, z } = controller.pos;
+    walker.value.set(x, z);
     hero.ground.value = world.heightAt(x, z);
     hero.at.value.set(x, hero.ground.value + 1, z).applyMatrix4(camera.matrixWorldInverse);
   });
@@ -49,9 +53,10 @@ const WINDOW = `
  * Vertex-colored material for the forest models. Needles are single triangles with normals
  * that point out of the crown; the usual flip for back faces would turn half of them black.
  * `sway` bends the model in the wind, more the higher up a vertex is. `rim` is how brightly the
- * edges catch the sky, for bodies that have to stand out from the ground.
+ * edges catch the sky, for bodies that have to stand out from the ground. Instances further than `range`
+ * from the hero are left out, and sink away as they get there.
  */
-export function forestMaterial(sway = 0, windowed = false, rim = 0): THREE.MeshLambertMaterial {
+export function forestMaterial(sway = 0, windowed = false, rim = 0, range = 0): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     s.uniforms.uWind = wind;
@@ -77,6 +82,14 @@ export function forestMaterial(sway = 0, windowed = false, rim = 0): THREE.MeshL
         #endif`,
       );
     }
+    if (range) {
+      s.uniforms.uWalker = walker;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 uWalker;').replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        transformed *= 1.0 - smoothstep(${(range * 0.65).toFixed(2)}, ${range.toFixed(2)}, distance(instanceMatrix[3].xz, uWalker));`,
+      );
+    }
     if (!sway) return;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace(
       '#include <begin_vertex>',
@@ -91,7 +104,7 @@ export function forestMaterial(sway = 0, windowed = false, rim = 0): THREE.MeshL
       transformed.z += bend * 0.6 * sin(uWind * 0.7 + phase * 1.7);`,
     );
   };
-  m.customProgramCacheKey = () => `forest-${sway}-${windowed}-${rim}`;
+  m.customProgramCacheKey = () => `forest-${sway}-${windowed}-${rim}-${range}`;
   return m;
 }
 
@@ -343,11 +356,19 @@ export function Forest() {
 // --------------------------------------------------------------------------
 // Undergrowth: nothing here blocks movement or takes clicks
 
+/** How far off plants are drawn, in meters, and how wide the square patches are that they are drawn in. */
+const FAR = { range: 60, patch: 25 };
+/** Small things, only seen from close by, and closer still on a phone. */
+const CLOSE = uiStore.get().touch ? { range: 15, patch: 10 } : { range: 24, patch: 12 };
+
 const UNDERGROWTH = [
-  { name: 'grass', count: 9000, min: 0.7, max: 1.5, clear: 0.9, sway: 0.09 },
-  { name: 'fern', count: 900, min: 0.7, max: 1.3, clear: 1.6, sway: 0.03 },
-  { name: 'bramble', count: 260, min: 0.7, max: 1.2, clear: 2, sway: 0 },
-  { name: 'deadwood', count: 130, min: 0.7, max: 1.2, clear: 2.2, sway: 0 },
+  { name: 'grass', count: 9000, min: 0.7, max: 1.5, clear: 0.9, sway: 0.09, ...FAR },
+  { name: 'fern', count: 900, min: 0.7, max: 1.3, clear: 1.6, sway: 0.03, ...FAR },
+  { name: 'bramble', count: 260, min: 0.7, max: 1.2, clear: 2, sway: 0, ...FAR },
+  { name: 'deadwood', count: 130, min: 0.7, max: 1.2, clear: 2.2, sway: 0, ...FAR },
+  { name: 'grass', count: 30000, min: 0.4, max: 0.9, clear: 0.7, sway: 0.09, ...CLOSE },
+  { name: 'pebbles', count: 2600, min: 0.6, max: 1.4, clear: 0.7, sway: 0, ...CLOSE },
+  { name: 'litter', count: 5000, min: 0.7, max: 1.3, clear: 0.7, sway: 0, ...CLOSE },
 ];
 
 /** True where the ground should stay bare: the road, the ore camp, around ore and around what is worth finding. */
@@ -373,11 +394,7 @@ function kept(x: number, z: number) {
   return edge < 0 ? 0.6 : Math.max(0.16, 0.7 - edge * 0.07);
 }
 
-/** Plants are drawn in square patches this wide, and only the patches near the player. */
-const PATCH = 25;
-const UNDERGROWTH_RANGE = 60;
-
-function Scatter({ name, count, min, max, clear, sway, seed }: (typeof UNDERGROWTH)[number] & { seed: number }) {
+function Scatter({ name, count, min, max, clear, sway, range, patch, seed }: (typeof UNDERGROWTH)[number] & { seed: number }) {
   const gltf = useGltf(model(name));
   const patches = useMemo(() => {
     const rand = mulberry32(seed);
@@ -386,10 +403,10 @@ function Scatter({ name, count, min, max, clear, sway, seed }: (typeof UNDERGROW
     const up = new THREE.Vector3(0, 1, 0);
     const cells = new Map<string, { x: number; z: number; plants: THREE.Matrix4[] }>();
     const plant = (x: number, z: number, s: number, turn: number) => {
-      const cx = Math.floor(x / PATCH);
-      const cz = Math.floor(z / PATCH);
+      const cx = Math.floor(x / patch);
+      const cz = Math.floor(z / patch);
       let cell = cells.get(`${cx},${cz}`);
-      if (!cell) cells.set(`${cx},${cz}`, (cell = { x: (cx + 0.5) * PATCH, z: (cz + 0.5) * PATCH, plants: [] }));
+      if (!cell) cells.set(`${cx},${cz}`, (cell = { x: (cx + 0.5) * patch, z: (cz + 0.5) * patch, plants: [] }));
       q.setFromAxisAngle(up, turn);
       cell.plants.push(new THREE.Matrix4().compose(new THREE.Vector3(x, h(x, z), z), q, new THREE.Vector3(s, s, s)));
     };
@@ -418,10 +435,10 @@ function Scatter({ name, count, min, max, clear, sway, seed }: (typeof UNDERGROW
       const turn = rand() * Math.PI * 2;
       // Fallen branches are somebody's firewood by now.
       if (name === 'deadwood' && world.inTown({ x, z })) continue;
-      if (rand() < kept(x, z) * (name === 'grass' || name === 'fern' ? 0.7 : 0.25)) plant(x, z, s, turn);
+      if (rand() < kept(x, z) * (name === 'bramble' || name === 'deadwood' ? 0.25 : 0.7)) plant(x, z, s, turn);
     }
     const geometry = geometryOf(gltf);
-    const material = forestMaterial(sway);
+    const material = forestMaterial(sway, false, 0, range);
     return [...cells.values()].map((c) => {
       const mesh = new THREE.InstancedMesh(geometry, material, c.plants.length);
       c.plants.forEach((m, i) => mesh.setMatrixAt(i, m));
@@ -430,10 +447,10 @@ function Scatter({ name, count, min, max, clear, sway, seed }: (typeof UNDERGROW
       mesh.raycast = () => {};
       return { mesh, x: c.x, z: c.z };
     });
-  }, [gltf, count, min, max, clear, sway, seed]);
+  }, [gltf, count, min, max, clear, sway, range, patch, seed]);
   useFrame(() => {
     const { x, z } = controller.pos;
-    for (const p of patches) p.mesh.visible = Math.hypot(p.x - x, p.z - z) < UNDERGROWTH_RANGE;
+    for (const p of patches) p.mesh.visible = Math.hypot(p.x - x, p.z - z) < range + patch * 0.71;
   });
   return patches.map((p, i) => <primitive key={i} object={p.mesh} />);
 }
@@ -442,7 +459,7 @@ export function Undergrowth() {
   return (
     <>
       {UNDERGROWTH.map((u, i) => (
-        <Scatter key={u.name} {...u} seed={60 + i} />
+        <Scatter key={i} {...u} seed={60 + i} />
       ))}
     </>
   );
