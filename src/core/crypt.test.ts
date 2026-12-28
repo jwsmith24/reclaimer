@@ -38,15 +38,6 @@ function setup() {
   return { game, advance, skip, p, teleport, use, enemy, clearCrypt, takeAmulet, cast, clock: () => t };
 }
 
-/** Bess, who comes to a lit fire while you are away. */
-const bessOf = ({ game, teleport, advance }: Pick<ReturnType<typeof setup>, 'game' | 'teleport' | 'advance'>) => {
-  game.state.flags.fireLit = true;
-  for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', respawnAt: null });
-  teleport(0, 60);
-  advance(1100);
-  return game.state.entities.bess;
-};
-
 const errors = (events: GameEvent[]) => events.filter((e) => e.type === 'error').map((e) => (e as { message: string }).message);
 
 describe('directions', () => {
@@ -228,14 +219,17 @@ describe('the amulet', () => {
     expect(struck(g)).toBe(false);
   });
 
-  it('can not be sold', () => {
+  it('can not be broken down', () => {
     const g = setup();
     wear(g);
     g.game.handle({ type: 'unequip', entityId: g.p().id, slot: 'neck' });
     const i = g.p().bag.findIndex((s) => s?.item === 'morvaneAmulet');
-    const { pos } = bessOf(g);
-    g.teleport(pos.x, pos.z + 2);
-    g.game.handle({ type: 'sell', entityId: g.p().id, shop: 'wagon', bagIndex: i, item: 'morvaneAmulet' });
+    g.game.state.flags.fireLit = true;
+    for (const shop of ['forge', 'workbench'] as const) {
+      const { pos } = g.game.state.entities[shop];
+      g.teleport(pos.x, pos.z + 2);
+      g.game.handle({ type: 'salvage', entityId: g.p().id, shop, bagIndex: i, item: 'morvaneAmulet' });
+    }
     expect(g.p().bag[i]?.item).toBe('morvaneAmulet');
   });
 });
@@ -247,8 +241,8 @@ describe('grave goods', () => {
     for (const t of [types.wolf, types.goblin, types.spider, types.ogre]) for (const l of t.loot ?? []) expect(l.item).not.toMatch(/^burial/);
   });
 
-  it('stack in the bag, are no use to wear or stash, and are sold to Bess', () => {
-    const { game, p, teleport, enemy, advance } = setup();
+  it('stack in the bag, are no use to wear or stash, and are melted down at the forge', () => {
+    const { game, p, teleport, enemy } = setup();
     const send = (i: object) => game.handle({ entityId: p().id, ...i } as Parameters<typeof game.handle>[0]);
     const dead = Object.values(game.state.entities).filter((e): e is EnemyEntity => e.type === 'enemy' && e.enemyType === 'zombie').slice(0, 3);
     for (const { id } of dead) {
@@ -264,13 +258,14 @@ describe('grave goods', () => {
     send({ type: 'equip', bagIndex: 0 });
     expect(p().bag[0]).toEqual({ item: 'burialBuckle', count: 3 });
     p().bag[1] = { item: 'burialSword', count: 1 };
-    const bess = bessOf({ game, teleport, advance });
-    teleport(bess.pos.x, bess.pos.z + 2);
-    const { gold } = p();
-    send({ type: 'sell', shop: 'wagon', bagIndex: 0, item: 'burialBuckle' });
-    send({ type: 'sell', shop: 'wagon', bagIndex: 1, item: 'burialSword' });
+    const { forge } = game.state.entities;
+    teleport(forge.pos.x - 2, forge.pos.z);
+    game.state.flags.fireLit = true;
+    const { ore } = game.state.stash;
+    send({ type: 'salvage', shop: 'forge', bagIndex: 0, item: 'burialBuckle' });
+    send({ type: 'salvage', shop: 'forge', bagIndex: 1, item: 'burialSword' });
     const { relics } = game.cfg.items;
-    expect(p().gold - gold).toBe(3 * relics.burialBuckle.value + relics.burialSword.value);
+    expect(game.state.stash.ore - ore).toBe(3 * relics.burialBuckle.salvage.ore! + relics.burialSword.salvage.ore!);
     expect(p().bag.every((x) => !x)).toBe(true);
   });
 });

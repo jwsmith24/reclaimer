@@ -6,21 +6,27 @@
       "slot": "mainHand",
       "damage": 10,
       "description": "Chipped, dull, and third-hand. It has outlived everybody who carried it.",
-      "value": 3
+      "salvage": {
+        "ore": 1
+      }
     },
     "ironBlade": {
       "name": "Iron Blade",
       "slot": "mainHand",
       "damage": 14,
       "description": "Your own work. Bites deep enough for an ogre.",
-      "value": 18
+      "salvage": {
+        "ore": 5
+      }
     },
     "wolfhideJerkin": {
       "name": "Wolfhide Jerkin",
       "slot": "chest",
       "armor": 0.15,
       "description": "Stitched from Thornwood pelts. Turns a fang or two.",
-      "value": 5
+      "salvage": {
+        "pelt": 2
+      }
     },
     "ironAxe": {
       "name": "Iron Axe",
@@ -28,7 +34,10 @@
       "damage": 12,
       "axeTier": 2,
       "description": "Fells old pines, from your hand or your bag. A fair weapon, but no Iron Blade.",
-      "value": 16
+      "salvage": {
+        "ore": 4,
+        "wood": 1
+      }
     },
     "ironShield": {
       "name": "Iron Shield",
@@ -36,28 +45,39 @@
       "armor": 0.1,
       "blockChance": 0.1,
       "description": "Always up. Just carrying it on your arm turns blows aside.",
-      "value": 20
+      "salvage": {
+        "ore": 4,
+        "wood": 2
+      }
     },
     "ironArmor": {
       "name": "Iron Armor",
       "slot": "chest",
       "armor": 0.25,
-      "description": "Heavy plate over old leather. Built for ogres.",
-      "value": 40
+      "description": "Heavy plate over old leather, to the miners’ own pattern.",
+      "salvage": {
+        "ore": 8,
+        "pelt": 2
+      }
     },
     "ironHelmet": {
       "name": "Iron Helmet",
       "slot": "head",
       "armor": 0.1,
       "description": "Plain, dented, and much better than your skull.",
-      "value": 20
+      "salvage": {
+        "ore": 4,
+        "pelt": 1
+      }
     },
     "wolfhideHelmet": {
       "name": "Wolfhide Helmet",
       "slot": "head",
       "armor": 0.05,
       "description": "A fur hood with the ears left on.",
-      "value": 4
+      "salvage": {
+        "pelt": 1
+      }
     },
     "morvaneAmulet": {
       "name": "Morvane Amulet",
@@ -71,27 +91,36 @@
       "damage": 12,
       "grants": "shoot",
       "description": "Yew, strung with spider silk. It pulls true.",
-      "value": 15
+      "salvage": {
+        "wood": 2,
+        "silk": 2
+      }
     },
     "goblinBow": {
       "name": "Goblin Bow",
       "slot": "ranged",
       "damage": 8,
       "grants": "shoot",
-      "value": 5,
-      "description": "Green wood and gut. It shoots, mostly forward."
+      "description": "Green wood and gut. It shoots, mostly forward.",
+      "salvage": {
+        "wood": 2
+      }
     }
   },
   "relics": {
     "burialBuckle": {
       "name": "Corroded Buckle",
-      "description": "Morvane work, from when there was money for it. Mostly rust now.",
-      "value": 2
+      "description": "Morvane work, from when they had the iron to spare. The forge would find some good in it.",
+      "salvage": {
+        "ore": 1
+      }
     },
     "burialSword": {
       "name": "Rusted Burial Sword",
-      "description": "Buried with its owner, who had not finished with it. Too far gone to hold an edge.",
-      "value": 4
+      "description": "Buried with its owner, who had not finished with it. Too far gone to hold an edge, but iron is iron.",
+      "salvage": {
+        "ore": 2
+      }
     }
   },
   "food": {

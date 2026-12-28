@@ -26,9 +26,9 @@ export const GEAR = [
 export type GearId = (typeof GEAR)[number];
 export const EQUIP_SLOTS = ['mainHand', 'offHand', 'ranged', 'head', 'chest', 'neck'] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
-/** Things that open other things. They can't be stashed, worn, or sold. */
+/** Things that open other things. They can't be stashed, or worn. */
 export type KeyId = 'mineKey';
-/** Things buried with the dead. No use as they are: they are carried home and sold. */
+/** Things buried with the dead. No use as they are: they are carried home and broken down. */
 export const RELICS = ['burialBuckle', 'burialSword'] as const;
 export type RelicId = (typeof RELICS)[number];
 /** Cooked at the campfire, carried, and eaten for a while of extra strength. */
@@ -62,8 +62,8 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' |
 /** `oldTree` is the decor forest (world.trees); it never appears as a node entity. */
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider';
-export type ShopId = 'forge' | 'workbench' | 'wagon';
-export type StructureKind = 'stash' | 'board' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person' | 'job';
+export type ShopId = 'forge' | 'workbench';
+export type StructureKind = 'stash' | 'board' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'job';
 
 export interface Aura {
   id: 'slow' | 'ward' | 'fed';
@@ -120,8 +120,6 @@ export interface PlayerEntity extends BaseEntity {
   equipment: Record<EquipSlot, GearId | null>;
   /** Arrows in the quiver. Any more than it holds go in the bag. */
   quiver: number;
-  /** In a purse of its own, which is not lost with the rest. */
-  gold: number;
   upgrades: UpgradeId[];
   auras: Aura[];
   deaths: number;
@@ -185,8 +183,6 @@ export interface StructureEntity extends BaseEntity {
   name: string;
   /** Nothing to do here, or not yet: an opened tomb or strongbox, or a job that is done. */
   spent?: boolean;
-  /** For people: which way they face. */
-  yaw?: number;
 }
 
 export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | StructureEntity;
@@ -264,8 +260,6 @@ export interface GameState {
   quests: Quest[];
   map: MapState;
   flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; amuletFound: boolean; hunterFound: boolean; fireLit: boolean };
-  /** Ids of the talks had so far, in people.json. */
-  told: string[];
   /** Ids of the jobs that are done, in jobs.json. */
   jobs: string[];
   /** Once the tomb's seal has been cut into: how many seconds of it are done, and how many of the dead have come. */
@@ -293,7 +287,6 @@ export type Intent =
    */
   | { type: 'interact'; entityId: string; targetId?: string; lootAll?: boolean; treeIndex?: number }
   /** Hear what somebody has to say. Interacting with one who has a trade only asks what you came for. */
-  | { type: 'chat'; entityId: string; targetId: string }
   | { type: 'takeLoot'; entityId: string; sourceId: string; item: ItemId }
   | { type: 'equip'; entityId: string; bagIndex: number }
   /** Taking off the quiver tips its arrows into the bag. */
@@ -311,9 +304,8 @@ export type Intent =
   | { type: 'withdraw'; entityId: string; material: Material; count: number }
   /** Make something at the forge or the workbench, of the bag and the stash together. */
   | { type: 'order'; entityId: string; shop: ShopId; output: Wares }
-  | { type: 'buy'; entityId: string; shop: ShopId; item: ItemId }
-  /** Sells what is in a bag slot, all of it. `item` guards against the slot having changed since the click. */
-  | { type: 'sell'; entityId: string; shop: ShopId; bagIndex: number; item: ItemId }
+  /** Breaks down what is in a bag slot, all of it, for the materials in it. `item` guards against the slot having changed since the click. */
+  | { type: 'salvage'; entityId: string; shop: ShopId; bagIndex: number; item: ItemId }
   | { type: 'debug'; entityId: string; action: DebugAction };
 
 export type DebugAction =
@@ -324,7 +316,6 @@ export type DebugAction =
   | { kind: 'equipSet'; set: DebugGearSet }
   /** A Hunter's Bow and a full quiver. */
   | { kind: 'giveBow' }
-  | { kind: 'giveGold' }
   | { kind: 'giveAmulet' }
   | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'hunter' | 'insideMine' | 'raiders' | 'clearing' };
 
@@ -344,7 +335,7 @@ export type DebugKey =
 // ---------------------------------------------------------------------------
 // Events: core -> client
 
-export type PanelId = 'stash' | 'board' | 'shop' | 'map' | 'loot' | 'campfire' | 'hunter' | 'person';
+export type PanelId = 'stash' | 'board' | 'shop' | 'map' | 'loot' | 'campfire' | 'hunter';
 
 export type GameEvent =
   | {
@@ -382,18 +373,15 @@ export type GameEvent =
       structureId: string;
       /** For loot: every corpse whose items the window shows. */
       sourceIds?: string[];
-      /** For people: which talk of theirs this is, or which piece of small talk. */
-      talk?: string;
     }
   | { type: 'correction'; entityId: string; pos: Vec2; yaw: number }
   | { type: 'rumorAdded'; rumorId: string }
   | { type: 'rumorCleared'; rumorId: string }
   | { type: 'jobDone'; jobId: string }
   | { type: 'questStarted' | 'questCompleted'; questId: string; name: string }
-  /** Money in or out. */
-  | { type: 'gold'; entityId: string; amount: number }
-  /** Something was made, sold or bought. */
-  | { type: 'traded'; shop: ShopId; item: Wares; what: 'made' | 'bought' | 'sold' };
+  | { type: 'made'; shop: ShopId; item: Wares }
+  /** Something was broken down, and what was left of it is in the chest. */
+  | { type: 'salvaged'; shop: ShopId; item: ItemId; into: Partial<Record<Material, number>> };
 
 // ---------------------------------------------------------------------------
 // Channel messages: the shape a WebSocket would carry later.

@@ -21,6 +21,5 @@
   "meleeRange": 3.5,
   "autoAttackMultiplier": 1,
   "interactRange": 4,
-  "areaLootRadius": 10,
-  "startingGold": 5
+  "areaLootRadius": 10
 }

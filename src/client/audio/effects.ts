@@ -97,15 +97,13 @@ onGameEvent((e: GameEvent) => {
       return playTune('questStart', { volume: 0.7, over: true });
     case 'fireLit':
       return playTune('questDone', { over: true });
-    case 'gold':
-      return play('coins', { volume: 0.5 });
-    case 'traded': {
-      if (e.what !== 'made') return;
+    case 'made':
       // Iron is what all the digging was for.
       if (METAL.test(e.item)) playTune('built');
-      if (e.shop === 'forge') play('smith', { volume: 0.4 });
-      return play(e.shop === 'workbench' ? 'hammer' : 'done', { volume: 0.4 });
-    }
+      if (e.shop === 'forge') return play('smith', { volume: 0.4 });
+      return play('hammer', { volume: 0.4 });
+    case 'salvaged':
+      return play(e.shop === 'forge' ? 'smith' : 'hammer', { volume: 0.4 });
     case 'questCompleted':
       return play('done', { volume: 0.5 });
     case 'travelled':

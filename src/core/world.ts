@@ -102,8 +102,6 @@ export class World {
   readonly zone: ZoneConfig;
   readonly walkable: Rect[];
   readonly circles: Circle[] = [];
-  /** Those who have come to the camp, and what they came with, which take up room too. */
-  people: Circle[] = [];
   readonly boxes: Box[] = [];
   readonly trees: DecorTree[] = [];
   readonly streams: Stream[];
@@ -349,7 +347,7 @@ export class World {
     let x = p.x;
     let z = p.z;
     for (let iter = 0; iter < 3; iter++) {
-      for (const list of [this.circles, this.people, extra]) {
+      for (const list of [this.circles, extra]) {
         for (const c of list) {
           const dx = x - c.x;
           const dz = z - c.z;

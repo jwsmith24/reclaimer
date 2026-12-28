@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Game } from './game';
-import { nearestInteraction } from './interact';
 import { readSave } from './save';
 import type { EnemyEntity, GameEvent, PlayerEntity, StructureEntity, Vec2 } from './types';
 import { dist } from './world';
@@ -43,31 +42,14 @@ function reachable(g: Game) {
   return [...seen.values()];
 }
 
-/** Lights the fire and goes for a walk, which is when Bess comes. */
-const bessComes = () => {
-  game.state.flags.fireLit = true;
-  p().pos = { x: 0, z: 46 };
-  run(1.1);
-  p().pos = { ...game.cfg.zone.respawnPoint };
-  run(0.2);
-};
-
 describe('the camp', () => {
-  it('has everything where it can be walked up to, before and after the wagon comes', () => {
-    const { people, zone } = game.cfg;
-    const check = () => {
-      const spots = reachable(game);
-      const close = (at: Vec2, r: number) => spots.some((s) => dist(s, at) < r);
-      for (const s of zone.structures) expect(close(s, s.structure === 'shop' ? 2.4 : 3), s.id).toBe(true);
-      for (const n of zone.nodes.filter((n) => n.z < 5)) expect(close(n, 2.2), `tree at ${n.x}, ${n.z}`).toBe(true);
-      expect(close({ x: 0, z: 5 }, 1.5)).toBe(true);
-      return close;
-    };
-    check();
-    bessComes();
-    const close = check();
-    for (const who of people) expect(close(who, 1.6), who.id).toBe(true);
-    expect(close(zone.town.wagon, 2.6)).toBe(true);
+  it('has everything where it can be walked up to', () => {
+    const { zone } = game.cfg;
+    const spots = reachable(game);
+    const close = (at: Vec2, r: number) => spots.some((s) => dist(s, at) < r);
+    for (const s of zone.structures) expect(close(s, s.structure === 'shop' ? 2.4 : 3), s.id).toBe(true);
+    for (const n of zone.nodes.filter((n) => n.z < 5)) expect(close(n, 2.2), `tree at ${n.x}, ${n.z}`).toBe(true);
+    expect(close({ x: 0, z: 5 }, 1.5)).toBe(true);
   });
 
   it('has wood enough for the fire just outside', () => {
@@ -91,21 +73,6 @@ describe('the camp', () => {
     }
     expect(wolf.targetId).toBeNull();
     expect(p().hp).toBe(p().maxHp);
-  });
-
-  it('lets you trade at the wagon or with Bess by the fire', () => {
-    bessComes();
-    const { pos } = thing('bess');
-    expect(nearestInteraction(game.state, game.world, game.cfg, p().id, { x: pos.x - 1, z: pos.z - 1 })).toMatchObject({ entity: { id: 'bess' } });
-    const { wagon } = game.cfg.zone.town;
-    const beside = game.world.resolve({ x: wagon.x - 1.6, z: wagon.z }, 0.5);
-    expect(nearestInteraction(game.state, game.world, game.cfg, p().id, beside)).toMatchObject({ entity: { id: 'wagon' } });
-    p().gold = 50;
-    for (const at of [beside, { x: pos.x - 1, z: pos.z - 1 }]) {
-      p().pos = at;
-      game.handle({ type: 'buy', entityId: p().id, shop: 'wagon', item: 'arrow' });
-    }
-    expect(p().quiver).toBe(20);
   });
 });
 
@@ -147,43 +114,17 @@ describe('the fire', () => {
     game.handle({ type: 'interact', entityId: p().id, targetId: 'forge' });
     game.handle({ type: 'order', entityId: p().id, shop: 'forge', output: 'ironBlade' });
     run();
-    expect(events.some((e) => e.type === 'openPanel' || e.type === 'traded')).toBe(false);
+    expect(events.some((e) => e.type === 'openPanel' || e.type === 'made')).toBe(false);
     expect(events).toContainEqual(expect.objectContaining({ type: 'notice', message: game.cfg.zone.fire.coldForge }));
   });
 
-  it('brings Bess, but only while nobody is looking', () => {
-    const { comes } = game.cfg.people[0];
-    const told = () => events.filter((e) => e.type === 'notice' && e.message === comes.notice).length;
-    p().pos = { x: 0, z: 60 };
-    run(1.1);
-    expect(thing('bess')).toBeUndefined();
-    p().pos = { ...game.cfg.zone.respawnPoint };
+  it('is still lit after a save', () => {
     game.state.flags.fireLit = true;
-    run(30);
-    expect(thing('bess')).toBeUndefined();
-    p().pos = { x: 0, z: 46 };
-    run(1.1);
-    expect(thing('bess')).toBeDefined();
-    expect(thing('wagon')).toMatchObject({ structure: 'shop' });
-    expect(told()).toBe(0);
-    p().pos = { x: 0, z: -10 };
-    run(1.1);
-    run(1.1);
-    expect(told()).toBe(1);
-    // In the way, as anybody is
-    const { pos } = thing('bess');
-    expect(dist(game.world.resolve(pos, 0.5), pos)).toBeGreaterThan(0.3);
-  });
-
-  it('is still lit after a save, with Bess beside it', () => {
-    bessComes();
     const save = readSave(JSON.parse(JSON.stringify(game.save())), game.cfg);
     if (typeof save === 'string') throw new Error(save);
     game = new Game({ clock: () => now, seed: 1 });
     game.load(save);
     expect(game.state.flags.fireLit).toBe(true);
-    expect(thing('bess')).toBeDefined();
-    expect(thing('wagon')).toBeDefined();
   });
 });
 

@@ -7,11 +7,13 @@ test('the hero is called Reclaimer unless given a name', async ({ play, page }) 
   await expect(page.locator('.player-name')).toHaveText('Reclaimer');
 });
 
-test('the fire is lit with wood from the young pines, and Bess comes to the smoke', async ({ play, page }) => {
+test('the fire is lit with wood from the young pines, and lights the forge as well', async ({ play, page }) => {
   await play.start('', 'cold');
   await expect(page.locator('.zone-label')).toContainText("Harrow's Watch");
   const tracker = page.locator('.quest-tracker');
   await expect(tracker).toContainText('Chop wood');
+  await play.use('forge', 'Craft');
+  await expect(page.locator('.notices')).toContainText('Light the campfire first');
   await play.use('campfire', 'Light');
   await expect(page.locator('.notices')).toContainText('The ashes are years old');
   await play.use('tree', 'Chop');
@@ -21,49 +23,26 @@ test('the fire is lit with wood from the young pines, and Bess comes to the smok
   await play.use('campfire', 'Light');
   await expect(tracker).not.toContainText('A Cold Fire');
   await expect.poll(async () => (await play.state()).bag).toEqual([]);
-  await play.goAway();
-  await expect(page.locator('.notices')).toContainText('There is a wagon by the fire', { timeout: 15_000 });
-  const mark = page.locator('.person-plate', { hasText: 'Bess' }).locator('svg');
-  await expect(mark).toHaveCount(1);
-  await play.use('bess', 'Talk');
-  await expect(play.modal).toContainText('That your smoke?');
-  if (play.touch) await play.say('Go on');
-  else await page.keyboard.press('e');
-  await expect(play.modal).toContainText('I buy, I sell');
-  await expect(play.modal.getByRole('button', { name: 'Buy or sell' })).toBeInViewport({ ratio: 1 });
-  await play.closeModal();
-  await expect(mark).toHaveCount(0);
+  await play.use('forge', 'Craft');
+  await expect(play.modal).toContainText('Worn Blade');
 });
 
-test('Bess buys old gear and materials, with two presses, and never what is worn', async ({ play }) => {
+test('old gear and grave goods are broken down, with two presses, and never what is worn', async ({ play }) => {
   await play.start();
-  await play.give([{ item: 'wornBlade', count: 1 }, { item: 'burialBuckle', count: 3 }, { item: 'ore', count: 5 }, { item: 'wood', count: 5 }], {}, 0);
-  await play.use('bess', 'Talk');
-  await play.say('Go on');
-  await play.say('Buy or sell');
-  const rows = play.modal.locator('.sell-list .stash-row');
-  await expect(rows.locator('.stash-name')).toHaveText(['Worn Blade', 'Corroded Buckle ×3', 'Iron Ore ×5']);
-  await play.press(rows.first().getByRole('button'));
-  await expect(rows.first().getByRole('button')).toHaveText('Confirm');
-  expect((await play.state()).gold).toBe(0);
-  await play.press(rows.first().getByRole('button'));
-  await expect(rows).toHaveCount(2);
-  const { gold } = await play.state();
-  expect(gold).toBeGreaterThan(0);
-  await expect(play.modal.locator('.purse')).toContainText(`${gold} gold`);
-
-  // Everything at once leaves out what can be made into something.
-  await play.give([{ item: 'burialBuckle', count: 3 }, { item: 'wornBlade', count: 1 }, { item: 'ore', count: 5 }]);
-  await expect(rows).toHaveCount(3);
-  const all = play.modal.locator('.sell-list .chest-bar button');
-  await play.press(all);
-  await expect(all).toHaveText('Confirm');
-  await play.press(all);
+  await play.give([{ item: 'wornBlade', count: 1 }, { item: 'burialBuckle', count: 3 }, { item: 'wolfhideHelmet', count: 1 }, { item: 'ore', count: 5 }]);
+  await play.use('forge', 'Craft');
+  const rows = play.modal.locator('.salvage-list .stash-row');
+  await expect(rows.locator('.stash-name')).toHaveText(['Worn Blade', 'Corroded Buckle ×3']);
+  await expect(rows.last()).toContainText('3 iron ore');
+  const button = rows.last().getByRole('button');
+  await play.press(button);
+  await expect(button).toHaveText('Confirm');
+  expect((await play.state()).stash.ore).toBe(0);
+  await play.press(button);
   await expect(rows).toHaveCount(1);
-  expect(await play.state()).toMatchObject({ bag: ['ore 5'], mainHand: 'wornBlade' });
-  await play.give([], {}, 25);
-  await play.press(play.modal.getByRole('button', { name: 'Buy Roast Wolf' }));
-  await expect.poll(() => play.state()).toMatchObject({ bag: ['roastMeat 1'], gold: 20 });
+  expect(await play.state()).toMatchObject({ bag: ['wornBlade 1', 'wolfhideHelmet 1', 'ore 5'], mainHand: 'wornBlade', stash: { ore: 3 } });
+  // Miners' work, which nobody has shown you.
+  await expect(play.modal).not.toContainText('Iron Armor');
 });
 
 test('things are made by hand at the forge and the workbench', async ({ play }) => {

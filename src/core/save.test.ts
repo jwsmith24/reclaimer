@@ -33,7 +33,7 @@ function underWay() {
   p.upgrades = ['wolfhideSatchel'];
   p.bag = [{ item: 'ore', count: 7 }, null, { item: 'burialSword', count: 2 }, null, null, null, null, null, { item: 'mineKey', count: 1 }];
   Object.assign(p.equipment, { mainHand: 'ironBlade', neck: 'morvaneAmulet', ranged: 'huntersBow' });
-  Object.assign(p, { quiver: 12, gold: 37, deaths: 2, hp: 140, pos: { x: 3, z: 40 }, yaw: 1, cooldowns: { mercy: START + 900_000, kick: START - 5 } });
+  Object.assign(p, { quiver: 12, deaths: 2, hp: 140, pos: { x: 3, z: 40 }, yaw: 1, cooldowns: { mercy: START + 900_000, kick: START - 5 } });
   Object.assign(state.stash, { wood: 12, silk: 3 });
   Object.assign(state.flags, { fireLit: true, hunterFound: true, tombUnsealed: true, amuletFound: true });
   state.map.explored[17] = 1;
@@ -52,7 +52,7 @@ describe('saving', () => {
     const save = game.save();
     const again = reopen(save, START);
     expect(without(again.game.save())).toEqual(without(save));
-    expect(hero(again.game)).toMatchObject({ name: 'Ash', hp: save.hero.hp, quiver: 12, gold: 37, pos: { x: 3, z: 40 }, yaw: 1 });
+    expect(hero(again.game)).toMatchObject({ name: 'Ash', hp: save.hero.hp, quiver: 12, pos: { x: 3, z: 40 }, yaw: 1 });
     expect(again.game.state.entities['crypt-tomb']).toMatchObject({ spent: true });
     // The client only hears where the hero is, not a list of old news.
     expect(new Set(again.game.drainEvents().map((e) => e.type))).toEqual(new Set(['correction', 'travelled']));
@@ -161,7 +161,7 @@ describe('reading a save', () => {
     const save = readSave(
       {
         version: SAVE_VERSION,
-        hero: { name: 7, bag: [{ item: 'excalibur', count: 1 }, { item: 'wood', count: 1e9 }, 5], equipment: { mainHand: 'ironArmor', head: 'ironHelmet' }, hp: NaN, gold: 'all of it', upgrades: ['wings'] },
+        hero: { name: 7, bag: [{ item: 'excalibur', count: 1 }, { item: 'wood', count: 1e9 }, 5], equipment: { mainHand: 'ironArmor', head: 'ironHelmet' }, hp: NaN, upgrades: ['wings'] },
         stash: { wood: -4, ore: 'lots', herb: 2.7 },
         quests: [{ id: 'x' }],
         packs: [{ id: '__proto__', items: [] }],

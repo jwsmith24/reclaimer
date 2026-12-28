@@ -17,8 +17,6 @@ const VIEWS: Record<string, View> = {
   workbench: { x: -6.6, z: -23.4, yaw: -1.57, dist: 5 },
   map: { x: -2.6, z: -29, yaw: -2.6, pitch: 0.45, dist: 4 },
   board: { x: -3.6, z: -15.4, yaw: -0.4, dist: 5 },
-  wagon: { x: 5.6, z: -17.4, yaw: 1.1, dist: 7 },
-  bess: { x: 0.9, z: -23.4, yaw: -0.7, camYaw: -0.9, pitch: 0.2, dist: 3.5 },
   gate: { x: 0, z: 9, yaw: Math.PI, camYaw: Math.PI, pitch: 0.3, dist: 10 },
   clearing: { x: -52, z: 53, yaw: -0.75, dist: 9, pitch: 0.3 },
   raiders: { x: 50, z: 84, yaw: 0.7, dist: 9, pitch: 0.3 },

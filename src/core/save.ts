@@ -26,7 +26,6 @@ export interface Save {
     bag: (BagSlot | null)[];
     equipment: Record<EquipSlot, GearId | null>;
     quiver: number;
-    gold: number;
     upgrades: UpgradeId[];
     deaths: number;
     cooldowns: Partial<Record<AbilityId, number>>;
@@ -35,7 +34,6 @@ export interface Save {
   };
   stash: Record<Material, number>;
   flags: GameState['flags'];
-  told: string[];
   jobs: string[];
   /** Those the player has taken on, by id. */
   quests: string[];
@@ -67,7 +65,6 @@ export function makeSave(state: GameState): Save {
       bag: p.bag,
       equipment: p.equipment,
       quiver: p.quiver,
-      gold: p.gold,
       upgrades: p.upgrades,
       deaths: p.deaths,
       cooldowns: Object.fromEntries(Object.entries(p.cooldowns).filter(([, at]) => at > now)),
@@ -75,7 +72,6 @@ export function makeSave(state: GameState): Save {
     },
     stash: state.stash,
     flags: state.flags,
-    told: state.told,
     jobs: state.jobs,
     quests: state.quests.filter((q) => q.status === 'active').map((q) => q.id),
     packs: all
@@ -156,7 +152,6 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
         }),
       ) as Save['hero']['equipment'],
       quiver: int(h.quiver, stackCap('arrow', cfg.player.stackSize)),
-      gold: int(h.gold),
       upgrades,
       deaths: int(h.deaths),
       cooldowns: Object.fromEntries(Object.entries(times(h.cooldowns)).filter(([id]) => has(ABILITY_ORDER, id))),
@@ -171,7 +166,6 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       hunterFound: flags.hunterFound === true,
       fireLit: flags.fireLit === true,
     },
-    told: cfg.people.flatMap((x) => x.talks.map((t) => t.id)).filter((id) => arr(s.told).includes(id)),
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
     quests: arr(s.quests, 100).map((id) => str(id)),
     packs: arr(s.packs, 100).flatMap((v) => {

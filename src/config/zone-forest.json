@@ -5,7 +5,7 @@
     "paragraphs": [
       "A generation ago the eastern border gave way, and everyone east of it left in a hurry, or didn’t leave at all. Ask what came over and you’ll hear plague, or bandits, or a sudden change of subject.",
       "A few people go in anyway. Nobody sends them. They want to see what’s there, and they come back with whatever they can carry. They’re called reclaimers, which sounds better than the other words for it.",
-      "Harrow’s Watch was the last fire on the road. It has been out for years. You have a worn blade, five gold and the rest of the day."
+      "Harrow’s Watch was the last fire on the road. It has been out for years. You have a worn blade and the rest of the day."
     ],
     "prompt": "What are you called?"
   },
@@ -364,7 +364,7 @@
     "name": "Miners' Strongbox",
     "openSeconds": 2,
     "lockedMessage": "Locked, and too stout to break. Whoever holds the camp will have the key.",
-    "gold": 45
+    "found": "No wages. Only a smith's drawings, wrapped in oilcloth: how to make a suit of Iron Armor. You could follow them at the forge."
   },
   "hunter": {
     "x": -27,
@@ -509,11 +509,6 @@
         "r": 0.6
       }
     ],
-    "wagon": {
-      "x": 9.6,
-      "z": -15.4,
-      "yaw": 0.25
-    },
     "solid": [
       {
         "minX": -10.3,
@@ -742,7 +737,7 @@
     "wood": 3,
     "seconds": 2.5,
     "cold": "The ashes are years old. Three lengths of wood would get it going, and there are young pines on the way out.",
-    "lit": "The fire takes. Anybody within a day's walk can see the smoke, which is what it's for.",
+    "lit": "The fire takes. That is light, supper and a hot forge, which makes it the best address for thirty miles.",
     "coldForge": "Cold, like everything else here. Light the campfire first, and carry some over."
   }
 }

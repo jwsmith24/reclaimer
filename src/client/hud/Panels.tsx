@@ -1,19 +1,18 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
-import type { BagSlot, DebugKey, ItemId, Material, ShopId, StackPlace, Wares } from '../../core/types';
+import type { BagSlot, DebugKey, Material, ShopId, StackPlace, Wares } from '../../core/types';
 import { isFood, isGear, isMaterial, isUpgrade, MATERIALS } from '../../core/types';
-import { holds, nextTalk, stockOf, valueOf } from '../../core/interact';
+import { holds, salvageOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { charted, FINDS, isExplored, PLACES } from '../chart';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
-import { CoinIcon } from './icons';
 import { amountOf, slotProps, type Amount } from './Slots';
-import { foodStat, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow } from './Frames';
+import { foodStat, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow, partsOf } from './Frames';
 
-export function Modal({ title, onClose, children, wide, low }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; low?: boolean }) {
+export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
-    <div className={`modal ${wide ? 'wide' : ''} ${low ? 'low' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`modal ${wide ? 'wide' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
       <div className="modal-head">
         <span>{title}</span>
         <button className="close" onClick={onClose} aria-label="Close">
@@ -35,18 +34,16 @@ export function PanelRange() {
       const s = gameStore.get();
       const p = localPlayer(s);
       if (!ui.panel || !s || !p) return;
-      const { structureId: id } = ui.panel;
-      // Dealing with whoever keeps a shop is as good as standing at it.
-      const from = [id, config.shops[id as ShopId]?.keeper].flatMap((x) => s.entities[x ?? ''] ?? []);
-      if (!from.some((e) => dist(e.pos, p.pos) <= 9)) setUi({ panel: null });
+      const st = s.entities[ui.panel.structureId];
+      if (!st || dist(st.pos, p.pos) > 9) setUi({ panel: null });
     }, 250);
     return () => clearInterval(t);
   }, []);
   return null;
 }
 
-/** What it takes, counting what is in the bag as well as in the chest, and what is charged for it. */
-function Cost({ cost, gold }: { cost: Partial<Record<Material, number>>; gold?: number }) {
+/** What it takes, counting what is in the bag as well as in the chest. */
+function Cost({ cost }: { cost: Partial<Record<Material, number>> }) {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
   return (
@@ -59,19 +56,14 @@ function Cost({ cost, gold }: { cost: Partial<Record<Material, number>>; gold?: 
           </span>
         );
       })}
-      {gold !== undefined && (
-        <span className={p.gold >= gold ? 'ok' : 'short'}>
-          <CoinIcon /> {gold} gold
-        </span>
-      )}
     </span>
   );
 }
 
 // --------------------------------------------------------------------------
 
-/** Whatever is in the bag that somebody would pay for. Each needs a second click, since there is no undo. */
-function SellList({ shop }: { shop: ShopId }) {
+/** Whatever is in the bag that can be broken down here. Each needs a second click, since there is no undo. */
+function SalvageList({ shop }: { shop: ShopId }) {
   const bag = useGame((s) => localPlayer(s)!.bag);
   const [arming, setArming] = useState<string | null>(null);
   /** A button that has to be pressed twice. */
@@ -90,19 +82,14 @@ function SellList({ shop }: { shop: ShopId }) {
     </button>
   );
   const goods = bag.flatMap((s, bagIndex) => {
-    const value = s && valueOf(s.item, config);
-    return value ? [{ item: s.item, count: s.count, bagIndex, value: value * s.count }] : [];
+    const parts = s && salvageOf(s.item, config);
+    return parts?.at === shop ? [{ item: s!.item, count: s!.count, bagIndex, into: partsOf(parts.into, s!.count) }] : [];
   });
-  // Not materials: those are easily sold by mistake, and are what everything is made of.
-  const finds = goods.filter((g) => !isMaterial(g.item));
+  if (!goods.length) return null;
   return (
-    <div className="sell-list">
-      <div className="chest-bar">
-        <span className="wo-title">Sell from your bag</span>
-        {finds.length > 1 && <span className="stash-actions">{twice(`all ${finds.map((g) => g.bagIndex)}`, 'Sell finds', () => finds.forEach(({ bagIndex, item }) => sendIntent({ type: 'sell', shop, bagIndex, item })))}</span>}
-      </div>
-      {!goods.length && <p className="hint">Nothing in your bag she would pay for. She takes old gear, whatever the dead were buried in, and most of what the forest has, but not wood.</p>}
-      {goods.map(({ item, count, bagIndex, value }) => {
+    <div className="salvage-list">
+      <div className="wo-title">Break down</div>
+      {goods.map(({ item, count, bagIndex, into }) => {
         const key = `${bagIndex}-${item}`;
         return (
           <div key={key} className="stash-row">
@@ -111,11 +98,12 @@ function SellList({ shop }: { shop: ShopId }) {
               {MAT_NAME[item]}
               {count > 1 && ` ×${count}`}
             </span>
-            <span className="hint sell-price">{value} gold</span>
-            <span className="stash-actions">{twice(key, 'Sell', () => sendIntent({ type: 'sell', shop, bagIndex, item }))}</span>
+            <span className="hint salvage-parts">{into}</span>
+            <span className="stash-actions">{twice(key, 'Break down', () => sendIntent({ type: 'salvage', shop, bagIndex, item }))}</span>
           </div>
         );
       })}
+      <p className="hint">What comes of it goes in the camp chest.</p>
     </div>
   );
 }
@@ -211,67 +199,6 @@ function HunterPanel() {
   );
 }
 
-/** What to press for what somebody does, and where it leads. */
-function tradeOf(id: string) {
-  const { at, ask, greeting } = config.people.find((p) => p.id === id)!.trade;
-  return { greeting, ask, open: () => setUi({ panel: { kind: 'shop', structureId: at } }) };
-}
-
-/** Somebody with a trade, asking what you came for. */
-function TradePanel({ id }: { id: string }) {
-  const who = config.people.find((p) => p.id === id)!;
-  const trade = tradeOf(id);
-  const news = useGame((s) => !!nextTalk(who, s));
-  return (
-    <Modal title={who.name} onClose={close} low>
-      <p className="speech">{trade.greeting}</p>
-      <div className="row buttons">
-        <button className={news ? '' : 'primary'} onClick={trade.open}>
-          {trade.ask}
-        </button>
-        <button className={news ? 'primary' : ''} onClick={() => sendIntent({ type: 'chat', targetId: id })}>
-          {news ? 'Talk (something new)' : 'Talk'}
-        </button>
-        <button onClick={close}>Leave</button>
-      </div>
-    </Modal>
-  );
-}
-
-/** Somebody saying one thing at a time. */
-function PersonPanel({ id, talk }: { id: string; talk: string }) {
-  const who = config.people.find((p) => p.id === id)!;
-  const said = who.talks.find((t) => t.id === talk);
-  // As it was on opening, so that the button does not change under a finger.
-  const [more] = useState(() => !!said && !!nextTalk(who, gameStore.get()!));
-  const trade = tradeOf(id);
-  const [line, setLine] = useState(0);
-  const text = said?.text ?? [who.smallTalk[Number(talk)].text];
-  const last = line === text.length - 1;
-  const goOn = !last ? () => setLine(line + 1) : more ? () => sendIntent({ type: 'chat', targetId: id }) : close;
-  // E goes on as well, rather than starting to talk afresh.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyE') return;
-      e.stopImmediatePropagation();
-      if (!e.repeat) goOn();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  });
-  return (
-    <Modal title={who.name} onClose={close} low>
-      <p className="speech">{text[line]}</p>
-      <div className="row buttons">
-        <button className={!last || more || said?.close ? 'primary' : ''} onClick={goOn}>
-          {!last ? 'Go on' : more ? 'Go on' : (said?.close ?? 'Leave')}
-        </button>
-        {last && !more && <button onClick={trade.open}>{trade.ask}</button>}
-      </div>
-    </Modal>
-  );
-}
-
 /** Word of whatever you have lost. */
 function BoardPanel() {
   const rumors = useGame((s) => s.rumors);
@@ -307,9 +234,9 @@ function BoardPanel() {
 
 const statOf = (g: Wares) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : null);
 
-/** What can be made here, or what somebody sells and buys. */
+/** What can be made here, and what can be broken down. */
 function ShopPanel({ id }: { id: ShopId }) {
-  const { name, sells, buys } = config.shops[id];
+  const { name } = config.shops[id];
   const s = useGame((x) => x);
   const makes = config.shops[id].makes.filter((w) => holds(w.when, s));
   const p = localPlayer(s)!;
@@ -336,16 +263,9 @@ function ShopPanel({ id }: { id: ShopId }) {
   const canMake = (w: WareConfig) => Object.entries(w.input).every(([m, n]) => stockOf(s, p, m as Material) >= n);
   return (
     <Modal title={name} onClose={close}>
-      {buys && (
-        <p className="purse">
-          <CoinIcon /> You have {p.gold} gold
-        </p>
-      )}
-      {sells.length > 0 && <div className="wo-title">For sale</div>}
-      {sells.map((w) => row(w.item as Wares, w.count, <Cost cost={{}} gold={w.price} />, 'Buy', p.gold < w.price, () => sendIntent({ type: 'buy', shop: id, item: w.item as ItemId })))}
       {makes.map((w) => row(w.output, w.count ?? 1, <Cost cost={w.input} />, 'Make', !canMake(w), () => sendIntent({ type: 'order', shop: id, output: w.output })))}
       {makes.length > 0 && <p className="hint">What is in the camp chest counts too.</p>}
-      {buys && <SellList shop={id} />}
+      <SalvageList shop={id} />
     </Modal>
   );
 }
@@ -433,7 +353,7 @@ function CampfirePanel() {
   const p = localPlayer(s)!;
   return (
     <Modal title="Campfire" onClose={close}>
-      <p className="flavor">This is where you wake if you fall, with nothing in your hands but your money.</p>
+      <p className="flavor">This is where you wake if you fall, with nothing in your hands.</p>
       {config.items.campfireRecipes.map((r) => {
         const short = (Object.entries(r.cost) as [Material, number][]).find(([m, n]) => stockOf(s, p, m) < n)?.[0];
         return (
@@ -458,7 +378,7 @@ function CampfirePanel() {
           </div>
         );
       })}
-      <p className="hint">Materials come from your bag first, then from your chest.</p>
+      <p className="hint">Materials come from your bag first, then from the chest.</p>
     </Modal>
   );
 }
@@ -470,8 +390,6 @@ export function StructurePanels() {
   if (panel.kind === 'stash') return <StashPanel />;
   if (panel.kind === 'campfire') return <CampfirePanel />;
   if (panel.kind === 'hunter') return <HunterPanel />;
-  if (panel.kind === 'person' && !panel.talk) return <TradePanel id={panel.structureId} />;
-  if (panel.kind === 'person') return <PersonPanel key={panel.talk} id={panel.structureId} talk={panel.talk!} />;
   if (panel.kind === 'board') return <BoardPanel />;
   if (panel.kind === 'map') return <MapTablePanel />;
   if (panel.kind === 'shop') return <ShopPanel key={panel.structureId} id={panel.structureId as ShopId} />;
@@ -714,7 +632,6 @@ export function DebugPanel() {
             <button onClick={() => sendDebug({ kind: 'giveMaterials' })}>Give materials</button>
             <button onClick={() => sendDebug({ kind: 'killTarget' })}>Kill target</button>
             <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal, reset cooldowns</button>
-            <button onClick={() => sendDebug({ kind: 'giveGold' })}>Give 100 gold</button>
             <button onClick={() => sendDebug({ kind: 'giveBow' })}>Give bow and arrows</button>
             <button onClick={() => sendDebug({ kind: 'giveAmulet' })}>Give amulet, ready to use</button>
             <button onClick={() => sendDebug({ kind: 'equipSet', set: 'wolfhide' })}>Equip wolfhide + Iron Blade</button>

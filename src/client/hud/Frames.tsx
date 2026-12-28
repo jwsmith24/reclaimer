@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { arrowsOf, bagCount, stackCap } from '../../core/bag';
-import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, UpgradeId, Wares } from '../../core/types';
+import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, UpgradeId, Wares } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
-import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, nextTalk, stockOf, totalArmor, valueOf } from '../../core/interact';
-import { AmuletIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, CoinIcon, DoorIcon, FistIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, TalkIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, stockOf, totalArmor } from '../../core/interact';
+import { AmuletIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ScrollIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -282,16 +282,24 @@ const MAT_NAME = {
 } as Record<ItemId | Wares, string>;
 export { MAT_ICON, MAT_NAME };
 
+/** Materials in words, as in "5 iron ore and 1 wood". */
+export const partsOf = (into: Partial<Record<Material, number>>, times = 1) => (Object.entries(into) as [Material, number][]).map(([m, n]) => `${n * times} ${MAT_NAME[m].toLowerCase()}`).join(' and ');
+
+/** Where a thing can be broken down, and what into. */
+const partsTip = (item: ItemId) => {
+  const parts = salvageOf(item, config);
+  return parts ? `\nBreaks down at the ${parts.at} into ${partsOf(parts.into)}` : '';
+};
+
 export function BagPanel() {
   const open = useUi((u) => u.bagOpen);
   const bag = useGame((s) => localPlayer(s)!.bag);
-  const gold = useGame((s) => localPlayer(s)!.gold);
   const used = bag.filter(Boolean).length;
   const full = bag.every((s) => s && s.count >= config.player.stackSize);
   if (!open)
     return (
       <button className="bag-toggle" onClick={() => setUi({ bagOpen: true })}>
-        Bag (B) {used}/{bag.length} · <CoinIcon /> {gold}
+        Bag (B) {used}/{bag.length}
       </button>
     );
   return (
@@ -300,9 +308,6 @@ export function BagPanel() {
       <div className={`bag-panel ${full ? 'full' : ''}`}>
         <div className="panel-title">
           Bag <span className="dim">{used}/{bag.length} slots · B</span>
-        </div>
-        <div className="purse">
-          <CoinIcon /> {gold} gold
         </div>
         <div className="bag-grid">
           {bag.map((s, i) => {
@@ -313,7 +318,7 @@ export function BagPanel() {
                 {...slotProps(i, s)}
                 className={`bag-slot ${gear || s?.item === 'arrow' || (s && isFood(s.item)) ? 'gear' : ''}`}
                 aria-label={s ? MAT_NAME[s.item] : 'Empty'}
-                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${valueOf(s.item, config) ? `\nSells for ${valueOf(s.item, config)} gold` : ''}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\nDrag to move it${s.count > 1 ? ', with the right button for half' : ''}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}\nSells for ${valueOf(s.item, config)} gold` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${partsTip(s.item)}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\nDrag to move it${s.count > 1 ? ', with the right button for half' : ''}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}${partsTip(s.item)}` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
                 onClick={gear || s?.item === 'arrow' ? () => sendIntent({ type: 'equip', bagIndex: i }) : s && isFood(s.item) ? () => sendIntent({ type: 'eat', bagIndex: i }) : undefined}
               >
                 {s && (
@@ -449,39 +454,6 @@ export function Nameplates() {
         <Nameplate key={id} id={id} />
       ))}
     </>
-  );
-}
-
-/** The names of people nearby, with a mark over them if there is a reason to go and talk to them. */
-export function PersonPlates() {
-  const near = useGame((s) => {
-    const p = localPlayer(s)!;
-    return config.people
-      .flatMap((who) => {
-        const e = s.entities[who.id];
-        if (e?.type !== 'structure') return [];
-        const news = !!nextTalk(who, s);
-        return dist(e.pos, p.pos) < (news ? 40 : 14) ? [`${who.id} ${news ? 'news' : ''}`] : [];
-      })
-      .join();
-  });
-  return (near ? near.split(',') : []).map((n) => {
-    const [id, news] = n.split(' ');
-    return <PersonPlate key={id} id={id} news={!!news} />;
-  });
-}
-
-function PersonPlate({ id, news }: { id: string; news: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    overlay.register(id, ref.current, 1.95);
-    return () => overlay.register(id, null, 0);
-  }, [id]);
-  return (
-    <div ref={ref} className="nameplate person-plate">
-      {news && <TalkIcon />}
-      <div className="np-name">{config.people.find((who) => who.id === id)!.name}</div>
-    </div>
   );
 }
 
@@ -739,7 +711,6 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   cryptExit: { verb: 'Leave', icon: <DoorIcon /> },
   tomb: { verb: 'Push', icon: <TombIcon /> },
   hunter: { verb: 'Search', icon: <LanternIcon /> },
-  person: { verb: 'Talk', icon: <TalkIcon /> },
   mineDoor: { verb: 'Enter', icon: <PickaxeIcon /> },
   mineExit: { verb: 'Leave', icon: <DoorIcon /> },
   shop: { verb: 'Craft', icon: <HammerIcon /> },
@@ -750,7 +721,6 @@ const NODE_ICON: Record<string, ReactNode> = { tree: <AxeIcon />, rock: <Pickaxe
 export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked?: boolean } | null {
   const p = localPlayer(s);
   if (!p || p.cast) return null;
-  if (uiStore.get().panel?.kind === 'person') return null;
   const near = nearestInteraction(s, world, config, p.id, controller.pos);
   if (!near) return null;
   if (near.kind === 'tree') return { verb: 'Chop', icon: <AxeIcon />, locked: !canFellOldTrees(p, config) };
@@ -760,7 +730,6 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };
   if (e.type === 'structure') {
     if (e.structure === 'campfire' && !s.flags.fireLit) return { verb: 'Light', icon: <FlameIcon />, locked: stockOf(s, p, 'wood') < config.zone.fire.wood };
-    if (e.id === 'wagon') return { verb: 'Trade', icon: <PurseIcon /> };
     if (e.structure === 'tomb' && !s.flags.tombUnsealed) return { verb: 'Cut', icon: <TombIcon /> };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };

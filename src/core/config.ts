@@ -8,7 +8,6 @@ import shopsJson from '../config/shops.json';
 import zoneJson from '../config/zone-forest.json';
 import rumorsJson from '../config/rumors.json';
 import jobsJson from '../config/jobs.json';
-import peopleJson from '../config/people.json';
 import itemsJson from '../config/items.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
@@ -27,8 +26,8 @@ export interface GearConfig {
   axeTier?: number;
   /** An ability you have only while wearing this. */
   grants?: AbilityId;
-  /** What it sells for, in gold. One-of-a-kind gear can't be sold. */
-  value?: number;
+  /** What it breaks down into. One-of-a-kind gear can't be. */
+  salvage?: Partial<Record<Material, number>>;
   description: string;
 }
 
@@ -43,8 +42,8 @@ export interface ItemsConfig {
   /** Weapon damage with nothing in the main hand. */
   unarmedDamage: number;
   gear: Record<GearId, GearConfig>;
-  /** Grave goods, and what one sells for. */
-  relics: Record<RelicId, { name: string; description: string; value: number }>;
+  /** Grave goods, and what one breaks down into. */
+  relics: Record<RelicId, { name: string; description: string; salvage: Partial<Record<Material, number>> }>;
   /** Meals: what one adds to health and to energy every second, how many times as fast you recover between fights, and for how long. Another only starts the time again. */
   food: Record<FoodId, { name: string; description: string; health: number; energyPerSecond: number; restMultiplier: number; seconds: number }>;
   keys: Record<KeyId, { name: string; description: string }>;
@@ -184,16 +183,11 @@ export interface WareConfig {
   when?: When;
 }
 
-/** Somewhere to make things, or to buy and sell. */
+/** Somewhere to make things. */
 export interface ShopConfig {
   name: string;
-  /** Who runs it, by their id in people.json. The forge and the workbench are the player's own to use. */
-  keeper?: string;
   /** Made at once, of the player's own materials. */
   makes: WareConfig[];
-  sells: { item: ItemId; count: number; price: number }[];
-  /** What they give for materials. They take old gear and grave goods too, whose worth is in items.json. */
-  buys?: Partial<Record<Material, number>>;
 }
 
 export interface Rect {
@@ -310,8 +304,6 @@ export interface ZoneConfig {
     well: Vec2;
     tent: { x: number; z: number; yaw: number };
     trees: { x: number; z: number; r: number }[];
-    /** Where the trader's wagon stands, once there is one. */
-    wagon: { x: number; z: number; yaw: number };
   };
   /** What it takes to light the campfire the first time. `cold` is said when there isn't enough wood, and `coldForge` at the forge until then. */
   fire: { wood: number; seconds: number; cold: string; lit: string; coldForge: string };
@@ -322,7 +314,7 @@ export interface ZoneConfig {
   ogre: { id: string; x: number; z: number; yaw: number };
   camp: { x: number; z: number; radius: number; name: string };
   /** Holds the miners' last wages. The ogre carries its key. */
-  strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string; gold: number };
+  strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string; /** Said on opening it. */ found: string };
   hunter: HunterConfig;
   camps: CampConfig[];
   /** From crypt.json. */
@@ -350,23 +342,6 @@ export interface RumorsConfig {
   death: { templates: string[] };
 }
 
-/** Somebody who comes to the camp. */
-export interface PersonConfig {
-  id: string;
-  name: string;
-  x: number;
-  z: number;
-  yaw: number;
-  /** They come once this holds, while the player is away. The notice is for coming back to find them. */
-  comes: { when: When; notice: string };
-  /** What they do for you: at which structure, the button that asks for it, and what they say when you come up to them. */
-  trade: { at: ShopId; ask: string; greeting: string };
-  /** Each is had once. The first that can be had comes first. `close` is the button that ends it. */
-  talks: { id: string; when?: When; text: string[]; close?: string }[];
-  /** What they say otherwise, by turns. */
-  smallTalk: { when?: When; text: string }[];
-}
-
 /** Something to be put right, once. */
 export interface JobConfig {
   id: string;
@@ -391,7 +366,6 @@ export interface GameConfig {
   shops: Record<ShopId, ShopConfig>;
   zone: ZoneConfig;
   rumors: RumorsConfig;
-  people: PersonConfig[];
   jobs: JobConfig[];
 }
 
@@ -408,7 +382,6 @@ export function loadConfig(): GameConfig {
     shops: clone(shopsJson) as Record<ShopId, ShopConfig>,
     zone: clone({ ...zoneJson, crypt: cryptJson, mine: mineJson }) as unknown as ZoneConfig,
     rumors: clone(rumorsJson) as RumorsConfig,
-    people: clone(peopleJson) as PersonConfig[],
     jobs: clone(jobsJson) as JobConfig[],
   };
 }

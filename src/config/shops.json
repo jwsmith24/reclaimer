@@ -42,10 +42,14 @@
         "input": {
           "ore": 16,
           "pelt": 4
+        },
+        "when": {
+          "flags": [
+            "strongboxOpened"
+          ]
         }
       }
-    ],
-    "sells": []
+    ]
   },
   "workbench": {
     "name": "Workbench",
@@ -87,41 +91,6 @@
             "hunterFound"
           ]
         }
-      }
-    ],
-    "sells": []
-  },
-  "wagon": {
-    "name": "Bess's Wagon",
-    "keeper": "bess",
-    "makes": [],
-    "buys": {
-      "pelt": 2,
-      "ore": 1,
-      "herb": 1,
-      "meat": 1,
-      "silk": 3
-    },
-    "sells": [
-      {
-        "item": "roastMeat",
-        "count": 1,
-        "price": 5
-      },
-      {
-        "item": "herb",
-        "count": 3,
-        "price": 5
-      },
-      {
-        "item": "arrow",
-        "count": 10,
-        "price": 6
-      },
-      {
-        "item": "wornBlade",
-        "count": 1,
-        "price": 5
       }
     ]
   }

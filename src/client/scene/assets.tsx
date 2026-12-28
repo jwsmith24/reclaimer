@@ -16,12 +16,10 @@ export const useGltf = (path: string): GLTF => useLoader(GLTFLoader, modelUrl(pa
 /** Everything needed before play begins. The rooms under the ground are big, and follow once it has. */
 export const ALL_MODELS = [
   'hero.glb',
-  'folk/bess.glb',
   'creatures/wolf.glb',
   'creatures/ogre.glb',
   'creatures/goblin.glb',
   'creatures/goblinArcher.glb',
-  'creatures/mule.glb',
   'creatures/brute.glb',
   'creatures/zombie.glb',
   'creatures/spider.glb',
@@ -31,7 +29,7 @@ export const ALL_MODELS = [
   ...[
     ...['well', 'campfire', 'log_seat', 'chest', 'board', 'barrel', 'crate', 'crate_open', 'sacks'],
     ...['forge', 'weapon_rack', 'workbench', 'tan_frame', 'hide_scraped', 'map_table'],
-    ...['road_wagon', 'road_wheel', 'road_camp', 'tent', 'tent_torn', 'totem', 'totem_burnt', 'mine', 'mine_boards', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
+    ...['road_camp', 'tent', 'tent_torn', 'totem', 'totem_burnt', 'mine', 'mine_boards', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
   ...[
     ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],

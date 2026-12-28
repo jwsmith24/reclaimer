@@ -76,20 +76,11 @@ export class Play {
     });
   }
 
-  /** Begins a new game, with the fire lit and Bess beside it unless it is about how that comes about. */
+  /** Begins a new game, with the fire lit unless it is about how that comes about. */
   async start(name = '', from: 'camp' | 'cold' = 'camp') {
     await this.page.goto('/');
     await this.begin(name);
-    if (from === 'cold') return;
-    await this.page.evaluate(() => void (window.__reclaimer.game.state.flags.fireLit = true));
-    await this.goAway();
-  }
-
-  /** Far enough off, for long enough, for Bess to have come, and then back at the fire. */
-  async goAway() {
-    await this.stand(0, 48);
-    await this.page.waitForFunction(() => 'bess' in window.__reclaimer.game.state.entities);
-    await this.stand(0.6, -24.6);
+    if (from === 'camp') await this.page.evaluate(() => void (window.__reclaimer.game.state.flags.fireLit = true));
   }
 
   /** Gives a name on the opening screen, and goes in. */
@@ -106,33 +97,28 @@ export class Play {
     await expect(this.page.locator('.intro')).toHaveCount(0);
   }
 
-  /** Puts these in the bag and the chest, and gold in the purse, to start a test from. */
-  give(bag: Slot[], stash: Partial<Record<Material, number>> = {}, gold?: number) {
+  /** Puts these in the bag and the chest, to start a test from. */
+  give(bag: Slot[], stash: Partial<Record<Material, number>> = {}) {
     return this.page.evaluate(
-      ([bag, stash, gold]) => {
+      ([bag, stash]) => {
         const { state } = window.__reclaimer.game;
         const p = state.entities['player-1'] as PlayerEntity;
         p.bag = p.bag.map((_, i) => bag[i] ?? null);
         Object.assign(state.stash, stash);
-        if (gold !== undefined) p.gold = gold;
       },
-      [bag, stash, gold] as const,
+      [bag, stash] as const,
     );
   }
 
   /** Stands the hero in front of something, given its kind or its id, with nothing alive to interrupt, then uses it as a player would. */
-  async use(kind: StructureKind | NodeType | 'bess' | 'forge' | 'workbench' | 'goblin-totem' | 'nest-hall', verb: string) {
+  async use(kind: StructureKind | NodeType | 'forge' | 'workbench' | 'goblin-totem' | 'nest-hall', verb: string) {
     const to = await this.page.evaluate((kind) => {
       const { game } = window.__reclaimer;
       const all = Object.values(game.state.entities);
       for (const e of all) if (e.type === 'enemy') e.state = 'dead';
       const at = all.find((e) => e.id === kind || (e.type === 'structure' && e.structure === kind) || (e.type === 'node' && e.nodeType === kind))!;
       const { pos } = at;
-      // Close to people, who may be at work in the middle of something else to use.
-      const away = at.type === 'structure' && at.structure === 'person' ? 1.6 : 2;
-      // Bess has the fire on that side of her.
-      const side = kind === 'bess' ? -1 : 1;
-      game.placePlayer(game.state.entities['player-1'] as PlayerEntity, { x: pos.x, z: pos.z + away * side }, side > 0 ? Math.PI : 0);
+      game.placePlayer(game.state.entities['player-1'] as PlayerEntity, { x: pos.x, z: pos.z + 2 }, Math.PI);
       return { ...game.state.entities['player-1'].pos };
     }, kind);
     // Until the page has caught up it still thinks, and says, that the hero is where he was, next to somebody else.
@@ -186,7 +172,6 @@ export class Play {
       return {
         bag: p.bag.filter((s) => s !== null).map((s) => `${s.item} ${s.count}`),
         mainHand: p.equipment.mainHand,
-        gold: p.gold,
         hp: p.hp,
         maxHp: p.maxHp,
         stash: { ...state.stash },

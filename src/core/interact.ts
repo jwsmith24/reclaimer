@@ -1,10 +1,10 @@
 // What the player can interact with, and how far away it is. Shared by the core
 // (the E key picks this) and the client (the action prompt shows it), so the
 // prompt always names the thing E would use.
-import type { GameConfig, PersonConfig } from './config';
+import type { GameConfig } from './config';
 import { bagCount } from './bag';
-import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, Vec2, When } from './types';
-import { isGear, isMaterial, isRelic } from './types';
+import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, ShopId, Vec2, When } from './types';
+import { isGear, isRelic } from './types';
 import { dist, isFacing, type World } from './world';
 
 /** Collision radius used for edge-to-edge reach checks. */
@@ -43,20 +43,17 @@ export function hasAbility(equipment: PlayerEntity['equipment'], id: AbilityId, 
   return Object.values(equipment).some((g) => g && cfg.items.gear[g].grants === id);
 }
 
-/** What one of an item sells for, if anybody would have it. */
-export const valueOf = (item: ItemId, cfg: GameConfig): number | undefined =>
-  isGear(item) ? cfg.items.gear[item].value : isRelic(item) ? cfg.items.relics[item].value : isMaterial(item) ? cfg.shops.wagon.buys![item] : undefined;
+/** What one of an item breaks down into, and where that is done: iron at the forge, and the rest at the workbench. */
+export function salvageOf(item: ItemId, cfg: GameConfig): { at: ShopId; into: Partial<Record<Material, number>> } | undefined {
+  const into = isGear(item) ? cfg.items.gear[item].salvage : isRelic(item) ? cfg.items.relics[item].salvage : undefined;
+  return into && { at: into.ore ? 'forge' : 'workbench', into };
+}
 
 /** How much of a material there is to craft with: the stash and the bag together. */
 export const stockOf = (state: Pick<GameState, 'stash'>, p: PlayerEntity, m: Material) => state.stash[m] + bagCount(p.bag, m);
 
-type Story = Pick<GameState, 'flags' | 'told'>;
-
 /** Whether something that depends on what has happened so far holds. */
 export const holds = (when: When | undefined, s: Pick<GameState, 'flags'>): boolean => (when?.flags ?? []).every((f) => s.flags[f]) && !(when?.unless ?? []).some((f) => s.flags[f]);
-
-/** What somebody has to say that they haven't yet. */
-export const nextTalk = (who: PersonConfig, s: Story) => who.talks.find((t) => !s.told.includes(t.id) && holds(t.when, s));
 
 /** True when the key to the miners' strongbox is in the bag. */
 export const hasStrongboxKey = (p: PlayerEntity) => p.bag.some((s) => s?.item === 'mineKey');
@@ -101,9 +98,6 @@ export type Reachable = { kind: 'entity'; entity: Entity; gap: number } | { kind
  * The nearest thing within interact range of `pos`. Entities win over decor
  * trees, which only answer when nothing else is in reach.
  */
-/** In meters. */
-const BESIDE = 1.9;
-
 export function nearestInteraction(
   state: Pick<GameState, 'entities' | 'felledTrees'>,
   world: World,
@@ -116,9 +110,7 @@ export function nearestInteraction(
   let best: Reachable | null = null;
   for (const e of Object.values(state.entities)) {
     if (!isInteractable(e, playerId)) continue;
-    let gap = dist(pos, e.pos) - radiusOf(e, cfg) - pr;
-    // Right beside somebody, it is them you mean and not what they are working at.
-    if (e.type === 'structure' && e.structure === 'person' && dist(pos, e.pos) < BESIDE) gap -= 10;
+    const gap = dist(pos, e.pos) - radiusOf(e, cfg) - pr;
     if (gap <= range && (!best || gap < best.gap)) best = { kind: 'entity', entity: e, gap };
   }
   if (best) return best;
