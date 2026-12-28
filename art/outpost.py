@@ -208,17 +208,37 @@ def chest():
     save(b, "chest")
 
 
+OLD = mix((0.092, 0.084, 0.072), MOSS, 0.22)  # wood nobody has looked after: gray, and going green
+
+
+def settle(b, start, drop):
+    """Lets everything added since `start` sink: `drop(x, front)` is how far."""
+    for i in range(start, len(b.v)):
+        p = b.v[i]
+        b.v[i] = p - UP * drop(p.x, -p.y)
+
+
 def board():
-    """The rumor board. Notices are pinned in code, on the side facing away from +front."""
+    """The last crew's notice board, and years of weather. Notices are pinned in code, on the side facing away from
+    +front, so the planks they hang on have held. It leans in code too."""
     b, rnd = Builder(), random.Random(8)
-    for x in (-1.0, 1.0):
-        b.log(G(x, -0.2, 0), G(x * 1.02, 2.75, 0), 0.12, 0.1, WOOD, 7, 0.2, 4, moss_to=1.2)
-    for k in range(5):
+    b.log(G(-1.0, -0.2, 0), G(-1.04, 2.7, 0.03), 0.12, 0.09, OLD, 7, 0.3, 5, moss_to=1.9)
+    b.log(G(1.0, -0.2, 0), G(1.05, 2.45, -0.03), 0.12, 0.08, OLD, 7, 0.3, 5, moss_to=1.9)
+    b.log(G(1.5, -0.1, 0.95), G(1.02, 1.6, 0.08), 0.055, 0.045, BARK, 6, 0.25, 3)  # somebody propped it up once
+    # The top and bottom planks have broken off short, and none of them is straight
+    for k, (x0, x1, tilt) in enumerate(((-1.12, 0.12, -0.02), (-1.14, 1.10, 0.03), (-1.08, 1.13, -0.035), (-1.13, 1.12, 0.02), (-0.42, 1.12, -0.05))):
         y = 1.05 + k * 0.245
-        b.box(G(-1.12, y, 0), G(1.12 - (0.18 if k == 3 else 0), y + rnd.uniform(-0.015, 0.015), 0), 0.07, 0.235, shade(WOOD, 1.15), 5, 0.008)
-    boards(b, rnd, -1.35, 1.35, (2.35, -0.55), (2.8, 0.0), 2)
-    boards(b, rnd, -1.35, 1.35, (2.35, 0.55), (2.8, 0.0), 2)
-    b.box(G(-1.4, 2.86, 0), G(1.4, 2.86, 0), 0.12, 0.08, DARK, 3)
+        b.box(G(x0, y + tilt, 0), G(x1, y - tilt, 0), 0.07, 0.225, mix(shade(OLD, rnd.uniform(0.8, 1.15)), MOSS, 0.15 * (k % 3)), 5, 0.02)
+    for x0, y0, x1, y1 in ((0.12, 1.08, 0.3, 1.13), (0.1, 0.99, 0.22, 0.98), (-0.42, 2.1, -0.6, 2.14)):  # splinters
+        b.box(G(x0, y0, 0), G(x1, y1, 0), 0.06, 0.05, shade(OLD, 1.2), 1, taper=0.1)
+    b.box(G(-0.35, 0.03, 0.55), G(0.75, 0.06, 0.8), 0.2, 0.05, mix(OLD, MOSS, 0.35), 4, 0.02)  # the rest of one, in the grass
+    start = len(b.v)
+    boards(b, rnd, -1.3, 1.3, (2.35, -0.55), (2.8, 0.0), 2, OLD, 0.35)
+    boards(b, rnd, -1.3, 1.3, (2.35, 0.55), (2.8, 0.0), 2, OLD, 0.7)
+    b.box(G(-1.4, 2.86, 0), G(0.55, 2.84, 0), 0.11, 0.07, mix(DARK, MOSS, 0.2), 3, 0.015)
+    for x, w in ((-0.9, 0.2), (-0.35, 0.13), (0.3, 0.16)):
+        lump(b, G(x, 2.86, -0.02), w, 0.12, 0.05, shade(MOSS, 0.9), rnd, 0.4, 4, 8)
+    settle(b, start, lambda x, z: 0.075 * max(0, x + 0.9) ** 2)
     save(b, "board", floor=0.45)
 
 
@@ -1316,22 +1336,40 @@ def store():
 
 
 def well():
+    """Older than the last crew. The roof has gone at one end, and the bucket has come off its rope."""
     b, rnd = Builder(), random.Random(75)
+    gap = (1, 2, 3, 7)
     for row in range(3):
         for k in range(11):
+            if row == 2 and k in gap:
+                continue
             a = (k + 0.5 * (row % 2)) / 11 * math.tau
-            b.block(G(math.cos(a) * 0.82, 0.15 + row * 0.27, math.sin(a) * 0.82), (0.30, 0.49, 0.28), STONE, rnd, -a, 0.08, 0.5 if row == 2 else 0.2)
+            r = 0.82 + rnd.uniform(-0.03, 0.05) * row
+            b.block(G(math.cos(a) * r, 0.15 + row * 0.27 - rnd.uniform(0, 0.03) * row, math.sin(a) * r), (0.30, 0.49, 0.28), STONE, rnd, -a + rnd.uniform(-0.08, 0.08) * row, 0.12, 0.95 if row == 2 or k in gap else 0.45)
+    for a, r in ((0.75, 1.3), (1.5, 1.42), (2.1, 1.22), (4.3, 1.28)):  # where the missing ones went
+        b.block(G(math.cos(a) * r, 0.09, math.sin(a) * r), (0.30, 0.42, 0.26), STONE, rnd, a * 2, 0.17, 0.9)
     b.tube([G(0, 0.30, 0), G(0, 0.31, 0)], [0.7, 0.01], 12, (0.012, 0.018, 0.022))
-    for s in (-1, 1):
-        b.box(G(s * 0.98, 0, 0), G(s * 0.98, 2.15, 0), 0.15, 0.15, DARK, 3, 0.01)
-    b.log(G(-1.2, 1.55, 0), G(1.15, 1.55, 0), 0.085, 0.085, WOOD, 8, 0.1, 3)
-    b.tube([G(1.15, 1.55, 0), G(1.28, 1.55, 0), G(1.28, 1.25, 0), G(1.45, 1.25, 0)], [0.022] * 4, 5, IRON)
-    wrap(b, G(0.05, 1.55, 0), V((1, 0, 0)), 0.10, 7)
-    b.tube([G(0.1, 1.5, 0.1), G(0.1, 1.10, 0.1)], [0.014, 0.014], 5, ROPE)
-    b.log(G(0.1, 0.78, 0.1), G(0.1, 1.06, 0.1), 0.13, 0.16, SAWN, 9, 0.03, 2, shade(DARK, 0.5))
-    for side in (1, -1):
-        boards(b, rnd, -1.35, 1.35, (2.05, side * 0.95), (2.75, 0), 3, shade(WOOD, 0.85), 0.0, 0.34)
-    b.box(G(-1.4, 2.86, 0), G(1.4, 2.86, 0), 0.16, 0.09, DARK, 3, 0.012)
+    b.log(G(-0.98, -0.1, 0), G(-1.0, 2.2, 0.02), 0.095, 0.08, OLD, 7, 0.25, 4, moss_to=1.8)
+    b.log(G(0.98, -0.1, 0), G(1.14, 2.32, -0.05), 0.095, 0.075, OLD, 7, 0.25, 4, moss_to=1.8)
+    b.log(G(1.75, -0.1, 0.35), G(1.12, 1.45, 0.0), 0.05, 0.045, BARK, 6, 0.25, 3)  # a branch to keep it from going further
+    b.log(G(-1.2, 1.5, 0), G(1.25, 1.36, -0.03), 0.085, 0.075, OLD, 8, 0.2, 3)
+    b.tube([G(1.25, 1.36, -0.03), G(1.38, 1.35, -0.03), G(1.38, 1.05, 0)], [0.022] * 3, 5, RUST)
+    wrap(b, G(0.05, 1.43, 0), V((1, 0, 0)), 0.10, 5)
+    b.tube([G(0.12, 1.4, 0.1), G(0.13, 1.18, 0.1), G(0.16, 1.02, 0.11)], [0.014, 0.013, 0.004], 5, ROPE)  # frayed through
+    # The bucket on its side, with a stave out
+    c, d = G(-0.35, 0.13, 1.35), V((0.9, 0.35, 0.05)).normalized()
+    b.log(c - d * 0.15, c + d * 0.15, 0.12, 0.15, OLD, 9, 0.08, 2, shade(DARK, 0.4))
+    b.tube([c - d * 0.09, c - d * 0.06], [0.134, 0.137], 9, RUST)
+    b.box(G(0.05, 0.03, 1.45), G(0.33, 0.03, 1.35), 0.07, 0.02, OLD, 1)
+    start = len(b.v)
+    boards(b, rnd, -1.3, 1.3, (2.05, 0.95), (2.75, 0), 3, OLD, 0.5, 0.34)
+    boards(b, rnd, -1.3, 1.3, (2.05, -0.95), (2.75, 0), 3, OLD, 0.3, 0.34)
+    b.box(G(-1.4, 2.86, 0), G(0.7, 2.84, 0), 0.15, 0.08, mix(DARK, MOSS, 0.2), 3, 0.02)
+    for x, w in ((-1.0, 0.18), (-0.4, 0.26), (0.35, 0.16)):
+        lump(b, G(x, 2.86, 0.0), w, 0.15, 0.055, shade(MOSS, 0.9), rnd, 0.4, 4, 8)
+    settle(b, start, lambda x, z: 0.12 * max(0, x + 0.9) ** 2)
+    for x, z, a in ((1.5, 0.95, 0.4), (1.75, -0.6, 2.2), (0.75, 1.5, 1.3)):  # shingles in the grass
+        b.box(G(x, 0.03, z), G(x + math.cos(a) * 0.4, 0.045, z + math.sin(a) * 0.4), 0.28, 0.04, mix(OLD, MOSS, 0.3), 1, 0.015)
     save(b, "well")
 
 

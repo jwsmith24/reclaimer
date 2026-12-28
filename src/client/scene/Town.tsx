@@ -103,9 +103,9 @@ function Stash({ id, x, z, yaw }: StructureConfig) {
 /** As many papers hang on it as there is news of what you have lost. */
 function NoticeBoard({ id, x, z, yaw = 0 }: StructureConfig) {
   const count = useGame((s) => s.rumors.length);
-  // The model faces the other way.
+  // The model faces the other way, and leans a little.
   return (
-    <group position={[x, h(x, z), z]} rotation={[0, yaw + Math.PI, 0]} {...clickable(id, 'interact')}>
+    <group position={[x, h(x, z), z]} rotation={[0, yaw + Math.PI, 0.05]} {...clickable(id, 'interact')}>
       <Prop name="board" />
       {Array.from({ length: Math.min(count, 9) }, (_, i) => (
         <mesh key={i} position={[-0.72 + (i % 5) * 0.36, (i < 5 ? 1.82 : 1.36) - (i % 2) * 0.05, -0.07 - (i % 3) * 0.004]} rotation={[0, Math.PI, ((i * 7) % 5) * 0.05 - 0.1]}>
