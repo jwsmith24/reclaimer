@@ -1,26 +1,18 @@
 // Saved progress. A save holds only what the player did: what things are worth, how
 // hard they hit and where they stand still comes from the config, so tuning reaches
 // old saves too. Whatever is read back is checked, since it may be old or edited.
-import { escortOf } from './interact';
 import { stackCap } from './bag';
 import type { GameConfig } from './config';
-import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic, MATERIALS, UPGRADES } from './types';
-import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, Quest, Stats, UpgradeId, Vec2 } from './types';
+import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic, MATERIALS, SKILLS, UPGRADES } from './types';
+import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 5;
-/** By version: turns a save of that version into the next. Up to 2 the player was lord of an outpost, and there is no making a hired hand of that. */
-const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
-  // There were wooden swords, worn, carried or lying in a dropped pack.
-  3: (old) => JSON.parse(JSON.stringify(old).replaceAll('"woodenSword"', '"wornBlade"')) as Record<string, unknown>,
-  // Pell gave out the contract for the mine at once. Whoever has it already is past being sent to the forge.
-  4: (old) => {
-    const told = arr(old.told);
-    const met = told.includes('pell-hello');
-    const quests = arr(old.quests).map(obj).map((q) => (q.id === 'mine' ? { ...q, status: met ? q.status : 'offered', have: arr(q.have).slice(1) } : q));
-    return met ? { ...old, told: [...told, 'pell-ready'], quests: [...quests, { id: 'gear', status: 'done', have: [1, 1, 5, 1, 1] }] } : { ...old, quests };
-  },
-};
+export const SAVE_VERSION = 7;
+/**
+ * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
+ * learn and nobody had ordered anything, and there is no making this game of that.
+ */
+const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
 
 export interface Save {
   version: number;
@@ -34,8 +26,9 @@ export interface Save {
     bag: (BagSlot | null)[];
     equipment: Record<EquipSlot, GearId | null>;
     quiver: number;
-    gold: number;
     upgrades: UpgradeId[];
+    xp: Record<SkillId, number>;
+    made: Wares[];
     deaths: number;
     cooldowns: Partial<Record<AbilityId, number>>;
     /** Time left rather than when it ends, so that a meal keeps while the game is closed. */
@@ -43,13 +36,13 @@ export interface Save {
   };
   stash: Record<Material, number>;
   flags: GameState['flags'];
-  told: string[];
   jobs: string[];
-  /** Whoever is out with the player comes back beside them. */
-  escorting: boolean;
-  quests: { id: string; status: Quest['status']; have: number[]; readyAt: number }[];
-  /** Packs dropped on dying, each with what the board says of it. */
-  packs: { id: string; pos: Vec2; items: BagSlot[]; droppedAt: number; rumor: string }[];
+  /** Parts of the camp that are up, by id. */
+  built: string[];
+  /** How much of the order has gone home. */
+  sent: number;
+  /** Packs dropped on dying. */
+  packs: { id: string; pos: Vec2; items: BagSlot[]; droppedAt: number }[];
   /** Enemies lying dead: when each comes back, if it does, and what is still on it. */
   dead: Record<string, { pos: Vec2; respawnAt: number | null; loot: BagSlot[] }>;
   /** What has been gathered, and when it is back. */
@@ -59,7 +52,7 @@ export interface Save {
   stats: Stats;
 }
 
-export function makeSave(state: GameState, cfg: GameConfig): Save {
+export function makeSave(state: GameState): Save {
   const p = state.entities[state.playerId] as PlayerEntity;
   const { now } = state;
   const all = Object.values(state.entities);
@@ -70,28 +63,27 @@ export function makeSave(state: GameState, cfg: GameConfig): Save {
     playedMs: now - state.startedAt,
     hero: {
       name: p.name,
-      // There is no going back to the road.
-      pos: state.road ? cfg.zone.respawnPoint : p.pos,
+      pos: p.pos,
       yaw: p.yaw,
       hp: p.hp,
       bag: p.bag,
       equipment: p.equipment,
       quiver: p.quiver,
-      gold: p.gold,
       upgrades: p.upgrades,
+      xp: p.xp,
+      made: p.made,
       deaths: p.deaths,
       cooldowns: Object.fromEntries(Object.entries(p.cooldowns).filter(([, at]) => at > now)),
       meal: fed?.meal ? { item: fed.meal.item, msLeft: fed.expiresAt - now } : null,
     },
     stash: state.stash,
     flags: state.flags,
-    told: state.told,
     jobs: state.jobs,
-    escorting: !!escortOf(state, cfg)?.escort.following,
-    quests: state.quests.map((q) => ({ id: q.id, status: q.status, have: q.steps.map((s) => s.have), readyAt: q.readyAt ?? 0 })),
+    built: all.flatMap((e) => (e.type === 'structure' && e.unbuilt === false ? [e.id] : [])),
+    sent: state.sent,
     packs: all
       .filter((e): e is BagEntity => e.type === 'bag')
-      .map((b) => ({ id: b.id, pos: b.pos, items: b.items, droppedAt: b.droppedAt, rumor: state.rumors.find((r) => r.pointsTo === b.id)?.text ?? '' })),
+      .map((b) => ({ id: b.id, pos: b.pos, items: b.items, droppedAt: b.droppedAt })),
     dead: Object.fromEntries(all.flatMap((e) => (e.type === 'enemy' && e.state === 'dead' ? [[e.id, { pos: e.pos, respawnAt: e.respawnAt, loot: e.loot }]] : []))),
     nodes: Object.fromEntries(all.flatMap((e) => (e.type === 'node' && e.readyAt > now ? [[e.id, e.readyAt]] : []))),
     trees: { ...state.felledTrees },
@@ -167,8 +159,9 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
         }),
       ) as Save['hero']['equipment'],
       quiver: int(h.quiver, stackCap('arrow', cfg.player.stackSize)),
-      gold: int(h.gold),
       upgrades,
+      xp: Object.fromEntries(SKILLS.map((k) => [k, int(obj(h.xp)[k])])) as Save['hero']['xp'],
+      made: Object.values(cfg.shops).flatMap((x) => x.makes.map((w) => w.output)).filter((w) => arr(h.made).includes(w)),
       deaths: int(h.deaths),
       cooldowns: Object.fromEntries(Object.entries(times(h.cooldowns)).filter(([id]) => has(ABILITY_ORDER, id))),
       meal: has(FOODS, meal.item) ? { item: meal.item, msLeft: num(meal.msLeft, 0, 0, cfg.items.food[meal.item].seconds * 1000) } : null,
@@ -180,20 +173,16 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       tombUnsealed: flags.tombUnsealed === true || flags.amuletFound === true,
       amuletFound: flags.amuletFound === true,
       hunterFound: flags.hunterFound === true,
-      bowMended: flags.bowMended === true,
+      fireLit: flags.fireLit === true,
+      orderFilled: flags.orderFilled === true,
     },
-    told: cfg.people.flatMap((x) => x.talks.map((t) => t.id)).filter((id) => arr(s.told).includes(id)),
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
-    escorting: s.escorting === true,
-    quests: arr(s.quests).flatMap((v) => {
-      const q = obj(v);
-      const status = q.status;
-      return has(['offered', 'active', 'done'] as const, status) ? [{ id: str(q.id), status, have: arr(q.have).map((n) => int(n)), readyAt: num(q.readyAt) }] : [];
-    }),
+    built: cfg.zone.structures.filter((x) => (x.build || x.with) && arr(s.built).includes(x.id)).map((x) => x.id),
+    sent: int(s.sent, cfg.zone.order.count),
     packs: arr(s.packs, 100).flatMap((v) => {
       const b = obj(v);
       const items = slots(b.items);
-      return /^bag-\d{1,9}$/.test(str(b.id)) && items.length ? [{ id: str(b.id), pos: vec(b.pos), items, droppedAt: num(b.droppedAt), rumor: str(b.rumor) }] : [];
+      return /^bag-\d{1,9}$/.test(str(b.id)) && items.length ? [{ id: str(b.id), pos: vec(b.pos), items, droppedAt: num(b.droppedAt) }] : [];
     }),
     dead: Object.fromEntries(
       Object.entries(obj(s.dead)).slice(0, 500).filter(([, v]) => obj(v).pos).map(([id, v]) => {

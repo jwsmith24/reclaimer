@@ -1,10 +1,10 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { Below } from '../../core/types';
+import type { Below, StructureEntity } from '../../core/types';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
-import { uiStore, world } from '../store';
+import { uiStore, useGame, world } from '../store';
 import { Sharpness } from '../sharpness';
 import { CryptGrounds, CryptInterior } from './Crypt';
 import { Entities } from './Entities';
@@ -12,9 +12,8 @@ import { Environment } from './Environment';
 import { FINEST, MIST_END, view } from './common';
 import { contacts, layContacts } from './contacts';
 import { Drizzle, standing } from './Forest';
-import { Folk } from './Folk';
-import { Road } from './Road';
 import { MineDoor, MineInterior, OldHunter } from './Mine';
+import { Work } from './Work';
 import { Terrain } from './Terrain';
 import { loadProgress, SceneReady } from './assets';
 
@@ -166,17 +165,23 @@ function OverlaySync() {
   return null;
 }
 
-let laid = false;
-/** Darkens the ground under everything that stands on it, once it is all in place. */
+/** How long something that is built takes to come up out of the ground, and a little over (ms). */
+const RISEN_MS = 900;
+let laying = Promise.resolve();
+/** Darkens the ground under everything that stands on it: once it is all in place, and again when more of the camp is up. */
 function Contacts() {
   const { scene } = useThree();
+  const up = useGame((s) => world.zone.structures.filter((x) => !(s.entities[x.id] as StructureEntity).unbuilt).map((x) => x.id).join());
   useEffect(() => {
-    if (laid) return;
-    laid = true;
-    const trees = world.trees.map((t) => ({ x: t.x, z: t.z, r: 0.75 * t.scale }));
-    const nodes = world.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: { tree: 0.3, oldTree: 0.75, herb: 0.2, rock: 1.1, richOre: 1.5 }[n.type] }));
-    void layContacts(standing(scene.getObjectByName('above')!, ['road']), [...trees, ...nodes], (x, z) => world.groundAt(x, z));
-  }, [scene]);
+    const lay = () => {
+      const trees = world.trees.map((t) => ({ x: t.x, z: t.z, r: 0.75 * t.scale }));
+      const nodes = world.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: { tree: 0.3, oldTree: 0.75, heartPine: 0.75, herb: 0.2, rock: 1.1, richOre: 1.5 }[n.type] }));
+      return layContacts(standing(scene.getObjectByName('above')!, ['work', 'unbuilt']), [...trees, ...nodes], (x, z) => world.heightAt(x, z));
+    };
+    // One at a time, so that the last to finish is the latest.
+    const wait = setTimeout(() => void (laying = laying.then(lay)), contacts.version ? RISEN_MS : 0);
+    return () => clearTimeout(wait);
+  }, [scene, up]);
   return null;
 }
 
@@ -246,14 +251,12 @@ export function Scene() {
           <Environment />
           <CryptGrounds />
           <OldHunter />
-          <group name="road">
-            <Road />
-          </group>
           <MineDoor />
+          <group name="work">
+            <Work />
+          </group>
         </group>
         <Contacts />
-        {/* One of them can be taken underground. */}
-        <Folk />
         <Underground below={below} />
         <group name="entities">
           <Entities />

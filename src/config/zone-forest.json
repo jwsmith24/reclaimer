@@ -1,13 +1,13 @@
 {
   "name": "Thornwood",
   "intro": {
-    "title": "The Reach",
+    "title": "Heartwood",
     "paragraphs": [
-      "A generation ago the eastern border gave way, and everyone east of it left in a hurry, or didn’t leave at all. Ask what came over and you’ll hear plague, or bandits, or a sudden change of subject.",
-      "People are coming back. Somebody has to go ahead of them and see to whatever has moved in. Out here they call that a reclaimer. It isn’t a title. It’s somewhere between ratcatcher and roofer.",
-      "The Frontier Mining Company has a mine with something living in it, and a hundred and twenty gold for whoever changes that. You have a worn blade, five gold, and a seat on the timber wagon."
+      "The lamps at home burn on what grows nowhere near home. So there are gates, and there are people who go through them with an axe and a sack. It’s steady work, for anyone who comes back.",
+      "This is the Thornwood. The last crew lit a fire here and called it Harrow’s Watch. They didn’t come back.",
+      "You have a worn blade, a borrowed hatchet and an order: twelve lengths of heartwood, from the old pines in the north. How you live until then is up to you."
     ],
-    "prompt": "Take the contract"
+    "prompt": "What are you called?"
   },
   "forest": {
     "minX": -75,
@@ -16,67 +16,130 @@
     "maxZ": 150
   },
   "respawnPoint": {
-    "x": 3.4,
-    "z": -30.5
+    "x": 0.6,
+    "z": -24.6
   },
   "structures": [
     {
       "id": "campfire",
       "structure": "campfire",
-      "x": 6.2,
-      "z": -25.5,
+      "x": 0,
+      "z": -20.5,
       "name": "Campfire"
     },
     {
       "id": "stash",
       "structure": "stash",
-      "x": 9.6,
-      "z": -28.6,
-      "yaw": -1.2,
-      "name": "Your Chest"
-    },
-    {
-      "id": "board",
-      "structure": "board",
-      "x": 5.2,
-      "z": -39,
-      "yaw": 2.6,
-      "name": "Notice Board"
-    },
-    {
-      "id": "store",
-      "structure": "shop",
-      "x": 11.2,
-      "z": -22,
-      "yaw": -1.5708,
-      "name": "General Store"
+      "x": 1.6,
+      "z": -30.8,
+      "yaw": -0.1,
+      "name": "Camp Chest",
+      "build": {
+        "does": "Keeps what you bring back safe if you fall, and counts whenever you make something.",
+        "cost": {
+          "wood": 6
+        }
+      }
     },
     {
       "id": "forge",
       "structure": "shop",
-      "x": 15.5,
-      "z": -38,
+      "x": 9.4,
+      "z": -23.6,
       "yaw": -1.5708,
-      "name": "Forge"
+      "name": "Forge",
+      "build": {
+        "does": "For iron tools, blades and armor. An iron axe is what it takes to fell an old pine.",
+        "cost": {
+          "ore": 8,
+          "wood": 6
+        }
+      },
+      "work": {
+        "stand": {
+          "x": 8.3,
+          "z": -22.9
+        },
+        "face": {
+          "x": 9.3,
+          "z": -22.9
+        }
+      }
     },
     {
-      "id": "sawmill",
+      "id": "workbench",
       "structure": "shop",
-      "x": -19.5,
-      "z": -42,
-      "yaw": 0,
-      "name": "Sawmill"
+      "x": -9.4,
+      "z": -23.4,
+      "yaw": 1.5708,
+      "name": "Workbench",
+      "build": {
+        "does": "For leather, packs and arrows.",
+        "cost": {
+          "wood": 8,
+          "ore": 2
+        }
+      },
+      "work": {
+        "stand": {
+          "x": -8.7,
+          "z": -23.4
+        },
+        "face": {
+          "x": -9.8,
+          "z": -23.4
+        }
+      }
     },
     {
-      "id": "study",
-      "structure": "study",
-      "x": -12.6,
-      "z": -31.5,
-      "yaw": 1.5708,
-      "name": "Anna's Table"
+      "id": "map",
+      "structure": "map",
+      "x": -3.8,
+      "z": -31.2,
+      "yaw": 0.12,
+      "name": "Map Table",
+      "with": "tent"
+    },
+    {
+      "id": "tent",
+      "structure": "tent",
+      "x": 5.6,
+      "z": -30.6,
+      "yaw": -0.5,
+      "name": "Tent",
+      "build": {
+        "does": "Somewhere dry. Fall out there, and you wake here by the fire instead of at the gate. The map goes up beside it.",
+        "cost": {
+          "wood": 4,
+          "pelt": 2
+        }
+      }
+    },
+    {
+      "id": "crate",
+      "structure": "crate",
+      "x": -10.9,
+      "z": -27.6,
+      "yaw": 0.9,
+      "name": "Outbound Crate"
     }
   ],
   "nodes": [
+    {
+      "type": "tree",
+      "x": -10.4,
+      "z": -11.2
+    },
+    {
+      "type": "tree",
+      "x": 4.8,
+      "z": -6.2
+    },
+    {
+      "type": "tree",
+      "x": -5,
+      "z": -3.4
+    },
     {
       "type": "tree",
       "x": 30,
@@ -357,7 +420,7 @@
     "name": "Miners' Strongbox",
     "openSeconds": 2,
     "lockedMessage": "Locked, and too stout to break. Whoever holds the camp will have the key.",
-    "gold": 45
+    "found": "No wages. Only a smith's drawings, wrapped in oilcloth: how to make a suit of Iron Armor. You could follow them at the forge."
   },
   "hunter": {
     "x": -27,
@@ -432,7 +495,7 @@
     }
   ],
   "decor": {
-    "treeLockedMessage": "This old pine is too tough for your axe. You need an Iron Axe.",
+    "treeLockedMessage": "Too tough for a borrowed hatchet. It wants an Iron Axe.",
     "seed": 1337,
     "treeCount": 160,
     "treeRadius": 0.7,
@@ -458,7 +521,12 @@
         "z": 70,
         "r": 8
       }
-    ]
+    ],
+    "heartPines": {
+      "count": 16,
+      "minZ": 72,
+      "apart": 9
+    }
   },
   "fog": {
     "cellSize": 10,
@@ -466,146 +534,54 @@
   },
   "town": {
     "name": "Harrow's Watch",
-    "minX": -46,
-    "maxX": 34,
-    "minZ": -66,
-    "maxZ": -10,
+    "minX": -14,
+    "maxX": 14,
+    "minZ": -34,
+    "maxZ": -9,
     "pass": {
-      "minX": -14,
-      "maxX": 14,
-      "minZ": -11,
+      "minX": -7,
+      "maxX": 7,
+      "minZ": -10,
       "maxZ": 1
-    },
-    "edge": "The road goes on into the mist. There is nothing down it for you yet.",
-    "solid": [
-      {
-        "minX": 11.9,
-        "maxX": 17.2,
-        "minZ": -25.6,
-        "maxZ": -18.4
-      }
-    ],
-    "houses": [
-      {
-        "look": "office",
-        "x": -12.75,
-        "z": -20,
-        "yaw": 1.5708
-      },
-      {
-        "look": "a",
-        "x": 25,
-        "z": -31,
-        "yaw": -1.5708
-      },
-      {
-        "look": "b",
-        "x": 26,
-        "z": -17.5,
-        "yaw": -1.5708
-      },
-      {
-        "look": "b",
-        "x": -1.5,
-        "z": -60,
-        "yaw": 0
-      },
-      {
-        "look": "a",
-        "x": 13,
-        "z": -60.5,
-        "yaw": 0
-      },
-      {
-        "look": "a",
-        "x": -18,
-        "z": -60,
-        "yaw": 0
-      }
-    ],
-    "well": {
-      "x": -4.2,
-      "z": -26.4
     },
     "trees": [
       {
-        "x": -27,
-        "z": -20,
+        "x": -12.6,
+        "z": -32.4,
+        "r": 0.6
+      },
+      {
+        "x": 12.4,
+        "z": -32.6,
+        "r": 0.6
+      },
+      {
+        "x": -12.8,
+        "z": -10.6,
         "r": 0.6
       }
     ],
-    "bridge": {
-      "x": -36.6,
-      "z": -50,
-      "halfLength": 3.4,
-      "halfWidth": 2.3
-    },
-    "hollow": {
-      "minX": -46,
-      "maxX": -32,
-      "minZ": -125,
-      "maxZ": -60
-    }
-  },
-  "mill": {
-    "yaw": 1.5708,
-    "wheel": {
-      "x": -34.89,
-      "z": -36.0
-    },
-    "shed": {
-      "x": -30.1,
-      "z": -36.6
-    },
-    "roof": {
-      "x": -27.0,
-      "z": -39.19
-    },
     "solid": [
       {
-        "x": -32.6,
-        "z": -32.69,
-        "r": 0.3
+        "minX": -10.3,
+        "maxX": -9.35,
+        "minZ": -25,
+        "maxZ": -21.8,
+        "of": "workbench"
       },
       {
-        "x": -27.6,
-        "z": -32.7,
-        "r": 0.3
+        "minX": 9.75,
+        "maxX": 11.4,
+        "minZ": -25.65,
+        "maxZ": -23.95,
+        "of": "forge"
       },
       {
-        "x": -32.59,
-        "z": -40.49,
-        "r": 0.3
-      },
-      {
-        "x": -27.6,
-        "z": -40.5,
-        "r": 0.3
-      },
-      {
-        "x": -32.59,
-        "z": -36.6,
-        "r": 0.3
-      },
-      {
-        "x": -30.09,
-        "z": -33.9,
-        "r": 0.6
-      },
-      {
-        "x": -30.09,
-        "z": -35.1,
-        "r": 0.6
-      },
-      {
-        "x": -30.1,
-        "z": -38.1,
-        "r": 0.6
-      },
-      {
-        "x": -30.1,
-        "z": -39.29,
-        "r": 0.6
+        "minX": 9.0,
+        "maxX": 9.6,
+        "minZ": -23.2,
+        "maxZ": -22.6,
+        "of": "forge"
       }
     ]
   },
@@ -822,66 +798,25 @@
         "z": 50.5,
         "r": 4.2
       }
-    },
-    {
-      "way": [
-        [
-          -96,
-          -3
-        ],
-        [
-          -86,
-          -5
-        ],
-        [
-          -76,
-          -8
-        ],
-        [
-          -66,
-          -12
-        ],
-        [
-          -55,
-          -15
-        ],
-        [
-          -45,
-          -20
-        ],
-        [
-          -38.6,
-          -25.5
-        ],
-        [
-          -36,
-          -31
-        ],
-        [
-          -36,
-          -41
-        ],
-        [
-          -36.6,
-          -50
-        ],
-        [
-          -39,
-          -60
-        ],
-        [
-          -38,
-          -72
-        ],
-        [
-          -43,
-          -90
-        ],
-        [
-          -42,
-          -110
-        ]
-      ]
     }
-  ]
+  ],
+  "fire": {
+    "wood": 3,
+    "seconds": 2.5,
+    "cold": "Old ashes. Three lengths of wood would get it going, and there are young pines on the way out.",
+    "lit": "The fire takes. That is light, supper and somewhere to come back to.",
+    "coldForge": "Cold, like everything else here. Light the campfire first, and carry some over."
+  },
+  "gate": {
+    "x": -8.4,
+    "z": -30.2,
+    "yaw": 0.7
+  },
+  "order": {
+    "material": "heartwood",
+    "count": 12,
+    "text": "Twelve lengths of heartwood, off the old pines in the north. You’ll know them by the sap. Send it as you get it.",
+    "filled": "The gate hums, and something heavy slides out of it: a proper steel anvil, with a note. “Good wood. Keep the fire in. We’ll find you somewhere stranger.” You could work more steel on this.",
+    "thanks": "Order filled. The next gate isn’t open yet, and this camp is yours for as long as you like."
+  }
 }

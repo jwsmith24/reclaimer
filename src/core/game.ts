@@ -1,14 +1,16 @@
 // The game core: owns all state, validates intents, runs a fixed 10 Hz tick,
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
+import { blowsFor, canWork, extraYield, levelOf } from './skills';
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
-import { loadConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig, type PersonConfig } from './config';
+import { loadConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
-import { autoTarget, canAskOf, canFellOldTrees, dueFrom, escortOf, hasAbility, hasStrongboxKey, holds, isAwaited, isLootableBy, isWorking, nearestInteraction, nextTalk, noticesUp, sentFor, radiusOf, stockOf, totalArmor, tenderOf, turnsIn, treeGap, valueOf } from './interact';
+import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, holds, isLootableBy, nearestInteraction, radiusOf, salvageOf, stockOf, totalArmor, treeGap } from './interact';
 import type {
   AbilityId,
   BagEntity,
   BagSlot,
+  BlowKind,
   Cast,
   DebugAction,
   DebugGearSet,
@@ -20,16 +22,12 @@ import type {
   Material,
   NodeEntity,
   PlayerEntity,
-  Quest,
-  RoadState,
-  Rumor,
   ShopId,
+  SkillId,
   StructureEntity,
   Vec2,
 } from './types';
-import { goalProgress, packQuest, stepDone } from './quests';
-import { EQUIP_SLOTS, isFood, isGear, isMaterial, MATERIALS, type EquipSlot, type FoodId, isUpgrade, type GearId, type ItemId, type StackPlace, type Wares } from './types';
-import { onWagon, seatAt, wagonAt } from './road';
+import { EQUIP_SLOTS, isFood, isGear, isMaterial, MATERIALS, SKILLS, type EquipSlot, type FoodId, isUpgrade, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { makeSave, type Save } from './save';
 import { dist, forward, inRect, isFacing, mulberry32, World, yawTo } from './world';
 
@@ -61,8 +59,13 @@ const DEBUG_GEAR_SETS: Record<DebugGearSet, Omit<PlayerEntity['equipment'], 'nec
 
 const ENGAGED_STATES = new Set(['chase', 'attack', 'flee']);
 
-/** How far off the player has to be, in meters, for somebody to come or go unseen. */
-const ARRIVE_BEYOND = 45;
+/** How far into a swing the tool bites. The hero's animation is timed the same. */
+export const BITES = 0.66;
+/** Blows of the hammer it takes to make something, and to put something up. */
+const MAKING_BLOWS = 3;
+const BUILDING_BLOWS = 4;
+/** What the blows landed on a decor tree are counted under. */
+export const treeKey = (index: number) => `tree-${index}`;
 /** After a meal, before there is any use in the same again. */
 const FULL_SECONDS = 60;
 export class Game {
@@ -74,16 +77,6 @@ export class Game {
   private readonly rand: () => number;
   private bagSeq = 0;
   private lastRidgeNoticeAt = 0;
-  private lastEdgeNoticeAt = 0;
-  /** People who have come and not been noticed yet. */
-  private newcomers = new Set<string>();
-  private smallTalks = 0;
-  /** Where the player has walked, for whoever is following to walk after them. */
-  private trail: Vec2[] = [];
-  /** What has already been remarked on, by its place in the list. */
-  private remarked = new Set<number>();
-  /** The player has just been put somewhere else, and saw nothing of what happened on the way. */
-  private jumped = false;
   /** Arrows in the air. */
   private loosed: { landsAt: number; from: EnemyEntity; at: Vec2; damage: number; name: string }[] = [];
   private shots: { landsAt: number; from: PlayerEntity; to: EnemyEntity; damage: number; ability: string }[] = [];
@@ -94,8 +87,13 @@ export class Game {
     this.rand = mulberry32(opts.seed ?? 42);
     this.world = new World(this.cfg.zone, this.cfg.jobs);
     this.state = this.newState();
-    for (const who of this.cfg.people) this.settle(who);
+    this.clearSites();
     this.exploreAround(this.player(this.state.playerId)!.pos);
+  }
+
+  /** Nothing gets in the way before it is there. */
+  private clearSites() {
+    this.world.missing = new Set(Object.values(this.state.entities).flatMap((e) => (e.type === 'structure' && e.unbuilt ? [e.id] : [])));
   }
 
   private newState() {
@@ -139,11 +137,7 @@ export class Game {
     for (const [i, readyAt] of Object.entries(this.state.felledTrees)) {
       if (now >= readyAt) delete this.state.felledTrees[Number(i)];
     }
-    if (this.state.road) return this.updateRoad(this.state.road);
-    this.updateEscort(dt);
-    this.updateRumors();
-    this.updatePeople();
-    this.updateQuests();
+    this.updateSeal(dt);
   }
 
   /** Validate and apply one intent from a client. */
@@ -163,17 +157,6 @@ export class Game {
       case 'interact':
         if (intent.treeIndex !== undefined) return this.chopTree(p, intent.treeIndex);
         return this.interact(p, intent.targetId, !!intent.lootAll);
-      case 'chat': {
-        const who = this.entity(intent.targetId);
-        if (who?.type !== 'structure' || who.structure !== 'person' || who.spent) return;
-        if (!this.near(p, who.id)) return this.error(p, 'Too far away');
-        if (who.escort?.down) return this.startHelpUp(p, who);
-        return this.talk(p, who);
-      }
-      case 'skipRoad':
-        return this.arrive(p);
-      case 'escort':
-        return this.askAlong(p, intent.who, intent.come);
       case 'takeLoot':
         this.takeLoot(p, intent.sourceId, intent.item);
         return;
@@ -188,8 +171,6 @@ export class Game {
       case 'cancel':
         if (p.cast) this.cancelCast(p, null);
         return;
-      case 'acceptQuest':
-        return this.acceptQuest(p, intent.questId);
       case 'deposit':
         return this.deposit(p);
       case 'eat':
@@ -200,10 +181,12 @@ export class Game {
         return this.withdraw(p, intent.material, intent.count);
       case 'order':
         return this.order(p, intent.shop, intent.output);
-      case 'buy':
-        return this.buy(p, intent.shop, intent.item);
-      case 'sell':
-        return this.sell(p, intent.shop, intent.bagIndex, intent.item);
+      case 'build':
+        return this.startBuilding(p, intent.structureId);
+      case 'send':
+        return this.send(p, intent.count);
+      case 'salvage':
+        return this.salvage(p, intent.shop, intent.bagIndex, intent.item);
       case 'debug':
         return this.debug(p, intent.action);
     }
@@ -220,7 +203,7 @@ export class Game {
   }
 
   save(): Save {
-    return makeSave(this.state, this.cfg);
+    return makeSave(this.state);
   }
 
   /** Starts over from saved progress. Time has gone on meanwhile. */
@@ -238,39 +221,27 @@ export class Game {
     Object.assign(state.flags, save.flags);
     state.startedAt = now - save.playedMs;
     state.stash = { ...save.stash };
-    state.told = [...save.told];
     state.jobs = [...save.jobs];
-    this.newcomers.clear();
-    this.trail = [];
-    this.remarked.clear();
+    state.sent = save.sent;
     state.stats = { ...save.stats };
-    for (const who of this.cfg.people) this.settle(who);
 
     for (const e of Object.values(state.entities)) {
       if (e.type === 'node' && save.nodes[e.id]) e.readyAt = at(save.nodes[e.id]);
+      if (e.type === 'structure' && save.built.includes(e.id)) this.stand(e);
       const dead = e.type === 'enemy' && save.dead[e.id];
       if (dead) Object.assign(e, { state: 'dead', hp: 0, pos: { ...dead.pos }, respawnAt: dead.respawnAt && at(dead.respawnAt), loot: dead.loot, lootOwnerId: p.id });
       if (e.type === 'structure' && ((e.structure === 'tomb' && save.flags.amuletFound) || (e.structure === 'strongbox' && save.flags.strongboxOpened) || state.jobs.includes(e.id))) e.spent = true;
     }
     for (const [i, t] of Object.entries(save.trees)) if (this.world.trees[Number(i)]) state.felledTrees[Number(i)] = at(t);
     if (save.explored.length === map.explored.length) map.explored = Array.from(save.explored, (c) => (c === '1' ? 1 : 0));
+    this.clearSites();
     const ridge = map.hexes.find((h) => h.id === 'ridge');
     if (ridge && save.flags.ogreDefeated) ridge.status = 'teaser';
 
     this.bagSeq = 0;
-    for (const { id, pos, items, droppedAt, rumor } of save.packs) {
+    for (const { id, pos, items, droppedAt } of save.packs) {
       this.bagSeq = Math.max(this.bagSeq, Number(id.slice('bag-'.length)));
       state.entities[id] = { id, type: 'bag', name: 'Your Dropped Pack', pos, items, droppedAt, ownerId: p.id };
-      this.addPackRumor(id, rumor);
-    }
-    // One that is not in the save is new to the game.
-    const saved = new Map(save.quests.map((q) => [q.id, q]));
-    for (const q of state.quests) {
-      const was = saved.get(q.id);
-      if (!was) continue;
-      q.status = was.status;
-      if (was.readyAt) q.readyAt = at(was.readyAt);
-      q.steps.forEach((s, i) => (s.have = Math.min(s.need, was.have[i] ?? 0)));
     }
 
     const { hero } = save;
@@ -279,8 +250,9 @@ export class Game {
       bag: hero.bag,
       equipment: { ...hero.equipment },
       quiver: hero.quiver,
-      gold: hero.gold,
       upgrades: [...hero.upgrades],
+      xp: { ...hero.xp },
+      made: [...hero.made],
       deaths: hero.deaths,
       cooldowns: Object.fromEntries(Object.entries(hero.cooldowns).map(([id, t]) => [id, at(t)])),
     });
@@ -294,12 +266,9 @@ export class Game {
     else {
       const { forest, town } = this.cfg.zone;
       const there = [forest, town, town.pass].some((r) => inRect(hero.pos, r));
-      this.placePlayer(p, there ? hero.pos : this.cfg.zone.respawnPoint, there ? hero.yaw : 0);
+      const home = this.home();
+      this.placePlayer(p, there ? hero.pos : home.pos, there ? hero.yaw : home.yaw);
       this.emit({ type: 'travelled', entityId: p.id });
-    }
-    if (save.escorting && this.canEscort()) {
-      this.setOut();
-      this.bringAlong(p);
     }
     this.exploreAround(p.pos);
     // Putting everything back is not news. Only where the hero now stands is.
@@ -350,7 +319,7 @@ export class Game {
 
   isEngaged(p: PlayerEntity): boolean {
     return Object.values(this.state.entities).some(
-      (e) => e.type === 'enemy' && (e.targetId === p.id || e.targetId === this.cfg.zone.crypt.escort.who) && ENGAGED_STATES.has(e.state),
+      (e) => e.type === 'enemy' && e.targetId === p.id && ENGAGED_STATES.has(e.state),
     );
   }
 
@@ -446,28 +415,31 @@ export class Game {
     const r = this.cfg.items.campfireRecipes.find((x) => x.output === item);
     if (!r) return;
     if (!this.near(p, 'campfire')) return this.error(p, 'You need to be at the campfire');
-    this.make(p, item, r.count, r.cost, 0);
+    if (!this.state.flags.fireLit) return this.error(p, 'The fire is out');
+    this.make(p, item, r.count, r.cost);
   }
 
-  /** Makes something of what is in the bag and the stash, and puts it on or away. Says why not if it can't be done. */
-  private make(p: PlayerEntity, output: Wares, count: number, input: Partial<Record<Material, number>>, fee: number): boolean {
+  /** The bag as it would be, and what the chest would owe, if this were made. Says why not if it can't be. */
+  private canMake(p: PlayerEntity, output: Wares, count: number, input: Partial<Record<Material, number>>) {
     const { items, player } = this.cfg;
     const cost = Object.entries(input) as [Material, number][];
-    const refuse = (why: string) => {
-      this.error(p, why);
-      return false;
-    };
+    const refuse = (why: string) => void this.error(p, why);
     if (isUpgrade(output) && p.upgrades.includes(output)) return refuse('You only need one of those');
     if (cost.some(([m, n]) => stockOf(this.state, p, m) < n)) return refuse('Not enough materials');
-    if (p.gold < fee) return refuse('Not enough gold');
     // Taken from the bag first, which may be what makes room for the result.
     const bag = p.bag.map((s) => s && { ...s });
     const owed = cost.map(([m, n]) => [m, n - bagRemove(bag, m, n)] as const);
     const wear = isUpgrade(output) || (isGear(output) && !p.equipment[items.gear[output].slot]);
     if (!wear && spaceFor({ bag, quiver: p.quiver }, output as ItemId, player.stackSize) < count) return refuse('Bag full');
-    p.bag = bag;
-    for (const [m, n] of owed) this.state.stash[m] -= n;
-    this.pay(p, -fee);
+    return { bag, owed };
+  }
+
+  /** Makes something of what is in the bag and the stash, and puts it on or away. */
+  private make(p: PlayerEntity, output: Wares, count: number, input: Partial<Record<Material, number>>): boolean {
+    const plan = this.canMake(p, output, count, input);
+    if (!plan) return false;
+    p.bag = plan.bag;
+    for (const [m, n] of plan.owed) this.state.stash[m] -= n;
     this.hand(p, output, count);
     return true;
   }
@@ -478,7 +450,7 @@ export class Game {
       const { name, bagSlots } = this.cfg.items.upgrades[what];
       p.upgrades.push(what);
       for (let k = 0; k < bagSlots; k++) p.bag.push(null);
-      this.emit({ type: 'notice', message: `You fit the ${name}. Your bag holds ${bagSlots} more stacks.`, tone: 'good' });
+      this.emit({ type: 'notice', message: bagSlots ? `You fit the ${name}. Your bag holds ${bagSlots} more stacks.` : `You hang the ${name} from your belt.`, tone: 'good' });
     } else if (isGear(what)) {
       const { name, slot } = this.cfg.items.gear[what];
       const worn = slot === 'mainHand' || slot === 'offHand' ? `You take the ${name} in hand.` : `You put on the ${name}.`;
@@ -487,12 +459,6 @@ export class Game {
       stow(p, what, count, this.cfg.player.stackSize);
       this.emit({ type: 'itemAdded', entityId: p.id, item: what, count });
     }
-  }
-
-  private pay(p: PlayerEntity, amount: number) {
-    if (!amount) return;
-    p.gold += amount;
-    this.emit({ type: 'gold', entityId: p.id, amount });
   }
 
   // ------------------------------------------------------------------------
@@ -526,7 +492,7 @@ export class Game {
     if (resting && p.hp < p.maxHp) {
       p.hp = Math.min(p.maxHp, p.hp + p.maxHp * pc.healthRegenPercentPerSecond * recovery * dt);
     }
-    if (this.world.inTown(p.pos) && !engaged) {
+    if (this.state.flags.fireLit && this.world.inTown(p.pos) && !engaged) {
       p.hp = p.maxHp;
       p.energy = p.maxEnergy;
     }
@@ -549,11 +515,7 @@ export class Game {
 
     this.exploreAround(p.pos);
 
-    const { ridge, town } = this.cfg.zone;
-    if (inRect(p.pos, town) && !this.state.road && Math.min(p.pos.x - town.minX, town.maxX - p.pos.x) < 1.2 && now - this.lastEdgeNoticeAt > 10000) {
-      this.lastEdgeNoticeAt = now;
-      this.emit({ type: 'notice', message: town.edge, tone: 'info' });
-    }
+    const { ridge } = this.cfg.zone;
     if (dist(p.pos, ridge) < 8 && now - this.lastRidgeNoticeAt > 10000) {
       this.lastRidgeNoticeAt = now;
       this.emit({
@@ -568,11 +530,6 @@ export class Game {
 
   private move(p: PlayerEntity, pos: Vec2, yaw: number, sprint: boolean) {
     if (!Number.isFinite(pos.x) || !Number.isFinite(pos.z) || !Number.isFinite(yaw)) return;
-    // On the wagon you go where it goes.
-    if (this.state.road) {
-      p.yaw = yaw;
-      return;
-    }
     const now = this.state.now;
     const pc = this.cfg.player;
     const wasSprinting = p.sprinting;
@@ -748,9 +705,15 @@ export class Game {
     const c = p.cast!;
     const now = this.state.now;
     if (c.kind === 'gather') {
+      if (c.blows) {
+        const period = this.cfg.player.swingSeconds * 1000;
+        while (c.blows.landed < c.blows.total && now >= c.startedAt + (c.blows.landed + BITES) * period) this.landBlow(p, c);
+      }
       if (now >= c.endsAt) {
         p.cast = null;
         const s = this.entity(c.targetId);
+        if (c.making) return this.finishMaking(p, c.targetId as ShopId, c.making);
+        if (s?.type === 'structure' && s.unbuilt) return this.finishBuilding(p, s);
         if (c.treeIndex !== undefined) this.finishChop(p, c.treeIndex);
         else if (s?.type === 'structure') this.finishOpening(p, s);
         else this.finishGather(p, c.targetId);
@@ -788,7 +751,7 @@ export class Game {
     const c = p.cast;
     if (!c) return;
     p.cast = null;
-    if (reason) this.error(p, c.kind === 'gather' ? `${reason}: gathering stopped` : `${reason}: ${c.name}`);
+    if (reason) this.error(p, c.kind === 'gather' && !c.making ? `${reason}: work stopped` : `${reason}: ${c.name}`);
   }
 
   // ------------------------------------------------------------------------
@@ -808,8 +771,6 @@ export class Game {
     else this.state.stats.abilityDamage += amount;
     this.emit({ type: 'damageDealt', sourceId: src.id, targetId: t.id, amount, ability, auto });
     if (t.state === 'idle') this.aggro(t, src.id);
-    // Already on its feet, so it need not get up again.
-    else if (t.targetId === this.cfg.zone.crypt.escort.who) t.targetId = src.id;
     if (t.hp <= 0) return this.killEnemy(t, src);
 
     const ec = this.cfg.enemies.types[t.enemyType];
@@ -866,10 +827,6 @@ export class Game {
     t.respawnAt = ec.respawnSeconds === null || ONCE.has(t.packId!) || this.sentAway(t) ? null : this.state.now + ec.respawnSeconds * 1000;
     this.state.stats.enemiesKilled++;
     this.emit({ type: 'died', entityId: t.id });
-    for (const s of this.state.quests.flatMap((q) => (q.status === 'active' ? q.steps : []))) {
-      const { goal: g } = s;
-      if (g.type === 'slain' && !stepDone(s) && (g.pack ? g.pack === t.packId : g.enemies?.includes(t.enemyType))) s.have++;
-    }
     this.dropLoot(t, killer);
     if (killer.targetId === t.id) killer.targetId = null;
     if (t.enemyType === 'ogre') this.onOgreDefeated();
@@ -982,12 +939,6 @@ export class Game {
         ownerId: p.id,
       };
       this.state.entities[bag.id] = bag;
-      const templates = this.cfg.rumors.death.templates;
-      const text = templates[this.bagSeq % templates.length].replace(
-        '{area}',
-        this.world.nearestAreaName(deathPos),
-      );
-      this.addPackRumor(bag.id, text);
     }
 
     p.bag = p.bag.map(() => null);
@@ -999,31 +950,40 @@ export class Game {
     p.auras = [];
     p.sprinting = false;
     p.deaths++;
-    this.placePlayer(p, this.cfg.zone.respawnPoint, 0);
+    const home = this.home();
+    const where = home.tent ? 'You wake in your tent' : 'You wake at the gate';
+    this.placePlayer(p, home.pos, home.yaw);
     this.emit({
       type: 'notice',
       message: items.length
-        ? 'You wake by the campfire, empty-handed. Your pack and gear lie where you fell. Your gold is still on you. Word of the pack will be on the notice board, and Joss sells blades, of a kind.'
-        : 'You wake by the campfire.',
+        ? `${where}, empty-handed. Your pack and gear lie where you fell, and the place is marked on your map. What is in your chest is still there, and so is everything you have learned.`
+        : `${where}.`,
       tone: 'warn',
     });
     this.shakeOffEnemies(p);
   }
 
+  /** Where the player wakes: by the fire once there is a tent, and at the gate until then. */
+  private home() {
+    const { gate, respawnPoint } = this.cfg.zone;
+    const t = this.entity('tent');
+    if (t?.type === 'structure' && !t.unbuilt) return { tent: true, pos: respawnPoint, yaw: 0 };
+    const f = forward(gate.yaw);
+    return { tent: false, pos: { x: gate.x + f.x * 2, z: gate.z + f.z * 2 }, yaw: gate.yaw };
+  }
+
   /** Moves the player somewhere else at once, and tells the client to follow. */
   private placePlayer(p: PlayerEntity, pos: Vec2, yaw: number) {
-    this.jumped = true;
     p.pos = this.world.resolve(pos, this.cfg.player.radius);
     p.yaw = yaw;
     p.lastMoveAt = this.state.now;
     this.emit({ type: 'correction', entityId: p.id, pos: { ...p.pos }, yaw });
-    this.bringAlong(p);
   }
 
-  /** Sends every enemy that is after the player, or whoever is with them, back to its post. */
+  /** Sends every enemy that is after the player back to its post. */
   private shakeOffEnemies(p: PlayerEntity) {
     for (const e of Object.values(this.state.entities)) {
-      if (e.type === 'enemy' && (e.targetId === p.id || e.targetId === this.cfg.zone.crypt.escort.who) && e.state !== 'dead') this.resetEnemy(e);
+      if (e.type === 'enemy' && e.targetId === p.id && e.state !== 'dead') this.resetEnemy(e);
     }
   }
 
@@ -1080,9 +1040,6 @@ export class Game {
     const speed = ec.speed * this.slowFactor(e.auras);
 
     if (e.state === 'idle') {
-      // The dead are not particular about who has woken them.
-      const other = e.enemyType === 'zombie' ? escortOf(this.state, this.cfg) : undefined;
-      if (other && !other.escort.down && dist(other.pos, e.pos) <= Math.min(ec.aggroRadius, dist(this.player(this.state.playerId)!.pos, e.pos))) return this.aggro(e, other.id);
       for (const p of Object.values(this.state.entities)) {
         if (p.type !== 'player' || this.world.inTown(p.pos)) continue;
         if (dist(p.pos, e.pos) <= ec.aggroRadius) {
@@ -1124,9 +1081,7 @@ export class Game {
       return;
     }
 
-    if (e.targetId === this.cfg.zone.crypt.escort.who) return this.fightEscort(e, speed, dt);
-
-    // chase / attack / flee need a live target outside town, within leash.
+    // chase / attack / flee need a live target outside camp, within leash.
     const p = this.entity(e.targetId);
     if (!p || p.type !== 'player' || this.world.inTown(p.pos) || dist(e.pos, e.spawn) > ec.leashDistance) {
       this.resetEnemy(e);
@@ -1215,7 +1170,7 @@ export class Game {
     this.emit({ type: 'shot', sourceId: e.id, targetId: p.id, flightMs, at });
   }
 
-  /** Move toward a point; returns false once within `stopDist`. Enemies never come into town, nor pass through things unless `through`. */
+  /** Move toward a point; returns false once within `stopDist`. Enemies never come into camp, nor pass through things unless `through`. */
   private stepToward(e: EnemyEntity, to: Vec2, speed: number, dt: number, stopDist: number, through = false): boolean {
     const d = dist(e.pos, to);
     if (d <= stopDist + ARRIVED) return false;
@@ -1250,13 +1205,17 @@ export class Game {
     if (!canFellOldTrees(p, this.cfg)) return this.error(p, this.cfg.zone.decor.treeLockedMessage);
     if (treeGap(this.world, this.cfg, index, p.pos) > this.cfg.player.interactRange) return this.error(p, 'Too far away');
     if (this.state.felledTrees[index]) return this.error(p, 'There is nothing left to gather here');
-    this.beginGather(p, this.cfg.nodes.oldTree, { targetId: null, treeIndex: index });
+    this.beginGather(p, this.treeKind(index), { targetId: null, treeIndex: index });
   }
 
   private finishChop(p: PlayerEntity, index: number) {
     if (this.state.felledTrees[index]) return;
-    this.state.felledTrees[index] = this.harvest(p, this.cfg.nodes.oldTree);
+    this.emit({ type: 'felled', targetId: null, treeIndex: index, at: { x: this.world.trees[index].x, z: this.world.trees[index].z }, from: { ...p.pos }, wood: true });
+    delete this.state.struck[treeKey(index)];
+    this.state.felledTrees[index] = this.harvest(p, this.treeKind(index));
   }
+
+  private treeKind = (index: number) => this.cfg.nodes[this.world.trees[index].heart ? 'heartPine' : 'oldTree'];
 
   private interact(p: PlayerEntity, targetId?: string, lootAll = false) {
     const range = this.cfg.player.interactRange;
@@ -1266,7 +1225,6 @@ export class Game {
       if (!t) return;
       if (t.type === 'enemy' && t.state !== 'dead') return this.setTarget(p, t.id);
       if (this.gap(p, t) > range) return this.error(p, 'Too far away');
-      t = tenderOf(t, this.state, this.cfg) ?? t;
     } else {
       const near = nearestInteraction(this.state, this.world, this.cfg, p.id, p.pos);
       if (!near) return this.error(p, 'Nothing to interact with nearby');
@@ -1282,9 +1240,12 @@ export class Game {
     if (t.type === 'bag') return this.pickUpBag(p, t);
     if (t.type === 'structure') {
       const { structure } = t;
+      if (t.unbuilt) return this.emit({ type: 'openPanel', entityId: p.id, panel: 'site', structureId: t.id });
+      if (structure === 'tent') return;
       if (structure === 'cryptDoor' || structure === 'cryptExit' || structure === 'tomb') return this.useCrypt(p, t);
       if (structure === 'mineDoor' || structure === 'mineExit') return this.useMine(p, t);
-      if (structure === 'person') return t.escort?.down ? this.startHelpUp(p, t) : this.greet(p, t);
+      if (structure === 'campfire' && !this.state.flags.fireLit) return this.startFire(p, t);
+      if (t.id === 'forge' && !this.state.flags.fireLit) return this.emit({ type: 'notice', message: this.cfg.zone.fire.coldForge, tone: 'info' });
       if (structure === 'hunter') this.findHunter();
       if (structure === 'strongbox') return this.tryStrongbox(p, t);
       if (structure === 'job') return this.startJob(p, t);
@@ -1295,336 +1256,119 @@ export class Game {
   private finishOpening(p: PlayerEntity, s: StructureEntity) {
     if (s.structure === 'cryptDoor') this.enterCrypt(p);
     else if (s.structure === 'mineDoor') this.enterMine(p);
-    else if (s.structure === 'tomb') this.openTomb(p, s);
+    else if (s.structure === 'tomb') this.state.flags.tombUnsealed ? this.openTomb(p, s) : this.unseal();
     else if (s.structure === 'strongbox') this.openStrongbox(p, s);
     else if (s.structure === 'job') this.finishJob(s);
-    else if (s.escort?.down) Object.assign(s.escort, { down: false, following: true, hp: s.escort.maxHp / 2 });
+    else if (s.structure === 'campfire') this.lightFire(p);
   }
 
   // ------------------------------------------------------------------------
-  // The people of the town
+  // The campfire
 
-  /** Puts somebody where they are to be found: at their work, once that has begun. */
-  private settle(who: PersonConfig) {
-    const { id, name, work } = who;
-    const working = !!work && holds(work.when, this.state);
-    const { x, z, yaw } = working ? work : who;
-    this.state.entities[id] = { id, type: 'structure', structure: 'person', name, pos: { x, z }, yaw, working: working || who.busy };
-    this.makeRoom();
+  private startFire(p: PlayerEntity, fire: StructureEntity) {
+    const { wood, seconds, cold } = this.cfg.zone.fire;
+    if (p.cast) return this.error(p, 'Another action is in progress');
+    if (stockOf(this.state, p, 'wood') < wood) return this.emit({ type: 'notice', message: cold, tone: 'info' });
+    const { now } = this.state;
+    p.cast = { kind: 'gather', name: 'Lighting the fire', ability: null, startedAt: now, endsAt: now + seconds * 1000, targetId: fire.id };
   }
 
-  /** Keeps others from walking through people, except those who are walking themselves. */
-  private makeRoom() {
-    this.world.people = this.cfg.people.flatMap(({ id }) => {
-      const e = this.state.entities[id];
-      return e && !(e.type === 'structure' && e.escort) ? [{ ...e.pos, r: 0.35 }] : [];
-    });
-  }
-
-  /** Nobody appears out of the air, or goes into it: they go off to work while the player is away. */
-  private updatePeople() {
-    const p = this.player(this.state.playerId);
-    if (!p || (this.state.tick % 10 && !this.jumped)) return;
-    const { jumped } = this;
-    this.jumped = false;
-    for (const who of this.cfg.people) {
-      const { work, id } = who;
-      if (!work) continue;
-      if (!isWorking(id, this.state)) {
-        if (!holds(work.when, this.state) || (!jumped && Math.min(dist(p.pos, who), dist(p.pos, work)) < ARRIVE_BEYOND)) continue;
-        this.settle(who);
-        this.newcomers.add(id);
-      } else if (this.newcomers.has(id) && dist(p.pos, work) < 20) {
-        this.newcomers.delete(id);
-        if (work.arrival) this.emit({ type: 'notice', message: work.arrival, tone: 'info' });
-      }
-    }
+  private lightFire(p: PlayerEntity) {
+    const { wood, lit } = this.cfg.zone.fire;
+    if (this.state.flags.fireLit || stockOf(this.state, p, 'wood') < wood) return;
+    this.state.stash.wood -= wood - bagRemove(p.bag, 'wood', wood);
+    this.state.flags.fireLit = true;
+    this.emit({ type: 'fireLit' });
+    this.emit({ type: 'notice', message: lit, tone: 'good' });
   }
 
   // ------------------------------------------------------------------------
-  // The ride into town, which every new game begins on
+  // Putting up the camp
 
-  takeTheRoad() {
-    const { state } = this;
-    const { road } = this.cfg.zone;
-    state.road = { since: state.now, said: 0 };
-    Object.assign(state.entities[road.driver], { spent: true, moving: true, yaw: road.yaw });
-    this.updateRoad(state.road);
-    const p = this.player(state.playerId)!;
-    this.placePlayer(p, p.pos, road.yaw);
+  /** The part of the camp by this id, if it can be put up. Says why not. */
+  private siteAt(p: PlayerEntity, id: string) {
+    const s = this.entity(id);
+    const build = this.cfg.zone.structures.find((x) => x.id === id)?.build;
+    if (s?.type !== 'structure' || !s.unbuilt || !build) return null;
+    if (dist(s.pos, p.pos) > 8) return void this.error(p, 'Too far away');
+    if (Object.entries(build.cost).some(([m, n]) => stockOf(this.state, p, m as Material) < n)) return void this.error(p, 'Not enough materials');
+    return { s, build };
   }
 
-  private updateRoad(s: RoadState) {
-    const { state } = this;
-    const { road } = this.cfg.zone;
-    const p = this.player(state.playerId)!;
-    const wagon = wagonAt(road, s, state.now);
-    p.pos = seatAt(road, s, state.now);
-    p.lastMoveAt = state.now;
-    state.entities[road.driver].pos = onWagon(road, wagon, road.drive);
-    for (; s.said < road.ride.length && state.now - s.since >= road.ride[s.said].at * 1000; s.said++) this.emit({ type: 'said', entityId: road.driver, text: road.ride[s.said].text });
-    if (wagon.x <= road.stop) this.arrive(p);
+  private startBuilding(p: PlayerEntity, id: string) {
+    const site = this.siteAt(p, id);
+    if (site) this.beginBlows(p, 'build', `Putting up the ${site.s.name}`, BUILDING_BLOWS, { targetId: id });
   }
 
-  /** Down off the wagon, whether or not it had got there. */
-  private arrive(p: PlayerEntity) {
-    const { state } = this;
-    const { road } = this.cfg.zone;
-    if (!state.road) return;
-    state.road = null;
-    this.settle(this.cfg.people.find((x) => x.id === road.driver)!);
-    p.cast = null;
-    const at = onWagon(road, wagonAt(road, null, state.now), road.getOff);
-    // Facing whoever you came for
-    const to = sentFor(state, this.cfg);
-    this.placePlayer(p, at, to ? yawTo(at, to) : 0);
-    this.emit({ type: 'travelled', entityId: p.id });
-    this.emit({ type: 'notice', message: road.arrived, tone: 'info' });
+  private finishBuilding(p: PlayerEntity, st: StructureEntity) {
+    const site = this.siteAt(p, st.id);
+    if (!site) return;
+    for (const [m, n] of Object.entries(site.build.cost) as [Material, number][]) this.state.stash[m] -= n - bagRemove(p.bag, m, n);
+    this.putUp(st.id);
+    // Out from under it
+    this.placePlayer(p, p.pos, p.yaw);
+    this.emit({ type: 'notice', message: `The ${st.name} is up. ${site.build.does}`, tone: 'good' });
+  }
+
+  private putUp(id: string) {
+    for (const c of this.cfg.zone.structures) {
+      const s = this.entity(c.id);
+      if ((c.id !== id && c.with !== id) || s?.type !== 'structure') continue;
+      this.stand(s);
+      this.emit({ type: 'built', structureId: c.id });
+    }
+    this.clearSites();
+  }
+
+  private stand(s: StructureEntity) {
+    s.unbuilt = false;
+    if (s.structure === 'tent') s.spent = true;
   }
 
   // ------------------------------------------------------------------------
-  // Whoever comes along to the crypt
+  // The order
 
-  /** From their asking until they are home again with what they went for. */
-  private canEscort() {
-    const { who, quest, asked, home } = this.cfg.zone.crypt.escort;
-    const q = this.state.quests.find((x) => x.id === quest);
-    return !!this.state.entities[who] && q?.status === 'active' && this.state.told.includes(asked) && !this.state.told.includes(home);
+  private send(p: PlayerEntity, wanted: number) {
+    if (!this.near(p, 'crate')) return this.error(p, 'Too far away');
+    const { material, count: all, filled } = this.cfg.zone.order;
+    const n = Math.min(Math.floor(wanted), all - this.state.sent, stockOf(this.state, p, material));
+    if (!(n > 0)) return;
+    this.state.stash[material] -= n - bagRemove(p.bag, material, n);
+    this.state.sent += n;
+    this.emit({ type: 'sent', count: n });
+    if (this.state.sent < all) return;
+    this.state.flags.orderFilled = true;
+    this.emit({ type: 'orderFilled' });
+    this.emit({ type: 'notice', message: filled, tone: 'good' });
   }
 
-  private askAlong(p: PlayerEntity, who: string, come: boolean) {
-    const { escort } = this.cfg.zone.crypt;
-    if (who !== escort.who || !this.canEscort()) return;
-    const e = escortOf(this.state, this.cfg);
-    if (!come) {
-      if (e && !e.escort.down) e.escort.following = false;
-      return;
-    }
-    if (!this.near(p, who)) return this.error(p, 'Too far away');
-    if (this.state.flags.amuletFound && !e) return;
-    if (!e) this.setOut();
-    else if (!e.escort.down) e.escort.following = true;
-    this.trail = [];
-  }
+  // ------------------------------------------------------------------------
+  // Work done a blow at a time, and what is learned from it
 
-  private setOut() {
-    const { who, health } = this.cfg.zone.crypt.escort;
-    const e = this.state.entities[who] as StructureEntity;
-    e.escort = { following: true, hp: health, maxHp: health, down: false, afraid: false };
-    this.trail = [];
-    this.makeRoom();
-  }
-
-  /** Through a door, or wherever else the player has suddenly got to. */
-  private bringAlong(p: PlayerEntity) {
-    const e = escortOf(this.state, this.cfg);
-    if (!e?.escort.following) return;
-    const f = forward(p.yaw);
-    e.pos = this.world.resolve({ x: p.pos.x - f.x * 1.6, z: p.pos.z - f.z * 1.6 }, 0.35);
-    e.yaw = p.yaw;
-    if (e.escort.down) Object.assign(e.escort, { down: false, hp: e.escort.maxHp / 2 });
-    this.trail = [];
-  }
-
-  private goHome(who: string) {
-    this.settle(this.cfg.people.find((x) => x.id === who)!);
-    this.trail = [];
-  }
-
-  private updateEscort(dt: number) {
-    const p = this.player(this.state.playerId);
-    const e = escortOf(this.state, this.cfg);
-    if (!p || !e) return;
-    const { escort: cfg } = this.cfg.zone.crypt;
-    const { escort } = e;
-    const wasMoving = e.moving;
-    e.moving = false;
-    const gap = dist(e.pos, p.pos);
-    const home = this.cfg.people.find((x) => x.id === e.id)!;
-
-    // Back in town with it, or told to stay there, they go to where they live.
-    if (this.world.inTown(e.pos) && (this.state.flags.amuletFound || !escort.following)) {
-      if (dist(e.pos, home) < 0.5 || !this.walk(e, home, 3.2, dt)) this.goHome(e.id);
-      return;
-    }
-    if (!escort.following && (gap > 60 || this.world.below(e.pos) !== this.world.below(p.pos))) {
-      this.goHome(e.id);
-      return this.emit({ type: 'notice', message: cfg.wentHome, tone: 'info' });
-    }
-
-    const last = this.trail.at(-1);
-    if (escort.following && (!last || dist(last, p.pos) > 0.6)) this.trail.push({ ...p.pos });
-
-    const foes = Object.values(this.state.entities).filter((x): x is EnemyEntity => x.type === 'enemy' && (x.targetId === p.id || x.targetId === e.id) && ENGAGED_STATES.has(x.state));
-    const nearest = foes.sort((a, b) => dist(a.pos, e.pos) - dist(b.pos, e.pos))[0];
-    escort.afraid = !!nearest && dist(nearest.pos, e.pos) < 6;
-    escort.busy = false;
-    if (escort.down) return;
-    if (this.state.seal && this.cutSeal(p, e, escort, dt)) return;
-    if (!foes.length) escort.hp = Math.min(escort.maxHp, escort.hp + cfg.healthPerSecond * dt);
-    if (nearest && escort.afraid) e.yaw = yawTo(e.pos, nearest.pos);
-
-    if (!foes.length)
-      cfg.remarks.forEach((r, i) => {
-        if (this.remarked.has(i) || !!r.after !== this.state.flags.amuletFound || dist(e.pos, r) > r.r) return;
-        this.remarked.add(i);
-        this.emit({ type: 'said', entityId: e.id, text: r.text });
-      });
-    if (!escort.following) return;
-
-    // They hang back from a fight, and otherwise keep a few steps behind.
-    const [from, until] = foes.length ? [10, 6] : [3.2, 2.1];
-    if (gap <= (wasMoving ? until : from)) {
-      if (gap < 2.1) this.trail = [];
-      return;
-    }
-    for (let i = this.trail.length - 1; i >= 0; i--)
-      if (dist(this.trail[i], e.pos) < 1) {
-        this.trail.splice(0, i + 1);
-        break;
-      }
-    // Hopelessly behind, or stuck on something: they turn up a little way back.
-    if (gap > 28 && this.trail.length > 12) {
-      e.pos = { ...this.trail[this.trail.length - 12] };
-      this.trail.splice(0, this.trail.length - 11);
-    }
-    this.walk(e, this.trail[0] ?? p.pos, Math.min(8.4, Math.max(1.6, (gap - 1.6) * 2.4)), dt);
-  }
-
-  /** Works through the seal on the tomb, whatever is coming up the passage. Says whether there is still work to do. */
-  private cutSeal(p: PlayerEntity, e: StructureEntity, escort: NonNullable<StructureEntity['escort']>, dt: number): boolean {
-    const { state } = this;
-    const { seal, tomb } = this.cfg.zone.crypt.interior;
-    const work = state.seal!;
-    // Left alone in there, or told to wait, they give it up, and begin again another time.
-    if (!escort.following || p.hp <= 0 || dist(p.pos, tomb) > 24) {
-      state.seal = null;
-      return false;
-    }
-    if (dist(e.pos, seal.stand) > 0.2) {
-      if (!this.walk(e, seal.stand, 3, dt) && dist(e.pos, seal.stand) < 4) e.pos = { x: seal.stand.x, z: seal.stand.z };
-      return true;
-    }
-    e.yaw = seal.stand.yaw;
-    Object.assign(escort, { busy: true, afraid: false });
-    work.done += dt;
-    for (; work.came < seal.waves.length && work.done >= seal.waves[work.came].at; work.came++) {
-      const id = `seal-zombie-${work.came}`;
-      const there = state.entities[id];
-      if (there?.type === 'enemy' && there.state !== 'dead') continue;
-      const from = dist(p.pos, seal.waves[work.came]) < 8 ? seal.otherwise : seal.waves[work.came];
-      // This is where it belongs, however far off it gets up.
-      const z = createEnemy(this.cfg, id, 'zombie', { x: tomb.x, z: tomb.z - 4 }, 0, 'seal');
-      Object.assign(z, { pos: { x: from.x, z: from.z }, state: 'chase', targetId: e.id });
-      state.entities[id] = z;
-      if (!work.came) this.emit({ type: 'said', entityId: e.id, text: seal.more });
-    }
-    if (work.done < seal.seconds) return true;
-    state.seal = null;
-    state.flags.tombUnsealed = true;
-    escort.busy = false;
-    this.trail = [];
-    this.emit({ type: 'said', entityId: e.id, text: seal.done });
-    return false;
-  }
-
-  /** One step toward a place. Says whether it got them anywhere. */
-  private walk(e: StructureEntity, to: Vec2, speed: number, dt: number): boolean {
-    const step = Math.min(speed * dt, dist(e.pos, to));
-    e.yaw = yawTo(e.pos, to);
-    const f = forward(e.yaw);
-    const next = this.world.resolve({ x: e.pos.x + f.x * step, z: e.pos.z + f.z * step }, 0.35);
-    const got = dist(next, e.pos);
-    e.pos = next;
-    e.moving = got > step * 0.2;
-    return e.moving;
-  }
-
-  private fightEscort(e: EnemyEntity, speed: number, dt: number) {
-    const who = escortOf(this.state, this.cfg);
-    if (!who || who.escort.down || dist(e.pos, e.spawn) > this.cfg.enemies.types[e.enemyType].leashDistance) {
-      // There is still the other one.
-      const p = this.player(this.state.playerId)!;
-      if (who?.escort.down && p.hp > 0 && this.world.below(p.pos) === this.world.below(e.pos)) e.targetId = p.id;
-      else this.resetEnemy(e);
-      return;
-    }
-    if (!this.goAt(e, who, speed, dt)) return;
-    const ec = this.cfg.enemies.types[e.enemyType];
-    const amount = Math.min(who.escort.hp, this.randInt(ec.damageMin, ec.damageMax) * this.cfg.enemies.damageMultiplier);
-    who.escort.hp -= amount;
-    this.emit({ type: 'damageDealt', sourceId: e.id, targetId: who.id, amount, ability: null, auto: true });
-    if (who.escort.hp > 0) return;
-    who.escort.down = true;
-    this.emit({ type: 'notice', message: this.cfg.zone.crypt.escort.down, tone: 'warn' });
-  }
-
-  private startHelpUp(p: PlayerEntity, who: StructureEntity) {
-    if (this.isEngaged(p)) return this.error(p, 'Not while something is trying to kill you');
+  private beginBlows(p: PlayerEntity, kind: BlowKind, name: string, total: number, what: Pick<Cast, 'targetId' | 'treeIndex' | 'making'>) {
     if (p.cast) return this.error(p, 'Another action is in progress');
     const { now } = this.state;
-    p.cast = { kind: 'gather', name: `Helping ${who.name.split(' ')[0]} up`, ability: null, startedAt: now, endsAt: now + this.cfg.zone.crypt.escort.helpUpSeconds * 1000, targetId: who.id };
+    const last = (total - 1 + BITES) * this.cfg.player.swingSeconds * 1000;
+    p.cast = { kind: 'gather', name, ability: null, startedAt: now, endsAt: now + last, blows: { kind, total, landed: 0 }, ...what };
   }
 
-  /** Goes after somebody other than the player. Says when it swings at them. */
-  private goAt(e: EnemyEntity, who: Entity, speed: number, dt: number): boolean {
-    const { now } = this.state;
-    const ec = this.cfg.enemies.types[e.enemyType];
-    if (now < e.staggeredUntil) return false;
-    const reach = this.radiusOf(e) + 0.35 + ec.attackRange * 0.7;
-    if (dist(e.pos, who.pos) > reach + 0.4) {
-      e.state = 'chase';
-      this.stepToward(e, who.pos, speed, dt, reach);
-      return false;
+  private landBlow(p: PlayerEntity, c: Cast) {
+    const { kind, total } = c.blows!;
+    const left = total - ++c.blows!.landed;
+    const what = c.treeIndex !== undefined ? this.world.trees[c.treeIndex] : this.entity(c.targetId)?.pos;
+    if (kind === 'chop' || kind === 'mine') {
+      const key = c.treeIndex !== undefined ? treeKey(c.treeIndex) : c.targetId!;
+      this.state.struck[key] = (this.state.struck[key] ?? 0) + 1;
     }
-    e.state = 'attack';
-    e.yaw = yawTo(e.pos, who.pos);
-    if (now < e.swingReadyAt) return false;
-    e.swingReadyAt = now + ec.swingIntervalSeconds * 1000;
-    return true;
+    if (what) this.emit({ type: 'blow', entityId: p.id, kind, at: { x: what.x, z: what.z }, targetId: c.targetId, treeIndex: c.treeIndex, left });
   }
 
-  /** Somebody with a trade asks what it is you want, once they have said who they are, if they are going to. */
-  private greet(p: PlayerEntity, s: StructureEntity) {
-    const who = this.cfg.people.find((x) => x.id === s.id)!;
-    const { state } = this;
-    if (!canAskOf(who, state, this.cfg) || dueFrom(who.id, state) || turnsIn(nextTalk(who, state), state) || who.talks.some((t) => isAwaited(t, state)) || (nextTalk(who, state) && !who.talks.some((t) => state.told.includes(t.id)))) return this.talk(p, s);
-    this.newcomers.delete(who.id);
-    this.emit({ type: 'openPanel', entityId: p.id, panel: 'person', structureId: s.id });
-  }
-
-  private talk(p: PlayerEntity, s: StructureEntity) {
-    const who = this.cfg.people.find((x) => x.id === s.id)!;
-    this.newcomers.delete(who.id);
-    const next = nextTalk(who, this.state);
-    const due = dueFrom(who.id, this.state);
-    if (due && !turnsIn(next, this.state)) return this.settleUp(p, due, s.id);
-    if (next) {
-      if (next.gives && p.equipment[this.cfg.items.gear[next.gives].slot] && bagSpaceFor(p.bag, next.gives, 1) < 1) return this.error(p, 'Bag full');
-      if (turnsIn(next, this.state)) this.emit({ type: 'turnedIn', personId: who.id });
-      this.state.told.push(next.id);
-      for (const [m, n] of Object.entries(next.takes ?? {}) as [Material, number][]) this.state.stash[m] -= n - bagRemove(p.bag, m, n);
-      if (next.gives) this.giveGear(p, next.gives);
-      if (next.sets) this.state.flags[next.sets] = true;
-      this.pay(p, next.pays ?? 0);
-      // One quest may end where the next begins.
-      this.updateQuests();
-      if (next.starts) this.beginQuest(next.starts);
-    }
-    const small = who.smallTalk.flatMap((t, i) => (holds(t.when, this.state) ? [i] : []));
-    const talk = next?.id ?? String(small[this.smallTalks++ % small.length]);
-    this.emit({ type: 'openPanel', entityId: p.id, panel: 'person', structureId: s.id, talk });
-  }
-
-  /** Hands over what a notice asked for, if anything, and is paid for it. */
-  private settleUp(p: PlayerEntity, q: Quest, who: string) {
-    const takes = Object.entries(q.takes ?? {}) as [Material, number][];
-    if (takes.some(([m, n]) => stockOf(this.state, p, m) < n)) return this.error(p, 'You no longer have what was asked for');
-    for (const [m, n] of takes) this.state.stash[m] -= n - bagRemove(p.bag, m, n);
-    this.emit({ type: 'turnedIn', personId: who });
-    q.steps[q.steps.length - 1].have = 1;
-    this.emit({ type: 'openPanel', entityId: p.id, panel: 'person', structureId: who, talk: `paid-${q.id}` });
-    this.updateQuests();
+  private learn(p: PlayerEntity, skill: SkillId, amount: number) {
+    const before = levelOf(p, skill, this.cfg);
+    p.xp[skill] += amount;
+    this.emit({ type: 'xp', entityId: p.id, skill, amount });
+    const level = levelOf(p, skill, this.cfg);
+    if (level > before) this.emit({ type: 'skillUp', entityId: p.id, skill, level });
   }
 
   // ------------------------------------------------------------------------
@@ -1675,24 +1419,17 @@ export class Game {
     if (box.spent || !bagRemove(p.bag, 'mineKey', 1)) return;
     box.spent = true;
     this.state.flags.strongboxOpened = true;
-    const { gold } = this.cfg.zone.strongbox;
-    this.pay(p, gold);
-    this.emit({ type: 'notice', message: `A month's wages for the old crew, never paid out. ${gold} gold.`, tone: 'good' });
+    this.emit({ type: 'notice', message: this.cfg.zone.strongbox.found, tone: 'good' });
   }
 
   // ------------------------------------------------------------------------
   // The old hunter, and the mine
 
-  /** The bow is no use until it is mended, so it takes up no room. */
+  /** What is learned from the bow is how to make one, so it takes up no room. */
   private findHunter() {
     if (this.state.flags.hunterFound) return;
     this.state.flags.hunterFound = true;
-    this.beginQuest('hunter');
-    this.emit({
-      type: 'notice',
-      message: 'You take the weathered bow. It has no string.',
-      tone: 'good',
-    });
+    this.emit({ type: 'notice', message: 'You take the measure of the bow. With a string of spider silk, you could make one like it at the workbench.', tone: 'good' });
   }
 
   private useMine(p: PlayerEntity, s: StructureEntity) {
@@ -1730,21 +1467,49 @@ export class Game {
     }
     if (this.isEngaged(p)) return this.error(p, 'Not while something is trying to kill you');
     if (s.spent) return this.error(p, 'The tomb is empty');
-    if (s.structure === 'tomb') {
-      const reader = escortOf(this.state, this.cfg);
-      if (!reader || dist(reader.pos, s.pos) > 10) return this.error(p, this.cfg.zone.crypt.escort.unread);
-      if (reader.escort.down) return this.error(p, 'Help her up first');
-      if (!this.state.flags.tombUnsealed) {
-        if (this.state.seal) return this.error(p, 'She is not through the seal yet');
-        reader.escort.following = true;
-        this.state.seal = { done: 0, came: 0 };
-        return this.emit({ type: 'said', entityId: reader.id, text: interior.seal.begins });
-      }
-    }
     if (p.cast) return this.error(p, 'Another action is in progress');
     const now = this.state.now;
-    const [name, seconds] = s.structure === 'cryptDoor' ? ['Forcing the door', door.openSeconds] : ['Shifting the lid', interior.tomb.openSeconds];
+    const { seal, tomb } = interior;
+    let [name, seconds] = s.structure === 'cryptDoor' ? ['Forcing the door', door.openSeconds] : ['Shifting the lid', tomb.openSeconds];
+    if (s.structure === 'tomb' && !this.state.flags.tombUnsealed) {
+      if (!this.state.seal) this.emit({ type: 'notice', message: seal.begins, tone: 'info' });
+      this.state.seal ??= { done: 0, came: 0 };
+      [name, seconds] = [seal.name, seal.seconds - this.state.seal.done];
+    }
     p.cast = { kind: 'gather', name, ability: null, startedAt: now, endsAt: now + seconds * 1000, targetId: s.id };
+  }
+
+  /** Whatever has been cut stays cut, however often the dead come to put a stop to it. */
+  private updateSeal(dt: number) {
+    const { state } = this;
+    const work = state.seal;
+    const p = this.player(state.playerId);
+    if (!work || !p) return;
+    // Up in the daylight again, or carried there, it is to begin again.
+    if (this.world.below(p.pos) !== 'crypt') {
+      state.seal = null;
+      return;
+    }
+    if (p.cast?.targetId !== 'crypt-tomb') return;
+    const { seal, tomb } = this.cfg.zone.crypt.interior;
+    work.done = Math.min(seal.seconds, work.done + dt);
+    for (; work.came < seal.waves.length && work.done >= seal.waves[work.came].at; work.came++) {
+      const id = `seal-zombie-${work.came}`;
+      const there = state.entities[id];
+      if (there?.type === 'enemy' && there.state !== 'dead') continue;
+      const from = dist(p.pos, seal.waves[work.came]) < 8 ? seal.otherwise : seal.waves[work.came];
+      // This is where it belongs, however far off it gets up.
+      const z = createEnemy(this.cfg, id, 'zombie', { x: tomb.x, z: tomb.z - 4 }, 0, 'seal');
+      Object.assign(z, { pos: { x: from.x, z: from.z }, state: 'chase', targetId: p.id });
+      state.entities[id] = z;
+      if (!work.came) this.emit({ type: 'notice', message: seal.more, tone: 'warn' });
+    }
+  }
+
+  private unseal() {
+    this.state.seal = null;
+    this.state.flags.tombUnsealed = true;
+    this.emit({ type: 'notice', message: this.cfg.zone.crypt.interior.seal.done, tone: 'good' });
   }
 
   private enterCrypt(p: PlayerEntity) {
@@ -1776,13 +1541,19 @@ export class Game {
   private beginGather(p: PlayerEntity, nc: NodeConfig, what: Pick<Cast, 'targetId' | 'treeIndex'>) {
     if (p.cast) return this.error(p, 'Another action is in progress');
     if (bagSpaceFor(p.bag, nc.material, this.cfg.player.stackSize) <= 0) return this.error(p, 'Bag full');
+    if (nc.blows) {
+      const key = what.treeIndex !== undefined ? treeKey(what.treeIndex) : what.targetId!;
+      // Whatever has been cut stays cut.
+      const left = Math.max(1, blowsFor(p, nc, this.cfg) - (this.state.struck[key] ?? 0));
+      return this.beginBlows(p, nc.skill === 'mining' ? 'mine' : 'chop', `${nc.verb} ${nc.name}`, left, what);
+    }
     const now = this.state.now;
     p.cast = {
       kind: 'gather',
       name: `${nc.verb} ${nc.name}`,
       ability: null,
       startedAt: now,
-      endsAt: now + nc.gatherSeconds * 1000,
+      endsAt: now + (nc.gatherSeconds ?? 0) * 1000,
       ...what,
     };
   }
@@ -1790,15 +1561,26 @@ export class Game {
   private finishGather(p: PlayerEntity, nodeId: string | null) {
     const node = this.entity(nodeId);
     if (!node || node.type !== 'node' || node.readyAt) return;
-    node.readyAt = this.harvest(p, this.cfg.nodes[node.nodeType]);
+    const nc = this.cfg.nodes[node.nodeType];
+    if (nc.blows) this.emit({ type: 'felled', targetId: node.id, at: { ...node.pos }, from: { ...p.pos }, wood: nc.skill === 'woodcutting' });
+    delete this.state.struck[node.id];
+    node.readyAt = this.harvest(p, nc);
   }
 
   /** Rolls a yield into the bag. Returns the time the source is ready again. */
   private harvest(p: PlayerEntity, nc: NodeConfig): number {
-    const count = this.randInt(nc.yieldMin, nc.yieldMax);
+    let count = this.randInt(nc.yieldMin, nc.yieldMax) + extraYield(p, nc, this.cfg);
+    if (nc.skill) {
+      const { richFind } = this.cfg.skills.skills[nc.skill];
+      if (richFind && levelOf(p, nc.skill, this.cfg) >= richFind.level && this.rand() < richFind.chance) {
+        count *= 2;
+        this.emit({ type: 'notice', message: 'It goes deeper than it looked. Twice the ore.', tone: 'good' });
+      }
+    }
     const added = bagAdd(p.bag, nc.material, count, this.cfg.player.stackSize);
     if (added > 0) this.emit({ type: 'itemAdded', entityId: p.id, item: nc.material, count: added });
     if (added < count) this.error(p, 'Bag full');
+    if (nc.skill) this.learn(p, nc.skill, nc.xp ?? 0);
     return this.state.now + nc.respawnSeconds * 1000;
   }
 
@@ -1832,44 +1614,61 @@ export class Game {
   }
 
   // ------------------------------------------------------------------------
-  // Town: stash and shops
+  // The camp: chest, forge and workbench
 
-  /** The shop, if the player is close enough to it, or to whoever keeps it. */
+  /** The forge or the workbench, if the player is close enough to it and it can be used. */
   private shopAt(p: PlayerEntity, id: ShopId) {
-    const shop = this.cfg.shops[id];
-    if (!shop) return null;
-    if (this.near(p, id) || this.near(p, shop.keeper)) return shop;
-    this.error(p, 'Too far away');
-    return null;
+    const at = this.entity(id);
+    if (at?.type !== 'structure' || at.unbuilt) return void this.error(p, 'That has yet to be built');
+    if (!this.near(p, id)) return void this.error(p, 'Too far away');
+    if (id === 'forge' && !this.state.flags.fireLit) return void this.error(p, 'The forge is cold');
+    return this.cfg.shops[id];
+  }
+
+  /** What can be made there, if the player knows how. */
+  private wareAt(p: PlayerEntity, id: ShopId, output: Wares) {
+    const shop = this.shopAt(p, id);
+    const w = shop?.makes.find((x) => x.output === output && holds(x.when, this.state));
+    if (!shop || !w) return null;
+    if (!canWork(p, shop, w, this.cfg)) return void this.error(p, `That takes ${this.cfg.skills.skills[shop.skill].name} ${w.level}`);
+    return { shop, w };
   }
 
   private order(p: PlayerEntity, id: ShopId, output: Wares) {
-    const w = this.shopAt(p, id)?.makes.find((x) => x.output === output);
-    if (w && this.make(p, output, w.count ?? 1, w.input, w.fee)) this.emit({ type: 'traded', shop: id, item: output, what: 'made' });
+    const at = this.wareAt(p, id, output);
+    if (!at || !this.canMake(p, output, at.w.count ?? 1, at.w.input)) return;
+    this.beginBlows(p, id === 'forge' ? 'forge' : 'build', at.shop.verb, MAKING_BLOWS, { targetId: id, making: output });
   }
 
-  private buy(p: PlayerEntity, id: ShopId, item: ItemId) {
-    const w = this.shopAt(p, id)?.sells.find((x) => x.item === item);
-    if (w && this.make(p, item, w.count, {}, w.price)) this.emit({ type: 'traded', shop: id, item, what: 'bought' });
+  private finishMaking(p: PlayerEntity, id: ShopId, output: Wares) {
+    const at = this.wareAt(p, id, output);
+    if (!at || !this.make(p, output, at.w.count ?? 1, at.w.input)) return;
+    this.emit({ type: 'made', shop: id, item: output });
+    const first = !p.made.includes(output);
+    if (first) p.made.push(output);
+    this.learn(p, at.shop.skill, at.w.xp * (first ? this.cfg.skills.firstTimeMultiplier : 1));
   }
 
-  private sell(p: PlayerEntity, id: ShopId, bagIndex: number, item: ItemId) {
-    if (!this.shopAt(p, id)?.buys) return;
+  /** What comes of it goes in the chest, so there is always room. */
+  private salvage(p: PlayerEntity, id: ShopId, bagIndex: number, item: ItemId) {
+    if (!this.shopAt(p, id)) return;
     const slot = p.bag[bagIndex];
-    const value = valueOf(item, this.cfg);
-    if (!slot || slot.item !== item || !value) return;
+    const parts = salvageOf(item, this.cfg);
+    if (!slot || slot.item !== item || parts?.at !== id) return;
+    if (!this.near(p, 'stash', Infinity)) return this.error(p, 'You need a chest to put the pieces in');
     p.bag[bagIndex] = null;
-    this.pay(p, value * slot.count);
-    this.emit({ type: 'traded', shop: id, item, what: 'sold' });
+    const into = Object.fromEntries(Object.entries(parts.into).map(([m, n]) => [m, n * slot.count])) as typeof parts.into;
+    for (const [m, n] of Object.entries(into)) this.state.stash[m as Material] += n;
+    this.emit({ type: 'salvaged', shop: id, item, into });
   }
 
   private near(p: PlayerEntity, structureId: string, range = 8) {
     const s = this.entity(structureId);
-    return !!s && dist(s.pos, p.pos) <= range;
+    return !!s && !(s.type === 'structure' && s.unbuilt) && dist(s.pos, p.pos) <= range;
   }
 
   private deposit(p: PlayerEntity) {
-    if (!this.near(p, 'stash')) return this.error(p, 'You need to be at your chest');
+    if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the chest');
     let n = 0;
     p.bag.forEach((s, i) => {
       if (!s || !isMaterial(s.item)) return;
@@ -1887,7 +1686,7 @@ export class Game {
     const known = (at: StackPlace) => (typeof at === 'number' ? at in bag : MATERIALS.includes(at));
     if (from === to || !known(from) || !known(to)) return;
     const atStash = typeof from === 'string' || typeof to === 'string';
-    if (atStash && !this.near(p, 'stash')) return this.error(p, 'You need to be at your chest');
+    if (atStash && !this.near(p, 'stash')) return this.error(p, 'You need to be at the chest');
     const source = typeof from === 'number' ? bag[from] : { item: from, count: stash[from] };
     const count = Math.min(Math.floor(wanted), source?.count ?? 0);
     if (!source || !(count > 0)) return;
@@ -1926,7 +1725,7 @@ export class Game {
   }
 
   private withdraw(p: PlayerEntity, material: Material, count: number) {
-    if (!this.near(p, 'stash')) return this.error(p, 'You need to be at your chest');
+    if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the chest');
     if (!MATERIALS.includes(material)) return;
     const want = Math.min(Math.max(0, Math.floor(count)), this.state.stash[material]);
     if (!want) return this.error(p, 'Nothing to withdraw');
@@ -1936,74 +1735,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------------------
-  // Rumors and map
-
-  private addPackRumor(bagId: string, text: string) {
-    this.addRumor({
-      id: `rumor-${bagId}`,
-      text,
-      pointsTo: bagId,
-      createdAt: this.state.now,
-    });
-  }
-
-  private addRumor(r: Rumor) {
-    this.state.rumors.push(r);
-    this.emit({ type: 'rumorAdded', rumorId: r.id });
-    this.state.quests.push(packQuest(r));
-  }
-
-  private acceptQuest(p: PlayerEntity, id: string) {
-    if (!this.near(p, 'board')) return this.error(p, 'You need to be at the notice board');
-    const q = this.state.quests.find((x) => x.id === id);
-    if (q && (q.kind === 'pack' || noticesUp(this.state, this.cfg).includes(q))) this.beginQuest(id);
-  }
-
-  private beginQuest(id: string) {
-    const q = this.state.quests.find((x) => x.id === id);
-    if (!q || q.status !== 'offered') return;
-    q.status = 'active';
-    this.emit({ type: 'questStarted', questId: q.id, name: q.name });
-  }
-
-  private updateQuests() {
-    const { state } = this;
-    const p = this.player(state.playerId);
-    if (!p) return;
-    for (const q of state.quests) {
-      if (q.status === 'done') continue;
-      for (const s of q.steps) {
-        // What is to be handed over has to be there until it is.
-        if (q.takes && s.goal.type === 'carrying') s.have = goalProgress(s.goal, state, p, this.cfg, this.world);
-        else if (!stepDone(s)) s.have = Math.max(s.have, goalProgress(s.goal, state, p, this.cfg, this.world));
-      }
-      if (!stepDone(q.steps[q.steps.length - 1])) continue;
-      const accepted = q.status === 'active';
-      q.status = 'done';
-      if (accepted) {
-        this.emit({ type: 'questCompleted', questId: q.id, name: q.name });
-        this.pay(p, q.reward?.gold ?? 0);
-      }
-      if (q.repeat) {
-        q.status = 'offered';
-        q.readyAt = state.now + q.repeat * 1000;
-        for (const s of q.steps) s.have = 0;
-        continue;
-      }
-      // One never picked up goes quietly, and recovered packs would only pile up in the log.
-      if (!accepted || q.steps[0].goal.type === 'recovered') state.quests = state.quests.filter((x) => x !== q);
-    }
-  }
-
-  /** Word of a pack comes down once the pack is gone. */
-  private updateRumors() {
-    const { state } = this;
-    for (const r of state.rumors) {
-      if (state.entities[r.pointsTo]) continue;
-      state.rumors = state.rumors.filter((x) => x !== r);
-      this.emit({ type: 'rumorCleared', rumorId: r.id });
-    }
-  }
+  // The map
 
   private exploreAround(pos: Vec2) {
     const m = this.state.map;
@@ -2072,14 +1804,19 @@ export class Game {
         p.equipment.neck = 'morvaneAmulet';
         p.cooldowns = {};
         return;
-      case 'giveGold':
-        return this.pay(p, 100);
+      case 'buildCamp':
+        this.state.flags.fireLit = true;
+        for (const s of Object.values(this.state.entities)) if (s.type === 'structure' && s.unbuilt) this.stand(s);
+        this.clearSites();
+        return this.placePlayer(p, p.pos, p.yaw);
+      case 'giveXp':
+        for (const k of SKILLS) this.learn(p, k, 100);
+        return;
       case 'giveBow':
         p.equipment.ranged = 'huntersBow';
         p.quiver = stackCap('arrow', cfg.player.stackSize);
         return;
       case 'teleport': {
-        this.arrive(p);
         if (p.cast) this.cancelCast(p, null);
         // Whatever was chasing you goes home, so you arrive to a fresh fight or a quiet camp.
         this.shakeOffEnemies(p);
@@ -2099,7 +1836,7 @@ export class Game {
         }
         // On the trail to the crypt, short of its goblins.
         if (a.to === 'crypt') return this.placePlayer(p, { x: 50, z: 50 }, yawTo({ x: 50, z: 50 }, this.cfg.zone.crypt.door));
-        // In front of the ogre's post on the town side, just outside his notice.
+        // In front of the ogre's post on the camp side, just outside his notice.
         const post = this.cfg.zone.ogre;
         const f = (this.cfg.enemies.types.ogre.aggroRadius + 5) / dist(post, base);
         const at = { x: post.x + (base.x - post.x) * f, z: post.z + (base.z - post.z) * f };

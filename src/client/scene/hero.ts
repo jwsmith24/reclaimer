@@ -30,15 +30,19 @@ import strafeClip from './clips/strafe.json';
 import walkClip from './clips/walk.json';
 import walkStartClip from './clips/walkStart.json';
 import walkStopClip from './clips/walkStop.json';
-import type { EquipSlot, GearId, UpgradeId } from '../../core/types';
+import { BITES } from '../../core/game';
+import type { BlowKind, EquipSlot, GearId, UpgradeId } from '../../core/types';
 import type { Angles, Rig } from './creatures';
 
-export type Tool = 'axe' | 'pickaxe';
+export type Tool = 'axe' | 'pickaxe' | 'hammer';
 
-const WEAPONS: Partial<Record<GearId, string>> = { wornBlade: 'worn_blade', ironBlade: 'iron_blade', ironAxe: 'axe' };
+const WEAPONS: Partial<Record<GearId, string>> = { wornBlade: 'worn_blade', ironBlade: 'iron_blade', broadBlade: 'iron_blade', ironAxe: 'axe', heartwoodAxe: 'axe' };
 const CHEST: Partial<Record<GearId, string>> = { wolfhideJerkin: 'jerkin', ironArmor: 'plate' };
 const HEAD: Partial<Record<GearId, string>> = { wolfhideHelmet: 'hood', ironHelmet: 'helm' };
 const OFF_HAND: Partial<Record<GearId, string>> = { ironShield: 'shield' };
+
+/** Swinging a tool of some sort, or picking with bare hands. */
+export type Labor = BlowKind | 'pick';
 
 export interface Outfit {
   equipment: Record<EquipSlot, GearId | null>;
@@ -110,7 +114,9 @@ export interface HeroMotion {
   hasShield: boolean;
   /** Shield on the arm, not slung on the back. */
   shield: boolean;
-  gather: 'chop' | 'mine' | 'pick' | null;
+  gather: Labor | null;
+  /** Swings of the tool since the work began. */
+  swings: number;
   bandaging: boolean;
   /** Progress of a Heavy Swing wind-up from 0 to 1. */
   windUp: number | null;
@@ -198,16 +204,13 @@ const SWINGS = {
 };
 /** How the heavy blow ends when it came out of a run, before he runs on. */
 const RUNNING_HEAVY = blow(RUNNING_LEAP_CLIP, 0.5, 0.54, 0.7, 70, 420);
-/** Swings of the axe or the pickaxe each second, and where in one it bites. */
-const CHOPS = 0.95;
-const BITES = 0.66;
-/** How far down the tool is at this moment: up slowly, down fast, then a beat while the blade bites. */
-export function toolSwing(time: number) {
-  const c = (time * CHOPS) % 1;
-  return c < 0.5 ? 1 - smooth(c, 0, 0.5) : smooth(c, 0.55, 0.7);
+/** How far down the tool is, by how many swings it has made: up slowly, down fast, then a beat while the blade bites. */
+export function toolSwing(swings: number) {
+  const c = swings % 1;
+  return c < 0.45 ? 1 - smooth(c, 0, 0.45) : smooth(c, 0.5, BITES + 0.02);
 }
-/** Counts up by one each time the tool, or the hand picking, comes down. */
-export const toolBeat = (time: number, gather: 'chop' | 'mine' | 'pick') => Math.floor(gather === 'pick' ? (time * 5) / (Math.PI * 2) : time * CHOPS - BITES);
+/** Counts up by one each time the picking hand comes down. */
+export const pickBeat = (time: number) => Math.floor((time * 5) / (Math.PI * 2));
 
 export type Swing = keyof typeof SWINGS;
 /** A plain blow never cuts one of the special ones short. */
@@ -242,6 +245,8 @@ export const arrowShows = (aim: number | null) => aim !== null && aim > ARROW_OU
 export const stringHeld = (aim: number | null) => aim !== null && aim > ARROW_NOCKED;
 /** The nock and the grip at rest, from art/hero.py. */
 export const STRING_HAND = new THREE.Vector3(-0.332, 0.853, 0.045);
+/** Along the handle of whatever is held in the right hand: the grip, and a meter out from it. */
+export const GRIP = [new THREE.Vector3(-0.332, 0.8, 0), new THREE.Vector3(-0.332, 0.8, 1)] as const;
 export const BOW_HAND = new THREE.Vector3(0.332, 0.853, 0.045);
 
 /** How long the shield stays up after taking a blow. */
@@ -525,9 +530,9 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
     }
   }
 
-  if (m.gather === 'chop' || m.gather === 'mine') {
+  if (m.gather && m.gather !== 'pick') {
     stance(r, 0.8);
-    chop(r, toolSwing(m.time), m.gather === 'mine' ? 1 : 0);
+    chop(r, toolSwing(m.swings), m.gather === 'chop' ? 0 : m.gather === 'mine' ? 1 : 0.5);
   } else if (m.gather === 'pick' || m.bandaging) {
     // Down on the right knee
     r.turn('th_l', -1.5, 0.1, 0.1);

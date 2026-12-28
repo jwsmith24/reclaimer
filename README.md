@@ -1,6 +1,6 @@
-# Reclaimer: first playable slice
+# Reclaimer: the Heartwood playtest
 
-Working title. You are a reclaimer: somebody hired to go out into the wilds and deal with whatever has moved in. A browser prototype that tests one loop: take a contract, go out, fight and gather under danger, come back, get paid, and spend it on better gear for a harder one. One quiet town, one forest full of wolves and goblins, a crypt, a mine, and the ogre in front of it.
+Working title. The lamps at home burn on what grows nowhere near home, so there are gates to stranger places, and people who go through them with an axe and a sack. You are one of them. A browser prototype that tests one crossing: arrive with next to nothing, make a camp you can live from, get good at cutting and digging and making, and haul home what you were sent for. There is no town, no money and nobody with an errand. There is one bare clearing, one forest full of wolves and goblins, and an order for twelve lengths of heartwood.
 
 ## Run it
 
@@ -12,9 +12,13 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-You arrive in Harrow's Watch on the timber wagon, with a worn blade, five gold, and a contract from the mining company: clear out the old mine, so that miners can work it. J. Pell at the company's office won't send you there in a shirt: get five pelts from the wolves in the meadow north of town, and have Joss at the forge make them into a jerkin. With that on, Pell gives you the contract. The ogre in front of the mine is still more than you can manage, so take smaller work from the notice board, put the money into gear, and go back for it. The town is safe. North of it is Thornwood, which isn't. The road and the hills beyond the forest are lost in mist, and that is as far as you can go.
+You step out of the gate into what the last crew left of Harrow's Watch: a cold fire, and not much else. You have a worn blade, a borrowed hatchet and an empty crate to fill. Chop three lengths of wood from the young pines on the way out, and light the campfire. Then put up your camp, piece by piece, and make an iron axe, which is what it takes to fell an old pine.
 
-A short scene-setting card greets you once the world loads; sign the contract with your name (or leave it blank to stay the Reclaimer) and press Enter to begin. If you have played before in this browser, it offers to continue instead. The ride can be skipped with a button.
+Heartwood is in the pines that bleed amber, far to the north. It is long and heavy: two lengths fill a slot in your bag, so it takes several trips. Put it in the crate by the gate, or keep some, since it makes the best axe there is. When all twelve have gone through, home sends you a proper anvil. That is the end of the test, and the camp stays yours.
+
+The camp is safe. North of it is Thornwood, which isn't. The hills beyond the forest are lost in mist, and that is as far as you can go.
+
+A short scene-setting card greets you once the world loads; give a name (or leave it blank to stay the Reclaimer) and press Enter to begin. If you have played before in this browser, it offers to continue instead.
 
 | Input | Action |
 | --- | --- |
@@ -35,6 +39,7 @@ A short scene-setting card greets you once the world loads; sign the contract wi
 | E | Interact with the nearest thing |
 | Esc | Clear target, cancel cast, close panels |
 | M | Hex map |
+| K | Skills |
 | B | Bag and equipment |
 | Click gear | Equip a weapon from your bag, or unequip into the bag |
 | H | Controls card |
@@ -52,48 +57,55 @@ On a phone or tablet the controls switch to touch, upright or sideways:
 | Ability buttons | Turn to face the enemy and use the ability |
 | Hold a finger on gear or an ability | Read about it |
 
-A compass along the top of the screen shows which way you are looking. North is straight out of town, and the map (M) is drawn north up.
+A compass along the top of the screen shows which way you are looking. North is straight out of camp, and the map (M) is drawn north up.
 
-### Work
+### Out there
 
-The notice board has all the work there is. Each notice says what is wanted, who to see about it, and what it pays. Take one, do it, and go to that person to be paid.
+What you want to make decides where you go.
 
-- **The mine** is what you came for. Kill the ogre, burn the three spider nests in the near galleries, and tell Pell.
-- **Anna's escort** goes to the Morvane crypt, in the north-western woods. Talk to her to set out. She keeps up with you, stays out of fights as well as she can, and says what she makes of the place as you go. The dead and the goblins will go for her too. She can be knocked down but not killed: help her up once it is quiet. The button on her frame, under yours, has her wait where she is. Leave her far behind and she walks home, where you can ask her again. Four goblins hold the ground in front of the crypt, one of them a brute: kick its Skullsplitter, or step out of the gold. The tomb at the far end is sealed with lead. Have her cut through it, which takes 24 seconds and wakes more of the dead: keep them off her, then push the lid yourself. When she is safely back she writes names on your map, and marks ore, herbs and wolves wherever you have been.
-- **Bounties** are Corporal Wick's: wolves, goblins, and the goblin camp in the clearing by the pond. Burn its totem and no more of them come. Wolves and goblins are wanted again after a while.
-- **Notices for materials** (timber, ore, pelts, silverleaf, silk) are the only way to sell those. Each is for a set amount, comes down when it has been met, and goes up again after 10 to 15 minutes.
-- **The weathered bow** is not on the board. A dead ranger has it across their knees, in the woods north-east of town. Take it to Edda. It wants silk for a string, and the spiders live in the mine, past the ogre.
+- **Wolves** in the meadow north of camp leave pelts and meat. Five pelts are a jerkin.
+- **Ore** sits in clusters: the eastern rocks, the stony rise, and the creek ford, with two rich veins by the mine in the old ore camp, and far more down the mine.
+- **Goblins** hold a clearing by the pond, a camp in the north-west, and the ground in front of the crypt. Burn the totem in the clearing and no more of them come there.
+- **The old hunter** lies in the woods north-east of camp with a weathered bow across their knees. Look it over, and you know how to make one like it at the workbench. It wants silk for the string, and the spiders live in the mine.
+- **The ogre** in the old ore camp carries the key to the miners' strongbox. In it are the drawings for Iron Armor, which you can then make at the forge.
+- **The mine** is shut until the ogre is dead. Burn a nest, and the spiders from there stop coming back.
+- **The Morvane crypt** is in the north-western woods. Four goblins stand outside, one of them a brute: kick its Skullsplitter, or step out of the gold. The tomb at the far end is sealed with lead. Cutting through takes 24 seconds, and wakes more of the dead while you are at it. A blow or a step stops the work, but what has been cut stays cut until you leave. Then push the lid.
 
-If you die, word of your pack goes up on the board as well.
+### Camp
 
-### Town
+Each piece has its own ground, marked out with pegs and string. Walk up to it to see what it takes. What is in your bag and your chest both count.
 
-- **Edda Rusk** at the sawmill makes arrows and the Hunter's Bow.
-- **Joss Hadley** at the forge works hide, which is cheap, and iron, which isn't. He also sells worn blades.
-- **Bess** at the general store sells food, herbs and arrows. She buys old gear, and what the crypt's dead were buried with.
-- **Anna Tiller** has a map on her table that fills in as you explore.
+- **The campfire** roasts wolf meat. While it burns you mend quickly in camp.
+- **The chest** holds as many materials as you bring, and keeps them if you fall. What is in it counts wherever you make something.
+- **The tent** is where you wake if you fall. Until it is up, that is at the gate. The map table goes up with it, and shows how much of the Thornwood you have walked. Your own map (M) names places, and marks ore, herbs and wolves, once you have been there.
+- **The workbench** makes everything out of hide, and arrows and bows.
+- **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. It is lit from the campfire. You hammer on a lump of raw iron until home sends a proper anvil, which takes its place.
+- **The crate** by the gate goes home. What you send does not come back.
 
-To have something made, bring the materials and pay the fee. What is in your chest by the fire counts as well as what is in your bag, and it is ready at once. Prices are in `src/config/shops.json`.
+You make things with your own hands: three blows of the hammer, and moving away breaks it off at no cost. Old gear and the crypt's grave goods can be broken down for some of what is in them: iron at the forge, the rest at the workbench. What comes of it goes in the chest. Recipes are in `src/config/shops.json`, and what things break down into is in `items.json`.
 
-An exclamation mark over somebody's head means they have work for you, a speech bubble that they have something new to say, and a check mark that you have something to hand in to them: the button then says Turn in, and that comes before anything else. Pell has one when you arrive, and until you have seen him there is no other work. After that, only Anna needs talking to before you start, if you take her contract.
+### Skills
 
-The current step of each tracked quest shows under your health, and the quest log (J) has every step so far. There is room for four at a time, or two on a phone: the ones you took on last, unless you pick others in the log. Untick Track there to keep a quest off the screen. Quests live in `src/config/quests.json`.
+There are four, and you get better at each by doing it, up to level 10: woodcutting, mining, smithing and leatherworking. There is none for fighting, where what you wear and what you do are all that counts.
+
+- **Tools say what you can cut, and skill says how well.** Every tree and rock takes a number of swings, fewer with a better tool and at some levels. What has been cut stays cut if you are called away.
+- Harder work teaches more, and so does making something for the first time.
+- New levels bring recipes, a swing less, more from every tree and rock, a longer cut of heartwood, or now and then a rock that holds twice as much. The skills panel (K) says what comes next.
 
 Tips:
 
 - Abilities need your target within melee range and roughly in front of you (a 120° cone). With nothing selected, an ability picks the nearest enemy in range. Auto-attack runs whenever you are in range and facing your target.
-- Moving cancels Shoot, Bandage, and gathering, but not Heavy Swing. Taking damage breaks gathering and Bandage.
-- Bandage costs one herb from your bag. At your chest, click a stack to send it across, whole, by half or one at a time, or drag it to where you want it. Depositing never takes your gear. What you are wearing can't be sold: take it off first.
-- Wolves and goblins can drop herbs, wolf pelts, and wolf meat. Goblin archers can also drop their bow and some arrows, which is the cheap way into archery. The crypt's dead drop grave goods, which are only good for selling. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the creature respawns.
+- Moving cancels Shoot, Bandage, and work of any kind, but not Heavy Swing. Taking damage breaks work and Bandage.
+- Bandage costs one herb from your bag. At the chest, click a stack to send it across, whole, by half or one at a time, or drag it to where you want it. Depositing never takes your gear. What you are wearing can't be broken down: take it off first.
+- Wolves and goblins can drop herbs, wolf pelts, and wolf meat. Goblin archers can also drop their bow and some arrows, which is the cheap way into archery. The crypt's dead drop grave goods, which are only good for melting down. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the creature respawns.
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
-- Ore sits in clusters: the eastern rocks, the stony rise, and the creek ford, with two rich veins by the mine in the old ore camp.
-- Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood.
+- Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood. The ones with heartwood glow amber.
 - Armor from every slot adds up: a Wolfhide Jerkin (15% less damage taken) and Helmet (5%), or Iron Armor (25%), Helmet (10%) and Shield (10%). The Wolfhide Satchel gives 3 more bag slots, kept for good even if you die.
-- The Iron Axe fells old pines and hits for 12. The Iron Blade hits for 14.
+- The Iron Axe fells old pines and hits for 12, and the Heartwood Axe does it in fewer swings and hits for 15. The Iron Blade hits for 14, and the Broad Blade, which wants the anvil from home, for 18. The Iron Pickaxe hangs from your belt and is yours for good.
 - You start with a Worn Blade (10 damage). Bare hands hit for 4. New gear lands in your bag: click it to equip, and what it replaces goes back in the bag.
-- If you die, your bag and your equipped gear drop where you fell, and you wake by the fire empty-handed. Your gold stays with you. The pack never expires, and picking it up puts your weapon back in your hand.
-- If you can't get back to your pack, Joss sells a Worn Blade for 5 gold.
-- The campfire roasts wolf meat into a meal: click it in your bag, outside a fight, for more health and faster energy for 15 minutes. Between fights you recover slowly, and half as fast again on a full stomach (`restingEnergyRegenPerSecond` and `healthRegenPercentPerSecond` in `player.json`, `restMultiplier` in `items.json`). Eating again starts the time over, except within a minute of the last meal, when it would be wasted. Dying ends it. It uses what is in your bag first, then what is in your chest.
+- If you die, your bag and your equipped gear drop where you fell, and you wake in your tent, or at the gate, empty-handed. What you have learned stays with you. The place is marked with a red cross on your map (M) and on the map table, until you have the pack back. It never expires, and picking it up puts your weapon back in your hand.
+- If you can't get back to your pack, two lumps of ore and a length of wood make a Worn Blade at the forge.
+- The campfire roasts wolf meat into a meal: click it in your bag, outside a fight, for more health and faster energy for 15 minutes. Between fights you recover slowly, and half as fast again on a full stomach (`restingEnergyRegenPerSecond` and `healthRegenPercentPerSecond` in `player.json`, `restMultiplier` in `items.json`). Eating again starts the time over, except within a minute of the last meal, when it would be wasted. Dying ends it. It uses what is in your bag first, then what is in the chest.
 - Shoot takes 1.2 seconds, and moving spoils it. New arrows go in your quiver, which holds 30, then in your bag. They are used up, though each one that hits has a 20% chance to be found whole on the body. With a bow on your back, your blade hangs at your hip. The bow has a slot of its own, so your blade stays ready: the first blow in reach puts the bow away.
 - Goblin archers keep their distance and shoot at where you are standing. Move while the arrow is in the air and it misses. Up close, Kick stops them drawing.
 - Mine spiders hang from the roof until you walk under them. Each usually leaves one or two silk.
@@ -105,21 +117,21 @@ Tips:
 
 Progress is kept in the browser by itself: a moment after anything worth keeping, every five seconds, and when you leave the page. There is one save per browser, and only the last tab opened writes to it.
 
-You come back where you left off, or at the way in if you were underground. Cooldowns, and the time until a notice goes up again, run on while you are away, but a meal waits for you. Enemies are back at their posts, though anything dead or gathered stays that way until its usual time.
+You come back where you left off, or at the way in if you were underground. Cooldowns run on while you are away, but a meal waits for you. Enemies are back at their posts, though anything dead or gathered stays that way until its usual time.
 
 To play on somewhere else, copy a save code from the menu in the corner and load it on the opening screen there. It is a copy, not a link: each device goes its own way from then on.
 
-- `src/core/save.ts` says what a save holds and checks one before it is used. It keeps what the player did, never stats or prices, so tuning reaches old saves. When its shape changes, raise `SAVE_VERSION` and add a step to `UPGRADE`. Saves from before version 3, when the player ran an outpost, can't be carried over: the game says so and starts afresh.
+- `src/core/save.ts` says what a save holds and checks one before it is used. It keeps what the player did, never stats or prices, so tuning reaches old saves. When its shape changes, raise `SAVE_VERSION` and add a step to `UPGRADE`. Saves from before version 7, when the camp was already standing and there was nothing to learn, can't be carried over: the game says so and starts afresh.
 - `src/core/saveCode.ts` turns a save into text and back: JSON, compressed, with a checksum. Anyone can read or edit one.
 - `src/client/save.ts` decides when to save, and where.
 
 ## Sound
 
-The menu in the top right corner has volumes for music and effects, kept for your next visit. Nothing plays until you sign the contract, because browsers don't allow it before a click or a key press.
+The menu in the top right corner has volumes for music and effects, kept for your next visit. Nothing plays until you begin, because browsers don't allow it before a click or a key press.
 
-- `src/client/audio/music.ts` picks the music: a piece for each of the town, the forest, the crypt and the mine, one each for fights in the open, in the crypt and in the mine that last more than a few seconds, and one for the ogre. Rain falls outdoors, and the campfire crackles.
+- `src/client/audio/music.ts` picks the music: a piece for each of the camp, the forest, the crypt and the mine, one each for fights in the open, in the crypt and in the mine that last more than a few seconds, and one for the ogre. Rain falls outdoors, and the campfire crackles once it is lit.
 - `src/client/audio/effects.ts` says which sound goes with what.
-- `art/hand_drum.py` makes the few taps on a hand drum for taking on a quest, from recordings. `art/fanfares.py` holds the other short pieces of our own: a horn call for turning one in, trumpets for a piece of iron gear, war drums when goblins come at you out of their camp, and full brass when the ogre falls.
+- `art/hand_drum.py` makes the few taps on a hand drum for getting better at something, from recordings. `art/fanfares.py` holds the other short pieces of our own: a horn call for lighting the fire, trumpets for a piece of iron gear, war drums when goblins come at you out of their camp, and full brass when the ogre falls.
 - `art/sounds.py` cuts, levels and packs the recordings. All the short effects are in one file, `effects.mp3`.
 
 ## Tuning
@@ -130,27 +142,25 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | --- | --- |
 | `abilities.json` | Costs, cast times, damage multipliers, GCD, the amulet (`mercy`: `wardSeconds`, `wardBlockChance`, `cooldown`) |
 | `player.json` | Health, energy, regen, speed, sprint, bag size, weapon and auto-attack damage |
-| `items.json` | Gear (weapon damage or armor, and what it sells for), unarmed damage, campfire recipes, meals (health, energy, how long) |
+| `items.json` | Gear (weapon damage or armor, and what it breaks down into), unarmed damage, campfire recipes, meals (health, energy, how long) |
 | `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, ogre special attacks |
-| `nodes.json` | Gather times, yields, respawn times, action prompt verbs |
-| `shops.json` | What each shop makes and sells, the materials, and the fees and prices |
-| `zone-forest.json` | Intro text; the town, nodes, packs, goblin camps, and area positions; decor and fog settings |
-| `crypt.json` | The Morvane crypt: taking Anna there, goblins, rooms, zombies, tomb, and where it all stands |
-| `road.json` | The road through town, and the ride in on it |
+| `skills.json` | Experience for each level, and which levels bring what |
+| `nodes.json` | Swings by grade of tool, experience, yields, respawn times, action prompt verbs |
+| `shops.json` | What the forge and the workbench make, and out of what. The skill it takes and teaches, and from which level. `when` keeps a recipe back until something has happened |
+| `zone-forest.json` | Intro text; the gate and the order; the camp, what each piece of it takes, and its fire; nodes, packs, goblin camps, and area positions; decor and fog settings |
+| `crypt.json` | The Morvane crypt: goblins, rooms, zombies, the tomb and its seal, and where it all stands |
 | `mine.json` | The old mine: rooms, fungus, cocoons, ore, and spiders |
 | `jobs.json` | Things to burn: the nests in the mine and the goblins' totem |
-| `people.json` | The people of Harrow's Watch: where they stand and work, everything they say and in what order. `trade` is what they do for you, and what they say when you come up to them |
-| `rumors.json` | What the board says of a pack you dropped |
-| `quests.json` | Every quest: its notice, who it is from, its steps, what it pays, and how soon it is wanted again |
 
-The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, and enemy damage live. It can also give materials and gold, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you the bow with arrows, and teleport you to the ogre, the crypt, the goblin camps, the old hunter, the mine, or back to town. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
+The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, and enemy damage live. It can also put up the whole camp, give practice at every skill, give materials, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you the bow with arrows, and teleport you to the ogre, the crypt, the goblin camps, the old hunter, the mine, or back to camp. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
 
 ## Architecture
 
 ```
 src/
   core/      Game core. Plain TypeScript, no Three.js or DOM.
-    game.ts      State, intent validation, 10 Hz tick, combat, AI, gathering, shops, quests
+    game.ts      State, intent validation, 10 Hz tick, combat, AI, gathering, making things
+    skills.ts    What levels are worth: swings, yields, recipes
     world.ts     Terrain height, colliders, decor layout (shared with the client)
     channel.ts   The single message boundary: intents in, state and events out
     types.ts     Entities, intents, events, and channel messages
@@ -159,7 +169,7 @@ src/
     controller.ts  Input, local movement prediction, orbit camera
     touch.ts       Fingers: thumbstick, camera, pinch and taps
     store.ts       Latest snapshot, event bus, UI state
-    scene/         Terrain, forest, town, entities
+    scene/         Terrain, forest, camp, entities
     hud/           Frames, action bar, bag, nameplates, panels, map, debug
 ```
 
@@ -177,6 +187,7 @@ src/
 | `npm run test:e2e` | Play the game in a browser (Playwright), as described below |
 | `npm run look` | Take pictures of places in the game |
 | `npm run moves -- run` | Lay a movement out frame by frame |
+| `npm run work -- chop` | The same for chopping, mining, making, building and a falling pine |
 | `npm run typecheck` | Type-check everything |
 | `npm run build` | Type-check and build to `dist/` |
 
@@ -188,16 +199,17 @@ Once per machine, run `npx playwright install chromium`.
 
 ## Checking art by eye
 
-Two tools play the real game and save pictures in `shots/`, which Git ignores:
+Three tools play the real game and save pictures in `shots/`, which Git ignores:
 
-- `npm run look` pictures every place in its list, or only those named: `npm run look -- crypt hero --gear iron`. Use `--at x,z,facing` for anywhere else, `--phone` for a phone's screen, and `--hud` to keep the HUD.
+- `npm run look` pictures every place in its list, or only those named: `npm run look -- crypt hero --gear iron`. Use `--at x,z,facing` for anywhere else, `--phone` for a phone's screen, `--hud` to keep the HUD, `--bare` for the clearing before anything is built, and `--filled` for camp once the order is.
 - `npm run moves -- heavySwing` puts one movement on a sheet, with the time of each frame. It steps the game's clock, so the timing is exact however slow the computer is. Choose the side with `--from side|front|back`, and the detail with `--every` (ms) and `--frames`.
+- `npm run work -- chop fell` does the same for work: `chop`, `mine`, `smith`, `build` and `fell`.
 
 When you add a place or an animation, add it to the list at the top of `tools/look.ts` or `tools/moves.ts`.
 
 ## World art
 
-Everything is our own, built in Blender by eight scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf), `art/outpost.py` (the town, the goblins' camps, and the old ore camp), `art/creatures.py` (the wolves, the ogre, the spiders and the mules), `art/undead.py` (the goblins and the crypt's dead), `art/crypt.py` (the crypt inside and out, and what its visitors left), `art/mine.py` (the mine, the old hunter and his arrows), `art/hero.py` (the hero, with every outfit and weapon) and `art/folk.py` (the people of the town, on the hero's bones). They share `art/kit.py` and `art/body.py`. A color can say what it is the color of, as in `of("leather", ...)`: skin, cloth, leather, metal, hair, gloss, wood, bark, stone or bone. `src/client/scene/surfaces.ts` gives each of those its shine and grain, one way for bodies and a cheaper way for what stays put. Wood runs the long way of whatever plank or trunk it is part of. A color that doesn't say is drawn plain. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
+Everything is our own, built in Blender by eight scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf), `art/outpost.py` (everything at camp, the goblins' camps, and the old ore camp), `art/creatures.py` (the wolves, the ogre, the spiders and the mules), `art/undead.py` (the goblins and the crypt's dead), `art/crypt.py` (the crypt inside and out, and what its visitors left), `art/mine.py` (the mine, the old hunter and his arrows), `art/hero.py` (the hero, with every outfit and weapon) and `art/folk.py` (people, on the hero's bones). They share `art/kit.py` and `art/body.py`. A color can say what it is the color of, as in `of("leather", ...)`: skin, cloth, leather, metal, hair, gloss, wood, bark, stone or bone. `src/client/scene/surfaces.ts` gives each of those its shine and grain, one way for bodies and a cheaper way for what stays put. Wood runs the long way of whatever plank or trunk it is part of. A color that doesn't say is drawn plain. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/forest.py
@@ -216,15 +228,17 @@ Then compress what they wrote, which roughly halves the download, and give every
 npm run pack-models
 ```
 
+The scripts, and `public/models`, also hold what stood here when this was a town and nothing uses now: houses, a store, a sawmill, a bridge, a wagon with its mules, and ten people. The game doesn't download them.
+
 What the ground is made of comes from CC0 textures, softened and evened out to go with the rest. This fetches them into a folder of your choice and writes `turf`, `mud` and `stone.webp`:
 
 ```bash
 uv run --python 3.13 --with numpy --with pillow art/ground.py <folder>
 ```
 
-The others write to `public/models/forest`, `outpost`, `crypt`, `mine` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance, and so do the pieces of everything with a skeleton. The hero and creatures have skeletons, mostly posed in code by `src/client/scene/hero.ts` and `creatures.ts`. `src/client/scene/Town.tsx` places the town and the camps; `Terrain.tsx` colors the ground and says where it is turf, mud or stone; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`. `contacts.ts` darkens the ground wherever one of our models or a tree touches it, worked out when the game loads, so a new thing in the world gets its own by being there. `Road.tsx` drives the wagon, `Crypt.tsx` places the crypt, and `Mine.tsx` the mine and the hunter.
+The others write to `public/models/forest`, `outpost`, `crypt`, `mine` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance, and so do the pieces of everything with a skeleton. The hero and creatures have skeletons, mostly posed in code by `src/client/scene/hero.ts` and `creatures.ts`. `src/client/scene/Town.tsx` places Harrow's Watch and the other camps; `Gate.tsx` the gate, the crate and the ground marked out for building; `Work.tsx` the chips, the falling trees and the amber; `Terrain.tsx` colors the ground and says where it is turf, mud or stone; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`. `contacts.ts` darkens the ground wherever one of our models or a tree touches it, worked out when the game loads and again when something is built, so a new thing in the world gets its own by being there. `Crypt.tsx` places the crypt, and `Mine.tsx` the mine and the hunter.
 
-The hero's idles, walk, runs, sprint, armed strafe, attacks, block, door-opening and everything with the bow, getting up from a knee, the ogre's blows and roar, how the ogre, goblins and dead fall, and how the crypt's dead rise, stand, walk and attack, are [Mixamo](https://www.mixamo.com) clips, baked onto our skeleton as JSON in `src/client/scene/clips`. To add or replace one, download it as FBX and run the command below. Goblins and the ogre borrow the hero's clips. Mixamo has nothing on four legs, so the wolf's walk, trot and gallop are worked out in `src/client/scene/wolf.ts`, which plants each paw and bends the leg to reach it. The spider's eight legs are worked out the same way in `spider.ts`, and the mules' walk in `Road.tsx`.
+The hero's idles, walk, runs, sprint, armed strafe, attacks, block, door-opening and everything with the bow, getting up from a knee, the ogre's blows and roar, how the ogre, goblins and dead fall, and how the crypt's dead rise, stand, walk and attack, are [Mixamo](https://www.mixamo.com) clips, baked onto our skeleton as JSON in `src/client/scene/clips`. To add or replace one, download it as FBX and run the command below. Goblins and the ogre borrow the hero's clips. Mixamo has nothing on four legs, so the wolf's walk, trot and gallop are worked out in `src/client/scene/wolf.ts`, which plants each paw and bends the leg to reach it. The spider's eight legs are worked out the same way in `spider.ts`.
 
 ```bash
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/mixamo.py path/to/clip.fbx run
@@ -234,7 +248,7 @@ Keep the FBX files out of the repo: Mixamo lets a game ship its animations, but 
 
 ## Not in this slice
 
-Classes, levels, skills, followers, more zones, threat tables, party play, accounts, and multiplayer.
+A second world to cross to, specializing in one skill, creatures drawn by the noise of work, classes, followers, threat tables, party play, accounts, and multiplayer.
 
 ## Deploying
 

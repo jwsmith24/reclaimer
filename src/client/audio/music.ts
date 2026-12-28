@@ -97,7 +97,7 @@ export function startSound() {
     const t = ctx.currentTime;
     rain.gain.gain.setTargetAtTime(world.below(controller.pos) ? 0 : RAIN_VOLUME, t, 0.5);
     const from = heardFrom(campfire);
-    fire.gain.gain.setTargetAtTime(from.volume * 1.1, t, 0.2);
+    fire.gain.gain.setTargetAtTime(gameStore.get()?.flags.fireLit ? from.volume * 1.1 : 0, t, 0.2);
     fire.pan.pan.setTargetAtTime(from.side, t, 0.2);
     conduct(performance.now());
   }, TICK);

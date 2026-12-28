@@ -4,17 +4,14 @@ import abilitiesJson from '../config/abilities.json';
 import playerJson from '../config/player.json';
 import enemiesJson from '../config/enemies.json';
 import nodesJson from '../config/nodes.json';
+import skillsJson from '../config/skills.json';
 import shopsJson from '../config/shops.json';
 import zoneJson from '../config/zone-forest.json';
-import rumorsJson from '../config/rumors.json';
 import jobsJson from '../config/jobs.json';
-import peopleJson from '../config/people.json';
-import questsJson from '../config/quests.json';
 import itemsJson from '../config/items.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
-import roadJson from '../config/road.json';
-import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, Quest, QuestGoal, RelicId, ShopId, StructureKind, UpgradeId, Vec2, Wares, When } from './types';
+import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, UpgradeId, Vec2, Wares, When } from './types';
 
 export interface GearConfig {
   name: string;
@@ -29,8 +26,8 @@ export interface GearConfig {
   axeTier?: number;
   /** An ability you have only while wearing this. */
   grants?: AbilityId;
-  /** What it sells for, in gold. One-of-a-kind gear can't be sold. */
-  value?: number;
+  /** What it breaks down into. One-of-a-kind gear can't be. */
+  salvage?: Partial<Record<Material, number>>;
   description: string;
 }
 
@@ -38,6 +35,8 @@ export interface UpgradeConfig {
   name: string;
   /** Extra bag slots, added for good. */
   bagSlots: number;
+  /** Rocks take fewer blows the higher this is. Without one it is 1. */
+  pickTier?: number;
   description: string;
 }
 
@@ -45,8 +44,8 @@ export interface ItemsConfig {
   /** Weapon damage with nothing in the main hand. */
   unarmedDamage: number;
   gear: Record<GearId, GearConfig>;
-  /** Grave goods, and what one sells for. */
-  relics: Record<RelicId, { name: string; description: string; value: number }>;
+  /** Grave goods, and what one breaks down into. */
+  relics: Record<RelicId, { name: string; description: string; salvage: Partial<Record<Material, number>> }>;
   /** Meals: what one adds to health and to energy every second, how many times as fast you recover between fights, and for how long. Another only starts the time again. */
   food: Record<FoodId, { name: string; description: string; health: number; energyPerSecond: number; restMultiplier: number; seconds: number }>;
   keys: Record<KeyId, { name: string; description: string }>;
@@ -165,7 +164,13 @@ export interface EnemiesConfig {
 export interface NodeConfig {
   name: string;
   material: Material;
-  gatherSeconds: number;
+  /** For what is not done in blows. */
+  gatherSeconds?: number;
+  /** Blows it takes with an axe or a pickaxe of each tier, before any skill. */
+  blows?: Record<string, number>;
+  /** What it teaches, and how much. */
+  skill?: 'woodcutting' | 'mining';
+  xp?: number;
   yieldMin: number;
   yieldMax: number;
   respawnSeconds: number;
@@ -176,25 +181,28 @@ export interface NodeConfig {
   axeTier?: number;
 }
 
-/** Somewhere to have things made, and to buy and sell. */
-/** Something made to order. */
+/** Something the player can make at the forge or the workbench. */
 export interface WareConfig {
   output: Wares;
   /** How many come of it, if more than one. */
   count?: number;
   input: Partial<Record<Material, number>>;
-  fee: number;
+  /** What it teaches. */
+  xp: number;
+  /** The skill it takes, if more than a beginner's. */
+  level?: number;
+  /** Unknown until this holds, and not shown before. */
+  when?: When;
 }
 
+/** Somewhere to make things. */
 export interface ShopConfig {
   name: string;
-  /** Who runs it, by their id in people.json. */
-  keeper: string;
-  /** Made at once, of the player's own materials, for a fee in gold. */
+  /** What is learned here, and what making something is called. */
+  skill: SkillId;
+  verb: string;
+  /** Made of the player's own materials. */
   makes: WareConfig[];
-  sells: { item: ItemId; count: number; price: number }[];
-  /** They give money for old gear, and for what the dead were buried with. */
-  buys?: boolean;
 }
 
 export interface Rect {
@@ -220,10 +228,10 @@ export interface CryptConfig {
     entry: { x: number; z: number };
     exit: { x: number; z: number; name: string };
     tomb: { x: number; z: number; name: string; openSeconds: number };
-    /** What has to be cut through before the lid can be moved, and who comes to see about the noise: seconds into it, and from where. */
+    /** What has to be cut through before the lid can be moved, and what comes to see about the noise: seconds into it, and from where. */
     seal: {
+      name: string;
       seconds: number;
-      stand: { x: number; z: number; yaw: number };
       waves: { at: number; x: number; z: number }[];
       /** Where they come from instead if the player is standing there. */
       otherwise: Vec2;
@@ -238,52 +246,6 @@ export interface CryptConfig {
     braziers: { x: number; z: number; side: number }[];
     zombies: { x: number; z: number; yaw: number }[];
   };
-  escort: EscortConfig;
-}
-
-/** Somebody who asks to be taken there and back. */
-export interface EscortConfig {
-  /** Their id in people.json, and the quest that is about it. */
-  who: string;
-  quest: string;
-  /** What they have to have said before they come along, and what they say once they are home. */
-  asked: string;
-  home: string;
-  health: number;
-  healthPerSecond: number;
-  helpUpSeconds: number;
-  /** Said when you come up to them, before setting out and on the way. */
-  ready: string;
-  waiting: string;
-  /** Said of the tomb when they are not there to read it. */
-  unread: string;
-  down: string;
-  wentHome: string;
-  /** What they say on coming near a place, once. */
-  remarks: { x: number; z: number; r: number; text: string; /** Only once the amulet is found. */ after?: boolean }[];
-}
-
-/** The road that runs through town, and the ride in on it. Places on the wagon are to its left, and ahead of its middle. */
-export interface RoadConfig {
-  name: string;
-  /** It runs along this, from west to east. */
-  z: number;
-  /** Level ground, a good way further than anybody can go. */
-  level: Rect;
-  /** The wagon goes from one of these to the other, along x, so many meters a second. There it stays. */
-  from: number;
-  stop: number;
-  speed: number;
-  yaw: number;
-  /** Who drives, by their id in people.json. */
-  driver: string;
-  drive: Vec2;
-  seat: { x: number; z: number; height: number };
-  getOff: Vec2;
-  trees: { seed: number; count: number; openHalfWidth: number };
-  /** What the driver says on the way, so many seconds in. */
-  ride: { at: number; text: string }[];
-  arrived: string;
 }
 
 /** Goblins who have made themselves at home. */
@@ -333,6 +295,27 @@ export interface HunterConfig {
   text: string;
 }
 
+export interface SkillConfig {
+  name: string;
+  /** How to get better at it. */
+  how: string;
+  /** Levels at which everything takes a blow less, and at which it gives one more. */
+  fewerBlows?: number[];
+  extraYield?: number[];
+  /** From this level on, a heartwood pine gives one more length. */
+  cleanHeartwood?: number;
+  /** From this level on, how likely a rock is to hold twice as much. */
+  richFind?: { level: number; chance: number };
+}
+
+export interface SkillsConfig {
+  /** All that has to be learned to reach each level, from the first. */
+  xpForLevel: number[];
+  /** How many times as much the first of a kind teaches. */
+  firstTimeMultiplier: number;
+  skills: Record<SkillId, SkillConfig>;
+}
+
 export interface StructureConfig {
   id: string;
   structure: StructureKind;
@@ -340,6 +323,12 @@ export interface StructureConfig {
   z: number;
   yaw?: number;
   name: string;
+  /** Where to stand to make something here, and what to turn to: the anvil, or the bench. */
+  work?: { stand: Vec2; face: Vec2 };
+  /** Not there until the player puts it up. */
+  build?: { does: string; cost: Partial<Record<Material, number>> };
+  /** Comes with another, by its id. */
+  with?: string;
 }
 
 export interface ZoneConfig {
@@ -347,47 +336,36 @@ export interface ZoneConfig {
   /** Scene-setting text shown once the world has loaded. */
   intro: { title: string; paragraphs: string[]; prompt: string };
   forest: Rect;
-  /** Nothing comes in here that means any harm. */
+  /** The camp. Nothing comes in here that means any harm. */
   town: Rect & {
     name: string;
     /** The open ground between it and the forest. */
     pass: Rect;
-    /** Said at the end of what can be walked. */
-    edge: string;
-    /** Shut buildings, and houses, which are only there to be walked round. */
-    solid: Rect[];
-    houses: { look: 'a' | 'b' | 'office'; x: number; z: number; yaw: number }[];
-    well: Vec2;
+    /** What can't be walked through. `of` is the part of the camp it belongs to. */
+    solid: (Rect & { of?: string })[];
     trees: { x: number; z: number; r: number }[];
-    /** Where the road crosses the stream. */
-    bridge: { x: number; z: number; halfLength: number; halfWidth: number };
-    /** The low ground the stream leaves by. */
-    hollow: Rect;
   };
+  /** What it takes to light the campfire the first time. `cold` is said when there isn't enough wood, and `coldForge` at the forge until then. */
+  fire: { wood: number; seconds: number; cold: string; lit: string; coldForge: string };
+  /** By the fire, where you wake once there is a tent. */
   respawnPoint: { x: number; z: number };
+  /** The way in from home, and which way it faces. */
+  gate: { x: number; z: number; yaw: number };
+  /** What home wants from here. `filled` is said when the last of it has gone, and `thanks` after that. */
+  order: { material: Material; count: number; text: string; filled: string; thanks: string };
   structures: StructureConfig[];
   nodes: { type: NodeType; x: number; z: number }[];
   packs: { id: string; wolves: { x: number; z: number }[] }[];
   ogre: { id: string; x: number; z: number; yaw: number };
   camp: { x: number; z: number; radius: number; name: string };
   /** Holds the miners' last wages. The ogre carries its key. */
-  strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string; gold: number };
+  strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string; /** Said on opening it. */ found: string };
   hunter: HunterConfig;
   camps: CampConfig[];
-  /** The sawmill's works, on the stream through town. `solid` is what cannot be walked through. */
-  mill: {
-    yaw: number;
-    /** The middle of its water wheel. */
-    wheel: Vec2;
-    shed: Vec2;
-    roof: Vec2;
-    solid: { x: number; z: number; r: number }[];
-  };
   /** From crypt.json. */
   crypt: CryptConfig;
   /** From mine.json. */
   mine: MineConfig;
-  road: RoadConfig;
   ridge: { x: number; z: number; message: string };
   /** The way each stream runs, from high in the hills down to its pond or out of sight. They are shallow enough to wade. */
   streams: { way: [number, number][]; pond?: { x: number; z: number; r: number } }[];
@@ -400,58 +378,11 @@ export interface ZoneConfig {
     treeCount: number;
     treeRadius: number;
     borderTreeSpacing: number;
+    /** How many of the old pines have heartwood in them, how far north they begin, and how far apart they stand. */
+    heartPines: { count: number; minZ: number; apart: number };
     clearings: { x: number; z: number; r: number }[];
   };
   fog: { cellSize: number; revealRadius: number };
-}
-
-export interface RumorsConfig {
-  death: { templates: string[] };
-}
-
-export interface QuestConfig extends Pick<Quest, 'id' | 'name' | 'lead' | 'from' | 'reward' | 'takes' | 'repeat'> {
-  kind: Exclude<Quest['kind'], 'pack'>;
-  /** Under way from the start. */
-  starts?: boolean;
-  /** It goes up on the board once this holds. */
-  when?: When;
-  /** What whoever posted it says on paying. */
-  paid?: string[];
-  steps: { text: string; doneWhen: QuestGoal }[];
-}
-
-/** Somebody who lives in town. */
-export interface PersonConfig {
-  id: string;
-  name: string;
-  x: number;
-  z: number;
-  yaw: number;
-  /** At work where they stand, with an axe. */
-  busy?: boolean;
-  /** Where they go to work once this holds, and what you hear the first time you find them there. */
-  work?: { when: When; x: number; z: number; yaw: number; arrival?: string };
-  /** What they do for you: at which structure, the button that asks for it, and what they say when you come up to them. */
-  trade?: { at: string; ask: string; greeting: string };
-  /** Each is had once. The first that can be had comes first. `reply` is the button that leads on to the next, and `close` the one that ends it. */
-  talks: {
-    id: string;
-    when?: When;
-    text: string[];
-    reply?: string;
-    close?: string;
-    /** A quest that is taken on by hearing this. */
-    starts?: string;
-    /** What it costs, from the bag and the stash, what you are given, in gear and in gold, and what has then happened. */
-    takes?: Partial<Record<Material, number>>;
-    gives?: GearId;
-    pays?: number;
-    sets?: keyof GameState['flags'];
-    /** Quests that wait for it. Worked out from their steps on loading. */
-    turnsIn?: string[];
-  }[];
-  /** What they say otherwise, by turns. */
-  smallTalk: { when?: When; text: string }[];
 }
 
 /** Something to be put right, once. */
@@ -476,10 +407,8 @@ export interface GameConfig {
   enemies: EnemiesConfig;
   nodes: Record<NodeType, NodeConfig>;
   shops: Record<ShopId, ShopConfig>;
+  skills: SkillsConfig;
   zone: ZoneConfig;
-  rumors: RumorsConfig;
-  quests: QuestConfig[];
-  people: PersonConfig[];
   jobs: JobConfig[];
 }
 
@@ -487,17 +416,6 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
 /** A fresh, mutable copy of the tuning files. */
 export function loadConfig(): GameConfig {
-  const quests = clone(questsJson) as QuestConfig[];
-  const people = clone(peopleJson) as PersonConfig[];
-  // You come to town for somebody, and until you have seen them nobody else has any business with you.
-  const [first] = quests.flatMap(({ starts, from, steps: [{ doneWhen: g }] }) => (starts && g.type === 'told' ? [{ who: from, talk: g.talk }] : []));
-  const after = (when: When | undefined): When => ({ ...when, told: [first.talk, ...(when?.told ?? [])] });
-  for (const q of quests) if (!q.starts) q.when = after(q.when);
-  for (const who of people) if (who.id !== first.who) for (const t of who.talks) t.when = after(t.when);
-  // Being sent to somebody to hear what it is about is not handing it in, unless it is what you came for.
-  for (const who of people)
-    for (const t of who.talks)
-      t.turnsIn = quests.filter((q) => q.steps.slice(q.starts ? 0 : 1).some(({ doneWhen: g }) => (g.type === 'told' && g.talk === t.id) || (g.type === 'flag' && g.flag === t.sets))).map((q) => q.id);
   return {
     abilities: clone(abilitiesJson) as AbilitiesConfig,
     player: clone(playerJson),
@@ -505,10 +423,8 @@ export function loadConfig(): GameConfig {
     enemies: clone(enemiesJson) as EnemiesConfig,
     nodes: clone(nodesJson) as Record<NodeType, NodeConfig>,
     shops: clone(shopsJson) as Record<ShopId, ShopConfig>,
-    zone: clone({ ...zoneJson, crypt: cryptJson, mine: mineJson, road: roadJson }) as unknown as ZoneConfig,
-    rumors: clone(rumorsJson) as RumorsConfig,
-    quests,
-    people,
+    skills: clone(skillsJson) as SkillsConfig,
+    zone: clone({ ...zoneJson, crypt: cryptJson, mine: mineJson }) as unknown as ZoneConfig,
     jobs: clone(jobsJson) as JobConfig[],
   };
 }

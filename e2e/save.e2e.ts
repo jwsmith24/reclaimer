@@ -86,7 +86,7 @@ test('progress from before the game changed is not carried on, and says so', asy
   await page.reload();
   await expect(page.locator('.intro')).toContainText('Welcome back, Ash');
   await page.evaluate(() => {
-    for (const key of Object.keys(localStorage)) localStorage.setItem(key, localStorage.getItem(key)!.replace(/"version":\d+/, '"version":2'));
+    for (const key of Object.keys(localStorage)) localStorage.setItem(key, localStorage.getItem(key)!.replace(/"version":\d+/, '"version":5'));
   });
   // Nothing on this page is to write the new one back over it.
   await page.goto('about:blank');

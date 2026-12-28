@@ -1,11 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { loadConfig } from './config';
 import { Game } from './game';
-import { nearestInteraction } from './interact';
-import { onWagon, wagonAt } from './road';
 import { readSave } from './save';
 import type { EnemyEntity, GameEvent, PlayerEntity, StructureEntity, Vec2 } from './types';
-import { dist, isFacing } from './world';
+import { dist } from './world';
 
 let game: Game;
 let events: GameEvent[];
@@ -24,6 +21,8 @@ beforeEach(() => {
   game = new Game({ clock: () => now, seed: 1 });
   events = [];
 });
+
+const build = () => game.handle({ type: 'debug', entityId: p().id, action: { kind: 'buildCamp' } });
 
 /** Everywhere that can be walked to from the campfire, on a grid. */
 function reachable(g: Game) {
@@ -45,33 +44,23 @@ function reachable(g: Game) {
   return [...seen.values()];
 }
 
-describe('the town', () => {
-  it('has everybody and everything where it can be walked up to, and out of each other’s way', () => {
+describe('the camp', () => {
+  it.each(['bare', 'built'])('has everything where it can be walked up to when it is %s', (state) => {
+    const { zone } = game.cfg;
+    if (state === 'built') build();
+    const start = { ...p().pos };
     const spots = reachable(game);
-    const { people, zone } = game.cfg;
     const close = (at: Vec2, r: number) => spots.some((s) => dist(s, at) < r);
-    for (const who of people) expect(close(who, 1.6), who.id).toBe(true);
-    for (const s of zone.structures) expect(close(s, s.structure === 'shop' ? 5 : 3), s.id).toBe(true);
-    for (const [i, a] of people.entries()) for (const b of people.slice(i + 1)) expect(dist(a, b), `${a.id} and ${b.id}`).toBeGreaterThan(1.5);
-    // Out to the woods, and along the road as far as it goes
+    for (const s of zone.structures) expect(close(s, s.structure === 'shop' ? 2.4 : s.structure === 'crate' ? 1.9 : 3), s.id).toBe(true);
+    for (const n of zone.nodes.filter((n) => n.z < 5)) expect(close(n, 2.2), `tree at ${n.x}, ${n.z}`).toBe(true);
     expect(close({ x: 0, z: 5 }, 1.5)).toBe(true);
-    expect(close({ x: zone.town.minX + 1, z: zone.road.z }, 2)).toBe(true);
-    expect(close({ x: zone.town.maxX - 1, z: zone.road.z }, 2)).toBe(true);
+    expect(close(start, 1)).toBe(true);
   });
 
-  it('lets nobody out but into the woods, and says so at the end of the road', () => {
-    const { town, road } = game.cfg.zone;
-    for (const to of [town.minX - 30, town.maxX + 30]) {
-      p().pos = { x: Math.sign(to) * 25, z: road.z };
-      for (let i = 0; i < 60; i++) {
-        game.handle({ type: 'move', entityId: p().id, pos: { x: p().pos.x + Math.sign(to) * 0.6, z: road.z + 3 }, yaw: 0 });
-        run(0.1);
-      }
-      expect(game.world.inTown(p().pos)).toBe(true);
-      expect(events.filter((e) => e.type === 'notice' && e.message === town.edge)).toHaveLength(1);
-      events = [];
-      run(11);
-    }
+  it('has wood enough for the fire just outside', () => {
+    const { nodes, fire, town } = game.cfg.zone;
+    const near = nodes.filter((n) => n.type === 'tree' && Math.abs(n.x) < 12 && n.z < town.maxZ + 18);
+    expect(near.length).toBeGreaterThanOrEqual(fire.wood);
   });
 
   it('is safe: nothing follows you in, or lies in wait near it', () => {
@@ -90,55 +79,61 @@ describe('the town', () => {
     expect(wolf.targetId).toBeNull();
     expect(p().hp).toBe(p().maxHp);
   });
-
-  it('makes a shop and whoever keeps it a single thing to use', () => {
-    const { shops, people } = game.cfg;
-    for (const [id, { keeper }] of Object.entries(shops)) {
-      expect(people.find((x) => x.id === keeper)?.trade?.at).toBe(id);
-      const { pos } = thing(id);
-      const from = game.world.resolve({ x: pos.x + (thing(keeper).pos.x - pos.x) * 1.5, z: pos.z + (thing(keeper).pos.z - pos.z) * 1.5 }, 0.5);
-      expect(nearestInteraction(game.state, game.world, game.cfg, p().id, from), id).toMatchObject({ entity: { id: keeper } });
-    }
-  });
 });
 
-describe('the ride in', () => {
-  const { road } = loadConfig().zone;
+describe('the fire', () => {
+  const light = () => game.handle({ type: 'interact', entityId: p().id, targetId: 'campfire' });
+  const beside = () => {
+    const { pos } = thing('campfire');
+    p().pos = { x: pos.x, z: pos.z - 2 };
+  };
 
-  it('ends in town with the driver at her work, and the player free to go', () => {
-    game.takeTheRoad();
-    run(1);
-    const { x } = p().pos;
-    expect(game.world.inTown(p().pos)).toBe(true);
-    game.handle({ type: 'move', entityId: p().id, pos: { x: 0, z: -30 }, yaw: 1 });
-    run(1);
-    expect(x - p().pos.x).toBeCloseTo(road.speed, 0);
-    expect(dist(p().pos, thing(road.driver).pos)).toBeLessThan(1);
-    run((road.from - road.stop) / road.speed);
-    expect(game.state.road).toBeNull();
-    expect(events.filter((e) => e.type === 'said')).toHaveLength(road.ride.length);
-    expect(dist(p().pos, onWagon(road, wagonAt(road, null, 0), road.getOff))).toBeLessThan(0.1);
-    const driver = game.cfg.people.find((w) => w.id === road.driver)!;
-    expect(thing(road.driver)).toMatchObject({ pos: { x: driver.x, z: driver.z } });
-    expect(thing(road.driver).spent).toBeFalsy();
-    // Looking at whoever is waiting
-    expect(isFacing(p().pos, p().yaw, thing('pell').pos, 2)).toBe(true);
-    const from = { ...p().pos };
-    game.handle({ type: 'move', entityId: p().id, pos: { x: from.x, z: from.z + 0.5 }, yaw: 0 });
-    expect(p().pos.z).toBeGreaterThan(from.z);
+  it('is out to begin with, and takes wood to light', () => {
+    const { fire } = game.cfg.zone;
+    beside();
+    p().bag[1] = { item: 'meat', count: 1 };
+    game.handle({ type: 'craft', entityId: p().id, item: 'roastMeat' });
+    light();
+    run(3);
+    expect(game.state.flags.fireLit).toBe(false);
+    expect(events).toContainEqual({ type: 'error', entityId: p().id, message: 'The fire is out' });
+    expect(events.filter((e) => e.type === 'notice').map((e) => e.type === 'notice' && e.message)).toEqual([fire.cold]);
+    // Some from the bag and the rest from the chest
+    p().bag[0] = { item: 'wood', count: 1 };
+    game.state.stash.wood = fire.wood;
+    light();
+    run(fire.seconds + 0.2);
+    expect(game.state.flags.fireLit).toBe(true);
+    expect(game.state.stash.wood).toBe(1);
+    expect(events.some((e) => e.type === 'fireLit')).toBe(true);
+    events = [];
+    light();
+    run();
+    expect(events).toContainEqual(expect.objectContaining({ type: 'openPanel', panel: 'campfire' }));
   });
 
-  it('can be skipped, and is over once you come back from a save', () => {
-    game.takeTheRoad();
-    run(2);
+  it('is needed for the forge as well', () => {
+    build();
+    game.state.flags.fireLit = false;
+    events = [];
+    game.drainEvents();
+    const { pos } = thing('forge');
+    p().pos = { x: pos.x - 2, z: pos.z };
+    p().bag = p().bag.map(() => ({ item: 'ore', count: 10 }));
+    game.handle({ type: 'interact', entityId: p().id, targetId: 'forge' });
+    game.handle({ type: 'order', entityId: p().id, shop: 'forge', output: 'ironBlade' });
+    run();
+    expect(events.some((e) => e.type === 'openPanel' || e.type === 'made')).toBe(false);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'notice', message: game.cfg.zone.fire.coldForge }));
+  });
+
+  it('is still lit after a save', () => {
+    game.state.flags.fireLit = true;
     const save = readSave(JSON.parse(JSON.stringify(game.save())), game.cfg);
     if (typeof save === 'string') throw new Error(save);
-    game.handle({ type: 'skipRoad', entityId: p().id });
-    expect(game.state.road).toBeNull();
-    expect(game.world.inTown(p().pos)).toBe(true);
+    game = new Game({ clock: () => now, seed: 1 });
     game.load(save);
-    expect(game.state.road).toBeNull();
-    expect(p().pos).toEqual(game.world.resolve(game.cfg.zone.respawnPoint, 0.5));
+    expect(game.state.flags.fireLit).toBe(true);
   });
 });
 
@@ -202,6 +197,18 @@ describe('the goblins', () => {
       expect(dist(game.world.resolve(g, 0.5), g), g.id).toBeLessThan(0.05);
       expect(dist(g, c), g.id).toBeLessThan(12);
     }
+  });
+
+  it('are not the only ones whose nest can be burnt: spiders stop coming back too, but only those from there', () => {
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', respawnAt: now + 1e9 });
+    const [near, deep] = [game.state.entities['spider-0'], game.state.entities['spider-4']] as EnemyEntity[];
+    for (const e of [near, deep]) e.respawnAt = now + 5000;
+    const { pos } = thing('nest-hall');
+    p().pos = { x: pos.x, z: pos.z - 1.6 };
+    game.handle({ type: 'interact', entityId: p().id, targetId: 'nest-hall' });
+    run(6);
+    expect(near.state).toBe('dead');
+    expect(deep.state).not.toBe('dead');
   });
 
   it('come back to the clearing until their totem burns', () => {

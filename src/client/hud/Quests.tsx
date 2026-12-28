@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import { currentStep, stepDone } from '../../core/quests';
-import type { Quest } from '../../core/types';
-import { config, gameStore, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
-import { CoinIcon } from './icons';
-import { Modal } from './Panels';
+import { canFellOldTrees, holds, stockOf } from '../../core/interact';
+import { perksOf } from '../../core/skills';
+import type { StructureEntity } from '../../core/types';
+import { config, gameStore, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
+import { useLostPacks, whereabouts } from '../chart';
+import { partsOf } from './Frames';
 
-const count = (s: Quest['steps'][number]) => (s.need > 1 ? `${s.have}/${s.need}` : '');
-
-const BANNER_MS = 5000;
+const BANNER_MS = 3800;
 interface Banner {
   key: string;
   heading: string;
@@ -17,18 +16,23 @@ interface Banner {
   shown?: boolean;
 }
 
-/** Across the middle of the screen when a quest starts or is done, one at a time, once whoever is talking has finished. */
+/** Across the middle of the screen when something is done or learned, one at a time, once whoever is talking has finished. */
 export function QuestBanner() {
   const [waiting, setWaiting] = useState<Banner[]>([]);
-  const busy = useUi((u) => !!u.panel || u.questsOpen || u.mapOpen);
+  const busy = useUi((u) => !!u.panel || u.skillsOpen || u.mapOpen);
   useEffect(
     () =>
       onGameEvent((e) => {
-        if (e.type !== 'questStarted' && e.type !== 'questCompleted') return;
-        const started = e.type === 'questStarted';
-        const quest = gameStore.get()?.quests.find((q) => q.id === e.questId);
-        const banner = { key: `${e.type} ${e.questId}`, heading: started ? 'New quest' : 'Quest complete', name: e.name, step: started ? quest?.steps[currentStep(quest)].text : quest?.reward && `${quest.reward.gold} gold` };
-        setWaiting((w) => [...w, banner]);
+        const add = (b: Banner) => setWaiting((w) => [...w, b]);
+        const { order, structures } = config.zone;
+        if (e.type === 'skillUp') {
+          const { name } = config.skills.skills[e.skill];
+          const s = gameStore.get()!;
+          const brings = perksOf(e.skill, config).filter((x) => x.level === e.level && holds(x.when, s));
+          return add({ key: `${e.skill} ${e.level}`, heading: 'Getting better', name: `${name} ${e.level}`, step: brings.map((x) => x.text).join('. ') || undefined });
+        }
+        if (e.type === 'orderFilled') return add({ key: 'order', heading: 'Order filled', name: `${order.count} Heartwood`, step: 'An anvil has come through the gate for your forge' });
+        if (e.type === 'built' && e.structureId !== 'map') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
       }),
     [],
   );
@@ -53,112 +57,85 @@ export function QuestBanner() {
   );
 }
 
-/** How many quests there is room for on the screen. */
-const ROOM = { touch: 2, desktop: 4 };
-
-/** The quests on the screen: those lately taken on or picked, as many as there is room for. Another moves up when one is done. */
-function useTracked() {
-  const active = useGame((s) => s.quests).filter((q) => q.status === 'active');
-  const { untracked, lately } = useUi((u) => u);
-  const room = useUi((u) => (u.touch ? ROOM.touch : ROOM.desktop));
-  const rank = (q: Quest) => (lately.includes(q.id) ? lately.indexOf(q.id) : Infinity);
-  const picked = active
-    .filter((q) => !untracked.includes(q.id))
-    // Those nobody has picked are all as good as each other, and keep their order.
-    .sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)))
-    .slice(0, room);
-  const track = (id: string, on: boolean) =>
-    on
-      ? setUi({ untracked: untracked.filter((x) => x !== id), lately: [id, ...lately.filter((x) => x !== id)] })
-      : // Nothing is to jump into its place, so those there was no room for go as well.
-        setUi({ untracked: active.filter((q) => q.id === id || !picked.includes(q)).map((q) => q.id) });
-  return { active, shown: active.filter((q) => picked.includes(q)), room, track };
-}
-
-/** The current step of each quest being tracked, under the player frame. */
-export function QuestTracker() {
-  const onRoad = useGame((s) => !!s.road);
-  const { active, shown } = useTracked();
+/** What there is to do before anything else. After that it is up to the player. */
+function FireHint() {
+  const lit = useGame((s) => s.flags.fireLit);
+  const { wood } = config.zone.fire;
+  const have = useGame((s) => Math.min(wood, stockOf(s, localPlayer(s)!, 'wood')));
+  if (lit) return null;
   return (
-    <div className="quest-tracker" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
-      <button className="quest-toggle" onClick={() => setUi({ questsOpen: !uiStore.get().questsOpen, panel: null, mapOpen: false })}>
-        Quests (J){active.length > 0 && ` ${active.length}`}
-      </button>
-      {active.length === 0 && !onRoad && <div className="quest-hint">There is work on the notice board.</div>}
-      {shown.map((q) => {
-        const step = q.steps[currentStep(q)];
-        return (
-          <div key={q.id} className="tracked">
-            <div className="tracked-name">
-              {q.name} <span className="tracked-count">{count(step)}</span>
-            </div>
-            {/* A new step or count remounts the line, which replays its highlight. */}
-            <div key={`${step.text}${step.have}`} className="tracked-step">
-              {step.text}
-            </div>
-          </div>
-        );
-      })}
+    <div className="tracked">
+      <div className="tracked-name">
+        A Cold Fire <span className="tracked-count">{have < wood && `${have}/${wood}`}</span>
+      </div>
+      <div key={have} className="tracked-step">
+        {have < wood ? 'Chop wood from the young pines by the way out of camp' : 'Light the campfire'}
+      </div>
     </div>
   );
 }
 
-function QuestEntry({ q }: { q: Quest }) {
-  const { shown, track } = useTracked();
-  const active = q.status === 'active';
-  const at = currentStep(q);
-  // Later steps stay hidden until the story gets there.
-  const steps = active ? q.steps.slice(0, at + 1) : q.steps;
+/** The parts of the camp still to be put up, each with what it takes. */
+function CampHint() {
+  const lit = useGame((s) => s.flags.fireLit);
+  const left = useGame((s) => config.zone.structures.filter((x) => x.build && (s.entities[x.id] as StructureEntity).unbuilt).map((x) => x.id).join());
+  if (!lit || !left) return null;
+  const sites = config.zone.structures.filter((x) => left.split(',').includes(x.id));
   return (
-    <section className={`quest ${q.status}`}>
-      <div className="quest-head">
-        <span className="wo-title">{q.name}</span>
-        {active && (
-          <label className="quest-track">
-            <input type="checkbox" checked={shown.includes(q)} onChange={(e) => track(q.id, e.target.checked)} />
-            Track
-          </label>
-        )}
-      </div>
-      <p className="quest-lead">{q.lead}</p>
-      {q.reward && (
-        <p className="quest-terms">
-          For {config.people.find((w) => w.id === q.from)!.name} · <CoinIcon /> {q.reward.gold} gold
-        </p>
-      )}
-      <ul>
-        {steps.map((s, i) => {
-          const done = stepDone(s);
-          const skipped = !done && (!active || i < at);
-          return (
-            <li key={s.text} className={done ? 'done' : skipped ? 'skipped' : 'current'}>
-              <span className="quest-mark">{done ? '✓' : skipped ? '–' : '◆'}</span>
-              {s.text} {count(s) && `(${count(s)})`}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <div className="tracked">
+      <div className="tracked-name">Make Camp</div>
+      {sites.map((x) => (
+        <div key={x.id} className="tracked-step">
+          {x.name}: {partsOf(x.build!.cost)}
+        </div>
+      ))}
+    </div>
   );
 }
 
-export function QuestLog() {
-  const open = useUi((u) => u.questsOpen);
-  const quests = useGame((s) => s.quests);
-  const { active, room } = useTracked();
-  if (!open) return null;
-  const done = quests.filter((q) => q.status === 'done');
+/** What home is waiting for. */
+function OrderHint() {
+  const sent = useGame((s) => s.sent);
+  const lit = useGame((s) => s.flags.fireLit);
+  const able = useGame((s) => canFellOldTrees(localPlayer(s)!, config));
+  const { count } = config.zone.order;
+  if (!lit || sent >= count) return null;
   return (
-    <Modal title="Quest Log" onClose={() => setUi({ questsOpen: false })} wide>
-      {active.length === 0 && <p className="dim">No work on. There is more on the notice board in town.</p>}
-      {active.length > room && <p className="hint">Up to {room} are tracked on the screen. Track another, and it takes the place of the one there longest.</p>}
-      {active.map((q) => (
-        <QuestEntry key={q.id} q={q} />
-      ))}
-      {done.length > 0 && <div className="quest-divider">Completed</div>}
-      {done.map((q) => (
-        <QuestEntry key={q.id} q={q} />
-      ))}
-    </Modal>
+    <div className="tracked">
+      <div className="tracked-name">
+        Heartwood for Home{' '}
+        <span className="tracked-count">
+          {sent}/{count}
+        </span>
+      </div>
+      <div key={sent} className="tracked-step">
+        {able ? 'Fell the old pines that bleed amber, far to the north, and put it in the crate by the gate' : 'It takes an iron axe. Build a forge and make one'}
+      </div>
+    </div>
   );
+}
+
+/** What the player has set out to do, under the player frame. */
+export function QuestTracker() {
+  return (
+    <div className="quest-tracker" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
+      <button className="quest-toggle" onClick={() => setUi({ skillsOpen: !uiStore.get().skillsOpen, panel: null, mapOpen: false })}>
+        Skills (K)
+      </button>
+      <FireHint />
+      <OrderHint />
+      <CampHint />
+      <PackHint />
+    </div>
+  );
+}
+
+/** Each pack left where you fell. */
+function PackHint() {
+  return useLostPacks().map((b) => (
+    <div key={b.id} className="tracked">
+      <div className="tracked-name">Your Lost Pack</div>
+      <div className="tracked-step">It lies {whereabouts(b.pos)}, and is marked on your map</div>
+    </div>
+  ));
 }

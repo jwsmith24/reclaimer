@@ -1,5 +1,5 @@
 """
-The few taps on a hand drum for taking on a quest: public/audio/questStart.mp3.
+The few taps on a hand drum for getting better at something: public/audio/questStart.mp3.
 
   python3 art/hand_drum.py <folder with the samples> <folder>
 

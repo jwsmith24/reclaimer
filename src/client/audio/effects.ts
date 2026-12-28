@@ -4,6 +4,7 @@ import type { EnemyType, Entity, GameEvent } from '../../core/types';
 import { isGear } from '../../core/types';
 import { controller } from '../controller';
 import { config, gameStore, localPlayer, onGameEvent, uiStore, world } from '../store';
+import { fallMs } from '../scene/fall';
 import { play, playTune, type EffectId } from './sound';
 
 const { kick, shoot, heavySwing } = config.abilities.abilities;
@@ -21,7 +22,6 @@ function voice(e: Entity | undefined, says: 'Growl' | 'Bite' | 'Hurt' | 'Die', d
 }
 
 const METAL = /iron|Axe|Blade|Shield/;
-let choppedAt = -1e9;
 
 onGameEvent((e: GameEvent) => {
   const s = gameStore.get();
@@ -80,7 +80,6 @@ onGameEvent((e: GameEvent) => {
     case 'ate':
       return play('heal', { volume: 0.4 });
     case 'itemAdded':
-      if (e.item === 'wood' && performance.now() - choppedAt < 1500) play('treeFall', { volume: 0.7 });
       return play(e.item === 'ore' || isGear(e.item) ? 'coins' : 'take', { volume: 0.35 });
     case 'equipped':
       if (e.slot === 'mainHand' && e.item) return play('draw', { volume: 0.4 });
@@ -89,26 +88,37 @@ onGameEvent((e: GameEvent) => {
       return play('no', { volume: 0.3 });
     case 'openPanel':
       return play(e.panel === 'stash' ? 'chest' : e.panel === 'loot' ? 'take' : 'page', { volume: 0.4 });
-    case 'rumorAdded':
-      return play('page', { volume: 0.4 });
     case 'jobDone':
       return play('slam', { volume: 0.6 });
-    case 'questStarted':
-      return playTune('questStart', { volume: 0.7, over: true });
-    case 'turnedIn':
-      return playTune('questDone');
-    case 'gold':
-      return play('coins', { volume: 0.5 });
-    case 'traded': {
-      if (e.what !== 'made') return;
-      // Iron is what the money was saved up for.
+    case 'fireLit':
+      return playTune('questDone', { over: true });
+    case 'made':
+      // Iron is what all the digging was for.
       if (METAL.test(e.item)) playTune('built');
-      if (e.shop === 'forge') play('smith', { volume: 0.4 });
-      return play(e.shop === 'sawmill' ? 'hammer' : 'done', { volume: 0.4 });
+      return play('done', { volume: 0.4 });
+    case 'blow': {
+      const last = e.left === 0 ? 1.15 : 1;
+      if (e.kind === 'forge') return play('smith', { volume: 0.4 });
+      if (e.kind === 'build') return play('hammer', { volume: 0.45 });
+      return play(e.kind, { volume: 0.6 * last, pitch: 0.94 + Math.random() * 0.12 });
     }
-    case 'questCompleted':
-      // Getting your own pack back is nothing to blow a horn about.
-      return config.quests.some((q) => q.id === e.questId) ? playTune('questDone') : play('done', { volume: 0.5 });
+    case 'felled': {
+      if (!e.wood) return play('slam', { volume: 0.4, pitch: 1.7 });
+      const old = e.treeIndex !== undefined;
+      play('treeFall', { volume: old ? 0.9 : 0.6, pitch: old ? 0.85 : 1.1 });
+      return play('slam', { volume: old ? 0.8 : 0.35, pitch: old ? 0.8 : 1.3, delay: fallMs(old) / 1000 });
+    }
+    case 'skillUp':
+      return playTune('questStart', { volume: 0.6, over: true });
+    case 'built':
+      if (e.structureId !== 'map') playTune('questDone', { volume: 0.6, over: true });
+      return;
+    case 'sent':
+      return play('ward', { volume: 0.6, pitch: 0.7 });
+    case 'orderFilled':
+      return playTune('victory', { volume: 0.7, over: true });
+    case 'salvaged':
+      return play(e.shop === 'forge' ? 'smith' : 'hammer', { volume: 0.4 });
     case 'travelled':
       return play('door', { volume: 0.7 });
   }
@@ -120,7 +130,6 @@ uiStore.subscribe(() => {
   ui = uiStore.get();
   if (ui.bagOpen !== was.bagOpen) play('take', { volume: 0.3 });
   if (ui.mapOpen !== was.mapOpen) play('page', { volume: 0.4 });
-  if (ui.questsOpen !== was.questsOpen) play(ui.questsOpen ? 'book' : 'page', { volume: 0.4 });
   if (ui.drawn !== was.drawn) {
     const p = localPlayer();
     if (!p || p.cast?.ability === 'shoot') return;
@@ -176,15 +185,6 @@ export function footstep(how: 'walk' | 'run' | 'sprint') {
   play(ground, { volume: how === 'walk' ? 0.16 : how === 'run' ? 0.24 : 0.32 });
 }
 
-export function toolBlow(kind: 'chop' | 'mine' | 'pick') {
-  if (kind === 'chop') choppedAt = performance.now();
-  play(kind, { volume: kind === 'pick' ? 0.4 : 0.6 });
-}
+export const picking = () => play('pick', { volume: 0.4 });
 
 export const heavyStep = (at: { x: number; z: number }) => play('slam', { at, volume: 0.22, pitch: 1.15 });
-
-export const minersBlow = (at: { x: number; z: number }) => play('mine', { at, volume: 0.4, pitch: 0.95 });
-
-export const axeBlow = (at: { x: number; z: number }) => play('chop', { at, volume: 0.4, pitch: 0.95 });
-
-export const anvilBlow = (at: { x: number; z: number }) => play('mine', { at, volume: 0.35, pitch: 1.35 });

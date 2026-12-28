@@ -516,12 +516,6 @@ button.glow {
   justify-content: space-between;
   margin: 12px 0 6px;
 }
-.sell-list .chest-bar {
-  margin: -4px 0;
-}
-.sell-list .chest-bar .stash-actions button {
-  width: 84px;
-}
 .chest-bar .wo-title {
   margin: 0;
 }
@@ -707,15 +701,6 @@ button.glow {
   background: var(--enemy);
   transition: width 0.12s linear;
 }
-.person-plate .np-name {
-  color: #e8dcc4;
-}
-.person-plate .sword-icon {
-  display: block;
-  width: 24px;
-  height: 24px;
-  margin: 0 auto 1px;
-}
 .np-cast {
   position: relative;
   height: 12px;
@@ -787,9 +772,9 @@ button.glow {
   color: #ffd27a;
   font-size: 15px;
 }
-.fct-gold {
-  color: #ffe08a;
-  font-size: 16px;
+.fct-xp {
+  color: #9ad0e8;
+  font-size: 13px;
 }
 .fct-howl {
   color: #d0d0ff;
@@ -885,7 +870,7 @@ button.glow {
   background: linear-gradient(#8a2d22, #5a1a14);
   border-color: var(--gold);
 }
-.sell-list {
+.salvage-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -893,82 +878,11 @@ button.glow {
   padding-top: 8px;
   border-top: 1px solid var(--panel-edge);
 }
-.sell-list .stash-actions button {
-  width: 60px;
+.salvage-list .stash-actions button {
+  width: 92px;
 }
-.hint.sell-price {
+.hint.salvage-parts {
   margin: 0;
-}
-
-.notice-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
-  gap: 12px;
-}
-.notice-card {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  background: #efe3c2;
-  color: #2a2014;
-  padding: 10px 12px;
-  border-radius: 2px;
-  box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.5);
-  transform: rotate(-0.6deg);
-  font-family: Georgia, serif;
-}
-.notice-card:nth-child(2n) {
-  transform: rotate(0.7deg);
-  background: #e8dab5;
-}
-.notice-card.lost {
-  border-left: 4px solid #8a2d22;
-}
-.notice-kind {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #8a2d22;
-}
-.notice-name {
-  font-size: 17px;
-  font-weight: bold;
-}
-.notice-text {
-  font-size: 14px;
-  line-height: 1.4;
-}
-.notice-terms {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px 8px;
-  margin: auto 0 0;
-  padding-top: 6px;
-  font-size: 13px;
-}
-.notice-terms dt {
-  color: #6a5a40;
-}
-.notice-terms dd {
-  margin: 0;
-  font-weight: bold;
-}
-.notice-foot {
-  display: flex;
-  flex-direction: column;
-  padding-top: 5px;
-}
-.notice-foot span {
-  font-size: 13px;
-  color: #6a5a40;
-}
-.purse {
-  margin: 0 0 8px;
-  color: var(--gold-bright);
-}
-.quest-terms {
-  margin: 0 0 6px;
-  color: var(--gold-bright);
 }
 
 .wo-title {
@@ -1403,6 +1317,37 @@ button.glow {
 .craft-info {
   flex: 1;
 }
+.hint.short {
+  color: #e08a78;
+}
+.hint.first {
+  color: #9ad0e8;
+}
+.skills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px 24px;
+}
+.skill-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.skill-level {
+  font-size: 22px;
+  font-weight: bold;
+  color: var(--gold-bright);
+}
+.skill-next {
+  margin-top: 5px;
+  font-size: 13px;
+}
+.skill-at {
+  display: inline-block;
+  min-width: 18px;
+  text-align: center;
+  color: var(--gold-bright);
+}
 .craft-info .hint {
   margin: 2px 0 0;
 }
@@ -1811,35 +1756,13 @@ button.glow {
 
 /* -------------------------------------------------------------- crypt */
 
-/* Clear of the messages above, and of the bars and a phone's thumbstick below */
-.skip-ride {
-  position: absolute;
-  left: 50%;
-  bottom: calc(108px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  padding: 9px 16px;
-  pointer-events: auto;
-}
-@media (orientation: portrait) and (max-width: 700px) {
-  /* Over the buttons, where there is nothing else to press on the way in. */
-  .skip-ride {
-    left: auto;
-    right: 8px;
-    bottom: calc(180px + env(safe-area-inset-bottom));
-    transform: none;
-  }
-}
-.travel-fade,
-.travel-dusk {
+.travel-fade {
   position: absolute;
   inset: 0;
   background: #000;
 }
 .travel-fade {
   animation: travel-fade 1.6s ease-in-out forwards;
-}
-.travel-dusk {
-  animation: fade-in ease-in-out both;
 }
 @keyframes travel-fade {
   0%,
@@ -1879,10 +1802,6 @@ button.glow {
 .quest-toggle {
   text-shadow: none;
 }
-.quest-hint {
-  margin-top: 6px;
-  color: var(--dim);
-}
 .tracked {
   margin-top: 8px;
   padding-left: 8px;
@@ -1905,51 +1824,8 @@ button.glow {
     text-shadow: 0 0 10px var(--gold-bright);
   }
 }
-.quest + .quest {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--panel-edge);
-}
-.quest-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.quest-track {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--dim);
-  cursor: var(--cursor-use);
-}
-.quest-lead {
-  margin: 4px 0 8px;
-  font-family: Georgia, serif;
-  font-style: italic;
-  color: var(--dim);
-}
-.quest ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.quest li {
-  padding: 2px 0;
-}
-.quest li.done,
-.quest li.skipped {
-  color: var(--dim);
-}
-.quest-mark {
-  display: inline-block;
-  width: 20px;
-  color: var(--gold);
-}
-.quest-divider {
-  margin: 16px 0 8px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--panel-edge);
-  color: var(--dim);
+.survey .lost {
+  color: #ff8a6c;
 }
 
 /* -------------------------------------------------------------- touch */
@@ -1999,7 +1875,6 @@ body {
 .touch .bag-toggle,
 .touch .help-toggle,
 .touch .quest-toggle,
-.touch .quest-hint,
 .touch .weapon-line,
 .touch .portrait {
   display: none;
@@ -2182,18 +2057,6 @@ body {
   background: rgba(16, 14, 12, 0.96);
   z-index: 10;
 }
-/* Below the one who is talking, rather than over them */
-.modal.low {
-  top: auto;
-  bottom: 100px;
-  width: 460px;
-  max-height: calc(100vh - 116px);
-  transform: translateX(-50%);
-}
-.touch .modal.low {
-  bottom: 8px;
-  transform: translateX(-50%);
-}
 .touch .modal button {
   min-height: 38px;
 }
@@ -2244,50 +2107,6 @@ body {
 }
 
 /* Held sideways there is no height to spare. */
-/* ----------------------------------------------------------- company */
-
-.companion-frame {
-  align-items: center;
-  margin-top: 6px;
-  padding: 5px 9px;
-}
-.companion-frame button {
-  padding: 3px 8px;
-  font-size: 12px;
-}
-.companion-frame.down {
-  border-color: #a8392c;
-}
-.companion-frame.down .dim {
-  color: #ff8a7a;
-}
-.touch .companion-frame {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  margin-top: 0;
-  padding: 5px 7px;
-}
-.touch .companion-frame button {
-  min-height: 32px;
-}
-.said {
-  position: absolute;
-  bottom: calc(100% + 4px);
-  left: 50%;
-  width: 230px;
-  transform: translateX(calc(-50% + var(--keep, 0px)));
-  padding: 7px 10px;
-  border: 1px solid var(--panel-edge);
-  border-radius: 6px;
-  background: var(--panel);
-  color: #eadfc6;
-  font-size: 13px;
-  line-height: 1.35;
-}
-.log-say {
-  color: #e8dcc4;
-}
 .map-key {
   display: flex;
   flex-wrap: wrap;
@@ -2359,10 +2178,6 @@ body {
   .touch .zone-label {
     top: calc(var(--top) + 90px);
   }
-  /* Clear of the compass and the name of the place. */
-  .touch .companion-frame {
-    margin-top: 54px;
-  }
   .touch .frame-column {
     gap: 6px;
   }
@@ -2397,9 +2212,6 @@ body {
   }
   .touch .intro-sign input {
     width: 60vw;
-  }
-  .touch .notice-cards {
-    grid-template-columns: 1fr;
   }
 }
 

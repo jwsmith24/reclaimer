@@ -1,5 +1,4 @@
 // Builds the initial game state from the zone layout.
-import { storyQuests } from './quests';
 import type { GameConfig } from './config';
 import type {
   EnemyEntity,
@@ -60,8 +59,8 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     id,
     type: 'player',
     name: p.name,
-    pos: { ...cfg.zone.respawnPoint },
-    yaw: Math.PI,
+    pos: { x: cfg.zone.gate.x + Math.sin(cfg.zone.gate.yaw) * 2, z: cfg.zone.gate.z + Math.cos(cfg.zone.gate.yaw) * 2 },
+    yaw: cfg.zone.gate.yaw,
     hp: p.maxHealth,
     maxHp: p.maxHealth,
     energy: p.maxEnergy,
@@ -79,8 +78,9 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     bag: Array.from({ length: p.bagSlots }, () => null),
     equipment: { mainHand: 'wornBlade', offHand: null, ranged: null, head: null, chest: null, neck: null },
     quiver: 0,
-    gold: p.startingGold,
     upgrades: [],
+    xp: { woodcutting: 0, mining: 0, smithing: 0, leatherworking: 0 },
+    made: [],
     auras: [],
     deaths: 0,
   };
@@ -91,9 +91,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   const add = (e: Entity) => (entities[e.id] = e);
 
   const zone = cfg.zone;
-  // Facing the woods (north, +z).
   const player = createPlayer(cfg, 'player-1', now);
-  player.yaw = 0;
   add(player);
 
   for (const s of zone.structures) {
@@ -104,6 +102,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       name: s.name,
       pos: { x: s.x, z: s.z },
     };
+    if (s.build || s.with) st.unbuilt = true;
     add(st);
   }
 
@@ -153,10 +152,8 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     startedAt: now,
     playerId: player.id,
     entities,
-    stash: { wood: 0, ore: 0, herb: 0, pelt: 0, meat: 0, silk: 0 },
+    stash: { wood: 0, ore: 0, herb: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0 },
     felledTrees: {},
-    rumors: [],
-    quests: storyQuests(cfg),
     map: {
       hexes: [
         { id: 'town', name: zone.town.name, q: 0, r: 1, status: 'revealed' },
@@ -168,11 +165,11 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, amuletFound: false, hunterFound: false, bowMended: false },
-    told: [],
+    flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, amuletFound: false, hunterFound: false, fireLit: false, orderFilled: false },
+    sent: 0,
+    struck: {},
     jobs: [],
     seal: null,
-    road: null,
     stats: { autoAttackDamage: 0, abilityDamage: 0, enemiesKilled: 0, bagsRecovered: 0 },
     tuning: {
       energyRegen: cfg.player.energyRegenPerSecond,

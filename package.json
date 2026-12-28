@@ -12,6 +12,7 @@
     "test:e2e": "playwright test",
     "look": "node tools/look.ts",
     "moves": "node tools/moves.ts",
+    "work": "node tools/work.ts",
     "pack-models": "node art/pack.mjs"
   },
   "dependencies": {

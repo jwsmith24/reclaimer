@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameEvent } from '../../core/types';
 import { hitAmount } from '../overlay';
-import { gameStore, onGameEvent } from '../store';
+import { config, gameStore, onGameEvent } from '../store';
 import { MAT_NAME } from './Frames';
 
 interface Line {
@@ -54,10 +54,12 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
       return { text: `${nameOf(e.entityId)} ${isGoblin(e.entityId) ? 'shrieks' : 'howls'} for help!`, kind: 'warn' };
     case 'died':
       return e.entityId === me ? { text: 'You die.', kind: 'death' } : { text: `${nameOf(e.entityId)} dies.`, kind: 'death' };
-    case 'said':
-      return { text: `${nameOf(e.entityId)}: “${e.text.replace(/[“”]/g, "'")}”`, kind: 'say' };
     case 'itemAdded':
       return e.entityId === me ? { text: `You receive ${e.count} ${MAT_NAME[e.item] ?? e.item}.`, kind: 'loot' } : null;
+    case 'skillUp':
+      return { text: `Your ${config.skills.skills[e.skill].name} is now ${e.level}.`, kind: 'info' };
+    case 'sent':
+      return { text: `You send ${e.count} ${MAT_NAME[config.zone.order.material]} home.`, kind: 'info' };
     default:
       return null;
   }

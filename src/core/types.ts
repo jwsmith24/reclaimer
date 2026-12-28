@@ -7,13 +7,19 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'pelt' | 'meat' | 'silk';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'pelt', 'meat', 'silk'];
+export type Material = 'wood' | 'ore' | 'herb' | 'pelt' | 'meat' | 'silk' | 'heartwood';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'pelt', 'meat', 'silk', 'heartwood'];
+
+/** What the player gets better at by doing it. It goes with them wherever they go. */
+export const SKILLS = ['woodcutting', 'mining', 'smithing', 'leatherworking'] as const;
+export type SkillId = (typeof SKILLS)[number];
 
 export const GEAR = [
   'wornBlade',
   'ironBlade',
+  'broadBlade',
   'ironAxe',
+  'heartwoodAxe',
   'ironShield',
   'ironHelmet',
   'ironArmor',
@@ -26,9 +32,9 @@ export const GEAR = [
 export type GearId = (typeof GEAR)[number];
 export const EQUIP_SLOTS = ['mainHand', 'offHand', 'ranged', 'head', 'chest', 'neck'] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
-/** Things that open other things. They can't be stashed, worn, or sold. */
+/** Things that open other things. They can't be stashed, or worn. */
 export type KeyId = 'mineKey';
-/** Things buried with the dead. No use as they are: they are carried home and sold. */
+/** Things buried with the dead. No use as they are: they are carried home and broken down. */
 export const RELICS = ['burialBuckle', 'burialSword'] as const;
 export type RelicId = (typeof RELICS)[number];
 /** Cooked at the campfire, carried, and eaten for a while of extra strength. */
@@ -44,10 +50,10 @@ export const isFood = (item: ItemId | UpgradeId): item is FoodId => (FOODS as re
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
-export const UPGRADES = ['wolfhideSatchel'] as const;
+export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: Wares): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
-/** Anything that can be had for money. */
+/** Anything that can be made. */
 export type Wares = ItemId | UpgradeId;
 
 export interface BagSlot {
@@ -59,11 +65,11 @@ export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'k
 export type AbilityId = (typeof ABILITY_ORDER)[number];
 export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose';
 
-/** `oldTree` is the decor forest (world.trees); it never appears as a node entity. */
-export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree';
+/** `oldTree` is the decor forest (world.trees), and `heartPine` the best of it. Neither appears as a node entity. */
+export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree' | 'heartPine';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider';
-export type ShopId = 'sawmill' | 'forge' | 'store';
-export type StructureKind = 'stash' | 'board' | 'campfire' | 'shop' | 'study' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'person' | 'job';
+export type ShopId = 'forge' | 'workbench';
+export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate';
 
 export interface Aura {
   id: 'slow' | 'ward' | 'fed';
@@ -74,6 +80,9 @@ export interface Aura {
   /** What a meal adds while it lasts: most health, energy every second, and faster recovery between fights. */
   meal?: { item: FoodId; health: number; energyPerSecond: number; restMultiplier: number };
 }
+
+/** The axe, the pickaxe, or a hammer at the forge or on wood. */
+export type BlowKind = 'chop' | 'mine' | 'forge' | 'build';
 
 export interface Cast {
   kind: 'cast' | 'channel' | 'gather';
@@ -86,6 +95,10 @@ export interface Cast {
   interruptible?: boolean;
   /** Gathering a decor tree (world.trees) rather than a node entity. */
   treeIndex?: number;
+  /** Work done a blow at a time: what with, how many this will take, and how many have landed. */
+  blows?: { kind: BlowKind; total: number; landed: number };
+  /** What is being made, at the forge or the workbench in `targetId`. */
+  making?: Wares;
   /** Channels tick periodically (bandage). */
   nextTickAt?: number;
 }
@@ -120,9 +133,11 @@ export interface PlayerEntity extends BaseEntity {
   equipment: Record<EquipSlot, GearId | null>;
   /** Arrows in the quiver. Any more than it holds go in the bag. */
   quiver: number;
-  /** In a purse of its own, which is not lost with the rest. */
-  gold: number;
   upgrades: UpgradeId[];
+  /** How much has been learned of each skill. */
+  xp: Record<SkillId, number>;
+  /** Everything made at least once. The first of a kind teaches more. */
+  made: Wares[];
   auras: Aura[];
   deaths: number;
 }
@@ -185,103 +200,21 @@ export interface StructureEntity extends BaseEntity {
   name: string;
   /** Nothing to do here, or not yet: an opened tomb or strongbox, or a job that is done. */
   spent?: boolean;
-  /** For people: which way they face, and whether they have gone to where their work is. */
-  yaw?: number;
-  working?: boolean;
-  moving?: boolean;
-  /** While they are out with you: coming along or waiting, how much more they can take, and whether something has knocked them down. */
-  escort?: { following: boolean; hp: number; maxHp: number; down: boolean; /** Something is too close for comfort. */ afraid: boolean; /** At work on the seal. */ busy?: boolean };
+  /** A part of the camp that has yet to be put up. */
+  unbuilt?: boolean;
 }
 
 export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | StructureEntity;
 
-/** Word on the board: for now, only of packs that somebody has seen lying about. */
-export interface Rumor {
-  id: string;
-  text: string;
-  /** World entity id. It comes down once that is gone. */
-  pointsTo: string;
-  createdAt: number;
-}
-
 /** Something that depends on what has happened so far. Everything named has to hold. */
 export interface When {
   flags?: (keyof GameState['flags'])[];
-  told?: string[];
-  /** In the bag and the stash together. */
-  have?: Partial<Record<Material, number>>;
-  /** Jobs that are done, in jobs.json. */
-  jobs?: string[];
-  /** People who have gone to where their work is, and people who have not yet. */
-  working?: string[];
-  idle?: string[];
-  /** With something on in each of these places. */
-  wearing?: EquipSlot[];
   /** Not once any of these has happened. */
   unless?: (keyof GameState['flags'])[];
 }
 
-/** What finishes a quest step. */
-export type QuestGoal =
-  | { type: 'flag'; flag: keyof GameState['flags'] }
-  /** In the bag, or for materials in the stash too. */
-  | { type: 'carrying'; item: ItemId; count?: number }
-  /** Anything at all there. */
-  | { type: 'wearing'; slot: EquipSlot }
-  /** So many of these kinds, or of one pack, killed since the quest was taken on. */
-  | { type: 'slain'; enemies?: EnemyType[]; pack?: string; count: number }
-  | { type: 'near'; place: 'camp' | 'ridge'; range: number }
-  | { type: 'inside'; place: Below }
-  /** With somebody along: as far as the crypt's door, or down inside. */
-  | { type: 'escorted'; who: string; to: 'door' | 'inside' }
-  /** Once somebody has been told, by the id of the talk. */
-  | { type: 'told'; talk: string }
-  /** Once these are done, in jobs.json. */
-  | { type: 'jobs'; ids: string[] }
-  /** Once whoever posted it has been shown that the rest is done, and has paid. */
-  | { type: 'paid'; who: string }
-  | { type: 'recovered'; entityId: string };
-
-/** The ride into town: when it began, and how much has been said on it. */
-export interface RoadState {
-  since: number;
-  said: number;
-}
-
 /** The places under the ground. */
 export type Below = 'crypt' | 'mine';
-
-export interface QuestStep {
-  text: string;
-  goal: QuestGoal;
-  /** Progress so far. It never goes down. */
-  have: number;
-  need: number;
-}
-
-export interface Quest {
-  id: string;
-  name: string;
-  /** What it is about. */
-  lead: string;
-  /** How it is come by. Contracts, bounties and gathering are notices on the board; a lost pack is a rumor there. */
-  kind: 'contract' | 'bounty' | 'gather' | 'found' | 'pack';
-  /** Who posted it, by their id in people.json. */
-  from?: string;
-  /** What it pays when it is done, and what has to be handed over for that. */
-  reward?: { gold: number };
-  takes?: Partial<Record<Material, number>>;
-  /** For those that come back: how many seconds after it was last done, and when that is. */
-  repeat?: number;
-  readyAt?: number;
-  /** The rumor it is picked up from, for those that are. */
-  leadId?: string;
-  /** Do the steps in turn, even if a later one is already done. */
-  inOrder?: boolean;
-  /** Offered until the player picks it up at the board, or hears somebody out. */
-  status: 'offered' | 'active' | 'done';
-  steps: QuestStep[];
-}
 
 export interface HexState {
   id: 'town' | 'forest' | 'ridge';
@@ -317,18 +250,16 @@ export interface GameState {
   stash: Record<Material, number>;
   /** Felled decor trees: index into world.trees -> the timestamp it regrows. */
   felledTrees: Record<number, number>;
-  rumors: Rumor[];
-  quests: Quest[];
   map: MapState;
-  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; amuletFound: boolean; hunterFound: boolean; bowMended: boolean };
-  /** Ids of the talks had so far, in people.json. */
-  told: string[];
+  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; amuletFound: boolean; hunterFound: boolean; fireLit: boolean; orderFilled: boolean };
+  /** How much of the order has gone home. */
+  sent: number;
+  /** Blows already landed on what is still standing, by a node's id or `treeKey`. */
+  struck: Record<string, number>;
   /** Ids of the jobs that are done, in jobs.json. */
   jobs: string[];
-  /** While the tomb is being unsealed: how many seconds of it are done, and how many of the dead have come. */
+  /** Once the tomb's seal has been cut into: how many seconds of it are done, and how many of the dead have come. */
   seal: { done: number; came: number } | null;
-  /** While the player is still on the way into town. */
-  road: RoadState | null;
   stats: Stats;
   /** Live tuning values the debug panel can edit. */
   tuning: Record<DebugKey, number>;
@@ -351,12 +282,6 @@ export type Intent =
    * `treeIndex` is a decor tree (world.trees), which takes an Iron Axe to chop.
    */
   | { type: 'interact'; entityId: string; targetId?: string; lootAll?: boolean; treeIndex?: number }
-  /** Hear what somebody has to say. Interacting with one who has a trade only asks what you came for. */
-  | { type: 'chat'; entityId: string; targetId: string }
-  /** Has somebody come along who has asked to, or wait where they are. */
-  | { type: 'escort'; entityId: string; who: string; come: boolean }
-  /** Gets to town without sitting through the way there. */
-  | { type: 'skipRoad'; entityId: string }
   | { type: 'takeLoot'; entityId: string; sourceId: string; item: ItemId }
   | { type: 'equip'; entityId: string; bagIndex: number }
   /** Taking off the quiver tips its arrows into the bag. */
@@ -366,17 +291,18 @@ export type Intent =
   | { type: 'setName'; entityId: string; name: string }
   | { type: 'cancel'; entityId: string }
   | { type: 'deposit'; entityId: string }
-  /** Take a notice, or word of a lost pack, from the board. */
-  | { type: 'acceptQuest'; entityId: string; questId: string }
   | { type: 'eat'; entityId: string; bagIndex: number }
   /** Puts some of a stack somewhere else: on more of the same, in an empty slot, or in place of what is there. */
   | { type: 'moveStack'; entityId: string; from: StackPlace; to: StackPlace; count: number }
   | { type: 'withdraw'; entityId: string; material: Material; count: number }
-  /** Have something made, of the player's own materials and for a fee. */
+  /** Make something at the forge or the workbench, of the bag and the stash together. */
   | { type: 'order'; entityId: string; shop: ShopId; output: Wares }
-  | { type: 'buy'; entityId: string; shop: ShopId; item: ItemId }
-  /** Sells what is in a bag slot, all of it. `item` guards against the slot having changed since the click. */
-  | { type: 'sell'; entityId: string; shop: ShopId; bagIndex: number; item: ItemId }
+  /** Puts up a part of the camp, of the bag and the stash together. */
+  | { type: 'build'; entityId: string; structureId: string }
+  /** Sends some of what was ordered home, out of the bag and the stash together. */
+  | { type: 'send'; entityId: string; count: number }
+  /** Breaks down what is in a bag slot, all of it, for the materials in it. `item` guards against the slot having changed since the click. */
+  | { type: 'salvage'; entityId: string; shop: ShopId; bagIndex: number; item: ItemId }
   | { type: 'debug'; entityId: string; action: DebugAction };
 
 export type DebugAction =
@@ -385,10 +311,12 @@ export type DebugAction =
   | { kind: 'killTarget' }
   | { kind: 'fullHeal' }
   | { kind: 'equipSet'; set: DebugGearSet }
-  /** The mended bow and a full quiver. */
+  /** A Hunter's Bow and a full quiver. */
   | { kind: 'giveBow' }
-  | { kind: 'giveGold' }
   | { kind: 'giveAmulet' }
+  /** The fire lit and everything put up. */
+  | { kind: 'buildCamp' }
+  | { kind: 'giveXp' }
   | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'hunter' | 'insideMine' | 'raiders' | 'clearing' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
@@ -407,7 +335,7 @@ export type DebugKey =
 // ---------------------------------------------------------------------------
 // Events: core -> client
 
-export type PanelId = 'stash' | 'board' | 'shop' | 'study' | 'loot' | 'campfire' | 'hunter' | 'person';
+export type PanelId = 'stash' | 'shop' | 'map' | 'loot' | 'campfire' | 'hunter' | 'site' | 'crate';
 
 export type GameEvent =
   | {
@@ -429,8 +357,17 @@ export type GameEvent =
   | { type: 'error'; entityId: string; message: string }
   | { type: 'notice'; message: string; tone?: 'good' | 'info' | 'warn' }
   | { type: 'died'; entityId: string }
-  /** Said out loud, on the way somewhere. */
-  | { type: 'said'; entityId: string; text: string }
+  /** The campfire has been lit, once and for all. */
+  | { type: 'fireLit' }
+  /** An axe, a pickaxe or a hammer comes down. `left` is how many more it takes. */
+  | { type: 'blow'; entityId: string; kind: BlowKind; at: Vec2; targetId: string | null; treeIndex?: number; left: number }
+  /** A tree comes down, away from whoever felled it, or a rock breaks up. */
+  | { type: 'felled'; targetId: string | null; treeIndex?: number; at: Vec2; from: Vec2; wood: boolean }
+  | { type: 'xp'; entityId: string; skill: SkillId; amount: number }
+  | { type: 'skillUp'; entityId: string; skill: SkillId; level: number }
+  | { type: 'built'; structureId: string }
+  | { type: 'sent'; count: number }
+  | { type: 'orderFilled' }
   | { type: 'howl'; entityId: string }
   /** An arrow leaves the bow. It lands, and does its damage, `flightMs` later. */
   | { type: 'shot'; sourceId: string; targetId: string; flightMs: number; /** Where it comes down, if it was aimed at a spot. */ at?: Vec2 }
@@ -445,20 +382,12 @@ export type GameEvent =
       structureId: string;
       /** For loot: every corpse whose items the window shows. */
       sourceIds?: string[];
-      /** For people: which talk of theirs this is, which piece of small talk, or `paid-` and the quest they have just paid for. */
-      talk?: string;
     }
   | { type: 'correction'; entityId: string; pos: Vec2; yaw: number }
-  | { type: 'rumorAdded'; rumorId: string }
-  | { type: 'rumorCleared'; rumorId: string }
   | { type: 'jobDone'; jobId: string }
-  | { type: 'questStarted' | 'questCompleted'; questId: string; name: string }
-  /** Somebody was brought what they had asked for, whether or not that is the end of it. */
-  | { type: 'turnedIn'; personId: string }
-  /** Money in or out. */
-  | { type: 'gold'; entityId: string; amount: number }
-  /** Somebody has made, sold or bought something. */
-  | { type: 'traded'; shop: ShopId; item: Wares; what: 'made' | 'bought' | 'sold' };
+  | { type: 'made'; shop: ShopId; item: Wares }
+  /** Something was broken down, and what was left of it is in the chest. */
+  | { type: 'salvaged'; shop: ShopId; item: ItemId; into: Partial<Record<Material, number>> };
 
 // ---------------------------------------------------------------------------
 // Channel messages: the shape a WebSocket would carry later.

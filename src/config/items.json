@@ -6,21 +6,37 @@
       "slot": "mainHand",
       "damage": 10,
       "description": "Chipped, dull, and third-hand. It has outlived everybody who carried it.",
-      "value": 3
+      "salvage": {
+        "ore": 1
+      }
     },
     "ironBlade": {
       "name": "Iron Blade",
       "slot": "mainHand",
       "damage": 14,
-      "description": "Forged in Harrow's Watch. Bites deep enough for an ogre.",
-      "value": 18
+      "description": "Your own work. Bites deep enough for an ogre.",
+      "salvage": {
+        "ore": 5
+      }
+    },
+    "broadBlade": {
+      "name": "Broad Blade",
+      "slot": "mainHand",
+      "damage": 18,
+      "description": "Too much steel for a camp anvil. You needed a proper one.",
+      "salvage": {
+        "ore": 7,
+        "heartwood": 1
+      }
     },
     "wolfhideJerkin": {
       "name": "Wolfhide Jerkin",
       "slot": "chest",
       "armor": 0.15,
       "description": "Stitched from Thornwood pelts. Turns a fang or two.",
-      "value": 5
+      "salvage": {
+        "pelt": 2
+      }
     },
     "ironAxe": {
       "name": "Iron Axe",
@@ -28,7 +44,21 @@
       "damage": 12,
       "axeTier": 2,
       "description": "Fells old pines, from your hand or your bag. A fair weapon, but no Iron Blade.",
-      "value": 16
+      "salvage": {
+        "ore": 4,
+        "wood": 1
+      }
+    },
+    "heartwoodAxe": {
+      "name": "Heartwood Axe",
+      "slot": "mainHand",
+      "damage": 15,
+      "axeTier": 3,
+      "description": "An iron head on a heartwood haft. It springs back out of the cut, ready for the next.",
+      "salvage": {
+        "ore": 3,
+        "heartwood": 1
+      }
     },
     "ironShield": {
       "name": "Iron Shield",
@@ -36,28 +66,39 @@
       "armor": 0.1,
       "blockChance": 0.1,
       "description": "Always up. Just carrying it on your arm turns blows aside.",
-      "value": 20
+      "salvage": {
+        "ore": 4,
+        "wood": 2
+      }
     },
     "ironArmor": {
       "name": "Iron Armor",
       "slot": "chest",
       "armor": 0.25,
-      "description": "Heavy plate over old leather. Built for ogres.",
-      "value": 40
+      "description": "Heavy plate over old leather, to the miners’ own pattern.",
+      "salvage": {
+        "ore": 8,
+        "pelt": 2
+      }
     },
     "ironHelmet": {
       "name": "Iron Helmet",
       "slot": "head",
       "armor": 0.1,
       "description": "Plain, dented, and much better than your skull.",
-      "value": 20
+      "salvage": {
+        "ore": 4,
+        "pelt": 1
+      }
     },
     "wolfhideHelmet": {
       "name": "Wolfhide Helmet",
       "slot": "head",
       "armor": 0.05,
       "description": "A fur hood with the ears left on.",
-      "value": 4
+      "salvage": {
+        "pelt": 1
+      }
     },
     "morvaneAmulet": {
       "name": "Morvane Amulet",
@@ -71,27 +112,36 @@
       "damage": 12,
       "grants": "shoot",
       "description": "Yew, strung with spider silk. It pulls true.",
-      "value": 15
+      "salvage": {
+        "wood": 2,
+        "silk": 2
+      }
     },
     "goblinBow": {
       "name": "Goblin Bow",
       "slot": "ranged",
       "damage": 8,
       "grants": "shoot",
-      "value": 5,
-      "description": "Green wood and gut. It shoots, mostly forward."
+      "description": "Green wood and gut. It shoots, mostly forward.",
+      "salvage": {
+        "wood": 2
+      }
     }
   },
   "relics": {
     "burialBuckle": {
       "name": "Corroded Buckle",
-      "description": "Morvane work, from when there was money for it. Mostly rust now.",
-      "value": 2
+      "description": "Morvane work, from when they had the iron to spare. The forge would find some good in it.",
+      "salvage": {
+        "ore": 1
+      }
     },
     "burialSword": {
       "name": "Rusted Burial Sword",
-      "description": "Buried with its owner, who had not finished with it. Too far gone to hold an edge.",
-      "value": 4
+      "description": "Buried with its owner, who had not finished with it. Too far gone to hold an edge, but iron is iron.",
+      "salvage": {
+        "ore": 2
+      }
     }
   },
   "food": {
@@ -131,6 +181,12 @@
       "name": "Wolfhide Satchel",
       "bagSlots": 3,
       "description": "Sewn onto your pack for good. You keep the extra room even if you fall."
+    },
+    "ironPickaxe": {
+      "name": "Iron Pickaxe",
+      "bagSlots": 0,
+      "pickTier": 2,
+      "description": "Halves the work of breaking rock. It hangs from your belt, and you keep it even if you fall."
     }
   }
 }

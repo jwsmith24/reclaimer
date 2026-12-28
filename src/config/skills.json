@@ -1,0 +1,10 @@
+{
+  "xpForLevel": [0, 30, 80, 150, 240, 350, 480, 630, 800, 1000],
+  "firstTimeMultiplier": 2,
+  "skills": {
+    "woodcutting": { "name": "Woodcutting", "how": "Fell trees. Old pines teach far more than young ones.", "fewerBlows": [3, 8], "extraYield": [6, 10], "cleanHeartwood": 4 },
+    "mining": { "name": "Mining", "how": "Break rocks. Rich veins teach the most.", "fewerBlows": [3, 8], "extraYield": [5, 10], "richFind": { "level": 4, "chance": 0.2 } },
+    "smithing": { "name": "Smithing", "how": "Make things at the forge. The first of each kind counts double." },
+    "leatherworking": { "name": "Leatherworking", "how": "Make things at the workbench. The first of each kind counts double." }
+  }
+}

@@ -12,11 +12,10 @@ const c = (hex: string) => new THREE.Color(hex);
 /** What the ground is made of, each in two shades that it wavers between. Read once: there are a lot of points to color. */
 const CAMP = [c('#675f52'), c('#55534a')] as const;
 const OUTSIDE = [c('#3a412e'), c('#454a36')] as const;
-/** Grazed short round the houses */
+/** Kept short round the camp */
 const GRAZED = [c('#5a5a3b'), c('#4d4a34')] as const;
 const WOODS = [c('#56603d'), c('#4a4a34')] as const;
 const TROD = [c('#6b5c47'), c('#524838')] as const;
-const RUT = c('#3f3528');
 const YARD = c('#5d5240');
 const FIRESIDE = c('#5f5140');
 const BANK = c('#463f2e');
@@ -64,12 +63,6 @@ function groundAt(x: number, z: number, n: number, out: THREE.Color, made: Makeu
       const share = bare * (z > 0 ? 0.9 - z / 50 : 0.92);
       out.lerp(tmp.copy(TROD[0]).lerp(TROD[1], n), share);
       lay(made, share, 0.92, 0.08);
-    }
-    // The road has two ruts in it.
-    const rut = Math.abs(Math.abs(z - zone.road.z) - 0.98);
-    if (rut < 0.8) {
-      out.lerp(RUT, 0.55 * (1 - rut / 0.8));
-      lay(made, 1 - rut / 0.8, 1, 0);
     }
   }
   // Trampled bare by goblins, in front of the crypt.
@@ -137,7 +130,7 @@ async function makeGround(): Promise<THREE.BufferGeometry[]> {
     if (i % 32 === 0 && tired()) await rest();
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    pos.setY(i, world.groundAt(x, z));
+    pos.setY(i, world.heightAt(x, z));
     groundAt(x, z, rand() * 0.6, tint, made);
     color.push(tint.r, tint.g, tint.b);
     makeup.push(made.mud, made.stone);
@@ -156,7 +149,7 @@ async function makeGround(): Promise<THREE.BufferGeometry[]> {
   const height = (i: number, j: number) => {
     const key = (j + 1) * wide + i + 1;
     let y = heights.get(key);
-    if (y === undefined) heights.set(key, (y = world.groundAt(xAt(i), zAt(j))));
+    if (y === undefined) heights.set(key, (y = world.heightAt(xAt(i), zAt(j))));
     return y;
   };
   const points = new Map<number, number>();

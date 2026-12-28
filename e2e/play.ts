@@ -2,7 +2,6 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import type { GameConfig } from '../src/core/config';
 import type { GameState, ItemId, Material, NodeType, PlayerEntity, StructureKind } from '../src/core/types';
 
-type PersonId = 'pell' | 'wick' | 'bess' | 'joss' | 'edda' | 'anna' | 'nessa';
 type Slot = { item: ItemId; count: number };
 
 /** The parts of the dev handle in controller.ts that the tests reach for. */
@@ -79,25 +78,14 @@ export class Play {
     });
   }
 
-  /** Begins a new game, in town and with the contract for the mine in hand, unless it is about the road there or about Pell. */
-  async start(name = '', from: 'town' | 'pell' | 'road' = 'town') {
+  /** Begins a new game, with the camp up and the fire lit unless it is about how that comes about. */
+  async start(name = '', from: 'camp' | 'cold' = 'camp') {
     await this.page.goto('/');
     await this.begin(name);
-    if (from === 'road') return;
-    await this.page.evaluate(() => window.__reclaimer.game.handle({ type: 'skipRoad', entityId: 'player-1' }));
-    // Until the page has caught up, it holds the hero to the wagon.
-    await expect(this.page.locator('.skip-ride')).toHaveCount(0);
-    if (from === 'pell') return;
-    await this.page.evaluate(() => {
-      const { state } = window.__reclaimer.game;
-      state.told.push('pell-hello', 'pell-ready');
-      state.quests.find((q) => q.id === 'gear')!.status = 'done';
-      state.quests.find((q) => q.id === 'mine')!.status = 'active';
-    });
-    await expect(this.page.locator('.quest-tracker')).toContainText('Clear the Mine');
+    if (from === 'camp') await this.page.evaluate(() => void (window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'buildCamp' } })));
   }
 
-  /** Takes the contract, from the opening screen. */
+  /** Gives a name on the opening screen, and goes in. */
   async begin(name = '') {
     await this.page.locator('#player-name').fill(name);
     await this.press(this.page.locator('.intro-sign button'));
@@ -111,33 +99,29 @@ export class Play {
     await expect(this.page.locator('.intro')).toHaveCount(0);
   }
 
-  /** Puts these in the bag and the chest, and gold in the purse, to start a test from. */
-  give(bag: Slot[], stash: Partial<Record<Material, number>> = {}, gold?: number) {
+  /** Puts these in the bag and the chest, to start a test from. */
+  give(bag: Slot[], stash: Partial<Record<Material, number>> = {}) {
     return this.page.evaluate(
-      ([bag, stash, gold]) => {
+      ([bag, stash]) => {
         const { state } = window.__reclaimer.game;
         const p = state.entities['player-1'] as PlayerEntity;
         p.bag = p.bag.map((_, i) => bag[i] ?? null);
         Object.assign(state.stash, stash);
-        if (gold !== undefined) p.gold = gold;
       },
-      [bag, stash, gold] as const,
+      [bag, stash] as const,
     );
   }
 
   /** Stands the hero in front of something, given its kind or its id, with nothing alive to interrupt, then uses it as a player would. */
-  async use(kind: StructureKind | NodeType | PersonId | 'goblin-totem' | 'nest-hall', verb: string) {
+  async use(kind: StructureKind | NodeType | 'forge' | 'workbench' | 'goblin-totem' | 'nest-hall' | 'bag-1', verb: string) {
     const to = await this.page.evaluate((kind) => {
       const { game } = window.__reclaimer;
       const all = Object.values(game.state.entities);
       for (const e of all) if (e.type === 'enemy') e.state = 'dead';
       const at = all.find((e) => e.id === kind || (e.type === 'structure' && e.structure === kind) || (e.type === 'node' && e.nodeType === kind))!;
       const { pos } = at;
-      // Close to people, who may be at work in the middle of something else to use.
-      const away = at.type === 'structure' && at.structure === 'person' ? 1.6 : 2;
-      // Bess has the fire on that side of her.
-      const side = kind === 'bess' ? -1 : 1;
-      game.placePlayer(game.state.entities['player-1'] as PlayerEntity, { x: pos.x, z: pos.z + away * side }, side > 0 ? Math.PI : 0);
+      // The workbench is on the other side of the crate, and nearer.
+      game.placePlayer(game.state.entities['player-1'] as PlayerEntity, kind === 'crate' ? { x: pos.x + 1.8, z: pos.z } : { x: pos.x, z: pos.z + 2 }, Math.PI);
       return { ...game.state.entities['player-1'].pos };
     }, kind);
     // Until the page has caught up it still thinks, and says, that the hero is where he was, next to somebody else.
@@ -183,6 +167,14 @@ export class Play {
     if (this.touch) await this.press(this.page.getByRole('button', { name: 'Bag' }));
   }
 
+  /** Gives this much practice at everything. */
+  practise(xp: number) {
+    return this.page.evaluate((xp) => {
+      const p = window.__reclaimer.game.state.entities['player-1'] as PlayerEntity;
+      for (const k of Object.keys(p.xp) as (keyof typeof p.xp)[]) p.xp[k] = xp;
+    }, xp);
+  }
+
   /** The hero and the chest, as the core has them. */
   state() {
     return this.page.evaluate(() => {
@@ -191,10 +183,10 @@ export class Play {
       return {
         bag: p.bag.filter((s) => s !== null).map((s) => `${s.item} ${s.count}`),
         mainHand: p.equipment.mainHand,
-        gold: p.gold,
         hp: p.hp,
         maxHp: p.maxHp,
         stash: { ...state.stash },
+        chest: p.equipment.chest,
       };
     });
   }
