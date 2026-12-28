@@ -38,6 +38,7 @@ export async function studio(options: { phone?: boolean; hud?: boolean }, work: 
     await page.clock.install();
     const play = new Play(page, !!options.phone);
     await play.start();
+    await page.evaluate(() => void (window.__reclaimer.focus.adapts = false));
     if (!options.phone) await page.keyboard.press('h');
     if (!options.hud) await page.addStyleTag({ content: '.hud { display: none }' });
     await mkdir(OUT, { recursive: true });

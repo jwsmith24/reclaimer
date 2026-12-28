@@ -14,7 +14,7 @@ from mathutils import Vector as V, noise
 from mathutils.bvhtree import BVHTree
 
 from body import Capsule, Creature, G, Lump, fuse
-from kit import UP, Builder, export_parts, mix, out_dir, shade, stave
+from kit import UP, Builder, export_parts, mix, of, out_dir, shade, stave
 
 BONES = [
     ("hips", None, (0, 0.98, 0), (0, 1.10, 0)),
@@ -36,15 +36,26 @@ for side, s in (("l", 1), ("r", -1)):
 # The limbs of the bow bend as it is drawn
 BONES += [("bow_t", "hand_l", (0.336, 0.853, 0.145), (0.366, 0.853, 0.725)), ("bow_b", "hand_l", (0.328, 0.853, -0.055), (0.298, 0.853, -0.635))]
 
+# What moves in the hero's face. Townsfolk do without, so these are not in BONES.
+low = lambda x, y, z: (x * 1.1, 1.58 + (y - 1.61) * 1.1, z * 1.1)  # where `headed` and the lowering in `main` put a point
+FACE_BONES = [("jaw", "head", low(0, 1.705, -0.005), low(0, 1.650, 0.070))]
+for side, s in (("l", 1), ("r", -1)):
+    FACE_BONES += [
+        (f"eye_{side}", "head", low(s * 0.0315, 1.7425, 0.060), low(s * 0.0315, 1.7425, 0.075)),
+        (f"lid_{side}", "head", low(s * 0.0315, 1.7425, 0.060), low(s * 0.0315, 1.7475, 0.075)),
+        (f"brow_{side}", "head", low(s * 0.0300, 1.7560, 0.000), low(s * 0.0300, 1.7560, 0.080)),
+    ]
+FACIAL = {b[0] for b in FACE_BONES}
+
 # Linear RGB
 SKIN, FLUSH, STUBBLE = (0.330, 0.195, 0.130), (0.300, 0.120, 0.080), (0.130, 0.090, 0.068)
-HAIR = (0.038, 0.027, 0.020)
-LINEN, WOOL = (0.150, 0.132, 0.104), (0.046, 0.043, 0.040)
-LEATHER, OLD_LEATHER = (0.070, 0.042, 0.026), (0.120, 0.076, 0.046)
-PADDED = (0.062, 0.050, 0.043)
-STEEL, DARK_STEEL, BRASS = (0.108, 0.109, 0.112), (0.046, 0.046, 0.048), (0.200, 0.140, 0.055)
+HAIR = of("hair", (0.038, 0.027, 0.020))
+LINEN, WOOL = of("cloth", (0.150, 0.132, 0.104)), of("cloth", (0.046, 0.043, 0.040))
+LEATHER, OLD_LEATHER = of("leather", (0.070, 0.042, 0.026)), of("leather", (0.120, 0.076, 0.046))
+PADDED = of("cloth", (0.062, 0.050, 0.043))
+STEEL, DARK_STEEL, BRASS = of("metal", (0.108, 0.109, 0.112)), of("metal", (0.046, 0.046, 0.048)), of("metal", (0.200, 0.140, 0.055))
 WOOD = (0.135, 0.088, 0.052)
-BACK, FLANK, PALE = (0.046, 0.046, 0.049), (0.150, 0.150, 0.152), (0.300, 0.290, 0.270)  # as the wolves
+BACK, FLANK, PALE = of("hair", (0.046, 0.046, 0.049)), of("hair", (0.150, 0.150, 0.152)), of("hair", (0.300, 0.290, 0.270))  # as the wolves
 
 
 def headed(c):
@@ -117,6 +128,63 @@ def head_parts(o=0.0):
     return parts
 
 
+class Hull:
+    """Whatever lies between some points, in game axes."""
+
+    def __init__(self, points):
+        self.p = [G(*p) for p in points]
+
+    def points(self):
+        return self.p
+
+
+def nape(r):
+    """Fills the dip between the shoulders, behind the neck."""
+    return Capsule("chest", (-0.050, 1.500, -0.042), r, (0.050, 1.500, -0.042), r)
+
+
+def shirt_arms():
+    """The arms in their sleeves: the shoulder runs down into the arm instead of sitting on it like a ball."""
+    parts = arm_parts(upper=False) + [nape(0.042)]
+    for side, s in (("l", 1), ("r", -1)):
+        parts += [
+            Capsule("chest", (s * 0.030, 1.532, -0.026), 0.034, (s * 0.135, 1.478, -0.018), 0.044),
+            Lump(f"ua_{side}", (s * 0.200, 1.430, -0.01), (0.059, 0.070, 0.062)),
+            Capsule(f"ua_{side}", (s * 0.210, 1.415, -0.01), 0.056, (s * 0.240, 1.310, -0.014), 0.053),
+            Capsule(f"ua_{side}", (s * 0.240, 1.310, -0.014), 0.053, (s * 0.27, 1.19, -0.02), 0.043),
+        ]
+    return parts
+
+
+# A boot from heel to toe: how far forward, half width, how high the top is, and how far the middle leans outward
+LAST = [(-0.086, 0.020, 0.060, 0.000), (-0.070, 0.034, 0.092, 0.000), (-0.030, 0.037, 0.118, 0.000), (0.015, 0.036, 0.108, 0.001), (0.055, 0.041, 0.080, 0.003),
+        (0.095, 0.047, 0.062, 0.005), (0.130, 0.043, 0.052, 0.003), (0.157, 0.030, 0.042, -0.001), (0.171, 0.014, 0.032, -0.003)]
+
+
+def boot_parts():
+    parts = []
+    for side, s in (("l", 1), ("r", -1)):
+        def slice_(z, w, top, lean):
+            return [(s * (0.112 + lean) + math.copysign(abs(math.cos(a)) ** 0.8, math.cos(a)) * w, 0.018 + (top - 0.018) * max(0, math.sin(a)) ** 0.8, z) for a in [k / 12 * math.pi for k in range(13)]]
+        parts += [Hull(slice_(*a) + slice_(*b)) for a, b in zip(LAST, LAST[1:])]
+        parts += [
+            Capsule(f"th_{side}", (s * 0.092, 0.93, 0.0), 0.096, (s * 0.105, 0.52, 0.01), 0.064),
+            Capsule(f"sh_{side}", (s * 0.105, 0.52, 0.01), 0.063, (s * 0.109, 0.38, -0.012), 0.062),
+            Capsule(f"sh_{side}", (s * 0.109, 0.38, -0.012), 0.062, (s * 0.111, 0.15, -0.026), 0.043),
+            Capsule(f"sh_{side}", (s * 0.111, 0.15, -0.026), 0.043, (s * 0.112, 0.08, -0.028), 0.041),
+            Lump(f"sh_{side}", (s * 0.112, 0.360, -0.034), (0.056, 0.105, 0.052)),
+        ]
+    return parts
+
+
+def outside(parts, p, d, o):
+    """The point `o` clear of the parts, looking from p along d."""
+    r = 0.30
+    while r > 0.02 and min(q.distance(p + d * r) for q in parts) > o:
+        r -= 0.002
+    return p + d * r
+
+
 BODY = torso_parts() + arm_parts() + leg_parts() + head_parts()
 for side, s in (("l", 1), ("r", -1)):
     BODY.append(Lump(f"hand_{side}", (s * 0.335, 0.87, 0.045), (0.035, 0.05, 0.05)))
@@ -126,7 +194,7 @@ PIECES = {}
 
 
 def piece(name):
-    PIECES[name] = Creature(BONES, BODY, 0.016)
+    PIECES[name] = Creature(BONES + FACE_BONES, BODY, 0.016)
     return PIECES[name]
 
 
@@ -315,9 +383,18 @@ class Looks:
     lids: float = 1.0  # how dark it is around the eyes
     mouth: float = 1.0  # its width
     brows: int = 90  # hairs in each
+    fine: bool = False  # sculpted lips, nose and eyelids, for a face seen close up: see `fine_features`
+
+    def __post_init__(self):
+        self.skin, self.flush, self.hair, self.iris = of("skin", self.skin), of("skin", self.flush), of("hair", self.hair), of("gloss", self.iris)
+
+    @property
+    def grid(self):
+        """Columns and rows in the head."""
+        return (84, 84) if self.fine else (60, 58)
 
 
-HERO = Looks()
+HERO = Looks(fine=True, brows=210, iris=(0.150, 0.088, 0.020))
 
 
 def along(y, k):
@@ -336,8 +413,86 @@ def crease(x, y):
     return math.exp(-((abs(x) - 0.020 - (1.702 - y) * 0.42) / 0.0055) ** 2 - ((y - 1.688) / 0.014) ** 4)
 
 
+def curve(P, y):
+    """A smooth curve through (y, value) pairs in rising order, level beyond both ends."""
+    if y <= P[0][0] or y >= P[-1][0]:
+        return P[0][1] if y <= P[0][0] else P[-1][1]
+    i = next(n for n in range(len(P) - 1) if y <= P[n + 1][0])
+    slope = lambda n: 0 if n in (0, len(P) - 1) else (P[n + 1][1] - P[n - 1][1]) / (P[n + 1][0] - P[n - 1][0])
+    d = P[i + 1][0] - P[i][0]
+    t = (y - P[i][0]) / d
+    return ((2 * t ** 3 - 3 * t * t + 1) * P[i][1] + (t ** 3 - 2 * t * t + t) * d * slope(i)
+            + (3 * t * t - 2 * t ** 3) * P[i + 1][1] + (t ** 3 - t * t) * d * slope(i + 1))
+
+
+# The nose from below: how far it stands out at each height, and how wide it is. Its place, and that of the mouth
+# and eyelids, were checked against the MakeHuman project's base head.
+NOSE_OUT = [(1.6850, 0.0), (1.6890, 0.0040), (1.6930, 0.0130), (1.6975, 0.0204), (1.7025, 0.0216), (1.7110, 0.0190), (1.7210, 0.0156), (1.7290, 0.0126), (1.7370, 0.0082), (1.7450, 0.0048), (1.7550, 0.0024), (1.7700, 0.0)]
+NOSE_WIDE = [(1.6880, 0.0100), (1.7010, 0.0096), (1.7120, 0.0072), (1.7250, 0.0074), (1.7420, 0.0064), (1.7650, 0.0110)]
+MOUTH = 0.0256  # half its width
+
+
+def lips(x, y):
+    """Where a point is on the lips: 0 at the line between them to 1 at the edge, below zero for the lower. And how full they are there."""
+    t = min(1, abs(x) / MOUTH)
+    middle = 1.6732 - 0.0006 * math.exp(-(x / 0.0050) ** 2) + 0.0005 * math.exp(-((abs(x) - 0.010) / 0.006) ** 2) - 0.0020 * t ** 3
+    full = (1 - t * t) ** 0.65
+    top = 0.0047 * full - 0.0007 * math.exp(-(x / 0.0034) ** 2) + 0.00005
+    low = 0.0068 * (1 - t * t) ** 0.8 + 0.00005
+    d = y - middle
+    return d, d / (top if d > 0 else low), full
+
+
+def furrows(side, y):
+    """Lines across the forehead, 1 at their deepest."""
+    return math.exp(-(side / 0.036) ** 4) * sum(k * math.exp(-((y - at - 0.0016 * math.cos(side * 90)) / 0.0016) ** 2) for at, k in ((1.7790, 1.0), (1.7890, 0.7)))
+
+
+def build(y):
+    """What the hero's face is wider by at a height: broad at the jaw and lean above it."""
+    g = lambda at, wide: math.exp(-((y - at) / wide) ** 2)
+    return 0.0066 * g(1.6460, 0.0140) + 0.0010 * g(1.7220, 0.0090) - 0.0022 * g(1.6900, 0.0130) - 0.0024 * g(1.7850, 0.0220)
+
+
+def fine_features(x, y):
+    """The hero's `features`."""
+    side = abs(x)
+    g = lambda cx, cy, sx, sy: math.exp(-((side - cx) / sx) ** 2 - ((y - cy) / sy) ** 2)
+    d, at, full = lips(x, y)
+    lip = 0
+    if abs(at) < 1.0:
+        k = abs(at)
+        lip = (0.0022 if d > 0 else 0.0036) * full ** 0.8 * math.sin(math.pi * (0.16 + 0.84 * k ** 0.8)) ** 1.1
+    inside = 1 / (1 + math.exp((side - MOUTH) / 0.0012))
+    return (
+        curve(NOSE_OUT, y) * math.exp(-abs(x / curve(NOSE_WIDE, y)) ** 2.3)
+        + 0.0082 * g(0.0130, 1.6970, 0.0052, 0.0058)  # wings of the nose
+        - 0.0022 * g(0.0208, 1.6985, 0.0030, 0.0060)  # and the crease round them
+        - 0.0046 * g(0.0066, 1.6915, 0.0036, 0.0022)  # nostrils
+        + 0.0036 * g(0.0000, 1.6740, 0.0270, 0.0170)  # the teeth behind it all
+        - 0.0014 * g(0.0000, 1.6838, 0.0026, 0.0045) + 0.0006 * g(0.0050, 1.6835, 0.0020, 0.0045)  # from the nose to the lip
+        + lip
+        - 0.0030 * inside * math.exp(-(d / 0.0011) ** 2)  # between the lips
+        - 0.0024 * g(MOUTH + 0.0015, 1.6725, 0.0040, 0.0050)  # corners
+        - 0.0040 * g(0.0000, 1.6605, 0.0160, 0.0042)  # under the lower one
+        + 0.0078 * g(0.0000, 1.6430, 0.0195, 0.0100)  # chin
+        - 0.0011 * g(0.0000, 1.6410, 0.0028, 0.0060)
+        - 0.0065 * g(0.0290, 1.7440, 0.0190, 0.0110)  # sockets
+        - 0.0030 * g(0.0150, 1.7450, 0.0060, 0.0090)  # deepest beside the nose
+        + 0.0074 * g(0.0280, 1.7600, 0.0240, 0.0062)  # brow
+        - 0.0012 * g(0.0055, 1.7600, 0.0018, 0.0060)  # the two lines of a frown
+        + 0.0060 * g(0.0500, 1.7220, 0.0155, 0.0105)  # cheekbones
+        - 0.0048 * g(0.0460, 1.6910, 0.0140, 0.0170)  # hollows below them
+        - 0.0030 * g(0.0600, 1.7780, 0.0110, 0.0150)  # temples
+        - 0.0024 * crease(max(0, side - 0.0030), y + 0.0050)
+        - 0.0007 * furrows(side, y)
+    )
+
+
 def features(x, y, who=HERO):
     """How far the face stands out from the plain head at a point, in meters."""
+    if who.fine:
+        return fine_features(x, y)
     x = abs(x)
     g = lambda cx, cy, sx, sy: math.exp(-((x - cx) / sx) ** 2 - ((y - cy) / sy) ** 2)
     ease = lambda a, b, t: (k := min(1, max(0, (t - a) / (b - a)))) * k * (3 - 2 * k)
@@ -363,6 +518,8 @@ def features(x, y, who=HERO):
 def head_point(a, y, who=HERO):
     """A point on the head: angle a (0 is the nose, + the left) and height y, at life size."""
     w = along(y, 1) * (1 + (who.jaw - 1) * min(1, max(0, (1.735 - y) / 0.050)))
+    if who.fine:
+        w += build(y)
     sx, cz = math.sin(a), math.cos(a)
     n = 2 / 2.25
     x = math.copysign(abs(sx) ** n, sx) * w
@@ -372,12 +529,311 @@ def head_point(a, y, who=HERO):
     return x, y, z
 
 
+def skin_at(x, y, who=HERO):
+    """The point of the face straight behind x and y."""
+    w = along(y, 1) * (1 + (who.jaw - 1) * min(1, max(0, (1.735 - y) / 0.050)))
+    if who.fine:
+        w += build(y)
+    return head_point(math.copysign(math.asin(min(1, (abs(x) / w) ** (2.25 / 2))), x), y, who)
+
+
+def skin_normal(x, y):
+    """Which way the hero's face looks there."""
+    e = 0.0010
+    return G(skin_at(x - e, y)[2] - skin_at(x + e, y)[2], skin_at(x, y - e)[2] - skin_at(x, y + e)[2], 2 * e).normalized()
+
+
+def fine_color(x, y, z):
+    """The hero's skin, lips and stubble."""
+    side = abs(x)
+    g = lambda cx, cy, sx, sy: math.exp(-((side - cx) / sx) ** 2 - ((y - cy) / sy) ** 2)
+    q = shade(SKIN, 1 + 0.10 * noise.noise(V((x * 30, y * 30, z * 30))) + 0.05 * noise.noise(V((x * 140, y * 140, z * 140))))
+    if z < 0.02:
+        lip = 0
+    else:
+        q = mix(q, FLUSH, 0.20 * g(0.044, 1.712, 0.016, 0.013) + 0.26 * g(0, 1.700, 0.016, 0.008) + 0.10 * g(0.030, 1.732, 0.014, 0.004))
+        q = shade(q, 1 - 0.16 * g(0.026, 1.745, 0.016, 0.010))
+        d, at, full = lips(x, y)
+        edge = min(1, max(0, (1.06 - abs(at)) / 0.16)) if side < MOUTH else 0
+        lip = edge * min(1, full * 1.6)
+        q = mix(q, of("skin", (0.200, 0.092, 0.068) if d > 0 else (0.250, 0.128, 0.094)), 0.55 * lip)
+        q = shade(q, 1 - 0.72 * math.exp(-(d / 0.0010) ** 2) / (1 + math.exp((side - MOUTH) / 0.0010)))
+        q = shade(q, 1 - 0.75 * g(0.0068, 1.6912, 0.0034, 0.0017))
+        q = shade(q, 1 - 0.24 * crease(max(0, side - 0.0030), y + 0.0050))
+        q = shade(q, 1 - 0.13 * furrows(side, y) - 0.20 * g(0.0055, 1.7600, 0.0016, 0.0055))
+        q = shade(q, 1 - 0.07 * g(0.0450, 1.6930, 0.0150, 0.0160))
+    cheek = 1.683 - 0.008 * max(0, 1 - side / 0.05) + 0.6 * max(0, 0.02 - z) * (side > 0.05)
+    beard = min(1, max(0, (cheek + 0.012 - y) / 0.024)) * (z > -0.02)
+    lip_hair = math.exp(-(x / 0.024) ** 4 - ((y - 1.6835) / 0.0045) ** 2) * (1 - 0.5 * math.exp(-(x / 0.003) ** 2))
+    patchy = 0.86 + 0.35 * noise.noise(V((x * 90, y * 90, z * 90)))
+    return mix(q, (0.078, 0.058, 0.047), (1 - lip) * min(0.92, patchy * max(0.88 * beard, 0.84 * lip_hair)))
+
+
+BALL = 0.0136
+SHUT = 0.50  # how far a lid turns to close, in radians: also in src/client/scene/hero.ts
+# Around the eye, from its middle: the opening between the lids, and where they have become the rest of the face
+OPENING, AROUND = (0.0131, 0.0029, 0.0031), (0.0215, 0.0130, 0.0125)
+
+
+def split(side, d, z, y, upper):
+    """The jaw's share and the brow's. The lips part at the line between them, and are held together at the corners."""
+    ease = lambda t: (k := min(1, max(0, t))) * k * (3 - 2 * k)
+    held = min(1, side / MOUTH) ** 4
+    reach = 0.0030 + 0.0120 * held + 0.5 * max(0, side - MOUTH)
+    near = 0.5 * held * (1 - ease(abs(d) / reach))
+    jaw = (near if upper else 1 - near) * ease((z + 0.030) / 0.040)
+    brow = math.exp(-((side - 0.030) / 0.024) ** 4 - ((y - 1.7580) / 0.0130) ** 2) * (z > 0.02)
+    return jaw, brow
+
+
+def moves(p, upper=None):
+    """Which bones carry a point on the hero's face: for `Creature.tie`."""
+    x, y, z = p.x / 1.1, 1.61 + (p.z - 1.61) / 1.1, -p.y / 1.1
+    d = lips(x, y)[0]
+    jaw, brow = split(abs(x), d, z, y, d > 0 if upper is None else upper)
+    w = {"jaw": jaw, "brow_l" if x > 0 else "brow_r": brow}
+    w = {k: q for k, q in w.items() if q > 0.004}
+    return {**w, "head": 1 - sum(w.values())}
+
+
+def eye_dent(x, y):
+    """How far the head draws back behind the eyelids and lips, which are made on their own."""
+    dx, dy = (abs(x) - EYE[0]) / AROUND[0], (y - EYE[1]) / (AROUND[1] if y > EYE[1] else AROUND[2])
+    _, at, full = lips(x, y)
+    mouth = 0.0130 * min(1, max(0, (0.92 - abs(at)) / 0.3)) * min(1, full * 2) if abs(x) < MOUTH else 0
+    return mouth + 0.016 * min(1, max(0, (0.90 - math.hypot(dx, dy)) / 0.25))
+
+
+def fine_lips(c):
+    """Made on their own, so that their edges are clean lines and the mouth can open. Teeth stand behind them."""
+    across, w = 36, 37
+    for upper, rows in ((False, (-1.25, -1.0, -0.88, -0.65, -0.40, -0.20, -0.07, 0.0)), (True, (0.0, 0.09, 0.28, 0.55, 0.82, 1.0, 1.30))):
+        P, C, N = [], [], []
+        sign = 1 if upper else -1
+        inside = [(0.0008, 0.0030), (0.0016, 0.0090)]  # each lip turns in behind the line between them: how far from it, and how deep
+        rows = [(v, None) for v in rows]
+        rows = [(0.0, i) for i in reversed(inside)] + rows if upper else rows + [(0.0, i) for i in inside]
+        for v, turned in rows:
+            for k in range(across + 1):
+                x = MOUTH * math.sin((k / across - 0.5) * math.pi) * 0.995
+                d0, at0, _ = lips(x, 1.6732 + 0.004 * sign)
+                y = 1.6732 + 0.004 * sign - d0 + v * abs(d0 / at0)
+                px, py, pz = skin_at(x, y)
+                q = fine_color(px, py, pz)
+                if turned:
+                    open_ = 1 - (x / MOUTH) ** 2
+                    py, pz, q = py + sign * turned[0] * open_, pz - turned[1] * open_, of("skin", (0.090, 0.030, 0.024))
+                P.append(G(*headed((px, py, pz + 0.0003))))
+                C.append(q)
+                N.append(skin_normal(x, y))
+        c.b.add(P, C, N, [(j * w + k, j * w + k + 1, (j + 1) * w + k + 1, (j + 1) * w + k) for j in range(len(rows) - 1) for k in range(across)])
+        c.tie(lambda p, upper=upper: moves(p, upper))
+    for bone, top, bottom, back in (("head", 1.6785, 1.6712, 0.0068), ("jaw", 1.6712, 1.6645, 0.0085)):
+        P, C, N = [], [], []
+        for y in (top, (top + bottom) / 2, bottom):
+            for k in range(49):
+                x = (k / 48 - 0.5) * 0.038
+                z = 0.0845 - 9 * x * x - back + 0.0030
+                P.append(G(*headed((x, y, z))))
+                C.append(of("gloss", shade((0.270, 0.235, 0.170), 0.45 if k % 6 == 0 else 1.0)))
+                N.append(G(18 * x, 0, 1).normalized())
+        c.b.add(P, C, N, [(j * 49 + k, j * 49 + k + 1, (j + 1) * 49 + k + 1, (j + 1) * 49 + k) for j in range(2) for k in range(48)])
+        c.tie(bone)
+
+
+def fine_ear(c, s):
+    """Rim, inner fold, hollow, the flap before it, and a lobe."""
+    around, rings = 32, 12
+
+    def spot(r, a):
+        f, h = math.cos(a), math.sin(a)  # forward and up
+        f *= 0.0150 if f > 0 else 0.0185
+        h *= 0.0300 if h > 0 else 0.0290
+        f *= 1 - 0.28 * max(0, -h / 0.029) ** 1.5
+        lobe = min(1, max(0, (-h * r - 0.012) / 0.010))
+        front = min(1, max(0, f / 0.015)) ** 2
+        g = lambda at, wide: math.exp(-((r - at) / wide) ** 2)
+        out = 0.0034 * g(0.93, 0.085) * (1 - lobe) * (1 - 0.8 * front) - 0.0022 * g(0.76, 0.09) * (1 - lobe) * (1 - front)
+        out += 0.0024 * g(0.57, 0.10) * (1 - lobe) * (1 - front) - 0.0085 * max(0, 1 - (r / 0.50) ** 2) + 0.0010 * lobe
+        f, h = f * r, h * r
+        out += 0.0050 * math.exp(-((f - 0.0095) / 0.0038) ** 2 - ((h + 0.0030) / 0.0055) ** 2)
+        return f - 0.18 * h, h, out + 0.0035 + 0.42 * (0.0150 - f)
+
+    def place(f, h, out):
+        return G(*headed((s * (0.0665 + out), 1.7215 + h, -0.0120 + f)))
+    P, C = [], []
+    for j in range(rings + 3):
+        r = min(1, (j / rings) ** 0.85)
+        for k in range(around):
+            f, h, out = spot(r, k / around * math.tau)
+            if j > rings:  # round the back, and into the head
+                f, h, out = f * (0.99, 0.72)[j - rings - 1], h * (0.99, 0.80)[j - rings - 1], out - (0.0030, 0.0200)[j - rings - 1]
+            P.append(place(f, h, out))
+            q = mix(SKIN, FLUSH, 0.22 + 0.15 * (r > 0.85))
+            C.append(shade(q, 0.55 + 0.45 * min(1, r / 0.55) ** 1.5 if j <= rings else 0.75))
+    F = [(j * around + k, j * around + (k + 1) % around, (j + 1) * around + (k + 1) % around, (j + 1) * around + k) for j in range(rings + 2) for k in range(around)]
+    N = [V((0, 0, 0)) for _ in P]
+    for q in F:
+        n = (P[q[2]] - P[q[0]]).cross(P[q[3]] - P[q[1]]) * s
+        for i in q:
+            N[i] += n
+    if sum(n.x * s for n in N[:around * rings]) < 0:
+        N = [-n for n in N]
+    middle = sum((N[k].normalized() for k in range(around)), V((0, 0, 0)))
+    N[:around] = [middle] * around
+    c.b.add(P, C, N, F)
+    c.tie("head")
+
+
+def fine_eye(c, s, iris):
+    """An eyeball with a proper iris, and lids that close round it and run out into the skin."""
+    ex, ey, ez = EYE
+    at = lambda dx, dy, z: G(*headed((s * (ex + dx), ey + dy, z)))
+    white, dark, lash = of("gloss", (0.300, 0.275, 0.245)), of("gloss", (0.006, 0.005, 0.005)), of("hair", (0.016, 0.011, 0.009))
+    mid = at(0, 0, ez)
+    eye, lid_bone = ("eye_l", "lid_l") if s > 0 else ("eye_r", "lid_r")
+    c.lump(headed((s * ex, ey, ez)), (BALL * 1.1,) * 3, lambda p, n: mix(white, of("gloss", (0.30, 0.13, 0.10)), min(0.6, max(0, (abs(p.x - mid.x) - 0.0085) / 0.006))), eye, 14, 22)
+    P, C, F, turn = [at(0, 0, ez + BALL + 0.0009)], [dark], [], 24
+    for r, tone in ((0.0022, dark), (0.0024, shade(iris, 0.7)), (0.0036, shade(iris, 2.1)), (0.0048, shade(iris, 1.5)), (0.0055, shade(iris, 0.45)), (0.0059, shade(iris, 0.35))):
+        for k in range(turn):
+            a = k / turn * math.tau
+            P.append(at(math.cos(a) * r, math.sin(a) * r, ez + math.sqrt(BALL ** 2 - r * r) + 0.0004 + 0.0005 * (1 - (r / 0.0062) ** 4)))
+            C.append(shade(tone, 1 + 0.35 * noise.noise(V((math.cos(a) * 5, math.sin(a) * 5, s)))))
+    F += [(0, k + 1, (k + 1) % turn + 1) for k in range(turn)]
+    F += [(j * turn + k + 1, (j + 1) * turn + k + 1, (j + 1) * turn + (k + 1) % turn + 1, j * turn + (k + 1) % turn + 1) for j in range(5) for k in range(turn)]
+    c.b.add(P, C, [p - mid for p in P], F)
+    c.tie(eye)
+
+    def opening(a):
+        t, up = math.cos(a), math.sin(a)
+        w, high, low = OPENING
+        lean = 0.0009 * t
+        return t * w, (high * (1 - t * t) ** 0.62 * (1 - 0.12 * t) if up > 0 else -low * (1 - t * t) ** 0.72 * (1 + 0.15 * t)) + lean
+
+    def ball(dx, dy, over):
+        return ez + math.sqrt(max(0.00001, (BALL + over) ** 2 - dx * dx - dy * dy))
+
+    def follows(a):
+        """How much of the lid's turn its edge takes here, to come down just onto the lower lid when it is SHUT."""
+        x, y = opening(a)
+        fall = (ball(x, y, 0.0018) - ez) * math.sin(SHUT) + y * (1 - math.cos(SHUT))
+        return min(1, max(0, (y - opening(-a)[1] + 0.0004 * math.sin(a)) / fall)) if math.sin(a) > 0 else 0
+
+    around, rows = 40, 11
+    P, C, N, W = [], [], [], []
+    for j in range(-1, rows + 1):
+        v = max(0, j) / rows
+        for k in range(around):
+            a = k / around * math.tau
+            up = math.sin(a)
+            ix, iy = opening(a)
+            ox, oy = math.cos(a) * AROUND[0], up * (AROUND[1] if up > 0 else AROUND[2])
+            x, y = ix + (ox - ix) * v, iy + (oy - iy) * v
+            skin = skin_at(ex + x, ey + y)[2] + 0.0004
+            lid = ball(x, y, 0.0018 + 0.0011 * math.exp(-((v - 0.36) / 0.16) ** 2) if j >= 0 else -0.0002)
+            if j <= 0:
+                z = lid
+            else:
+                blend = 0.0040 * (1 - v)  # the higher of the two, with the join between them eased
+                h = min(1, max(0, 0.5 + 0.5 * (lid - skin) / blend)) if blend > 1e-6 else 0
+                z = skin + (lid - skin) * h + blend * h * (1 - h)
+                near = max(0, 1 - v / 0.2)
+                z = z + (lid - z) * near
+                # At the corners it runs straight out into the skin, with no ball under it to show
+                run = min(1, v / 0.7)
+                z += (skin + (ball(ix, iy, 0.0018) - skin) * (1 - run * run * (3 - 2 * run)) - z) * abs(math.cos(a)) ** 4
+                fold = max(0, up) ** 1.6
+                z += fold * (-0.0013 * math.exp(-((v - 0.46) / 0.09) ** 2) + 0.0008 * math.exp(-((v - 0.64) / 0.11) ** 2)) * min(1, (1 - v) * 4)
+            q = fine_color(s * (ex + x), ey + y, z)
+            if up > 0:
+                q = shade(q, 1 - 0.26 * up ** 1.6 * math.exp(-((v - 0.46) / 0.08) ** 2))
+            rim = math.exp(-(v / 0.09) ** 2)
+            q = mix(q, FLUSH, 0.45 * rim)
+            q = shade(q, 1 - (0.72 if up > 0 else 0.30) * rim * abs(up) ** 0.4)
+            P.append(at(x, y, z))
+            C.append(q)
+            far = min(1, max(0, (v - 0.28) / 0.50))
+            w = follows(a) * (1 - far * far * (3 - 2 * far))
+            W.append({**{b: q * (1 - w) for b, q in moves(P[-1]).items()}, lid_bone: w})
+    at_ = lambda j, k: P[(j + 1) * around + k % around]
+    for j in range(-1, rows + 1):
+        for k in range(around):
+            n = (at_(j, k + 1) - at_(j, k - 1)).cross(at_(min(rows, j + 1), k) - at_(max(-1, j - 1), k))
+            n = n.normalized() * -s
+            if j > rows - 3:  # the last of it is lit as the skin beside it is
+                a = k / around * math.tau
+                flat = skin_normal(s * (ex + math.cos(a) * AROUND[0]), ey + math.sin(a) * (AROUND[1] if math.sin(a) > 0 else AROUND[2]))
+                n = n.lerp(flat, (1 / 3, 2 / 3, 1)[j - rows + 2])
+            N.append(n)
+    # A skirt behind the edge, so that no gap shows where the head under it has begun to draw back
+    P += [p - G(0, 0, 0.004) for p in P[-around:]]
+    C += C[-around:]
+    N += N[-around:]
+    W += W[-around:]
+    c.b.add(P, C, N, [(j * around + k, j * around + (k + 1) % around, (j + 1) * around + (k + 1) % around, (j + 1) * around + k) for j in range(rows + 2) for k in range(around)])
+    c.weights += W
+    # Upper lashes: one dark fringe, longest toward the outside
+    P, N = [], []
+    for k in range(17):
+        a = math.pi * (0.84 - 0.80 * k / 16)
+        x, y = opening(a)
+        z = ball(x, y, 0.0019)
+        thin = math.sin(math.pi * (0.04 + 0.92 * (k / 16) ** 1.3)) ** 0.6
+        P += [at(x, y + 0.0005 * thin, z), at(x + 0.0006 * k / 16, y - 0.0002 * thin, z + (0.0008 + 0.0012 * k / 16) * thin)]
+        N += [G(0, 0.6, 1)] * 2
+        c.weights += [{lid_bone: follows(a), "head": 1 - follows(a)}] * 2
+    c.b.add(P, [lash] * len(P), N, [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(16)])
+
+
+def fine_brow(c, s, rnd, count, tone):
+    """Fine hairs that rise from the nose and lie down along the bone."""
+    for _ in range(count):
+        t = rnd.random() ** 0.9
+        thick = 0.0033 * min(1, 0.55 + t * 2) * (1 - 0.75 * max(0, t - 0.45) / 0.55)
+        x = 0.0125 + 0.0370 * t
+        y = 1.7535 + 0.0066 * math.sin(min(1, t * 1.10) * 1.75) - 0.0040 * max(0, t - 0.62) / 0.38 + rnd.uniform(-1, 1) * thick
+        rise = 1.0 - 1.35 * min(1, t * 1.5)
+        L = rnd.uniform(0.0050, 0.0080)
+        d = (L * math.cos(rise * 0.9), L * math.sin(rise * 0.9) * 0.8)
+        w = 0.00045
+        spot = lambda dx, dy, out: G(*headed((lambda p: (s * p[0], p[1], p[2] + out))(skin_at(x + dx, y + dy))))
+        n = G(s * 0.35, 0.15, 1)
+        q = shade(tone, rnd.uniform(0.7, 1.5))
+        c.b.add([spot(-d[1] / L * w, d[0] / L * w, 0.0003), spot(d[1] / L * w, -d[0] / L * w, 0.0003), spot(d[0] * 0.6 + d[1] / L * w, d[1] * 0.6 - d[0] / L * w, 0.0012), spot(d[0] * 0.6 - d[1] / L * w, d[1] * 0.6 + d[0] / L * w, 0.0012), spot(d[0], d[1], 0.0008)], [q] * 5, [n] * 5, [(0, 1, 2, 3), (3, 2, 4)])
+    c.tie(moves)
+
+
+def rows_for(n):
+    """Heights from the crown to the chin, closest together over the eyes, nose and mouth."""
+    crowd = lambda y: 1 + 1.3 * math.exp(-((y - 1.743) / 0.016) ** 2) + 1.6 * math.exp(-((y - 1.699) / 0.013) ** 2) + 1.6 * math.exp(-((y - 1.673) / 0.012) ** 2)
+    Y = [1.852 - 0.225 * k / 2000 for k in range(2001)]
+    total = [0.0]
+    for y in Y[1:]:
+        total.append(total[-1] + crowd(y))
+    out, i = [], 0
+    for k in range(n + 1):
+        while i < 2000 and total[i] < total[-1] * k / n:
+            i += 1
+        out.append(Y[i])
+    return out
+
+
+def ear(c, s, skin):
+    """A rim, a lobe and the hollow inside."""
+    rim = [(0.0700, 1.733, 0.004), (0.0775, 1.747, 0.000), (0.0830, 1.752, -0.010), (0.0850, 1.742, -0.021), (0.0820, 1.724, -0.019), (0.0755, 1.710, -0.009), (0.0700, 1.708, 0.000)]
+    c.b.tube([G(*headed((s * x, y, z))) for x, y, z in rim], [0.0030, 0.0038, 0.0040, 0.0040, 0.0042, 0.0052, 0.0030], 7, shade(skin, 0.95))
+    c.tie("head")
+    c.lump(headed((s * 0.0755, 1.729, -0.009)), (0.0055, 0.0200, 0.0125), shade(skin, 0.62), "head", 6, 10)
+
+
 def face(who=HERO, c=None):
     """Sculpted from contours rather than fused lumps, so the features stay crisp."""
     c = c or piece("face")
     SKIN, FLUSH, HAIR, iris = who.skin, who.flush, who.hair, who.iris
 
     def color(x, y, z):
+        if who.fine:
+            return fine_color(x, y, z)
         q = shade(SKIN, 1 + 0.10 * noise.noise(V((x * 30, y * 30, z * 30))))
         g = lambda cx, cy, sx, sy: math.exp(-((abs(x) - cx) / sx) ** 2 - ((y - cy) / sy) ** 2)
         if z > 0.02:
@@ -398,10 +854,13 @@ def face(who=HERO, c=None):
         under_nose = math.exp(-(x / 0.026) ** 2 - ((y - 1.6900) / 0.006) ** 2)
         return mix(q, who.stubble, (1 - lip) * max(0.74 * beard, 0.66 * under_nose))
 
-    nu, nv = 60, 58
+    nu, nv = who.grid
+    rows = rows_for(nv) if who.fine else None
 
     def at(u, v):
         t = (0.5 - u) * 2  # crowd the columns toward the front
+        if who.fine:
+            return head_point(math.pi * (0.30 * t + 0.70 * abs(t) ** 2.6 * math.copysign(1, t)), rows[round(v * nv)], who)
         a = math.pi * (0.55 * t + 0.45 * t ** 3)
         # and the rows toward the eyes, nose and mouth
         y = 1.852 - 0.225 * (v + 0.16 * math.sin(v * math.tau) / math.tau * 2.4)
@@ -410,15 +869,25 @@ def face(who=HERO, c=None):
     c.b.sheet(lambda u, v: G(*headed(at(u, v))), nu, nv, SKIN, 0)
     for k in range((nu + 1) * (nv + 1)):
         c.b.c[s0 + k] = color(*at((k % (nu + 1)) / nu, (k // (nu + 1)) / nv))
-    c.tie("head")
+        if who.fine and -c.b.v[s0 + k].y > 0.02:  # after its normal was worked out, so the edge of this is not seen
+            x, y, _ = at((k % (nu + 1)) / nu, (k // (nu + 1)) / nv)
+            if abs(x) < 0.86 * MOUTH and abs(lips(x, y)[1]) < 0.8:
+                c.b.c[s0 + k] = of("skin", (0.014, 0.005, 0.004))
+            c.b.v[s0 + k] = c.b.v[s0 + k] - G(0, 0, eye_dent(x, y))
+    c.tie(moves if who.fine else "head")
     neck = [((0, 1.49, -0.022), 0.066), ((0, 1.54, -0.018), 0.060), ((0, 1.60, -0.010), 0.056), ((0, 1.69, -0.006), 0.056)]
     c.b.tube([G(*p) for p, _ in neck], [r * who.neck for _, r in neck], 18, shade(SKIN, 0.88))
     c.tie()
 
-    dark, white = (0.010, 0.008, 0.008), (0.300, 0.280, 0.250)
+    dark, white = of("gloss", (0.010, 0.008, 0.008)), of("gloss", (0.300, 0.280, 0.250))
     rnd = random.Random(who.seed)
     ex, ey, ez = EYE
     for s in (-1, 1):
+        if who.fine:
+            fine_eye(c, s, iris)
+            fine_brow(c, s, rnd, who.brows, HAIR)
+            fine_ear(c, s)
+            continue
         o = (s * ex, ey, ez)
         ball = lambda d, r: headed((o[0] + d[0] * r, o[1] + d[1] * r, o[2] + d[2] * r))
         look = lambda az, el: (math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el))
@@ -445,55 +914,97 @@ def face(who=HERO, c=None):
             n = G(s * 0.3, 0.1, 1).normalized()
             w = UP * 0.0016
             c.b.add([p + n * 0.0006 - w, p + n * 0.0006 + w, q + n * 0.0022], [shade(HAIR, 1.1)] * 3, [n] * 3, [(0, 1, 2)])
-        # Ears: a rim, a lobe and the hollow inside
-        rim = [(0.0700, 1.733, 0.004), (0.0775, 1.747, 0.000), (0.0830, 1.752, -0.010), (0.0850, 1.742, -0.021), (0.0820, 1.724, -0.019), (0.0755, 1.710, -0.009), (0.0700, 1.708, 0.000)]
-        c.b.tube([G(*headed((s * x, y, z))) for x, y, z in rim], [0.0030, 0.0038, 0.0040, 0.0040, 0.0042, 0.0052, 0.0030], 7, shade(SKIN, 0.95))
-        c.tie("head")
-        c.lump(headed((s * 0.0755, 1.729, -0.009)), (0.0055, 0.0200, 0.0125), shade(SKIN, 0.62), "head", 6, 10)
+        ear(c, s, SKIN)
+    if who.fine:
+        fine_lips(c)
     if not who.scar:
         return
-    # An old scar through the left brow and down the cheek
-    scar = [G(*headed(head_point(math.asin((x / along(y, 1)) ** (2.25 / 2)), y))) + G(0, 0, 0.0004) for x, y in ((0.034, 1.785), (0.038, 1.768), (0.043, 1.726), (0.045, 1.708), (0.046, 1.694))]
-    for seg in (scar[:2], scar[2:]):
-        c.b.tube(seg, [0.0012] * (len(seg) - 1) + [0.0005], 5, mix(SKIN, FLUSH, 0.45))
-    c.tie("head")
+    # An old scar through the left brow and down the cheek, laid on the skin as it came out
+    skin = BVHTree.FromPolygons(c.b.v[s0:s0 + (nu + 1) * (nv + 1)], [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i) for j in range(nv) for i in range(nu)])
+    for line, wide in (([(0.0330, 1.790), (0.0352, 1.778), (0.0378, 1.764), (0.0382, 1.7615) if who.fine else (0.0388, 1.757)], 0.0017), ([(0.0418, 1.7285) if who.fine else (0.0415, 1.7300), (0.0428, 1.720), (0.0440, 1.708), (0.0452, 1.694), (0.0448, 1.684)], 0.0021)):
+        P, N, C = [], [], []
+        steps = 6 * (len(line) - 1)
+        for k in range(steps + 1):
+            i = min(len(line) - 2, k // 6)
+            t = k / 6 - i
+            x, y = (line[i][j] + (line[i + 1][j] - line[i][j]) * t for j in (0, 1))
+            w = wide * math.sin(math.pi * (0.06 + 0.88 * k / steps)) ** 0.7
+            for e in (-1, 0, 1):
+                p, n = skin.ray_cast(G(*headed((x + e * w, y, 0.3))), G(0, 0, -1))[:2]
+                n = n if n.dot(G(0, 0, 1)) > 0 else -n
+                P.append(p + n * (0.0009 if e == 0 else 0.0002))
+                N.append(n + G(e * 0.35, 0, 0))
+                C.append(mix(SKIN, FLUSH, 0.55) if e else shade(mix(SKIN, FLUSH, 0.35), 1.25))
+        c.b.add(P, C, N, [(3 * k + e, 3 * k + e + 1, 3 * k + e + 4, 3 * k + e + 3) for k in range(steps) for e in (0, 1)])
+    c.tie(moves if who.fine else "head")
 
 
 def hair():
-    """Swept back and tied. Hidden under any headgear."""
+    """Combed back in locks that follow the skull to a leather tie. Hidden under any headgear."""
     c = piece("hair")
     rnd = random.Random(3)
-    tone = lambda p, n: shade(HAIR, 1 + 0.9 * noise.noise(V((p.x * 60, p.y * 8, p.z * 8))))
-    line = lambda x, y, z: 0.076 - max(0, 1.812 - y) * 1.45 - 0.010 * math.cos(x * 60) - z
-    keep = lambda p: min(line(p.x / 1.1, 1.61 + (p.z - 1.61) / 1.1, -p.y / 1.1), p.z - 1.655 - max(0, -p.y) * 0.4)
-    cap = [Lump("head", headed((0, 1.762, -0.014)), (0.099, 0.113, 0.124)), Lump("head", headed((0, 1.70, -0.045)), (0.076, 0.080, 0.075))]
-    P, N, W = skin_of(c, cap, 0.009, 2, 1100, tone, keep=keep, bone="head")
-    back = G(*headed((0, 1.735, -0.118)))
-    for k in range(300):  # locks drawn toward the tie
-        i = rnd.randrange(len(P))
-        p, n = P[i], N[i]
-        d = back - p
-        d = d - n * d.dot(n)
-        if d.length < 0.02:
-            continue
-        L = min(d.length, rnd.uniform(0.05, 0.10))
-        d = d.normalized()
-        side = d.cross(n).normalized() * rnd.uniform(0.004, 0.009)
-        q = shade(HAIR, rnd.uniform(0.7, 2.1))
-        o = p + n * 0.002
-        c.b.add([o - side, o + side, o + d * L * 0.5 + n * 0.009 + side, o + d * L * 0.5 + n * 0.009 - side, o + d * L], [q, q, shade(q, 1.25), shade(q, 1.25), q], [n] * 5, [(0, 1, 2, 3), (3, 2, 4)])
-    c.b.tube([back + G(0, 0.004, 0.012), back + G(0, 0, -0.016)], [0.020, 0.018], 8, LEATHER)
-    c.tie("head")
-    for k in range(16):  # the tail
-        a = rnd.uniform(0, math.tau)
-        o = G(math.cos(a) * 0.011, math.sin(a) * 0.011, 0)
-        w = rnd.uniform(0.6, 1.5)
-        end = rnd.uniform(0.12, 0.19)
-        c.b.tube([back + o, back + o * 1.7 + G(0, -0.012, -0.040), back + o * w * 1.5 + G(0, -end * 0.55, -0.045), back + o * w + G(0, -end, -0.030)], [0.009, 0.013, 0.010, 0.001], 5, shade(HAIR, rnd.uniform(0.7, 1.9)))
-    for s in (-1, 1):  # loose strands at the temples
-        for k in range(3):
-            q = G(*headed((s * (0.066 + 0.004 * k), 1.80 - 0.012 * k, 0.040 - 0.012 * k)))
-            c.b.tube([q, q + G(s * 0.012, -0.035, 0.010), q + G(s * 0.010, -0.085 - 0.012 * k, 0.004)], [0.004, 0.0036, 0.0006], 4, shade(HAIR, 1.5))
+    tone = lambda p, n: shade(HAIR, 0.75 + 0.5 * noise.noise(V((p.x * 60, p.y * 8, p.z * 8))))
+    life = lambda p: (p.x / 1.1, 1.61 + (p.z - 1.61) / 1.1, -p.y / 1.1)
+
+    def line(p):
+        """Positive behind the hairline, which dips a little in the middle and draws back at the temples."""
+        x, y, z = life(p)
+        return 0.083 - max(0, 1.803 - y) * 1.35 - 0.004 * math.exp(-((abs(x) - 0.040) / 0.018) ** 2) - z
+    keep = lambda p: min(line(p), p.z - 1.655 - max(0, -p.y) * 0.4)
+    skull = [Lump("head", headed((0, 1.762, -0.014)), (0.094, 0.110, 0.120)), Lump("head", headed((0, 1.712, -0.042)), (0.077, 0.077, 0.078))]
+    tie, mid = G(*headed((0, 1.738, -0.122))), G(*headed((0, 1.752, -0.012)))
+    # The head is squarer than those, and must not show through. Its own surface is the first thing in the face.
+    head = BVHTree.FromPolygons(PIECES["face"].b.v, PIECES["face"].b.f[:HERO.grid[0] * HERO.grid[1]])
+
+    def short(p, by):
+        """How far p has to move out to clear the head."""
+        hit = head.ray_cast(mid, (p - mid).normalized())[0]
+        return max(0, (hit - mid).length + by - (p - mid).length) if hit else 0
+    P, N, _ = skin_of(c, skull, 0.0085, 2, 1500, tone, lambda p, n: short(p, 0.004), keep, "head")
+
+    def lay(p, lift):
+        n = (p - mid).normalized()
+        for _ in range(12):
+            p = p - n * (min(q.distance(p) for q in skull) - lift)
+        return p + n * short(p, 0.006 + lift), n
+
+    def lock(p, length, wide, high, q):
+        """One lock: ridged along the middle, narrow where it grows and where it ends."""
+        steps, sway, turn = 8, rnd.uniform(-0.16, 0.16), rnd.uniform(0, 6)
+        pts, nrm, col = [], [], []
+        for k in range(steps + 1):
+            t = k / steps
+            p, n = lay(p, -0.003 + high * math.sin(math.pi * min(1, 0.12 + t)) ** 0.7)
+            d = tie - p
+            left = d.length
+            d = (d - n * d.dot(n)).normalized()
+            across = d.cross(n).normalized()
+            w = across * wide * min(1, 0.45 + 3 * t) * (1 - t ** 3 * 0.92)
+            pts += [p - w - n * 0.0015, p - w * 0.45 + n * 0.0008, p + w * 0.45 + n * 0.0008, p + w - n * 0.0015]
+            nrm += [n - across * 0.45, n - across * 0.15, n + across * 0.15, n + across * 0.45]
+            g = 0.8 + 0.3 * math.sin(math.pi * t)
+            col += [shade(q, g * x) for x in (0.72, 1.12, 0.98, 0.72)]
+            p = p + (d + across * sway * math.sin(t * 4 + turn)).normalized() * min(length / steps, max(0.0005, left - 0.012))
+        c.b.add(pts, col, nrm, [(4 * k + i, 4 * k + i + 1, 4 * k + i + 5, 4 * k + i + 4) for k in range(steps) for i in range(3)])
+
+    grown = [p for p in P if keep(p) > 0.004]
+    edge = [p for p in P if 0 <= line(p) < 0.012 and p.z > 1.70]
+    for k in range(150):  # an even coat underneath
+        lock(rnd.choice(grown), rnd.uniform(0.07, 0.12), rnd.uniform(0.006, 0.010), 0.004, shade(HAIR, rnd.uniform(0.7, 1.5)))
+    edge.sort(key=lambda p: math.atan2(p.x, p.z - 1.70))
+    for k in range(130):  # and longer ones over it, from the hairline all the way back
+        lock(edge[int((k + rnd.random()) / 130 * len(edge))], rnd.uniform(0.14, 0.24), rnd.uniform(0.0045, 0.0085), rnd.uniform(0.005, 0.009), shade(HAIR, rnd.uniform(0.9, 1.9)))
+    c.b.tube([tie + G(0, 0.004, 0.014), tie + G(0, 0.003, 0.006), tie + G(0, -0.002, -0.012), tie + G(0, -0.004, -0.018), tie + G(0, -0.004, -0.019)], [0.017, 0.021, 0.020, 0.015, 0.001], 10, LEATHER)
+    for k in range(20):  # the tail, gathered at the tie, fuller below it and thin at the end
+        a, r = k * 2.4, math.sqrt((k + 0.5) / 20)
+        o = lambda w: G(math.cos(a) * r * w, 0, math.sin(a) * r * w)
+        end, bend = rnd.uniform(0.115, 0.190), rnd.uniform(-0.006, 0.006)
+        path = [tie + o(0.011) + G(0, 0, -0.008), tie + o(0.017) + G(0, -0.010, -0.030), tie + o(0.023) + G(bend, -0.045, -0.042), tie + o(0.022) + G(bend * 2, -end * 0.62, -0.041), tie + o(0.014) + G(bend, -end * 0.86, -0.036), tie + o(0.013) + G(-bend, -end, -0.033)]
+        c.b.tube(path, [0.0055, 0.0075, 0.0085, 0.0075, 0.0045, 0.0006], 6, shade(HAIR, rnd.uniform(0.8, 1.7)))
+    for s in (-1, 1):  # what has come loose at the temples
+        for k in range(2):
+            q = G(*headed((s * (0.069 + 0.003 * k), 1.788 - 0.014 * k, 0.034 - 0.014 * k)))
+            c.b.tube([q, q + G(s * 0.007, -0.018, 0.005), q + G(s * 0.009, -0.042, 0.003), q + G(s * 0.005, -0.064 - 0.012 * k, -0.004), q + G(s * 0.001, -0.080 - 0.016 * k, -0.013)], [0.0016, 0.0026, 0.0026, 0.0018, 0.0004], 5, shade(HAIR, 1.3))
     c.tie("head")
 
 
@@ -513,21 +1024,42 @@ def clothes():
     def folds(p, n):
         x, y = abs(p.x), p.z
         if y < 0.47:  # slouched boot leather at the ankle
-            return 0.006 + 0.007 * max(0, math.sin(y * 105 + 2 * noise.noise(p * 14))) * (0.09 < y < 0.24)
+            slack = max(0, 1 - abs(y - 0.165) / 0.085)
+            return 0.003 + 0.007 * slack * math.sin(y * 120 + p.y * 38 + 4 * noise.noise(p * 11)) * (0.6 + noise.noise(p * 9))
         if x > 0.17 and y > 0.93:  # sleeves bunch at the elbow and wrist
             return 0.007 + 0.007 * math.sin(y * 72 + 3 * noise.noise(p * 10)) * (0.5 + noise.noise(p * 8))
         return 0.004 + 0.008 * noise.noise(V((p.x * 16, p.y * 16, p.z * 9)))
 
-    skin_of(c, torso_parts() + arm_parts() + leg_parts(0.004), 0.0125, 3, 5200, color, folds, keep=lambda p: 1.553 - p.z)
+    skin_of(c, torso_parts() + shirt_arms() + boot_parts(), 0.0105, 3, 7600, color, folds, keep=lambda p: 1.535 - p.z)
     for side, s in (("l", 1), ("r", -1)):
         # Boot cuff, straps and sole
-        circle = lambda y, r, z=0.0, x=0.107: [G(s * x + math.sin(a) * r, y, z + math.cos(a) * r) for a in [k / 14 * math.tau for k in range(15)]]
-        out = [G(math.sin(a), 0, math.cos(a)) for a in [k / 14 * math.tau for k in range(15)]]
-        band(c, circle(0.462, 0.076, 0.004), out, 0.062, OLD_LEATHER, f"sh_{side}", UP)
-        band(c, circle(0.395, 0.080, -0.016, 0.110), out, 0.020, shade(LEATHER, 0.7), f"sh_{side}", UP)
-        band(c, circle(0.165, 0.061, -0.024, 0.111), out, 0.020, shade(LEATHER, 0.7), f"sh_{side}", UP)
-        buckle(c, G(s * 0.188, 0.395, -0.016), G(s, 0, 0), 0.024, BRASS, f"sh_{side}")
-        c.lump((s * 0.115, 0.016, 0.045), (0.055, 0.016, 0.133), (0.022, 0.018, 0.015), f"ft_{side}", 4, 14)
+        A = [k / 20 * math.tau for k in range(21)]
+        out = [G(math.sin(a), 0, math.cos(a)) for a in A]
+        leg = [q for q in boot_parts() if getattr(q, "bone", None) == f"sh_{side}"]
+        round_ = lambda y, x, z, o: [outside(leg, G(s * x, y, z), d, o) for d in out]
+        hem = [(0.452, 0.004), (0.440, 0.013), (0.446, 0.018), (0.478, 0.017), (0.492, 0.013), (0.488, 0.004)]
+        c.b.sheet(lambda u, v: outside(leg, G(s * 0.107, (h := hem[round(v * 5)])[0] + 0.006 * math.cos(u * math.tau) * (h[0] < 0.47), 0.0), G(math.sin(u * math.tau), 0, math.cos(u * math.tau)), h[1]), 20, 5, OLD_LEATHER, 0.5)
+        c.tie(f"sh_{side}")
+        for y, x, z in ((0.385, 0.110, -0.014), (0.150, 0.111, -0.026)):
+            band(c, round_(y, x, z, 0.006), out, 0.020, shade(LEATHER, 0.7), f"sh_{side}", UP)
+        q = outside(leg, G(s * 0.110, 0.385, -0.014), G(s, 0, 0), 0.008)
+        buckle(c, q, G(s, 0, 0), 0.024, BRASS, f"sh_{side}")
+        # The sole stands out a little all round, on a heel of its own
+        edge = [(s * (0.112 + lean) + (w + 0.006), z) for z, w, _, lean in LAST] + [(s * (0.112 + lean) - (w + 0.006), z) for z, w, _, lean in reversed(LAST)]
+
+        def slab(rim, low, high, tone):
+            n = len(rim)
+            m = [sum(p[k] for p in rim) / n for k in (0, 1)]
+            side_ = [G(x - m[0], 0, (z - m[1]) * 0.5).normalized() for x, z in rim]
+            for y, up in ((high, 1), (low, -1)):
+                c.b.add([G(m[0], y, m[1])] + [G(x, y, z) for x, z in rim], [tone] * (n + 1), [UP * up] * (n + 1), [(0, k + 1, (k + 1) % n + 1)[::up] for k in range(n)])
+            c.b.add([G(x, y, z) for y in (low, high) for x, z in rim], [tone] * n + [shade(tone, 1.5)] * n, side_ * 2, [(k, (k + 1) % n, (k + 1) % n + n, k + n) for k in range(n)])
+        sole = of("leather", (0.026, 0.020, 0.016))
+        slab(edge, 0.010, 0.024, sole)
+        heel = [(x, z) for x, z in edge if z < 0.0]
+        slab(heel, 0.0, 0.012, shade(sole, 0.8))
+        slab([(x, z) for x, z in edge if z > 0.04], 0.002, 0.012, shade(sole, 0.8))
+        c.tie(f"ft_{side}")
         # Bracers and gloves
         A, B = G(s * 0.27, 1.19, -0.02), G(s * 0.325, 0.95, 0.03)
         at = lambda t: A.lerp(B, t)
@@ -543,8 +1075,29 @@ def clothes():
             parts += [Capsule(hand, (s * 0.356, 0.880, z), r, (s * 0.355, 0.838, z), r), Capsule(hand, (s * 0.355, 0.838, z), r, (s * 0.318, 0.828, z), r), Capsule(hand, (s * 0.318, 0.828, z), r, (s * 0.310, 0.852, z), r)]
         parts += [Capsule(hand, (s * 0.312, 0.90, 0.070), 0.016, (s * 0.303, 0.862, 0.088), 0.013), Capsule(hand, (s * 0.303, 0.862, 0.088), 0.013, (s * 0.322, 0.826, 0.092), 0.011)]
         skin_of(c, parts, 0.0065, 2, 700, lambda p, n: shade(LEATHER, 1.15 + 0.6 * noise.noise(p * 40)), bone=hand)
-    # Shirt collar, open at the throat
-    c.b.sheet(lambda u, v: G(math.sin((0.5 - u) * 5.4 + math.pi) * (0.070 + 0.012 * v), 1.600 - 0.105 * v - 0.012 * math.cos((0.5 - u) * 5.4), math.cos((0.5 - u) * 5.4 + math.pi) * (0.066 + 0.014 * v) - 0.012), 16, 2, LINEN, 0.5)
+    # Shirt collar, open at the throat: it stands against the neck, then turns over and lies on the shoulders
+    under = torso_parts() + shirt_arms()
+
+    def collar(u, v):
+        a = (0.5 - u) * 5.35 + math.pi
+        front = max(0, math.cos(a))
+        d = G(math.sin(a), 0, math.cos(a) * 0.96)
+        top = 1.588 - 0.040 * front
+        stand, fall = min(1, v / 0.4), max(0, (v - 0.4) / 0.6)
+        if not fall:
+            return G(0, 1.500 - 0.012 * front + (top - 1.500 + 0.012 * front) * stand, -0.014) + d * (0.072 + 0.001 * stand)
+        y = top + 0.006 * math.sin(fall * math.pi) - (0.040 + 0.030 * front ** 2) * fall
+        p = G(0, y, -0.014) + d * (0.073 + 0.040 * fall ** 0.8)
+        while min(q.distance(p) for q in under) < 0.030 * min(1, fall * 2):
+            p += (d + UP * 0.8) * 0.001
+        return p
+    n0 = len(c.b.v)
+    c.b.sheet(collar, 32, 10, shade(LINEN, 1.1), 0.5)
+    for k in range(n0, len(c.b.v)):  # the inside of the stand faces the neck
+        if (k - n0) // 33 < 4:
+            c.b.n[k] = (G(0, 0, -0.014) + UP * c.b.v[k].z - c.b.v[k]).normalized()
+        elif c.b.n[k].dot(c.b.v[k] - G(0, 1.4, -0.014)) < 0:
+            c.b.n[k] = -c.b.n[k]
     c.tie("chest")
     belt(c, 1.045, 0.016, 0.046, LEATHER)
     buckle(c, ring(1.045, 0, 0.020), G(0, 0, 1), 0.050, BRASS, "hips")
@@ -560,7 +1113,10 @@ def clothes():
 def vest():
     """The padded vest everyone starts in."""
     c = piece("vest")
-    parts = torso_parts(0.017) + [Lump(f"ua_{k}", (s * 0.206, 1.446, -0.01), (0.090, 0.084, 0.088)) for k, s in (("l", 1), ("r", -1))]
+    parts = torso_parts(0.017) + [nape(0.054)]
+    for k, s in (("l", 1), ("r", -1)):
+        parts += [Capsule("chest", (s * 0.030, 1.532, -0.026), 0.048, (s * 0.135, 1.478, -0.018), 0.060), Lump(f"ua_{k}", (s * 0.197, 1.436, -0.01), (0.074, 0.082, 0.079))]
+    armhole = lambda z: 0.222 + 0.12 * (1.42 - z)
     turn = lambda p: math.atan2(p.x, -p.y)
 
     def color(p, n):
@@ -568,8 +1124,15 @@ def vest():
         q = shade(PADDED, 0.95 + 0.6 * noise.noise(p * 10))
         return shade(q, 0.45 + 0.75 * seam)
 
-    keep = lambda p: min(p.z - 1.03, 0.236 - abs(p.x), neckline(p, 1.40, 0.42))
-    skin_of(c, parts, 0.0105, 6, 6000, color, lambda p, n: 0.005 * abs(math.sin(turn(p) * 9)) * (p.z < 1.44), keep)
+    keep = lambda p: min(p.z - 1.03, armhole(p.z) - abs(p.x), max(neckline(p, 1.40, 0.42), 1.560 - p.z if p.y > 0 else -1))
+    P, _, _ = skin_of(c, parts, 0.0105, 6, 6000, color, lambda p, n: 0.005 * abs(math.sin(turn(p) * 9)) * (p.z < 1.44), keep)
+    for s in (-1, 1):  # bound in leather where the arms come out
+        turn_ = lambda p: math.atan2(-p.y + 0.01, p.z - 1.425)
+        rim = [p for p in P if p.x * s > 0 and abs(armhole(p.z) - abs(p.x)) < 1e-4]
+        near = lambda a: sorted(rim, key=lambda p: abs(math.remainder(turn_(p) - a, math.tau)))[:4]
+        hole = [sum(near(k / 24 * math.tau), V((0, 0, 0))) / 4 for k in range(25)]
+        c.b.tube(hole, [0.0065] * 25, 6, LEATHER)
+    c.tie()
     skirt(c, 1.075, 0.30, 0.020, 0.055, PADDED, 6)
     for k in range(5):  # toggles down the front
         y = 1.15 + k * 0.055
@@ -769,13 +1332,13 @@ def blade(h, length, wide, thick, color, fuller):
 def worn_blade(place, name):
     """Good steel once: gone dark, spotted with rust, and tied up where the grip has split."""
     h = Held(name, **place)
-    blade(h, 0.75, 0.029, 0.0062, (0.150, 0.140, 0.128), 0.45)
+    blade(h, 0.75, 0.029, 0.0062, of("metal", (0.150, 0.140, 0.128)), 0.45)
     for y, x, r in ((0.27, 0.010, 0.011), (0.44, -0.008, 0.014), (0.63, 0.006, 0.010)):
         for s in (-1, 1):
             h.rod([(x, y - r, 0.0035 * s), (x, y + r, 0.0030 * s)], [r * 0.55, r * 0.4], (0.120, 0.058, 0.032), 6)
     h.rod([(0, y) for y in (-0.115, -0.03, 0.09)], [0.014, 0.017, 0.016], OLD_LEATHER)
     for k in (0, 1, 3):
-        h.rod([(0, -0.085 + k * 0.040), (0, -0.068 + k * 0.040)], [0.0185, 0.0185], (0.21, 0.165, 0.095))
+        h.rod([(0, -0.085 + k * 0.040), (0, -0.068 + k * 0.040)], [0.0185, 0.0185], of("cloth", (0.21, 0.165, 0.095)))
     # One side of the guard has been bent, and nobody has bent it back.
     h.rod([(-0.095, 0.082), (0, 0.092), (0.075, 0.100), (0.098, 0.122)], [0.008, 0.012, 0.010, 0.007], (0.105, 0.078, 0.060))
     h.rod([(0, -0.150), (0, -0.143), (0, -0.126), (0, -0.112)], [0.010, 0.021, 0.021, 0.010], (0.105, 0.078, 0.060), 8)
@@ -784,7 +1347,7 @@ def worn_blade(place, name):
 
 def iron_blade(place, name):
     h = Held(name, **place)
-    blade(h, 0.80, 0.027, 0.0060, (0.240, 0.247, 0.258), 0.35)
+    blade(h, 0.80, 0.027, 0.0060, of("metal", (0.240, 0.247, 0.258)), 0.35)
     h.rod([(0, y) for y in (-0.115, -0.03, 0.09)], [0.013, 0.017, 0.015], LEATHER)
     for k in range(6):
         h.rod([(0, -0.095 + k * 0.033), (0, -0.083 + k * 0.033)], [0.0185, 0.0185], shade(LEATHER, 0.55))
@@ -892,21 +1455,21 @@ def amulet(over):
         hit = tree.ray_cast(G(x, y, 1), G(0, 0, -1))[0]
         return G(x, y, (-hit.y if hit else 0.08) + off)
 
-    gold = (0.300, 0.205, 0.070)
+    gold = of("metal", (0.300, 0.205, 0.070))
     for s in (-1, 1):
         c.b.tube([on(s * 0.062 * (1 - t) ** 0.8, 1.505 - 0.125 * t) for t in [k / 10 for k in range(11)]], [0.0042] * 11, 5, gold)
     m = on(0, 1.352, 0.010)
     c.b.tube([m - G(0, 0, 0.012), m - G(0, 0, 0.004), m + G(0, 0, 0.004), m + G(0, 0, 0.007)], [0.030, 0.036, 0.034, 0.026], 14, gold)
     c.b.add([m + G(0, 0, 0.007)] + [m + G(math.cos(a) * 0.026, math.sin(a) * 0.026, 0.007) for a in [k / 14 * math.tau for k in range(14)]], [gold] * 15, [G(0, 0, 1)] * 15, [(0, k + 1, (k + 1) % 14 + 1) for k in range(14)])
     c.tie("chest")
-    c.lump((m.x, m.z, -m.y + 0.008), (0.017, 0.021, 0.012), (0.10, 0.62, 0.40), "chest", 6, 10)
+    c.lump((m.x, m.z, -m.y + 0.008), (0.017, 0.021, 0.012), of("gloss", (0.10, 0.62, 0.40)), "chest", 6, 10)
 
 
 # The bow. In hand it stands upright, aimed ahead, when the arm is where a full draw puts it.
 AIMED = dict(at=(0.332, 0.853, 0.045), along=(0.05, 0, 1), edge=(0.53, -0.85, 0))
 # On the back the limbs curve in around the shoulders, and the string lies next to the body.
 WORN = dict(at=(0.02, 1.30, -0.335), along=(-0.42, 0.91, 0.0), edge=(0, 0, -1))
-NEW_YEW, HEMP = (0.190, 0.112, 0.058), (0.330, 0.310, 0.260)
+NEW_YEW, HEMP = (0.190, 0.112, 0.058), of("cloth", (0.330, 0.310, 0.260))
 
 
 def bow():
@@ -973,10 +1536,13 @@ def main():
     quiver("quiver_hip", "hips", (-0.205, 0.79, -0.02), (0.10, 0.90, -0.38), (1, 0, 0))
     for worn in ("vest", "jerkin", "plate"):
         amulet(worn)
+    for c in PIECES.values():  # the neck is drawn long, so the head comes down onto the shoulders
+        for k, w in enumerate(c.weights):
+            c.b.v[k] = c.b.v[k] - UP * 0.030 * (w.get("head", 0) + sum(x for bone, x in w.items() if bone in FACIAL) + 0.6 * w.get("neck", 0))
     for name, c in PIECES.items():
         assert len(c.weights) == len(c.b.v), name
         c.b.occlude(ground=False, reach=0.22, floor=0.5)
-    export_parts(out_dir(""), "hero", {k: (c.b, c.weights) for k, c in PIECES.items()}, BONES)
+    export_parts(out_dir(""), "hero", {k: (c.b, c.weights) for k, c in PIECES.items()}, BONES + FACE_BONES)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 // Loads our models from public/models. The scripts that build them are in art/.
-import { useEffect } from 'react';
-import { useLoader, useThree } from '@react-three/fiber';
+import { useEffect, useState } from 'react';
+import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -66,16 +66,33 @@ THREE.DefaultLoadingManager.onLoad = () => {
   downloaded = true;
   finish();
 };
+/** The longest to wait for shaders, in milliseconds. */
+const PATIENCE = 8000;
 /** Rendered inside the scene's Suspense: it mounts only once every model is in place. */
 export function SceneReady() {
   const { gl, scene, camera } = useThree();
+  const [ready, setReady] = useState(false);
   useEffect(() => {
+    let gone = false;
     // What is hidden for now too, or the game stops for a moment the first time it shows.
-    gl.compile(scene, camera);
-    mounted = true;
-    downloaded = true;
-    finish();
+    const built = gl.compileAsync(scene, camera).catch(() => {});
+    // Should it never answer, play begins all the same, and the first pictures take longer.
+    void Promise.race([built, new Promise((late) => setTimeout(late, PATIENCE))]).then(() => {
+      if (gone) return;
+      setReady(true);
+      mounted = true;
+      downloaded = true;
+      finish();
+    });
+    return () => void (gone = true);
   }, [gl, scene, camera]);
+  return ready ? null : <Undrawn />;
+}
+
+/** Leaves the picture alone while shaders are being built, since drawing with them would stop everything until they are. */
+function Undrawn() {
+  // One that comes after the rest does the drawing in place of the canvas.
+  useFrame(() => {}, 1);
   return null;
 }
 export const loadProgress = {

@@ -15,6 +15,7 @@ interface Handle {
   };
   /** Where the client has the hero and the camera, which the tools set directly. */
   controller: object;
+  focus: { adapts: boolean };
 }
 declare global {
   interface Window {

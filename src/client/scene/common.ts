@@ -20,6 +20,9 @@ export function useEntityIds(type: Entity['type']): string[] {
 /** Where the mist turns solid (meters ahead of the camera). Nothing past it is drawn. */
 export const MIST_END = 90;
 
+/** The most pixels to draw to a CSS pixel. Phones have very fine screens and small graphics chips. */
+export const FINEST = Math.max(1, Math.min(window.devicePixelRatio, uiStore.get().touch ? 1.5 : 2));
+
 const frustum = new THREE.Frustum();
 const seen = new THREE.Matrix4();
 const ahead = new THREE.Vector3();
@@ -34,6 +37,10 @@ export const view = {
     frustum.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     camera.getWorldDirection(ahead);
     camera.getWorldPosition(eye);
+  },
+  /** How far from the camera this is. */
+  distance(x: number, y: number, z: number) {
+    return Math.hypot(x - eye.x, y - eye.y, z - eye.z);
   },
   /** Whether any of a ball is in view and this side of the mist. */
   sees(x: number, y: number, z: number, radius: number) {

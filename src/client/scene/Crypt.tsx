@@ -5,7 +5,7 @@ import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import { config, gameStore, useGame, world } from '../store';
 import { clickable, smoothing } from './common';
-import { ForestModel, OwnModel } from './Forest';
+import { ForestModel, OwnModel, groups, Repeated, type Spot } from './Forest';
 import { Flames } from './Fire';
 import { SeeThrough } from './Town';
 import { BareFloor, Lantern, Rooms } from './Rooms';
@@ -40,6 +40,16 @@ const PAVING = [
   ['paving_c', 65, 66.5, 2.4], ['paving_c', 63.9, 65.7, 5.6], ['paving_b', 62.7, 65.1, 0.5], ['paving_c', 61.3, 65.4, 3.7],
 ] as const;
 
+const HEADSTONES = [
+  ['headstone_a', 66, 75, -1.2], ['headstone_b', 69, 74, -1.8], ['headstone_c', 62.6, 73.6, -1.5], ['headstone_b', 63, 56.5, -2],
+  ['headstone_a', 70, 56.6, -1.4], ['headstone_c', 66.4, 57.4, -1.1],
+] as const;
+
+/** Those by name, and where each of them is. */
+const LYING = groups([...PAVING, ...HEADSTONES], ([name]) => name).map(
+  ([name, all]) => [name, all.map(([, x, z, yaw]): Spot => ({ position: [x, h(x, z), z], rotation: [0, yaw, 0], scale: 1 }))] as const,
+);
+
 /** Everything above ground. */
 export function CryptGrounds() {
   const { building: b, door } = crypt;
@@ -58,15 +68,9 @@ export function CryptGrounds() {
       {TREES.map(([name, x, z, scale, lean], i) => (
         <ForestModel key={i} name={name} scale={scale} position={[x, h(x, z) - 0.3, z]} rotation={[lean, i * 2, lean * 0.6]} sway={0.0006} />
       ))}
-      {PAVING.map(([name, x, z, yaw], i) => (
-        <Placed key={i} name={name} x={x} z={z} yaw={yaw} />
+      {LYING.map(([name, spots]) => (
+        <Repeated key={name} path={`crypt/${name}.glb`} spots={spots} />
       ))}
-      <Placed name="headstone_a" x={66} z={75} yaw={-1.2} />
-      <Placed name="headstone_b" x={69} z={74} yaw={-1.8} />
-      <Placed name="headstone_c" x={62.6} z={73.6} yaw={-1.5} />
-      <Placed name="headstone_b" x={63} z={56.5} yaw={-2} />
-      <Placed name="headstone_a" x={70} z={56.6} yaw={-1.4} />
-      <Placed name="headstone_c" x={66.4} z={57.4} yaw={-1.1} />
       <Placed name="totem" x={66.4} z={63.4} yaw={-1.7} />
       <Placed name="totem" x={60.6} z={69.5} yaw={-1.2} scale={0.85} />
     </group>

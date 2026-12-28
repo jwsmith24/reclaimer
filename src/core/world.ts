@@ -316,12 +316,15 @@ export class World {
       1.4 * Math.sin(x * 0.045 + 1) * Math.cos(z * 0.038) +
       0.7 * Math.sin((x + z) * 0.07) +
       0.3 * Math.sin(x * 0.16 - z * 0.13);
-    const dOut = Math.min(...this.level.map((r) => distToRect(x, z, r)));
+    // Asked many times a frame, and for every point of the ground as the game loads, so it makes no lists.
+    let dOut = Infinity;
+    for (const r of this.level) dOut = Math.min(dOut, distToRect(x, z, r));
     h *= smoothstep(0, 14, dOut);
     const c = this.zone.camp;
     const dCamp = Math.hypot(x - c.x, z - c.z);
     h = h * (0.4 + 0.6 * smoothstep(c.radius * 0.5, c.radius * 1.2, dCamp));
-    const outside = Math.min(dOut, ...this.walkable.map((r) => distToRect(x, z, r)));
+    let outside = dOut;
+    for (const r of this.walkable) outside = Math.min(outside, distToRect(x, z, r));
     if (outside > 1) h += (outside - 1) * 0.55 + Math.sin(x * 0.3) * Math.cos(z * 0.27) * Math.min(outside * 0.2, 1.5);
     return h;
   }
