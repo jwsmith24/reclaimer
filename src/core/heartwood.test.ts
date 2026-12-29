@@ -106,13 +106,13 @@ describe('putting up the camp', () => {
 
   it('is still there after a save, and so is what has been learned and sent', () => {
     debug('buildCamp');
-    game.state.sent = 5;
+    game.state.sent = { heartwood: 5 };
     p().xp.mining = 77;
     p().made = ['ironAxe'];
     const again = reopened();
     expect((again.state.entities.forge as StructureEntity).unbuilt).toBe(false);
     expect(again.world.missing.size).toBe(0);
-    expect(again.state.sent).toBe(5);
+    expect(again.state.sent).toMatchObject({ heartwood: 5 });
     expect(again.state.entities[again.state.playerId]).toMatchObject({ xp: { mining: 77 }, made: ['ironAxe'] });
   });
 });
@@ -256,7 +256,7 @@ describe('heartwood', () => {
   };
 
   it('is far from camp, and there is enough of it for the order', () => {
-    const { count } = game.cfg.zone.order;
+    const { count } = game.cfg.zone.order.lines[0];
     expect(pines().length * game.cfg.nodes.heartPine.yieldMin).toBeGreaterThan(count);
     for (const t of pines()) expect(t.z).toBeGreaterThan(70);
   });
@@ -281,29 +281,65 @@ describe('heartwood', () => {
   });
 
   it('goes home by the crate, never more than was asked for, and brings an anvil', () => {
-    const { order } = game.cfg.zone;
-    const m: Material = order.material;
+    const [{ material: m, count }] = game.cfg.zone.order.lines;
     p().bag[0] = { item: m, count: 2 };
-    game.handle({ type: 'send', entityId: p().id, count: 2 });
+    game.handle({ type: 'send', entityId: p().id, material: m, count: 2 });
     p().pos = { x: 0, z: 40 };
-    game.handle({ type: 'send', entityId: p().id, count: 2 });
-    expect(game.state.sent).toBeLessThanOrEqual(2);
+    game.handle({ type: 'send', entityId: p().id, material: m, count: 2 });
+    expect(game.state.sent[m] ?? 0).toBeLessThanOrEqual(2);
     beside(thing('crate').pos);
-    game.state.sent = 2;
+    game.state.sent = { [m]: 2 };
     p().bag[0] = { item: m, count: 2 };
     game.state.stash[m] = 20;
-    game.handle({ type: 'send', entityId: p().id, count: -3 });
-    game.handle({ type: 'send', entityId: p().id, count: 4 });
-    expect(game.state.sent).toBe(6);
+    game.handle({ type: 'send', entityId: p().id, material: m, count: -3 });
+    game.handle({ type: 'send', entityId: p().id, material: m, count: 4 });
+    expect(game.state.sent[m]).toBe(6);
     expect(p().bag[0]).toBeNull();
     expect(game.state.stash[m]).toBe(18);
     expect(game.state.flags.orderFilled).toBe(false);
-    game.handle({ type: 'send', entityId: p().id, count: 99 });
-    game.handle({ type: 'send', entityId: p().id, count: 99 });
+    game.handle({ type: 'send', entityId: p().id, material: m, count: 99 });
+    game.handle({ type: 'send', entityId: p().id, material: m, count: 99 });
     run();
-    expect(game.state.sent).toBe(order.count);
+    expect(game.state.sent[m]).toBe(count);
     expect(game.state.stash[m]).toBe(20 - 2 - 6);
     expect(told('orderFilled')).toHaveLength(1);
     expect(reopened().state.flags.orderFilled).toBe(true);
+  });
+
+  it('is one line of the order, and dark iron the other, which brings a pack frame', () => {
+    beside(thing('crate').pos);
+    const send = (material: Material) => game.handle({ type: 'send', entityId: p().id, material, count: 99 });
+    Object.assign(game.state.stash, { heartwood: 20, darkIron: 20, wood: 5 });
+    const slots = p().bag.length;
+    send('wood');
+    expect(game.state.stash.wood).toBe(5);
+    send('darkIron');
+    expect(p().upgrades).toEqual(['packFrame']);
+    expect(p().bag).toHaveLength(slots + 3);
+    expect(game.state.flags.orderFilled).toBe(false);
+    send('heartwood');
+    run();
+    expect(told('orderFilled')).toEqual([expect.objectContaining({ material: 'darkIron', all: false }), expect.objectContaining({ material: 'heartwood', all: true })]);
+    expect((reopened().state.entities[p().id] as PlayerEntity).bag).toHaveLength(slots + 3);
+  });
+});
+
+describe('dark iron', () => {
+  it('is only in the mine, takes an iron pickaxe, and makes the best tools', () => {
+    const { zone, nodes } = game.cfg;
+    expect(zone.nodes.filter((n) => n.type === 'darkIron')).toEqual([]);
+    expect(zone.mine.interior.nodes.filter((n) => n.type === 'darkIron').length).toBeGreaterThan(3);
+    const vein = node('darkIron');
+    work(vein);
+    run();
+    expect(errors()).toContain('You need an Iron Pickaxe to mine this');
+    p().upgrades = ['ironPickaxe'];
+    work(vein);
+    run(11);
+    expect(p().bag.find((s) => s?.item === 'darkIron')?.count).toBeGreaterThanOrEqual(nodes.darkIron.yieldMin);
+    p().upgrades = ['ironPickaxe', 'darkIronPickaxe'];
+    expect(blowsFor(p(), nodes.richOre, game.cfg)).toBeLessThan(nodes.richOre.blows![2]);
+    p().bag[5] = { item: 'darkIronAxe', count: 1 };
+    expect(blowsFor(p(), nodes.heartPine, game.cfg)).toBeLessThan(nodes.heartPine.blows![3]);
   });
 });

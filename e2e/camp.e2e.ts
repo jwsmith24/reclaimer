@@ -46,15 +46,22 @@ test('heartwood is chopped in the north, sent home in the crate, and answered wi
   });
   await expect.poll(async () => (await play.state()).bag, { timeout: 15_000 }).toEqual(['ironAxe 1', 'heartwood 2', 'heartwood 1']);
   await play.use('crate', 'Send');
-  await play.say('Send 3');
+  await play.say('Send all 3 Heartwood');
   await expect(play.modal).toContainText('3 of 12');
   await play.give([], { heartwood: 10 });
-  await play.say('Send 9');
+  await play.say('Send all 9 Heartwood');
   await expect(play.modal).toContainText('12 of 12');
   await play.closeModal();
-  await expect(page.locator('.quest-banner')).toContainText('Order complete', { timeout: 20_000 });
+  await expect(page.locator('.quest-banner')).toContainText('Delivered', { timeout: 20_000 });
   await play.use('forge', 'Craft');
   await expect(play.modal).toContainText('Broad Blade');
+  await play.closeModal();
+  await play.give([], { darkIron: 8 });
+  await play.use('crate', 'Send');
+  await play.say('Send all 8 Dark Iron');
+  await expect(play.modal).toContainText('Order complete');
+  await play.closeModal();
+  await expect(page.locator('.quest-banner')).toContainText('8 Dark Iron', { timeout: 20_000 });
 });
 
 test('a new game starts by stepping out of the gate, which any key cuts short', async ({ play, page }) => {
@@ -226,7 +233,7 @@ test('news shows one piece at a time, in order', async ({ play, page }) => {
   expect(await page.evaluate(() => (window as unknown as { most: number }).most)).toBe(1);
 });
 
-test('the seal is cut by hand, the dead come to see about it, and the lid gives up the amulet', async ({ play, page }) => {
+test('the seal is cut by hand, the dead come to see about it, and the lid gives up the waystone, which goes to camp and back', async ({ play, page }) => {
   await play.start('', 'cold');
   await play.use('tomb', 'Cut');
   await expect(page.locator('.notices')).toContainText('sealed with lead');
@@ -241,7 +248,16 @@ test('the seal is cut by hand, the dead come to see about it, and the lid gives 
   });
   await play.use('tomb', 'Cut');
   await play.use('tomb', 'Push');
-  await expect.poll(async () => (await play.state()).bag).toContain('morvaneAmulet 1');
+  await expect.poll(async () => (await play.state()).bag).toContain('waystone 1');
+  await page.evaluate(() => void window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'giveWaystone' } }));
+  const z = () => page.evaluate(() => window.__reclaimer.controller.pos.z);
+  const stone = page.locator('.ability.waystone');
+  const from = await z();
+  await play.press(stone);
+  await expect.poll(z, { timeout: 15_000 }).toBeLessThan(-20);
+  await expect(stone).toHaveClass(/proc/);
+  await play.press(stone);
+  await expect.poll(z, { timeout: 15_000 }).toBeCloseTo(from, 0);
 });
 
 test('the map is filled in by walking, and lies on the table at camp too', async ({ play, page }) => {

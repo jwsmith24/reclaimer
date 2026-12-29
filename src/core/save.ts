@@ -10,13 +10,17 @@ import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearI
 export const SAVE_VERSION = 8;
 /**
  * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
- * learn and nobody had ordered anything, and there is no making this game of that. In 7, Crafting was Leatherworking.
+ * learn and nobody had ordered anything, and there is no making this game of that. In 7, Crafting was
+ * Leatherworking, the tomb held an amulet, and home only wanted heartwood.
  */
 const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
   7: (old) => {
     const hero = old.hero as Record<string, unknown>;
     const xp = (hero.xp ?? {}) as Record<string, unknown>;
-    return { ...old, hero: { ...hero, xp: { ...xp, crafting: xp.leatherworking } } };
+    const flags = old.flags as Record<string, unknown> | undefined;
+    const now = { ...old, hero: { ...hero, xp: { ...xp, crafting: xp.leatherworking } }, flags: { ...flags, waystoneFound: flags?.amuletFound }, sent: { heartwood: old.sent } };
+    // Wherever the amulet is, worn, in the bag or in a lost pack
+    return JSON.parse(JSON.stringify(now).replaceAll('"morvaneAmulet"', '"waystone"'));
   },
 };
 
@@ -45,8 +49,9 @@ export interface Save {
   jobs: string[];
   /** Parts of the camp that are up, by id. */
   built: string[];
-  /** How much of the order has gone home. */
-  sent: number;
+  /** How much of each thing on the order has gone home. */
+  sent: GameState['sent'];
+  waymark: GameState['waymark'];
   /** Packs dropped on dying. */
   packs: { id: string; pos: Vec2; items: BagSlot[]; droppedAt: number }[];
   /** Enemies lying dead: when each comes back, if it does, and what is still on it. */
@@ -87,6 +92,7 @@ export function makeSave(state: GameState): Save {
     jobs: state.jobs,
     built: all.flatMap((e) => (e.type === 'structure' && e.unbuilt === false ? [e.id] : [])),
     sent: state.sent,
+    waymark: state.waymark,
     packs: all
       .filter((e): e is BagEntity => e.type === 'bag')
       .map((b) => ({ id: b.id, pos: b.pos, items: b.items, droppedAt: b.droppedAt })),
@@ -176,15 +182,16 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
     flags: {
       ogreDefeated: flags.ogreDefeated === true,
       strongboxOpened: flags.strongboxOpened === true,
-      tombUnsealed: flags.tombUnsealed === true || flags.amuletFound === true,
-      amuletFound: flags.amuletFound === true,
+      tombUnsealed: flags.tombUnsealed === true || flags.waystoneFound === true,
+      waystoneFound: flags.waystoneFound === true,
       hunterFound: flags.hunterFound === true,
       fireLit: flags.fireLit === true,
       orderFilled: flags.orderFilled === true,
     },
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
     built: cfg.zone.structures.filter((x) => (x.build || x.with) && arr(s.built).includes(x.id)).map((x) => x.id),
-    sent: int(s.sent, cfg.zone.order.count),
+    sent: Object.fromEntries(cfg.zone.order.lines.map((l) => [l.material, int(obj(s.sent)[l.material], l.count)])),
+    waymark: obj(s.waymark).pos ? { pos: vec(obj(s.waymark).pos), yaw: num(obj(s.waymark).yaw, 0, -100, 100) } : null,
     packs: arr(s.packs, 100).flatMap((v) => {
       const b = obj(v);
       const items = slots(b.items);

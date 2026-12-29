@@ -14,7 +14,9 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 The gate opens and you step out of it into what the last crew left of Harrow's Watch: a cold fire, and not much else. You have a worn blade, a borrowed hatchet and an empty crate to fill. Chop three lengths of wood from the young pines on the way out, and light the campfire. Then put up your camp, piece by piece, and make an iron axe, which is what it takes to chop an old pine.
 
-Heartwood is in the pines that bleed amber, far to the north. It is long and heavy: two lengths fill a slot in your bag, so it takes several trips. Put it in the crate by the gate, which wakes the gate and sends it through, or keep some, since it makes the best axe there is. When all twelve have gone through, home sends you a proper anvil. That is the end of the test, and the camp stays yours.
+Heartwood is in the pines that bleed amber, far to the north. It is long and heavy: two lengths fill a slot in your bag, so it takes several trips. Put it in the crate by the gate, which wakes the gate and sends it through, or keep some, since it makes the best axe there is. When all twelve have gone through, home sends you a proper anvil.
+
+The order also asks for eight dark iron, which is only found down the old mine: get past the ogre, and bring an Iron Pickaxe. Home sends a Pack Frame for it, with room for three more stacks. Either half can come first. Once both are in, the order is complete. That is the end of the test, and the camp stays yours.
 
 The camp is safe. North of it is Thornwood, which isn't. The hills beyond the forest are lost in mist, and that is as far as you can go.
 
@@ -34,7 +36,7 @@ A short scene-setting card greets you once the world loads; give a name (or leav
 | Drag in the bag | Move a stack, swap two, or put one on more of the same. The right button takes half. Onto the equipment puts gear on |
 | Shift-click / Shift+E | Take everything from your corpses within 10 m, no window |
 | 1–5 | Strike, Hamstring, Heavy Swing, Bandage, Kick (interrupt) |
-| 6 | Isaude's Mercy: block every blow for 6 seconds, once every 30 minutes (while wearing the Morvane Amulet) |
+| 6 | Waystone: go to camp from anywhere, and use it again at camp to go back (while wearing it) |
 | 7 | Shoot an arrow, up to 22 m (once you have a bow and arrows) |
 | E | Interact with the nearest thing |
 | Esc | Clear target, cancel cast, close panels |
@@ -68,8 +70,8 @@ What you want to make decides where you go.
 - **Goblins** hold a clearing by the pond, a camp in the north-west, and the ground in front of the crypt. Burn the totem in the clearing and no more of them come there.
 - **The old hunter** lies in the woods north-east of camp with a weathered bow across their knees. Look it over, and you know how to make one like it at the workbench. It wants silk for the string, and the spiders live in the mine.
 - **The ogre** in the old ore camp carries the key to the miners' strongbox. In it are the drawings for Iron Armor, which you can then make at the forge.
-- **The mine** is shut until the ogre is dead. Burn a nest, and the spiders from there stop coming back.
-- **The Morvane crypt** is in the north-western woods. Four goblins stand outside, one of them a brute: kick its Skullsplitter, or step out of the gold. The tomb at the far end is sealed with lead. Cutting through takes 24 seconds, and wakes more of the dead while you are at it. A blow or a step stops the work, but what has been cut stays cut until you leave. Then push the lid.
+- **The mine** is shut until the ogre is dead. Its dark iron veins glow blue, and are the only ones there are. It is heavy, five to a slot, and makes the best axe and pickaxe. Burn a nest, and the spiders from there stop coming back.
+- **The Morvane crypt** is in the north-western woods. Four goblins stand outside, one of them a brute: kick its Skullsplitter, or step out of the gold. The tomb at the far end is sealed with lead. Cutting through takes 24 seconds, and wakes more of the dead while you are at it. A blow or a step stops the work, but what has been cut stays cut until you leave. Then push the lid. Inside is a waystone: wear it, and 3 seconds of standing still takes you to the gate at camp, even from underground. Use it again at camp and you are back where you were. It rests for 3 minutes after each trip to camp, and is tied to this world's gate, so it is a bonus for the Thornwood only.
 
 ### Camp
 
@@ -141,7 +143,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 
 | File | Holds |
 | --- | --- |
-| `abilities.json` | Costs, cast times, damage multipliers, GCD, the amulet (`mercy`: `wardSeconds`, `wardBlockChance`, `cooldown`) |
+| `abilities.json` | Costs, cast times, damage multipliers, GCD, how long the waystone rests (`waystone`: `cooldown`) |
 | `player.json` | Health, energy, regen, speed, sprint, bag size, weapon and auto-attack damage |
 | `items.json` | Gear (weapon damage or armor, and what it breaks down into), unarmed damage, campfire recipes, meals (health, energy, how long) |
 | `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, ogre special attacks |
@@ -153,7 +155,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `mine.json` | The old mine: rooms, fungus, cocoons, ore, and spiders |
 | `jobs.json` | Things to burn: the nests in the mine and the goblins' totem |
 
-The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, and enemy damage live. It can also put up the whole camp, give practice at every skill, give materials, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you the bow with arrows, and teleport you to the ogre, the crypt, the goblin camps, the old hunter, the mine, or back to camp. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
+The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, and enemy damage live. It can also put up the whole camp, give practice at every skill, give materials (enough for the whole order), open the mine, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you iron or dark iron tools, the bow with arrows, or the waystone, and teleport you to a glowing pine, the ogre, the mine and its dark iron, the crypt and its tomb, the goblin camps, the old hunter, or back to camp. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
 
 ## Architecture
 

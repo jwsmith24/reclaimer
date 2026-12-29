@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
-import type { BagSlot, DebugKey, Material, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
+import type { BagSlot, DebugAction, DebugKey, Material, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
 import { isFood, isGear, isMaterial, isUpgrade, MATERIALS } from '../../core/types';
 import { canWork, madeAtOnce } from '../../core/skills';
 import { holds, salvageOf, stockOf } from '../../core/interact';
@@ -437,32 +437,44 @@ function SitePanel({ id }: { id: string }) {
 
 /** What home has asked for, and what has gone so far. */
 function CratePanel() {
-  const sent = useGame((s) => s.sent);
-  const have = useGame((s) => stockOf(s, localPlayer(s)!, config.zone.order.material));
-  const { material, count, text, thanks } = config.zone.order;
-  const left = count - sent;
-  const all = Math.min(have, left);
-  const send = (n: number) => sendIntent({ type: 'send', count: n });
+  const s = useGame((x) => x);
+  const { lines, thanks } = config.zone.order;
+  const done = lines.every((l) => (s.sent[l.material] ?? 0) >= l.count);
   return (
     <Modal title="Crate for Home" onClose={close}>
-      <p className="clue-text">{left > 0 ? text : thanks}</p>
-      <div className="bar wo">
-        <div className="bar-fill" style={{ width: `${(sent / count) * 100}%` }} />
-        <div className="bar-text">
-          {sent} of {count} {MAT_NAME[material]} sent
-        </div>
-      </div>
-      {left > 0 && (
-        <>
-          <div className="buttons row">
-            <button className="primary" disabled={!all} onClick={() => send(all)}>
-              Send {all > 0 ? all : MAT_NAME[material].toLowerCase()}
-            </button>
-            {all > 1 && <button onClick={() => send(1)}>Send one</button>}
-          </div>
-          <p className="hint">Includes heartwood in your chest. Keep some if you want a Heartwood Axe.</p>
-        </>
-      )}
+      <p className="clue-text">{done ? thanks : 'Home needs these from the Thornwood. Send what you have, and bring the rest later.'}</p>
+      {lines.map(({ material, count, where, reward }) => {
+        const sent = s.sent[material] ?? 0;
+        const all = Math.min(stockOf(s, localPlayer(s)!, material), count - sent);
+        const send = (n: number) => sendIntent({ type: 'send', material, count: n });
+        return (
+          <section key={material} className={`order-line ${sent >= count ? 'done' : ''}`}>
+            <span className="ware-icon">{MAT_ICON[material]}</span>
+            <div className="order-says">
+              <div className="ware-title">{MAT_NAME[material]}</div>
+              {sent < count && <div className="hint">{where}</div>}
+              <div className="hint first">
+                {sent < count ? 'Reward' : 'You got'}: {reward}
+              </div>
+              <div className="bar wo">
+                <div className="bar-fill" style={{ width: `${(sent / count) * 100}%` }} />
+                <div className="bar-text">
+                  {sent} of {count} sent
+                </div>
+              </div>
+              {sent < count && (
+                <div className="buttons row">
+                  <button className="primary" disabled={!all} aria-label={all ? `Send ${all > 1 ? 'all ' : ''}${all} ${MAT_NAME[material]}` : undefined} onClick={() => send(all)}>
+                    {all > 1 ? `Send all ${all}` : all ? 'Send 1' : 'None to send'}
+                  </button>
+                  {all > 1 && <button onClick={() => send(1)}>Send one</button>}
+                </div>
+              )}
+            </div>
+          </section>
+        );
+      })}
+      {!done && <p className="hint">Includes what is in your chest. Keep some if you want to make better tools.</p>}
     </Modal>
   );
 }
@@ -692,9 +704,47 @@ const DEBUG_FIELDS: { key: DebugKey; label: string; step: number }[] = [
   { key: 'autoAttackMultiplier', label: 'Auto-attack damage ×', step: 0.1 },
   { key: 'enemyDamageMultiplier', label: 'Enemy damage ×', step: 0.1 },
   { key: 'shieldBlockChance', label: 'Shield block chance', step: 0.05 },
-  { key: 'wardBlockChance', label: 'Amulet block chance', step: 0.1 },
-  { key: 'wardSeconds', label: 'Amulet seconds', step: 1 },
-  { key: 'wardCooldown', label: 'Amulet cooldown (s)', step: 60 },
+];
+
+const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAction][]][] = [
+  [
+    'Give',
+    [
+      ['Materials, enough for the order', { kind: 'giveMaterials' }],
+      ['+100 to every skill', { kind: 'giveXp' }],
+      ['Iron axe and pickaxe', { kind: 'giveTools', metal: 'iron' }],
+      ['Dark iron axe and pickaxe', { kind: 'giveTools', metal: 'darkIron' }],
+      ['Wolfhide and Iron Blade', { kind: 'equipSet', set: 'wolfhide' }],
+      ['Full iron', { kind: 'equipSet', set: 'iron' }],
+      ['Bow and arrows', { kind: 'giveBow' }],
+      ['Waystone', { kind: 'giveWaystone' }],
+    ],
+  ],
+  [
+    'Do',
+    [
+      ['Build the whole camp', { kind: 'buildCamp' }],
+      ['Open the mine', { kind: 'openMine' }],
+      ['Kill target', { kind: 'killTarget' }],
+      ['Full heal, reset cooldowns', { kind: 'fullHeal' }],
+    ],
+  ],
+  [
+    'Teleport to',
+    [
+      ['Camp', { kind: 'teleport', to: 'base' }],
+      ['Glowing pine', { kind: 'teleport', to: 'heartPine' }],
+      ['Goblin clearing', { kind: 'teleport', to: 'clearing' }],
+      ['Raiders', { kind: 'teleport', to: 'raiders' }],
+      ['Old hunter', { kind: 'teleport', to: 'hunter' }],
+      ['Crypt door', { kind: 'teleport', to: 'crypt' }],
+      ['Inside crypt', { kind: 'teleport', to: 'insideCrypt' }],
+      ['Tomb', { kind: 'teleport', to: 'tomb' }],
+      ['Ogre', { kind: 'teleport', to: 'ogre' }],
+      ['Inside mine', { kind: 'teleport', to: 'insideMine' }],
+      ['Dark iron', { kind: 'teleport', to: 'veins' }],
+    ],
+  ],
 ];
 
 /** Live mouse button state, to diagnose camera and movement input on real hardware. */
@@ -741,25 +791,18 @@ export function DebugPanel() {
               />
             </label>
           ))}
-          <div className="debug-buttons">
-            <button onClick={() => sendDebug({ kind: 'giveMaterials' })}>Give materials</button>
-            <button onClick={() => sendDebug({ kind: 'buildCamp' })}>Build the whole camp</button>
-            <button onClick={() => sendDebug({ kind: 'giveXp' })}>+100 to every skill</button>
-            <button onClick={() => sendDebug({ kind: 'killTarget' })}>Kill target</button>
-            <button onClick={() => sendDebug({ kind: 'fullHeal' })}>Full heal, reset cooldowns</button>
-            <button onClick={() => sendDebug({ kind: 'giveBow' })}>Give bow and arrows</button>
-            <button onClick={() => sendDebug({ kind: 'giveAmulet' })}>Give amulet, ready to use</button>
-            <button onClick={() => sendDebug({ kind: 'equipSet', set: 'wolfhide' })}>Equip wolfhide + Iron Blade</button>
-            <button onClick={() => sendDebug({ kind: 'equipSet', set: 'iron' })}>Equip full iron</button>
-            <button onClick={() => sendDebug({ kind: 'teleport', to: 'ogre' })}>Teleport to ogre</button>
-            <button onClick={() => sendDebug({ kind: 'teleport', to: 'crypt' })}>Teleport to crypt</button>
-            <button onClick={() => sendDebug({ kind: 'teleport', to: 'insideCrypt' })}>Teleport into crypt</button>
-            <button onClick={() => sendDebug({ kind: 'teleport', to: 'clearing' })}>Teleport to goblin clearing</button>
-            <button onClick={() => sendDebug({ kind: 'teleport', to: 'raiders' })}>Teleport to raiders</button>
-            <button onClick={() => sendDebug({ kind: 'teleport', to: 'hunter' })}>Teleport to old hunter</button>
-            <button onClick={() => sendDebug({ kind: 'teleport', to: 'insideMine' })}>Teleport into mine</button>
-            <button onClick={() => sendDebug({ kind: 'teleport', to: 'base' })}>Teleport to camp</button>
-          </div>
+          {DEBUG_BUTTONS.map(([heading, buttons]) => (
+            <div key={heading} className="debug-group">
+              <div className="dim">{heading}</div>
+              <div className="debug-buttons">
+                {buttons.map(([label, action]) => (
+                  <button key={label} onClick={() => sendDebug(action)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
           <div className="debug-stats">
             <MouseReadout />
             <div>
@@ -823,7 +866,7 @@ export function HelpPanel() {
             ['Shift-click', 'Loot everything nearby'],
             ['Click gear', 'Equip or unequip'],
             ['1 – 5', 'Abilities'],
-            ['6', 'Amulet ability'],
+            ['6', 'Waystone, once you have it'],
             ['7', 'Shoot your bow'],
             ['E / Shift+E', 'Use nearest / loot all'],
             ['Esc', 'Cancel or close'],

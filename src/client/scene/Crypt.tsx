@@ -102,17 +102,17 @@ function Braziers({ x, z, side }: { x: number; z: number; side: number }) {
   );
 }
 
-/** The tomb, whose lid slides aside once it is opened. The glow leaves with the amulet. */
+/** The tomb, whose lid slides aside once it is opened. The glow leaves with the waystone. */
 function Tomb() {
   const { x, z } = interior.tomb;
   const lid = useRef<THREE.Group>(null);
   const light = useRef<THREE.PointLight>(null);
-  const slid = useRef(gameStore.get()?.flags.amuletFound ? 1 : 0);
+  const slid = useRef(gameStore.get()?.flags.waystoneFound ? 1 : 0);
   const opening = useGame((s) => {
     const p = s.entities[s.playerId];
     return p.type === 'player' && p.cast?.targetId === 'crypt-tomb';
   });
-  const open = useGame((s) => s.flags.amuletFound);
+  const open = useGame((s) => s.flags.waystoneFound);
   useFrame(({ clock }, dt) => {
     slid.current += ((open ? 1 : opening ? 0.4 : 0) - slid.current) * smoothing(dt, open ? 4 : 0.8);
     const t = slid.current;
@@ -127,7 +127,7 @@ function Tomb() {
       <group ref={lid}>
         <Prop name="tomb_lid" />
       </group>
-      <pointLight ref={light} position={[0.5, 1.25, 0]} color="#5fffc0" distance={7} decay={1.4} />
+      <pointLight ref={light} position={[0.5, 1.25, 0]} color="#6fd8f0" distance={7} decay={1.4} />
     </group>
   );
 }

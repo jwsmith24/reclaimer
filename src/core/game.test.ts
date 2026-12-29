@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from './config';
 import { Game } from './game';
-import type { EnemyEntity, GameEvent, ItemId, Material, NodeEntity, PlayerEntity, ShopId, Wares } from './types';
+import type { DebugAction, EnemyEntity, GameEvent, ItemId, Material, NodeEntity, PlayerEntity, ShopId, Wares } from './types';
 
 function setup() {
   let t = 1_000_000;
@@ -319,7 +319,7 @@ describe('making and breaking down', () => {
   it('has a use for everything that can be carried off', () => {
     const { items } = loadConfig();
     for (const [id, r] of Object.entries(items.relics)) expect(Object.keys(r.salvage).length, id).toBeGreaterThan(0);
-    for (const [id, g] of Object.entries(items.gear)) if (id !== 'morvaneAmulet') expect(g.salvage, id).toBeDefined();
+    for (const [id, g] of Object.entries(items.gear)) if (id !== 'waystone') expect(g.salvage, id).toBeDefined();
   });
 });
 
@@ -402,6 +402,25 @@ describe('debug teleports', () => {
     advance(5000);
     expect(ogre().targetId).toBe(null);
     expect(ogre().hp).toBe(ogre().maxHp);
+  });
+});
+
+describe('debug shortcuts', () => {
+  it('reach the dark iron, the tomb and a glowing pine, with the tools for them', () => {
+    const { game, p } = setup();
+    const debug = (action: DebugAction) => game.handle({ type: 'debug', entityId: p().id, action });
+    debug({ kind: 'openMine' });
+    expect(game.state.flags.ogreDefeated).toBe(true);
+    debug({ kind: 'giveTools', metal: 'iron' });
+    debug({ kind: 'giveTools', metal: 'darkIron' });
+    expect(p()).toMatchObject({ equipment: { mainHand: 'darkIronAxe' }, upgrades: ['ironPickaxe', 'darkIronPickaxe'] });
+    debug({ kind: 'teleport', to: 'veins' });
+    expect(Object.values(game.state.entities).some((e) => e.type === 'node' && e.nodeType === 'darkIron' && Math.hypot(e.pos.x - p().pos.x, e.pos.z - p().pos.z) < 6)).toBe(true);
+    debug({ kind: 'teleport', to: 'tomb' });
+    const { tomb } = game.cfg.zone.crypt.interior;
+    expect(Math.hypot(tomb.x - p().pos.x, tomb.z - p().pos.z)).toBeLessThan(5);
+    debug({ kind: 'teleport', to: 'heartPine' });
+    expect(game.world.trees.some((t) => t.heart && Math.hypot(t.x - p().pos.x, t.z - p().pos.z) < 6)).toBe(true);
   });
 });
 

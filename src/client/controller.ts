@@ -331,6 +331,11 @@ onGameEvent((e) => {
   if (e.type === 'travelled' && e.entityId === gameStore.get()?.playerId) controller.yaw = controller.camYaw = controller.lastSent.yaw;
 });
 
+// Brought to camp by the waystone, you stand as close to the gate as at the start.
+onGameEvent((e) => {
+  if (e.type === 'waystone' && e.toCamp && e.entityId === gameStore.get()?.playerId) Object.assign(controller, { camDist: Math.min(controller.camDist, NEAR_GATE), closeIn: true });
+});
+
 // --------------------------------------------------------------------------
 // Keyboard
 
@@ -340,7 +345,7 @@ const ABILITY_KEYS: Record<string, AbilityId> = {
   Digit3: 'heavySwing',
   Digit4: 'bandage',
   Digit5: 'kick',
-  Digit6: 'mercy',
+  Digit6: 'waystone',
   Digit7: 'shoot',
 };
 

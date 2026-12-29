@@ -227,13 +227,16 @@ export const LanternIcon = draw(
     <rect x="5.6" y="19" width="12.8" height="3" rx="0.8" fill="#5d6269" />
   </g>,
 );
-export const PickaxeIcon = draw(
+const pickaxe = (head: string) =>
+  draw(
   <g stroke={INK} strokeWidth="0.9">
     <path d="M4 21.8 L2.4 20.2 L15.2 7 L17 8.8 Z" fill="#8a5a32" />
-    <path d="M7.6 2.4 Q16.4 2 21.6 16.4 Q18.4 12 15.4 9.8 L14.2 8.6 Q12 5.4 7.6 2.4 Z" fill={steel} />
+    <path d="M7.6 2.4 Q16.4 2 21.6 16.4 Q18.4 12 15.4 9.8 L14.2 8.6 Q12 5.4 7.6 2.4 Z" fill={head} />
     <rect x="13.4" y="5.4" width="5" height="4.6" rx="0.8" transform="rotate(45 15.9 7.7)" fill="#77808a" />
   </g>,
-);
+  );
+export const PickaxeIcon = pickaxe(steel);
+export const DarkPickaxeIcon = pickaxe('#4d6296');
 /** A hammer over an anvil. */
 /** A hide stretched on its frame. */
 export const PurseIcon = draw(
@@ -289,14 +292,27 @@ export function OreIcon() {
   );
 }
 
-/** A gold disc with a green stone, on its chain. */
-export function AmuletIcon() {
+export function DarkIronIcon() {
+  return (
+    <svg className="ore-icon" viewBox="0 0 24 24" aria-label="Dark iron">
+      <polygon points="4,17 3,11 7,5 14,3 20,7 21,14 17,20 9,21" fill="#2c3348" stroke="#12151f" strokeWidth="1" />
+      <polygon points="7,5 14,3 20,7 13,9" fill="#434d6b" />
+      <polygon points="9,12 12,10 13,13 10,15" fill="#7fb0ff" />
+      <polygon points="15,13 18,12 17,16" fill="#a9cbff" />
+      <polygon points="6,14 8,13 8,16" fill="#5d7fc4" />
+      <polygon points="12,5 14,6 12,7" fill="#8fb8ff" />
+    </svg>
+  );
+}
+
+/** A gold disc with a blue stone, on its chain. */
+export function WaystoneIcon() {
   return (
     <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
       <path d="M4 2 Q6 10 12 11.5 Q18 10 20 2" fill="none" stroke="#c79a45" strokeWidth="1.4" />
       <circle cx="12" cy="16" r="6.2" fill="#c79a45" stroke="#6b4c1a" strokeWidth="1" />
-      <ellipse cx="12" cy="16" rx="3" ry="3.7" fill="#3fd69a" stroke="#1c5a42" strokeWidth="0.8" />
-      <ellipse cx="11" cy="14.6" rx="0.9" ry="1.2" fill="#d6fff0" />
+      <ellipse cx="12" cy="16" rx="3" ry="3.7" fill="#4fc6e6" stroke="#1c4a5a" strokeWidth="0.8" />
+      <ellipse cx="11" cy="14.6" rx="0.9" ry="1.2" fill="#dcf8ff" />
     </svg>
   );
 }
@@ -366,11 +382,11 @@ export function ShieldIcon() {
   );
 }
 
-export function AxeIcon({ haft = '#8a5a32' }: { haft?: string }) {
+export function AxeIcon({ haft = '#8a5a32', head = '#dfe6ef' }: { haft?: string; head?: string }) {
   return (
     <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
       <rect x="11" y="2" width="2.4" height="21" rx="1" transform="rotate(35 12 12)" fill={haft} />
-      <path d="M13 3 L20 7 Q22 13 17 16 Q15 12 10 9 Z" fill="#dfe6ef" stroke="#7d8896" strokeWidth="1" />
+      <path d="M13 3 L20 7 Q22 13 17 16 Q15 12 10 9 Z" fill={head} stroke="#7d8896" strokeWidth="1" />
     </svg>
   );
 }

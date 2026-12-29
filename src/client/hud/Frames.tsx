@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, StructureKind, UpgradeId, Wares } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
-import { dist, isFacing } from '../../core/world';
+import { dist, inRect, isFacing } from '../../core/world';
+import { pickTier } from '../../core/skills';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, stockOf, totalArmor } from '../../core/interact';
-import { AmuletIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DoorIcon, FistIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { WaystoneIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, FistIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -206,7 +207,8 @@ export function ActionBar() {
         const ab = config.abilities.abilities[id];
         const problem = abilityProblem(s, id);
         // Whichever is longer: the global cooldown or the ability's own.
-        const cdLeft = Math.max(0, (p.cooldowns[id] ?? 0) - now);
+        const back = id === 'waystone' && !!s.waymark && inRect(p.pos, config.zone.town);
+        const cdLeft = back ? 0 : Math.max(0, (p.cooldowns[id] ?? 0) - now);
         const gcd = ab.offGcd ? 0 : gcdLeft;
         const sweep = cdLeft > gcd ? (cdLeft / ((ab.cooldown ?? 1) * 1000)) * 360 : (gcd / gcdTotal) * 360;
         // Light the button up while there is a cast to stop.
@@ -215,9 +217,9 @@ export function ActionBar() {
         return (
           <button
             key={id}
-            className={`ability ${id} ${problem ? `bad-${problem}` : ''} ${ready ? 'proc' : ''}`}
+            className={`ability ${id} ${problem ? `bad-${problem}` : ''} ${ready || back ? 'proc' : ''}`}
             {...press(() => controller.cast(id))}
-            data-tip={`${ab.name}\n${ab.description}${id === 'mercy' ? `\nWhile it lasts: ${wardStat()}` : ''}${ab.energyCost ? `\n${ab.energyCost} energy` : ''}${ab.cooldown ? `\nCooldown: ${duration(ab.cooldown)}` : ''}`}
+            data-tip={`${ab.name}\n${ab.description}${ab.energyCost ? `\n${ab.energyCost} energy` : ''}${ab.cooldown ? `\nCooldown: ${duration(ab.cooldown)}` : ''}`}
           >
             <span className="ability-icon">{ICONS[id]}</span>
             <span className="ability-key">{ab.key}</span>
@@ -226,7 +228,7 @@ export function ActionBar() {
             {ab.arrowCost && <span className="ability-count">{arrowsOf(p)}</span>}
             {sweep > 0 && <span className="cooldown" style={{ background: `conic-gradient(rgba(0,0,0,0.65) ${sweep}deg, transparent 0)` }} />}
             {cdLeft > 0 && <span className="cooldown-text">{shortTime(cdLeft)}</span>}
-            <span className="ability-name">{ab.name}</span>
+            <span className="ability-name">{back ? 'Go back' : ab.name}</span>
           </button>
         );
       })}
@@ -234,7 +236,7 @@ export function ActionBar() {
   );
 }
 
-const ICONS: Record<AbilityId, ReactNode> = { strike: <StrikeIcon />, hamstring: <HamstringIcon />, heavySwing: <HeavySwingIcon />, bandage: <BandageIcon />, kick: <BootIcon />, mercy: <AmuletIcon />, shoot: <BowIcon /> };
+const ICONS: Record<AbilityId, ReactNode> = { strike: <StrikeIcon />, hamstring: <HamstringIcon />, heavySwing: <HeavySwingIcon />, bandage: <BandageIcon />, kick: <BootIcon />, waystone: <WaystoneIcon />, shoot: <BowIcon /> };
 
 // --------------------------------------------------------------------------
 
@@ -252,6 +254,7 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   roastMeat: <RoastIcon />,
   silk: <SilkIcon />,
   heartwood: <HeartwoodIcon />,
+  darkIron: <DarkIronIcon />,
   arrow: <ArrowIcon />,
   huntersBow: <BowIcon />,
   goblinBow: <BowIcon wood="#6f6a4c" />,
@@ -260,14 +263,17 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   broadBlade: <SwordIcon blade="#c3d2dd" edge="#8a4a22" />,
   ironAxe: <AxeIcon />,
   heartwoodAxe: <AxeIcon haft="#d9772e" />,
+  darkIronAxe: <AxeIcon haft="#d9772e" head="#4d6296" />,
   ironPickaxe: <PickaxeIcon />,
+  darkIronPickaxe: <DarkPickaxeIcon />,
+  packFrame: <SatchelIcon />,
   ironShield: <ShieldIcon />,
   ironHelmet: <HelmetIcon />,
   ironArmor: <PlateIcon />,
   wolfhideHelmet: <WolfHoodIcon />,
   wolfhideJerkin: <JerkinIcon />,
   wolfhideSatchel: <SatchelIcon />,
-  morvaneAmulet: <AmuletIcon />,
+  waystone: <WaystoneIcon />,
   burialBuckle: <BuckleIcon />,
   burialSword: <SwordIcon blade="#8d5a40" edge="#4a2c1f" />,
   mineKey: <KeyIcon />,
@@ -280,6 +286,7 @@ const MAT_NAME = {
   meat: 'Wolf Meat',
   silk: 'Spider Silk',
   heartwood: 'Heartwood',
+  darkIron: 'Dark Iron',
   arrow: config.items.ammo.arrow.name,
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
   ...Object.fromEntries(UPGRADES.map((u) => [u, config.items.upgrades[u].name])),
@@ -345,30 +352,23 @@ export function BagPanel() {
 }
 
 const duration = (seconds: number) => (seconds >= 120 ? `${+(seconds / 60).toFixed(1)} minutes` : `${seconds} seconds`);
-/** Says what the amulet's power does, from the tuning file. */
-const wardStat = () => {
-  const { wardSeconds = 0, wardBlockChance = 1 } = config.abilities.abilities.mercy;
-  return `${wardBlockChance >= 1 ? 'block every attack' : `${Math.round(wardBlockChance * 100)}% chance to block`} for ${wardSeconds} seconds`;
-};
-
-/** One line saying what a piece of gear does. */
 export const gearStat = (g: GearId) => {
   const gc = config.items.gear[g];
   const stats = [];
   if (gc.damage !== undefined) stats.push(`${gc.damage} weapon damage`);
   if (gc.armor) stats.push(`${Math.round(gc.armor * 100)}% less damage taken`);
   if (gc.blockChance) stats.push(`${Math.round(gc.blockChance * 100)}% chance to block`);
-  if (gc.axeTier) stats.push(gc.axeTier > 2 ? 'chops old pines fastest' : 'chops old pines');
+  if (gc.axeTier) stats.push(['chops old pines', 'chops old pines faster', 'chops old pines fastest'][gc.axeTier - 2]);
   if (gc.grants) {
     const ab = config.abilities.abilities[gc.grants];
-    stats.push(gc.grants === 'mercy' ? `grants ${ab.name} (${ab.key}): ${wardStat()}, once every ${duration(ab.cooldown ?? 0)}` : `grants ${ab.name} (${ab.key}): hits from up to ${ab.range} m away, one arrow each`);
+    stats.push(gc.grants === 'waystone' ? `takes you to camp and back (${ab.key}), once every ${duration(ab.cooldown ?? 0)}` : `grants ${ab.name} (${ab.key}): hits from up to ${ab.range} m away, one arrow each`);
   }
   return stats.join(' · ');
 };
 
 export const upgradeStat = (u: UpgradeId) => {
   const { bagSlots, pickTier } = config.items.upgrades[u];
-  return pickTier ? 'mines much faster' : `+${bagSlots} bag slots`;
+  return pickTier ? (pickTier > 2 ? 'mines fastest' : 'mines much faster, and can break dark iron') : `+${bagSlots} bag slots`;
 };
 
 const gearTip = (g: GearId, action: string) => {
@@ -380,7 +380,7 @@ const gearTip = (g: GearId, action: string) => {
 const SLOTS: { slot: EquipSlot; label: string; ghost: GearId; empty: string }[] = [
   { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nMake a helmet at the workbench or forge.' },
   { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nGoblin archers sometimes drop one.' },
-  { slot: 'neck', label: 'Neck', ghost: 'morvaneAmulet', empty: 'Neck: empty\nThere is an amulet in the crypt.' },
+  { slot: 'neck', label: 'Neck', ghost: 'waystone', empty: 'Neck: empty\nThere is a waystone in the crypt.' },
   { slot: 'mainHand', label: 'Main hand', ghost: 'ironBlade', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
   { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nMake armor at the workbench or forge.' },
   { slot: 'offHand', label: 'Off hand', ghost: 'ironShield', empty: 'Off hand: empty\nMake a shield at the forge.' },
@@ -591,7 +591,7 @@ function worldTip(e: Entity | undefined, tree: number | null): { title: string; 
       const nc = config.nodes[e.nodeType];
       return {
         title: e.name,
-        lines: [e.readyAt ? 'Nothing left here yet' : `${nc.action} for ${MAT_NAME[nc.material].toLowerCase()}`],
+        lines: [e.readyAt ? 'Nothing left here yet' : (nc.pickTier ?? 1) > pickTier(localPlayer()!, config) ? 'Needs an Iron Pickaxe' : `${nc.action} for ${MAT_NAME[nc.material].toLowerCase()}`],
       };
     }
     if (e.type === 'bag') return { title: e.name, lines: ['Pick it up to get your items back'] };
@@ -727,7 +727,7 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   map: { verb: 'Map', icon: <MapIcon /> },
   crate: { verb: 'Send', icon: <HeartwoodIcon /> },
 };
-const NODE_ICON: Record<string, ReactNode> = { tree: <AxeIcon />, rock: <PickaxeIcon />, richOre: <PickaxeIcon />, herb: <HerbIcon /> };
+const NODE_ICON: Record<string, ReactNode> = { tree: <AxeIcon />, rock: <PickaxeIcon />, richOre: <PickaxeIcon />, darkIron: <PickaxeIcon />, herb: <HerbIcon /> };
 
 export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked?: boolean } | null {
   const p = localPlayer(s);

@@ -5,7 +5,7 @@
     "paragraphs": [
       "Your people run on materials that only grow in other worlds. You are sent through the gate to bring them back.",
       "This is the Thornwood. The last crew never came home.",
-      "Your order: 12 heartwood, from the glowing pines in the north. Build a camp, make better tools, and send it home."
+      "Your order: 12 heartwood from the glowing pines in the north, and 8 dark iron from the old mine. Build a camp, make better tools, and send it home."
     ],
     "prompt": "What is your name?"
   },
@@ -814,10 +814,23 @@
     "out": 5.5
   },
   "order": {
-    "material": "heartwood",
-    "count": 12,
-    "text": "Home needs 12 heartwood. It comes from the glowing pines in the north. You can send it a few at a time.",
-    "filled": "Home sent you a steel anvil. New recipe at the forge: Broad Blade.",
-    "thanks": "Order complete! Home sent a steel anvil for your forge. There are no more orders yet, but you can keep playing."
+    "thanks": "Order complete! There are no more orders yet, but you can keep playing.",
+    "lines": [
+      {
+        "material": "heartwood",
+        "count": 12,
+        "where": "From the glowing pines in the north. Needs an Iron Axe.",
+        "reward": "Steel anvil",
+        "filled": "Home sent you a steel anvil. New recipe at the forge: Broad Blade."
+      },
+      {
+        "material": "darkIron",
+        "count": 8,
+        "where": "From the old mine. Needs an Iron Pickaxe.",
+        "reward": "Pack Frame, +3 bag slots",
+        "filled": "Home sent you a Pack Frame. +3 bag slots.",
+        "gives": "packFrame"
+      }
+    ]
   }
 }

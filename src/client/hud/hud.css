@@ -979,6 +979,9 @@ button.glow {
 }
 .debug-panel {
   width: 290px;
+  max-height: 60vh;
+  overflow-y: auto;
+  pointer-events: auto;
   background: rgba(10, 20, 30, 0.9);
   border: 1px solid #3a6a8a;
   border-radius: 6px;
@@ -1006,7 +1009,7 @@ button.glow {
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
-  margin: 8px 0;
+  margin: 3px 0 8px;
 }
 .debug-buttons button {
   font-size: 12px;
@@ -1453,6 +1456,28 @@ button.glow {
 }
 .perk.next .perk-state {
   color: #9ad0e8;
+}
+
+.order-line {
+  display: flex;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid #3a3226;
+  border-radius: 6px;
+}
+.order-line .ware-icon {
+  font-size: 36px;
+}
+.order-line .hint {
+  margin: 2px 0;
+}
+.order-line .hint.first {
+  color: #9ad0e8;
+}
+.order-says {
+  flex: 1;
 }
 
 /* While working */
@@ -2046,14 +2071,8 @@ button.glow {
   margin: 0 0 12px;
   font: 16px/1.5 Georgia, serif;
 }
-.aura.ward {
-  margin-left: 6px;
-  color: #d8fff0;
-  background: #1c5a44;
-  border-color: #3fd69a;
-}
-.ability.mercy {
-  border-color: #3fd69a;
+.ability.waystone {
+  border-color: #4fc6e6;
 }
 
 /* ----------------------------------------------------------- quests */
@@ -2483,9 +2502,6 @@ body {
 
 .player-frame .aura {
   pointer-events: auto;
-}
-.player-frame .aura.ward {
-  margin-left: 0;
 }
 .aura.fed {
   color: #ffe3b0;

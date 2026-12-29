@@ -1,8 +1,9 @@
 {
-  "tree": { "name": "Young Pine", "material": "wood", "skill": "woodcutting", "xp": 10, "blows": { "1": 6, "2": 3, "3": 2 }, "yieldMin": 2, "yieldMax": 4, "respawnSeconds": 60, "verb": "Chopping", "action": "Chop" },
-  "rock": { "name": "Iron Ore Deposit", "material": "ore", "skill": "mining", "xp": 10, "blows": { "1": 6, "2": 3 }, "yieldMin": 2, "yieldMax": 3, "respawnSeconds": 90, "verb": "Mining", "action": "Mine" },
+  "tree": { "name": "Young Pine", "material": "wood", "skill": "woodcutting", "xp": 10, "blows": { "1": 6, "2": 3, "3": 2, "4": 1 }, "yieldMin": 2, "yieldMax": 4, "respawnSeconds": 60, "verb": "Chopping", "action": "Chop" },
+  "rock": { "name": "Iron Ore Deposit", "material": "ore", "skill": "mining", "xp": 10, "blows": { "1": 6, "2": 3, "3": 2 }, "yieldMin": 2, "yieldMax": 3, "respawnSeconds": 90, "verb": "Mining", "action": "Mine" },
   "herb": { "name": "Silverleaf", "material": "herb", "gatherSeconds": 1.5, "yieldMin": 1, "yieldMax": 1, "respawnSeconds": 45, "verb": "Picking", "action": "Harvest" },
-  "richOre": { "name": "Rich Iron Vein", "material": "ore", "skill": "mining", "xp": 35, "blows": { "1": 10, "2": 6 }, "yieldMin": 4, "yieldMax": 5, "respawnSeconds": 120, "verb": "Mining", "action": "Mine" },
-  "oldTree": { "name": "Old Thornwood Pine", "material": "wood", "skill": "woodcutting", "xp": 30, "blows": { "2": 8, "3": 5 }, "yieldMin": 5, "yieldMax": 7, "respawnSeconds": 180, "verb": "Chopping", "action": "Chop", "axeTier": 2 },
-  "heartPine": { "name": "Heartwood Pine", "material": "heartwood", "skill": "woodcutting", "xp": 50, "blows": { "2": 10, "3": 6 }, "yieldMin": 2, "yieldMax": 2, "respawnSeconds": 300, "verb": "Chopping", "action": "Chop", "axeTier": 2 }
+  "richOre": { "name": "Rich Iron Vein", "material": "ore", "skill": "mining", "xp": 35, "blows": { "1": 10, "2": 6, "3": 4 }, "yieldMin": 4, "yieldMax": 5, "respawnSeconds": 120, "verb": "Mining", "action": "Mine" },
+  "darkIron": { "name": "Dark Iron Vein", "material": "darkIron", "skill": "mining", "xp": 50, "blows": { "2": 10, "3": 6 }, "yieldMin": 2, "yieldMax": 3, "respawnSeconds": 300, "verb": "Mining", "action": "Mine", "pickTier": 2 },
+  "oldTree": { "name": "Old Thornwood Pine", "material": "wood", "skill": "woodcutting", "xp": 30, "blows": { "2": 8, "3": 5, "4": 3 }, "yieldMin": 5, "yieldMax": 7, "respawnSeconds": 180, "verb": "Chopping", "action": "Chop", "axeTier": 2 },
+  "heartPine": { "name": "Heartwood Pine", "material": "heartwood", "skill": "woodcutting", "xp": 50, "blows": { "2": 10, "3": 6, "4": 4 }, "yieldMin": 2, "yieldMax": 2, "respawnSeconds": 300, "verb": "Chopping", "action": "Chop", "axeTier": 2 }
 }

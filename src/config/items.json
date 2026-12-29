@@ -60,6 +60,17 @@
         "heartwood": 1
       }
     },
+    "darkIronAxe": {
+      "name": "Dark Iron Axe",
+      "slot": "mainHand",
+      "damage": 17,
+      "axeTier": 4,
+      "description": "Chops faster than any other axe. Works from your bag too.",
+      "salvage": {
+        "darkIron": 3,
+        "heartwood": 1
+      }
+    },
     "ironShield": {
       "name": "Iron Shield",
       "slot": "offHand",
@@ -100,11 +111,11 @@
         "pelt": 1
       }
     },
-    "morvaneAmulet": {
-      "name": "Morvane Amulet",
+    "waystone": {
+      "name": "Waystone",
       "slot": "neck",
-      "grants": "mercy",
-      "description": "Taken from a healer's tomb. It is still warm."
+      "grants": "waystone",
+      "description": "Tied to the gate at your camp. It only works in the Thornwood."
     },
     "huntersBow": {
       "name": "Hunter's Bow",
@@ -186,6 +197,17 @@
       "name": "Iron Pickaxe",
       "bagSlots": 0,
       "pickTier": 2,
+      "description": "Permanent. You keep it when you die."
+    },
+    "darkIronPickaxe": {
+      "name": "Dark Iron Pickaxe",
+      "bagSlots": 0,
+      "pickTier": 3,
+      "description": "Permanent. You keep it when you die."
+    },
+    "packFrame": {
+      "name": "Pack Frame",
+      "bagSlots": 3,
       "description": "Permanent. You keep it when you die."
     }
   }

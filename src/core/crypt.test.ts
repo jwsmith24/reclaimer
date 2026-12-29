@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from './game';
+import { readSave } from './save';
 import type { EnemyEntity, GameEvent, PlayerEntity, StructureEntity } from './types';
 import { direction, heading, yawTo } from './world';
 
@@ -29,7 +30,7 @@ function setup() {
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && e.enemyType === 'zombie') e.state = 'dead';
   };
   /** Opens the tomb with nothing in the way. */
-  const takeAmulet = () => {
+  const takeWaystone = () => {
     clearCrypt();
     const { tomb } = game.cfg.zone.crypt.interior;
     teleport(tomb.x, tomb.z - 3);
@@ -37,10 +38,10 @@ function setup() {
     use('crypt-tomb');
     advance(3200);
   };
-  const cast = () => game.handle({ type: 'cast', entityId: p().id, ability: 'mercy' });
+  const cast = () => game.handle({ type: 'cast', entityId: p().id, ability: 'waystone' });
   /** Moves the clock without playing out the time between. */
   const skip = (ms: number) => (t += ms);
-  return { game, advance, skip, p, teleport, use, enemy, clearCrypt, takeAmulet, cast, clock: () => t };
+  return { game, advance, skip, p, teleport, use, enemy, clearCrypt, takeWaystone, cast, clock: () => t };
 }
 
 const errors = (events: GameEvent[]) => events.filter((e) => e.type === 'error').map((e) => (e as { message: string }).message);
@@ -139,103 +140,97 @@ describe('inside the crypt', () => {
     expect(z.targetId).toBeNull();
   });
 
-  it('the tomb gives up its amulet once', () => {
-    const { game, p, use, advance, takeAmulet } = setup();
-    const have = () => p().bag.filter((s) => s?.item === 'morvaneAmulet').length;
-    takeAmulet();
+  it('the tomb gives up its waystone once', () => {
+    const { game, p, use, advance, takeWaystone } = setup();
+    const have = () => p().bag.filter((s) => s?.item === 'waystone').length;
+    takeWaystone();
     expect(have()).toBe(1);
-    expect(game.state.flags.amuletFound).toBe(true);
+    expect(game.state.flags.waystoneFound).toBe(true);
     use('crypt-tomb');
     advance(3500);
     expect(have()).toBe(1);
   });
 
-  it('keeps the amulet in the tomb while your bag is full', () => {
-    const { game, p, takeAmulet } = setup();
+  it('keeps the waystone in the tomb while your bag is full', () => {
+    const { game, p, takeWaystone } = setup();
     p().bag = p().bag.map(() => ({ item: 'ore', count: 10 }));
-    takeAmulet();
+    takeWaystone();
     expect(errors(game.drainEvents())).toContain('Bag full');
     expect((game.state.entities['crypt-tomb'] as StructureEntity).spent).toBeFalsy();
-    expect(game.state.flags.amuletFound).toBe(false);
+    expect(game.state.flags.waystoneFound).toBe(false);
   });
 });
 
-describe('the amulet', () => {
-  const MINUTE = 60_000;
+describe('the waystone', () => {
   const wear = (g: ReturnType<typeof setup>) => {
-    g.takeAmulet();
-    g.game.handle({ type: 'equip', entityId: g.p().id, bagIndex: g.p().bag.findIndex((s) => s?.item === 'morvaneAmulet') });
+    g.takeWaystone();
+    g.game.handle({ type: 'equip', entityId: g.p().id, bagIndex: g.p().bag.findIndex((s) => s?.item === 'waystone') });
   };
+  const inCamp = (g: ReturnType<typeof setup>) => g.game.cfg.zone.town.maxZ > g.p().pos.z && Math.abs(g.p().pos.x) < 20;
 
-  const struck = (g: ReturnType<typeof setup>) => {
-    const zombie = Object.values(g.game.state.entities).find((e): e is EnemyEntity => e.type === 'enemy' && e.enemyType === 'zombie')!;
-    const hp = (g.p().hp = g.p().maxHp);
-    (g.game as unknown as { damagePlayer(e: EnemyEntity, p: PlayerEntity, n: number, a: null): void }).damagePlayer(zombie, g.p(), 10, null);
-    return g.p().hp < hp;
-  };
-
-  it('turns every blow aside for 6 seconds, and only while worn', () => {
-    const g = setup();
-    g.takeAmulet();
-    g.cast();
-    expect(struck(g)).toBe(true);
-    wear(g);
-    g.cast();
-    for (let i = 0; i < 50; i++) expect(struck(g)).toBe(false);
-    g.advance(5800);
-    expect(struck(g)).toBe(false);
-    g.advance(300);
-    expect(struck(g)).toBe(true);
-  });
-
-  it('takes its numbers from the tuning file, and from the debug panel', () => {
+  it('takes you to camp from under the ground, and back to where you were', () => {
     const g = setup();
     wear(g);
-    const set = (key: 'wardSeconds' | 'wardBlockChance' | 'wardCooldown', value: number) => g.game.handle({ type: 'debug', entityId: g.p().id, action: { kind: 'set', key, value } });
-    set('wardSeconds', 2);
-    set('wardCooldown', 5);
+    const from = { ...g.p().pos };
     g.cast();
-    g.advance(1800);
-    expect(struck(g)).toBe(false);
-    g.advance(300);
-    expect(struck(g)).toBe(true);
-    g.advance(3000);
-    set('wardBlockChance', 0);
+    g.advance(1000);
+    expect(g.p().pos).toEqual(from);
+    g.advance(2500);
+    expect(inCamp(g)).toBe(true);
+    // It goes back however lately it brought you.
     g.cast();
-    expect(g.p().auras).toMatchObject([{ id: 'ward', magnitude: 0 }]);
-    expect(struck(g)).toBe(true);
-  });
-
-  it('works once every 30 minutes, and taking it off does not reset that', () => {
-    const g = setup();
-    wear(g);
-    g.cast();
-    g.game.handle({ type: 'unequip', entityId: g.p().id, slot: 'neck' });
-    wear(g);
-    // Jump the clock: ticking through half an hour takes seconds.
-    g.skip(29 * MINUTE);
-    g.advance(100);
+    g.advance(3500);
+    expect(g.p().pos).toEqual(from);
     g.game.drainEvents();
     g.cast();
-    expect(struck(g)).toBe(true);
     expect(errors(g.game.drainEvents())).toContain('Ability is not ready yet');
-    g.advance(MINUTE + 100);
+    g.skip(180_000);
+    g.advance(100);
     g.cast();
-    expect(struck(g)).toBe(false);
+    g.advance(3500);
+    expect(inCamp(g)).toBe(true);
+  });
+
+  it('is only for whoever wears it, out of a fight, and away from camp', () => {
+    const g = setup();
+    g.takeWaystone();
+    g.cast();
+    expect(g.p().cast).toBeNull();
+    wear(g);
+    const zombie = Object.values(g.game.state.entities).find((e): e is EnemyEntity => e.type === 'enemy' && e.enemyType === 'zombie')!;
+    Object.assign(zombie, { state: 'chase', targetId: g.p().id });
+    g.cast();
+    expect(errors(g.game.drainEvents())).toContain("You can't do that in combat");
+    zombie.state = 'dead';
+    g.teleport(0, -20);
+    g.cast();
+    expect(errors(g.game.drainEvents())).toContain('You are already at camp');
+  });
+
+  it('remembers the way back in a save, and forgets it when you die', () => {
+    const g = setup();
+    wear(g);
+    g.cast();
+    g.advance(3500);
+    const mark = g.game.state.waymark!;
+    const save = readSave(JSON.parse(JSON.stringify(g.game.save())), g.game.cfg);
+    expect(save).toMatchObject({ waymark: mark });
+    (g.game as unknown as { killPlayer(p: PlayerEntity): void }).killPlayer(g.p());
+    expect(g.game.state.waymark).toBeNull();
   });
 
   it('can not be broken down', () => {
     const g = setup();
     wear(g);
     g.game.handle({ type: 'unequip', entityId: g.p().id, slot: 'neck' });
-    const i = g.p().bag.findIndex((s) => s?.item === 'morvaneAmulet');
+    const i = g.p().bag.findIndex((s) => s?.item === 'waystone');
     g.game.state.flags.fireLit = true;
     for (const shop of ['forge', 'workbench'] as const) {
       const { pos } = g.game.state.entities[shop];
       g.teleport(pos.x, pos.z + 2);
-      g.game.handle({ type: 'salvage', entityId: g.p().id, shop, bagIndex: i, item: 'morvaneAmulet' });
+      g.game.handle({ type: 'salvage', entityId: g.p().id, shop, bagIndex: i, item: 'waystone' });
     }
-    expect(g.p().bag[i]?.item).toBe('morvaneAmulet');
+    expect(g.p().bag[i]?.item).toBe('waystone');
   });
 });
 
@@ -297,12 +292,12 @@ describe('the seal on the tomb', () => {
     const { game, p, seal, late, cut, use, advance } = begin();
     cut(seal.seconds + 2);
     expect(late()).toHaveLength(seal.waves.length);
-    expect(game.state.flags).toMatchObject({ tombUnsealed: true, amuletFound: false });
+    expect(game.state.flags).toMatchObject({ tombUnsealed: true, waystoneFound: false });
     expect(game.state.seal).toBeNull();
     for (const z of late()) Object.assign(z, { state: 'dead', targetId: null });
     use('crypt-tomb');
     advance(3200);
-    expect(p().bag).toContainEqual({ item: 'morvaneAmulet', count: 1 });
+    expect(p().bag).toContainEqual({ item: 'waystone', count: 1 });
   });
 
   it('stays as far cut as it was when a blow puts a stop to the work', () => {

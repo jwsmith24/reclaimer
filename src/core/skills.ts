@@ -17,7 +17,7 @@ export function axeTier(p: PlayerEntity, cfg: GameConfig): number {
   const carried = [...Object.values(p.equipment), ...p.bag.map((s) => s?.item)];
   return Math.max(1, ...carried.map((i) => (i && isGear(i) ? (cfg.items.gear[i].axeTier ?? 1) : 1)));
 }
-const pickTier = (p: PlayerEntity, cfg: GameConfig) => Math.max(1, ...p.upgrades.map((u) => cfg.items.upgrades[u].pickTier ?? 1));
+export const pickTier = (p: PlayerEntity, cfg: GameConfig) => Math.max(1, ...p.upgrades.map((u) => cfg.items.upgrades[u].pickTier ?? 1));
 
 /** How many blows something takes from start to finish. */
 export function blowsFor(p: PlayerEntity, nc: NodeConfig, cfg: GameConfig): number {

@@ -153,7 +153,7 @@ export class World {
     for (const n of [...zone.nodes, ...mine.nodes]) {
       if (n.type === 'tree') this.circles.push({ x: n.x, z: n.z, r: 0.6 });
       if (n.type === 'rock') this.circles.push({ x: n.x, z: n.z, r: 0.9 });
-      if (n.type === 'richOre') this.circles.push({ x: n.x, z: n.z, r: 1.2 });
+      if (n.type === 'richOre' || n.type === 'darkIron') this.circles.push({ x: n.x, z: n.z, r: 1.2 });
     }
     this.streams = [];
     for (const { way, pond } of zone.streams) this.streams.push(this.runStream(way, pond));

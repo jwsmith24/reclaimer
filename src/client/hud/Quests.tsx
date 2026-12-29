@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { canFellOldTrees, stockOf } from '../../core/interact';
-import { perksOf } from '../../core/skills';
-import type { StructureEntity } from '../../core/types';
+import { perksOf, pickTier } from '../../core/skills';
+import type { Material, StructureEntity } from '../../core/types';
 import { config, gameStore, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
 import { useLostPacks, whereabouts } from '../chart';
-import { partsOf } from './Frames';
+import { MAT_NAME, partsOf } from './Frames';
 import { perkShown, SKILL_ICON } from './Skills';
 
 const BANNER_MS = 3800;
@@ -38,7 +38,10 @@ export function QuestBanner() {
           const brings = perksOf(e.skill, config).filter((x) => x.level === e.level);
           return add({ key: `${e.skill} ${e.level}`, heading: 'Level up!', name: `${name} ${e.level}`, icon: SKILL_ICON[e.skill], brings: brings.map((x) => perkShown(x, s)) });
         }
-        if (e.type === 'orderFilled') return add({ key: 'order', heading: 'Order complete', name: `${order.count} Heartwood`, step: 'Home sent you a steel anvil. New recipe: Broad Blade' });
+        if (e.type === 'orderFilled') {
+          const { count, filled } = order.lines.find((l) => l.material === e.material)!;
+          return add({ key: `order ${e.material}`, heading: e.all ? 'Order complete' : 'Delivered', name: `${count} ${MAT_NAME[e.material]}`, step: filled });
+        }
         if (e.type === 'built' && e.structureId !== 'map') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
       }),
     [],
@@ -111,25 +114,31 @@ function CampHint() {
   );
 }
 
-/** What home is waiting for. */
+/** What home is waiting for, and what to do next about each. */
 function OrderHint() {
-  const sent = useGame((s) => s.sent);
-  const lit = useGame((s) => s.flags.fireLit);
-  const able = useGame((s) => canFellOldTrees(localPlayer(s)!, config));
-  const forge = useGame((s) => !(s.entities.forge as StructureEntity).unbuilt);
-  const { count } = config.zone.order;
-  if (!lit || sent >= count) return null;
+  const s = useGame((x) => x);
+  const p = localPlayer(s)!;
+  if (!s.flags.fireLit) return null;
+  const forge = !(s.entities.forge as StructureEntity).unbuilt;
+  const makeFirst = (tool: string) => (forge ? `Make ${tool} at the forge` : 'Build a forge');
+  const steps: Partial<Record<Material, string>> = {
+    heartwood: canFellOldTrees(p, config) ? 'Chop the glowing pines in the north' : makeFirst('an Iron Axe'),
+    darkIron: !s.flags.ogreDefeated ? 'Kill the ogre to open the mine' : pickTier(p, config) < config.nodes.darkIron.pickTier! ? makeFirst('an Iron Pickaxe') : 'Mine it deep in the old mine',
+  };
+  const left = config.zone.order.lines.filter((l) => (s.sent[l.material] ?? 0) < l.count);
+  if (!left.length) return null;
   return (
     <div className="tracked">
-      <div className="tracked-name">
-        Send Heartwood Home{' '}
-        <span className="tracked-count">
-          {sent}/{count}
-        </span>
-      </div>
-      <div key={sent} className="tracked-step">
-        {able ? 'Chop the glowing pines in the north, then use the crate by the gate' : forge ? 'Make an Iron Axe at the forge' : 'Build a forge and make an Iron Axe'}
-      </div>
+      <div className="tracked-name">Send Home</div>
+      {left.map((l) => (
+        <div key={`${l.material} ${s.sent[l.material] ?? 0}`} className="tracked-step">
+          {MAT_NAME[l.material]}{' '}
+          <span className="tracked-count">
+            {s.sent[l.material] ?? 0}/{l.count}
+          </span>
+          <div className="dim">{steps[l.material]}</div>
+        </div>
+      ))}
     </div>
   );
 }

@@ -59,16 +59,14 @@
       "range": 3.5,
       "needsTarget": true
     },
-    "mercy": {
-      "name": "Isaude's Mercy",
+    "waystone": {
+      "name": "Waystone",
       "key": "6",
-      "description": "Blocks attacks for a few seconds. Needs the amulet.",
+      "description": "Takes you to camp from anywhere, even underground. Use it again at camp to go back to where you were. Moving or taking damage stops it.",
       "energyCost": 0,
-      "castTime": 0,
-      "cooldown": 1800,
-      "offGcd": true,
-      "wardSeconds": 6,
-      "wardBlockChance": 1,
+      "castTime": 3,
+      "channel": true,
+      "cooldown": 180,
       "needsTarget": false
     },
     "shoot": {

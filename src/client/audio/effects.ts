@@ -51,7 +51,7 @@ onGameEvent((e: GameEvent) => {
     }
     case 'blocked':
       voice(entity(e.sourceId), 'Bite');
-      return e.ward ? play('ward', { volume: 0.6, delay: 0.06 }) : play('block', { volume: 0.75, delay: 0.06 });
+      return play('block', { volume: 0.75, delay: 0.06 });
     case 'missed':
       if (e.sourceId === me) play('swing', { volume: 0.4 });
       // An arrow that found nobody
@@ -75,12 +75,10 @@ onGameEvent((e: GameEvent) => {
       else voice(entity(e.entityId), 'Die', LANDS);
       if (e.entityId === 'ogre') playTune('victory');
       return;
-    case 'warded':
-      return play('heal', { volume: 0.7 });
     case 'ate':
       return play('heal', { volume: 0.4 });
     case 'itemAdded':
-      return play(e.item === 'ore' || isGear(e.item) ? 'coins' : 'take', { volume: 0.35 });
+      return play(e.item === 'ore' || e.item === 'darkIron' || isGear(e.item) ? 'coins' : 'take', { volume: 0.35 });
     case 'equipped':
       if (e.slot === 'mainHand' && e.item) return play('draw', { volume: 0.4 });
       return play(e.item && METAL.test(e.item) ? 'wearMetal' : 'wearCloth', { volume: 0.45 });
@@ -114,6 +112,8 @@ onGameEvent((e: GameEvent) => {
     case 'built':
       if (e.structureId !== 'map') playTune('questDone', { volume: 0.6, over: true });
       return;
+    case 'waystone':
+      return play('ward', { volume: 0.7, pitch: 0.8 });
     case 'sent':
       return play('ward', { volume: 0.6, pitch: 0.7 });
     case 'orderFilled':
@@ -173,7 +173,8 @@ function watch() {
       const seconds = (p.cast.endsAt - p.cast.startedAt) / 1000;
       play('nock', { volume: 0.4, delay: seconds * 0.4 });
       play('bowDraw', { volume: 0.45, delay: seconds * 0.55 });
-    } else if (p.cast.ability === 'bandage') play('bandage', { volume: 0.5 });
+    } else if (p.cast.ability === 'waystone') play('ward', { volume: 0.4, pitch: 0.6 });
+    else if (p.cast.ability === 'bandage') play('bandage', { volume: 0.5 });
   }
 }
 gameStore.subscribe(watch);

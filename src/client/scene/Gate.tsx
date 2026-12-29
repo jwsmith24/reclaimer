@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { StructureConfig } from '../../core/config';
+import type { Material } from '../../core/types';
 import { ARRIVAL, controller } from '../controller';
 import { config, onGameEvent, uiStore, useGame, world } from '../store';
 import { clickable } from './common';
@@ -21,8 +22,16 @@ const HOLE = 1.86;
 
 let sentAt = -1e9;
 let filledAt = -1e9;
+/** What it was, for its color on the way. */
+let cargo: Material = 'heartwood';
+/** When someone last came in by waystone. */
+let cameAt = -1e9;
 onGameEvent((e) => {
-  if (e.type === 'sent') sentAt = performance.now();
+  if (e.type === 'sent') {
+    sentAt = performance.now();
+    cargo = e.material;
+  }
+  if (e.type === 'waystone' && e.toCamp) cameAt = performance.now();
   if (e.type === 'orderFilled') filledAt = performance.now();
 });
 
@@ -30,7 +39,7 @@ onGameEvent((e) => {
 function awake() {
   const now = performance.now();
   if (controller.arrivedAt !== null) return now - controller.arrivedAt > ARRIVAL.opens * 1000 && now - controller.arrivedAt < ARRIVAL.shuts * 1000;
-  return uiStore.get().panel?.kind === 'crate' || now - Math.max(sentAt, filledAt) < STAYS_OPEN * 1000;
+  return uiStore.get().panel?.kind === 'crate' || now - Math.max(sentAt, filledAt, cameAt) < STAYS_OPEN * 1000;
 }
 
 const NOISE = `
@@ -147,7 +156,7 @@ export function Gate() {
     const open = uniforms.uOpen;
     open.value = Math.min(1, Math.max(0, open.value + ((awake() ? 1 : -1) * Math.min(dt, 0.1)) / OPENS_IN));
     // It flares as something goes through: the wood once it gets there, and you as you come out.
-    const through = Math.max(sentAt + FLIGHT * 1000, filledAt + FLIGHT * 1000, controller.arrivedAt === null ? -1e9 : controller.arrivedAt + ARRIVAL.steps * 1000);
+    const through = Math.max(cameAt, sentAt + FLIGHT * 1000, filledAt + FLIGHT * 1000, controller.arrivedAt === null ? -1e9 : controller.arrivedAt + ARRIVAL.steps * 1000);
     const flare = (uniforms.uFlare.value = now < through ? 0 : Math.exp(-(now - through) / 550));
     if (veil.current) veil.current.visible = open.value > 0;
     if (light.current) light.current.intensity = open.value * (13 + Math.sin(time * 5) * 2) + flare * 14;
@@ -159,6 +168,8 @@ export function Gate() {
       const f = (now - sentAt) / (FLIGHT * 1000);
       log.current.visible = f >= 0 && f < 1;
       if (log.current.visible) {
+        (log.current.material as THREE.MeshLambertMaterial).color.set(cargo === 'darkIron' ? '#39456b' : '#9c5a2a');
+        (log.current.material as THREE.MeshLambertMaterial).emissive.set(cargo === 'darkIron' ? '#2348a8' : '#7a3408');
         log.current.position.set(crate.x * (1 - f), crate.y + (MIDDLE - crate.y) * f + Math.sin(f * Math.PI) * 0.9, crate.z * (1 - f));
         log.current.rotation.set(Math.PI / 2, 0, f * 5);
         log.current.scale.setScalar(1 - f * 0.45);
@@ -200,7 +211,7 @@ export function Gate() {
 
 /** Fills up as the order does. */
 export function Crate({ id, x, z, yaw = 0 }: StructureConfig) {
-  const full = useGame((s) => Math.ceil((s.sent / config.zone.order.count) * 6));
+  const full = useGame((s) => Math.ceil(((s.sent.heartwood ?? 0) / config.zone.order.lines[0].count) * 6));
   return (
     <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...clickable(id, 'interact')}>
       <OwnModel path="outpost/crate_open.glb" />
