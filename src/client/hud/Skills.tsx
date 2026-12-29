@@ -131,7 +131,7 @@ export function XpBar() {
   const { level, part, text, next } = progress(now.skill, localPlayer(s)!.xp[now.skill]);
   const brings = next && perkShown(next, s);
   return (
-    <div className="xp-bar">
+    <div className={`xp-bar ${now.gained ? '' : 'working'}`}>
       <div className="xp-head">
         <span className="skill-icon">{SKILL_ICON[now.skill]}</span>
         <span>

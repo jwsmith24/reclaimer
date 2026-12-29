@@ -2382,9 +2382,46 @@ body {
 
 .touch .bottom-center {
   bottom: 34%;
+  gap: 6px;
 }
 .touch .player-cast {
-  width: 200px;
+  width: 150px;
+}
+.touch .player-cast .bar {
+  height: 16px;
+}
+.touch .player-cast .bar-text {
+  line-height: 14px;
+  font-size: 10px;
+}
+/* Work is there to be seen, so on a small screen its bar is only a line. */
+.touch .player-cast .bar.gather {
+  height: 7px;
+}
+.touch .player-cast .gather .bar-text {
+  display: none;
+}
+/* How far off the next level is. What it brings is under Skills, and comes up when you get there. */
+.touch .xp-bar {
+  width: 150px;
+  padding: 3px 8px 4px;
+  font-size: 11px;
+  background: rgba(12, 10, 8, 0.6);
+}
+.touch .xp-head .skill-icon {
+  font-size: 13px;
+}
+.touch .xp-gained {
+  margin-left: auto;
+}
+.touch .xp-line {
+  height: 3px;
+  margin: 3px 0 0;
+}
+.touch .xp-bar.working,
+.touch .xp-head .dim,
+.touch .xp-next {
+  display: none;
 }
 .touch .modal {
   transform: translate(-50%, -50%);
