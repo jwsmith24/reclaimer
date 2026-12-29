@@ -312,15 +312,15 @@ test('stacks are tapped across to and from the chest, and dragged to where they 
     const p = window.__reclaimer.game.state.entities['player-1'];
     return p.type === 'player' ? p.bag.map((s) => (s ? `${s.item} ${s.count}` : '')) : [];
   });
-  expect(await at()).toEqual(['ore 6', 'wood 5', '', '', 'wood 5', '']);
+  expect(await at()).toEqual(['ore 6', 'wood 5', '', '', 'wood 5', '', '', '', '']);
   await play.press(play.modal.getByRole('button', { name: 'Stack' }));
   await play.drag(slot(4), slot(1));
   await play.drag(slot(0), stored);
-  expect(await at()).toEqual(['', 'wood 10', '', '', '', '']);
+  expect(await at()).toEqual(['', 'wood 10', '', '', '', '', '', '', '']);
   expect((await play.state()).stash).toMatchObject({ ore: 7, wood: 15 });
   if (play.touch) return;
   await stored.click({ button: 'right' });
-  expect(await at()).toEqual(['wood 5', 'wood 10', '', '', '', '']);
+  expect(await at()).toEqual(['wood 5', 'wood 10', '', '', '', '', '', '', '']);
 });
 
 test('the tools in use are named under what you wear, and are the best you have', async ({ play, page }) => {
@@ -388,8 +388,8 @@ test('a rod is made at the workbench, and a press as the float goes under brings
   await page.evaluate(() => {
     for (const e of Object.values(window.__reclaimer.game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', targetId: null, respawnAt: null });
   });
-  // However slow the machine, there is time to press.
-  await page.evaluate(() => void (window.__reclaimer.game.cfg.fishing.biteSeconds = 15));
+  // However slow the machine, there is time to press, and what is hooked stays on.
+  await page.evaluate(() => void Object.assign(window.__reclaimer.game.cfg.fishing, { biteSeconds: 15, slips: 0 }));
   await play.stand(-69.5, 45);
   const prompt = page.locator(play.touch ? '.use-button' : '.action-prompt');
   const use = () => (play.touch ? play.press(prompt) : page.keyboard.press('e'));
