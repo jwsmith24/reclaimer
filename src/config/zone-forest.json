@@ -92,6 +92,31 @@
       }
     },
     {
+      "id": "cauldron",
+      "structure": "shop",
+      "x": -2.5,
+      "z": -21.2,
+      "yaw": 3.1416,
+      "name": "Cauldron",
+      "build": {
+        "does": "Brews health and energy potions from herbs and mushrooms.",
+        "cost": {
+          "ore": 5,
+          "wood": 2
+        }
+      },
+      "work": {
+        "stand": {
+          "x": -2.5,
+          "z": -22.5
+        },
+        "face": {
+          "x": -2.5,
+          "z": -21.2
+        }
+      }
+    },
+    {
       "id": "map",
       "structure": "map",
       "x": -3.8,
@@ -629,7 +654,11 @@
       "name": "the goblins' clearing",
       "x": -60.34,
       "z": 62.32,
-      "totem": "goblin-totem",
+      "totem": {
+        "x": -54.65,
+        "z": 61.15,
+        "yaw": 2.4
+      },
       "clearings": [
         {
           "x": -60.34,
@@ -843,7 +872,7 @@
     "seconds": 2.5,
     "cold": "You need 3 wood to light the fire. Chop a young pine.",
     "lit": "Campfire lit. You heal here, and you can cook.",
-    "coldForge": "Light the campfire first."
+    "unlit": "Light the campfire first."
   },
   "gate": {
     "x": -8.4,

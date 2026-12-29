@@ -5,11 +5,11 @@ import * as THREE from 'three';
 import type { StructureConfig } from '../../core/config';
 import { isPlant, type BagEntity, type GameState, type StructureEntity } from '../../core/types';
 import { isExplored, useLostPacks } from '../chart';
-import { config, gameStore, useGame, world } from '../store';
+import { config, gameStore, localPlayer, useGame, world } from '../store';
 import { controller } from '../controller';
 import { clickable, smoothing } from './common';
 import { Flames } from './Fire';
-import { Jobs } from './Jobs';
+import { STIR } from './hero';
 import { Crate, Gate, Plot } from './Gate';
 import { ForestModel, HeroInView, OwnModel, Windowed } from './Forest';
 
@@ -143,6 +143,65 @@ function Workbench() {
   );
 }
 
+/** Where the paddle stands in the pot, and how far out it leans. */
+const PADDLE = { y: 0.72, out: 0.17, lean: 0.24 };
+
+/** Coals raked over from the fire, a pot on three stones, and a paddle that goes round while you brew. */
+function Cauldron() {
+  const lit = useGame((s) => s.flags.fireLit);
+  const dark = useGame((s) => localPlayer(s)!.upgrades.includes('darkIronCauldron'));
+  const paddle = useRef<THREE.Group>(null);
+  const brew = useRef<THREE.MeshBasicMaterial>(null);
+  const bubbles = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    const cast = localPlayer(gameStore.get()!)!.cast;
+    const stirring = cast?.blows?.kind === 'brew';
+    if (paddle.current && stirring) paddle.current.rotation.y = -((Date.now() - cast.startedAt) / 1000 / config.player.swingSeconds) * STIR;
+    if (brew.current) brew.current.color.setStyle('#1f6340').multiplyScalar(lit ? 0.9 + 0.12 * Math.sin(t * 1.7) + (stirring ? 0.5 : 0) : 0.35);
+    bubbles.current?.children.forEach((b, i) => {
+      // Each swells, breaks, and comes up somewhere else.
+      const at = t * (stirring ? 1.5 : 0.7) + i * 0.37;
+      const [turn, k] = [Math.floor(at), at % 1];
+      const a = (turn * 2.4 + i * 1.9) % (Math.PI * 2);
+      const r = 0.1 + ((turn * 0.37 + i * 0.21) % 1) * 0.24;
+      b.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      b.scale.setScalar(k < 0.85 ? 0.02 + k * 0.045 : 0.001);
+    });
+  });
+  return (
+    <>
+      <group visible={!dark}>
+        <Prop name="cauldron" />
+      </group>
+      <group visible={dark}>
+        <Prop name="cauldron_dark" />
+      </group>
+      <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={lit}>
+        <circleGeometry args={[0.42, 14]} />
+        <meshBasicMaterial color="#ff5a1c" />
+      </mesh>
+      <group position={[0, 0.86, 0]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.44, 18]} />
+          <meshBasicMaterial ref={brew} />
+        </mesh>
+        <group ref={bubbles} visible={lit}>
+          {Array.from({ length: 6 }, (_, i) => (
+            <mesh key={i}>
+              <sphereGeometry args={[1, 8, 6]} />
+              <meshBasicMaterial color="#4aa873" />
+            </mesh>
+          ))}
+        </group>
+      </group>
+      <group ref={paddle} rotation={[0, 0.9, 0]}>
+        <Prop name="paddle" scale={1.4} position={[0, PADDLE.y, PADDLE.out]} rotation={[PADDLE.lean, 0, 0]} />
+      </group>
+    </>
+  );
+}
+
 /** What you have walked so far, drawn as it lies on the table: north to the back. */
 function chartTexture() {
   const canvas = document.createElement('canvas');
@@ -226,6 +285,7 @@ function MapTable() {
 const WORKPLACES: Record<string, { what: () => React.JSX.Element; size: [number, number, number]; back: number }> = {
   forge: { what: Forge, size: [6.6, 2.9, 5.4], back: 0 },
   workbench: { what: Workbench, size: [3.6, 1.2, 2], back: 0 },
+  cauldron: { what: Cauldron, size: [1.7, 1.2, 1.7], back: 0 },
   map: { what: MapTable, size: [2.6, 1.6, 2.2], back: 0 },
 };
 
@@ -335,7 +395,7 @@ function Strongbox() {
 
 /** Where goblins live, and what they leave lying about. */
 export function GoblinCamps() {
-  return config.zone.camps.map(({ id, fire, tents }) => (
+  return config.zone.camps.map(({ id, fire, tents, totem }) => (
     <group key={id}>
       <group position={[fire.x, h(fire.x, fire.z), fire.z]}>
         <Prop name="road_camp" castShadow={false} />
@@ -347,6 +407,7 @@ export function GoblinCamps() {
       {tents.map((t, i) => (
         <Tent key={i} name="tent_torn" {...t} />
       ))}
+      {totem && <Placed name="totem" {...totem} />}
       <Placed name="bones" x={fire.x + 2.6} z={fire.z - 2.4} yaw={1} />
       <Placed name="bones" x={fire.x - 3.4} z={fire.z + 1.6} yaw={3.4} scale={0.8} />
       <Placed name="crate_open" x={fire.x + 3.6} z={fire.z + 3.4} yaw={0.4} />
@@ -366,7 +427,6 @@ export function MineCamp() {
       <Tent name="tent_torn" x={c.x - 10} z={c.z - 4} yaw={0.9} />
       <Tent name="tent" x={c.x - 7} z={c.z + 8} yaw={2.6} />
       <Tent name="tent_torn" x={c.x + 9} z={c.z - 8} yaw={-0.8} />
-      <Jobs place="forest" />
       <Placed name="spoil" x={c.x + 5} z={c.z + 17} yaw={0.5} sink={0.1} />
       <Placed name="bones" x={c.x - 6.5} z={c.z - 1.5} yaw={0.6} />
       <Placed name="bones" x={c.x + 1.5} z={c.z + 2} yaw={2.4} scale={0.85} />

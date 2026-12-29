@@ -11,7 +11,7 @@ export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' |
 export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron'];
 
 /** What the player gets better at by doing it. It goes with them wherever they go. */
-export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting'] as const;
+export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting', 'alchemy'] as const;
 export type SkillId = (typeof SKILLS)[number];
 
 export const GEAR = [
@@ -41,9 +41,10 @@ export type RelicId = (typeof RELICS)[number];
 /** Cooked at the campfire, carried, and eaten for a while of extra strength. */
 export const FOODS = ['roastMeat'] as const;
 export type FoodId = (typeof FOODS)[number];
-/** Made at the workbench, and used up by an ability. */
-export const SUPPLIES = ['bandage', 'healthTonic', 'energyTonic'] as const;
+/** Made at the workbench or the cauldron, and used up by an ability. */
+export const SUPPLIES = ['bandage', 'healthPotion', 'energyPotion'] as const;
 export type SupplyId = (typeof SUPPLIES)[number];
+export type PotionId = 'healthPotion' | 'energyPotion';
 /** What the camp chest holds. Everything else stays with you. */
 export type Stored = Material | FoodId | SupplyId;
 export const STORED: Stored[] = [...MATERIALS, ...FOODS, ...SUPPLIES];
@@ -55,11 +56,12 @@ export const isGear = (item: ItemId | UpgradeId): item is GearId => (GEAR as rea
 export const isRelic = (item: ItemId | UpgradeId): item is RelicId => (RELICS as readonly string[]).includes(item);
 export const isFood = (item: ItemId | UpgradeId): item is FoodId => (FOODS as readonly string[]).includes(item);
 export const isSupply = (item: ItemId | UpgradeId): item is SupplyId => (SUPPLIES as readonly string[]).includes(item);
+export const isPotion = (x: string): x is PotionId => x === 'healthPotion' || x === 'energyPotion';
 export const isStored = (item: ItemId | UpgradeId): item is Stored => (STORED as string[]).includes(item);
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
-export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'sturdyPack'] as const;
+export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'darkIronCauldron', 'sturdyPack'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: Wares): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
 /** Anything that can be made. */
@@ -70,7 +72,7 @@ export interface BagSlot {
   count: number;
 }
 
-export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'waystone', 'shoot', 'healthTonic', 'energyTonic'] as const;
+export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'waystone', 'shoot', 'healthPotion', 'energyPotion'] as const;
 export type AbilityId = (typeof ABILITY_ORDER)[number];
 export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose';
 
@@ -79,7 +81,7 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' |
 export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 'glowcap';
 export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'oldTree' | 'heartPine';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider';
-export type ShopId = 'forge' | 'workbench';
+export type ShopId = 'forge' | 'workbench' | 'cauldron';
 export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate';
 
 export interface Aura {
@@ -93,7 +95,7 @@ export interface Aura {
 }
 
 /** The axe, the pickaxe, or a hammer at the forge or on wood. */
-export type BlowKind = 'chop' | 'mine' | 'forge' | 'build';
+export type BlowKind = 'chop' | 'mine' | 'forge' | 'build' | 'brew';
 
 export interface Cast {
   kind: 'cast' | 'channel' | 'gather';

@@ -20,6 +20,7 @@ const COLORS = {
   mine: ['#8c8a86', '#6d6c6a', '#b0643a'],
   forge: ['#ffd27a', '#ff9a3a', '#fff0c0'],
   build: ['#c9a26a', '#8a6a45', '#a87f4c'],
+  brew: ['#7fe0a0', '#4fae78', '#c8f5d4'],
 };
 interface Chip {
   at: THREE.Vector3;
@@ -54,7 +55,7 @@ function Chips() {
         const dz = p.z - e.at.z;
         const far = Math.hypot(dx, dz) || 1;
         // From the side the tool comes in on. At the forge and on a building it is right in front of the hero.
-        const hand = kind === 'forge' || kind === 'build';
+        const hand = kind === 'forge' || kind === 'build' || kind === 'brew';
         const at = hand ? { x: p.x + Math.sin(controller.yaw) * 0.85, z: p.z + Math.cos(controller.yaw) * 0.85 } : { x: e.at.x + (dx / far) * 0.55, z: e.at.z + (dz / far) * 0.55 };
         const y = h(at.x, at.z) + (kind === 'mine' ? 0.7 : 0.95);
         const many = e.type === 'felled' ? 26 : kind === 'forge' ? 16 : 9;
@@ -67,12 +68,12 @@ function Chips() {
             at: new THREE.Vector3(at.x, y, at.z),
             going: new THREE.Vector3(ux * speed, 1.6 + Math.random() * 2.4, uz * speed),
             spin: new THREE.Vector3(Math.random() * 14, Math.random() * 14, Math.random() * 14),
-            size: kind === 'forge' ? 0.02 + Math.random() * 0.025 : (e.type === 'felled' ? 0.09 : 0.05) + Math.random() * 0.07,
+            size: kind === 'forge' || kind === 'brew' ? 0.02 + Math.random() * 0.025 : (e.type === 'felled' ? 0.09 : 0.05) + Math.random() * 0.07,
             born: performance.now(),
-            life: kind === 'forge' ? 450 : 1100 + Math.random() * 600,
+            life: kind === 'forge' || kind === 'brew' ? 450 : 1100 + Math.random() * 600,
             floor: h(at.x, at.z) + 0.03,
           };
-          pool.mesh.setColorAt(k, pool.color.set(COLORS[kind][i % 3]).multiplyScalar(kind === 'forge' ? 1 : 0.55));
+          pool.mesh.setColorAt(k, pool.color.set(COLORS[kind][i % 3]).multiplyScalar(kind === 'forge' || kind === 'brew' ? 1 : 0.55));
         }
         pool.mesh.instanceColor!.needsUpdate = true;
         pool.busy = true;

@@ -142,6 +142,16 @@ const mushrooms = (cap: string, dark: string, spots: string, stalk: string) =>
   );
 export const RedcapIcon = mushrooms('#c23a28', '#8f2a1e', '#f3e6cf', '#d8c9a8');
 export const GlowcapIcon = mushrooms('#2fbf9f', '#1f8772', '#c8fff0', '#5f9488');
+export const CauldronIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M6 19 L4.6 22.4 M18 19 L19.4 22.4" strokeWidth="1.8" />
+    <path d="M3.6 9 Q1.6 21 12 21 Q22.4 21 20.4 9 Z" fill="#4d6296" />
+    <ellipse cx="12" cy="8.6" rx="9.6" ry="3" fill="#6f86bd" />
+    <ellipse cx="12" cy="8.6" rx="7.6" ry="2" fill="#5fd08a" />
+    <circle cx="10" cy="4.6" r="1.5" fill="#8fe8ae" />
+    <circle cx="14.4" cy="2.8" r="1" fill="#8fe8ae" />
+  </g>,
+);
 /** A corked bottle of something. */
 const bottle = (fill: string, light: string) =>
   draw(
@@ -152,8 +162,8 @@ const bottle = (fill: string, light: string) =>
       <rect x="9.9" y="2" width="4.2" height="4.4" rx="0.8" fill="#9a6b42" />
     </g>,
   );
-export const HealthTonicIcon = bottle('#c0392b', '#ff9d8c');
-export const EnergyTonicIcon = bottle('#e0b02c', '#fff0a8');
+export const HealthPotionIcon = bottle('#c0392b', '#ff9d8c');
+export const EnergyPotionIcon = bottle('#e0b02c', '#fff0a8');
 export const BootIcon = draw(
   <g stroke={INK} strokeWidth="0.9">
     <path d="M6.6 2 H14.4 L14 11.6 Q15.4 14 20 14.8 Q22.4 15.8 22 18.6 H6 Q7.2 10 6.6 2 Z" fill="#b07a4a" />

@@ -174,6 +174,16 @@ describe('reading a save', () => {
     expect(save.hero.bag[0]).toEqual({ item: 'darkIronBlade', count: 1 });
   });
 
+  it('turns tonics into potions, and brings back the goblins whose totem was burnt', () => {
+    const now = at(START).game.save();
+    const gone = { pos: { x: 0, z: 0 }, respawnAt: null, loot: [] };
+    const old = { ...now, version: 9, jobs: ['goblin-totem', 'nest-hall'], dead: { 'clearing-0': gone, 'spider-0': gone }, hero: { ...now.hero, bag: [{ item: 'healthTonic', count: 2 }], made: ['healthTonic'] }, stash: { energyTonic: 3 } };
+    const save = readSave(old, cfg) as Save;
+    expect(save).toMatchObject({ jobs: ['nest-hall'], stash: { energyPotion: 3 }, hero: { made: ['healthPotion'] } });
+    expect(save.hero.bag[0]).toEqual({ item: 'healthPotion', count: 2 });
+    expect(Object.keys(save.dead)).toEqual(['spider-0']);
+  });
+
   it('makes do with a broken one', () => {
     const save = readSave(
       {

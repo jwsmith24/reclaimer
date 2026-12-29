@@ -38,7 +38,7 @@ A short scene-setting card greets you once the world loads; give a name (or leav
 | 1–5 | Strike, Hamstring, Heavy Swing, Bandage, Kick (interrupt) |
 | 6 | Waystone: go to camp from anywhere, and use it again at camp to go back (while wearing it) |
 | 7 | Shoot an arrow, up to 22 m (once you have a bow and arrows) |
-| 8, 9 | Health Tonic, Energy Tonic, while you have some |
+| 8, 9 | Health Potion, Energy Potion, while you have some |
 | E | Interact with the nearest thing |
 | Esc | Clear target, cancel cast, close panels |
 | M | Hex map |
@@ -69,7 +69,7 @@ What you want to make decides where you go.
 
 - **Wolves** in the meadow north of camp leave pelts and meat. Five pelts are a jerkin.
 - **Ore** sits in clusters: the eastern rocks, the stony rise, and the creek ford, with two rich veins by the mine in the old ore camp, and far more down the mine.
-- **Goblins** hold a clearing by the pond, a camp in the north-west, and the ground in front of the crypt. Burn the totem in the clearing and no more of them come there.
+- **Goblins** hold a clearing by the pond, a camp in the north-west, and the ground in front of the crypt. Clear them out and the ground is yours for ten minutes.
 - **A bow** wants silk for the string, and the spiders live in the mine. Any goblin archer might drop a worse one before then.
 - **The ogre** in the old ore camp carries the key to the miners' strongbox. In it are four lumps of dark iron: half of what home wants, or enough for a Dark Iron Pickaxe.
 - **The mine** is shut until the ogre is dead. The dark iron veins, blue in the rock, are the only ones there are, and dark iron makes the best axe and pickaxe. Burn a nest, and the spiders from there stop coming back.
@@ -84,9 +84,10 @@ Each piece has its own ground, marked out with pegs and string. Walk up to it to
 - **The tent** is where you wake if you fall. Until it is up, that is at the gate. The map table goes up with it, and shows how much of the Thornwood you have walked. Your own map (M) names places, and marks ore, herbs, mushrooms and wolves, once you have been there.
 - **The workbench** makes everything out of hide, and arrows and bows.
 - **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. It is lit from the campfire. You hammer on a lump of raw iron until home sends a proper anvil, which takes its place and saves a hit on everything you forge.
+- **The cauldron** stands in coals raked over from the campfire, and brews potions. A Dark Iron Cauldron, made at the forge, makes every potion stronger.
 - **The crate** by the gate goes home. What you send does not come back.
 
-You make things with your own hands: three blows of the hammer, and moving away breaks it off at no cost. Old gear and the crypt's grave goods can be broken down for some of what is in them: iron at the forge, the rest at the workbench. What comes of it goes in the chest. Recipes are in `src/config/shops.json`, and what things break down into is in `items.json`.
+You make things with your own hands: three blows of the hammer, or three stirs of the pot, and moving away breaks it off at no cost. Old gear and the crypt's grave goods can be broken down for some of what is in them: iron at the forge, the rest at the workbench. What comes of it goes in the chest. Recipes are in `src/config/shops.json`, and what things break down into is in `items.json`.
 
 ### Skills
 
@@ -94,14 +95,14 @@ There are four, and you get better at each by doing it, up to level 10: woodcutt
 
 - **Tools say what you can cut, and skill says how well.** Every tree and rock takes a number of swings, fewer with a better tool. Skill never makes it fewer, or the best tools would end in a single swing. It brings luck and bigger hauls instead. What has been cut stays cut if you are called away.
 - Harder work teaches more, and so does making something for the first time.
-- Every level unlocks something: a recipe, more from every tree and rock, a chance for a swing to count twice, a chance for a tree or rock to give double, a chance to use up no materials, bigger batches of arrows, and so on. They are listed in `src/config/skills.json`.
+- Every level unlocks something: a recipe, more from every tree and rock, a chance for a swing to count twice, a chance for a tree or rock to give double, a chance to use up no materials, bigger batches of arrows and potions, and so on. They are listed in `src/config/skills.json`.
 - While you work, a bar shows how far off the next level is and what it brings. The skills panel (K) shows everything each skill unlocks, with what you have and what comes next. Recipes you still have to find in the world stay secret there.
 
 Tips:
 
 - Abilities need your target within melee range and roughly in front of you (a 120° cone). With nothing selected, an ability picks the nearest enemy in range. Auto-attack runs whenever you are in range and facing your target.
 - Moving cancels Shoot, Bandage, and work of any kind, but not Heavy Swing. Taking damage breaks work and Bandage.
-- Bandages are made at the workbench, three at a time, out of two herbs and a pelt, and Bandage uses one from your bag. Tonics are made there too, two at a time, out of a herb and two mushrooms: redcaps, which grow at the foot of old pines deep in the Thornwood, make Health Tonics, and glowcaps, from the old mine, make Energy Tonics. One gives back 30% of your health or energy at once, even in a fight, and then neither can be drunk for 30 seconds. The chest takes materials, cooked food, bandages and tonics. At the chest, click a stack to send it across, whole, by half or one at a time, or drag it to where you want it. Depositing never takes your gear. What you are wearing can't be broken down: take it off first.
+- Bandages are made at the workbench, three at a time, out of two herbs and a pelt, and Bandage uses one from your bag. Potions are brewed at the cauldron, two at a time to begin with, out of a herb and two mushrooms: redcaps, which grow at the foot of old pines deep in the Thornwood, make Health Potions, and glowcaps, from the old mine, make Energy Potions. One gives back 30% of your health or energy at once, even in a fight, and then neither can be drunk for 30 seconds. A Dark Iron Cauldron makes that 45%, and Alchemy shortens the wait. The chest takes materials, cooked food, bandages and potions. At the chest, click a stack to send it across, whole, by half or one at a time, or drag it to where you want it. Depositing never takes your gear. What you are wearing can't be broken down: take it off first.
 - Wolves and goblins can drop herbs, wolf pelts, and wolf meat. Goblin archers can also drop their bow and some arrows, which is the cheap way into archery. The crypt's dead drop grave goods, which are only good for melting down. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the creature respawns.
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
 - Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood. The ones with heartwood glow amber.
@@ -151,11 +152,11 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, ogre special attacks |
 | `skills.json` | Experience for each level, and which levels bring what |
 | `nodes.json` | Swings by grade of tool, experience, yields, respawn times, action prompt verbs |
-| `shops.json` | What the forge and the workbench make, and out of what. The skill it takes and teaches, and from which level. `when` keeps a recipe back until something has happened |
+| `shops.json` | What the forge, the workbench and the cauldron make, and out of what. The skill it takes and teaches, and from which level. `when` keeps a recipe back until something has happened |
 | `zone-forest.json` | Intro text; the gate and the order; the camp, what each piece of it takes, and its fire; nodes, packs, goblin camps, and area positions; decor and fog settings |
 | `crypt.json` | The Morvane crypt: goblins, rooms, zombies, the tomb and its seal, and where it all stands |
 | `mine.json` | The old mine: rooms, fungus, cocoons, ore, and spiders |
-| `jobs.json` | Things to burn: the nests in the mine and the goblins' totem |
+| `jobs.json` | Things to burn: the nests in the mine |
 
 The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, and enemy damage live. It can also put up the whole camp, give practice at every skill, give materials (enough for the whole order), open the mine, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you iron or dark iron tools, the bow with arrows, or the waystone, and teleport you to a glowing pine, the ogre, the mine and its dark iron, the crypt and its tomb, the goblin camps, or back to camp. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
 

@@ -37,6 +37,8 @@ export interface UpgradeConfig {
   bagSlots: number;
   /** Rocks take fewer blows the higher this is. Without one it is 1. */
   pickTier?: number;
+  /** How much a potion gives back, in place of the usual share. */
+  potionPercent?: number;
   description: string;
 }
 
@@ -256,8 +258,8 @@ export interface CampConfig {
   name: string;
   x: number;
   z: number;
-  /** The job that sends them away for good. */
-  totem?: string;
+  /** A pole of skulls, to say whose clearing it is. */
+  totem?: { x: number; z: number; yaw: number };
   /** Decor trees are left out here, without disturbing the rest of the forest. */
   clearings: { x: number; z: number; r: number }[];
   fire: Vec2;
@@ -295,6 +297,10 @@ export interface SkillConfig {
   thrift?: { levels: number[]; each: number };
   /** Each of these levels adds this many arrows to every batch. */
   moreArrows?: { levels: number[]; each: number };
+  /** Each of these levels adds this many potions to every brew. */
+  morePotions?: { levels: number[]; each: number };
+  /** Each of these levels takes this many seconds off the wait between potions. */
+  soonerAgain?: { levels: number[]; each: number };
   /** From this level on, making something takes one blow less. */
   quickHands?: number;
   /** From this level on, a heartwood pine gives one more length. */
@@ -340,8 +346,8 @@ export interface ZoneConfig {
     solid: (Rect & { of?: string })[];
     trees: { x: number; z: number; r: number }[];
   };
-  /** What it takes to light the campfire the first time. `cold` is said when there isn't enough wood, and `coldForge` at the forge until then. */
-  fire: { wood: number; seconds: number; cold: string; lit: string; coldForge: string };
+  /** What it takes to light the campfire the first time. `cold` is said when there isn't enough wood, and `unlit` at the forge and the cauldron until then. */
+  fire: { wood: number; seconds: number; cold: string; lit: string; unlit: string };
   /** By the fire, where you wake once there is a tent. */
   respawnPoint: { x: number; z: number };
   /** The way in from home, and which way it faces. */
@@ -380,14 +386,11 @@ export interface ZoneConfig {
   fog: { cellSize: number; revealRadius: number };
 }
 
-/** Something to be put right, once. */
+/** Something in the mine to be put right, once. */
 export interface JobConfig {
   id: string;
-  place: 'forest' | 'mine';
-  look: 'nest' | 'totem';
   x: number;
   z: number;
-  yaw?: number;
   name: string;
   /** On the button, and over the bar while it is being done. */
   verb: string;

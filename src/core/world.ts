@@ -128,6 +128,7 @@ export class World {
       if (s.structure === 'tent') this.circles.push({ x: s.x, z: s.z, r: 1.4, of: s.id });
       if (s.structure === 'crate') this.circles.push({ x: s.x, z: s.z, r: 0.9 });
       if (s.structure === 'campfire') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
+      if (s.id === 'cauldron') this.circles.push({ x: s.x, z: s.z, r: 0.75, of: s.id });
       if (s.structure === 'map') this.circles.push({ x: s.x, z: s.z, r: 1.0, of: s.id });
     }
     const { bank, interior } = zone.crypt;
@@ -146,7 +147,7 @@ export class World {
     const { gate } = zone;
     for (const side of [-1.7, 1.7]) this.circles.push({ x: gate.x + Math.cos(gate.yaw) * side, z: gate.z - Math.sin(gate.yaw) * side, r: 0.6 });
     this.boxes.push(...town.solid);
-    for (const c of zone.camps) this.circles.push({ ...c.fire, r: 0.8 }, ...c.tents.map((t) => ({ x: t.x, z: t.z, r: 1.3 })));
+    for (const c of zone.camps) this.circles.push({ ...c.fire, r: 0.8 }, ...c.tents.map((t) => ({ x: t.x, z: t.z, r: 1.3 })), ...(c.totem ? [{ x: c.totem.x, z: c.totem.z, r: 0.85 }] : []));
     for (const j of jobs) this.circles.push({ x: j.x, z: j.z, r: 0.85 });
     // Gatherable trees and rocks block movement; plants do not.
     for (const n of [...zone.nodes, ...mine.nodes]) {

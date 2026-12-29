@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
-import type { BagSlot, DebugAction, DebugKey, Material, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
+import type { BagSlot, DebugAction, DebugKey, Material, PlayerEntity, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
 import { isFood, isGear, isMaterial, isStored, isSupply, isUpgrade, STORED } from '../../core/types';
 import { canWork, madeAtOnce } from '../../core/skills';
 import { holds, salvageOf, stockOf } from '../../core/interact';
@@ -10,7 +10,7 @@ import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, 
 import { controller } from '../controller';
 import { LockIcon } from './icons';
 import { amountOf, slotProps, type Amount } from './Slots';
-import { foodStat, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow, partsOf } from './Frames';
+import { foodStat, supplyStat, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow, partsOf } from './Frames';
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
@@ -182,7 +182,7 @@ function StashPanel() {
   );
 }
 
-const statOf = (g: Wares) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? config.items.supplies[g].description : null);
+const statOf = (g: Wares, p: PlayerEntity) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? supplyStat(g, p) : null);
 
 /** What can be made here, one thing at a time, and what can be broken down. */
 function ShopPanel({ id }: { id: ShopId }) {
@@ -205,6 +205,7 @@ function ShopPanel({ id }: { id: ShopId }) {
   const state = stateOf(w);
   const count = madeAtOnce(p, shop.skill, w, config);
   const first = !p.made.includes(chosen);
+  const verb = id === 'cauldron' ? 'Brew' : 'Make';
   return (
     <Modal title={shop.name} onClose={close} wide>
       <div className="wares">
@@ -236,7 +237,7 @@ function ShopPanel({ id }: { id: ShopId }) {
               {MAT_NAME[chosen]}
               {count > 1 && ` ×${count}`}
             </div>
-            <div className="ware-stat">{statOf(chosen)}</div>
+            <div className="ware-stat">{statOf(chosen, p)}</div>
           </div>
         </div>
         <ul className="ware-cost">
@@ -260,14 +261,14 @@ function ShopPanel({ id }: { id: ShopId }) {
           <button
             className="primary"
             disabled={state !== 'ready'}
-            aria-label={`Make ${MAT_NAME[chosen]}`}
+            aria-label={`${verb} ${MAT_NAME[chosen]}`}
             onClick={() => {
               // Out of the way, to see it made.
               controller.goTo({ at: config.zone.structures.find((x) => x.id === id)!.work!.stand, then: () => sendIntent({ type: 'order', shop: id, output: chosen }) });
               close();
             }}
           >
-            {state === 'owned' ? 'Owned' : state === 'locked' ? `Requires ${skillName} ${w.level}` : state === 'short' ? 'Need more materials' : has(chosen) ? 'Make another' : 'Make'}
+            {state === 'owned' ? 'Owned' : state === 'locked' ? `Requires ${skillName} ${w.level}` : state === 'short' ? 'Need more materials' : has(chosen) ? `${verb} another` : verb}
           </button>
         </div>
       </div>
@@ -854,7 +855,7 @@ export function HelpPanel() {
             ['1 – 5', 'Abilities'],
             ['6', 'Waystone, once you have it'],
             ['7', 'Shoot your bow'],
-            ['8 / 9', 'Drink a tonic, once you have some'],
+            ['8 / 9', 'Drink a potion, once you have some'],
             ['E / Shift+E', 'Use nearest / loot all'],
             ['Esc', 'Cancel or close'],
             ['K / M / B', 'Skills / map / bag'],

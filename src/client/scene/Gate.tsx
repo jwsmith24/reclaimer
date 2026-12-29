@@ -226,7 +226,7 @@ export function Crate({ id, x, z, yaw = 0 }: StructureConfig) {
 }
 
 /** How much ground each part of the camp takes up: width and depth. */
-const PLOTS: Record<string, [number, number]> = { forge: [6.4, 5.4], workbench: [3.4, 2.2], tent: [3, 4], stash: [1.8, 1.3] };
+const PLOTS: Record<string, [number, number]> = { forge: [6.4, 5.4], workbench: [3.4, 2.2], tent: [3, 4], stash: [1.8, 1.3], cauldron: [2.2, 2] };
 
 /** Pegs and string where something is to go up. */
 export function Plot({ id, x, z, yaw = 0 }: StructureConfig) {

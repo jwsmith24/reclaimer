@@ -1,6 +1,6 @@
 // What the player has learned by doing, and what it is good for.
 import type { GameConfig, NodeConfig, ShopConfig, WareConfig } from './config';
-import { isGear, isSupply, isUpgrade, type GearId, type PlayerEntity, type SkillId, type UpgradeId, type Wares } from './types';
+import { isGear, isPotion, isSupply, isUpgrade, type AbilityId, type GearId, type PlayerEntity, type SkillId, type UpgradeId, type Wares } from './types';
 
 export const MAX_LEVEL = (cfg: GameConfig) => cfg.skills.xpForLevel.length;
 
@@ -60,11 +60,24 @@ export const quickHands = (p: PlayerEntity, skill: SkillId, cfg: GameConfig) => 
 
 /** How many of a thing one go at making it gives. */
 export function madeAtOnce(p: PlayerEntity, skill: SkillId, w: WareConfig, cfg: GameConfig): number {
-  const more = w.output === 'arrow' && cfg.skills.skills[skill].moreArrows;
+  const { moreArrows, morePotions } = cfg.skills.skills[skill];
+  const more = w.output === 'arrow' ? moreArrows : isPotion(w.output) ? morePotions : undefined;
   return (w.count ?? 1) + (more ? reached(more.levels, levelOf(p, skill, cfg)) * more.each : 0);
 }
 
-export type PerkKind = 'arrows' | 'lucky' | 'yield' | 'clean' | 'windfall' | 'rich' | 'thrift' | 'quick' | 'recipe';
+/** How much of your health or energy a potion gives back. A better cauldron makes better potions. */
+export const potionShare = (p: PlayerEntity, cfg: GameConfig) =>
+  Math.max(cfg.abilities.abilities.healthPotion.healPercent!, ...p.upgrades.map((u) => cfg.items.upgrades[u].potionPercent ?? 0));
+
+/** Seconds before an ability can be used again. */
+export function cooldownOf(p: PlayerEntity, id: AbilityId, cfg: GameConfig): number {
+  const cooldown = cfg.abilities.abilities[id].cooldown ?? 0;
+  if (!isPotion(id)) return cooldown;
+  const { levels, each } = cfg.skills.skills.alchemy.soonerAgain!;
+  return cooldown - reached(levels, levelOf(p, 'alchemy', cfg)) * each;
+}
+
+export type PerkKind = 'arrows' | 'potions' | 'sooner' | 'lucky' | 'yield' | 'clean' | 'windfall' | 'rich' | 'thrift' | 'quick' | 'recipe';
 export interface Perk {
   level: number;
   kind: PerkKind;
@@ -91,6 +104,8 @@ export function perksOf(skill: SkillId, cfg: GameConfig): Perk[] {
     ...(s.richFind?.levels ?? []).map((level, i) => ({ level, kind: wood ? ('windfall' as const) : ('rich' as const), name: wood ? 'Windfall' : 'Motherlode', text: `${percent(s.richFind!.each * (i + 1))} chance for a ${thing} to give double ${stuff}` })),
     ...(s.thrift?.levels ?? []).map((level, i) => ({ level, kind: 'thrift' as const, name: 'Nothing Wasted', text: `${percent(s.thrift!.each * (i + 1))} chance to use no materials` })),
     ...(s.moreArrows?.levels ?? []).map((level, i) => ({ level, kind: 'arrows' as const, name: 'Full Quiver', text: `+${s.moreArrows!.each * (i + 1)} arrows every time you make them` })),
+    ...(s.morePotions?.levels ?? []).map((level, i) => ({ level, kind: 'potions' as const, name: 'Bigger Brew', text: `+${s.morePotions!.each * (i + 1)} potion${s.morePotions!.each * (i + 1) > 1 ? 's' : ''} from every brew` })),
+    ...(s.soonerAgain?.levels ?? []).map((level, i) => ({ level, kind: 'sooner' as const, name: 'Iron Stomach', text: `You can drink again ${s.soonerAgain!.each * (i + 1)} seconds sooner` })),
     ...(s.quickHands ? [{ level: s.quickHands, kind: 'quick' as const, name: 'Quick Hands', text: 'Making things takes 1 fewer hit' }] : []),
   ];
   for (const shop of Object.values(cfg.shops)) {

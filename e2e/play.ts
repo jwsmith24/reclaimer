@@ -97,7 +97,7 @@ export class Play {
   /** Picks something in the open forge or workbench and makes it. */
   async make(name: string) {
     await this.press(this.modal.locator('.ware', { hasText: name }));
-    await this.press(this.modal.getByRole('button', { name: `Make ${name}` }));
+    await this.press(this.modal.getByRole('button', { name: new RegExp(`^(Make|Brew) ${name}`) }));
   }
 
   /** Closes the game and opens it again, then goes on from what was saved. */
@@ -121,7 +121,7 @@ export class Play {
   }
 
   /** Stands the hero in front of something, given its kind or its id, with nothing alive to interrupt, then uses it as a player would. */
-  async use(kind: StructureKind | NodeType | 'forge' | 'workbench' | 'goblin-totem' | 'nest-hall' | 'bag-1', verb: string) {
+  async use(kind: StructureKind | NodeType | 'forge' | 'workbench' | 'cauldron' | 'nest-hall' | 'bag-1', verb: string) {
     const to = await this.page.evaluate((kind) => {
       const { game } = window.__reclaimer;
       const all = Object.values(game.state.entities);
@@ -129,7 +129,7 @@ export class Play {
       const at = all.find((e) => e.id === kind || (e.type === 'structure' && e.structure === kind) || (e.type === 'node' && e.nodeType === kind))!;
       const { pos } = at;
       // The workbench is on the other side of the crate, and nearer.
-      game.placePlayer(game.state.entities['player-1'] as PlayerEntity, kind === 'crate' ? { x: pos.x + 1.8, z: pos.z } : { x: pos.x, z: pos.z + 2 }, Math.PI);
+      game.placePlayer(game.state.entities['player-1'] as PlayerEntity, kind === 'crate' ? { x: pos.x + 1.8, z: pos.z } : kind === 'cauldron' ? { x: pos.x, z: pos.z - 1.5 } : { x: pos.x, z: pos.z + 2 }, Math.PI);
       return { ...game.state.entities['player-1'].pos };
     }, kind);
     // Until the page has caught up it still thinks, and says, that the hero is where he was, next to somebody else.

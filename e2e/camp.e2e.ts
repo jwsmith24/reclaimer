@@ -90,7 +90,7 @@ test('skills say how good you are and what comes next', async ({ play, page }) =
   await play.practise(100);
   if (play.touch) await play.press(page.getByRole('button', { name: 'Skills', exact: true }));
   else await page.keyboard.press('k');
-  await expect(play.modal.locator('.skill')).toHaveCount(4);
+  await expect(play.modal.locator('.skill')).toHaveCount(5);
   await expect(play.modal.locator('.skill-level').first()).toHaveText('3');
   await play.press(play.modal.locator('.skill').first());
   await expect(play.modal.locator('.perk.got')).toHaveCount(2);
@@ -175,10 +175,10 @@ test('a lost pack is marked on the map until you have it back', async ({ play, p
   await expect(tracker).not.toContainText('Your Lost Pack');
 });
 
-test('the goblin totem can be burnt', async ({ play, page }) => {
+test('a spider nest can be burnt', async ({ play, page }) => {
   await play.start('', 'cold');
-  await play.use('goblin-totem', 'Burn');
-  await expect.poll(() => page.evaluate(() => window.__reclaimer.game.state.jobs)).toEqual(['goblin-totem']);
+  await play.use('nest-hall', 'Burn');
+  await expect.poll(() => page.evaluate(() => window.__reclaimer.game.state.jobs)).toEqual(['nest-hall']);
 });
 
 test('wolf meat is roasted at the campfire and eaten from the bag', async ({ play, page }) => {
@@ -329,7 +329,7 @@ test('cooked food goes in the chest and comes back out', async ({ play }) => {
   await expect.poll(async () => (await play.state()).bag).toEqual(['roastMeat 2']);
 });
 
-test('bandages are made at the workbench and used from the bag, and a tonic from the bar', async ({ play, page }) => {
+test('bandages are made at the workbench and used from the bag, and a potion from the bar', async ({ play, page }) => {
   await play.start();
   await play.give([], { herb: 2, pelt: 1 });
   await play.use('workbench', 'Craft');
@@ -339,19 +339,19 @@ test('bandages are made at the workbench and used from the bag, and a tonic from
   // Out of camp, where nothing else heals
   await play.stand(0, 25);
   const hurt = () => page.evaluate(() => void ((window.__reclaimer.game.state.entities['player-1'] as { hp: number }).hp = 60));
-  await expect(page.locator('.ability.healthTonic')).toHaveCount(0);
-  await play.give([{ item: 'bandage', count: 3 }, { item: 'healthTonic', count: 2 }]);
+  await expect(page.locator('.ability.healthPotion')).toHaveCount(0);
+  await play.give([{ item: 'bandage', count: 3 }, { item: 'healthPotion', count: 2 }]);
   await hurt();
-  await play.press(page.locator('.ability.healthTonic'));
-  await expect.poll(async () => (await play.state()).bag).toEqual(['bandage 3', 'healthTonic 1']);
+  await play.press(page.locator('.ability.healthPotion'));
+  await expect.poll(async () => (await play.state()).bag).toEqual(['bandage 3', 'healthPotion 1']);
   expect((await play.state()).hp).toBeGreaterThan(120);
   await hurt();
   await play.openBag();
   await play.press(page.locator('.bag-slot[aria-label="Bandages"]'));
-  await expect.poll(async () => (await play.state()).bag).toEqual(['bandage 2', 'healthTonic 1']);
+  await expect.poll(async () => (await play.state()).bag).toEqual(['bandage 2', 'healthPotion 1']);
 });
 
-test('glowcaps are picked in the mine and go into an energy tonic', async ({ play, page }) => {
+test('glowcaps are picked in the mine and go into an energy potion', async ({ play, page }) => {
   await play.start();
   await play.give([], { herb: 1 });
   await page.evaluate(() => {
@@ -359,7 +359,7 @@ test('glowcaps are picked in the mine and go into an energy tonic', async ({ pla
   });
   await play.use('glowcap', 'Pick');
   await expect.poll(async () => (await play.state()).bag.join()).toMatch(/^glowcap [23]$/);
-  await play.use('workbench', 'Craft');
-  await play.make('Energy Tonic');
-  await expect.poll(async () => (await play.state()).bag.join()).toMatch(/energyTonic 2/);
+  await play.use('cauldron', 'Brew');
+  await play.make('Energy Potion');
+  await expect.poll(async () => (await play.state()).bag.join()).toMatch(/energyPotion 2/);
 });

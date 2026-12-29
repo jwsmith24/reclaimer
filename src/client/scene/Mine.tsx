@@ -72,7 +72,7 @@ export function MineInterior() {
     <group>
       <Rooms path="mine/interior.glb" x={entry.x} />
       <BareFloor x={-306} z={30} size={[40, 70]} />
-      <Jobs place="mine" />
+      <Jobs />
       <WayOut />
       <Lantern bright={11} reach={15} />
     </group>

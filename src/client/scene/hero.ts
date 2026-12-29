@@ -43,6 +43,8 @@ const OFF_HAND: Partial<Record<GearId, string>> = { ironShield: 'shield' };
 
 /** Swinging a tool of some sort, or picking with bare hands. */
 export type Labor = BlowKind | 'pick';
+/** How far round the pot a stir goes for each blow of the work, in radians. */
+export const STIR = Math.PI * 1.2;
 
 export interface Outfit {
   equipment: Record<EquipSlot, GearId | null>;
@@ -530,7 +532,17 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
     }
   }
 
-  if (m.gather && m.gather !== 'pick') {
+  if (m.gather === 'brew') {
+    // Both hands on the paddle, going round once for every turn of it
+    const [out, across] = [Math.cos(m.swings * STIR), Math.sin(m.swings * STIR)];
+    r.turn('spine', 0.16 + out * 0.05, across * 0.1);
+    r.turn('chest', 0.12 + out * 0.04, across * 0.08);
+    r.turn('head', 0.22);
+    r.turn('ua_r', -0.85 - out * 0.16, 0.35 + across * 0.16, 0);
+    r.turn('fa_r', -0.75 + out * 0.2, 0.2);
+    r.turn('ua_l', -0.95 - out * 0.16, -0.4 + across * 0.16, 0);
+    r.turn('fa_l', -0.95 + out * 0.2, -0.2);
+  } else if (m.gather && m.gather !== 'pick') {
     stance(r, 0.8);
     chop(r, toolSwing(m.swings), m.gather === 'chop' ? 0 : m.gather === 'mine' ? 1 : 0.5);
   } else if (m.gather === 'pick' || m.bandaging) {

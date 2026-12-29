@@ -5,10 +5,10 @@ import { holds } from '../../core/interact';
 import { SKILLS, type GameState, type SkillId } from '../../core/types';
 import { config, gameStore, localPlayer, onGameEvent, setUi, useGame, useUi } from '../store';
 import { MAT_ICON } from './Frames';
-import { CloverIcon, HammerIcon, HeartwoodIcon, LockIcon, PeltIcon, PickaxeIcon, PurseIcon, SatchelIcon, SprintIcon } from './icons';
+import { CloverIcon, EnergyPotionIcon, HammerIcon, HealthPotionIcon, HeartwoodIcon, LockIcon, PeltIcon, PickaxeIcon, PurseIcon, SatchelIcon, SprintIcon } from './icons';
 import { Modal } from './Panels';
 
-export const SKILL_ICON: Record<SkillId, ReactNode> = { woodcutting: MAT_ICON.ironAxe, mining: <PickaxeIcon />, smithing: <HammerIcon />, crafting: <PeltIcon /> };
+export const SKILL_ICON: Record<SkillId, ReactNode> = { woodcutting: MAT_ICON.ironAxe, mining: <PickaxeIcon />, smithing: <HammerIcon />, crafting: <PeltIcon />, alchemy: <HealthPotionIcon /> };
 const PERK_ICON: Record<Exclude<PerkKind, 'recipe'>, ReactNode> = {
   lucky: <CloverIcon />,
   yield: <SatchelIcon />,
@@ -18,6 +18,8 @@ const PERK_ICON: Record<Exclude<PerkKind, 'recipe'>, ReactNode> = {
   thrift: <PurseIcon />,
   quick: <SprintIcon />,
   arrows: MAT_ICON.arrow,
+  potions: <EnergyPotionIcon />,
+  sooner: <HealthPotionIcon />,
 };
 
 /** What a perk is to the player: a recipe home has not sent the anvil for doesn't say what it is. */

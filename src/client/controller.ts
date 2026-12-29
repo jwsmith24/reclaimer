@@ -347,8 +347,8 @@ const ABILITY_KEYS: Record<string, AbilityId> = {
   Digit5: 'kick',
   Digit6: 'waystone',
   Digit7: 'shoot',
-  Digit8: 'healthTonic',
-  Digit9: 'energyTonic',
+  Digit8: 'healthPotion',
+  Digit9: 'energyPotion',
 };
 
 const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);

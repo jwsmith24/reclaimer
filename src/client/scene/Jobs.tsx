@@ -1,75 +1,66 @@
-// Things to be burnt down (jobs.json): each looks one way until it is done and another way after.
-import { useEffect, useState } from 'react';
+// The spiders' nests, which can be burnt (jobs.json): each looks one way until it is done and another way after.
+import { useEffect, useRef, useState } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
 import type { JobConfig } from '../../core/config';
-import { config, onGameEvent, useGame, world } from '../store';
+import { config, gameStore, localPlayer, onGameEvent, useGame, world } from '../store';
 import { clickable } from './common';
 import { Flames } from './Fire';
 import { OwnModel } from './Forest';
 
-const LOOKS: Record<JobConfig['look'], [before: string, after: string]> = {
-  nest: ['mine/nest.glb', 'mine/nest_burnt.glb'],
-  totem: ['outpost/totem.glb', 'outpost/totem_burnt.glb'],
-};
 /** How long each burns. */
 const BURNS_MS = 9000;
-/** The totem burns as a whole for this long, before what is left of it comes down. */
-const STANDS_MS = 6000;
-/** Where it burns: up the pole, along the crosspiece and at the skull on top. x, y, width, height. */
-const UP_THE_POLE = [
-  [0, 0, 1.1, 1.9],
-  [0.03, 1.2, 0.8, 1.5],
-  [-0.55, 1.75, 0.6, 1.0],
-  [0.55, 1.85, 0.6, 1.0],
-  [0.04, 2.5, 0.75, 1.1],
-];
 
-function Job({ job }: { job: JobConfig }) {
-  const { id, x, z, yaw = 0, look } = job;
+function Job({ job: { id, x, z } }: { job: JobConfig }) {
   const done = useGame((s) => s.jobs.includes(id));
-  const doing = useGame((s) => {
-    const p = s.entities[s.playerId];
-    return p.type === 'player' && p.cast?.targetId === id;
-  });
+  const doing = useGame((s) => localPlayer(s)?.cast?.targetId === id);
   const [alight, setAlight] = useState(false);
-  const [standing, setStanding] = useState(false);
   useEffect(() => {
     let timer = 0;
-    let falls = 0;
     const stop = onGameEvent((e) => {
       if (e.type !== 'jobDone' || e.jobId !== id) return;
       setAlight(true);
-      if (look === 'totem') {
-        setStanding(true);
-        falls = window.setTimeout(() => setStanding(false), STANDS_MS);
-      }
       timer = window.setTimeout(() => setAlight(false), BURNS_MS);
     });
     return () => {
       stop();
       clearTimeout(timer);
-      clearTimeout(falls);
     };
-  }, [id, look]);
-  const fire = alight || doing;
+  }, [id]);
   return (
-    <group position={[x, world.heightAt(x, z), z]} rotation={[0, yaw, 0]} {...clickable(id, 'interact')}>
-      <OwnModel path={LOOKS[look][+(done && !standing)]} />
+    <group position={[x, world.heightAt(x, z), z]} {...clickable(id, 'interact')}>
+      <OwnModel path={done ? 'mine/nest_burnt.glb' : 'mine/nest.glb'} />
       <mesh position={[0, 0.9, 0]} visible={false}>
         <boxGeometry args={[1.4, 1.8, 1.4]} />
       </mesh>
-      {standing && UP_THE_POLE.map(([x, y, w, height], i) => (
-        <group key={i} position={[x, y, 0.05]} scale={[w, height, w]}>
-          <Flames />
-        </group>
-      ))}
-      {fire && (
-        <group scale={alight ? [1.7, 1.5, 1.7] : 0.6}>
-          <Flames />
-          <pointLight position={[0, 1.2, 0]} color="#ff9a40" intensity={alight ? 30 : 8} distance={14} decay={1.6} />
-        </group>
-      )}
+      <group scale={alight ? [1.7, 1.5, 1.7] : 0.6} visible={alight || doing}>
+        <Flames />
+      </group>
     </group>
   );
 }
 
-export const Jobs = ({ place }: { place: JobConfig['place'] }) => config.jobs.filter((j) => j.place === place).map((j) => <Job key={j.id} job={j} />);
+/** One light does for all of them. It is always there, dark: every shader is built for a set number of lights, so a new one stops the game. */
+function FireLight() {
+  const light = useRef<THREE.PointLight>(null);
+  const burning = useRef({ id: '', until: 0 });
+  useEffect(() => onGameEvent((e) => void (e.type === 'jobDone' && (burning.current = { id: e.jobId, until: performance.now() + BURNS_MS }))), []);
+  useFrame(() => {
+    const target = localPlayer(gameStore.get()!)?.cast?.targetId;
+    const alight = performance.now() < burning.current.until;
+    const job = config.jobs.find((j) => j.id === (alight ? burning.current.id : target));
+    if (!light.current) return;
+    light.current.intensity = job ? (alight ? 30 : 8) : 0;
+    if (job) light.current.position.set(job.x, world.heightAt(job.x, job.z) + (alight ? 1.8 : 0.7), job.z);
+  });
+  return <pointLight ref={light} color="#ff9a40" intensity={0} distance={14} decay={1.6} />;
+}
+
+export const Jobs = () => (
+  <>
+    {config.jobs.map((j) => (
+      <Job key={j.id} job={j} />
+    ))}
+    <FireLight />
+  </>
+);

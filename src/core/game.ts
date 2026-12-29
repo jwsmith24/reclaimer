@@ -1,7 +1,7 @@
 // The game core: owns all state, validates intents, runs a fixed 10 Hz tick,
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
-import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, richFind, thrift } from './skills';
+import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift } from './skills';
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
@@ -27,7 +27,7 @@ import type {
   StructureEntity,
   Vec2,
 } from './types';
-import { EQUIP_SLOTS, isFood, isGear, isMaterial, isStored, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
+import { EQUIP_SLOTS, isFood, isGear, isMaterial, isPotion, isStored, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { makeSave, type Save } from './save';
 import { dist, forward, inRect, isFacing, mulberry32, World, yawTo } from './world';
 
@@ -461,9 +461,9 @@ export class Game {
   /** Gives the player something there is known to be room for. */
   private hand(p: PlayerEntity, what: Wares, count: number) {
     if (isUpgrade(what)) {
-      const { name, bagSlots } = this.cfg.items.upgrades[what];
+      const { name, bagSlots, potionPercent } = this.cfg.items.upgrades[what];
       this.fit(p, what);
-      this.emit({ type: 'notice', message: bagSlots ? `${name} added. +${bagSlots} bag slots.` : `${name} ready. You mine much faster now.`, tone: 'good' });
+      this.emit({ type: 'notice', message: bagSlots ? `${name} added. +${bagSlots} bag slots.` : potionPercent ? `${name} ready. Your potions are stronger now.` : `${name} ready. You mine much faster now.`, tone: 'good' });
     } else if (isGear(what)) {
       const { name } = this.cfg.items.gear[what];
       const worn = `${name} equipped.`;
@@ -634,7 +634,7 @@ export class Game {
       if (ab.arrowCost && !this.world.clearShot(p.pos, t.pos)) return this.error(p, 'There is no clear shot');
     }
     if (p.energy < ab.energyCost) return this.error(p, 'Not enough energy');
-    if (ab.uses && !bagCount(p.bag, ab.uses)) return this.error(p, 'You have none left. Make some at the workbench');
+    if (ab.uses && !bagCount(p.bag, ab.uses)) return this.error(p, 'You have none left. Make some at camp');
     if (ab.arrowCost && arrowsOf(p) < ab.arrowCost) return this.error(p, 'You are out of arrows');
     if (id === 'waystone' && this.isEngaged(p)) return this.error(p, "You can't do that in combat");
     if (id === 'waystone' && this.inCamp(p) && !this.state.waymark) return this.error(p, 'You are already at camp');
@@ -647,9 +647,9 @@ export class Game {
       p.gcdStartedAt = now;
     }
     // The waystone only needs a rest once it has taken you somewhere.
-    if (ab.cooldown && id !== 'waystone') p.cooldowns[id] = now + ab.cooldown * 1000;
-    // One tonic at a time, whichever it is.
-    if (id === 'healthTonic' || id === 'energyTonic') p.cooldowns.healthTonic = p.cooldowns.energyTonic = p.cooldowns[id];
+    if (ab.cooldown && id !== 'waystone') p.cooldowns[id] = now + cooldownOf(p, id, this.cfg) * 1000;
+    // One potion at a time, whichever it is.
+    if (isPotion(id)) p.cooldowns.healthPotion = p.cooldowns.energyPotion = p.cooldowns[id];
 
     if (ab.castTime <= 0) {
       p.energy -= ab.energyCost;
@@ -669,9 +669,9 @@ export class Game {
 
   private applyAbility(p: PlayerEntity, id: AbilityId) {
     const ab = this.cfg.abilities.abilities[id];
-    if (ab.healPercent) return this.healPlayer(p, Math.round(ab.healPercent * p.maxHp), ab.name);
+    if (ab.healPercent) return this.healPlayer(p, Math.round((isPotion(id) ? potionShare(p, this.cfg) : ab.healPercent) * p.maxHp), ab.name);
     if (ab.energyPercent) {
-      const amount = Math.min(ab.energyPercent * p.maxEnergy, p.maxEnergy - p.energy);
+      const amount = Math.min(potionShare(p, this.cfg) * p.maxEnergy, p.maxEnergy - p.energy);
       p.energy += amount;
       return this.emit({ type: 'energized', targetId: p.id, amount, ability: ab.name });
     }
@@ -1305,7 +1305,7 @@ export class Game {
       if (structure === 'cryptDoor' || structure === 'cryptExit' || structure === 'tomb') return this.useCrypt(p, t);
       if (structure === 'mineDoor' || structure === 'mineExit') return this.useMine(p, t);
       if (structure === 'campfire' && !this.state.flags.fireLit) return this.startFire(p, t);
-      if (t.id === 'forge' && !this.state.flags.fireLit) return this.emit({ type: 'notice', message: this.cfg.zone.fire.coldForge, tone: 'info' });
+      if ((t.id === 'forge' || t.id === 'cauldron') && !this.state.flags.fireLit) return this.emit({ type: 'notice', message: this.cfg.zone.fire.unlit, tone: 'info' });
       if (structure === 'strongbox') return this.tryStrongbox(p, t);
       if (structure === 'job') return this.startJob(p, t);
       this.emit({ type: 'openPanel', entityId: p.id, panel: structure, structureId: t.id });
@@ -1465,10 +1465,8 @@ export class Game {
     for (const e of Object.values(this.state.entities)) if (e.type === 'enemy' && e.state === 'dead' && this.sentAway(e)) e.respawnAt = null;
   }
 
-  /** Nothing takes the place of a spider whose nest is gone, or of a goblin whose totem is. */
+  /** Nothing takes the place of a spider whose nest is gone. */
   private sentAway(e: EnemyEntity) {
-    const camp = this.cfg.zone.camps.find((c) => c.id === e.packId);
-    if (camp) return !!camp.totem && this.state.jobs.includes(camp.totem);
     if (e.enemyType !== 'spider') return false;
     const { nest } = this.cfg.zone.mine.interior.spiders[Number(e.id.slice('spider-'.length))];
     return !!nest && this.state.jobs.includes(nest);
@@ -1686,12 +1684,12 @@ export class Game {
   // ------------------------------------------------------------------------
   // The camp: chest, forge and workbench
 
-  /** The forge or the workbench, if the player is close enough to it and it can be used. */
+  /** The forge, the workbench or the cauldron, if the player is close enough to it and it can be used. */
   private shopAt(p: PlayerEntity, id: ShopId) {
     const at = this.entity(id);
     if (at?.type !== 'structure' || at.unbuilt) return void this.error(p, 'You need to build that first');
     if (!this.near(p, id)) return void this.error(p, 'Too far away');
-    if (id === 'forge' && !this.state.flags.fireLit) return void this.error(p, 'Light the campfire first');
+    if (id !== 'workbench' && !this.state.flags.fireLit) return void this.error(p, 'Light the campfire first');
     return this.cfg.shops[id];
   }
 
@@ -1709,7 +1707,7 @@ export class Game {
     if (!at || !this.canMake(p, output, madeAtOnce(p, at.shop.skill, at.w, this.cfg), at.w.input)) return;
     // The anvil from home saves a hit on whatever is forged.
     const blows = MAKING_BLOWS - +quickHands(p, at.shop.skill, this.cfg) - +(id === 'forge' && this.state.flags.orderFilled);
-    this.beginBlows(p, id === 'forge' ? 'forge' : 'build', at.shop.verb, blows, { targetId: id, making: output });
+    this.beginBlows(p, id === 'forge' ? 'forge' : id === 'cauldron' ? 'brew' : 'build', at.shop.verb, blows, { targetId: id, making: output });
   }
 
   private finishMaking(p: PlayerEntity, id: ShopId, output: Wares) {
