@@ -5,15 +5,15 @@ import { holds } from '../../core/interact';
 import { SKILLS, type GameState, type SkillId } from '../../core/types';
 import { config, gameStore, localPlayer, onGameEvent, setUi, useGame, useUi } from '../store';
 import { MAT_ICON } from './Frames';
-import { CloverIcon, FistIcon, HammerIcon, HeartwoodIcon, LockIcon, PeltIcon, PickaxeIcon, PurseIcon, SatchelIcon, SprintIcon } from './icons';
+import { CloverIcon, HammerIcon, HeartwoodIcon, LockIcon, PeltIcon, PickaxeIcon, PurseIcon, SatchelIcon, SprintIcon } from './icons';
 import { Modal } from './Panels';
 
 export const SKILL_ICON: Record<SkillId, ReactNode> = { woodcutting: MAT_ICON.ironAxe, mining: <PickaxeIcon />, smithing: <HammerIcon />, crafting: <PeltIcon /> };
 const PERK_ICON: Record<Exclude<PerkKind, 'recipe'>, ReactNode> = {
   lucky: <CloverIcon />,
-  strong: <FistIcon />,
   yield: <SatchelIcon />,
   clean: <HeartwoodIcon />,
+  windfall: MAT_ICON.wood,
   rich: MAT_ICON.ore,
   thrift: <PurseIcon />,
   quick: <SprintIcon />,

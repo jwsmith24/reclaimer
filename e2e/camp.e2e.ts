@@ -42,6 +42,8 @@ test('heartwood is chopped in the north, sent home in the crate, and answered wi
   await play.give([{ item: 'ironAxe', count: 1 }]);
   await page.evaluate(() => {
     const { game } = window.__reclaimer;
+    // No windfall, so that what is counted is always the same
+    game.cfg.skills.skills.woodcutting.richFind!.each = 0;
     const { trees } = (game as unknown as { world: { trees: { x: number; z: number; heart?: boolean }[] } }).world;
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') e.state = 'dead';
     const treeIndex = trees.findIndex((t) => t.heart);

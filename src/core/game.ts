@@ -1,7 +1,7 @@
 // The game core: owns all state, validates intents, runs a fixed 10 Hz tick,
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
-import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, thrift } from './skills';
+import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, richFind, thrift } from './skills';
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
@@ -1633,10 +1633,10 @@ export class Game {
   private harvest(p: PlayerEntity, nc: NodeConfig): number {
     let count = this.randInt(nc.yieldMin, nc.yieldMax) + extraYield(p, nc, this.cfg);
     if (nc.skill) {
-      const { richFind } = this.cfg.skills.skills[nc.skill];
-      if (richFind && levelOf(p, nc.skill, this.cfg) >= richFind.level && this.rand() < richFind.chance) {
+      const chance = richFind(p, nc.skill, this.cfg);
+      if (chance && this.rand() < chance) {
         count *= 2;
-        this.emit({ type: 'notice', message: 'Motherlode! Double ore.', tone: 'good' });
+        this.emit({ type: 'notice', message: nc.skill === 'mining' ? 'Motherlode! Double ore.' : 'Windfall! Double wood.', tone: 'good' });
       }
     }
     const added = bagAdd(p.bag, nc.material, count, this.cfg.player.stackSize);

@@ -368,7 +368,7 @@ export const gearStat = (g: GearId) => {
 
 export const upgradeStat = (u: UpgradeId) => {
   const { bagSlots, pickTier } = config.items.upgrades[u];
-  return pickTier ? (pickTier > 2 ? 'mines fastest' : 'mines much faster, and can break dark iron') : `+${bagSlots} bag slots`;
+  return pickTier ? (pickTier > 2 ? 'mines fastest' : 'mines faster, and can break dark iron') : `+${bagSlots} bag slots`;
 };
 
 const gearTip = (g: GearId, action: string) => {

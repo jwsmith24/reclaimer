@@ -287,8 +287,6 @@ export interface SkillConfig {
   name: string;
   /** How to get better at it. */
   how: string;
-  /** Levels at which everything takes a blow less, and at which it gives one more. */
-  fewerBlows?: number[];
   extraYield?: number[];
   /** Each of these levels makes it this much likelier that a swing counts twice. */
   luckySwing?: { levels: number[]; each: number };
@@ -300,8 +298,8 @@ export interface SkillConfig {
   quickHands?: number;
   /** From this level on, a heartwood pine gives one more length. */
   cleanHeartwood?: number;
-  /** From this level on, how likely a rock is to hold twice as much. */
-  richFind?: { level: number; chance: number };
+  /** Each of these levels makes it this much likelier that a tree or rock gives twice as much. */
+  richFind?: { levels: number[]; each: number };
 }
 
 export interface SkillsConfig {

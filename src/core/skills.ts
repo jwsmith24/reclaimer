@@ -27,13 +27,13 @@ export function bestPick(p: PlayerEntity, cfg: GameConfig): UpgradeId | null {
 export const axeTier = (p: PlayerEntity, cfg: GameConfig) => cfg.items.gear[bestAxe(p, cfg)!]?.axeTier ?? 1;
 export const pickTier = (p: PlayerEntity, cfg: GameConfig) => cfg.items.upgrades[bestPick(p, cfg)!]?.pickTier ?? 1;
 
-/** How many blows something takes from start to finish. */
+/** How many blows something takes from start to finish. Only a better tool makes it fewer: skill brings luck instead, so that work never turns into one swing. */
 export function blowsFor(p: PlayerEntity, nc: NodeConfig, cfg: GameConfig): number {
   if (!nc.blows || !nc.skill) return 0;
   const tier = nc.skill === 'woodcutting' ? axeTier(p, cfg) : pickTier(p, cfg);
   // The best that is listed for a tool of this tier or a lesser one
   const base = Math.min(...Object.entries(nc.blows).filter(([t]) => Number(t) <= tier).map(([, n]) => n));
-  return Math.max(1, base - reached(cfg.skills.skills[nc.skill].fewerBlows, levelOf(p, nc.skill, cfg)));
+  return base;
 }
 
 /** How many come of it on top of the usual. */
@@ -48,13 +48,14 @@ export function extraYield(p: PlayerEntity, nc: NodeConfig, cfg: GameConfig): nu
 /** Whether the player is good enough yet to make something. */
 export const canWork = (p: PlayerEntity, shop: ShopConfig, w: WareConfig, cfg: GameConfig) => levelOf(p, shop.skill, cfg) >= (w.level ?? 1);
 
-/** How likely a swing is to count twice, and how likely making something is to use up nothing. */
-const chance = (p: PlayerEntity, skill: SkillId, of: 'luckySwing' | 'thrift', cfg: GameConfig) => {
+/** How likely a swing is to count twice, a tree or rock to give twice as much, and making something to use up nothing. */
+const chance = (p: PlayerEntity, skill: SkillId, of: 'luckySwing' | 'thrift' | 'richFind', cfg: GameConfig) => {
   const { levels, each } = cfg.skills.skills[skill][of] ?? { levels: [], each: 0 };
   return reached(levels, levelOf(p, skill, cfg)) * each;
 };
 export const luckySwing = (p: PlayerEntity, skill: SkillId, cfg: GameConfig) => chance(p, skill, 'luckySwing', cfg);
 export const thrift = (p: PlayerEntity, skill: SkillId, cfg: GameConfig) => chance(p, skill, 'thrift', cfg);
+export const richFind = (p: PlayerEntity, skill: SkillId, cfg: GameConfig) => chance(p, skill, 'richFind', cfg);
 export const quickHands = (p: PlayerEntity, skill: SkillId, cfg: GameConfig) => levelOf(p, skill, cfg) >= (cfg.skills.skills[skill].quickHands ?? Infinity);
 
 /** How many of a thing one go at making it gives. */
@@ -63,7 +64,7 @@ export function madeAtOnce(p: PlayerEntity, skill: SkillId, w: WareConfig, cfg: 
   return (w.count ?? 1) + (more ? reached(more.levels, levelOf(p, skill, cfg)) * more.each : 0);
 }
 
-export type PerkKind = 'arrows' | 'lucky' | 'strong' | 'yield' | 'clean' | 'rich' | 'thrift' | 'quick' | 'recipe';
+export type PerkKind = 'arrows' | 'lucky' | 'yield' | 'clean' | 'windfall' | 'rich' | 'thrift' | 'quick' | 'recipe';
 export interface Perk {
   level: number;
   kind: PerkKind;
@@ -85,10 +86,9 @@ export function perksOf(skill: SkillId, cfg: GameConfig): Perk[] {
   const [thing, stuff] = wood ? ['tree', 'wood'] : ['rock', 'ore'];
   const perks: Perk[] = [
     ...(s.luckySwing?.levels ?? []).map((level, i) => ({ level, kind: 'lucky' as const, name: 'Lucky Swing', text: `${percent(s.luckySwing!.each * (i + 1))} chance for a swing to count twice` })),
-    ...(s.fewerBlows ?? []).map((level, i) => ({ level, kind: 'strong' as const, name: 'Strong Arm', text: `Every ${thing} takes ${i + 1} fewer ${i ? 'swings' : 'swing'}` })),
     ...(s.extraYield ?? []).map((level, i) => ({ level, kind: 'yield' as const, name: 'Big Haul', text: `+${i + 1} ${stuff} from every ${thing}` })),
     ...(s.cleanHeartwood ? [{ level: s.cleanHeartwood, kind: 'clean' as const, name: 'Clean Cut', text: '+1 heartwood from every heartwood pine' }] : []),
-    ...(s.richFind ? [{ level: s.richFind.level, kind: 'rich' as const, name: 'Motherlode', text: `${percent(s.richFind.chance)} chance for a rock to give double ore` }] : []),
+    ...(s.richFind?.levels ?? []).map((level, i) => ({ level, kind: wood ? ('windfall' as const) : ('rich' as const), name: wood ? 'Windfall' : 'Motherlode', text: `${percent(s.richFind!.each * (i + 1))} chance for a ${thing} to give double ${stuff}` })),
     ...(s.thrift?.levels ?? []).map((level, i) => ({ level, kind: 'thrift' as const, name: 'Nothing Wasted', text: `${percent(s.thrift!.each * (i + 1))} chance to use no materials` })),
     ...(s.moreArrows?.levels ?? []).map((level, i) => ({ level, kind: 'arrows' as const, name: 'Full Quiver', text: `+${s.moreArrows!.each * (i + 1)} arrows every time you make them` })),
     ...(s.quickHands ? [{ level: s.quickHands, kind: 'quick' as const, name: 'Quick Hands', text: 'Making things takes 1 fewer hit' }] : []),

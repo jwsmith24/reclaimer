@@ -681,7 +681,7 @@ describe('the Iron Axe', () => {
     teleport(tree.x + 2, tree.z);
     game.handle({ type: 'interact', entityId: p().id, treeIndex: i });
     expect(p().cast?.kind).toBe('gather');
-    advance(6500);
+    advance(7500);
     const wood = p().bag.find((s) => s?.item === 'wood')!.count;
     expect(wood).toBeGreaterThanOrEqual(5);
     expect(game.state.felledTrees[i]).toBeGreaterThan(0);

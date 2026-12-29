@@ -91,9 +91,9 @@ You make things with your own hands: three blows of the hammer, and moving away 
 
 There are four, and you get better at each by doing it, up to level 10: woodcutting, mining, smithing and crafting. There is none for fighting, where what you wear and what you do are all that counts.
 
-- **Tools say what you can cut, and skill says how well.** Every tree and rock takes a number of swings, fewer with a better tool and at some levels. What has been cut stays cut if you are called away.
+- **Tools say what you can cut, and skill says how well.** Every tree and rock takes a number of swings, fewer with a better tool. Skill never makes it fewer, or the best tools would end in a single swing. It brings luck and bigger hauls instead. What has been cut stays cut if you are called away.
 - Harder work teaches more, and so does making something for the first time.
-- Every level unlocks something: a recipe, a swing less, more from every tree and rock, a chance for a swing to count twice, a chance to use up no materials, bigger batches of arrows, and so on. They are listed in `src/config/skills.json`.
+- Every level unlocks something: a recipe, more from every tree and rock, a chance for a swing to count twice, a chance for a tree or rock to give double, a chance to use up no materials, bigger batches of arrows, and so on. They are listed in `src/config/skills.json`.
 - While you work, a bar shows how far off the next level is and what it brings. The skills panel (K) shows everything each skill unlocks, with what you have and what comes next. Recipes you still have to find in the world stay secret there.
 
 Tips:
