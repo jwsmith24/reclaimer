@@ -7,7 +7,7 @@ import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isGear, isRelic, isStored, STORED, S
 import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 /**
  * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
  * learn and nobody had ordered anything, and there is no making this game of that. In 7, Crafting was
@@ -24,6 +24,11 @@ const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, u
     return JSON.parse(JSON.stringify(now).replaceAll('"morvaneAmulet"', '"waystone"'));
   },
   8: (old) => JSON.parse(JSON.stringify(old).replaceAll('"broadBlade"', '"darkIronBlade"')),
+  // Camps used to be built from nothing, starting with the fire.
+  10: (old) => {
+    const flags = old.flags as Record<string, unknown> | undefined;
+    return { ...old, flags: { ...flags, campUp: flags?.fireLit === true || arr(old.built).length > 0 } };
+  },
   9: (old) => {
     // Burning the goblins' totem used to end them for good.
     const dead = Object.entries((old.dead ?? {}) as Record<string, unknown>).filter(([id]) => !id.startsWith('clearing-') || !arr(old.jobs).includes('goblin-totem'));
@@ -193,11 +198,11 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       strongboxOpened: flags.strongboxOpened === true,
       tombUnsealed: flags.tombUnsealed === true || flags.waystoneFound === true,
       waystoneFound: flags.waystoneFound === true,
-      fireLit: flags.fireLit === true,
+      campUp: flags.campUp === true,
       orderFilled: flags.orderFilled === true,
     },
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
-    built: cfg.zone.structures.filter((x) => (x.build || x.with) && arr(s.built).includes(x.id)).map((x) => x.id),
+    built: cfg.zone.structures.filter((x) => x.build && arr(s.built).includes(x.id)).map((x) => x.id),
     sent: Object.fromEntries(cfg.zone.order.lines.map((l) => [l.material, int(obj(s.sent)[l.material], l.count)])),
     parcels: cfg.zone.order.lines.map((l) => l.material).filter((m) => arr(s.parcels).includes(m)),
     waymark: obj(s.waymark).pos ? { pos: vec(obj(s.waymark).pos), yaw: num(obj(s.waymark).yaw, 0, -100, 100) } : null,

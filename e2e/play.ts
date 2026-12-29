@@ -81,12 +81,27 @@ export class Play {
   /** Begins a new game, with the camp up and the fire lit unless it is about how that comes about. */
   async start(name = '', from: 'camp' | 'cold' = 'camp') {
     await this.page.goto('/');
+    await this.wake();
     await this.begin(name);
     if (from === 'camp') await this.page.evaluate(() => void (window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'buildCamp' } })));
   }
 
-  /** Gives the mage a name, and goes in. */
+  /** The first press, which lets the music start. */
+  async wake() {
+    await this.press(this.page.locator('.intro-start'));
+  }
+
+  /** From the title: into the shop, a name for the mage, and out the other side. */
   async begin(name = '') {
+    await this.press(this.page.getByRole('button', { name: 'New Game' }));
+    await this.takeOn(name);
+  }
+
+  /** From the door of the shop to the far side of the gate. */
+  async takeOn(name = '') {
+    await this.press(this.page.getByRole('button', { name: 'Go in' }));
+    // Not waiting for him to look up
+    await this.press(this.page.locator('.intro.talk.ready'));
     await this.page.locator('#player-name').fill(name);
     await this.press(this.page.locator('.intro-sign button'));
     await this.press(this.page.getByRole('button', { name: 'Skip' }));
@@ -104,6 +119,7 @@ export class Play {
   /** Closes the game and opens it again, then goes on from what was saved. */
   async comeBack() {
     await this.page.reload();
+    await this.wake();
     await this.press(this.page.getByRole('button', { name: 'Continue' }));
     await expect(this.page.locator('.intro')).toHaveCount(0);
   }

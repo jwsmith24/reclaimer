@@ -29,13 +29,14 @@ export const ALL_MODELS = [
   ...[
     ...['campfire', 'campfire_big', 'log_seat', 'chest', 'barrel', 'crate', 'crate_open', 'gate', 'sacks'],
     ...['forge', 'lump_anvil', 'hammer', 'pack', 'workbench', 'cauldron', 'cauldron_dark', 'paddle', 'tan_frame', 'hide_scraped', 'map_table'],
-    ...['road_camp', 'tent', 'tent_torn', 'totem', 'mine', 'mine_boards', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
+    ...['road_camp', 'tent', 'tent_torn', 'totem', 'mine', 'mine_boards', 'digging', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
   ...[
     ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
     ...['tomb', 'tomb_lid'],
   ].map((n) => `crypt/${n}.glb`),
   ...['glowcap', 'glowcap_cut', 'arrow', 'cocoon', 'nest', 'nest_burnt'].map((n) => `mine/${n}.glb`),
+  'shop/bottle.glb',
 ];
 
 // Download progress for the loading overlay. GLTFLoader reports through the default manager.

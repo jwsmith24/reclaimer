@@ -1914,18 +1914,120 @@ button.glow {
   padding-bottom: 12px;
   border-bottom: 1px solid rgba(201, 163, 106, 0.4);
 }
+/* The very first thing. All of it can be pressed. */
+.intro-start {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 26px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(ellipse at center, rgba(14, 12, 9, 0.35) 0%, rgba(8, 7, 5, 0.8) 85%);
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #e8dcc4;
+  text-shadow: 0 1px 3px #000;
+  pointer-events: auto;
+}
+.intro-name {
+  font-size: clamp(34px, 9vw, 64px);
+  letter-spacing: 0.16em;
+  margin-right: -0.16em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+}
+.intro-press {
+  font-size: 19px;
+  animation: intro-press 2.4s ease-in-out infinite alternate;
+}
+@keyframes intro-press {
+  from { opacity: 0.4; }
+  to { opacity: 1; }
+}
+/* The title: one button below the other, and the world behind. */
+.intro.title {
+  background: radial-gradient(ellipse at center, rgba(14, 12, 9, 0.35) 0%, rgba(8, 7, 5, 0.8) 85%);
+}
+.intro-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  width: min(340px, 80vw);
+  margin: 34px auto 0;
+}
+.intro-menu button {
+  margin: 0;
+  padding: 12px 20px;
+  font-size: 19px;
+}
+.intro-menu small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  opacity: 0.8;
+}
+/* What brings you there: a few words, and a notice nailed to a door. */
+.intro.reading {
+  background: #0b0906;
+}
+.intro.reading .intro-choices {
+  opacity: 0;
+  animation: intro-line 1.4s ease-out 3s forwards;
+}
+.intro-notice {
+  position: relative;
+  box-sizing: border-box;
+  width: min(360px, 82vw);
+  margin: 26px auto 0;
+  padding: 26px 26px 18px;
+  color: #33230f;
+  text-shadow: none;
+  background: radial-gradient(ellipse at 40% 30%, #e3cf9f 0%, #cfb67f 70%, #a98c56 100%);
+  box-shadow: 0 6px 22px #000;
+  transform: rotate(-1.4deg);
+  opacity: 0;
+  animation: intro-line 1.6s ease-out 1.6s forwards;
+}
+.intro-notice::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #a8a096, #2c2722 70%);
+  box-shadow: 1px 3px 3px rgba(0, 0, 0, 0.5);
+}
+.intro-notice h2 {
+  margin: 6px 0 10px;
+  font-size: 27px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.intro-notice p {
+  margin: 0 0 9px;
+  font-size: 16px;
+  line-height: 1.4;
+}
 /* In the shop he stands behind the counter, and what he says is along the bottom. */
 .intro.talk {
   place-items: end center;
   background: linear-gradient(to top, rgba(8, 7, 5, 0.92) 0%, rgba(8, 7, 5, 0.7) 24%, transparent 50%);
 }
+/* Black until his shop has loaded, and then you see where you are, slowly. */
 .intro.talk::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   background: #000;
-  transition: opacity 1.2s ease 0.2s;
+  transition: opacity 2.2s ease 0.3s;
 }
 .intro.talk.ready::before {
   opacity: 0;
@@ -1952,6 +2054,18 @@ button.glow {
   align-items: center;
   margin-top: 16px;
 }
+.intro.talk .intro-choices,
+.intro.talk .intro-who {
+  opacity: 0;
+  animation: intro-line 1.4s ease-out 1.6s forwards;
+}
+.intro.talk .intro-who {
+  animation-delay: 0s;
+}
+/* It takes a moment for the gate to open. */
+.intro.talk .intro-choices.waits {
+  animation-delay: 2.8s;
+}
 .intro.talk .intro-sign {
   margin-top: 14px;
 }
@@ -1964,12 +2078,12 @@ button.glow {
   line-height: 1.55;
   margin: 0 0 14px;
   opacity: 0;
-  animation: intro-line 1.2s ease-out forwards;
+  animation: intro-line 1.6s ease-out 0.3s forwards;
 }
 .intro-sign {
   margin-top: 20px;
   opacity: 0;
-  animation: intro-line 1.2s ease-out 0.5s forwards;
+  animation: intro-line 1.4s ease-out 1.3s forwards;
 }
 .intro-sign label {
   font-size: 12px;
@@ -2442,13 +2556,6 @@ body {
   line-height: 14px;
   font-size: 10px;
 }
-/* Work is there to be seen, so on a small screen its bar is only a line. */
-.touch .player-cast .bar.gather {
-  height: 7px;
-}
-.touch .player-cast .gather .bar-text {
-  display: none;
-}
 .touch .modal {
   transform: translate(-50%, -50%);
   max-height: calc(100vh - 16px);
@@ -2500,6 +2607,12 @@ body {
 }
 .touch .intro-card {
   margin: auto;
+}
+.touch .intro-start {
+  display: grid;
+}
+.touch .intro.talk .intro-line {
+  font-size: 18px;
 }
 /* Along the bottom here too, or it would be over his face. */
 .touch .intro.talk .intro-card {

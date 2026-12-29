@@ -220,7 +220,7 @@ describe('moving stacks', () => {
 describe('making and breaking down', () => {
   const at = (id: string) => {
     const s = setup();
-    s.game.state.flags.fireLit = true;
+    s.game.state.flags.campUp = true;
     const { pos } = s.game.state.entities[id];
     s.teleport(pos.x, pos.z + 1.5);
     s.game.drainEvents();
@@ -462,7 +462,7 @@ describe('equipment', () => {
   it('lets somebody who has lost everything make another blade out of next to nothing', () => {
     const { game, p, teleport, make } = setup();
     p().equipment.mainHand = null;
-    game.state.flags.fireLit = true;
+    game.state.flags.campUp = true;
     const { pos } = game.state.entities.forge;
     teleport(pos.x - 2, pos.z);
     p().bag[0] = { item: 'ore', count: 2 };
@@ -647,7 +647,7 @@ describe('stash', () => {
     game.state.stash.wood = 100;
     game.drainEvents();
     game.handle({ type: 'withdraw', entityId: p().id, item: 'wood', count: 100 });
-    expect(game.state.stash.wood).toBe(60);
+    expect(game.state.stash.wood).toBe(100 - (game.cfg.player.bagSlots - 2) * 10);
     expect(errors(game.drainEvents())).toContain('Bag full');
   });
 });
@@ -1028,10 +1028,10 @@ describe('Wolfhide Satchel', () => {
     order();
     expect(game.state.stash.pelt).toBe(14);
     expect(errors(game.drainEvents())).toEqual(['You already have one']);
-    expect(p().bag).toHaveLength(9);
+    expect(p().bag).toHaveLength(game.cfg.player.bagSlots + 3);
     expect(p().bag[0]).toEqual({ item: 'wood', count: 3 });
     (game as unknown as { killPlayer(p: PlayerEntity): void }).killPlayer(p());
-    expect(p().bag).toHaveLength(9);
+    expect(p().bag).toHaveLength(game.cfg.player.bagSlots + 3);
   });
 });
 
@@ -1044,7 +1044,7 @@ describe('Roast Wolf', () => {
     const food = game.cfg.items.food.roastMeat;
     const { maxHealth, restingEnergyRegenPerSecond } = game.cfg.player;
     game.state.stash.meat = 2;
-    game.state.flags.fireLit = true;
+    game.state.flags.campUp = true;
     const fire = Object.values(game.state.entities).find((e) => e.type === 'structure' && e.structure === 'campfire')!;
     teleport(fire.pos.x, fire.pos.z + 2);
     for (let i = 0; i < 3; i++) game.handle({ type: 'craft', entityId: p().id, item: 'roastMeat' });

@@ -1,7 +1,7 @@
 // The game core: owns all state, validates intents, runs a fixed 10 Hz tick,
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
-import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift, quickBite, doubleCatch, rareCatch } from './skills';
+import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift, slipChance, doubleCatch, rareCatch } from './skills';
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
@@ -235,6 +235,7 @@ export class Game {
       if (e.type === 'structure' && ((e.structure === 'tomb' && save.flags.waystoneFound) || (e.structure === 'strongbox' && save.flags.strongboxOpened) || state.jobs.includes(e.id))) e.spent = true;
       if (e.type === 'structure' && e.structure === 'parcel') e.spent = !state.parcels.length;
     }
+    if (save.flags.campUp) this.pitch();
     for (const [i, t] of Object.entries(save.trees)) if (this.world.trees[Number(i)]) state.felledTrees[Number(i)] = at(t);
     if (save.explored.length === map.explored.length) map.explored = Array.from(save.explored, (c) => (c === '1' ? 1 : 0));
     this.clearSites();
@@ -418,7 +419,6 @@ export class Game {
     const r = this.cfg.items.campfireRecipes.find((x) => x.output === item);
     if (!r) return;
     if (!this.near(p, 'campfire')) return this.error(p, 'You need to be at the campfire');
-    if (!this.state.flags.fireLit) return this.error(p, 'Light the campfire first');
     this.make(p, item, r.count, r.cost);
   }
 
@@ -507,7 +507,7 @@ export class Game {
     if (resting && p.hp < p.maxHp) {
       p.hp = Math.min(p.maxHp, p.hp + p.maxHp * pc.healthRegenPercentPerSecond * recovery * dt);
     }
-    if (this.state.flags.fireLit && this.world.inTown(p.pos) && !engaged) {
+    if (this.state.flags.campUp && this.world.inTown(p.pos) && !engaged) {
       p.hp = p.maxHp;
       p.energy = p.maxEnergy;
     }
@@ -762,7 +762,7 @@ export class Game {
         p.cast = null;
         const s = this.entity(c.targetId);
         if (c.making) return this.finishMaking(p, c.targetId as ShopId, c.making);
-        if (s?.type === 'structure' && s.unbuilt) return this.finishBuilding(p, s);
+        if (s?.type === 'structure' && s.unbuilt) return s.structure === 'campfire' ? this.setCamp(p) : this.finishBuilding(p, s);
         if (c.treeIndex !== undefined) this.finishChop(p, c.treeIndex);
         else if (s?.type === 'structure') this.finishOpening(p, s);
         else this.finishGather(p, c.targetId);
@@ -1305,12 +1305,11 @@ export class Game {
     if (t.type === 'bag') return this.pickUpBag(p, t);
     if (t.type === 'structure') {
       const { structure } = t;
+      if (t.unbuilt && structure === 'campfire') return this.startCamp(p, t);
       if (t.unbuilt) return this.emit({ type: 'openPanel', entityId: p.id, panel: 'site', structureId: t.id });
       if (structure === 'tent') return;
       if (structure === 'cryptDoor' || structure === 'cryptExit' || structure === 'tomb') return this.useCrypt(p, t);
       if (structure === 'mineDoor' || structure === 'mineExit') return this.useMine(p, t);
-      if (structure === 'campfire' && !this.state.flags.fireLit) return this.startFire(p, t);
-      if (t.id === 'forge' && !this.state.flags.fireLit) return this.emit({ type: 'notice', message: this.cfg.zone.fire.unlit, tone: 'info' });
       if (structure === 'strongbox') return this.tryStrongbox(p, t);
       if (structure === 'job') return this.startJob(p, t);
       if (structure === 'parcel') return this.startParcel(p, t);
@@ -1325,31 +1324,39 @@ export class Game {
     else if (s.structure === 'strongbox') this.openStrongbox(p, s);
     else if (s.structure === 'job') this.finishJob(s);
     else if (s.structure === 'parcel') this.openParcel(p, s);
-    else if (s.structure === 'campfire') this.lightFire(p);
+    else if (s.structure === 'campfire') this.setCamp(p);
   }
 
   // ------------------------------------------------------------------------
-  // The campfire
+  // The camp the mage gave you
 
-  private startFire(p: PlayerEntity, fire: StructureEntity) {
-    const { wood, seconds, cold } = this.cfg.zone.fire;
+  private startCamp(p: PlayerEntity, fire: StructureEntity) {
     if (p.cast) return this.error(p, 'Another action is in progress');
-    if (stockOf(this.state, p, 'wood') < wood) return this.emit({ type: 'notice', message: cold, tone: 'info' });
     const { now } = this.state;
-    p.cast = { kind: 'gather', name: 'Lighting the fire', ability: null, startedAt: now, endsAt: now + seconds * 1000, targetId: fire.id };
+    p.cast = { kind: 'gather', name: 'Pulling the cork', ability: null, startedAt: now, endsAt: now + this.cfg.zone.bottle.seconds * 1000, targetId: fire.id };
   }
 
-  private lightFire(p: PlayerEntity) {
-    const { wood, lit } = this.cfg.zone.fire;
-    if (this.state.flags.fireLit || stockOf(this.state, p, 'wood') < wood) return;
-    this.state.stash.wood -= wood - bagRemove(p.bag, 'wood', wood);
-    this.state.flags.fireLit = true;
-    this.emit({ type: 'fireLit' });
-    this.emit({ type: 'notice', message: lit, tone: 'good' });
+  private setCamp(p: PlayerEntity) {
+    if (this.state.flags.campUp) return;
+    this.pitch();
+    this.emit({ type: 'campUp' });
+    this.emit({ type: 'notice', message: this.cfg.zone.bottle.up, tone: 'good' });
+    // Out from under whatever came up here
+    this.placePlayer(p, p.pos, p.yaw);
+  }
+
+  /** Everything that was in the bottle is where it belongs. */
+  private pitch() {
+    this.state.flags.campUp = true;
+    for (const c of this.cfg.zone.structures) {
+      const s = this.entity(c.id);
+      if (c.camp && s?.type === 'structure') this.stand(s);
+    }
+    this.clearSites();
   }
 
   // ------------------------------------------------------------------------
-  // Putting up the camp
+  // Building the rest of it
 
   /** The part of the camp by this id, if it can be put up. Says why not. */
   private siteAt(p: PlayerEntity, id: string) {
@@ -1370,20 +1377,12 @@ export class Game {
     const site = this.siteAt(p, st.id);
     if (!site) return;
     for (const [m, n] of Object.entries(site.build.cost) as [Material, number][]) this.state.stash[m] -= n - bagRemove(p.bag, m, n);
-    this.putUp(st.id);
+    this.stand(st);
+    this.emit({ type: 'built', structureId: st.id });
+    this.clearSites();
     // Out from under it
     this.placePlayer(p, p.pos, p.yaw);
     this.emit({ type: 'notice', message: `${st.name} built. ${site.build.does}`, tone: 'good' });
-  }
-
-  private putUp(id: string) {
-    for (const c of this.cfg.zone.structures) {
-      const s = this.entity(c.id);
-      if ((c.id !== id && c.with !== id) || s?.type !== 'structure') continue;
-      this.stand(s);
-      this.emit({ type: 'built', structureId: c.id });
-    }
-    this.clearSites();
   }
 
   private stand(s: StructureEntity) {
@@ -1722,7 +1721,7 @@ export class Game {
     if (!at) return this.error(p, 'You need more open water');
     const inRipples = ripples.some((r) => dist(r, at) <= f.ripples.radius);
     const [least, most] = inRipples ? f.ripples.biteAfter : f.biteAfter;
-    const bitesAt = now + (least + this.rand() * (most - least)) * (1 - quickBite(p, this.cfg)) * 1000;
+    const bitesAt = now + (least + this.rand() * (most - least)) * 1000;
     p.cast = { kind: 'gather', name: 'Fishing', ability: null, startedAt: now, endsAt: bitesAt + f.biteSeconds * 1000, targetId: null, fishing: { at, ripples: inRipples, bitesAt, bitten: false } };
     this.emit({ type: 'lineCast', at: { ...at } });
   }
@@ -1743,10 +1742,11 @@ export class Game {
     this.error(p, why);
   }
 
-  /** In time it is a catch. Before that it scares the fish off. */
+  /** In time it is a catch, unless it slips off. Before that it scares the fish away. */
   private reelIn(p: PlayerEntity, c: Cast) {
     const { at, bitesAt, ripples } = c.fishing!;
     if (this.state.now < bitesAt) return this.gotAway(p, at, 'Too soon');
+    if (this.rand() < slipChance(p, this.cfg)) return this.gotAway(p, at, 'It slipped the hook');
     p.cast = null;
     const { rare, catches } = this.cfg.fishing;
     let caught: { item: ItemId; xp: number } = rare;
@@ -1772,7 +1772,6 @@ export class Game {
     const at = this.entity(id);
     if (at?.type !== 'structure' || at.unbuilt) return void this.error(p, 'You need to build that first');
     if (!this.near(p, id)) return void this.error(p, 'Too far away');
-    if (id !== 'workbench' && !this.state.flags.fireLit) return void this.error(p, 'Light the campfire first');
     return this.cfg.shops[id];
   }
 
@@ -1973,7 +1972,7 @@ export class Game {
         this.emit({ type: 'notice', message: 'Debug: the mine is open.', tone: 'info' });
         return;
       case 'buildCamp':
-        this.state.flags.fireLit = true;
+        this.pitch();
         for (const s of Object.values(this.state.entities)) if (s.type === 'structure' && s.unbuilt) this.stand(s);
         this.clearSites();
         return this.placePlayer(p, p.pos, p.yaw);
@@ -2010,7 +2009,7 @@ export class Game {
         }
         if (a.to === 'spiderRocks') {
           const { spiderRocks } = this.cfg.zone;
-          const at = { x: spiderRocks.x - 14, z: spiderRocks.z - 10 };
+          const at = { x: spiderRocks.x - 18, z: spiderRocks.z - 4 };
           return this.placePlayer(p, at, yawTo(at, spiderRocks));
         }
         // On the trail to the crypt, short of its goblins.

@@ -36,11 +36,11 @@ function underWay() {
   state.sent = { heartwood: 4, darkIron: 2 };
   state.waymark = { pos: { x: 20, z: 80 }, yaw: 1 };
   game.handle({ type: 'debug', entityId: p.id, action: { kind: 'buildCamp' } });
-  p.bag = [{ item: 'ore', count: 7 }, null, { item: 'burialSword', count: 2 }, null, null, null, null, null, { item: 'mineKey', count: 1 }];
+  p.bag = [{ item: 'ore', count: 7 }, null, { item: 'burialSword', count: 2 }, null, null, null, null, null, { item: 'mineKey', count: 1 }, null, null, null];
   Object.assign(p.equipment, { mainHand: 'ironBlade', neck: 'waystone', ranged: 'huntersBow' });
   Object.assign(p, { quiver: 12, deaths: 2, hp: 140, pos: { x: 3, z: 40 }, yaw: 1, cooldowns: { waystone: START + 900_000, kick: START - 5 } });
   Object.assign(state.stash, { wood: 12, silk: 3 });
-  Object.assign(state.flags, { fireLit: true, tombUnsealed: true, waystoneFound: true });
+  Object.assign(state.flags, { campUp: true, tombUnsealed: true, waystoneFound: true });
   state.map.explored[17] = 1;
   state.felledTrees[4] = START + 100_000;
   const node = Object.values(state.entities).find((e) => e.type === 'node')!;
@@ -132,7 +132,7 @@ describe('saving', () => {
     expect(later.state.entities['bag-2']).toBeDefined();
   });
 
-  it('starts again at the way in when saved underground, and at the gate or the tent when saved nowhere', () => {
+  it('starts again at the way in when saved underground, and at the gate or in camp when saved nowhere', () => {
     const { game } = at(START);
     const { interior } = cfg.zone.crypt;
     const save = game.save();
@@ -140,7 +140,7 @@ describe('saving', () => {
     expect(hero(reopen(save, START).game).pos).toEqual({ x: interior.entry.x, z: interior.entry.z });
     save.hero.pos = { x: 0, z: 9999 };
     expect(hero(reopen(save, START).game).pos).toEqual(hero(game).pos);
-    save.built = ['tent'];
+    save.flags.campUp = true;
     expect(hero(reopen(save, START).game).pos).toMatchObject(cfg.zone.respawnPoint);
   });
 
@@ -195,7 +195,7 @@ describe('reading a save', () => {
       },
       cfg,
     ) as Save;
-    expect(save.hero.bag).toEqual([null, { item: 'wood', count: cfg.player.stackSize }, null, null, null, null]);
+    expect(save.hero.bag).toEqual([null, { item: 'wood', count: cfg.player.stackSize }, ...Array(cfg.player.bagSlots - 2).fill(null)]);
     expect(save.hero.equipment).toMatchObject({ mainHand: null, head: 'ironHelmet' });
     expect(save.stash).toMatchObject({ wood: 0, ore: 0, herb: 2 });
     const { game } = at(START);

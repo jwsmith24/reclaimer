@@ -92,7 +92,8 @@ onGameEvent((e: GameEvent) => {
       return play(e.panel === 'stash' ? 'chest' : e.panel === 'loot' ? 'take' : 'page', { volume: 0.4 });
     case 'jobDone':
       return play('slam', { volume: 0.6 });
-    case 'fireLit':
+    case 'campUp':
+      play('ward', { volume: 0.6, pitch: 1.3 });
       return playTune('questDone', { over: true });
     case 'made':
       // Iron is what all the digging was for.
@@ -119,8 +120,7 @@ onGameEvent((e: GameEvent) => {
     case 'skillUp':
       return playTune('questStart', { volume: 0.6, over: true });
     case 'built':
-      if (e.structureId !== 'map') playTune('questDone', { volume: 0.6, over: true });
-      return;
+      return playTune('questDone', { volume: 0.6, over: true });
     case 'waystone':
       return play('ward', { volume: 0.7, pitch: 0.8 });
     case 'sent':

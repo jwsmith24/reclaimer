@@ -986,6 +986,97 @@ def mine():
     save(b, "mine_boards")
 
 
+def web(b, at, across, up, r, rnd, spokes=9, rings=5):
+    """A cobweb hung in a frame of two directions, sagging, with a strand or two gone."""
+    SILK = (0.420, 0.430, 0.420)
+    at = V(at)
+    ends = []
+    for k in range(spokes):
+        a = k / spokes * math.tau + rnd.uniform(-0.15, 0.15)
+        ends.append((across * math.cos(a) + up * math.sin(a)) * r * rnd.uniform(0.8, 1.15))
+        b.tube([at, at + ends[-1]], [0.007, 0.010], 3, SILK)
+    for j in range(1, rings + 1):
+        for k in range(spokes):
+            if rnd.random() < 0.12:
+                continue
+            p, q = ends[k] * j / rings * 0.9, ends[(k + 1) % spokes] * j / rings * 0.9
+            b.tube([at + p, at + (p + q) * 0.46, at + q], [0.006] * 3, 3, SILK)
+
+
+def digging():
+    """An open cut in a rock face, given up: ledges with a ladder to them, props, a way in that has fallen in and been spun over, and a track with a cart tipped off the end. It faces +z, and is 24 across."""
+    b, rnd = Builder(), random.Random(41)
+    # The face, in ledges, and lower round the sides
+    for i, (x, z, sx, sy, h) in enumerate((
+        (-10.4, -0.6, 2.6, 2.2, 3.4), (-6.8, -1.4, 2.6, 2.2, 5.2), (-4.4, -2.6, 2.4, 2.0, 6.6), (3.0, -2.4, 2.9, 2.2, 6.0), (6.6, -1.5, 2.7, 2.2, 4.6), (10.2, -0.6, 2.7, 2.2, 3.6),
+        (-11.6, 2.6, 1.9, 2.0, 2.3), (11.4, 2.6, 2.0, 2.0, 2.5), (-12.2, 5.2, 1.2, 1.3, 1.2), (12.0, 5.2, 1.3, 1.2, 1.3), (-4.1, -0.2, 1.1, 1.0, 1.9), (1.4, -0.2, 1.0, 0.9, 1.7),
+    )):
+        boulder(b, 300 + i, sx, sy, h, 13, 3 if h > 2 else 2, G(x, -0.6, z))
+    boulder(b, 330, 4.0, 2.3, 3.0, 13, 3, G(-1.4, 3.1, -2.7))
+    # Cut square where the ore came out, with the marks still red
+    for x, y, z, sx, sy, sz in ((5.0, 0.55, 0.3, 2.9, 1.3, 1.6), (7.6, 0.4, 0.8, 2.3, 1.0, 1.5), (5.6, 1.7, -0.5, 2.6, 1.3, 1.4), (-8.0, 0.5, 0.7, 2.6, 1.2, 1.6), (-8.6, 1.6, -0.1, 2.0, 1.1, 1.3)):
+        b.block(G(x, y, z), (sx, sy, sz), mix(STONE, RUST, 0.12), rnd, rnd.uniform(-0.08, 0.08), 0.07, 0.12)
+        for _ in range(4):
+            b.block(G(x + rnd.uniform(-0.4, 0.4) * sx, y + rnd.uniform(-0.3, 0.35) * sy, z + sz * 0.49), (rnd.uniform(0.15, 0.45), rnd.uniform(0.08, 0.2), 0.1), mix(RUST, IRON, 0.3), rnd, 0, 0.2, 0.2)
+    # The way in
+    X = -1.5
+    k = (0.003, 0.003, 0.004)
+    b.add([G(X - 1.5, 0, -1.2), G(X + 1.5, 0, -1.2), G(X + 1.5, 3.2, -1.2), G(X - 1.5, 3.2, -1.2)], [k] * 4, [G(0, 0, 1)] * 4, [(0, 1, 2, 3)])
+    for z in (0.35, -0.9):
+        b.log(G(X - 1.65, -0.2, z), G(X - 1.45, 3.1, z), 0.22, 0.19, WOOD, 8, 0.2, 4, moss_to=1.4)
+        b.log(G(X + 1.65, -0.2, z), G(X + 1.5, 3.0 if z < 0 else 1.7, z), 0.22, 0.19, WOOD, 8, 0.2, 4, moss_to=1.4)
+    b.log(G(X - 2.0, 3.15, -0.9), G(X + 2.0, 3.1, -0.9), 0.22, 0.2, WOOD, 8, 0.2, 4)
+    b.log(G(X - 1.9, 3.15, 0.35), G(X + 1.5, 0.5, 0.95), 0.22, 0.2, WOOD, 8, 0.2, 5)  # the one that broke
+    for _ in range(26):
+        s = rnd.uniform(0.3, 0.85)
+        x = rnd.uniform(-1.3, 1.5)
+        b.block(G(X + x, s * 0.3 + max(0, rnd.uniform(0, 0.75) * (1 + x * 0.6)), rnd.uniform(-1.0, 0.5)), (s, s * 0.8, s), STONE, rnd, rnd.uniform(0, 3), 0.17, 0.2)
+    web(b, G(X - 0.35, 2.0, 0.42), G(1, 0, 0), G(-0.1, 1, 0), 1.15, rnd, 11, 6)
+    web(b, G(3.4, 2.6, 0.3), G(0.9, 0, 0.35), G(0, 1, 0.15), 1.0, rnd)
+    web(b, G(-5.9, 1.9, 0.95), G(0.9, 0.2, -0.2), G(0, 1, 0.2), 0.95, rnd)
+    # A ladder up to a ledge, and props along the face
+    for s in (-1, 1):
+        b.log(G(5.5 + s * 0.27, 0, 1.75), G(5.6 + s * 0.25, 3.3, 0.5), 0.05, 0.045, SAWN, 6, 0.05, 3)
+    for j in range(8):
+        if j != 5:
+            y = 0.3 + j * 0.37
+            b.log(G(5.2, y, 1.75 - y * 0.38), G(5.85, y + 0.02, 1.75 - y * 0.38), 0.032, 0.03, SAWN, 5)
+    for x, z, y in ((-6.0, 1.3, 2.9), (-9.9, 1.9, 2.3), (8.9, 1.9, 2.5)):
+        b.log(G(x, -0.2, z), G(x + 0.15, y, z - 0.8), 0.15, 0.13, WOOD, 7, 0.15, 3)
+        b.box(G(x - 0.5, y, z - 0.85), G(x + 0.8, y + 0.06, z - 0.85), 0.35, 0.1, DARK, 2, 0.01)
+    # The track, which has parted, and what ran off the end of it
+    for i in range(12):
+        z = 0.9 + i * 0.8
+        if i not in (6, 9):
+            b.box(G(X - 0.85, 0.05, z), G(X + 0.85, 0.05, z + rnd.uniform(-0.15, 0.15)), 0.2, 0.12, DARK, 2, 0.02)
+    b.box(G(X - 0.5, 0.16, 0.3), G(X - 0.5, 0.15, 9.6), 0.06, 0.09, RUST, 8)
+    b.box(G(X + 0.5, 0.16, 0.3), G(X + 0.5, 0.15, 6.6), 0.06, 0.09, RUST, 6)
+    b.box(G(X + 0.55, 0.15, 6.8), G(X + 1.15, 0.32, 9.0), 0.06, 0.09, RUST, 3)
+    # On its side, wheels toward the track
+    c = G(X + 1.2, 0.62, 10.0)
+    turn = lambda p: c + G(0.94 * p[0] + 0.34 * p[2], p[1], -0.34 * p[0] + 0.94 * p[2])
+    for z in (-0.75, 0.75):
+        b.box(turn((-0.48, 0.02, z)), turn((0.55, 0.02, z)), 0.07, 1.05, WOOD, 3, 0.02)
+    for y in (-0.5, 0.52):
+        for q in range(3):
+            b.box(turn((-0.36 + q * 0.34, y, -0.78)), turn((-0.36 + q * 0.34, y, 0.78)), 0.32, 0.07, shade(WOOD, 0.8 + 0.2 * q), 3, 0.02)
+    for q in range(3):
+        b.box(turn((-0.52, -0.34 + q * 0.34, -0.78)), turn((-0.52, -0.34 + q * 0.34, 0.78)), 0.07, 0.32, DARK, 3, 0.02)
+    for z in (-0.5, 0.5):
+        b.log(turn((-0.72, -0.6, z)), turn((-0.72, 0.62, z)), 0.04, 0.04, IRON, 6)
+        for y in (-0.5, 0.5):
+            b.log(turn((-0.72, y - 0.045, z)), turn((-0.72, y + 0.045, z)), 0.23, 0.23, RUST, 12, 0, 1, shade(RUST, 0.7))
+    for _ in range(22):
+        s = rnd.uniform(0.14, 0.34)
+        b.block(turn((rnd.uniform(0.3, 1.9), s * 0.35 - 0.6, rnd.uniform(-0.8, 0.8))), (s, s * 0.8, s), mix(STONE, RUST, rnd.uniform(0.1, 0.6)), rnd, rnd.uniform(0, 3), 0.2, 0.2)
+    for _ in range(40):
+        s = rnd.uniform(0.15, 0.45)
+        x = rnd.uniform(-10, 10)
+        if abs(x - X) > 1.2:
+            b.block(G(x, s * 0.3, rnd.uniform(1.0, 5.0)), (s, s, s * 0.75), STONE, rnd, rnd.uniform(0, 3), 0.17, 0.2)
+    save(b, "digging")
+
+
 def mill():
     """The mill on the stream: a roof on posts, the saw under it, and the wheel that drives it."""
     # Built round the foot of the ladder.
@@ -1462,7 +1553,7 @@ def gate():
     save(b, "gate", ground=False)
 
 
-ALL = (gate, camp_fire, chest, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, hammer, pack, workbench, cauldron, map_table, mine, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
+ALL = (gate, camp_fire, chest, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, hammer, pack, workbench, cauldron, map_table, mine, digging, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

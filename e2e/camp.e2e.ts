@@ -1,37 +1,33 @@
 import { expect, test } from './test';
 
-test('the hero is called Reclaimer unless given a name', async ({ play, page }) => {
-  await page.goto('/');
-  await expect(page.locator('#player-name')).toHaveAttribute('placeholder', 'Reclaimer');
-  await play.begin();
-  await expect(page.locator('.player-name')).toHaveText('Reclaimer');
+test('the hero is called Adventurer unless given a name', async ({ play, page }) => {
+  await play.start('', 'cold');
+  await expect(page.locator('.player-name')).toHaveText('Adventurer');
 });
 
-test('the fire is lit with wood from the young pines, and lights the forge as well', async ({ play, page }) => {
+test('the camp comes out of the mage’s bottle, and the rest of it is built', async ({ play, page }) => {
   await play.start('', 'cold');
-  await expect(page.locator('.zone-label')).toContainText("Harrow's Watch");
+  await expect(page.locator('.zone-label')).toContainText('Your Camp');
   const tracker = page.locator('.quest-tracker');
-  await expect(tracker).toContainText('Chop young pines');
-  await play.use('campfire', 'Light');
-  await expect(page.locator('.notices')).toContainText('You need 3 wood');
-  await play.use('tree', 'Chop');
-  await expect.poll(async () => (await play.state()).bag.join()).toMatch(/^wood/);
-  await play.give([{ item: 'wood', count: 3 }]);
-  await expect(tracker).toContainText('Use the campfire');
-  await play.use('campfire', 'Light');
-  await expect(tracker).not.toContainText('Light the Campfire');
-  await expect.poll(async () => (await play.state()).bag).toEqual([]);
-  // Then there is a camp to put up, and an order to fill.
+  await expect(tracker).toContainText('Open the mage’s bottle');
+  const prompt = page.locator(play.touch ? '.use-button' : '.action-prompt', { hasText: 'Set up camp' });
+  await expect(prompt).toBeVisible();
+  if (play.touch) await play.press(prompt);
+  else await page.keyboard.press('e');
+  await expect(tracker).not.toContainText('Set Up Your Camp');
+  // Then there is an order to fill, and more to build.
   await expect(tracker).toContainText('0/12');
   if (play.touch) {
-    await expect(tracker).not.toContainText('Camp Chest');
+    await expect(tracker).not.toContainText('Workbench');
     await play.press(tracker.getByRole('button', { name: 'To do' }));
   }
-  await expect(tracker).toContainText('Camp Chest: 6 wood');
-  await play.give([{ item: 'wood', count: 6 }]);
-  await play.use('stash', 'Build');
+  await expect(tracker).toContainText('Workbench: 8 wood');
+  await play.give([{ item: 'wood', count: 8 }, { item: 'ore', count: 2 }]);
+  await play.use('workbench', 'Build');
   await play.say('Build');
-  await expect(tracker).not.toContainText('Camp Chest', { timeout: 10_000 });
+  await expect(tracker).not.toContainText('Workbench', { timeout: 10_000 });
+  await play.use('campfire', 'Cook');
+  await play.closeModal();
   await play.use('stash', 'Stash');
   await expect(play.modal).toContainText('Your bag');
 });
@@ -74,11 +70,20 @@ test('heartwood is chopped in the north, sent to the mage in the crate, and answ
 
 test('a new game starts in the mage’s shop and goes through his gate, which any key cuts short', async ({ play, page }) => {
   await page.goto('/');
-  await expect(page.locator('.intro.ready')).toContainText('new hire');
+  await play.wake();
+  await play.press(page.getByRole('button', { name: 'New Game' }));
+  await expect(page.locator('.intro')).toContainText('Help Wanted');
+  await play.press(page.getByRole('button', { name: 'Go in' }));
+  // He looks up by himself, sooner or later.
+  await expect(page.locator('.intro.ready')).toContainText('about the notice', { timeout: 20_000 });
+  await expect(page.locator('#player-name')).toHaveAttribute('placeholder', 'Adventurer');
   await page.locator('#player-name').fill('Ash');
   await play.press(page.locator('.intro-sign button'));
-  await expect(page.locator('.intro')).toContainText('“Ash. Fine.');
-  await play.press(page.getByRole('button', { name: 'Sounds easy' }));
+  await expect(page.locator('.intro')).toContainText('“Ash. Good.');
+  await play.press(page.getByRole('button', { name: 'Where to?' }));
+  await play.press(page.getByRole('button', { name: 'What is it for?' }));
+  await play.press(page.getByRole('button', { name: 'I’ll do it' }));
+  await play.press(page.getByRole('button', { name: 'Take the bottle' }));
   await play.press(page.getByRole('button', { name: 'Step through' }));
   const hud = page.locator('.hud');
   await expect(hud).toHaveClass(/arriving/);

@@ -1,5 +1,5 @@
 {
-  "name": "Reclaimer",
+  "name": "Adventurer",
   "nameMaxLength": 20,
   "maxHealth": 250,
   "maxEnergy": 100,
@@ -14,7 +14,7 @@
   "sprintMinEnergy": 10,
   "backpedalMultiplier": 0.6,
   "radius": 0.5,
-  "bagSlots": 6,
+  "bagSlots": 9,
   "stackSize": 10,
   "weaponDamageVariance": 0.1,
   "swingIntervalSeconds": 2,

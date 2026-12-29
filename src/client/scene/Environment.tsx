@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { mulberry32 } from '../../core/world';
 import { config, world } from '../store';
-import { Forest, Repeated, Undergrowth, type Spot } from './Forest';
+import { Forest, OwnModel, Repeated, Undergrowth, type Spot } from './Forest';
 import { Fishing } from './Fishing';
 import { Streams } from './Stream';
 import { GoblinCamps, MineCamp, Town } from './Town';
@@ -10,6 +10,19 @@ const h = (x: number, z: number) => world.heightAt(x, z);
 
 /** What the spiders have put by, among the rocks they have taken. */
 const COCOONS: Spot[] = config.zone.spiderRocks.cocoons.map(({ x, z, yaw }) => ({ position: [x, h(x, z), z], rotation: [0, yaw, 0], scale: 1 }));
+
+/** The old digging they are in: the face that was being cut, the way in that fell down, and the cart that never got out. */
+function Digging() {
+  const { face, spoil } = config.zone.spiderRocks;
+  return (
+    <>
+      <OwnModel path="outpost/digging.glb" position={[face.x, h(face.x - 4, face.z) - 0.1, face.z]} rotation={[0, face.yaw, 0]} />
+      {spoil.map(({ x, z, yaw }) => (
+        <OwnModel key={x} path="outpost/spoil.glb" position={[x, h(x, z) - 0.1, z]} rotation={[0, yaw, 0]} />
+      ))}
+    </>
+  );
+}
 
 /** Loose plain stones around the ore, low enough to walk over: some flat, some not. */
 function rubble(): Record<'rock_b' | 'rock_c', Spot[]> {
@@ -51,6 +64,7 @@ export function Environment() {
       <Streams />
       <Fishing />
       <OreRubble />
+      <Digging />
       <Repeated path="mine/cocoon.glb" spots={COCOONS} />
     </group>
   );

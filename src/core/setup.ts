@@ -102,7 +102,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       name: s.name,
       pos: { x: s.x, z: s.z },
     };
-    if (s.build || s.with) st.unbuilt = true;
+    if (s.build || s.camp) st.unbuilt = true;
     add(st);
   }
 
@@ -166,7 +166,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, waystoneFound: false, fireLit: false, orderFilled: false },
+    flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, waystoneFound: false, campUp: false, orderFilled: false },
     sent: {},
     parcels: [],
     waymark: null,

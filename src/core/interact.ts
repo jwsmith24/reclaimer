@@ -24,7 +24,7 @@ export function isLootableBy(e: Entity, playerId: string): e is EnemyEntity {
 function isInteractable(e: Entity, playerId: string) {
   // It hangs over the campfire, and is used from there.
   if (e.id === 'cauldron') return false;
-  return (e.type === 'node' && !e.readyAt) || e.type === 'bag' || (e.type === 'structure' && !e.spent && !(e.unbuilt && e.structure === 'map')) || isLootableBy(e, playerId);
+  return (e.type === 'node' && !e.readyAt) || e.type === 'bag' || (e.type === 'structure' && !e.spent) || isLootableBy(e, playerId);
 }
 
 /** Edge-to-edge distance from a player at `pos` to a decor tree. */
@@ -109,12 +109,18 @@ export function nearestInteraction(
   const range = cfg.player.interactRange;
   const pr = cfg.player.radius;
   let best: Reachable | null = null;
+  const fire = state.entities.campfire;
+  const camped = fire?.type === 'structure' && !fire.unbuilt;
   for (const e of Object.values(state.entities)) {
     if (!isInteractable(e, playerId)) continue;
+    // There is no place for a forge yet.
+    if (e.type === 'structure' && e.unbuilt && !camped) continue;
     const gap = dist(pos, e.pos) - radiusOf(e, cfg) - pr;
     if (gap <= range && (!best || gap < best.gap)) best = { kind: 'entity', entity: e, gap };
   }
   if (best) return best;
+  // Anywhere in the clearing will do for pulling the cork.
+  if (fire && !camped && world.inTown(pos)) return { kind: 'entity', entity: fire, gap: 0 };
   world.trees.forEach((t, index) => {
     if (t.border || state.felledTrees[index]) return;
     const gap = treeGap(world, cfg, index, pos);

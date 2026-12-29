@@ -266,7 +266,7 @@ export interface GameState {
   /** Felled decor trees: index into world.trees -> the timestamp it regrows. */
   felledTrees: Record<number, number>;
   map: MapState;
-  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; waystoneFound: boolean; fireLit: boolean; orderFilled: boolean };
+  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; waystoneFound: boolean; campUp: boolean; orderFilled: boolean };
   /** How much of each thing the mage asked for has gone. */
   sent: Partial<Record<Material, number>>;
   /** Crates from the mage still to be opened, by what each was sent in return for. */
@@ -380,7 +380,7 @@ export type GameEvent =
   | { type: 'notice'; message: string; tone?: 'good' | 'info' | 'warn' }
   | { type: 'died'; entityId: string }
   /** The campfire has been lit, once and for all. */
-  | { type: 'fireLit' }
+  | { type: 'campUp' }
   /** An axe, a pickaxe or a hammer comes down. `left` is how many more it takes. */
   | { type: 'blow'; entityId: string; kind: BlowKind; at: Vec2; targetId: string | null; treeIndex?: number; left: number; lucky: boolean }
   /** A tree comes down, away from whoever felled it, or a rock breaks up. */

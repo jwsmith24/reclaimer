@@ -193,6 +193,8 @@ const bottle = (fill: string, light: string) =>
       <rect x="9.9" y="2" width="4.2" height="4.4" rx="0.8" fill="#9a6b42" />
     </g>,
   );
+/** The one with your camp in it. */
+export const CampBottleIcon = bottle('#6f9a4a', '#ffd27a');
 export const HealthPotionIcon = bottle('#c0392b', '#ff9d8c');
 export const EnergyPotionIcon = bottle('#e0b02c', '#fff0a8');
 export const BootIcon = draw(

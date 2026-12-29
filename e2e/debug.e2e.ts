@@ -8,6 +8,7 @@ test('the debug panel is only there with ?debug in the address', async ({ play, 
   await expect(panel).toHaveCount(0);
 
   await page.goto('/?debug');
+  await play.wake();
   await play.press(page.getByRole('button', { name: 'Continue' }));
   await play.press(panel.locator('.debug-head'));
   await expect(panel.getByRole('button', { name: 'Goblin clearing' })).toBeVisible();

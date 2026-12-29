@@ -1,13 +1,21 @@
 {
   "name": "Thornwood",
   "intro": {
-    "title": "Heartwood",
-    "says": {
-      "hire": "You’re the new hire? Good. You’re late. What do I call you?",
-      "job": "{name}. Fine. I make magic things, and magic things take odd materials. This week that’s twelve heartwood and eight dark iron. Bring me those and I’ll make you something too.",
-      "gate": "It’s all in there, in the Thornwood. I’d come along, but somebody has to hold the gate open. The last crew stopped writing, so do write."
+    "notice": {
+      "before": "Everyone has heard of the magic shop on Lantern Lane. Its swords hum, its boots never get wet, and kings wait their turn like anybody else. You came to town looking for work, and this morning there was a notice on the shop’s door.",
+      "title": "Help Wanted",
+      "lines": ["Adventurer needed, to fetch unusual materials from unusual places.", "Must be handy with an axe. Must not mind weather, wolves, or being somewhere else entirely.", "Paid in enchanted goods. Ask inside."],
+      "answer": "Go in"
     },
-    "answers": { "hire": "That’s me", "job": "Sounds easy", "gate": "Step through" },
+    "says": {
+      "hire": "Ah, you’re here about the notice. The last three read it and kept walking. What do I call you?",
+      "job": "{name}. Good. Everything on these shelves is made from something that doesn’t grow in this world. So I open a gate to one where it does, and you go and get it.",
+      "world": "Today that’s the Thornwood. It’s all one forest, older than any kingdom here, and a few of its pines still have magic running in them. You’ll know them by the glow. The wood at the core is called heartwood.",
+      "why": "I’m building a ship that sails between the stars. The first one caught fire. Heartwood won’t burn, so I need twelve of it for the hull, and eight dark iron from the old mine there, for the nails. Bring me those and I’ll make something for you too.",
+      "bottle": "You’ll be there a while, so take this. It’s a camp. Pull the cork once you’re through, and do stand back.",
+      "gate": "That’s the Thornwood, just through there. I’d come along, but somebody has to hold the gate open. Anything you find, put it in the crate and I’ll have it here. Good luck."
+    },
+    "answers": { "hire": "That’s me", "job": "Where to?", "world": "What is it for?", "why": "I’ll do it", "bottle": "Take the bottle", "gate": "Step through" },
     "prompt": "Your name"
   },
   "forest": {
@@ -26,7 +34,8 @@
       "structure": "campfire",
       "x": 0,
       "z": -20.5,
-      "name": "Campfire"
+      "name": "Campfire",
+      "camp": true
     },
     {
       "id": "stash",
@@ -35,12 +44,7 @@
       "z": -30.8,
       "yaw": -0.1,
       "name": "Camp Chest",
-      "build": {
-        "does": "Keeps materials safe when you die. Crafting and building use what is in it.",
-        "cost": {
-          "wood": 6
-        }
-      }
+      "camp": true
     },
     {
       "id": "forge",
@@ -124,7 +128,7 @@
       "z": -31.2,
       "yaw": 0.12,
       "name": "Map Table",
-      "with": "tent"
+      "camp": true
     },
     {
       "id": "tent",
@@ -133,13 +137,7 @@
       "z": -30.6,
       "yaw": -0.5,
       "name": "Tent",
-      "build": {
-        "does": "You wake here when you die. Also adds a map table.",
-        "cost": {
-          "wood": 4,
-          "pelt": 2
-        }
-      }
+      "camp": true
     },
     {
       "id": "crate",
@@ -147,7 +145,8 @@
       "x": -10.9,
       "z": -27.6,
       "yaw": 0.9,
-      "name": "Crate for the Mage"
+      "name": "Crate for the Mage",
+      "camp": true
     }
   ],
   "nodes": [
@@ -396,40 +395,34 @@
       "x": 22.5,
       "z": 141.7
     },
-    {
-      "type": "rock",
-      "x": 58.4,
-      "z": 38.6
-    },
-    {
-      "type": "rock",
-      "x": 62.2,
-      "z": 39.8
-    },
-    {
-      "type": "rock",
-      "x": 60.6,
-      "z": 35.2
-    },
-    {
-      "type": "rock",
-      "x": 64.2,
-      "z": 36.4
-    }
+    { "type": "rock", "x": 58.6, "z": 19.4 },
+    { "type": "rock", "x": 62.6, "z": 17.2 },
+    { "type": "rock", "x": 67.4, "z": 17.2 },
+    { "type": "rock", "x": 59.6, "z": 30.2 },
+    { "type": "rock", "x": 63.4, "z": 32.6 },
+    { "type": "rock", "x": 67.6, "z": 31.6 },
+    { "type": "rock", "x": 55.6, "z": 27.8 }
   ],
   "spiderRocks": {
     "x": 61,
-    "z": 37,
-    "r": 7.5,
-    "spiders": [
-      { "x": 56.6, "z": 34.4, "yaw": 2.2 },
-      { "x": 62.6, "z": 32.2, "yaw": 3.4 },
-      { "x": 61, "z": 43, "yaw": 0.6 }
+    "z": 25,
+    "r": 12.5,
+    "face": { "x": 72.4, "z": 25, "yaw": -1.5708 },
+    "spoil": [{ "x": 61.5, "z": 13.4, "yaw": 0.4 }, { "x": 57.6, "z": 36.2, "yaw": 2.2 }],
+    "solid": [
+      { "x": 73.6, "z": 14, "r": 2.4 }, { "x": 73.6, "z": 18, "r": 2.4 }, { "x": 73.8, "z": 22, "r": 2.4 },
+      { "x": 73.6, "z": 26, "r": 2.6 }, { "x": 73.4, "z": 30, "r": 2.6 }, { "x": 73.6, "z": 34, "r": 2.4 },
+      { "x": 70.2, "z": 13.2, "r": 1.9 }, { "x": 70.2, "z": 36.6, "r": 1.9 }, { "x": 62.4, "z": 24.7, "r": 1.0 },
+      { "x": 61.5, "z": 13.4, "r": 1.5 }, { "x": 57.6, "z": 36.2, "r": 1.5 }
     ],
-    "cocoons": [
-      { "x": 60.2, "z": 37.6, "yaw": 0.5 },
-      { "x": 65.4, "z": 38.8, "yaw": 2.4 }
-    ]
+    "spiders": [
+      { "x": 55.4, "z": 22, "yaw": 2.2 },
+      { "x": 64.5, "z": 21, "yaw": 3.4 },
+      { "x": 60.4, "z": 26.8, "yaw": 0.6 },
+      { "x": 65.6, "z": 27.6, "yaw": 1.8 },
+      { "x": 60.4, "z": 35, "yaw": 5 }
+    ],
+    "cocoons": [{ "x": 69.4, "z": 20.4, "yaw": 0.5 }, { "x": 69, "z": 26.6, "yaw": 2.4 }, { "x": 64.6, "z": 36, "yaw": 1.2 }]
   },
   "packs": [
     {
@@ -594,7 +587,7 @@
     {
       "name": "the spider rocks",
       "x": 61,
-      "z": 44,
+      "z": 25,
       "clear": false
     }
   ],
@@ -637,7 +630,7 @@
     "revealRadius": 16
   },
   "town": {
-    "name": "Harrow's Watch",
+    "name": "Your Camp",
     "minX": -14,
     "maxX": 14,
     "minZ": -34,
@@ -908,12 +901,10 @@
       }
     }
   ],
-  "fire": {
-    "wood": 3,
-    "seconds": 2.5,
-    "cold": "You need 3 wood to light the fire. Chop a young pine.",
-    "lit": "Campfire lit. You heal here, and you can cook.",
-    "unlit": "Light the campfire first."
+  "bottle": {
+    "name": "Camp in a Bottle",
+    "seconds": 1.2,
+    "up": "Your camp is up. You heal by the fire, and wake here when you die."
   },
   "gate": {
     "x": -8.4,

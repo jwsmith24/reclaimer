@@ -224,7 +224,7 @@ describe('the waystone', () => {
     wear(g);
     g.game.handle({ type: 'unequip', entityId: g.p().id, slot: 'neck' });
     const i = g.p().bag.findIndex((s) => s?.item === 'waystone');
-    g.game.state.flags.fireLit = true;
+    g.game.state.flags.campUp = true;
     for (const shop of ['forge', 'workbench'] as const) {
       const { pos } = g.game.state.entities[shop];
       g.teleport(pos.x, pos.z + 2);
@@ -260,7 +260,7 @@ describe('grave goods', () => {
     p().bag[1] = { item: 'burialSword', count: 1 };
     const { forge } = game.state.entities;
     teleport(forge.pos.x - 2, forge.pos.z);
-    game.state.flags.fireLit = true;
+    game.state.flags.campUp = true;
     const { ore } = game.state.stash;
     send({ type: 'salvage', shop: 'forge', bagIndex: 0, item: 'burialBuckle' });
     send({ type: 'salvage', shop: 'forge', bagIndex: 1, item: 'burialSword' });

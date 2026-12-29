@@ -46,6 +46,7 @@ describe('fishing', () => {
 
   it('lands the float on open water in front of you, and a press in time brings in a catch', () => {
     const { game, p, fish, press, events, pond } = setup();
+    game.cfg.fishing.slips = 0;
     press();
     const { at } = p().cast!.fishing!;
     expect(dist(at, pond)).toBeLessThan(pond.r);
@@ -112,8 +113,12 @@ describe('fishing', () => {
     };
     const [new_, old] = [haul(0), haul(1000)];
     expect(Object.keys(new_).sort()).toEqual(['burialBuckle', 'moonfin', 'trout', 'wood']);
-    expect(new_.trout!).toBeGreaterThan(180);
-    expect(new_.moonfin!).toBeLessThan(45);
+    // About three in ten slip the hook to begin with, and hardly any in the end.
+    const caught = (x: typeof new_) => Object.values(x).reduce((a, n) => a + n, 0);
+    expect(caught(new_)).toBeGreaterThan(180);
+    expect(caught(new_)).toBeLessThan(240);
+    expect(new_.trout!).toBeGreaterThan(120);
+    expect(new_.moonfin!).toBeLessThan(35);
     expect(old.moonfin!).toBeGreaterThan(new_.moonfin! * 1.5);
     expect(old.trout! + old.moonfin!).toBeGreaterThan((new_.trout! + new_.moonfin!) * 1.2);
   });

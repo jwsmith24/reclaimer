@@ -37,7 +37,7 @@ function workAt(s: GameState, p: PlayerEntity): Vec2 | null {
 /** How far back the camera is as you take over, just in front of the gate. */
 const NEAR_GATE = 4.8;
 /** The seconds at which each part of the arrival comes. `walk` is how long it takes. */
-export const ARRIVAL = { opens: 0.9, steps: 2, walk: 3.4, turn: 3.2, shuts: 4, over: 6 };
+export const ARRIVAL = { opens: 0.9, steps: 2.2, walk: 4, turn: 4.2, shuts: 5, over: 7.4 };
 
 export const controller = {
   ready: false,

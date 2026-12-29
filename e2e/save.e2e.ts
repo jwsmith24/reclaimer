@@ -24,13 +24,17 @@ test('progress is there after closing the page', async ({ play, page }) => {
 test('a new game erases the old one only once it begins', async ({ play, page }) => {
   await play.start('Ash');
   await page.reload();
-  await play.press(page.getByRole('button', { name: 'New game' }));
+  await play.wake();
+  // It is offered from the first moment.
+  await expect(page.getByRole('button', { name: 'Continue' })).toContainText('Ash');
+  await play.press(page.getByRole('button', { name: 'New Game' }));
   await expect(page.locator('.intro')).toContainText('erases Ash’s progress');
   await play.press(page.getByRole('button', { name: 'Go back' }));
-  await expect(page.locator('.intro')).toContainText('Welcome back, Ash');
+  await expect(page.getByRole('button', { name: 'Continue' })).toContainText('Ash');
 
-  await play.press(page.getByRole('button', { name: 'New game' }));
-  await play.begin('Bryn');
+  await play.press(page.getByRole('button', { name: 'New Game' }));
+  await play.press(page.getByRole('button', { name: 'Start over' }));
+  await play.takeOn('Bryn');
   await play.comeBack();
   await expect(page.locator('.player-name')).toHaveText('Bryn');
 });
@@ -40,11 +44,13 @@ test('only the last tab opened keeps progress', async ({ play, page, context }) 
   const second = new Play(await context.newPage(), play.touch);
   await second.skipDrawing();
   await second.page.goto('/');
+  await second.wake();
   await second.press(second.page.getByRole('button', { name: 'Continue' }));
   await expect(page.locator('.intro')).toContainText('Playing elsewhere');
   await second.give([{ item: 'ore', count: 5 }]);
   await second.page.close();
   await play.press(page.getByRole('button', { name: 'Play here instead' }));
+  await play.wake();
   await play.press(page.getByRole('button', { name: 'Continue' }));
   expect((await play.state()).bag).toEqual(['ore 5']);
 });
@@ -65,7 +71,8 @@ test('a save code takes progress to another browser', async ({ play, page, conte
   await other.skipDrawing();
   await other.start('Bryn');
   await other.page.reload();
-  await other.press(other.page.getByRole('button', { name: 'Load a save code' }));
+  await other.wake();
+  await other.press(other.page.getByRole('button', { name: 'Load a Save Code' }));
   const box = other.page.getByRole('textbox', { name: 'Save code' });
   const load = other.page.getByRole('button', { name: 'Load this save' });
   await box.fill(code.slice(0, -5));
@@ -84,13 +91,15 @@ test('a save code takes progress to another browser', async ({ play, page, conte
 test('progress from before the game changed is not carried on, and says so', async ({ play, page }) => {
   await play.start('Ash');
   await page.reload();
-  await expect(page.locator('.intro')).toContainText('Welcome back, Ash');
+  await play.wake();
+  await expect(page.locator('.intro')).toContainText('Ash');
   await page.evaluate(() => {
     for (const key of Object.keys(localStorage)) localStorage.setItem(key, localStorage.getItem(key)!.replace(/"version":\d+/, '"version":5'));
   });
   // Nothing on this page is to write the new one back over it.
   await page.goto('about:blank');
   await page.goto('/');
+  await play.wake();
   await expect(page.locator('.intro')).toContainText('too much to load your old save');
   await play.begin('Bryn');
   await expect(page.locator('.player-name')).toHaveText('Bryn');
