@@ -71,12 +71,7 @@
           "ore": 16,
           "pelt": 4
         },
-        "xp": 90,
-        "when": {
-          "flags": [
-            "strongboxOpened"
-          ]
-        }
+        "xp": 90
       },
       {
         "output": "darkIronAxe",

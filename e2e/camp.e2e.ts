@@ -96,7 +96,7 @@ test('skills say how good you are and what comes next', async ({ play, page }) =
   await play.press(play.modal.locator('.skill', { hasText: 'Smithing' }));
   // What nobody has shown you isn't given away.
   await expect(play.modal).toContainText('Secret recipe');
-  await expect(play.modal).not.toContainText('Iron Armor');
+  await expect(play.modal).not.toContainText('Broad Blade');
 });
 
 test('old gear and grave goods are broken down, with two presses, and never what is worn', async ({ play }) => {
@@ -113,8 +113,8 @@ test('old gear and grave goods are broken down, with two presses, and never what
   await play.press(button);
   await expect(rows).toHaveCount(1);
   expect(await play.state()).toMatchObject({ bag: ['wornBlade 1', 'wolfhideHelmet 1', 'ore 5'], mainHand: 'wornBlade', stash: { ore: 3 } });
-  // Miners' work, which nobody has shown you.
-  await expect(play.modal).not.toContainText('Iron Armor');
+  // What home has not sent the anvil for.
+  await expect(play.modal).not.toContainText('Broad Blade');
 });
 
 test('things are made by hand at the forge and the workbench', async ({ play }) => {

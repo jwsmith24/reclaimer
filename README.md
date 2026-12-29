@@ -16,7 +16,7 @@ The gate opens and you step out of it into what the last crew left of Harrow's W
 
 Heartwood is in the pines that bleed amber, far to the north. Put it in the crate by the gate, which wakes the gate and sends it through, or keep some, since it makes the best axe there is. When all twelve have gone through, home sends you a proper anvil.
 
-The order also asks for eight dark iron, which is only found down the old mine: get past the ogre, and bring an Iron Pickaxe. Home sends a Sturdy Pack for it, with room for three more stacks. Either half can come first. Once both are in, the order is complete. That is the end of the test, and the camp stays yours.
+The order also asks for eight dark iron, from the old mine: get past the ogre, and bring an Iron Pickaxe. Home sends a Sturdy Pack for it, with room for three more stacks. Either half can come first. Once both are in, the order is complete. That is the end of the test, and the camp stays yours.
 
 The camp is safe. North of it is Thornwood, which isn't. The hills beyond the forest are lost in mist, and that is as far as you can go.
 
@@ -70,8 +70,8 @@ What you want to make decides where you go.
 - **Ore** sits in clusters: the eastern rocks, the stony rise, and the creek ford, with two rich veins by the mine in the old ore camp, and far more down the mine.
 - **Goblins** hold a clearing by the pond, a camp in the north-west, and the ground in front of the crypt. Burn the totem in the clearing and no more of them come there.
 - **The old hunter** lies in the woods north-east of camp with a weathered bow across their knees. Look it over, and you know how to make one like it at the workbench. It wants silk for the string, and the spiders live in the mine.
-- **The ogre** in the old ore camp carries the key to the miners' strongbox. In it are the drawings for Iron Armor, which you can then make at the forge.
-- **The mine** is shut until the ogre is dead. The dark iron veins, blue in the rock, are only found here, and dark iron makes the best axe and pickaxe. Burn a nest, and the spiders from there stop coming back.
+- **The ogre** in the old ore camp carries the key to the miners' strongbox. In it are four lumps of dark iron: half of what home wants, or enough for a Dark Iron Pickaxe.
+- **The mine** is shut until the ogre is dead. The dark iron veins, blue in the rock, are the only ones there are, and dark iron makes the best axe and pickaxe. Burn a nest, and the spiders from there stop coming back.
 - **The Morvane crypt** is in the north-western woods. Four goblins stand outside, one of them a brute: kick its Skullsplitter, or step out of the gold. The tomb at the far end is sealed with lead. Cutting through takes 24 seconds, and wakes more of the dead while you are at it. A blow or a step stops the work, but what has been cut stays cut until you leave. Then push the lid. Inside is a waystone: wear it, and 3 seconds of standing still takes you to the gate at camp, even from underground. Use it again at camp and you are back where you were. It rests for 3 minutes after each trip to camp, and is tied to this world's gate, so it is a bonus for the Thornwood only.
 
 ### Camp

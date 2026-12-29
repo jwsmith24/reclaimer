@@ -420,7 +420,8 @@
     "name": "Miners' Strongbox",
     "openSeconds": 2,
     "lockedMessage": "Locked. The ogre has the key.",
-    "found": "New recipe: Iron Armor. Make it at the forge."
+    "darkIron": 4,
+    "found": "Dark iron! The miners must have dug it up in the mine."
   },
   "hunter": {
     "x": -27,
