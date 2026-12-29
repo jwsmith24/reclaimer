@@ -1,6 +1,7 @@
 // Which sound goes with what. Most follow the core's events; the rest watch for
 // changes in the state (someone noticing you, a bow being drawn, work going on).
 import type { EnemyType, Entity, GameEvent } from '../../core/types';
+import { GIFT, PARCEL } from '../scene/delivery';
 import { isGear } from '../../core/types';
 import { controller } from '../controller';
 import { config, gameStore, localPlayer, onGameEvent, uiStore, world } from '../store';
@@ -119,7 +120,15 @@ onGameEvent((e: GameEvent) => {
     case 'sent':
       return play('ward', { volume: 0.6, pitch: 0.7 });
     case 'orderFilled':
-      return playTune('victory', { volume: 0.7, over: true });
+      play('ward', { volume: 0.7, pitch: 0.8, delay: PARCEL.leaves / 1000 });
+      return play('slam', { volume: 0.45, pitch: 1.2, delay: PARCEL.lands / 1000 });
+    case 'parcelOpened':
+      playTune('victory', { volume: 0.7, over: true });
+      play('chest', { volume: 0.6 });
+      // The anvil comes down at the forge.
+      if (e.material !== 'heartwood') return;
+      play('slam', { volume: 0.7, delay: GIFT.lands / 1000 });
+      return play('smith', { volume: 0.5, delay: GIFT.lands / 1000 });
     case 'salvaged':
       return play(e.shop === 'forge' ? 'smith' : 'hammer', { volume: 0.4 });
     case 'travelled':

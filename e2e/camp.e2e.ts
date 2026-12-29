@@ -56,18 +56,20 @@ test('heartwood is chopped in the north, sent home in the crate, and answered wi
   await expect(play.modal).toContainText('3 of 12');
   await play.give([], { heartwood: 10 });
   await play.say('Send all 9 Heartwood');
-  await expect(play.modal).toContainText('12 of 12');
-  await play.closeModal();
-  await expect(page.locator('.quest-banner')).toContainText('Delivered', { timeout: 20_000 });
+  await expect(play.modal).toHaveCount(0);
+  await play.use('parcel', 'Open');
+  await expect(page.locator('.quest-banner')).toContainText('Steel Anvil', { timeout: 20_000 });
   await play.use('forge', 'Craft');
   await expect(play.modal).toContainText('Dark Iron Blade');
   await play.closeModal();
   await play.give([], { darkIron: 8 });
   await play.use('crate', 'Send');
   await play.say('Send all 8 Dark Iron');
+  await play.use('parcel', 'Open');
+  await expect(page.locator('.quest-banner')).toContainText('Order complete', { timeout: 20_000 });
+  await expect(page.locator('.quest-banner')).toContainText('Sturdy Pack');
+  await play.use('crate', 'Send');
   await expect(play.modal).toContainText('Order complete');
-  await play.closeModal();
-  await expect(page.locator('.quest-banner')).toContainText('8 Dark Iron', { timeout: 20_000 });
 });
 
 test('a new game starts by stepping out of the gate, which any key cuts short', async ({ play, page }) => {
@@ -184,7 +186,7 @@ test('a spider nest can be burnt', async ({ play, page }) => {
 test('wolf meat is roasted at the campfire and eaten from the bag', async ({ play, page }) => {
   await play.start();
   await play.give([{ item: 'meat', count: 1 }], { meat: 1 });
-  await play.use('campfire', 'Cook');
+  await play.use('campfire', 'Use');
   const roast = play.modal.getByRole('button', { name: 'Roast' });
   await play.press(roast);
   await play.press(roast);
@@ -359,7 +361,8 @@ test('glowcaps are picked in the mine and go into an energy potion', async ({ pl
   });
   await play.use('glowcap', 'Pick');
   await expect.poll(async () => (await play.state()).bag.join()).toMatch(/^glowcap [23]$/);
-  await play.use('cauldron', 'Brew');
+  await play.use('campfire', 'Use');
+  await play.say('Brew');
   await play.make('Energy Potion');
   await expect.poll(async () => (await play.state()).bag.join()).toMatch(/energyPotion 2/);
 });

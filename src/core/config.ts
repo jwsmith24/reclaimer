@@ -328,6 +328,8 @@ export interface StructureConfig {
   work?: { stand: Vec2; face: Vec2 };
   /** Not there until the player puts it up. */
   build?: { does: string; cost: Partial<Record<Material, number>> };
+  /** Is part of another, by its id, and is built and used from there. */
+  on?: string;
   /** Comes with another, by its id. */
   with?: string;
 }
@@ -346,7 +348,7 @@ export interface ZoneConfig {
     solid: (Rect & { of?: string })[];
     trees: { x: number; z: number; r: number }[];
   };
-  /** What it takes to light the campfire the first time. `cold` is said when there isn't enough wood, and `unlit` at the forge and the cauldron until then. */
+  /** What it takes to light the campfire the first time. `cold` is said when there isn't enough wood, and `unlit` at the forge until then. */
   fire: { wood: number; seconds: number; cold: string; lit: string; unlit: string };
   /** By the fire, where you wake once there is a tent. */
   respawnPoint: { x: number; z: number };
@@ -354,7 +356,13 @@ export interface ZoneConfig {
   /** `out` is how far in front of it you find yourself. */
   gate: { x: number; z: number; yaw: number; out: number };
   /** What home wants from here. `filled` is said when the last of a line has gone, and `thanks` when all of it has. The first line also brings the anvil. */
-  order: { thanks: string; lines: { material: Material; count: number; where: string; reward: string; filled: string; gives?: UpgradeId }[] };
+  order: {
+    thanks: string;
+    /** Where the crate with each reward in it lands, and how long it takes to open. */
+    parcel: { x: number; z: number; yaw: number; name: string; seconds: number; coming: string };
+    /** `gift` is what is in the crate, and `brings` what it does. */
+    lines: { material: Material; count: number; where: string; reward: string; gift: string; brings: string; gives?: UpgradeId }[];
+  };
   structures: StructureConfig[];
   nodes: { type: NodeType; x: number; z: number }[];
   packs: { id: string; wolves: { x: number; z: number }[] }[];

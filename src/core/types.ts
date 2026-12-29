@@ -82,7 +82,7 @@ export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 
 export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'oldTree' | 'heartPine';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider';
 export type ShopId = 'forge' | 'workbench' | 'cauldron';
-export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate';
+export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate' | 'parcel';
 
 export interface Aura {
   id: 'slow' | 'fed';
@@ -211,7 +211,7 @@ export interface StructureEntity extends BaseEntity {
   type: 'structure';
   structure: StructureKind;
   name: string;
-  /** Nothing to do here, or not yet: an opened tomb or strongbox, or a job that is done. */
+  /** Nothing to do here, or not yet: an opened tomb or strongbox, no crate from home, or a job that is done. */
   spent?: boolean;
   /** A part of the camp that has yet to be put up. */
   unbuilt?: boolean;
@@ -267,6 +267,8 @@ export interface GameState {
   flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; waystoneFound: boolean; fireLit: boolean; orderFilled: boolean };
   /** How much of each thing home asked for has gone. */
   sent: Partial<Record<Material, number>>;
+  /** Crates from home still to be opened, by what each was sent in return for. */
+  parcels: Material[];
   /** Where the waystone took you from, until it takes you back. */
   waymark: { pos: Vec2; yaw: number } | null;
   /** Blows already landed on what is still standing, by a node's id or `treeKey`. */
@@ -386,7 +388,8 @@ export type GameEvent =
   | { type: 'built'; structureId: string }
   | { type: 'sent'; material: Material; count: number }
   /** All of one thing on the order has gone. `all` is when that was the last. */
-  | { type: 'orderFilled'; material: Material; all: boolean }
+  | { type: 'orderFilled'; material: Material }
+  | { type: 'parcelOpened'; material: Material; all: boolean }
   | { type: 'howl'; entityId: string }
   /** An arrow leaves the bow. It lands, and does its damage, `flightMs` later. */
   | { type: 'shot'; sourceId: string; targetId: string; flightMs: number; /** Where it comes down, if it was aimed at a spot. */ at?: Vec2 }

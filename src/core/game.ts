@@ -93,7 +93,7 @@ export class Game {
 
   /** Nothing gets in the way before it is there. */
   private clearSites() {
-    this.world.missing = new Set(Object.values(this.state.entities).flatMap((e) => (e.type === 'structure' && e.unbuilt ? [e.id] : [])));
+    this.world.missing = new Set(Object.values(this.state.entities).flatMap((e) => (e.type === 'structure' && (e.unbuilt || (e.structure === 'parcel' && e.spent)) ? [e.id] : [])));
   }
 
   private newState() {
@@ -223,6 +223,7 @@ export class Game {
     state.stash = { ...save.stash };
     state.jobs = [...save.jobs];
     state.sent = { ...save.sent };
+    state.parcels = [...save.parcels];
     state.waymark = save.waymark;
     state.stats = { ...save.stats };
 
@@ -232,6 +233,7 @@ export class Game {
       const dead = e.type === 'enemy' && save.dead[e.id];
       if (dead) Object.assign(e, { state: 'dead', hp: 0, pos: { ...dead.pos }, respawnAt: dead.respawnAt && at(dead.respawnAt), loot: dead.loot, lootOwnerId: p.id });
       if (e.type === 'structure' && ((e.structure === 'tomb' && save.flags.waystoneFound) || (e.structure === 'strongbox' && save.flags.strongboxOpened) || state.jobs.includes(e.id))) e.spent = true;
+      if (e.type === 'structure' && e.structure === 'parcel') e.spent = !state.parcels.length;
     }
     for (const [i, t] of Object.entries(save.trees)) if (this.world.trees[Number(i)]) state.felledTrees[Number(i)] = at(t);
     if (save.explored.length === map.explored.length) map.explored = Array.from(save.explored, (c) => (c === '1' ? 1 : 0));
@@ -1305,9 +1307,10 @@ export class Game {
       if (structure === 'cryptDoor' || structure === 'cryptExit' || structure === 'tomb') return this.useCrypt(p, t);
       if (structure === 'mineDoor' || structure === 'mineExit') return this.useMine(p, t);
       if (structure === 'campfire' && !this.state.flags.fireLit) return this.startFire(p, t);
-      if ((t.id === 'forge' || t.id === 'cauldron') && !this.state.flags.fireLit) return this.emit({ type: 'notice', message: this.cfg.zone.fire.unlit, tone: 'info' });
+      if (t.id === 'forge' && !this.state.flags.fireLit) return this.emit({ type: 'notice', message: this.cfg.zone.fire.unlit, tone: 'info' });
       if (structure === 'strongbox') return this.tryStrongbox(p, t);
       if (structure === 'job') return this.startJob(p, t);
+      if (structure === 'parcel') return this.startParcel(p, t);
       this.emit({ type: 'openPanel', entityId: p.id, panel: structure, structureId: t.id });
     }
   }
@@ -1318,6 +1321,7 @@ export class Game {
     else if (s.structure === 'tomb') this.state.flags.tombUnsealed ? this.openTomb(p, s) : this.unseal();
     else if (s.structure === 'strongbox') this.openStrongbox(p, s);
     else if (s.structure === 'job') this.finishJob(s);
+    else if (s.structure === 'parcel') this.openParcel(p, s);
     else if (s.structure === 'campfire') this.lightFire(p);
   }
 
@@ -1389,7 +1393,7 @@ export class Game {
 
   private send(p: PlayerEntity, material: Material, wanted: number) {
     if (!this.near(p, 'crate')) return this.error(p, 'Too far away');
-    const { sent, flags } = this.state;
+    const { sent } = this.state;
     const { lines } = this.cfg.zone.order;
     const line = lines.find((l) => l.material === material);
     if (!line) return;
@@ -1399,10 +1403,31 @@ export class Game {
     sent[material] = (sent[material] ?? 0) + n;
     this.emit({ type: 'sent', material, count: n });
     if (sent[material] < line.count) return;
+    this.state.parcels.push(material);
+    (this.entity('parcel') as StructureEntity).spent = false;
+    this.clearSites();
+    this.emit({ type: 'orderFilled', material });
+    this.emit({ type: 'notice', message: this.cfg.zone.order.parcel.coming, tone: 'good' });
+  }
+
+  private startParcel(p: PlayerEntity, s: StructureEntity) {
+    if (p.cast) return this.error(p, 'Another action is in progress');
+    const { now } = this.state;
+    p.cast = { kind: 'gather', name: 'Opening the crate', ability: null, startedAt: now, endsAt: now + this.cfg.zone.order.parcel.seconds * 1000, targetId: s.id };
+  }
+
+  /** What home sent is only yours once the crate is open. */
+  private openParcel(p: PlayerEntity, s: StructureEntity) {
+    const { parcels, sent, flags } = this.state;
+    const { lines } = this.cfg.zone.order;
+    const material = parcels.shift();
+    const line = lines.find((l) => l.material === material);
+    if (!material || !line) return;
+    s.spent = !parcels.length;
+    this.clearSites();
     if (line === lines[0]) flags.orderFilled = true;
     if (line.gives) this.fit(p, line.gives);
-    this.emit({ type: 'orderFilled', material, all: lines.every((l) => (sent[l.material] ?? 0) >= l.count) });
-    this.emit({ type: 'notice', message: line.filled, tone: 'good' });
+    this.emit({ type: 'parcelOpened', material, all: !parcels.length && lines.every((l) => (sent[l.material] ?? 0) >= l.count) });
   }
 
   // ------------------------------------------------------------------------

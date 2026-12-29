@@ -111,7 +111,8 @@ describe('putting up the camp', () => {
     p().made = ['ironAxe'];
     const again = reopened();
     expect((again.state.entities.forge as StructureEntity).unbuilt).toBe(false);
-    expect(again.world.missing.size).toBe(0);
+    // Only the crate from home, which has not been sent.
+    expect([...again.world.missing]).toEqual(['parcel']);
     expect(again.state.sent).toMatchObject({ heartwood: 5 });
     expect(again.state.entities[again.state.playerId]).toMatchObject({ xp: { mining: 77 }, made: ['ironAxe'] });
   });
@@ -203,10 +204,10 @@ describe('making things', () => {
   });
 
   it('has somewhere to stand for it, clear and in reach', () => {
-    for (const { id, work } of game.cfg.zone.structures.filter((s) => s.structure === 'shop')) {
+    for (const { id, work, on } of game.cfg.zone.structures.filter((s) => s.structure === 'shop')) {
       expect(game.world.resolve(work!.stand, game.cfg.player.radius), id).toEqual(work!.stand);
       p().pos = { ...work!.stand };
-      expect(nearestInteraction(game.state, game.world, game.cfg, p().id, p().pos)).toMatchObject({ entity: { id } });
+      expect(nearestInteraction(game.state, game.world, game.cfg, p().id, p().pos)).toMatchObject({ entity: { id: on ?? id } });
     }
   });
 
@@ -299,6 +300,12 @@ describe('heartwood', () => {
     expect(extraYield({ ...p(), xp: { ...p().xp, woodcutting: 1000 } }, game.cfg.nodes.heartPine, game.cfg)).toBe(1);
   });
 
+  const openCrate = () => {
+    beside(game.cfg.zone.order.parcel);
+    game.handle({ type: 'interact', entityId: p().id, targetId: 'parcel' });
+    run(2);
+  };
+
   it('goes home by the crate, never more than was asked for, and brings an anvil', () => {
     const [{ material: m, count }] = game.cfg.zone.order.lines;
     p().bag[0] = { item: m, count: 2 };
@@ -322,7 +329,15 @@ describe('heartwood', () => {
     expect(game.state.sent[m]).toBe(count);
     expect(game.state.stash[m]).toBe(20 - 2 - 6);
     expect(told('orderFilled')).toHaveLength(1);
-    expect(reopened().state.flags.orderFilled).toBe(true);
+    // Nothing is yours until the crate is open, even if you leave it for another day.
+    expect(game.state.flags.orderFilled).toBe(false);
+    expect(reopened().state).toMatchObject({ parcels: [m], entities: { parcel: { spent: false } } });
+    openCrate();
+    expect(game.state.flags.orderFilled).toBe(true);
+    expect(told('parcelOpened')).toEqual([expect.objectContaining({ material: m, all: false })]);
+    openCrate();
+    expect(told('parcelOpened')).toHaveLength(1);
+    expect(reopened().state).toMatchObject({ parcels: [], flags: { orderFilled: true }, entities: { parcel: { spent: true } } });
   });
 
   it('is one line of the order, and dark iron the other, which brings a sturdy pack', () => {
@@ -333,12 +348,15 @@ describe('heartwood', () => {
     send('wood');
     expect(game.state.stash.wood).toBe(5);
     send('darkIron');
+    expect(p().upgrades).toEqual([]);
+    send('heartwood');
+    // Both are there, and open one after the other.
+    openCrate();
     expect(p().upgrades).toEqual(['sturdyPack']);
     expect(p().bag).toHaveLength(slots + 3);
     expect(game.state.flags.orderFilled).toBe(false);
-    send('heartwood');
-    run();
-    expect(told('orderFilled')).toEqual([expect.objectContaining({ material: 'darkIron', all: false }), expect.objectContaining({ material: 'heartwood', all: true })]);
+    openCrate();
+    expect(told('parcelOpened')).toEqual([expect.objectContaining({ material: 'darkIron', all: false }), expect.objectContaining({ material: 'heartwood', all: true })]);
     expect((reopened().state.entities[p().id] as PlayerEntity).bag).toHaveLength(slots + 3);
   });
 });

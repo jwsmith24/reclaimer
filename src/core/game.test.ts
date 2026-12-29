@@ -704,8 +704,8 @@ describe('mushrooms', () => {
 describe('potions', () => {
   it('restore a share of health or energy at once, in a fight too, one at a time', () => {
     const { game, p, teleport, make } = setup();
-    const { pos } = game.state.entities.cauldron;
-    teleport(pos.x, pos.z - 1.5);
+    const { stand } = game.cfg.zone.structures.find((s) => s.id === 'cauldron')!.work!;
+    teleport(stand.x, stand.z);
     Object.assign(game.state.stash, { herb: 2, redcap: 2, glowcap: 2 });
     make('cauldron', 'healthPotion');
     make('cauldron', 'energyPotion');
@@ -735,8 +735,8 @@ describe('potions', () => {
 describe('alchemy', () => {
   it('is learned by brewing, and brings more potions, a shorter wait, and nothing wasted', () => {
     const { game, p, teleport, make } = setup();
-    const { pos } = game.state.entities.cauldron;
-    teleport(pos.x, pos.z - 1.5);
+    const { stand } = game.cfg.zone.structures.find((s) => s.id === 'cauldron')!.work!;
+    teleport(stand.x, stand.z);
     Object.assign(game.state.stash, { herb: 9, redcap: 9 });
     make('cauldron', 'healthPotion');
     expect(p().xp).toMatchObject({ alchemy: 30, crafting: 0 });

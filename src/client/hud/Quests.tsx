@@ -38,9 +38,9 @@ export function QuestBanner() {
           const brings = perksOf(e.skill, config).filter((x) => x.level === e.level);
           return add({ key: `${e.skill} ${e.level}`, heading: 'Level up!', name: `${name} ${e.level}`, icon: SKILL_ICON[e.skill], brings: brings.map((x) => perkShown(x, s)) });
         }
-        if (e.type === 'orderFilled') {
-          const { count, filled } = order.lines.find((l) => l.material === e.material)!;
-          return add({ key: `order ${e.material}`, heading: e.all ? 'Order complete' : 'Delivered', name: `${count} ${MAT_NAME[e.material]}`, step: filled });
+        if (e.type === 'parcelOpened') {
+          const { gift, brings } = order.lines.find((l) => l.material === e.material)!;
+          return add({ key: `order ${e.material}`, heading: e.all ? 'Order complete' : 'From home', name: gift, step: brings });
         }
         if (e.type === 'built' && e.structureId !== 'map') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
       }),
@@ -107,7 +107,8 @@ function CampHint() {
       <div className="tracked-name">Build Your Camp</div>
       {sites.map((x) => (
         <div key={x.id} className="tracked-step">
-          {x.name}: {partsOf(x.build!.cost)}
+          {x.name}
+          {x.on && ', at the campfire'}: {partsOf(x.build!.cost)}
         </div>
       ))}
     </div>
@@ -143,15 +144,28 @@ function OrderHint() {
   );
 }
 
+/** A crate from home is waiting. */
+function ParcelHint() {
+  const waiting = useGame((s) => s.parcels.length > 0);
+  if (!waiting) return null;
+  return (
+    <div className="tracked">
+      <div className="tracked-name">{config.zone.order.parcel.name}</div>
+      <div className="tracked-step">Open it by the gate</div>
+    </div>
+  );
+}
+
 /** All of it in one small button, for a phone: what has gone home, and a red cross for a lost pack. */
 function TrackerButton({ open, toggle }: { open: boolean; toggle: () => void }) {
   const lit = useGame((s) => s.flags.fireLit);
   const sent = useGame((s) => s.sent);
   const building = useGame((s) => config.zone.structures.some((x) => x.build && (s.entities[x.id] as StructureEntity).unbuilt));
   const lost = useLostPacks().length > 0;
+  const parcel = useGame((s) => s.parcels.length > 0);
   const left = config.zone.order.lines.filter((l) => (sent[l.material] ?? 0) < l.count);
   // Until the fire is lit there is only the one thing to do, which is always spelled out.
-  if (!lost && (!lit || (!left.length && !building))) return null;
+  if (!lost && (!lit || (!left.length && !building && !parcel))) return null;
   return (
     <button className="tracker-button" aria-expanded={open} aria-label="To do" onClick={toggle}>
       {lit &&
@@ -181,6 +195,7 @@ export function QuestTracker() {
       <FireHint />
       {open && (
         <>
+          <ParcelHint />
           <OrderHint />
           <CampHint />
           <PackHint />

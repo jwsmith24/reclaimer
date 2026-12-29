@@ -27,7 +27,7 @@ export const ALL_MODELS = [
   ...['silverleaf', 'silverleaf_cut', 'redcap', 'redcap_cut', 'young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
   ...['grass', 'fern', 'bramble', 'deadwood', 'pebbles', 'litter'].map((n) => `forest/${n}.glb`),
   ...[
-    ...['campfire', 'log_seat', 'chest', 'barrel', 'crate', 'crate_open', 'gate', 'sacks'],
+    ...['campfire', 'campfire_big', 'log_seat', 'chest', 'barrel', 'crate', 'crate_open', 'gate', 'sacks'],
     ...['forge', 'lump_anvil', 'steel_anvil', 'workbench', 'cauldron', 'cauldron_dark', 'paddle', 'tan_frame', 'hide_scraped', 'map_table'],
     ...['road_camp', 'tent', 'tent_torn', 'totem', 'mine', 'mine_boards', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),

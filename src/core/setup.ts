@@ -108,13 +108,14 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
 
   const { crypt, mine } = zone;
   const place = (id: string, structure: StructureKind, at: { x: number; z: number; name: string }) =>
-    add({ id, type: 'structure', structure, name: at.name, pos: { x: at.x, z: at.z } });
+    add({ id, type: 'structure', structure, name: at.name, pos: { x: at.x, z: at.z } }) as StructureEntity;
   place('strongbox', 'strongbox', zone.strongbox);
   place('mine-door', 'mineDoor', mine.door);
   place('mine-exit', 'mineExit', mine.interior.exit);
   place('crypt-door', 'cryptDoor', crypt.door);
   place('crypt-exit', 'cryptExit', crypt.interior.exit);
   place('crypt-tomb', 'tomb', crypt.interior.tomb);
+  place('parcel', 'parcel', zone.order.parcel).spent = true;
   for (const j of cfg.jobs) place(j.id, 'job', j);
 
   [...zone.nodes, ...mine.interior.nodes].forEach((n, i) => {
@@ -166,6 +167,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     },
     flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, waystoneFound: false, fireLit: false, orderFilled: false },
     sent: {},
+    parcels: [],
     waymark: null,
     struck: {},
     jobs: [],

@@ -7,6 +7,7 @@ import type { Material } from '../../core/types';
 import { ARRIVAL, controller } from '../controller';
 import { config, onGameEvent, uiStore, useGame, world } from '../store';
 import { clickable } from './common';
+import { CLEARED, GIFT, PARCEL } from './delivery';
 import { OwnModel } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
@@ -24,6 +25,11 @@ let sentAt = -1e9;
 let filledAt = -1e9;
 /** What it was, for its color on the way. */
 let cargo: Material = 'heartwood';
+/** When a crate from home was last opened, and what it had been sent in return for. */
+let openedAt = -1e9;
+let gift: Material = 'heartwood';
+/** Whether the anvil from home is still on its way to the forge. */
+export const anvilOnItsWay = () => gift === 'heartwood' && performance.now() - openedAt < GIFT.lands;
 /** When someone last came in by waystone. */
 let cameAt = -1e9;
 onGameEvent((e) => {
@@ -33,13 +39,17 @@ onGameEvent((e) => {
   }
   if (e.type === 'waystone' && e.toCamp) cameAt = performance.now();
   if (e.type === 'orderFilled') filledAt = performance.now();
+  if (e.type === 'parcelOpened') {
+    openedAt = performance.now();
+    gift = e.material;
+  }
 });
 
 /** The gate only wakes for a reason: you coming out of it, the crate standing open, or something going through. */
 function awake() {
   const now = performance.now();
   if (controller.arrivedAt !== null) return now - controller.arrivedAt > ARRIVAL.opens * 1000 && now - controller.arrivedAt < ARRIVAL.shuts * 1000;
-  return uiStore.get().panel?.kind === 'crate' || now - Math.max(sentAt, filledAt, cameAt) < STAYS_OPEN * 1000;
+  return uiStore.get().panel?.kind === 'crate' || now - Math.max(sentAt, cameAt) < STAYS_OPEN * 1000 || now - filledAt < PARCEL.lands + 600;
 }
 
 const NOISE = `
@@ -156,7 +166,7 @@ export function Gate() {
     const open = uniforms.uOpen;
     open.value = Math.min(1, Math.max(0, open.value + ((awake() ? 1 : -1) * Math.min(dt, 0.1)) / OPENS_IN));
     // It flares as something goes through: the wood once it gets there, and you as you come out.
-    const through = Math.max(cameAt, sentAt + FLIGHT * 1000, filledAt + FLIGHT * 1000, controller.arrivedAt === null ? -1e9 : controller.arrivedAt + ARRIVAL.steps * 1000);
+    const through = Math.max(cameAt, sentAt + FLIGHT * 1000, filledAt + PARCEL.leaves, controller.arrivedAt === null ? -1e9 : controller.arrivedAt + ARRIVAL.steps * 1000);
     const flare = (uniforms.uFlare.value = now < through ? 0 : Math.exp(-(now - through) / 550));
     if (veil.current) veil.current.visible = open.value > 0;
     if (light.current) light.current.intensity = open.value * (13 + Math.sin(time * 5) * 2) + flare * 14;
@@ -209,24 +219,85 @@ export function Gate() {
   );
 }
 
-/** Fills up as the order does. */
+/** What is put in it goes straight through the gate, so it is always empty. */
 export function Crate({ id, x, z, yaw = 0 }: StructureConfig) {
-  const full = useGame((s) => Math.ceil(((s.sent.heartwood ?? 0) / config.zone.order.lines[0].count) * 6));
   return (
     <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...clickable(id, 'interact')}>
       <OwnModel path="outpost/crate_open.glb" />
-      {Array.from({ length: full }, (_, i) => (
-        <mesh key={i} position={[-0.3 + (i % 3) * 0.3, 0.72 + Math.floor(i / 3) * 0.22, 0]} rotation={[Math.PI / 2, 0, 0.06 * ((i % 3) - 1)]} castShadow>
-          <cylinderGeometry args={[0.12, 0.13, 1.25, 7]} />
-          <meshLambertMaterial color={i % 2 ? '#8a4a22' : '#9c5a2a'} emissive="#3a1604" />
-        </mesh>
-      ))}
     </group>
   );
 }
 
+const ease = (t: number) => t * t * (3 - 2 * t);
+
+/** The crate that comes back from home. It is flung out of the gate, waits to be opened, and what is in it goes where it belongs. */
+export function Parcel() {
+  const { parcel } = config.zone.order;
+  const { gate, structures } = config.zone;
+  const waiting = useGame((s) => s.parcels.length > 0);
+  const crate = useRef<THREE.Group>(null);
+  const shut = useRef<THREE.Group>(null);
+  const open = useRef<THREE.Group>(null);
+  const anvil = useRef<THREE.Group>(null);
+  const pack = useRef<THREE.Group>(null);
+  const forge = structures.find((s) => s.id === 'forge')!.work!.face;
+  useFrame(() => {
+    const now = performance.now();
+    const [came, opened] = [now - filledAt, now - openedAt];
+    const emptied = opened < CLEARED;
+    const c = crate.current;
+    if (!c || !shut.current || !open.current) return;
+    c.visible = emptied || (waiting && came > PARCEL.leaves);
+    shut.current.visible = !emptied;
+    open.current.visible = emptied;
+    // Out of the gate, up and over, then a small bounce
+    const t = emptied ? 1 : Math.min(1, (came - PARCEL.leaves) / (PARCEL.lands - PARCEL.leaves));
+    const bounce = emptied ? 1 : Math.min(1, Math.max(0, (came - PARCEL.lands) / 350));
+    const x = gate.x + (parcel.x - gate.x) * t;
+    const z = gate.z + (parcel.z - gate.z) * t;
+    c.position.set(x, h(x, z) + (MIDDLE - 0.5) * (1 - t * t) + Math.sin(t * Math.PI) * 0.9 + Math.sin(bounce * Math.PI) * 0.16, z);
+    c.rotation.set((1 - t) * -1.1, parcel.yaw + (1 - t) * 2.5, 0);
+    // It grows as it comes through, and the empty one sinks away.
+    c.scale.setScalar(emptied ? 1 - ease(Math.max(0, (opened - CLEARED + 700) / 700)) : 0.35 + 0.65 * Math.min(1, t * 2.5));
+    // What was in it
+    for (const [g, is] of [[anvil.current, gift === 'heartwood'], [pack.current, gift !== 'heartwood']] as const) {
+      if (!g) continue;
+      g.visible = is && opened < GIFT.lands;
+      if (!g.visible) continue;
+      const up = ease(Math.min(1, opened / GIFT.up));
+      const going = Math.max(0, (opened - GIFT.goes) / (GIFT.lands - GIFT.goes));
+      const to = gift === 'heartwood' ? forge : controller.pos;
+      const [gx, gz] = [parcel.x + (to.x - parcel.x) * going, parcel.z + (to.z - parcel.z) * going];
+      const rise = 0.4 + up * 1.3 + Math.sin(opened / 260) * 0.05 * (1 - going);
+      const end = gift === 'heartwood' ? 0.75 : 1.1;
+      g.position.set(gx, h(gx, gz) + rise + (end - rise) * going * going + Math.sin(going * Math.PI) * (gift === 'heartwood' ? 2.6 : 0.5), gz);
+      // Round once to be looked at, and square to the forge as it lands
+      g.rotation.y = -Math.PI / 2 + (1 - Math.min(1, opened / GIFT.goes)) * -Math.PI * 2;
+      g.scale.setScalar((0.5 + 0.7 * up) * (gift === 'heartwood' ? 1 - going * 0.2 : 1 - going * 0.8));
+    }
+  });
+  return (
+    <>
+      <group ref={crate} visible={false} {...clickable('parcel', 'interact')}>
+        <group ref={shut}>
+          <OwnModel path="outpost/crate.glb" />
+        </group>
+        <group ref={open}>
+          <OwnModel path="outpost/crate_open.glb" />
+        </group>
+      </group>
+      <group ref={anvil} visible={false}>
+        <OwnModel path="outpost/steel_anvil.glb" position={[-0.7, -0.75, -0.1]} raycast={() => {}} />
+      </group>
+      <group ref={pack} visible={false}>
+        <OwnModel path="outpost/sacks.glb" scale={0.6} position={[-0.15, -0.2, -0.12]} raycast={() => {}} />
+      </group>
+    </>
+  );
+}
+
 /** How much ground each part of the camp takes up: width and depth. */
-const PLOTS: Record<string, [number, number]> = { forge: [6.4, 5.4], workbench: [3.4, 2.2], tent: [3, 4], stash: [1.8, 1.3], cauldron: [2.2, 2] };
+const PLOTS: Record<string, [number, number]> = { forge: [6.4, 5.4], workbench: [3.4, 2.2], tent: [3, 4], stash: [1.8, 1.3] };
 
 /** Pegs and string where something is to go up. */
 export function Plot({ id, x, z, yaw = 0 }: StructureConfig) {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { arrowsOf, bagCount, stackCap } from '../../core/bag';
-import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, PlayerEntity, StructureKind, SupplyId, UpgradeId, Wares } from '../../core/types';
+import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, PlayerEntity, StructureEntity, StructureKind, SupplyId, UpgradeId, Wares } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isPotion, isRelic, isStored, isSupply, RELICS, SUPPLIES, UPGRADES } from '../../core/types';
 import { dist, inRect, isFacing } from '../../core/world';
 import { bestAxe, bestPick, pickTier, cooldownOf, potionShare } from '../../core/skills';
@@ -722,10 +722,11 @@ export function Tooltip() {
 
 const STRUCTURE_TIP: Partial<Record<StructureKind, string>> = {
   stash: 'Store materials, food and supplies',
-  campfire: 'Cook food',
+  campfire: 'Cook food, or brew potions with a cauldron',
   shop: 'Make gear',
   map: 'See what you have explored',
   crate: 'Send materials home',
+  parcel: 'Open it',
   tent: 'You wake here when you die',
 };
 
@@ -739,6 +740,7 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   mineExit: { verb: 'Leave', icon: <DoorIcon /> },
   shop: { verb: 'Craft', icon: <HammerIcon /> },
   map: { verb: 'Map', icon: <MapIcon /> },
+  parcel: { verb: 'Open', icon: <ChestIcon /> },
   crate: { verb: 'Send', icon: <HeartwoodIcon /> },
 };
 
@@ -793,7 +795,7 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
     if (e.structure === 'job') return { verb: config.jobs.find((x) => x.id === e.id)!.verb, icon: <FlameIcon /> };
-    if (e.id === 'cauldron') return { verb: 'Brew', icon: <HealthPotionIcon /> };
+    if (e.structure === 'campfire' && !(s.entities.cauldron as StructureEntity).unbuilt) return { verb: 'Use', icon: <CauldronIcon /> };
     return STRUCTURE_ACTION[e.structure] ?? null;
   }
   return null;

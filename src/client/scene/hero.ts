@@ -538,9 +538,9 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
     r.turn('spine', 0.16 + out * 0.05, across * 0.1);
     r.turn('chest', 0.12 + out * 0.04, across * 0.08);
     r.turn('head', 0.22);
-    r.turn('ua_r', -0.85 - out * 0.16, 0.35 + across * 0.16, 0);
+    r.turn('ua_r', -1.15 - out * 0.16, 0.35 + across * 0.16, 0);
     r.turn('fa_r', -0.75 + out * 0.2, 0.2);
-    r.turn('ua_l', -0.95 - out * 0.16, -0.4 + across * 0.16, 0);
+    r.turn('ua_l', -1.2 - out * 0.16, -0.4 + across * 0.16, 0);
     r.turn('fa_l', -0.95 + out * 0.2, -0.2);
   } else if (m.gather && m.gather !== 'pick') {
     stance(r, 0.8);

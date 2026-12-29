@@ -194,31 +194,48 @@ def log_seat(b, rnd, half=1.1, r=0.25):
         b.add(P2 + [mid], C2 + [shade(CUT, 0.4)], [n] * (5 * sides + 1), faces)
 
 
-def camp_fire():
-    b, rnd = Builder(), random.Random(6)
-    for k in range(10):
-        a = k / 10 * math.tau + rnd.uniform(-0.1, 0.1)
+def fire_bed(b, rnd, stones, r, log):
+    """A ring of field stones around burnt logs."""
+    for k in range(stones):
+        a = k / stones * math.tau + rnd.uniform(-0.1, 0.1)
         s = rnd.uniform(0.17, 0.25)
-        # Field stones, bedded in the ash and black on the side of the fire
+        # Bedded in the ash, and black on the side of the fire
         start = len(b.c)
-        boulder(b, 60 + k, s, s * rnd.uniform(0.75, 1.1), rnd.uniform(0.2, 0.32), 5, 2, G(math.sin(a) * 0.87, -0.02, math.cos(a) * 0.87))
+        boulder(b, 60 + k, s, s * rnd.uniform(0.75, 1.1), rnd.uniform(0.2, 0.32), 5, 2, G(math.sin(a) * r, -0.02, math.cos(a) * r))
         for i in range(start, len(b.c)):
-            b.c[i] = mix(shade(b.c[i], 0.85), CHAR, max(0, min(0.8, (0.92 - b.v[i].xy.length) * 4)))
-    lump(b, G(0, 0, 0), 0.72, 0.72, 0.1, CHAR, rnd, 0.3)
+            b.c[i] = mix(shade(b.c[i], 0.85), CHAR, max(0, min(0.8, (r + 0.05 - b.v[i].xy.length) * 4)))
+    lump(b, G(0, 0, 0), r * 0.83, r * 0.83, 0.1, CHAR, rnd, 0.3)
     for k in range(5):
         a = k * 1.26 + 0.3
-        b.log(G(math.sin(a) * 0.62, 0.08, math.cos(a) * 0.62), G(math.sin(a + 0.3) * -0.06, 0.5, math.cos(a + 0.3) * -0.06), 0.09, 0.06, mix(BARK, CHAR, 0.7), 6, 0.2, 3, CHAR)
-    top = G(0, 2.15, 0)
-    for k in range(3):  # tripod and pot
-        a = k * math.tau / 3 + 0.5
-        p = G(math.sin(a) * 1.15, -0.05, math.cos(a) * 1.15)
-        b.tube([p, top + (top - p) * 0.08], [0.045, 0.03], 5, DARK)
-    wrap(b, top, UP, 0.075, 3)
+        b.log(G(math.sin(a) * r * 0.71, 0.08, math.cos(a) * r * 0.71), G(math.sin(a + 0.3) * -0.06, log, math.cos(a + 0.3) * -0.06), 0.09, 0.06, mix(BARK, CHAR, 0.7), 6, 0.2, 3, CHAR)
+
+
+def tripod(b, height, spread, thick, turn):
+    """Three poles lashed together over the fire. Gives back where they meet."""
+    top = G(0, height, 0)
+    for k in range(3):
+        a = k * math.tau / 3 + turn
+        p = G(math.sin(a) * spread, -0.05, math.cos(a) * spread)
+        b.tube([p, top + (top - p) * 0.08], [thick, thick * 0.67], 6, DARK)
+    wrap(b, top, UP, thick * 1.67, 3)
+    return top
+
+
+def camp_fire():
+    b, rnd = Builder(), random.Random(6)
+    fire_bed(b, rnd, 10, 0.87, 0.5)
+    top = tripod(b, 2.15, 1.15, 0.045, 0.5)
     b.tube([top, G(0, 1.14, 0)], [0.012, 0.012], 4, IRON)
     b.tube([G(0, y, 0) for y in (0.64, 0.67, 0.80, 0.97, 1.05, 1.08)], [0.05, 0.2, 0.3, 0.29, 0.25, 0.28], 10, IRON)
     b.tube([G(math.cos(i / 6 * math.pi) * 0.27, 1.06 + math.sin(i / 6 * math.pi) * 0.12, 0) for i in range(7)], [0.012] * 7, 4, IRON)
     b.add([G(0, 1.03, 0)] + [G(math.cos(k / 8 * math.tau) * 0.25, 1.03, math.sin(k / 8 * math.tau) * 0.25) for k in range(8)], [(0.09, 0.055, 0.025)] * 9, [UP] * 9, [(0, k + 1, (k + 1) % 8 + 1) for k in range(8)])
     save(b, "campfire", floor=0.45)
+
+    # The bigger one it is made into when a cauldron goes over it. Nothing stands on the side toward the gate, where you brew.
+    b, rnd = Builder(), random.Random(7)
+    fire_bed(b, rnd, 13, 1.12, 0.32)
+    tripod(b, 2.75, 1.5, 0.06, 0)
+    save(b, "campfire_big", floor=0.45)
 
     b, rnd = Builder(), random.Random(16)
     log_seat(b, rnd)
@@ -838,22 +855,13 @@ def workbench():
 
 
 def cauldron():
-    """A squat pot on three stones, with a flat stone beside it for bottles."""
+    """A round-bellied pot on chains, to hang over the bigger campfire from its three poles."""
+    HANGS = 0.14
     for name, metal in (("cauldron", IRON), ("cauldron_dark", of("metal", (0.036, 0.046, 0.082)))):
         b, rnd = Builder(), random.Random(12)
-        lump(b, G(0, 0, 0), 0.62, 0.62, 0.05, CHAR, rnd, 0.3)
-        for k in range(3):
-            a = k * math.tau / 3 + 0.4
-            boulder(b, 90 + k, 0.2, 0.17, 0.3, 5, 2, G(math.sin(a) * 0.4, 0.02, math.cos(a) * 0.4))
-        for k in range(11):  # what is left of the coals on the way over from the fire
-            a = k * 2.4
-            lump(b, G(math.sin(a) * rnd.uniform(0.3, 0.6), 0.03, math.cos(a) * rnd.uniform(0.3, 0.6)), 0.07, 0.06, 0.05, CHAR, rnd, 0.4, 3, 5)
-        for k in range(3):
-            a = k * 2.1 + 1.2
-            b.log(G(math.sin(a) * 0.72, 0.05, math.cos(a) * 0.72), G(math.sin(a) * 0.2, 0.1, math.cos(a) * 0.2), 0.055, 0.045, mix(BARK, CHAR, 0.6), 6, 0.2, 3, CHAR)
         n = 18
         outer = [(0.24, 0.10), (0.27, 0.34), (0.36, 0.48), (0.52, 0.555), (0.70, 0.545), (0.84, 0.48), (0.91, 0.465), (0.95, 0.54), (0.985, 0.545), (0.985, 0.47), (0.86, 0.44)]
-        P = [G(math.cos(i / n * math.tau) * r, y, math.sin(i / n * math.tau) * r) for y, r in outer for i in range(n)]
+        P = [G(math.cos(i / n * math.tau) * r, y + HANGS, math.sin(i / n * math.tau) * r) for y, r in outer for i in range(n)]
         # Black with soot at the bottom
         C = [mix(shade(metal, rnd.uniform(0.85, 1.15)), CHAR, max(0, min(0.75, (0.5 - y) * 2.4))) for y, _ in outer for _ in range(n)]
         N = []
@@ -864,16 +872,24 @@ def cauldron():
                 N.append(out * (y1 - y0) + UP * (r0 - r1))
         F = [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(len(outer) - 1) for i in range(n)]
         b.add(P, C, N, F)
-        for side in (-1, 1):  # rings to lift it by
-            b.tube([G(side * (0.5 + math.sin(i / 8 * math.tau) * 0.02 + 0.05), 0.74 + math.cos(i / 8 * math.tau) * 0.1, math.sin(i / 8 * math.tau) * 0.1) for i in range(9)], [0.018] * 9, 5, metal)
-        lump(b, G(-0.98, 0.05, 0.1), 0.3, 0.24, 0.14, STONE, rnd, 0.12)
-        for x, z, h, tone in ((-1.08, 0.12, 0.17, (0.30, 0.03, 0.02)), (-0.92, 0.2, 0.14, (0.32, 0.20, 0.03)), (-0.94, 0.02, 0.19, (0.16, 0.20, 0.18))):
-            b.tube([G(x, 0.17 + y * h, z) for y in (0, 0.08, 0.5, 0.68, 0.95)], [0.03, 0.05, 0.05, 0.018, 0.02], 8, tone)
-            b.tube([G(x, 0.17 + y * h, z) for y in (0.95, 1.15)], [0.018, 0.016], 6, SAWN)
+        # Three chains from the rim up to a ring
+        ring = G(0, 2.2, 0)
+        for k in range(3):
+            a = k * math.tau / 3 + math.pi / 3
+            foot = G(math.sin(a) * 0.53, 0.94 + HANGS, math.cos(a) * 0.53)
+            b.block(foot, (0.1, 0.12, 0.1), metal, rnd, a, 0.1)
+            links = 9
+            for i in range(links):
+                p, q = foot.lerp(ring, i / links), foot.lerp(ring, (i + 1.15) / links)
+                side = (q - p).cross(UP).normalized() if i % 2 else (q - p).cross((q - p).cross(UP)).normalized()
+                m = (p + q) / 2
+                b.tube([p, m + side * 0.028, q, m - side * 0.028, p], [0.011] * 5, 4, metal)
+        b.tube([ring + G(math.cos(i / 8 * math.tau) * 0.06, math.sin(i / 8 * math.tau) * 0.06, 0) for i in range(9)], [0.016] * 9, 5, metal)
+        b.tube([ring + G(0, 0.05, 0), G(0, 2.75, 0)], [0.016, 0.016], 5, metal)
         save(b, name, floor=0.5)
-    b, rnd = Builder(), random.Random(3)
-    b.tube([G(0, 0, 0), G(0.005, 0.45, 0), G(0, 0.86, 0)], [0.024, 0.02, 0.022], 6, SAWN)
-    b.box(G(0, -0.2, 0), G(0, 0.06, 0), 0.12, 0.025, DARK, 3)
+    b = Builder()
+    b.tube([G(0, 0, 0), G(0.008, 0.7, 0), G(0, 1.38, 0)], [0.036, 0.028, 0.032], 6, SAWN)
+    b.box(G(0, -0.24, 0), G(0, 0.08, 0), 0.17, 0.035, DARK, 3)
     save(b, "paddle", floor=0.8)
 
 

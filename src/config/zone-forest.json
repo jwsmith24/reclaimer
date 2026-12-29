@@ -94,12 +94,12 @@
     {
       "id": "cauldron",
       "structure": "shop",
-      "x": -2.5,
-      "z": -21.2,
-      "yaw": 3.1416,
+      "x": 0,
+      "z": -20.5,
+      "on": "campfire",
       "name": "Cauldron",
       "build": {
-        "does": "Brews health and energy potions from herbs and mushrooms.",
+        "does": "Builds up the fire and hangs a cauldron over it, to brew health and energy potions.",
         "cost": {
           "ore": 5,
           "wood": 2
@@ -107,12 +107,12 @@
       },
       "work": {
         "stand": {
-          "x": -2.5,
-          "z": -22.5
+          "x": 0,
+          "z": -22.2
         },
         "face": {
-          "x": -2.5,
-          "z": -21.2
+          "x": 0,
+          "z": -20.5
         }
       }
     },
@@ -881,6 +881,14 @@
     "out": 5.5
   },
   "order": {
+    "parcel": {
+      "x": -6.2,
+      "z": -27.4,
+      "yaw": 0.35,
+      "name": "Crate from Home",
+      "seconds": 1.6,
+      "coming": "A crate is coming through the gate. Open it."
+    },
     "thanks": "Order complete! There are no more orders yet, but you can keep playing.",
     "lines": [
       {
@@ -888,14 +896,16 @@
         "count": 12,
         "where": "From the glowing pines in the north. Needs an Iron Axe.",
         "reward": "Steel anvil, forging takes 1 fewer hit",
-        "filled": "Home sent you a steel anvil. Forging takes 1 fewer hit. New recipe at the forge: Dark Iron Blade."
+        "gift": "Steel Anvil",
+        "brings": "Forging takes 1 fewer hit. New recipe at the forge: Dark Iron Blade."
       },
       {
         "material": "darkIron",
         "count": 8,
         "where": "From the old mine. Needs an Iron Pickaxe.",
         "reward": "Sturdy Pack, +3 bag slots",
-        "filled": "Home sent you a Sturdy Pack. +3 bag slots.",
+        "gift": "Sturdy Pack",
+        "brings": "+3 bag slots.",
         "gives": "sturdyPack"
       }
     ]
