@@ -121,8 +121,10 @@ test('old gear and grave goods are broken down, with two presses, and never what
   await expect(play.modal).not.toContainText('Dark Iron Blade');
 });
 
-test('things are made by hand at the forge and the workbench', async ({ play }) => {
+test('things are made by hand at the forge and the workbench', async ({ play, page }) => {
   await play.start();
+  // Practice brings a chance to use no materials, which is no good for counting them.
+  await page.evaluate(() => void (window.__reclaimer.game.cfg.skills.skills.crafting.thrift!.each = 0));
   await play.use('forge', 'Craft');
   await play.press(play.modal.locator('.ware', { hasText: 'Iron Blade' }));
   await expect(play.modal).toContainText('Requires Smithing 2');
@@ -376,6 +378,8 @@ test('a rod is made at the workbench, and a press as the float goes under brings
   await page.evaluate(() => {
     for (const e of Object.values(window.__reclaimer.game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', targetId: null, respawnAt: null });
   });
+  // However slow the machine, there is time to press.
+  await page.evaluate(() => void (window.__reclaimer.game.cfg.fishing.biteSeconds = 15));
   await play.stand(-69.5, 45);
   const prompt = page.locator(play.touch ? '.use-button' : '.action-prompt');
   const use = () => (play.touch ? play.press(prompt) : page.keyboard.press('e'));

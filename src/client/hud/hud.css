@@ -2684,6 +2684,6 @@ input[type='range']:disabled {
 }
 @keyframes bite {
   to {
-    scale: 1.1;
+    box-shadow: 0 0 22px 6px rgba(255, 190, 90, 0.85);
   }
 }
