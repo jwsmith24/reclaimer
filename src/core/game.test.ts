@@ -681,7 +681,7 @@ describe('tonics', () => {
     const { game, p, teleport, make } = setup();
     const { pos } = game.state.entities.workbench;
     teleport(pos.x + 1.6, pos.z);
-    Object.assign(game.state.stash, { herb: 5, wood: 1, meat: 1 });
+    Object.assign(game.state.stash, { herb: 6 });
     make('workbench', 'healthTonic');
     make('workbench', 'energyTonic');
     expect(p().bag.filter(Boolean)).toEqual([{ item: 'healthTonic', count: 2 }, { item: 'energyTonic', count: 2 }]);
