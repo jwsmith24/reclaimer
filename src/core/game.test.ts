@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from './config';
 import { Game } from './game';
-import type { EnemyEntity, GameEvent, ItemId, Material, NodeEntity, PlayerEntity, ShopId, Wares } from './types';
+import type { DebugAction, EnemyEntity, GameEvent, ItemId, Material, NodeEntity, PlayerEntity, ShopId, Wares } from './types';
 
 function setup() {
   let t = 1_000_000;
@@ -201,7 +201,7 @@ describe('moving stacks', () => {
     // Whichever place it is dropped on
     move(1, 'ore', 3);
     expect(game.state.stash).toMatchObject({ wood: 16, ore: 4 });
-    expect(move(3, 'wood')).toEqual(['Only resources go in the chest']);
+    expect(move(3, 'wood')).toEqual(['Only materials go in the chest']);
     expect(move('wood', 3)).toEqual(['There is something else there']);
     expect(game.state.stash.wood).toBe(16);
   });
@@ -258,7 +258,7 @@ describe('making and breaking down', () => {
 
   it('knows how to make a good bow only once one has been looked at', () => {
     const { game, p, teleport, make } = at('workbench');
-    p().xp.leatherworking = 1000;
+    p().xp.crafting = 1000;
     const { workbench } = game.state.entities;
     Object.assign(game.state.stash, { wood: 50, silk: 50 });
     const order = () => make('workbench', 'huntersBow');
@@ -319,7 +319,7 @@ describe('making and breaking down', () => {
   it('has a use for everything that can be carried off', () => {
     const { items } = loadConfig();
     for (const [id, r] of Object.entries(items.relics)) expect(Object.keys(r.salvage).length, id).toBeGreaterThan(0);
-    for (const [id, g] of Object.entries(items.gear)) if (id !== 'morvaneAmulet') expect(g.salvage, id).toBeDefined();
+    for (const [id, g] of Object.entries(items.gear)) if (id !== 'waystone') expect(g.salvage, id).toBeDefined();
   });
 });
 
@@ -402,6 +402,25 @@ describe('debug teleports', () => {
     advance(5000);
     expect(ogre().targetId).toBe(null);
     expect(ogre().hp).toBe(ogre().maxHp);
+  });
+});
+
+describe('debug shortcuts', () => {
+  it('reach the dark iron, the tomb and a glowing pine, with the tools for them', () => {
+    const { game, p } = setup();
+    const debug = (action: DebugAction) => game.handle({ type: 'debug', entityId: p().id, action });
+    debug({ kind: 'openMine' });
+    expect(game.state.flags.ogreDefeated).toBe(true);
+    debug({ kind: 'giveTools', metal: 'iron' });
+    debug({ kind: 'giveTools', metal: 'darkIron' });
+    expect(p()).toMatchObject({ equipment: { mainHand: 'darkIronAxe' }, upgrades: ['ironPickaxe', 'darkIronPickaxe'] });
+    debug({ kind: 'teleport', to: 'veins' });
+    expect(Object.values(game.state.entities).some((e) => e.type === 'node' && e.nodeType === 'darkIron' && Math.hypot(e.pos.x - p().pos.x, e.pos.z - p().pos.z) < 6)).toBe(true);
+    debug({ kind: 'teleport', to: 'tomb' });
+    const { tomb } = game.cfg.zone.crypt.interior;
+    expect(Math.hypot(tomb.x - p().pos.x, tomb.z - p().pos.z)).toBeLessThan(5);
+    debug({ kind: 'teleport', to: 'heartPine' });
+    expect(game.world.trees.some((t) => t.heart && Math.hypot(t.x - p().pos.x, t.z - p().pos.z) < 6)).toBe(true);
   });
 });
 
@@ -632,7 +651,7 @@ describe('stash', () => {
     teleport(stash.pos.x + 2, stash.pos.z);
     p().bag[0] = { item: 'wornBlade', count: 1 };
     game.handle({ type: 'deposit', entityId: p().id });
-    expect(errors(game.drainEvents())).toContain('You have no resources to put away');
+    expect(errors(game.drainEvents())).toContain('You have no materials to store');
     p().bag[1] = { item: 'ore', count: 4 };
     game.handle({ type: 'deposit', entityId: p().id });
     expect(p().bag[0]?.item).toBe('wornBlade');
@@ -891,7 +910,7 @@ describe('the strongbox', () => {
 describe('Wolfhide Satchel', () => {
   it('adds three bag slots once, keeps the contents, and survives death', () => {
     const { game, p, teleport, make } = setup();
-    p().xp.leatherworking = 1000;
+    p().xp.crafting = 1000;
     game.state.stash.pelt = 20;
     p().bag[0] = { item: 'wood', count: 3 };
     const { workbench } = game.state.entities;
@@ -900,7 +919,7 @@ describe('Wolfhide Satchel', () => {
     order();
     order();
     expect(game.state.stash.pelt).toBe(14);
-    expect(errors(game.drainEvents())).toEqual(['You only need one of those']);
+    expect(errors(game.drainEvents())).toEqual(['You already have one']);
     expect(p().bag).toHaveLength(9);
     expect(p().bag[0]).toEqual({ item: 'wood', count: 3 });
     (game as unknown as { killPlayer(p: PlayerEntity): void }).killPlayer(p());
@@ -933,7 +952,7 @@ describe('Roast Wolf', () => {
     // One straight after the last would be wasted.
     eatAt(g);
     expect(p().bag[0]?.count).toBe(1);
-    expect(errors(game.drainEvents())).toContain('You are too full to eat another yet');
+    expect(errors(game.drainEvents())).toContain('You are still well fed');
     // A second helping starts the clock again, and neither stacks nor heals.
     advance(61_000);
     p().hp = 100;
@@ -955,7 +974,7 @@ describe('Roast Wolf', () => {
     Object.assign(wolf, { state: 'chase', targetId: p().id });
     eatAt(g);
     expect(p().bag[0]?.count).toBe(1);
-    expect(errors(game.drainEvents())).toContain("You can't eat in the middle of a fight");
+    expect(errors(game.drainEvents())).toContain("You can't eat in combat");
     (game as unknown as { killPlayer(x: PlayerEntity): void }).killPlayer(p());
     expect([p().hp, p().maxHp]).toEqual([game.cfg.player.maxHealth, game.cfg.player.maxHealth]);
   });

@@ -13,7 +13,7 @@ interface Handle {
     cfg: GameConfig;
   };
   /** Where the client has the hero and the camera, which the tools set directly. */
-  controller: object;
+  controller: typeof import('../src/client/controller').controller;
   focus: { adapts: boolean };
   /** The dark under what stands on the ground. Its version goes up when it has been worked out. */
   contacts: { version: number };
@@ -90,6 +90,14 @@ export class Play {
     await this.page.locator('#player-name').fill(name);
     await this.press(this.page.locator('.intro-sign button'));
     await expect(this.page.locator('.intro')).toHaveCount(0);
+    // Stepping out of the gate has a test of its own.
+    await this.page.evaluate(() => window.__reclaimer.controller.endArrival());
+  }
+
+  /** Picks something in the open forge or workbench and makes it. */
+  async make(name: string) {
+    await this.press(this.modal.locator('.ware', { hasText: name }));
+    await this.press(this.modal.getByRole('button', { name: `Make ${name}` }));
   }
 
   /** Closes the game and opens it again, then goes on from what was saved. */

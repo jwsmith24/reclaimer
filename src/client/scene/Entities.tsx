@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { EnemyEntity, EnemyType, Entity, NodeEntity, PlayerEntity, StructureKind } from '../../core/types';
 import type { EnemySpecialConfig } from '../../core/config';
 import { footstep, heavyStep, picking } from '../audio/effects';
-import { controller } from '../controller';
+import { ARRIVAL, controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
 import { clickable, MIST_END, smoothing, useEntityIds, view } from './common';
@@ -112,10 +112,6 @@ const BOW_OUT_MS = 700;
 const BOW_AWAY_MS = 850;
 /** The part of the cast that goes to fetching the bow, when it is still on the back. */
 const FETCH = 0.36;
-/** How long the amulet's light takes to spread and to fade (ms). */
-const WARD_OPENS = 350;
-const WARD_FADES = 500;
-
 let patch: { geometry: THREE.BufferGeometry; material: THREE.Material } | undefined;
 function makePatch() {
   const c = document.createElement('canvas');
@@ -163,7 +159,7 @@ function PlayerModel({ id }: { id: string }) {
   const arrow = useArrow();
   const hammer = useMemo(makeHammer, []);
   const glow = useRef<THREE.Mesh>(null);
-  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, kneltAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'], beat: 0, wardAt: 0, wardEnds: 0, lit: false });
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, kneltAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'], beat: 0, lit: false });
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -173,6 +169,8 @@ function PlayerModel({ id }: { id: string }) {
     const y = h(x, z);
     g.position.set(x, y, z);
     g.rotation.y = controller.yaw;
+    // Not here yet
+    g.visible = controller.arrivedAt === null || performance.now() - controller.arrivedAt > ARRIVAL.steps * 1000;
     overlay.setPosition(id, x, y, z);
     // Lay the shadow along the slope, in the hero's own axes.
     const sin = Math.sin(controller.yaw) * 0.5;
@@ -192,7 +190,7 @@ function PlayerModel({ id }: { id: string }) {
     // Taken from the controls, not measured: uneven frames would make a measured pace jitter.
     // Backing up and being slowed still use full strides, only fewer of them.
     const pace = !walking ? 0 : controller.sprintingNow ? 2 : 1;
-    const atWalk = uiStore.get().walking && !controller.sprintingNow ? 1 : 0;
+    const atWalk = (uiStore.get().walking || controller.arrivedAt !== null) && !controller.sprintingNow ? 1 : 0;
     if (walking && !m.going) {
       const course = Math.atan2(dx, dz) - controller.yaw;
       m.settingOff = !!atWalk && m.pace < 0.2 && !backingUp(Math.atan2(Math.sin(course), Math.cos(course)));
@@ -361,24 +359,16 @@ function PlayerModel({ id }: { id: string }) {
       rig.point('hand_r', GRIP[0], hammer.position);
       hammer.lookAt(rig.point('hand_r', GRIP[1], nockTo));
     }
-    // The amulet at work: a ring of light opens around the hero and stays for as long as the ward does, flaring when it turns a blow.
-    const ward = p.auras.find((o) => o.id === 'ward');
-    if (ward && ward.expiresAt !== m.wardEnds) {
-      m.wardEnds = ward.expiresAt;
-      m.wardAt = now;
-    }
-    const left = m.wardEnds - Date.now();
-    if (glow.current && m.lit !== left > 0) {
-      m.lit = glow.current.visible = left > 0;
-      if (!m.lit) setEmissive(rig.root, '#3fe0a0', 0);
+    // The waystone at work: a ring of light opens around the hero, and takes them.
+    const leaving = p.cast?.ability === 'waystone' ? castProgress(p.cast) : 0;
+    if (glow.current && m.lit !== leaving > 0) {
+      m.lit = glow.current.visible = leaving > 0;
+      if (!m.lit) setEmissive(rig.root, '#5fd8ff', 0);
     }
     if (glow.current && m.lit) {
-      const open = Math.min(1, (now - m.wardAt) / WARD_OPENS);
-      const flare = Math.max(0, 1 - (now - a.hitAt) / 300);
-      const strength = open * Math.min(1, left / WARD_FADES) * (0.75 + 0.1 * Math.sin(now / 160));
-      glow.current.scale.setScalar(0.4 + 0.8 * Math.sqrt(open) + 0.35 * flare);
-      (glow.current.material as THREE.MeshBasicMaterial).opacity = Math.min(1, strength * (0.7 + 0.5 * flare));
-      setEmissive(rig.root, '#3fe0a0', strength * (0.14 + 0.3 * flare));
+      glow.current.scale.setScalar(1.6 - 0.9 * leaving + 0.05 * Math.sin(now / 90));
+      (glow.current.material as THREE.MeshBasicMaterial).opacity = Math.min(1, leaving * 3);
+      setEmissive(rig.root, '#5fd8ff', leaving * leaving * 0.9);
     }
   });
   return (
@@ -389,7 +379,7 @@ function PlayerModel({ id }: { id: string }) {
       <primitive object={shadow} />
       <mesh ref={glow} position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false} raycast={() => null}>
         <ringGeometry args={[0.72, 1, 48]} />
-        <meshBasicMaterial color="#7dffc8" transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+        <meshBasicMaterial color="#8fe8ff" transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </mesh>
       <group ref={inner}>
         <primitive object={rig.root} />
@@ -780,11 +770,14 @@ function EnemyModel({ id }: { id: string }) {
 const ORE = new THREE.MeshLambertMaterial({ flatShading: true });
 const IRON = new THREE.Color('#3d3f44');
 const IRON_RUST = new THREE.Color('#44291d');
+/** Dark iron shows blue in the dark, so it is known from a way off. */
+const DARK_ORE = new THREE.MeshLambertMaterial({ flatShading: true, emissive: '#1d2f66', emissiveIntensity: 0.55 });
+const DARK_IRON = new THREE.Color('#2b3142');
 const ORE_LUMP = new THREE.DodecahedronGeometry(0.24);
 
 /** Lumps of ore, each dropped straight down onto the rock so that none float. */
-function oreLumps(count: number, turn: number, rocks: THREE.Object3D) {
-  const lumps = new THREE.InstancedMesh(ORE_LUMP, ORE, count);
+function oreLumps(count: number, turn: number, rocks: THREE.Object3D, dark: boolean) {
+  const lumps = new THREE.InstancedMesh(ORE_LUMP, dark ? DARK_ORE : ORE, count);
   const o = new THREE.Object3D();
   const ray = new THREE.Raycaster();
   const down = new THREE.Vector3(0, -1, 0);
@@ -800,7 +793,7 @@ function oreLumps(count: number, turn: number, rocks: THREE.Object3D) {
     o.scale.set(1, 1.25, 0.9).multiplyScalar(i % 2 ? 1.125 : 0.875);
     o.updateMatrix();
     lumps.setMatrixAt(i, o.matrix);
-    lumps.setColorAt(i, i % 5 === 3 ? IRON_RUST : IRON);
+    lumps.setColorAt(i, dark ? DARK_IRON : i % 5 === 3 ? IRON_RUST : IRON);
   }
   lumps.computeBoundingSphere();
   lumps.castShadow = true;
@@ -814,6 +807,7 @@ function NodeModel({ id }: { id: string }) {
   const depleted = useRef<THREE.Group>(null);
   const rocks = useRef<THREE.Group>(null);
   const { x, z } = node.pos;
+  const vein = node.nodeType === 'richOre' || node.nodeType === 'darkIron';
   const y = h(x, z);
   const rot = nodeTurn(x, z);
   /** The last blow: when, from where, and how much of the ore is left on it. */
@@ -833,7 +827,7 @@ function NodeModel({ id }: { id: string }) {
   useEffect(() => overlay.setPosition(id, x, y, z), [id, x, y, z]);
   useLayoutEffect(() => {
     if (!rocks.current) return;
-    const lumps = oreLumps(node.nodeType === 'richOre' ? 12 : 9, rot, rocks.current);
+    const lumps = oreLumps(vein ? 12 : 9, rot, rocks.current, node.nodeType === 'darkIron');
     const parent = full.current!;
     parent.add(lumps);
     Object.assign(struck.current, { lumps, whole: lumps.count });
@@ -841,7 +835,7 @@ function NodeModel({ id }: { id: string }) {
       parent.remove(lumps);
       lumps.dispose();
     };
-  }, [node.nodeType, rot]);
+  }, [node.nodeType, vein, rot]);
   const lit = useRef(false);
   useFrame(() => {
     const n = get(id);
@@ -871,9 +865,9 @@ function NodeModel({ id }: { id: string }) {
           </group>
         </>
       )}
-      {(node.nodeType === 'rock' || node.nodeType === 'richOre') && (
+      {(node.nodeType === 'rock' || vein) && (
         <>
-          <group ref={full} scale={(node.nodeType === 'richOre' ? 1.4 : 1) * (0.85 + 0.3 * Math.abs(rot / (Math.PI * 2)))}>
+          <group ref={full} scale={(vein ? 1.4 : 1) * (0.85 + 0.3 * Math.abs(rot / (Math.PI * 2)))}>
             <group ref={rocks}>
               <ForestModel name="rock_a" rotation={[0, rot, 0]} />
               <ForestModel name="rock_b" position={[0.7, 0, -0.8]} rotation={[0, rot + 1, 0]} />

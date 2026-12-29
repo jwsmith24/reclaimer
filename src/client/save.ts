@@ -12,7 +12,7 @@ const OWNER = 'reclaimer.save.tab';
 const ME = crypto.randomUUID();
 const EVERY_MS = 5000;
 const SOON_MS = 300;
-const WORTH_KEEPING = new Set<GameEvent['type']>(['itemAdded', 'salvaged', 'equipped', 'notice', 'fireLit', 'built', 'sent', 'skillUp', 'made', 'jobDone', 'died', 'ate', 'travelled']);
+const WORTH_KEEPING = new Set<GameEvent['type']>(['itemAdded', 'salvaged', 'equipped', 'notice', 'fireLit', 'built', 'sent', 'waystone', 'skillUp', 'made', 'jobDone', 'died', 'ate', 'travelled']);
 
 /** `elsewhere`: another tab has taken over, and this one no longer saves. `failed`: the browser won't store anything. */
 export type SaveStatus = 'waiting' | 'on' | 'elsewhere' | 'failed';
@@ -76,7 +76,7 @@ export function play(from: Save | null) {
 
 /** How far a save has come, in a few words. */
 export function describeSave(s: Save): string {
-  const done = [s.flags.fireLit ? 'Fire lit' : 'Fire still cold', s.flags.orderFilled ? 'order filled' : s.sent > 0 && `${s.sent} heartwood sent`, s.flags.amuletFound && 'amulet found', s.flags.ogreDefeated && 'ogre defeated'].filter((x) => x !== false);
+  const done = [s.flags.fireLit ? 'Fire lit' : 'Fire still cold', Object.values(s.sent).some((n) => n) && `${Object.values(s.sent).reduce((a, n) => a + n, 0)} of ${config.zone.order.lines.reduce((a, l) => a + l.count, 0)} sent home`, s.flags.waystoneFound && 'waystone found', s.flags.ogreDefeated && 'ogre defeated'].filter((x) => x !== false);
   return done.join(', ');
 }
 

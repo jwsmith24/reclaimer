@@ -79,6 +79,24 @@
         }
       },
       {
+        "output": "darkIronAxe",
+        "level": 5,
+        "input": {
+          "darkIron": 5,
+          "heartwood": 2
+        },
+        "xp": 110
+      },
+      {
+        "output": "darkIronPickaxe",
+        "level": 5,
+        "input": {
+          "darkIron": 4,
+          "wood": 6
+        },
+        "xp": 110
+      },
+      {
         "output": "broadBlade",
         "level": 4,
         "input": {
@@ -96,7 +114,7 @@
   },
   "workbench": {
     "name": "Workbench",
-    "skill": "leatherworking",
+    "skill": "crafting",
     "verb": "Making",
     "makes": [
       {

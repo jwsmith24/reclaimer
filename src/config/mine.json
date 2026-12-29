@@ -5,7 +5,7 @@
     "z": 147.2,
     "name": "Mine Mouth",
     "openSeconds": 1.2,
-    "lockedMessage": "Something big has made its den across the way in. It would have to go first."
+    "lockedMessage": "The ogre blocks the way in. Kill it first."
   },
   "interior": {
     "rooms": [
@@ -147,7 +147,7 @@
         "z": 16.5
       },
       {
-        "type": "richOre",
+        "type": "darkIron",
         "x": -322.4,
         "z": 20
       },
@@ -162,22 +162,22 @@
         "z": 19.8
       },
       {
-        "type": "richOre",
+        "type": "darkIron",
         "x": -290.6,
         "z": 51
       },
       {
-        "type": "richOre",
+        "type": "darkIron",
         "x": -311.5,
         "z": 51.5
       },
       {
-        "type": "richOre",
+        "type": "darkIron",
         "x": -303.5,
         "z": 60.5
       },
       {
-        "type": "richOre",
+        "type": "darkIron",
         "x": -298.4,
         "z": 60.6
       }

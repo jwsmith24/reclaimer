@@ -12,7 +12,7 @@ import { dist, isFacing, type World } from './world';
 export function radiusOf(e: Entity, cfg: GameConfig): number {
   if (e.type === 'player') return cfg.player.radius;
   if (e.type === 'enemy') return cfg.enemies.types[e.enemyType].radius;
-  if (e.type === 'node') return e.nodeType === 'richOre' ? 1.2 : e.nodeType === 'herb' ? 0.4 : 0.8;
+  if (e.type === 'node') return e.nodeType === 'richOre' || e.nodeType === 'darkIron' ? 1.2 : e.nodeType === 'herb' ? 0.4 : 0.8;
   if (e.type === 'structure') return e.structure === 'shop' ? 2.4 : e.structure === 'tomb' ? 1.5 : 1;
   return 0.5;
 }

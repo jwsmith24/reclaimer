@@ -1,71 +1,217 @@
-// The way in from home, the crate that goes back through it, and the pegged-out ground where the camp will stand.
-import { useMemo, useRef } from 'react';
+// The gate from home, the crate that goes back through it, and the pegged-out ground where the camp will stand.
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { StructureConfig } from '../../core/config';
-import { config, onGameEvent, useGame, world } from '../store';
+import type { Material } from '../../core/types';
+import { ARRIVAL, controller } from '../controller';
+import { config, onGameEvent, uiStore, useGame, world } from '../store';
 import { clickable } from './common';
-import { ForestModel, OwnModel } from './Forest';
+import { OwnModel } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 
-/** When something last went through. */
+/** How long the gate stays open for something to go through, in seconds, and how long it takes to open or shut. */
+const STAYS_OPEN = 2.6;
+const OPENS_IN = 0.8;
+/** How long a length of wood takes from the crate to the gate. */
+const FLIGHT = 0.9;
+/** The ring of stones: how far off the ground its middle is, and how big the hole in it. */
+const MIDDLE = 1.5;
+const HOLE = 1.86;
+
 let sentAt = -1e9;
+let filledAt = -1e9;
+/** What it was, for its color on the way. */
+let cargo: Material = 'heartwood';
+/** When someone last came in by waystone. */
+let cameAt = -1e9;
 onGameEvent((e) => {
-  if (e.type === 'sent' || e.type === 'orderFilled') sentAt = performance.now();
+  if (e.type === 'sent') {
+    sentAt = performance.now();
+    cargo = e.material;
+  }
+  if (e.type === 'waystone' && e.toCamp) cameAt = performance.now();
+  if (e.type === 'orderFilled') filledAt = performance.now();
 });
+
+/** The gate only wakes for a reason: you coming out of it, the crate standing open, or something going through. */
+function awake() {
+  const now = performance.now();
+  if (controller.arrivedAt !== null) return now - controller.arrivedAt > ARRIVAL.opens * 1000 && now - controller.arrivedAt < ARRIVAL.shuts * 1000;
+  return uiStore.get().panel?.kind === 'crate' || now - Math.max(sentAt, filledAt, cameAt) < STAYS_OPEN * 1000;
+}
+
+const NOISE = `
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  }
+  float clouds(vec2 p) { return noise(p) * 0.55 + noise(p * 2.1 + 7.0) * 0.3 + noise(p * 4.3 + 19.0) * 0.15; }`;
 
 const VEIL = {
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  // A whirl of cloud drawn in toward a dark middle with stars in it. It tears open from the middle, with a ragged bright edge.
   fragmentShader: `
     varying vec2 vUv;
     uniform float uTime;
+    uniform float uOpen;
     uniform float uFlare;
+    ${NOISE}
     void main() {
       vec2 p = (vUv - 0.5) * 2.0;
       float r = length(p);
-      float a = atan(p.y, p.x);
-      float swirl = sin(a * 3.0 + r * 9.0 - uTime * 1.3) * 0.5 + 0.5;
-      swirl = mix(swirl, sin(a * 5.0 - r * 14.0 + uTime * 0.9) * 0.5 + 0.5, 0.4);
-      float edge = smoothstep(1.0, 0.8, r);
-      float rim = smoothstep(0.6, 0.95, r) * edge;
-      vec3 color = mix(vec3(0.05, 0.16, 0.24), vec3(0.35, 0.85, 0.9), swirl * 0.55 + rim * 0.6);
-      gl_FragColor = vec4(color * (1.0 + uFlare * 2.0), edge * (0.42 + 0.3 * rim + 0.25 * swirl + uFlare * 0.4));
+      float ragged = clouds(p * 3.0 + vec2(uTime * 0.7, -uTime * 0.5));
+      float reach = uOpen * 1.12 - (ragged - 0.5) * 0.5 * (1.0 - uOpen);
+      float inside = (1.0 - smoothstep(reach - 0.06, reach, r)) * step(0.01, uOpen);
+      if (inside < 0.01) discard;
+      float turn = uTime * 0.5 + 2.6 / (r + 0.35);
+      vec2 q = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * p;
+      float c = clouds(q * 2.6 + clouds(q * 2.0 - uTime * 0.25) * 1.5);
+      float streaks = smoothstep(0.45, 0.8, c);
+      vec3 deep = mix(vec3(0.01, 0.02, 0.07), vec3(0.03, 0.17, 0.3), smoothstep(0.1, 1.0, r));
+      vec3 color = deep + vec3(0.12, 0.62, 0.78) * streaks * smoothstep(0.05, 0.75, r) + vec3(0.32, 0.12, 0.55) * smoothstep(0.5, 0.85, clouds(q * 1.7 + 31.0)) * 0.6;
+      vec2 cell = floor(q * 13.0);
+      float star = step(0.93, hash(cell)) * (1.0 - smoothstep(0.0, 0.35, length(fract(q * 13.0) - 0.5))) * (0.6 + 0.4 * sin(uTime * 4.0 + hash(cell + 3.0) * 40.0));
+      color += star * (1.0 - smoothstep(0.2, 0.9, r));
+      float rim = smoothstep(reach - 0.3, reach, r);
+      color += vec3(0.45, 1.0, 1.05) * rim * rim * (0.8 + ragged);
+      float ring = uFlare * (1.0 - smoothstep(0.0, 0.12, abs(r - (1.0 - uFlare) * 1.1)));
+      color += vec3(0.6, 1.0, 1.0) * (ring + uFlare * uFlare * 0.7);
+      gl_FragColor = vec4(color, inside * 0.97);
+      #include <colorspace_fragment>
     }`,
 };
 
-/** Two standing stones and one across them, with somewhere else in between. */
+/** Marks cut in the stones, as strokes in a box one across. */
+const RUNES: [number, number, number, number][][] = [
+  [[0, -0.5, 0, 0.5], [0, 0.5, 0.32, 0.18], [0, 0.1, 0.32, -0.2]],
+  [[-0.25, -0.5, -0.25, 0.5], [0.25, -0.5, 0.25, 0.5], [-0.25, 0.2, 0.25, -0.2]],
+  [[0, -0.5, 0, 0.5], [-0.3, 0.2, 0, 0.5], [0.3, 0.2, 0, 0.5]],
+  [[-0.28, -0.5, 0.28, 0], [0.28, 0, -0.28, 0.5]],
+  [[-0.3, 0, 0, 0.45], [0, 0.45, 0.3, 0], [0.3, 0, 0, -0.45], [0, -0.45, -0.3, 0]],
+];
+
+/** One mark to a stone, all in one mesh. They match the stones that art/outpost.py lays. */
+function runes() {
+  const at: number[] = [];
+  const STONES = 15;
+  for (let k = 0; k < STONES; k++) {
+    const a = ((k + 0.5) / STONES) * Math.PI * 2;
+    if (Math.sin(a) < -0.45) continue;
+    const [ux, uy] = [Math.cos(a), Math.sin(a)];
+    for (const [x0, y0, x1, y1] of RUNES[k % RUNES.length]) {
+      const long = Math.hypot(x1 - x0, y1 - y0);
+      const [wx, wy] = [(-(y1 - y0) / long) * 0.075, ((x1 - x0) / long) * 0.075];
+      const corners = [[x0 + wx, y0 + wy], [x0 - wx, y0 - wy], [x1 - wx, y1 - wy], [x1 + wx, y1 + wy]];
+      for (const i of [0, 1, 2, 0, 2, 3]) {
+        const [u, v] = corners[i].map((n) => n * 0.36);
+        // Out along the spoke is up, for each mark.
+        at.push(ux * (2.13 + v) + uy * u, MIDDLE + uy * (2.13 + v) - ux * u, 0);
+      }
+    }
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+}
+
+const SPARKS = 46;
+
+/** A ring of old stones, with the way home in it when it is awake. */
 export function Gate() {
   const { x, z, yaw } = config.zone.gate;
-  const uniforms = useMemo(() => ({ uTime: { value: 0 }, uFlare: { value: 0 } }), []);
+  // Made here and not in the JSX, which would copy the uniforms and leave the picture standing still.
+  const swirl = useMemo(() => new THREE.ShaderMaterial({ ...VEIL, uniforms: { uTime: { value: 0 }, uOpen: { value: 0 }, uFlare: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide }), []);
+  const { uniforms } = swirl;
   const light = useRef<THREE.PointLight>(null);
-  useFrame(({ clock }) => {
-    uniforms.uTime.value = clock.elapsedTime;
-    uniforms.uFlare.value = Math.exp(-(performance.now() - sentAt) / 900);
-    if (light.current) light.current.intensity = 9 + Math.sin(clock.elapsedTime * 1.7) * 1.5 + uniforms.uFlare.value * 60;
+  const veil = useRef<THREE.Mesh>(null);
+  const log = useRef<THREE.Mesh>(null);
+  const sparks = useRef<THREE.Points>(null);
+  const marks = useMemo(runes, []);
+  const glow = useMemo(() => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), []);
+  const drift = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPARKS * 3), 3));
+    return g;
+  }, []);
+  useEffect(
+    () => () => {
+      marks.dispose();
+      glow.dispose();
+      swirl.dispose();
+      drift.dispose();
+    },
+    [marks, glow, swirl, drift],
+  );
+  // The crate, as seen from the gate
+  const crate = useMemo(() => {
+    const c = config.zone.structures.find((s) => s.id === 'crate')!;
+    const [dx, dz] = [c.x - x, c.z - z];
+    return new THREE.Vector3(dx * Math.cos(yaw) - dz * Math.sin(yaw), 0.9, dx * Math.sin(yaw) + dz * Math.cos(yaw));
+  }, [x, z, yaw]);
+  useFrame(({ clock }, dt) => {
+    const now = performance.now();
+    const time = (uniforms.uTime.value = clock.elapsedTime);
+    const open = uniforms.uOpen;
+    open.value = Math.min(1, Math.max(0, open.value + ((awake() ? 1 : -1) * Math.min(dt, 0.1)) / OPENS_IN));
+    // It flares as something goes through: the wood once it gets there, and you as you come out.
+    const through = Math.max(cameAt, sentAt + FLIGHT * 1000, filledAt + FLIGHT * 1000, controller.arrivedAt === null ? -1e9 : controller.arrivedAt + ARRIVAL.steps * 1000);
+    const flare = (uniforms.uFlare.value = now < through ? 0 : Math.exp(-(now - through) / 550));
+    if (veil.current) veil.current.visible = open.value > 0;
+    if (light.current) light.current.intensity = open.value * (13 + Math.sin(time * 5) * 2) + flare * 14;
+    // Asleep, the marks only breathe. They light up just ahead of the gate opening.
+    const waking = controller.arrivedAt !== null && now - controller.arrivedAt < ARRIVAL.shuts * 1000 ? Math.min(1, (now - controller.arrivedAt) / (ARRIVAL.opens * 1000)) : 0;
+    glow.color.setRGB(0.3, 0.95, 1).multiplyScalar(0.16 + Math.sin(time * 0.9) * 0.05 + Math.max(open.value, waking) * 1.1 + flare);
+
+    if (log.current) {
+      const f = (now - sentAt) / (FLIGHT * 1000);
+      log.current.visible = f >= 0 && f < 1;
+      if (log.current.visible) {
+        (log.current.material as THREE.MeshLambertMaterial).color.set(cargo === 'darkIron' ? '#39456b' : '#9c5a2a');
+        (log.current.material as THREE.MeshLambertMaterial).emissive.set(cargo === 'darkIron' ? '#2348a8' : '#7a3408');
+        log.current.position.set(crate.x * (1 - f), crate.y + (MIDDLE - crate.y) * f + Math.sin(f * Math.PI) * 0.9, crate.z * (1 - f));
+        log.current.rotation.set(Math.PI / 2, 0, f * 5);
+        log.current.scale.setScalar(1 - f * 0.45);
+      }
+    }
+    if (sparks.current) {
+      sparks.current.visible = open.value > 0.05;
+      const at = drift.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; sparks.current.visible && i < SPARKS; i++) {
+        // Each circles the rim and is drawn in, over and over.
+        const life = (time * (0.25 + (i % 5) * 0.05) + i * 0.618) % 1;
+        const a = i * 2.4 + time * 0.7 + life * 2.5;
+        const r = HOLE * (1.05 - life * life * 0.9) * open.value;
+        at.setXYZ(i, Math.cos(a) * r, MIDDLE + Math.sin(a) * r, 0.1 + (1 - life) * 0.55 * (i % 2 ? 1 : -1));
+      }
+      at.needsUpdate = true;
+    }
   });
   return (
     <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]}>
-      {[-1, 1].map((side) => (
-        <group key={side} position={[side * 1.75, -0.25, 0]} rotation={[0, side < 0 ? 2.6 : 1, 0]} scale={[0.55, 2.5, 0.5]}>
-          <ForestModel name="rock_a" />
-        </group>
+      <OwnModel path="outpost/gate.glb" />
+      {[0.4, -0.4].map((side) => (
+        <mesh key={side} geometry={marks} material={glow} position={[0, 0, side]} raycast={() => {}} />
       ))}
-      <group position={[-0.1, 3.05, 0]} rotation={[0, 0.1, 0.04]} scale={[2.25, 0.45, 0.6]}>
-        <ForestModel name="rock_a" />
-      </group>
-      <mesh position={[0, 1.55, 0]} scale={[1.35, 1.6, 1]} renderOrder={2} raycast={() => {}}>
-        <circleGeometry args={[1, 40]} />
-        <shaderMaterial args={[VEIL]} uniforms={uniforms} transparent depthWrite={false} side={THREE.DoubleSide} />
+      <mesh ref={veil} material={swirl} position={[0, MIDDLE, 0]} scale={HOLE} renderOrder={2} raycast={() => {}}>
+        <circleGeometry args={[1, 48]} />
       </mesh>
-      <pointLight ref={light} position={[0, 1.6, 0.9]} color="#6fd8e6" distance={10} decay={1.6} />
+      <points ref={sparks} geometry={drift} renderOrder={3} frustumCulled={false} raycast={() => {}}>
+        <pointsMaterial color="#b8f6ff" size={0.07} transparent opacity={0.9} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </points>
+      <mesh ref={log} visible={false} raycast={() => {}}>
+        <cylinderGeometry args={[0.12, 0.13, 1.25, 7]} />
+        <meshLambertMaterial color="#9c5a2a" emissive="#7a3408" />
+      </mesh>
+      <pointLight ref={light} position={[0, 3, 1.3]} color="#6fd8e6" distance={12} decay={1.6} />
     </group>
   );
 }
 
 /** Fills up as the order does. */
 export function Crate({ id, x, z, yaw = 0 }: StructureConfig) {
-  const full = useGame((s) => Math.ceil((s.sent / config.zone.order.count) * 6));
+  const full = useGame((s) => Math.ceil(((s.sent.heartwood ?? 0) / config.zone.order.lines[0].count) * 6));
   return (
     <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...clickable(id, 'interact')}>
       <OwnModel path="outpost/crate_open.glb" />

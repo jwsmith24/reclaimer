@@ -43,9 +43,7 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
       return { text: `You avoid ${nameOf(e.sourceId)}'s attack.`, kind: 'miss' };
     case 'blocked':
       if (e.targetId !== me) return null;
-      return { text: `${e.ward ? 'The amulet turns aside' : 'You block'} ${nameOf(e.sourceId)}'s attack.`, kind: 'miss' };
-    case 'warded':
-      return e.entityId === me ? { text: `${e.ability} wraps around you.`, kind: 'heal' } : null;
+      return { text: `You block ${nameOf(e.sourceId)}'s attack.`, kind: 'miss' };
     case 'castStarted':
       return { text: `${nameOf(e.entityId)} begins casting ${e.name}!${e.interruptible ? ' Kick it!' : ''}`, kind: 'warn' };
     case 'interrupted':
@@ -57,9 +55,9 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
     case 'itemAdded':
       return e.entityId === me ? { text: `You receive ${e.count} ${MAT_NAME[e.item] ?? e.item}.`, kind: 'loot' } : null;
     case 'skillUp':
-      return { text: `Your ${config.skills.skills[e.skill].name} is now ${e.level}.`, kind: 'info' };
+      return { text: `${config.skills.skills[e.skill].name} is now level ${e.level}.`, kind: 'info' };
     case 'sent':
-      return { text: `You send ${e.count} ${MAT_NAME[config.zone.order.material]} home.`, kind: 'info' };
+      return { text: `You send ${e.count} ${MAT_NAME[e.material]} home.`, kind: 'info' };
     default:
       return null;
   }

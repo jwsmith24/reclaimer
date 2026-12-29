@@ -69,7 +69,7 @@ export class Studio {
         const p = game.state.entities['player-1'];
         if (p.type !== 'player') return;
         game.placePlayer(p, { x, z }, yaw);
-        Object.assign(controller, { pos: { ...p.pos }, yaw, camYaw, camPitch: pitch, camDist: dist });
+        Object.assign(controller, { closeIn: false, pos: { ...p.pos }, yaw, camYaw, camPitch: pitch, camDist: dist });
       },
       { x, z, yaw, camYaw, pitch, dist },
     );

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Game, treeKey } from './game';
 import { nearestInteraction } from './interact';
 import { readSave } from './save';
-import { blowsFor, extraYield, levelFor, MAX_LEVEL } from './skills';
+import { blowsFor, extraYield, levelFor, madeAtOnce, MAX_LEVEL, perksOf } from './skills';
 import { SKILLS, type GameEvent, type Material, type NodeEntity, type PlayerEntity, type StructureEntity } from './types';
 import { dist } from './world';
 
@@ -44,7 +44,8 @@ beforeEach(() => {
 
 describe('arriving', () => {
   it('is through the gate, with next to nothing', () => {
-    expect(dist(p().pos, game.cfg.zone.gate)).toBeCloseTo(2);
+    expect(dist(p().pos, game.cfg.zone.gate)).toBeCloseTo(game.cfg.zone.gate.out);
+    expect(game.world.resolve(p().pos, game.cfg.player.radius)).toEqual(p().pos);
     expect(p().bag.every((s) => !s)).toBe(true);
     expect(p().equipment.mainHand).toBe('wornBlade');
     for (const id of ['tent', 'stash', 'workbench', 'forge', 'map']) expect(thing(id).unbuilt, id).toBe(true);
@@ -89,7 +90,7 @@ describe('putting up the camp', () => {
   it('puts the map up with the tent, and is where you wake from then on', () => {
     const die = () => (game as unknown as { killPlayer(x: PlayerEntity): void }).killPlayer(p());
     die();
-    expect(dist(p().pos, game.cfg.zone.gate)).toBeLessThan(3);
+    expect(dist(p().pos, game.cfg.zone.gate)).toBeCloseTo(game.cfg.zone.gate.out);
     beside(thing('map').pos);
     delete game.state.entities['bag-1'];
     expect(nearestInteraction(game.state, game.world, game.cfg, p().id, thing('map').pos)).not.toMatchObject({ entity: { id: 'map' } });
@@ -105,13 +106,13 @@ describe('putting up the camp', () => {
 
   it('is still there after a save, and so is what has been learned and sent', () => {
     debug('buildCamp');
-    game.state.sent = 5;
+    game.state.sent = { heartwood: 5 };
     p().xp.mining = 77;
     p().made = ['ironAxe'];
     const again = reopened();
     expect((again.state.entities.forge as StructureEntity).unbuilt).toBe(false);
     expect(again.world.missing.size).toBe(0);
-    expect(again.state.sent).toBe(5);
+    expect(again.state.sent).toMatchObject({ heartwood: 5 });
     expect(again.state.entities[again.state.playerId]).toMatchObject({ xp: { mining: 77 }, made: ['ironAxe'] });
   });
 });
@@ -144,6 +145,16 @@ describe('chopping and mining', () => {
     expect(blowsFor(p(), oldTree, game.cfg)).toBe(8);
     p().bag[1] = { item: 'heartwoodAxe', count: 1 };
     expect(blowsFor(p(), oldTree, game.cfg)).toBe(5);
+  });
+
+  it('lets a lucky swing count twice, once you have the knack', () => {
+    const tree = node('tree');
+    game.cfg.skills.skills.woodcutting.luckySwing = { levels: [1], each: 1 };
+    work(tree);
+    run(6);
+    const blows = told('blow') as Extract<GameEvent, { type: 'blow' }>[];
+    expect(blows.map((b) => [b.left, b.lucky])).toEqual([[4, true], [2, true], [0, true]]);
+    expect(told('felled')).toHaveLength(1);
   });
 
   it('teaches, up to the last level and no further', () => {
@@ -190,7 +201,7 @@ describe('making things', () => {
 
   it('has to be learned', () => {
     make('ironBlade');
-    expect(errors()).toEqual(['That takes Smithing 2']);
+    expect(errors()).toEqual(['Requires Smithing 2']);
     p().xp.smithing = 30;
     make('ironBlade');
     expect(p().bag).toContainEqual({ item: 'ironBlade', count: 1 });
@@ -214,6 +225,21 @@ describe('making things', () => {
     expect(told('made')).toHaveLength(1);
   });
 
+  it('sometimes uses up nothing, and gives more arrows, with practice', () => {
+    game.cfg.skills.skills.smithing.thrift = { levels: [1], each: 1 };
+    make('ironAxe');
+    expect(p().bag).toContainEqual({ item: 'ironAxe', count: 1 });
+    expect(game.state.stash).toMatchObject({ ore: 90, wood: 90 });
+    const arrows = game.cfg.shops.workbench.makes.find((w) => w.output === 'arrow')!;
+    expect(madeAtOnce(p(), 'crafting', arrows, game.cfg)).toBe(arrows.count);
+    p().xp.crafting = 1000;
+    expect(madeAtOnce(p(), 'crafting', arrows, game.cfg)).toBe(arrows.count! + 15);
+  });
+
+  it('brings something at every level of every skill', () => {
+    for (const skill of SKILLS) expect([...new Set(perksOf(skill, game.cfg).map((x) => x.level))], skill).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
   it('asks for no level that can’t be reached', () => {
     for (const shop of Object.values(game.cfg.shops)) {
       expect(SKILLS).toContain(shop.skill);
@@ -230,12 +256,12 @@ describe('heartwood', () => {
   };
 
   it('is far from camp, and there is enough of it for the order', () => {
-    const { count } = game.cfg.zone.order;
+    const { count } = game.cfg.zone.order.lines[0];
     expect(pines().length * game.cfg.nodes.heartPine.yieldMin).toBeGreaterThan(count);
     for (const t of pines()) expect(t.z).toBeGreaterThan(70);
   });
 
-  it('needs an iron axe, and fills a bag fast', () => {
+  it('needs an iron axe, and stacks like any other wood', () => {
     const { i } = pines()[0];
     fell(i);
     run();
@@ -246,38 +272,73 @@ describe('heartwood', () => {
     expect(p().bag[1]).toEqual({ item: 'heartwood', count: 2 });
     expect(game.state.felledTrees[i]).toBeGreaterThan(now);
     expect(game.state.struck[treeKey(i)]).toBeUndefined();
-    p().bag[1] = { item: 'heartwood', count: 1 };
     game.state.felledTrees = {};
     fell(i);
     run(9);
-    expect(p().bag.slice(1, 3)).toEqual([{ item: 'heartwood', count: 2 }, { item: 'heartwood', count: 1 }]);
+    expect(p().bag.slice(1, 3)).toEqual([{ item: 'heartwood', count: 4 }, null]);
     expect(extraYield({ ...p(), xp: { ...p().xp, woodcutting: 1000 } }, game.cfg.nodes.heartPine, game.cfg)).toBe(1);
   });
 
   it('goes home by the crate, never more than was asked for, and brings an anvil', () => {
-    const { order } = game.cfg.zone;
-    const m: Material = order.material;
+    const [{ material: m, count }] = game.cfg.zone.order.lines;
     p().bag[0] = { item: m, count: 2 };
-    game.handle({ type: 'send', entityId: p().id, count: 2 });
+    game.handle({ type: 'send', entityId: p().id, material: m, count: 2 });
     p().pos = { x: 0, z: 40 };
-    game.handle({ type: 'send', entityId: p().id, count: 2 });
-    expect(game.state.sent).toBeLessThanOrEqual(2);
+    game.handle({ type: 'send', entityId: p().id, material: m, count: 2 });
+    expect(game.state.sent[m] ?? 0).toBeLessThanOrEqual(2);
     beside(thing('crate').pos);
-    game.state.sent = 2;
+    game.state.sent = { [m]: 2 };
     p().bag[0] = { item: m, count: 2 };
     game.state.stash[m] = 20;
-    game.handle({ type: 'send', entityId: p().id, count: -3 });
-    game.handle({ type: 'send', entityId: p().id, count: 4 });
-    expect(game.state.sent).toBe(6);
+    game.handle({ type: 'send', entityId: p().id, material: m, count: -3 });
+    game.handle({ type: 'send', entityId: p().id, material: m, count: 4 });
+    expect(game.state.sent[m]).toBe(6);
     expect(p().bag[0]).toBeNull();
     expect(game.state.stash[m]).toBe(18);
     expect(game.state.flags.orderFilled).toBe(false);
-    game.handle({ type: 'send', entityId: p().id, count: 99 });
-    game.handle({ type: 'send', entityId: p().id, count: 99 });
+    game.handle({ type: 'send', entityId: p().id, material: m, count: 99 });
+    game.handle({ type: 'send', entityId: p().id, material: m, count: 99 });
     run();
-    expect(game.state.sent).toBe(order.count);
+    expect(game.state.sent[m]).toBe(count);
     expect(game.state.stash[m]).toBe(20 - 2 - 6);
     expect(told('orderFilled')).toHaveLength(1);
     expect(reopened().state.flags.orderFilled).toBe(true);
+  });
+
+  it('is one line of the order, and dark iron the other, which brings a sturdy pack', () => {
+    beside(thing('crate').pos);
+    const send = (material: Material) => game.handle({ type: 'send', entityId: p().id, material, count: 99 });
+    Object.assign(game.state.stash, { heartwood: 20, darkIron: 20, wood: 5 });
+    const slots = p().bag.length;
+    send('wood');
+    expect(game.state.stash.wood).toBe(5);
+    send('darkIron');
+    expect(p().upgrades).toEqual(['sturdyPack']);
+    expect(p().bag).toHaveLength(slots + 3);
+    expect(game.state.flags.orderFilled).toBe(false);
+    send('heartwood');
+    run();
+    expect(told('orderFilled')).toEqual([expect.objectContaining({ material: 'darkIron', all: false }), expect.objectContaining({ material: 'heartwood', all: true })]);
+    expect((reopened().state.entities[p().id] as PlayerEntity).bag).toHaveLength(slots + 3);
+  });
+});
+
+describe('dark iron', () => {
+  it('is only in the mine, takes an iron pickaxe, and makes the best tools', () => {
+    const { zone, nodes } = game.cfg;
+    expect(zone.nodes.filter((n) => n.type === 'darkIron')).toEqual([]);
+    expect(zone.mine.interior.nodes.filter((n) => n.type === 'darkIron').length).toBeGreaterThan(3);
+    const vein = node('darkIron');
+    work(vein);
+    run();
+    expect(errors()).toContain('You need an Iron Pickaxe to mine this');
+    p().upgrades = ['ironPickaxe'];
+    work(vein);
+    run(11);
+    expect(p().bag.find((s) => s?.item === 'darkIron')?.count).toBeGreaterThanOrEqual(nodes.darkIron.yieldMin);
+    p().upgrades = ['ironPickaxe', 'darkIronPickaxe'];
+    expect(blowsFor(p(), nodes.richOre, game.cfg)).toBeLessThan(nodes.richOre.blows![2]);
+    p().bag[5] = { item: 'darkIronAxe', count: 1 };
+    expect(blowsFor(p(), nodes.heartPine, game.cfg)).toBeLessThan(nodes.heartPine.blows![3]);
   });
 });

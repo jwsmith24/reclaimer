@@ -7,11 +7,11 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'pelt' | 'meat' | 'silk' | 'heartwood';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'pelt', 'meat', 'silk', 'heartwood'];
+export type Material = 'wood' | 'ore' | 'herb' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron'];
 
 /** What the player gets better at by doing it. It goes with them wherever they go. */
-export const SKILLS = ['woodcutting', 'mining', 'smithing', 'leatherworking'] as const;
+export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting'] as const;
 export type SkillId = (typeof SKILLS)[number];
 
 export const GEAR = [
@@ -20,12 +20,13 @@ export const GEAR = [
   'broadBlade',
   'ironAxe',
   'heartwoodAxe',
+  'darkIronAxe',
   'ironShield',
   'ironHelmet',
   'ironArmor',
   'wolfhideHelmet',
   'wolfhideJerkin',
-  'morvaneAmulet',
+  'waystone',
   'huntersBow',
   'goblinBow',
 ] as const;
@@ -50,7 +51,7 @@ export const isFood = (item: ItemId | UpgradeId): item is FoodId => (FOODS as re
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
-export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe'] as const;
+export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'sturdyPack'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: Wares): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
 /** Anything that can be made. */
@@ -61,21 +62,21 @@ export interface BagSlot {
   count: number;
 }
 
-export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'mercy', 'shoot'] as const;
+export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'waystone', 'shoot'] as const;
 export type AbilityId = (typeof ABILITY_ORDER)[number];
 export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose';
 
 /** `oldTree` is the decor forest (world.trees), and `heartPine` the best of it. Neither appears as a node entity. */
-export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'oldTree' | 'heartPine';
+export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'darkIron' | 'oldTree' | 'heartPine';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider';
 export type ShopId = 'forge' | 'workbench';
 export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate';
 
 export interface Aura {
-  id: 'slow' | 'ward' | 'fed';
+  id: 'slow' | 'fed';
   name: string;
   expiresAt: number;
-  /** How much slower, or the chance to block, from 0 to 1. */
+  /** How much slower, from 0 to 1. */
   magnitude: number;
   /** What a meal adds while it lasts: most health, energy every second, and faster recovery between fights. */
   meal?: { item: FoodId; health: number; energyPerSecond: number; restMultiplier: number };
@@ -251,9 +252,11 @@ export interface GameState {
   /** Felled decor trees: index into world.trees -> the timestamp it regrows. */
   felledTrees: Record<number, number>;
   map: MapState;
-  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; amuletFound: boolean; hunterFound: boolean; fireLit: boolean; orderFilled: boolean };
-  /** How much of the order has gone home. */
-  sent: number;
+  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; waystoneFound: boolean; hunterFound: boolean; fireLit: boolean; orderFilled: boolean };
+  /** How much of each thing home asked for has gone. */
+  sent: Partial<Record<Material, number>>;
+  /** Where the waystone took you from, until it takes you back. */
+  waymark: { pos: Vec2; yaw: number } | null;
   /** Blows already landed on what is still standing, by a node's id or `treeKey`. */
   struck: Record<string, number>;
   /** Ids of the jobs that are done, in jobs.json. */
@@ -300,7 +303,7 @@ export type Intent =
   /** Puts up a part of the camp, of the bag and the stash together. */
   | { type: 'build'; entityId: string; structureId: string }
   /** Sends some of what was ordered home, out of the bag and the stash together. */
-  | { type: 'send'; entityId: string; count: number }
+  | { type: 'send'; entityId: string; material: Material; count: number }
   /** Breaks down what is in a bag slot, all of it, for the materials in it. `item` guards against the slot having changed since the click. */
   | { type: 'salvage'; entityId: string; shop: ShopId; bagIndex: number; item: ItemId }
   | { type: 'debug'; entityId: string; action: DebugAction };
@@ -313,11 +316,15 @@ export type DebugAction =
   | { kind: 'equipSet'; set: DebugGearSet }
   /** A Hunter's Bow and a full quiver. */
   | { kind: 'giveBow' }
-  | { kind: 'giveAmulet' }
+  | { kind: 'giveWaystone' }
+  /** The best axe and pickaxe of that metal. */
+  | { kind: 'giveTools'; metal: 'iron' | 'darkIron' }
+  /** As if the ogre were dead. */
+  | { kind: 'openMine' }
   /** The fire lit and everything put up. */
   | { kind: 'buildCamp' }
   | { kind: 'giveXp' }
-  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'hunter' | 'insideMine' | 'raiders' | 'clearing' };
+  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'hunter' | 'insideMine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'tomb' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
 export type DebugGearSet = 'wolfhide' | 'iron';
@@ -326,11 +333,8 @@ export type DebugKey =
   | 'energyRegen'
   | 'autoAttackMultiplier'
   | 'enemyDamageMultiplier'
-  /** The rest are chances from 0 to 1, or seconds. */
-  | 'shieldBlockChance'
-  | 'wardBlockChance'
-  | 'wardSeconds'
-  | 'wardCooldown';
+  /** From 0 to 1. */
+  | 'shieldBlockChance';
 
 // ---------------------------------------------------------------------------
 // Events: core -> client
@@ -347,10 +351,11 @@ export type GameEvent =
       auto: boolean;
     }
   | { type: 'healed'; targetId: string; amount: number; ability: string }
-  /** A blow caught on the shield, or turned aside by a ward. It did nothing. */
-  | { type: 'blocked'; sourceId: string; targetId: string; ward: boolean }
+  /** A blow caught on the shield. It did nothing. */
+  | { type: 'blocked'; sourceId: string; targetId: string }
   | { type: 'ate'; entityId: string; item: FoodId }
-  | { type: 'warded'; entityId: string; ability: string }
+  /** The waystone took someone to camp, or back to where they were. */
+  | { type: 'waystone'; entityId: string; toCamp: boolean }
   | { type: 'missed'; sourceId: string; targetId: string; text: string }
   | { type: 'itemAdded'; entityId: string; item: ItemId; count: number }
   | { type: 'equipped'; entityId: string; slot: EquipSlot; item: GearId | null }
@@ -360,14 +365,15 @@ export type GameEvent =
   /** The campfire has been lit, once and for all. */
   | { type: 'fireLit' }
   /** An axe, a pickaxe or a hammer comes down. `left` is how many more it takes. */
-  | { type: 'blow'; entityId: string; kind: BlowKind; at: Vec2; targetId: string | null; treeIndex?: number; left: number }
+  | { type: 'blow'; entityId: string; kind: BlowKind; at: Vec2; targetId: string | null; treeIndex?: number; left: number; lucky: boolean }
   /** A tree comes down, away from whoever felled it, or a rock breaks up. */
   | { type: 'felled'; targetId: string | null; treeIndex?: number; at: Vec2; from: Vec2; wood: boolean }
   | { type: 'xp'; entityId: string; skill: SkillId; amount: number }
   | { type: 'skillUp'; entityId: string; skill: SkillId; level: number }
   | { type: 'built'; structureId: string }
-  | { type: 'sent'; count: number }
-  | { type: 'orderFilled' }
+  | { type: 'sent'; material: Material; count: number }
+  /** All of one thing on the order has gone. `all` is when that was the last. */
+  | { type: 'orderFilled'; material: Material; all: boolean }
   | { type: 'howl'; entityId: string }
   /** An arrow leaves the bow. It lands, and does its damage, `flightMs` later. */
   | { type: 'shot'; sourceId: string; targetId: string; flightMs: number; /** Where it comes down, if it was aimed at a spot. */ at?: Vec2 }

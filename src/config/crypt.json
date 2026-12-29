@@ -129,7 +129,7 @@
       "openSeconds": 3
     },
     "seal": {
-      "name": "Cutting the lead",
+      "name": "Cutting the seal",
       "seconds": 24,
       "waves": [
         {
@@ -152,9 +152,9 @@
         "x": 292.4,
         "z": 51.6
       },
-      "begins": "The lid is sealed with lead, all the way round. Cutting through will take a while, and it won't be quiet.",
-      "more": "Something heard that.",
-      "done": "The last of the lead comes away. The lid might move now."
+      "begins": "The tomb is sealed with lead. Cutting it is slow, and the noise wakes the dead.",
+      "more": "The dead are waking!",
+      "done": "The seal is broken. Push the lid open."
     },
     "pillars": [
       {

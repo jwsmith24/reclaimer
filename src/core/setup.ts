@@ -59,7 +59,7 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     id,
     type: 'player',
     name: p.name,
-    pos: { x: cfg.zone.gate.x + Math.sin(cfg.zone.gate.yaw) * 2, z: cfg.zone.gate.z + Math.cos(cfg.zone.gate.yaw) * 2 },
+    pos: { x: cfg.zone.gate.x + Math.sin(cfg.zone.gate.yaw) * cfg.zone.gate.out, z: cfg.zone.gate.z + Math.cos(cfg.zone.gate.yaw) * cfg.zone.gate.out },
     yaw: cfg.zone.gate.yaw,
     hp: p.maxHealth,
     maxHp: p.maxHealth,
@@ -79,7 +79,7 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     equipment: { mainHand: 'wornBlade', offHand: null, ranged: null, head: null, chest: null, neck: null },
     quiver: 0,
     upgrades: [],
-    xp: { woodcutting: 0, mining: 0, smithing: 0, leatherworking: 0 },
+    xp: { woodcutting: 0, mining: 0, smithing: 0, crafting: 0 },
     made: [],
     auras: [],
     deaths: 0,
@@ -152,7 +152,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     startedAt: now,
     playerId: player.id,
     entities,
-    stash: { wood: 0, ore: 0, herb: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0 },
+    stash: { wood: 0, ore: 0, herb: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0 },
     felledTrees: {},
     map: {
       hexes: [
@@ -165,8 +165,9 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, amuletFound: false, hunterFound: false, fireLit: false, orderFilled: false },
-    sent: 0,
+    flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, waystoneFound: false, hunterFound: false, fireLit: false, orderFilled: false },
+    sent: {},
+    waymark: null,
     struck: {},
     jobs: [],
     seal: null,
@@ -176,9 +177,6 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       autoAttackMultiplier: cfg.player.autoAttackMultiplier,
       enemyDamageMultiplier: cfg.enemies.damageMultiplier,
       shieldBlockChance: cfg.items.gear.ironShield.blockChance ?? 0,
-      wardBlockChance: cfg.abilities.abilities.mercy.wardBlockChance ?? 1,
-      wardSeconds: cfg.abilities.abilities.mercy.wardSeconds ?? 0,
-      wardCooldown: cfg.abilities.abilities.mercy.cooldown ?? 0,
     },
   };
 }

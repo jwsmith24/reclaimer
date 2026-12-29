@@ -91,7 +91,7 @@ test('progress from before the game changed is not carried on, and says so', asy
   // Nothing on this page is to write the new one back over it.
   await page.goto('about:blank');
   await page.goto('/');
-  await expect(page.locator('.intro')).toContainText('You have been here before');
+  await expect(page.locator('.intro')).toContainText('too much to load your old save');
   await play.begin('Bryn');
   await expect(page.locator('.player-name')).toHaveText('Bryn');
 });

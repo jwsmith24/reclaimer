@@ -96,7 +96,7 @@ describe('the fire', () => {
     light();
     run(3);
     expect(game.state.flags.fireLit).toBe(false);
-    expect(events).toContainEqual({ type: 'error', entityId: p().id, message: 'The fire is out' });
+    expect(events).toContainEqual({ type: 'error', entityId: p().id, message: 'Light the campfire first' });
     expect(events.filter((e) => e.type === 'notice').map((e) => e.type === 'notice' && e.message)).toEqual([fire.cold]);
     // Some from the bag and the rest from the chest
     p().bag[0] = { item: 'wood', count: 1 };

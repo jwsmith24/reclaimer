@@ -33,13 +33,14 @@ function underWay() {
   p.upgrades = ['wolfhideSatchel'];
   p.xp.mining = 90;
   p.made = ['wornBlade'];
-  state.sent = 4;
+  state.sent = { heartwood: 4, darkIron: 2 };
+  state.waymark = { pos: { x: 20, z: 80 }, yaw: 1 };
   game.handle({ type: 'debug', entityId: p.id, action: { kind: 'buildCamp' } });
   p.bag = [{ item: 'ore', count: 7 }, null, { item: 'burialSword', count: 2 }, null, null, null, null, null, { item: 'mineKey', count: 1 }];
-  Object.assign(p.equipment, { mainHand: 'ironBlade', neck: 'morvaneAmulet', ranged: 'huntersBow' });
-  Object.assign(p, { quiver: 12, deaths: 2, hp: 140, pos: { x: 3, z: 40 }, yaw: 1, cooldowns: { mercy: START + 900_000, kick: START - 5 } });
+  Object.assign(p.equipment, { mainHand: 'ironBlade', neck: 'waystone', ranged: 'huntersBow' });
+  Object.assign(p, { quiver: 12, deaths: 2, hp: 140, pos: { x: 3, z: 40 }, yaw: 1, cooldowns: { waystone: START + 900_000, kick: START - 5 } });
   Object.assign(state.stash, { wood: 12, silk: 3 });
-  Object.assign(state.flags, { fireLit: true, hunterFound: true, tombUnsealed: true, amuletFound: true });
+  Object.assign(state.flags, { fireLit: true, hunterFound: true, tombUnsealed: true, waystoneFound: true });
   state.map.explored[17] = 1;
   state.felledTrees[4] = START + 100_000;
   const node = Object.values(state.entities).find((e) => e.type === 'node')!;
@@ -77,7 +78,7 @@ describe('saving', () => {
     const { game } = underWay();
     const { game: later } = reopen(game.save(), START + 3_600_000);
     later.tick();
-    expect(hero(later).cooldowns.mercy).toBeLessThan(later.now);
+    expect(hero(later).cooldowns.waystone).toBeLessThan(later.now);
     expect(later.state.entities['pack-a-wolf-0']).toMatchObject({ state: 'idle' });
   });
 
@@ -156,6 +157,13 @@ describe('reading a save', () => {
     expect(readSave({ ...at(START).game.save(), version: SAVE_VERSION + 1 }, cfg)).toBe('newer');
     // From when the camp was a town, and from when it was already built
     for (const version of [2, 5, 6]) expect(readSave({ ...at(START).game.save(), version }, cfg)).toBe('outdated');
+  });
+
+  it('brings one from before dark iron up to date', () => {
+    const { crafting: _, ...xp } = hero(at(START).game).xp;
+    const now = at(START).game.save();
+    const old = { ...now, version: 7, hero: { ...now.hero, xp: { ...xp, mining: 40, leatherworking: 90 }, equipment: { neck: 'morvaneAmulet' } }, flags: { amuletFound: true }, sent: 5 };
+    expect(readSave(old, cfg)).toMatchObject({ version: SAVE_VERSION, hero: { xp: { mining: 40, crafting: 90 }, equipment: { neck: 'waystone' } }, flags: { waystoneFound: true, tombUnsealed: true }, sent: { heartwood: 5, darkIron: 0 } });
   });
 
   it('makes do with a broken one', () => {
