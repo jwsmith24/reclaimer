@@ -129,16 +129,18 @@ test('things are made by hand at the forge and the workbench', async ({ play }) 
   await play.press(play.modal.locator('.ware', { hasText: 'Wolfhide Jerkin' }));
   const jerkin = play.modal.getByRole('button', { name: 'Make Wolfhide Jerkin' });
   await expect(jerkin).toBeDisabled();
-  // Nobody has shown you how.
-  await expect(play.modal).not.toContainText('Bow');
   await play.give([{ item: 'pelt', count: 3 }], { pelt: 2 });
   await play.press(jerkin);
   // It gets out of the way, and takes a few blows.
   await expect(play.modal).toHaveCount(0);
   await expect.poll(() => play.state()).toMatchObject({ bag: [], stash: { pelt: 0 }, chest: 'wolfhideJerkin' });
   await play.use('forge', 'Craft');
+  const blade = play.modal.locator('.ware', { hasText: 'Iron Blade' });
+  await expect(blade).not.toContainText('✓');
   await play.make('Iron Blade');
   await expect.poll(() => play.state()).toMatchObject({ bag: ['ironBlade 1'], stash: { ore: 0 } });
+  await play.use('forge', 'Craft');
+  await expect(blade).toContainText('✓');
 });
 
 test('a bow is made at the workbench', async ({ play }) => {

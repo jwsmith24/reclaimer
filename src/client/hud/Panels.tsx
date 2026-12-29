@@ -197,6 +197,8 @@ function ShopPanel({ id }: { id: ShopId }) {
     if (!canWork(p, shop, w, config)) return 'locked';
     return Object.entries(w.input).every(([m, n]) => stockOf(s, p, m as Material) >= n) ? 'ready' : 'short';
   };
+  /** Worn or carried. What is lost with a pack loses its tick, since it wants making again. */
+  const has = (g: Wares) => (isUpgrade(g) ? p.upgrades.includes(g) : isGear(g) && (Object.values(p.equipment).includes(g) || p.bag.some((x) => x?.item === g)));
   // Opens on the best of what can be made now.
   const [chosen, choose] = useState(() => ([...makes].reverse().find((w) => stateOf(w) === 'ready') ?? makes.find((w) => stateOf(w) === 'short') ?? makes[0]).output);
   const w = makes.find((x) => x.output === chosen)!;
@@ -217,7 +219,11 @@ function ShopPanel({ id }: { id: ShopId }) {
                   <LockIcon /> {x.level}
                 </span>
               )}
-              {is === 'owned' && <span className="ware-note">✓</span>}
+              {is !== 'locked' && has(x.output) && (
+                <span className="ware-note" aria-label="You have this">
+                  ✓
+                </span>
+              )}
             </button>
           );
         })}
@@ -261,7 +267,7 @@ function ShopPanel({ id }: { id: ShopId }) {
               close();
             }}
           >
-            {state === 'owned' ? 'Owned' : state === 'locked' ? `Requires ${skillName} ${w.level}` : state === 'short' ? 'Need more materials' : 'Make'}
+            {state === 'owned' ? 'Owned' : state === 'locked' ? `Requires ${skillName} ${w.level}` : state === 'short' ? 'Need more materials' : has(chosen) ? 'Make another' : 'Make'}
           </button>
         </div>
       </div>
