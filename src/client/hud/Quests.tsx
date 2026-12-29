@@ -4,7 +4,7 @@ import { perksOf, pickTier } from '../../core/skills';
 import type { Material, StructureEntity } from '../../core/types';
 import { config, gameStore, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
 import { useLostPacks, whereabouts } from '../chart';
-import { MAT_NAME, partsOf } from './Frames';
+import { MAT_ICON, MAT_NAME, partsOf } from './Frames';
 import { perkShown, SKILL_ICON } from './Skills';
 
 const BANNER_MS = 3800;
@@ -143,17 +143,49 @@ function OrderHint() {
   );
 }
 
-/** What the player has set out to do, under the player frame. */
+/** All of it in one small button, for a phone: what has gone home, and a red cross for a lost pack. */
+function TrackerButton({ open, toggle }: { open: boolean; toggle: () => void }) {
+  const lit = useGame((s) => s.flags.fireLit);
+  const sent = useGame((s) => s.sent);
+  const building = useGame((s) => config.zone.structures.some((x) => x.build && (s.entities[x.id] as StructureEntity).unbuilt));
+  const lost = useLostPacks().length > 0;
+  const left = config.zone.order.lines.filter((l) => (sent[l.material] ?? 0) < l.count);
+  // Until the fire is lit there is only the one thing to do, which is always spelled out.
+  if (!lost && (!lit || (!left.length && !building))) return null;
+  return (
+    <button className="tracker-button" aria-expanded={open} aria-label="To do" onClick={toggle}>
+      {lit &&
+        left.map((l) => (
+          <span key={l.material}>
+            {MAT_ICON[l.material]} {sent[l.material] ?? 0}/{l.count}
+          </span>
+        ))}
+      {!(lit && left.length) && <span>To do</span>}
+      {lost && <span className="lost">✕</span>}
+      <span className="dim">{open ? '▴' : '▾'}</span>
+    </button>
+  );
+}
+
+/** What the player has set out to do, under the player frame. On a phone it stays folded up until it is tapped. */
 export function QuestTracker() {
+  const touch = useUi((u) => u.touch);
+  const [opened, setOpened] = useState(false);
+  const open = !touch || opened;
   return (
     <div className="quest-tracker" onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
       <button className="quest-toggle" onClick={() => setUi({ skillsOpen: !uiStore.get().skillsOpen, panel: null, mapOpen: false })}>
         Skills (K)
       </button>
+      {touch && <TrackerButton open={open} toggle={() => setOpened(!opened)} />}
       <FireHint />
-      <OrderHint />
-      <CampHint />
-      <PackHint />
+      {open && (
+        <>
+          <OrderHint />
+          <CampHint />
+          <PackHint />
+        </>
+      )}
     </div>
   );
 }

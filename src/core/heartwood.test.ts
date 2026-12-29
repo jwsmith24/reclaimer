@@ -237,6 +237,11 @@ describe('making things', () => {
   });
 
   it('brings something at every level of every skill', () => {
+    const says = perksOf('woodcutting', game.cfg).map((x) => `${x.name}: ${x.text}`);
+    expect(says).toContain('Lucky Swing IV: 40% chance for a swing to count twice');
+    expect(says).toContain('Strong Arm I: Every tree takes 1 fewer swing');
+    expect(says).toContain('Strong Arm II: Every tree takes 2 fewer swings');
+    expect(says).toContain('Clean Cut: +1 heartwood from every heartwood pine');
     for (const skill of SKILLS) expect([...new Set(perksOf(skill, game.cfg).map((x) => x.level))], skill).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 

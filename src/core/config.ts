@@ -366,8 +366,8 @@ export interface ZoneConfig {
   packs: { id: string; wolves: { x: number; z: number }[] }[];
   ogre: { id: string; x: number; z: number; yaw: number };
   camp: { x: number; z: number; radius: number; name: string };
-  /** Holds the miners' last wages. The ogre carries its key. */
-  strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string; /** Said on opening it. */ found: string };
+  /** Holds some of what the miners dug up. The ogre carries its key. */
+  strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string; darkIron: number; /** Said on opening it. */ found: string };
   hunter: HunterConfig;
   camps: CampConfig[];
   /** From crypt.json. */

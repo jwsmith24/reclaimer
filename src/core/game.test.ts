@@ -867,9 +867,8 @@ describe('ore placement', () => {
 });
 
 describe('the strongbox', () => {
-  it('opens with the key the ogre carries, once, and shows how to make iron armor', () => {
-    const { game, advance, p, teleport, make } = setup();
-    p().xp.smithing = 1000;
+  it('opens with the key the ogre carries, once, and has dark iron in it, however full the bag is', () => {
+    const { game, advance, p, teleport } = setup();
     p().targetId = 'ogre';
     game.handle({ type: 'debug', entityId: p().id, action: { kind: 'killTarget' } });
     const { strongbox } = game.cfg.zone;
@@ -878,16 +877,6 @@ describe('the strongbox', () => {
       game.handle({ type: 'interact', entityId: p().id, targetId: 'strongbox' });
       advance(strongbox.openSeconds * 1000 + 200);
     };
-    const order = () => {
-      const { pos } = game.state.entities.forge;
-      teleport(pos.x - 2, pos.z);
-      Object.assign(game.state.stash, { ore: 50, pelt: 50 });
-      game.state.flags.fireLit = true;
-      make('forge', 'ironArmor');
-    };
-    order();
-    expect(p().equipment.chest).toBeNull();
-    game.drainEvents();
     open();
     expect(errors(game.drainEvents())).toContain(strongbox.lockedMessage);
 
@@ -899,11 +888,11 @@ describe('the strongbox', () => {
     const stash = game.state.entities['stash'];
     teleport(stash.pos.x + 2, stash.pos.z);
     game.handle({ type: 'deposit', entityId: p().id });
+    p().bag = p().bag.map((s) => s ?? { item: 'ironShield', count: 1 });
     open();
     open();
     expect(p().bag.some((s) => s?.item === 'mineKey')).toBe(false);
-    order();
-    expect(p().equipment.chest).toBe('ironArmor');
+    expect(p().bag.filter((s) => s?.item === 'darkIron')).toEqual([{ item: 'darkIron', count: strongbox.darkIron }]);
   });
 });
 

@@ -68,20 +68,22 @@ export interface Perk {
 
 const percent = (n: number) => `${Math.round(n * 100)}%`;
 
-/** What each level of a skill brings, for those that bring anything, in order. */
+const RANKS = ['I', 'II', 'III', 'IV', 'V'];
+
+/** What each level of a skill brings, in order. What comes more than once is numbered, and says what it adds up to by then. */
 export function perksOf(skill: SkillId, cfg: GameConfig): Perk[] {
   const s = cfg.skills.skills[skill];
   const wood = skill === 'woodcutting';
   const [thing, stuff] = wood ? ['tree', 'wood'] : ['rock', 'ore'];
   const perks: Perk[] = [
     ...(s.luckySwing?.levels ?? []).map((level, i) => ({ level, kind: 'lucky' as const, name: 'Lucky Swing', text: `${percent(s.luckySwing!.each * (i + 1))} chance for a swing to count twice` })),
-    ...(s.fewerBlows ?? []).map((level) => ({ level, kind: 'strong' as const, name: 'Strong Arm', text: `Every ${thing} takes 1 less swing` })),
-    ...(s.extraYield ?? []).map((level) => ({ level, kind: 'yield' as const, name: 'Big Haul', text: `+1 ${stuff} from every ${thing}` })),
+    ...(s.fewerBlows ?? []).map((level, i) => ({ level, kind: 'strong' as const, name: 'Strong Arm', text: `Every ${thing} takes ${i + 1} fewer ${i ? 'swings' : 'swing'}` })),
+    ...(s.extraYield ?? []).map((level, i) => ({ level, kind: 'yield' as const, name: 'Big Haul', text: `+${i + 1} ${stuff} from every ${thing}` })),
     ...(s.cleanHeartwood ? [{ level: s.cleanHeartwood, kind: 'clean' as const, name: 'Clean Cut', text: '+1 heartwood from every heartwood pine' }] : []),
     ...(s.richFind ? [{ level: s.richFind.level, kind: 'rich' as const, name: 'Motherlode', text: `${percent(s.richFind.chance)} chance for a rock to give double ore` }] : []),
     ...(s.thrift?.levels ?? []).map((level, i) => ({ level, kind: 'thrift' as const, name: 'Nothing Wasted', text: `${percent(s.thrift!.each * (i + 1))} chance to use no materials` })),
-    ...(s.moreArrows?.levels ?? []).map((level) => ({ level, kind: 'arrows' as const, name: 'Full Quiver', text: `+${s.moreArrows!.each} arrows every time you make them` })),
-    ...(s.quickHands ? [{ level: s.quickHands, kind: 'quick' as const, name: 'Quick Hands', text: 'Making things takes 1 less hit' }] : []),
+    ...(s.moreArrows?.levels ?? []).map((level, i) => ({ level, kind: 'arrows' as const, name: 'Full Quiver', text: `+${s.moreArrows!.each * (i + 1)} arrows every time you make them` })),
+    ...(s.quickHands ? [{ level: s.quickHands, kind: 'quick' as const, name: 'Quick Hands', text: 'Making things takes 1 fewer hit' }] : []),
   ];
   for (const shop of Object.values(cfg.shops)) {
     if (shop.skill !== skill) continue;
@@ -91,5 +93,10 @@ export function perksOf(skill: SkillId, cfg: GameConfig): Perk[] {
       perks.push({ level, kind: 'recipe', name, text: 'New recipe', item, when });
     }
   }
-  return perks.sort((a, b) => a.level - b.level);
+  return perks
+    .map((p) => {
+      const series = perks.filter((o) => o.name === p.name);
+      return series.length > 1 ? { ...p, name: `${p.name} ${RANKS[series.indexOf(p)]}` } : p;
+    })
+    .sort((a, b) => a.level - b.level);
 }

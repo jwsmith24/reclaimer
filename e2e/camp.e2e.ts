@@ -23,6 +23,10 @@ test('the fire is lit with wood from the young pines, and lights the forge as we
   await expect.poll(async () => (await play.state()).bag).toEqual([]);
   // Then there is a camp to put up, and an order to fill.
   await expect(tracker).toContainText('0/12');
+  if (play.touch) {
+    await expect(tracker).not.toContainText('Camp Chest');
+    await play.press(tracker.getByRole('button', { name: 'To do' }));
+  }
   await expect(tracker).toContainText('Camp Chest: 6 wood');
   await play.give([{ item: 'wood', count: 6 }]);
   await play.use('stash', 'Build');
@@ -92,7 +96,7 @@ test('skills say how good you are and what comes next', async ({ play, page }) =
   await play.press(play.modal.locator('.skill', { hasText: 'Smithing' }));
   // What nobody has shown you isn't given away.
   await expect(play.modal).toContainText('Secret recipe');
-  await expect(play.modal).not.toContainText('Iron Armor');
+  await expect(play.modal).not.toContainText('Broad Blade');
 });
 
 test('old gear and grave goods are broken down, with two presses, and never what is worn', async ({ play }) => {
@@ -109,8 +113,8 @@ test('old gear and grave goods are broken down, with two presses, and never what
   await play.press(button);
   await expect(rows).toHaveCount(1);
   expect(await play.state()).toMatchObject({ bag: ['wornBlade 1', 'wolfhideHelmet 1', 'ore 5'], mainHand: 'wornBlade', stash: { ore: 3 } });
-  // Miners' work, which nobody has shown you.
-  await expect(play.modal).not.toContainText('Iron Armor');
+  // What home has not sent the anvil for.
+  await expect(play.modal).not.toContainText('Broad Blade');
 });
 
 test('things are made by hand at the forge and the workbench', async ({ play }) => {
@@ -158,6 +162,7 @@ test('a lost pack is marked on the map until you have it back', async ({ play, p
     game.killPlayer(window.__reclaimer.game.state.entities['player-1']);
   });
   const tracker = page.locator('.quest-tracker');
+  if (play.touch) await play.press(tracker.getByRole('button', { name: 'To do' }));
   await expect(tracker).toContainText('Your Lost Pack');
   await play.use('map', 'Map');
   await expect(play.modal).toContainText('Your lost pack is by');

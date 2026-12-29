@@ -1480,12 +1480,15 @@ export class Game {
     p.cast = { kind: 'gather', name: 'Turning the key', ability: null, startedAt: now, endsAt: now + openSeconds * 1000, targetId: box.id };
   }
 
-  /** Uses up the key. */
+  /** Uses up the key, which leaves room for what is inside. */
   private openStrongbox(p: PlayerEntity, box: StructureEntity) {
     if (box.spent || !bagRemove(p.bag, 'mineKey', 1)) return;
     box.spent = true;
     this.state.flags.strongboxOpened = true;
-    this.emit({ type: 'notice', message: this.cfg.zone.strongbox.found, tone: 'good' });
+    const { darkIron, found } = this.cfg.zone.strongbox;
+    bagAdd(p.bag, 'darkIron', darkIron, this.cfg.player.stackSize);
+    this.emit({ type: 'itemAdded', entityId: p.id, item: 'darkIron', count: darkIron });
+    this.emit({ type: 'notice', message: found, tone: 'good' });
   }
 
   // ------------------------------------------------------------------------
