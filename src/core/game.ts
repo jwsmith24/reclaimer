@@ -1,7 +1,7 @@
 // The game core: owns all state, validates intents, runs a fixed 10 Hz tick,
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
-import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, thrift } from './skills';
+import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, richFind, thrift } from './skills';
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
@@ -27,7 +27,7 @@ import type {
   StructureEntity,
   Vec2,
 } from './types';
-import { EQUIP_SLOTS, isFood, isGear, isMaterial, MATERIALS, SKILLS, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
+import { EQUIP_SLOTS, isFood, isGear, isMaterial, isStored, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { makeSave, type Save } from './save';
 import { dist, forward, inRect, isFacing, mulberry32, World, yawTo } from './world';
 
@@ -178,7 +178,7 @@ export class Game {
       case 'moveStack':
         return this.moveStack(p, intent.from, intent.to, intent.count);
       case 'withdraw':
-        return this.withdraw(p, intent.material, intent.count);
+        return this.withdraw(p, intent.item, intent.count);
       case 'order':
         return this.order(p, intent.shop, intent.output);
       case 'build':
@@ -634,11 +634,13 @@ export class Game {
       if (ab.arrowCost && !this.world.clearShot(p.pos, t.pos)) return this.error(p, 'There is no clear shot');
     }
     if (p.energy < ab.energyCost) return this.error(p, 'Not enough energy');
-    if (ab.herbCost && bagCount(p.bag, 'herb') < ab.herbCost) return this.error(p, 'You need a herb in your bag');
+    if (ab.uses && !bagCount(p.bag, ab.uses)) return this.error(p, 'You have none left. Make some at the workbench');
     if (ab.arrowCost && arrowsOf(p) < ab.arrowCost) return this.error(p, 'You are out of arrows');
     if (id === 'waystone' && this.isEngaged(p)) return this.error(p, "You can't do that in combat");
     if (id === 'waystone' && this.inCamp(p) && !this.state.waymark) return this.error(p, 'You are already at camp');
     if (ab.healPercent && p.hp >= p.maxHp) return this.error(p, 'You are already at full health');
+    if (ab.energyPercent && p.energy >= p.maxEnergy) return this.error(p, 'You are already at full energy');
+    if (ab.uses) bagRemove(p.bag, ab.uses, 1);
 
     if (!ab.offGcd) {
       p.gcdUntil = now + this.cfg.abilities.gcd * 1000;
@@ -646,13 +648,14 @@ export class Game {
     }
     // The waystone only needs a rest once it has taken you somewhere.
     if (ab.cooldown && id !== 'waystone') p.cooldowns[id] = now + ab.cooldown * 1000;
+    // One tonic at a time, whichever it is.
+    if (id === 'healthTonic' || id === 'energyTonic') p.cooldowns.healthTonic = p.cooldowns.energyTonic = p.cooldowns[id];
 
     if (ab.castTime <= 0) {
       p.energy -= ab.energyCost;
       this.applyAbility(p, id);
       return;
     }
-    if (ab.herbCost) bagRemove(p.bag, 'herb', ab.herbCost);
     p.cast = {
       kind: ab.channel ? 'channel' : 'cast',
       name: ab.name,
@@ -667,6 +670,11 @@ export class Game {
   private applyAbility(p: PlayerEntity, id: AbilityId) {
     const ab = this.cfg.abilities.abilities[id];
     if (ab.healPercent) return this.healPlayer(p, Math.round(ab.healPercent * p.maxHp), ab.name);
+    if (ab.energyPercent) {
+      const amount = Math.min(ab.energyPercent * p.maxEnergy, p.maxEnergy - p.energy);
+      p.energy += amount;
+      return this.emit({ type: 'energized', targetId: p.id, amount, ability: ab.name });
+    }
     const t = this.entity(p.targetId);
     if (!t || t.type !== 'enemy') return;
     const dmg = Math.round(this.variance(this.weaponDamage(p, ab.weaponSlot) * (ab.weaponMultiplier ?? 0)));
@@ -1298,7 +1306,6 @@ export class Game {
       if (structure === 'mineDoor' || structure === 'mineExit') return this.useMine(p, t);
       if (structure === 'campfire' && !this.state.flags.fireLit) return this.startFire(p, t);
       if (t.id === 'forge' && !this.state.flags.fireLit) return this.emit({ type: 'notice', message: this.cfg.zone.fire.coldForge, tone: 'info' });
-      if (structure === 'hunter') this.findHunter();
       if (structure === 'strongbox') return this.tryStrongbox(p, t);
       if (structure === 'job') return this.startJob(p, t);
       this.emit({ type: 'openPanel', entityId: p.id, panel: structure, structureId: t.id });
@@ -1492,14 +1499,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------------------
-  // The old hunter, and the mine
-
-  /** What is learned from the bow is how to make one, so it takes up no room. */
-  private findHunter() {
-    if (this.state.flags.hunterFound) return;
-    this.state.flags.hunterFound = true;
-    this.emit({ type: 'notice', message: "New recipe: Hunter's Bow. Make it at the workbench.", tone: 'good' });
-  }
+  // The mine
 
   private useMine(p: PlayerEntity, s: StructureEntity) {
     const { door } = this.cfg.zone.mine;
@@ -1641,10 +1641,10 @@ export class Game {
   private harvest(p: PlayerEntity, nc: NodeConfig): number {
     let count = this.randInt(nc.yieldMin, nc.yieldMax) + extraYield(p, nc, this.cfg);
     if (nc.skill) {
-      const { richFind } = this.cfg.skills.skills[nc.skill];
-      if (richFind && levelOf(p, nc.skill, this.cfg) >= richFind.level && this.rand() < richFind.chance) {
+      const chance = richFind(p, nc.skill, this.cfg);
+      if (chance && this.rand() < chance) {
         count *= 2;
-        this.emit({ type: 'notice', message: 'Motherlode! Double ore.', tone: 'good' });
+        this.emit({ type: 'notice', message: nc.skill === 'mining' ? 'Motherlode! Double ore.' : 'Windfall! Double wood.', tone: 'good' });
       }
     }
     const added = bagAdd(p.bag, nc.material, count, this.cfg.player.stackSize);
@@ -1707,7 +1707,9 @@ export class Game {
   private order(p: PlayerEntity, id: ShopId, output: Wares) {
     const at = this.wareAt(p, id, output);
     if (!at || !this.canMake(p, output, madeAtOnce(p, at.shop.skill, at.w, this.cfg), at.w.input)) return;
-    this.beginBlows(p, id === 'forge' ? 'forge' : 'build', at.shop.verb, MAKING_BLOWS - +quickHands(p, at.shop.skill, this.cfg), { targetId: id, making: output });
+    // The anvil from home saves a hit on whatever is forged.
+    const blows = MAKING_BLOWS - +quickHands(p, at.shop.skill, this.cfg) - +(id === 'forge' && this.state.flags.orderFilled);
+    this.beginBlows(p, id === 'forge' ? 'forge' : 'build', at.shop.verb, blows, { targetId: id, making: output });
   }
 
   private finishMaking(p: PlayerEntity, id: ShopId, output: Wares) {
@@ -1741,6 +1743,7 @@ export class Game {
     return !!s && !(s.type === 'structure' && s.unbuilt) && dist(s.pos, p.pos) <= range;
   }
 
+  /** All the materials at once. Food and supplies are left in the bag, to be put away by hand. */
   private deposit(p: PlayerEntity) {
     if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the chest');
     let n = 0;
@@ -1757,7 +1760,7 @@ export class Game {
   private moveStack(p: PlayerEntity, from: StackPlace, to: StackPlace, wanted: number) {
     const { bag } = p;
     const { stash } = this.state;
-    const known = (at: StackPlace) => (typeof at === 'number' ? at in bag : MATERIALS.includes(at));
+    const known = (at: StackPlace) => (typeof at === 'number' ? at in bag : STORED.includes(at));
     if (from === to || !known(from) || !known(to)) return;
     const atStash = typeof from === 'string' || typeof to === 'string';
     if (atStash && !this.near(p, 'stash')) return this.error(p, 'You need to be at the chest');
@@ -1771,7 +1774,7 @@ export class Game {
     };
     if (typeof to === 'string') {
       // Wherever in the stash it is put down, it goes with its own kind.
-      if (!isMaterial(item)) return this.error(p, 'Only materials go in the chest');
+      if (!isStored(item)) return this.error(p, 'Gear stays with you. Only materials, food and supplies go in the chest');
       if (typeof from === 'string') return;
       take(count);
       stash[item] += count;
@@ -1790,7 +1793,7 @@ export class Game {
       bag[from] = there;
       bag[to] = source;
     } else {
-      if (!isMaterial(there.item)) return this.error(p, 'There is something else there');
+      if (!isStored(there.item)) return this.error(p, 'There is something else there');
       const n = Math.min(count, max);
       take(n);
       stash[there.item] += there.count;
@@ -1798,13 +1801,13 @@ export class Game {
     }
   }
 
-  private withdraw(p: PlayerEntity, material: Material, count: number) {
+  private withdraw(p: PlayerEntity, item: Stored, count: number) {
     if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the chest');
-    if (!MATERIALS.includes(material)) return;
-    const want = Math.min(Math.max(0, Math.floor(count)), this.state.stash[material]);
+    if (!STORED.includes(item)) return;
+    const want = Math.min(Math.max(0, Math.floor(count)), this.state.stash[item]);
     if (!want) return this.error(p, 'Nothing to withdraw');
-    const added = bagAdd(p.bag, material, want, this.cfg.player.stackSize);
-    this.state.stash[material] -= added;
+    const added = bagAdd(p.bag, item, want, this.cfg.player.stackSize);
+    this.state.stash[item] -= added;
     if (added < want) this.error(p, 'Bag full');
   }
 
@@ -1847,10 +1850,11 @@ export class Game {
       case 'giveMaterials':
         this.state.stash.wood += 30;
         this.state.stash.ore += 30;
-        this.state.stash.herb += 5;
+        for (const m of ['herb', 'redcap', 'glowcap'] as const) this.state.stash[m] += 5;
         this.state.stash.pelt += 10;
         this.state.stash.silk += 8;
         this.state.stash.meat += 4;
+        for (const x of SUPPLIES) this.state.stash[x] += 5;
         this.state.stash.heartwood += 20;
         this.state.stash.darkIron += 20;
         this.emit({ type: 'notice', message: 'Debug: materials added to the stash.', tone: 'info' });
@@ -1914,11 +1918,6 @@ export class Game {
           const pine = this.world.trees.filter((t) => t.heart).sort((x, y) => dist(x, base) - dist(y, base))[0];
           const at = { x: pine.x, z: pine.z - 4 };
           return this.placePlayer(p, at, yawTo(at, pine));
-        }
-        if (a.to === 'hunter') {
-          const { hunter } = this.cfg.zone;
-          const at = { x: hunter.x + 7, z: hunter.z - 5 };
-          return this.placePlayer(p, at, yawTo(at, hunter));
         }
         const camp = this.cfg.zone.camps.find((c) => c.id === a.to);
         if (camp) {

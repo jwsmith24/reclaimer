@@ -92,10 +92,10 @@
         "xp": 110
       },
       {
-        "output": "broadBlade",
+        "output": "darkIronBlade",
         "level": 4,
         "input": {
-          "ore": 14,
+          "darkIron": 6,
           "heartwood": 2
         },
         "xp": 100,
@@ -112,6 +112,33 @@
     "skill": "crafting",
     "verb": "Making",
     "makes": [
+      {
+        "output": "bandage",
+        "count": 3,
+        "input": {
+          "herb": 2,
+          "pelt": 1
+        },
+        "xp": 8
+      },
+      {
+        "output": "healthTonic",
+        "count": 2,
+        "input": {
+          "redcap": 2,
+          "herb": 1
+        },
+        "xp": 10
+      },
+      {
+        "output": "energyTonic",
+        "count": 2,
+        "input": {
+          "glowcap": 2,
+          "herb": 1
+        },
+        "xp": 10
+      },
       {
         "output": "wolfhideHelmet",
         "input": {
@@ -150,12 +177,7 @@
           "wood": 4,
           "silk": 4
         },
-        "xp": 60,
-        "when": {
-          "flags": [
-            "hunterFound"
-          ]
-        }
+        "xp": 60
       }
     ]
   }

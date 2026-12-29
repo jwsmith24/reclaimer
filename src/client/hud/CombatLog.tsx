@@ -37,6 +37,8 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
     }
     case 'healed':
       return Math.round(e.amount) > 0 ? { text: `Your ${e.ability} heals you for ${Math.round(e.amount)}.`, kind: 'heal' } : null;
+    case 'energized':
+      return { text: `Your ${e.ability} restores ${Math.round(e.amount)} energy.`, kind: 'heal' };
     case 'missed':
       if (e.text === 'Evade') return { text: `${nameOf(e.targetId)} evades your attack.`, kind: 'miss' };
       if (e.targetId !== me) return null;

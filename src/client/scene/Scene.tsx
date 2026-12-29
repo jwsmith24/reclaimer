@@ -12,7 +12,7 @@ import { Environment } from './Environment';
 import { FINEST, MIST_END, view } from './common';
 import { contacts, layContacts } from './contacts';
 import { Drizzle, standing } from './Forest';
-import { MineDoor, MineInterior, OldHunter } from './Mine';
+import { MineDoor, MineInterior } from './Mine';
 import { Work } from './Work';
 import { Terrain } from './Terrain';
 import { loadProgress, SceneReady } from './assets';
@@ -175,7 +175,7 @@ function Contacts() {
   useEffect(() => {
     const lay = () => {
       const trees = world.trees.map((t) => ({ x: t.x, z: t.z, r: 0.75 * t.scale }));
-      const nodes = world.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: { tree: 0.3, oldTree: 0.75, heartPine: 0.75, herb: 0.2, rock: 1.1, richOre: 1.5, darkIron: 1.5 }[n.type] }));
+      const nodes = world.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: { tree: 0.3, oldTree: 0.75, heartPine: 0.75, herb: 0.2, redcap: 0.2, glowcap: 0.2, rock: 1.1, richOre: 1.5, darkIron: 1.5 }[n.type] }));
       return layContacts(standing(scene.getObjectByName('above')!, ['work', 'unbuilt']), [...trees, ...nodes], (x, z) => world.heightAt(x, z));
     };
     // One at a time, so that the last to finish is the latest.
@@ -250,7 +250,6 @@ export function Scene() {
           <Terrain />
           <Environment />
           <CryptGrounds />
-          <OldHunter />
           <MineDoor />
           <group name="work">
             <Work />

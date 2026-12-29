@@ -40,7 +40,7 @@ function underWay() {
   Object.assign(p.equipment, { mainHand: 'ironBlade', neck: 'waystone', ranged: 'huntersBow' });
   Object.assign(p, { quiver: 12, deaths: 2, hp: 140, pos: { x: 3, z: 40 }, yaw: 1, cooldowns: { waystone: START + 900_000, kick: START - 5 } });
   Object.assign(state.stash, { wood: 12, silk: 3 });
-  Object.assign(state.flags, { fireLit: true, hunterFound: true, tombUnsealed: true, waystoneFound: true });
+  Object.assign(state.flags, { fireLit: true, tombUnsealed: true, waystoneFound: true });
   state.map.explored[17] = 1;
   state.felledTrees[4] = START + 100_000;
   const node = Object.values(state.entities).find((e) => e.type === 'node')!;
@@ -164,6 +164,14 @@ describe('reading a save', () => {
     const now = at(START).game.save();
     const old = { ...now, version: 7, hero: { ...now.hero, xp: { ...xp, mining: 40, leatherworking: 90 }, equipment: { neck: 'morvaneAmulet' } }, flags: { amuletFound: true }, sent: 5 };
     expect(readSave(old, cfg)).toMatchObject({ version: SAVE_VERSION, hero: { xp: { mining: 40, crafting: 90 }, equipment: { neck: 'waystone' } }, flags: { waystoneFound: true, tombUnsealed: true }, sent: { heartwood: 5, darkIron: 0 } });
+  });
+
+  it('turns a Broad Blade into a Dark Iron Blade, wherever it is', () => {
+    const now = at(START).game.save();
+    const old = { ...now, version: 8, hero: { ...now.hero, bag: [{ item: 'broadBlade', count: 1 }], equipment: { mainHand: 'broadBlade' }, made: ['broadBlade'] } };
+    const save = readSave(old, cfg) as Save;
+    expect(save.hero).toMatchObject({ equipment: { mainHand: 'darkIronBlade' }, made: ['darkIronBlade'] });
+    expect(save.hero.bag[0]).toEqual({ item: 'darkIronBlade', count: 1 });
   });
 
   it('makes do with a broken one', () => {

@@ -19,13 +19,13 @@
         "ore": 5
       }
     },
-    "broadBlade": {
-      "name": "Broad Blade",
+    "darkIronBlade": {
+      "name": "Dark Iron Blade",
       "slot": "mainHand",
       "damage": 18,
       "description": "Made on the steel anvil from home.",
       "salvage": {
-        "ore": 7,
+        "darkIron": 3,
         "heartwood": 1
       }
     },
@@ -175,6 +175,20 @@
     "arrow": {
       "name": "Arrows",
       "description": "Each shot uses one."
+    }
+  },
+  "supplies": {
+    "bandage": {
+      "name": "Bandages",
+      "description": "Heals 40% of your health over 6 seconds."
+    },
+    "healthTonic": {
+      "name": "Health Tonic",
+      "description": "Restores 30% of your health at once, even in combat."
+    },
+    "energyTonic": {
+      "name": "Energy Tonic",
+      "description": "Restores 30% of your energy at once, even in combat."
     }
   },
   "campfireRecipes": [

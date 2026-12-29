@@ -11,7 +11,7 @@ import jobsJson from '../config/jobs.json';
 import itemsJson from '../config/items.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
-import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, UpgradeId, Vec2, Wares, When } from './types';
+import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, When } from './types';
 
 export interface GearConfig {
   name: string;
@@ -50,6 +50,7 @@ export interface ItemsConfig {
   food: Record<FoodId, { name: string; description: string; health: number; energyPerSecond: number; restMultiplier: number; seconds: number }>;
   keys: Record<KeyId, { name: string; description: string }>;
   ammo: Record<AmmoId, { name: string; description: string }>;
+  supplies: Record<SupplyId, { name: string; description: string }>;
   upgrades: Record<UpgradeId, UpgradeConfig>;
   /** What you can make at the campfire, paid from the stash and the bag together. */
   campfireRecipes: RecipeConfig[];
@@ -69,7 +70,8 @@ export interface AbilityConfig {
   key: string;
   description: string;
   energyCost: number;
-  herbCost?: number;
+  /** One of these is used up, from the bag. */
+  uses?: SupplyId;
   /** Arrows used up with each shot. */
   arrowCost?: number;
   /** How likely each arrow that hits is to be found whole on the body. */
@@ -92,6 +94,7 @@ export interface AbilityConfig {
   slow?: number;
   slowDuration?: number;
   healPercent?: number;
+  energyPercent?: number;
 }
 
 export interface AbilitiesConfig {
@@ -273,8 +276,6 @@ export interface MineConfig {
     exit: { x: number; z: number; name: string };
     /** Timbers holding up the roof. */
     props: { x: number; z: number }[];
-    /** Clumps of glowing fungus, the only light there is. */
-    glows: { x: number; z: number }[];
     /** What the spiders are saving for later. */
     cocoons: { x: number; z: number; r: number; stands?: boolean }[];
     nodes: { type: NodeType; x: number; z: number }[];
@@ -283,23 +284,10 @@ export interface MineConfig {
   };
 }
 
-/** What is left of the old hunter, and the bow beside him. */
-export interface HunterConfig {
-  x: number;
-  z: number;
-  yaw: number;
-  /** Decor trees are left out this far around. */
-  clear: number;
-  name: string;
-  text: string;
-}
-
 export interface SkillConfig {
   name: string;
   /** How to get better at it. */
   how: string;
-  /** Levels at which everything takes a blow less, and at which it gives one more. */
-  fewerBlows?: number[];
   extraYield?: number[];
   /** Each of these levels makes it this much likelier that a swing counts twice. */
   luckySwing?: { levels: number[]; each: number };
@@ -311,8 +299,8 @@ export interface SkillConfig {
   quickHands?: number;
   /** From this level on, a heartwood pine gives one more length. */
   cleanHeartwood?: number;
-  /** From this level on, how likely a rock is to hold twice as much. */
-  richFind?: { level: number; chance: number };
+  /** Each of these levels makes it this much likelier that a tree or rock gives twice as much. */
+  richFind?: { levels: number[]; each: number };
 }
 
 export interface SkillsConfig {
@@ -368,7 +356,6 @@ export interface ZoneConfig {
   camp: { x: number; z: number; radius: number; name: string };
   /** Holds some of what the miners dug up. The ogre carries its key. */
   strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string; darkIron: number; /** Said on opening it. */ found: string };
-  hunter: HunterConfig;
   camps: CampConfig[];
   /** From crypt.json. */
   crypt: CryptConfig;

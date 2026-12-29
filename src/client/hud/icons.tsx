@@ -125,6 +125,35 @@ export const BandageIcon = draw(
     <path d="M5.4 18.8 Q6.8 17.4 6.2 15.6" stroke="#a83a2c" strokeWidth="2" fill="none" />
   </g>,
 );
+const mushrooms = (cap: string, dark: string, spots: string, stalk: string) =>
+  draw(
+    <g stroke={INK} strokeWidth="0.9">
+      <path d="M16.4 13 Q17.6 18 16.6 21.6 H19.8 Q19.4 17 19.2 13 Z" fill={stalk} />
+      <path d="M12.6 14.4 Q13.4 8.8 17.8 8.8 Q22 8.8 22.8 14.4 Q17.6 16 12.6 14.4 Z" fill={dark} />
+      <path d="M7.4 11 Q8.8 17 7 22 H12.2 Q11 17 11.6 11 Z" fill={stalk} />
+      <path d="M1.4 12.4 Q2.4 3 9.6 3 Q16.8 3 17.6 12.4 Q9.4 15 1.4 12.4 Z" fill={cap} />
+      <g fill={spots} stroke="none">
+        <circle cx="6.2" cy="8.2" r="1.4" />
+        <circle cx="10.8" cy="6" r="1.2" />
+        <circle cx="13.4" cy="10" r="1.3" />
+        <circle cx="9.2" cy="11.2" r="1" />
+      </g>
+    </g>,
+  );
+export const RedcapIcon = mushrooms('#c23a28', '#8f2a1e', '#f3e6cf', '#d8c9a8');
+export const GlowcapIcon = mushrooms('#2fbf9f', '#1f8772', '#c8fff0', '#5f9488');
+/** A corked bottle of something. */
+const bottle = (fill: string, light: string) =>
+  draw(
+    <g stroke={INK} strokeWidth="0.9">
+      <path d="M9.6 6 H14.4 V10 Q19.4 12 19.4 17 Q19.4 22 12 22 Q4.6 22 4.6 17 Q4.6 12 9.6 10 Z" fill="#b9c4c2" />
+      <path d="M6 15 H18 Q19 21 12 21 Q5 21 6 15 Z" fill={fill} stroke="none" />
+      <path d="M8 17 Q8.4 19 10 19.6" stroke={light} strokeWidth="1.3" fill="none" />
+      <rect x="9.9" y="2" width="4.2" height="4.4" rx="0.8" fill="#9a6b42" />
+    </g>,
+  );
+export const HealthTonicIcon = bottle('#c0392b', '#ff9d8c');
+export const EnergyTonicIcon = bottle('#e0b02c', '#fff0a8');
 export const BootIcon = draw(
   <g stroke={INK} strokeWidth="0.9">
     <path d="M6.6 2 H14.4 L14 11.6 Q15.4 14 20 14.8 Q22.4 15.8 22 18.6 H6 Q7.2 10 6.6 2 Z" fill="#b07a4a" />
@@ -216,17 +245,6 @@ export const TombIcon = draw(
     <path d="M7.4 11.6 L9.4 13.6 L8.6 15.6" stroke="#5d6b48" fill="none" />
   </g>,
 );
-/** For looking closely at something in the dark. */
-export const LanternIcon = draw(
-  <g stroke={INK} strokeWidth="0.9">
-    <path d="M7.6 6.6 Q7.6 1.6 12 1.6 Q16.4 1.6 16.4 6.6" fill="none" stroke="#8d949c" strokeWidth="1.5" />
-    <path d="M6.4 9 L9 5.6 H15 L17.6 9 Z" fill="#5d6269" />
-    <rect x="7" y="9" width="10" height="10" fill="#f0c04f" />
-    <path d="M12 11 Q14.6 14 12 17.4 Q9.4 14 12 11 Z" fill="#fff0c0" stroke="none" />
-    <path d="M7 9 V19 M17 9 V19 M12 9 V10 M12 18 V19" stroke="#5d6269" strokeWidth="1.6" />
-    <rect x="5.6" y="19" width="12.8" height="3" rx="0.8" fill="#5d6269" />
-  </g>,
-);
 const pickaxe = (head: string) =>
   draw(
   <g stroke={INK} strokeWidth="0.9">
@@ -236,6 +254,7 @@ const pickaxe = (head: string) =>
   </g>,
   );
 export const PickaxeIcon = pickaxe(steel);
+export const OldPickaxeIcon = pickaxe('#99948a');
 export const DarkPickaxeIcon = pickaxe('#4d6296');
 /** A hammer over an anvil. */
 /** A hide stretched on its frame. */

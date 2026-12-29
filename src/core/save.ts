@@ -3,15 +3,16 @@
 // old saves too. Whatever is read back is checked, since it may be old or edited.
 import { stackCap } from './bag';
 import type { GameConfig } from './config';
-import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic, MATERIALS, SKILLS, UPGRADES } from './types';
-import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
+import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isGear, isRelic, isStored, STORED, SKILLS, UPGRADES } from './types';
+import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 /**
  * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
  * learn and nobody had ordered anything, and there is no making this game of that. In 7, Crafting was
  * Leatherworking, the tomb held an amulet, and home only wanted heartwood.
+ * In 8, the Dark Iron Blade was the Broad Blade.
  */
 const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
   7: (old) => {
@@ -22,6 +23,7 @@ const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, u
     // Wherever the amulet is, worn, in the bag or in a lost pack
     return JSON.parse(JSON.stringify(now).replaceAll('"morvaneAmulet"', '"waystone"'));
   },
+  8: (old) => JSON.parse(JSON.stringify(old).replaceAll('"broadBlade"', '"darkIronBlade"')),
 };
 
 export interface Save {
@@ -44,7 +46,7 @@ export interface Save {
     /** Time left rather than when it ends, so that a meal keeps while the game is closed. */
     meal: { item: FoodId; msLeft: number } | null;
   };
-  stash: Record<Material, number>;
+  stash: GameState['stash'];
   flags: GameState['flags'];
   jobs: string[];
   /** Parts of the camp that are up, by id. */
@@ -134,7 +136,7 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
   }
 
   const isItem = (v: unknown): v is ItemId =>
-    typeof v === 'string' && (isMaterial(v as ItemId) || isGear(v as ItemId) || isRelic(v as ItemId) || isFood(v as ItemId) || v === 'arrow' || Object.hasOwn(cfg.items.keys, v));
+    typeof v === 'string' && (isStored(v as ItemId) || isGear(v as ItemId) || isRelic(v as ItemId) || v === 'arrow' || Object.hasOwn(cfg.items.keys, v));
   const slot = (v: unknown): BagSlot | null => {
     const { item, count } = obj(v);
     return isItem(item) && int(count) > 0 ? { item, count: Math.min(int(count), stackCap(item, cfg.player.stackSize)) } : null;
@@ -178,13 +180,12 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       cooldowns: Object.fromEntries(Object.entries(times(h.cooldowns)).filter(([id]) => has(ABILITY_ORDER, id))),
       meal: has(FOODS, meal.item) ? { item: meal.item, msLeft: num(meal.msLeft, 0, 0, cfg.items.food[meal.item].seconds * 1000) } : null,
     },
-    stash: Object.fromEntries(MATERIALS.map((m) => [m, int(stash[m])])) as Save['stash'],
+    stash: Object.fromEntries(STORED.map((m) => [m, int(stash[m])])) as Save['stash'],
     flags: {
       ogreDefeated: flags.ogreDefeated === true,
       strongboxOpened: flags.strongboxOpened === true,
       tombUnsealed: flags.tombUnsealed === true || flags.waystoneFound === true,
       waystoneFound: flags.waystoneFound === true,
-      hunterFound: flags.hunterFound === true,
       fireLit: flags.fireLit === true,
       orderFilled: flags.orderFilled === true,
     },

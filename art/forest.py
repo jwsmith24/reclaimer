@@ -235,6 +235,39 @@ def silverleaf():
     b.export(OUT, "silverleaf_cut")
 
 
+def redcap():
+    """A ring of red mushrooms for the foot of a tree, pale spots on the caps."""
+    stalk, red, spot = (0.34, 0.29, 0.20), (0.24, 0.024, 0.014), (0.42, 0.36, 0.26)
+    for name, picked in (("redcap", False), ("redcap_cut", True)):
+        b, rnd = Builder(), random.Random(8)
+        for k in range(9):
+            a, r = k * 2.4, 0.13 * math.sqrt(k)
+            foot = V((math.cos(a) * r, math.sin(a) * r, 0))
+            h, w = rnd.uniform(0.13, 0.36) * (1.2 - r), rnd.uniform(0.09, 0.17)
+            lean = foot * 0.35
+            if picked:
+                b.tube([foot - UP * 0.03, foot + lean * 0.2 + UP * h * 0.3], [w * 0.24, w * 0.18], 6, stalk)
+                continue
+            top = foot + lean + UP * h
+            b.tube([foot - UP * 0.03, foot + lean * 0.4 + UP * h * 0.5, top], [w * 0.26, w * 0.18, w * 0.17], 6, stalk)
+            rings, n = [(0.0, 1.0), (0.3, 0.92), (0.58, 0.68), (0.76, 0.36), (0.82, 0.0)], 11
+            P = [top + V((math.cos(i / n * math.tau) * w * q, math.sin(i / n * math.tau) * w * q, y * w - 0.01)) for y, q in rings for i in range(n)]
+            C = [shade(red, 0.75 + 0.5 * y) for y, _ in rings for _ in range(n)]
+            F = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(rings) - 1) for i in range(n)]
+            b.add(P, C, [p - top + UP * 0.03 for p in P], F)
+            b.add([top + UP * w * 0.12] + P[:n], [shade(stalk, 0.55)] + [shade(stalk, 0.8)] * n, [-UP] * (n + 1), [(0, i + 1, (i + 1) % n + 1) for i in range(n)])
+            for m in range(7):
+                t, y = m * 2.4 + k, 0.2 + 0.085 * m
+                q = math.sqrt(max(0.0, 1 - (y / 0.82) ** 2)) * 0.97
+                o = V((math.cos(t) * q, math.sin(t) * q, y))
+                out = V((math.cos(t) * q, math.sin(t) * q, y + 0.25)).normalized()
+                side = out.cross(UP).normalized()
+                up = side.cross(out)
+                c, s = top + o * w + out * 0.008, w * rnd.uniform(0.09, 0.15)
+                b.add([c + side * math.cos(i / 6 * math.tau) * s + up * math.sin(i / 6 * math.tau) * s for i in range(6)], [spot] * 6, [out] * 6, [tuple(range(6))])
+        b.export(OUT, name)
+
+
 for far in (False, True):
     pine("old_pine_a", 11, 11.5, 0.36, 0.8, 0.36, 2.5, OLD_NEEDLE, 58, far)
     pine("old_pine_b", 23, 13.0, 0.40, -1.3, 0.42, 2.2, OLD_NEEDLE, 54, far, droop=0.75)
@@ -248,3 +281,4 @@ rock("rock_b", 9, 0.85, 0.7, 1.05, 9, 2)
 rock("rock_c", 14, 1.0, 0.8, 0.6, 9, 2)
 undergrowth()
 silverleaf()
+redcap()

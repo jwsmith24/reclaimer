@@ -324,6 +324,51 @@
       "type": "richOre",
       "x": -45.5,
       "z": 135
+    },
+    {
+      "type": "redcap",
+      "x": 51.5,
+      "z": 51.5
+    },
+    {
+      "type": "redcap",
+      "x": -40.9,
+      "z": 68.2
+    },
+    {
+      "type": "redcap",
+      "x": -63.8,
+      "z": 89.3
+    },
+    {
+      "type": "redcap",
+      "x": -21.4,
+      "z": 90.1
+    },
+    {
+      "type": "redcap",
+      "x": 33.6,
+      "z": 100.4
+    },
+    {
+      "type": "redcap",
+      "x": -2.3,
+      "z": 108.8
+    },
+    {
+      "type": "redcap",
+      "x": 38.3,
+      "z": 133.6
+    },
+    {
+      "type": "redcap",
+      "x": -18.1,
+      "z": 138.9
+    },
+    {
+      "type": "redcap",
+      "x": 22.5,
+      "z": 141.7
     }
   ],
   "packs": [
@@ -422,14 +467,6 @@
     "lockedMessage": "Locked. The ogre has the key.",
     "darkIron": 4,
     "found": "Dark iron! The miners must have dug it up in the mine."
-  },
-  "hunter": {
-    "x": -27,
-    "z": 21,
-    "yaw": 0.5,
-    "clear": 4.2,
-    "name": "Dead Ranger",
-    "text": "A ranger, dead for years, with a fine bow across their knees. The string has rotted, but you can see how it was made."
   },
   "ridge": {
     "x": -68,
@@ -821,8 +858,8 @@
         "material": "heartwood",
         "count": 12,
         "where": "From the glowing pines in the north. Needs an Iron Axe.",
-        "reward": "Steel anvil",
-        "filled": "Home sent you a steel anvil. New recipe at the forge: Broad Blade."
+        "reward": "Steel anvil, forging takes 1 fewer hit",
+        "filled": "Home sent you a steel anvil. Forging takes 1 fewer hit. New recipe at the forge: Dark Iron Blade."
       },
       {
         "material": "darkIron",

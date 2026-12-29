@@ -1,7 +1,7 @@
-import { isFood, isMaterial, isRelic, type BagSlot, type ItemId, type PlayerEntity } from './types';
+import { isRelic, isStored, type BagSlot, type ItemId, type PlayerEntity } from './types';
 
-/** Materials, relics and food stack, the quiver or a bag slot holds three stacks' worth of arrows, and nothing else stacks at all. */
-export const stackCap = (item: ItemId, stackSize: number) => (item === 'arrow' ? stackSize * 3 : isMaterial(item) || isRelic(item) || isFood(item) ? stackSize : 1);
+/** Materials, relics, food and supplies stack, the quiver or a bag slot holds three stacks' worth of arrows, and nothing else stacks at all. */
+export const stackCap = (item: ItemId, stackSize: number) => (item === 'arrow' ? stackSize * 3 : isStored(item) || isRelic(item) ? stackSize : 1);
 
 /** How many of `item` fit in the bag. */
 export function bagSpaceFor(bag: (BagSlot | null)[], item: ItemId, stackSize: number): number {

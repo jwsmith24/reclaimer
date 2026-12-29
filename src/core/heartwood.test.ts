@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Game, treeKey } from './game';
-import { nearestInteraction } from './interact';
+import { nearestInteraction, salvageOf } from './interact';
 import { readSave } from './save';
-import { blowsFor, extraYield, levelFor, madeAtOnce, MAX_LEVEL, perksOf } from './skills';
+import { bestAxe, bestPick, blowsFor, extraYield, levelFor, madeAtOnce, MAX_LEVEL, perksOf } from './skills';
 import { SKILLS, type GameEvent, type Material, type NodeEntity, type PlayerEntity, type StructureEntity } from './types';
 import { dist } from './world';
 
@@ -134,17 +134,28 @@ describe('chopping and mining', () => {
     expect(p().xp.woodcutting).toBe(game.cfg.nodes.tree.xp);
   });
 
-  it('takes fewer with better tools and with practice', () => {
+  it('takes fewer with better tools alone, and never comes down to a swing or two', () => {
     const { rock, oldTree } = game.cfg.nodes;
     expect(blowsFor(p(), rock, game.cfg)).toBe(6);
     p().upgrades = ['ironPickaxe'];
-    expect(blowsFor(p(), rock, game.cfg)).toBe(3);
+    expect(blowsFor(p(), rock, game.cfg)).toBe(4);
     p().xp.mining = 1000;
-    expect(blowsFor(p(), rock, game.cfg)).toBe(1);
+    expect(blowsFor(p(), rock, game.cfg)).toBe(4);
     p().bag[0] = { item: 'ironAxe', count: 1 };
-    expect(blowsFor(p(), oldTree, game.cfg)).toBe(8);
+    expect(blowsFor(p(), oldTree, game.cfg)).toBe(9);
     p().bag[1] = { item: 'heartwoodAxe', count: 1 };
-    expect(blowsFor(p(), oldTree, game.cfg)).toBe(5);
+    expect(blowsFor(p(), oldTree, game.cfg)).toBe(7);
+    for (const n of Object.values(game.cfg.nodes)) for (const swings of Object.values(n.blows ?? {})) expect(swings, n.name).toBeGreaterThanOrEqual(3);
+  });
+
+  it('can turn up twice as much', () => {
+    const wood = () => p().bag.find((s) => s?.item === 'wood')?.count ?? 0;
+    Object.assign(game.cfg.nodes.tree, { yieldMin: 3, yieldMax: 3 });
+    game.cfg.skills.skills.woodcutting.richFind = { levels: [1], each: 1 };
+    work(node('tree'));
+    run(6);
+    expect(wood()).toBe(6);
+    expect(told('notice')).toContainEqual(expect.objectContaining({ message: 'Windfall! Double wood.' }));
   });
 
   it('lets a lucky swing count twice, once you have the knack', () => {
@@ -170,14 +181,14 @@ describe('chopping and mining', () => {
 });
 
 describe('making things', () => {
-  const make = (output: 'ironAxe' | 'ironBlade' | 'broadBlade') => {
+  const make = (output: 'ironAxe' | 'ironBlade' | 'darkIronBlade') => {
     game.handle({ type: 'order', entityId: p().id, shop: 'forge', output });
     run(2.6);
   };
   beforeEach(() => {
     debug('buildCamp');
     beside({ x: thing('forge').pos.x - 3.4, z: thing('forge').pos.z });
-    Object.assign(game.state.stash, { ore: 90, wood: 90, heartwood: 9 });
+    Object.assign(game.state.stash, { ore: 90, wood: 90, heartwood: 9, darkIron: 9 });
     game.drainEvents();
   });
 
@@ -218,11 +229,15 @@ describe('making things', () => {
 
   it('can do more with the anvil from home', () => {
     p().xp.smithing = 1000;
-    make('broadBlade');
+    make('darkIronBlade');
     expect(told('made')).toHaveLength(0);
+    make('ironAxe');
+    const before = told('blow').length;
     game.state.flags.orderFilled = true;
-    make('broadBlade');
-    expect(told('made')).toHaveLength(1);
+    make('darkIronBlade');
+    expect(told('made').at(-1)).toMatchObject({ item: 'darkIronBlade' });
+    expect(told('blow').length - before).toBe(before - 1);
+    for (const item of ['darkIronBlade', 'darkIronAxe'] as const) expect(salvageOf(item, game.cfg)?.at).toBe('forge');
   });
 
   it('sometimes uses up nothing, and gives more arrows, with practice', () => {
@@ -239,8 +254,8 @@ describe('making things', () => {
   it('brings something at every level of every skill', () => {
     const says = perksOf('woodcutting', game.cfg).map((x) => `${x.name}: ${x.text}`);
     expect(says).toContain('Lucky Swing IV: 40% chance for a swing to count twice');
-    expect(says).toContain('Strong Arm I: Every tree takes 1 fewer swing');
-    expect(says).toContain('Strong Arm II: Every tree takes 2 fewer swings');
+    expect(says).toContain('Windfall I: 15% chance for a tree to give double wood');
+    expect(says).toContain('Big Haul II: +2 wood from every tree');
     expect(says).toContain('Clean Cut: +1 heartwood from every heartwood pine');
     for (const skill of SKILLS) expect([...new Set(perksOf(skill, game.cfg).map((x) => x.level))], skill).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
@@ -342,8 +357,11 @@ describe('dark iron', () => {
     run(11);
     expect(p().bag.find((s) => s?.item === 'darkIron')?.count).toBeGreaterThanOrEqual(nodes.darkIron.yieldMin);
     p().upgrades = ['ironPickaxe', 'darkIronPickaxe'];
+    expect(bestPick(p(), game.cfg)).toBe('darkIronPickaxe');
     expect(blowsFor(p(), nodes.richOre, game.cfg)).toBeLessThan(nodes.richOre.blows![2]);
     p().bag[5] = { item: 'darkIronAxe', count: 1 };
+    p().equipment.mainHand = 'ironAxe';
+    expect(bestAxe(p(), game.cfg)).toBe('darkIronAxe');
     expect(blowsFor(p(), nodes.heartPine, game.cfg)).toBeLessThan(nodes.heartPine.blows![3]);
   });
 });

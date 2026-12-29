@@ -326,12 +326,12 @@ button.glow {
   }
 }
 .ability.bad-energy,
-.ability.bad-herb,
+.ability.bad-supply,
 .ability.bad-arrow {
   filter: saturate(0.3);
 }
 .ability.bad-energy::after,
-.ability.bad-herb::after,
+.ability.bad-supply::after,
 .ability.bad-arrow::after {
   content: '';
   position: absolute;
@@ -791,6 +791,9 @@ button.glow {
 .fct-heal {
   color: #6aff6a;
 }
+.fct-energy {
+  color: #ffd95a;
+}
 .fct-miss {
   color: #c8d8ff;
   font-size: 16px;
@@ -1140,6 +1143,17 @@ button.glow {
     bottom: 98px;
   }
 }
+/* A full action bar is wider, so it needs the room sooner. */
+@media (max-width: 1520px) {
+  :root:has(.ability:nth-child(8)) .stance-bar {
+    bottom: 98px;
+  }
+}
+@media (max-width: 1350px) {
+  :root:has(.ability:nth-child(8)) .combat-log {
+    bottom: 98px;
+  }
+}
 .stance {
   position: relative;
   display: flex;
@@ -1316,6 +1330,30 @@ button.glow {
   font-size: 8px;
   color: var(--dim);
   white-space: nowrap;
+}
+.tools {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid #3a3226;
+}
+.tool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.tool .slot-icon,
+.tool .sword-icon {
+  width: 22px;
+  height: 22px;
+  font-size: 22px;
+}
+.tool > span:last-child {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
 }
 .bag-slot.gear {
   cursor: var(--cursor-use);

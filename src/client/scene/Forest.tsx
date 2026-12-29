@@ -387,12 +387,11 @@ const UNDERGROWTH = [
 
 /** True where the ground should stay bare: the ore camp, around ore and around what is worth finding. */
 function trodden(x: number, z: number) {
-  const { camp, camps, nodes, crypt, hunter } = config.zone;
+  const { camp, camps, nodes, crypt } = config.zone;
   if ((world.toStream({ x, z })?.gap ?? 9) < 2) return true;
   if (camps.some((o) => o.clearings.some((c, i) => Math.hypot(x - c.x, z - c.z) < (i ? 2 : 8)))) return true;
   // Brush grows over the back of the crypt, but not up through its floor.
   if ((Math.hypot(x - crypt.building.x, z - crypt.building.z) < 5 && x < crypt.building.x + 1.5) || Math.hypot(x - crypt.door.x + 5, z - crypt.door.z) < 4.5) return true;
-  if (Math.hypot(x - hunter.x, z - hunter.z) < 2) return true;
   if (z < 30 && trod(x, z) > 0.2) return true;
   if (Math.hypot(x - camp.x, z - camp.z) < camp.radius - 1) return true;
   return nodes.some((n) => (n.type === 'rock' || n.type === 'richOre') && Math.hypot(n.x - x, n.z - z) < 3.4);

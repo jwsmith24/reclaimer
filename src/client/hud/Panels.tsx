@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
 import type { BagSlot, DebugAction, DebugKey, Material, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
-import { isFood, isGear, isMaterial, isUpgrade, MATERIALS } from '../../core/types';
+import { isFood, isGear, isMaterial, isStored, isSupply, isUpgrade, STORED } from '../../core/types';
 import { canWork, madeAtOnce } from '../../core/skills';
 import { holds, salvageOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
@@ -122,18 +122,17 @@ function StashPanel() {
   const bag = useGame((s) => localPlayer(s)!.bag);
   const touch = useUi((u) => u.touch);
   const [amount, setAmount] = useState<Amount>('stack');
-  // Gear stays with you: only resources go into the chest.
   const carrying = bag.reduce((n, s) => n + (s && isMaterial(s.item) ? s.count : 0), 0);
   const across = (from: StackPlace, stack: BagSlot, some: Amount) => {
     const count = amountOf(stack, some);
-    if (typeof from === 'string') sendIntent({ type: 'withdraw', material: from, count });
-    else if (isMaterial(stack.item)) sendIntent({ type: 'moveStack', from, to: stack.item, count });
+    if (typeof from === 'string') sendIntent({ type: 'withdraw', item: from, count });
+    else if (isStored(stack.item)) sendIntent({ type: 'moveStack', from, to: stack.item, count });
   };
   return (
     <Modal title="Camp Chest" onClose={close}>
-      <p className="flavor">Materials here are safe when you die. Crafting and building use them too.</p>
+      <p className="flavor">What you store here is safe when you die. Crafting and building can use it too.</p>
       <div className="chest">
-        {MATERIALS.map((m) => {
+        {STORED.map((m) => {
           const stack = stash[m] ? { item: m, count: stash[m] } : null;
           return (
             <div key={m} className="chest-cell">
@@ -183,25 +182,7 @@ function StashPanel() {
   );
 }
 
-/** The dead ranger, and what can be learned from them. */
-function HunterPanel() {
-  const { name, text } = config.zone.hunter;
-  return (
-    <Modal title={name} onClose={close}>
-      <p className="clue-text">{text}</p>
-      <div className="wo-title">New recipe</div>
-      <div className="craft-row">
-        <span className="loot-icon">{MAT_ICON.huntersBow}</span>
-        <div className="craft-info">
-          <div className="loot-name">{MAT_NAME.huntersBow}</div>
-          <div className="hint">Make it at the workbench. You need spider silk from the mine.</div>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-const statOf = (g: Wares) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : null);
+const statOf = (g: Wares) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? config.items.supplies[g].description : null);
 
 /** What can be made here, one thing at a time, and what can be broken down. */
 function ShopPanel({ id }: { id: ShopId }) {
@@ -216,6 +197,8 @@ function ShopPanel({ id }: { id: ShopId }) {
     if (!canWork(p, shop, w, config)) return 'locked';
     return Object.entries(w.input).every(([m, n]) => stockOf(s, p, m as Material) >= n) ? 'ready' : 'short';
   };
+  /** Worn or carried. What is lost with a pack loses its tick, since it wants making again. */
+  const has = (g: Wares) => (isUpgrade(g) ? p.upgrades.includes(g) : isGear(g) && (Object.values(p.equipment).includes(g) || p.bag.some((x) => x?.item === g)));
   // Opens on the best of what can be made now.
   const [chosen, choose] = useState(() => ([...makes].reverse().find((w) => stateOf(w) === 'ready') ?? makes.find((w) => stateOf(w) === 'short') ?? makes[0]).output);
   const w = makes.find((x) => x.output === chosen)!;
@@ -236,7 +219,11 @@ function ShopPanel({ id }: { id: ShopId }) {
                   <LockIcon /> {x.level}
                 </span>
               )}
-              {is === 'owned' && <span className="ware-note">✓</span>}
+              {is !== 'locked' && has(x.output) && (
+                <span className="ware-note" aria-label="You have this">
+                  ✓
+                </span>
+              )}
             </button>
           );
         })}
@@ -280,7 +267,7 @@ function ShopPanel({ id }: { id: ShopId }) {
               close();
             }}
           >
-            {state === 'owned' ? 'Owned' : state === 'locked' ? `Requires ${skillName} ${w.level}` : state === 'short' ? 'Need more materials' : 'Make'}
+            {state === 'owned' ? 'Owned' : state === 'locked' ? `Requires ${skillName} ${w.level}` : state === 'short' ? 'Need more materials' : has(chosen) ? 'Make another' : 'Make'}
           </button>
         </div>
       </div>
@@ -485,7 +472,6 @@ export function StructurePanels() {
   if (panel.kind === 'loot') return <LootPanel sourceIds={panel.sourceIds ?? [panel.structureId]} />;
   if (panel.kind === 'stash') return <StashPanel />;
   if (panel.kind === 'campfire') return <CampfirePanel />;
-  if (panel.kind === 'hunter') return <HunterPanel />;
   if (panel.kind === 'site') return <SitePanel id={panel.structureId} />;
   if (panel.kind === 'crate') return <CratePanel />;
   if (panel.kind === 'map') return <MapTablePanel />;
@@ -517,6 +503,7 @@ const PackMark = () => (
 const FIND_MARK = {
   ore: <polygon points="0,-3.6 3.4,0.4 2,3 -2,3 -3.4,0.4" />,
   herb: <path d="M0 3.6 C-4 1 -3 -3 0 -3.8 C3 -3 4 1 0 3.6 Z" />,
+  mushroom: <path d="M-4 0.4 C-3.6 -5 3.6 -5 4 0.4 H1.2 V4 H-1.2 V0.4 Z" />,
   wolf: <polygon points="-3.8,-3.6 -1.4,-1.8 1.4,-1.8 3.8,-3.6 3,1 0,4 -3,1" />,
 };
 
@@ -736,7 +723,6 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
       ['Glowing pine', { kind: 'teleport', to: 'heartPine' }],
       ['Goblin clearing', { kind: 'teleport', to: 'clearing' }],
       ['Raiders', { kind: 'teleport', to: 'raiders' }],
-      ['Old hunter', { kind: 'teleport', to: 'hunter' }],
       ['Crypt door', { kind: 'teleport', to: 'crypt' }],
       ['Inside crypt', { kind: 'teleport', to: 'insideCrypt' }],
       ['Tomb', { kind: 'teleport', to: 'tomb' }],
@@ -868,6 +854,7 @@ export function HelpPanel() {
             ['1 – 5', 'Abilities'],
             ['6', 'Waystone, once you have it'],
             ['7', 'Shoot your bow'],
+            ['8 / 9', 'Drink a tonic, once you have some'],
             ['E / Shift+E', 'Use nearest / loot all'],
             ['Esc', 'Cancel or close'],
             ['K / M / B', 'Skills / map / bag'],

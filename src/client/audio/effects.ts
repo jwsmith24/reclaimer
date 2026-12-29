@@ -75,6 +75,7 @@ onGameEvent((e: GameEvent) => {
       else voice(entity(e.entityId), 'Die', LANDS);
       if (e.entityId === 'ogre') playTune('victory');
       return;
+    case 'energized':
     case 'ate':
       return play('heal', { volume: 0.4 });
     case 'itemAdded':

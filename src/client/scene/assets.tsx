@@ -24,7 +24,7 @@ export const ALL_MODELS = [
   'creatures/zombie.glb',
   'creatures/spider.glb',
   ...['old_pine_a', 'old_pine_b', 'old_pine_c', 'dead_pine'].flatMap((n) => [`forest/${n}.glb`, `forest/${n}_far.glb`]),
-  ...['silverleaf', 'silverleaf_cut', 'young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
+  ...['silverleaf', 'silverleaf_cut', 'redcap', 'redcap_cut', 'young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
   ...['grass', 'fern', 'bramble', 'deadwood', 'pebbles', 'litter'].map((n) => `forest/${n}.glb`),
   ...[
     ...['campfire', 'log_seat', 'chest', 'barrel', 'crate', 'crate_open', 'gate', 'sacks'],
@@ -35,7 +35,7 @@ export const ALL_MODELS = [
     ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
     ...['tomb', 'tomb_lid'],
   ].map((n) => `crypt/${n}.glb`),
-  ...['glowcap', 'hunter', 'weathered_bow', 'arrow', 'nest', 'nest_burnt'].map((n) => `mine/${n}.glb`),
+  ...['glowcap', 'glowcap_cut', 'arrow', 'nest', 'nest_burnt'].map((n) => `mine/${n}.glb`),
 ];
 
 // Download progress for the loading overlay. GLTFLoader reports through the default manager.

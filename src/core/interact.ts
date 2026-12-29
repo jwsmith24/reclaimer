@@ -4,7 +4,7 @@
 import type { GameConfig } from './config';
 import { bagCount } from './bag';
 import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, ShopId, Vec2, When } from './types';
-import { isGear, isRelic } from './types';
+import { isGear, isPlant, isRelic } from './types';
 import { axeTier } from './skills';
 import { dist, isFacing, type World } from './world';
 
@@ -12,7 +12,7 @@ import { dist, isFacing, type World } from './world';
 export function radiusOf(e: Entity, cfg: GameConfig): number {
   if (e.type === 'player') return cfg.player.radius;
   if (e.type === 'enemy') return cfg.enemies.types[e.enemyType].radius;
-  if (e.type === 'node') return e.nodeType === 'richOre' || e.nodeType === 'darkIron' ? 1.2 : e.nodeType === 'herb' ? 0.4 : 0.8;
+  if (e.type === 'node') return e.nodeType === 'richOre' || e.nodeType === 'darkIron' ? 1.2 : isPlant(e.nodeType) ? 0.4 : 0.8;
   if (e.type === 'structure') return e.structure === 'shop' ? 2.4 : e.structure === 'tomb' ? 1.5 : 1;
   return 0.5;
 }
@@ -45,7 +45,7 @@ export function hasAbility(equipment: PlayerEntity['equipment'], id: AbilityId, 
 /** What one of an item breaks down into, and where that is done: iron at the forge, and the rest at the workbench. */
 export function salvageOf(item: ItemId, cfg: GameConfig): { at: ShopId; into: Partial<Record<Material, number>> } | undefined {
   const into = isGear(item) ? cfg.items.gear[item].salvage : isRelic(item) ? cfg.items.relics[item].salvage : undefined;
-  return into && { at: into.ore ? 'forge' : 'workbench', into };
+  return into && { at: into.ore || into.darkIron ? 'forge' : 'workbench', into };
 }
 
 /** How much of a material there is to craft with: the stash and the bag together. */
