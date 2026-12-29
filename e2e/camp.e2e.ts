@@ -350,3 +350,16 @@ test('bandages are made at the workbench and used from the bag, and a tonic from
   await play.press(page.locator('.bag-slot[aria-label="Bandages"]'));
   await expect.poll(async () => (await play.state()).bag).toEqual(['bandage 2', 'healthTonic 1']);
 });
+
+test('glowcaps are picked in the mine and go into an energy tonic', async ({ play, page }) => {
+  await play.start();
+  await play.give([], { herb: 1 });
+  await page.evaluate(() => {
+    for (const e of Object.values(window.__reclaimer.game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', targetId: null, respawnAt: null });
+  });
+  await play.use('glowcap', 'Pick');
+  await expect.poll(async () => (await play.state()).bag.join()).toMatch(/^glowcap [23]$/);
+  await play.use('workbench', 'Craft');
+  await play.make('Energy Tonic');
+  await expect.poll(async () => (await play.state()).bag.join()).toMatch(/energyTonic 2/);
+});

@@ -12,6 +12,7 @@ import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGo
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
 import { ForestModel, light } from './Forest';
+import { Glowcaps } from './Mine';
 import { nodeTurn } from './Work';
 import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, GRIP, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
 import { poseFace } from './face';
@@ -890,6 +891,25 @@ function NodeModel({ id }: { id: string }) {
           <group ref={depleted} rotation={[0, rot, 0]}>
             <ForestModel name="silverleaf_cut" />
           </group>
+        </>
+      )}
+      {(node.nodeType === 'redcap' || node.nodeType === 'glowcap') && (
+        <>
+          <mesh position={[0, 0.3, 0]} visible={false}>
+            <cylinderGeometry args={[0.55, 0.55, 0.7, 8]} />
+          </mesh>
+          {node.nodeType === 'glowcap' ? (
+            <Glowcaps id={id} rot={rot} full={full} depleted={depleted} />
+          ) : (
+            <>
+              <group ref={full} rotation={[0, rot, 0]}>
+                <ForestModel name="redcap" />
+              </group>
+              <group ref={depleted} rotation={[0, rot, 0]}>
+                <ForestModel name="redcap_cut" />
+              </group>
+            </>
+          )}
         </>
       )}
     </group>

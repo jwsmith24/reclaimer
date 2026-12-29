@@ -4,7 +4,7 @@
 import type { GameConfig } from './config';
 import { bagCount } from './bag';
 import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, ShopId, Vec2, When } from './types';
-import { isGear, isRelic } from './types';
+import { isGear, isPlant, isRelic } from './types';
 import { axeTier } from './skills';
 import { dist, isFacing, type World } from './world';
 
@@ -12,7 +12,7 @@ import { dist, isFacing, type World } from './world';
 export function radiusOf(e: Entity, cfg: GameConfig): number {
   if (e.type === 'player') return cfg.player.radius;
   if (e.type === 'enemy') return cfg.enemies.types[e.enemyType].radius;
-  if (e.type === 'node') return e.nodeType === 'richOre' || e.nodeType === 'darkIron' ? 1.2 : e.nodeType === 'herb' ? 0.4 : 0.8;
+  if (e.type === 'node') return e.nodeType === 'richOre' || e.nodeType === 'darkIron' ? 1.2 : isPlant(e.nodeType) ? 0.4 : 0.8;
   if (e.type === 'structure') return e.structure === 'shop' ? 2.4 : e.structure === 'tomb' ? 1.5 : 1;
   return 0.5;
 }

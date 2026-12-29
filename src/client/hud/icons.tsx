@@ -125,6 +125,23 @@ export const BandageIcon = draw(
     <path d="M5.4 18.8 Q6.8 17.4 6.2 15.6" stroke="#a83a2c" strokeWidth="2" fill="none" />
   </g>,
 );
+const mushrooms = (cap: string, dark: string, spots: string, stalk: string) =>
+  draw(
+    <g stroke={INK} strokeWidth="0.9">
+      <path d="M16.4 13 Q17.6 18 16.6 21.6 H19.8 Q19.4 17 19.2 13 Z" fill={stalk} />
+      <path d="M12.6 14.4 Q13.4 8.8 17.8 8.8 Q22 8.8 22.8 14.4 Q17.6 16 12.6 14.4 Z" fill={dark} />
+      <path d="M7.4 11 Q8.8 17 7 22 H12.2 Q11 17 11.6 11 Z" fill={stalk} />
+      <path d="M1.4 12.4 Q2.4 3 9.6 3 Q16.8 3 17.6 12.4 Q9.4 15 1.4 12.4 Z" fill={cap} />
+      <g fill={spots} stroke="none">
+        <circle cx="6.2" cy="8.2" r="1.4" />
+        <circle cx="10.8" cy="6" r="1.2" />
+        <circle cx="13.4" cy="10" r="1.3" />
+        <circle cx="9.2" cy="11.2" r="1" />
+      </g>
+    </g>,
+  );
+export const RedcapIcon = mushrooms('#c23a28', '#8f2a1e', '#f3e6cf', '#d8c9a8');
+export const GlowcapIcon = mushrooms('#2fbf9f', '#1f8772', '#c8fff0', '#5f9488');
 /** A corked bottle of something. */
 const bottle = (fill: string, light: string) =>
   draw(

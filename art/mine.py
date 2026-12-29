@@ -377,20 +377,26 @@ def interior():
 
 def glowcap():
     """A clump of fungus. The scene gives the caps their light, so there are only caps and stalks here."""
-    b, rnd = Builder(), random.Random(5)
-    for k in range(15):
-        a, r = k * 2.4, 0.09 * math.sqrt(k)
-        x, z = math.cos(a) * r, math.sin(a) * r
-        h, w = rnd.uniform(0.10, 0.40) * (1.15 - r), rnd.uniform(0.05, 0.12)
-        top = G(x * 1.3, h, z * 1.3)
-        b.tube([G(x, -0.05, z), G(x * 1.1, h * 0.5, z * 1.1), top], [0.018, 0.013, 0.015], 5, (0.16, 0.30, 0.26))
-        rings = [(0.0, 1.0), (0.35, 0.86), (0.7, 0.55), (1.0, 0.0)]
-        P = [top + G(math.cos(i / 9 * math.tau) * w * q, y * w * 0.7 - 0.01, math.sin(i / 9 * math.tau) * w * q) for y, q in rings for i in range(9)]
-        C = [shade((0.10, 0.62, 0.48), 0.55 + 0.55 * y) for y, _ in rings for _ in range(9)]
-        F = [(j * 9 + i, j * 9 + (i + 1) % 9, (j + 1) * 9 + (i + 1) % 9, (j + 1) * 9 + i) for j in range(3) for i in range(9)]
-        b.add(P, C, [p - top + UP * 0.02 for p in P], F)
-        b.add([top - UP * 0.01] + P[:9], [(0.20, 0.85, 0.66)] * 10, [-UP] * 10, [(0, i + 1, (i + 1) % 9 + 1) for i in range(9)])
-    b.export(OUT, "glowcap")
+    for name, picked in (("glowcap", False), ("glowcap_cut", True)):
+      b, rnd = Builder(), random.Random(5)
+      for k in range(15):
+          a, r = k * 2.4, 0.09 * math.sqrt(k)
+          x, z = math.cos(a) * r, math.sin(a) * r
+          h, w = rnd.uniform(0.10, 0.40) * (1.15 - r), rnd.uniform(0.05, 0.12)
+          if picked and k % 5:  # stalks, and the few too small to bother with
+              b.tube([G(x, -0.05, z), G(x * 1.1, h * 0.35, z * 1.1)], [0.018, 0.013], 5, (0.10, 0.34, 0.28))
+              continue
+          if picked:
+              h, w = h * 0.45, w * 0.5
+          top = G(x * 1.3, h, z * 1.3)
+          b.tube([G(x, -0.05, z), G(x * 1.1, h * 0.5, z * 1.1), top], [0.018, 0.013, 0.015], 5, (0.16, 0.30, 0.26))
+          rings = [(0.0, 1.0), (0.35, 0.86), (0.7, 0.55), (1.0, 0.0)]
+          P = [top + G(math.cos(i / 9 * math.tau) * w * q, y * w * 0.7 - 0.01, math.sin(i / 9 * math.tau) * w * q) for y, q in rings for i in range(9)]
+          C = [shade((0.10, 0.62, 0.48), 0.55 + 0.55 * y) for y, _ in rings for _ in range(9)]
+          F = [(j * 9 + i, j * 9 + (i + 1) % 9, (j + 1) * 9 + (i + 1) % 9, (j + 1) * 9 + i) for j in range(3) for i in range(9)]
+          b.add(P, C, [p - top + UP * 0.02 for p in P], F)
+          b.add([top - UP * 0.01] + P[:9], [(0.20, 0.85, 0.66)] * 10, [-UP] * 10, [(0, i + 1, (i + 1) % 9 + 1) for i in range(9)])
+      b.export(OUT, name)
 
 
 # --------------------------------------------------------------------------

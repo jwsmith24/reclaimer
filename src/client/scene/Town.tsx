@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { StructureConfig } from '../../core/config';
-import type { BagEntity, GameState, StructureEntity } from '../../core/types';
+import { isPlant, type BagEntity, type GameState, type StructureEntity } from '../../core/types';
 import { isExplored, useLostPacks } from '../chart';
 import { config, gameStore, useGame, world } from '../store';
 import { controller } from '../controller';
@@ -175,7 +175,7 @@ function drawChart(canvas: HTMLCanvasElement, map: GameState['map'], packs: BagE
   g.fillStyle = '#3d4a22';
   for (const t of world.trees) if (!t.border && known(t)) g.fillRect(at(t.x, t.z)[0] - 1, at(t.x, t.z)[1] - 1, 2, 2);
   g.fillStyle = '#5b5148';
-  for (const n of nodes) if (n.type !== 'tree' && n.type !== 'herb' && known(n)) g.fillRect(at(n.x, n.z)[0] - 1.5, at(n.x, n.z)[1] - 1.5, 3, 3);
+  for (const n of nodes) if (n.type !== 'tree' && !isPlant(n.type) && known(n)) g.fillRect(at(n.x, n.z)[0] - 1.5, at(n.x, n.z)[1] - 1.5, 3, 3);
   g.strokeStyle = '#8d2b1f';
   g.lineWidth = 2.5;
   for (const a of areas.filter(known)) {

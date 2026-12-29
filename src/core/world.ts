@@ -148,7 +148,7 @@ export class World {
     this.boxes.push(...town.solid);
     for (const c of zone.camps) this.circles.push({ ...c.fire, r: 0.8 }, ...c.tents.map((t) => ({ x: t.x, z: t.z, r: 1.3 })));
     for (const j of jobs) this.circles.push({ x: j.x, z: j.z, r: 0.85 });
-    // Gatherable trees and rocks block movement; herbs do not.
+    // Gatherable trees and rocks block movement; plants do not.
     for (const n of [...zone.nodes, ...mine.nodes]) {
       if (n.type === 'tree') this.circles.push({ x: n.x, z: n.z, r: 0.6 });
       if (n.type === 'rock') this.circles.push({ x: n.x, z: n.z, r: 0.9 });
@@ -218,7 +218,8 @@ export class World {
     const rand = mulberry32(decor.seed);
     const keepClear: Circle[] = [
       ...decor.clearings,
-      ...this.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: 4 })),
+      // Redcaps grow at the foot of a tree.
+      ...this.zone.nodes.filter((n) => n.type !== 'redcap').map((n) => ({ x: n.x, z: n.z, r: 4 })),
       ...this.zone.packs.flatMap((p) => p.wolves.map((w) => ({ x: w.x, z: w.z, r: 5 }))),
       ...this.zone.areas.filter((a) => a.clear !== false).map((a) => ({ x: a.x, z: a.z, r: 3 })),
       { x: this.zone.ridge.x, z: this.zone.ridge.z, r: 8 },

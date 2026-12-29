@@ -676,12 +676,37 @@ describe('bandages', () => {
   });
 });
 
+describe('mushrooms', () => {
+  it('are picked by hand, red ones by a tree in the forest and glowing ones in the mine, and grow back', () => {
+    const { game, advance, p, teleport } = setup();
+    const plants = (t: string) => Object.values(game.state.entities).filter((e): e is NodeEntity => e.type === 'node' && e.nodeType === t);
+    expect(plants('redcap').length).toBeGreaterThan(6);
+    for (const n of plants('redcap')) {
+      expect(game.world.trees.some((t) => Math.hypot(t.x - n.pos.x, t.z - n.pos.z) < 2)).toBe(true);
+      expect(game.world.resolve(n.pos, 0.5)).toEqual(n.pos);
+    }
+    for (const n of plants('glowcap')) expect(game.world.below(n.pos)).toBe('mine');
+    // Nothing about to spoil it
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', respawnAt: null });
+    for (const type of ['redcap', 'glowcap'] as const) {
+      const n = plants(type)[0];
+      teleport(n.pos.x + 0.6, n.pos.z + 0.6);
+      game.handle({ type: 'interact', entityId: p().id, targetId: n.id });
+      advance(1700);
+      expect(p().bag.find((s) => s?.item === type)?.count).toBeGreaterThan(0);
+      expect(n.readyAt).toBeGreaterThan(0);
+      advance(game.cfg.nodes[type].respawnSeconds * 1000 + 500);
+      expect(n.readyAt).toBe(0);
+    }
+  });
+});
+
 describe('tonics', () => {
   it('restore a share of health or energy at once, in a fight too, one at a time', () => {
     const { game, p, teleport, make } = setup();
     const { pos } = game.state.entities.workbench;
     teleport(pos.x + 1.6, pos.z);
-    Object.assign(game.state.stash, { herb: 6 });
+    Object.assign(game.state.stash, { herb: 2, redcap: 2, glowcap: 2 });
     make('workbench', 'healthTonic');
     make('workbench', 'energyTonic');
     expect(p().bag.filter(Boolean)).toEqual([{ item: 'healthTonic', count: 2 }, { item: 'energyTonic', count: 2 }]);

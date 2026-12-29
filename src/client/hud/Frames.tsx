@@ -5,7 +5,7 @@ import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, isStor
 import { dist, inRect, isFacing } from '../../core/world';
 import { bestAxe, bestPick, pickTier } from '../../core/skills';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, stockOf, totalArmor } from '../../core/interact';
-import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, EnergyTonicIcon, FistIcon, HealthTonicIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, EnergyTonicIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthTonicIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -251,6 +251,8 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   wood: <WoodIcon />,
   ore: <OreIcon />,
   herb: <HerbIcon />,
+  redcap: <RedcapIcon />,
+  glowcap: <GlowcapIcon />,
   pelt: <PeltIcon />,
   meat: <MeatIcon />,
   roastMeat: <RoastIcon />,
@@ -287,6 +289,8 @@ const MAT_NAME = {
   wood: 'Wood',
   ore: 'Iron Ore',
   herb: 'Herb',
+  redcap: 'Redcap',
+  glowcap: 'Glowcap',
   pelt: 'Wolf Pelt',
   meat: 'Wolf Meat',
   silk: 'Spider Silk',
@@ -774,7 +778,7 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   const e = near.entity;
   if (e.type === 'node') {
     const { action, skill } = config.nodes[e.nodeType];
-    return { verb: action, icon: skill === 'woodcutting' ? toolsOf(p).axe.icon : skill === 'mining' ? toolsOf(p).pick.icon : <HerbIcon /> };
+    return { verb: action, icon: skill === 'woodcutting' ? toolsOf(p).axe.icon : skill === 'mining' ? toolsOf(p).pick.icon : MAT_ICON[config.nodes[e.nodeType].material] };
   }
   if (e.type === 'enemy') return { verb: 'Loot', icon: <PurseIcon /> };
   if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };

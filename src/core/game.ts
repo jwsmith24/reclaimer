@@ -1850,7 +1850,7 @@ export class Game {
       case 'giveMaterials':
         this.state.stash.wood += 30;
         this.state.stash.ore += 30;
-        this.state.stash.herb += 5;
+        for (const m of ['herb', 'redcap', 'glowcap'] as const) this.state.stash[m] += 5;
         this.state.stash.pelt += 10;
         this.state.stash.silk += 8;
         this.state.stash.meat += 4;

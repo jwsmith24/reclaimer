@@ -193,11 +193,11 @@ describe('the mine', () => {
 
   it('has room to reach every vein and spider, on open floor', () => {
     const { game } = setup();
-    const { nodes, spiders, cocoons, glows, entry, rooms } = game.cfg.zone.mine.interior;
+    const { nodes, spiders, cocoons, entry, rooms } = game.cfg.zone.mine.interior;
     const free = (q: { x: number; z: number }, r: number) => dist(game.world.resolve(q, r), q) < 0.01;
     expect(free(entry, 0.5)).toBe(true);
     for (const s of spiders) expect(free(s, 0.8)).toBe(true);
-    for (const n of [...nodes, ...cocoons, ...glows]) expect(rooms.some((r) => n.x >= r.minX && n.x <= r.maxX && n.z >= r.minZ && n.z <= r.maxZ)).toBe(true);
+    for (const n of [...nodes, ...cocoons]) expect(rooms.some((r) => n.x >= r.minX && n.x <= r.maxX && n.z >= r.minZ && n.z <= r.maxZ)).toBe(true);
     for (const n of nodes) {
       const spots = Array.from({ length: 16 }, (_, i) => ({ x: n.x + Math.sin(i * 0.393) * 2.4, z: n.z + Math.cos(i * 0.393) * 2.4 }));
       expect(spots.some((q) => free(q, 0.5))).toBe(true);

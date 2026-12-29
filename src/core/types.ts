@@ -7,8 +7,8 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron'];
+export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron'];
 
 /** What the player gets better at by doing it. It goes with them wherever they go. */
 export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting'] as const;
@@ -75,7 +75,9 @@ export type AbilityId = (typeof ABILITY_ORDER)[number];
 export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose';
 
 /** `oldTree` is the decor forest (world.trees), and `heartPine` the best of it. Neither appears as a node entity. */
-export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'darkIron' | 'oldTree' | 'heartPine';
+/** Picked by hand, and no obstacle. */
+export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 'glowcap';
+export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'oldTree' | 'heartPine';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider';
 export type ShopId = 'forge' | 'workbench';
 export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate';

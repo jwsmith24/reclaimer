@@ -125,7 +125,8 @@
         "output": "healthTonic",
         "count": 2,
         "input": {
-          "herb": 3
+          "redcap": 2,
+          "herb": 1
         },
         "xp": 10
       },
@@ -133,7 +134,8 @@
         "output": "energyTonic",
         "count": 2,
         "input": {
-          "herb": 3
+          "glowcap": 2,
+          "herb": 1
         },
         "xp": 10
       },

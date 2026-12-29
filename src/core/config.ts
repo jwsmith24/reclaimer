@@ -276,8 +276,6 @@ export interface MineConfig {
     exit: { x: number; z: number; name: string };
     /** Timbers holding up the roof. */
     props: { x: number; z: number }[];
-    /** Clumps of glowing fungus, the only light there is. */
-    glows: { x: number; z: number }[];
     /** What the spiders are saving for later. */
     cocoons: { x: number; z: number; r: number; stands?: boolean }[];
     nodes: { type: NodeType; x: number; z: number }[];
