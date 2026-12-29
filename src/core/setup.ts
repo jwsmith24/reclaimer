@@ -135,6 +135,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       add(createEnemy(cfg, `${pack.id}-wolf-${i}`, 'wolf', w, (i * 2.1) % (Math.PI * 2), pack.id));
     });
   }
+  zone.spiderRocks.spiders.forEach((s, i) => add(createEnemy(cfg, `wood-spider-${i}`, 'woodSpider', { x: s.x, z: s.z }, s.yaw, null)));
   add(createEnemy(cfg, zone.ogre.id, 'ogre', zone.ogre, zone.ogre.yaw, null));
 
   for (const g of crypt.goblins) add(createEnemy(cfg, g.id, g.type ?? 'goblin', { x: g.x, z: g.z }, g.yaw, g.pack));

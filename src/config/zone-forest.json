@@ -394,8 +394,42 @@
       "type": "redcap",
       "x": 22.5,
       "z": 141.7
+    },
+    {
+      "type": "rock",
+      "x": 58.4,
+      "z": 38.6
+    },
+    {
+      "type": "rock",
+      "x": 62.2,
+      "z": 39.8
+    },
+    {
+      "type": "rock",
+      "x": 60.6,
+      "z": 35.2
+    },
+    {
+      "type": "rock",
+      "x": 64.2,
+      "z": 36.4
     }
   ],
+  "spiderRocks": {
+    "x": 61,
+    "z": 37,
+    "r": 7.5,
+    "spiders": [
+      { "x": 56.6, "z": 34.4, "yaw": 2.2 },
+      { "x": 62.6, "z": 32.2, "yaw": 3.4 },
+      { "x": 61, "z": 43, "yaw": 0.6 }
+    ],
+    "cocoons": [
+      { "x": 60.2, "z": 37.6, "yaw": 0.5 },
+      { "x": 65.4, "z": 38.8, "yaw": 2.4 }
+    ]
+  },
   "packs": [
     {
       "id": "pack-a",
@@ -554,6 +588,12 @@
       "name": "the raiders' camp",
       "x": 57,
       "z": 93,
+      "clear": false
+    },
+    {
+      "name": "the spider rocks",
+      "x": 61,
+      "z": 44,
       "clear": false
     }
   ],

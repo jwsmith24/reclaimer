@@ -142,6 +142,7 @@ export class World {
     this.boxes.push({ minX: interior.tomb.x - 1, maxX: interior.tomb.x + 1, minZ: interior.tomb.z - 1.6, maxZ: interior.tomb.z + 1.6 });
     const mine = zone.mine.interior;
     for (const p of mine.props) this.circles.push({ x: p.x, z: p.z, r: 0.35 });
+    for (const c of zone.spiderRocks.cocoons) this.circles.push({ x: c.x, z: c.z, r: 0.6 });
     for (const c of mine.cocoons) this.circles.push({ x: c.x, z: c.z, r: c.r });
     this.circles.push(...town.trees);
     // The stones either side of the gate
@@ -258,18 +259,18 @@ export class World {
   private rippling?: Vec2[];
 
   private generateTrees() {
-    const { decor, forest } = this.zone;
+    const { decor, forest, spiderRocks } = this.zone;
     const rand = mulberry32(decor.seed);
     const keepClear: Circle[] = [
       ...decor.clearings,
       // Redcaps grow at the foot of a tree.
-      ...this.zone.nodes.filter((n) => n.type !== 'redcap').map((n) => ({ x: n.x, z: n.z, r: 4 })),
+      ...this.zone.nodes.filter((n) => n.type !== 'redcap' && dist(n, spiderRocks) > spiderRocks.r).map((n) => ({ x: n.x, z: n.z, r: 4 })),
       ...this.zone.packs.flatMap((p) => p.wolves.map((w) => ({ x: w.x, z: w.z, r: 5 }))),
       ...this.zone.areas.filter((a) => a.clear !== false).map((a) => ({ x: a.x, z: a.z, r: 3 })),
       { x: this.zone.ridge.x, z: this.zone.ridge.z, r: 8 },
     ];
     const { camps, crypt, town } = this.zone;
-    const cleared = [...crypt.clearings, ...camps.flatMap((c) => c.clearings)];
+    const cleared = [spiderRocks, ...crypt.clearings, ...camps.flatMap((c) => c.clearings)];
     const spots: Vec2[] = [];
     let attempts = 0;
     let placed = 0;

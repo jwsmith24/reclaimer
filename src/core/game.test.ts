@@ -231,6 +231,7 @@ describe('making and breaking down', () => {
     const { game, p, make } = at('forge');
     p().xp.smithing = 1000;
     const order = () => make('forge', 'ironBlade');
+    game.cfg.skills.skills.smithing.thrift!.each = 0;
     const { input } = game.cfg.shops.forge.makes.find((m) => m.output === 'ironBlade')!;
     order();
     expect(errors(game.drainEvents())).toEqual(['Not enough materials']);
@@ -1018,6 +1019,7 @@ describe('Wolfhide Satchel', () => {
     const { game, p, teleport, make } = setup();
     p().xp.crafting = 1000;
     game.state.stash.pelt = 20;
+    game.cfg.skills.skills.crafting.thrift!.each = 0;
     p().bag[0] = { item: 'wood', count: 3 };
     const { workbench } = game.state.entities;
     teleport(workbench.pos.x + 1.6, workbench.pos.z);

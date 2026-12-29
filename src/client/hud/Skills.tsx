@@ -110,14 +110,13 @@ function Skills() {
 
 const XP_MS = 5000;
 
-/** While you work, and for a little after: how far off the next level is, and what it brings. */
+/** For a little after you learn something: how far off the next level is. What that brings is in the skills panel. */
 export function XpBar() {
-  const [now, setNow] = useState<{ skill: SkillId; gained?: number; key: number } | null>(null);
+  const [now, setNow] = useState<{ skill: SkillId; gained: number; key: number } | null>(null);
   useEffect(
     () =>
       onGameEvent((e) => {
         if (e.type === 'xp' && e.entityId === gameStore.get()?.playerId) setNow((n) => ({ skill: e.skill, gained: e.amount, key: (n?.key ?? 0) + 1 }));
-        if (e.type === 'blow' && (e.kind === 'chop' || e.kind === 'mine') && e.entityId === gameStore.get()?.playerId) setNow((n) => ({ skill: e.kind === 'chop' ? 'woodcutting' : 'mining', key: (n?.key ?? 0) + 1 }));
       }),
     [],
   );
@@ -128,30 +127,21 @@ export function XpBar() {
   }, [now]);
   const s = useGame((x) => x);
   if (!now) return null;
-  const { level, part, text, next } = progress(now.skill, localPlayer(s)!.xp[now.skill]);
-  const brings = next && perkShown(next, s);
+  const { level, part } = progress(now.skill, localPlayer(s)!.xp[now.skill]);
   return (
-    <div className={`xp-bar ${now.gained ? '' : 'working'}`}>
+    <div className="xp-bar">
       <div className="xp-head">
         <span className="skill-icon">{SKILL_ICON[now.skill]}</span>
         <span>
           {config.skills.skills[now.skill].name} {level}
         </span>
-        {now.gained && (
-          <span key={now.key} className="xp-gained">
-            +{now.gained} XP
-          </span>
-        )}
-        <span className="dim">{text}</span>
+        <span key={now.key} className="xp-gained">
+          +{now.gained} XP
+        </span>
       </div>
       <div className="xp-line">
         <span style={{ width: `${part * 100}%` }} />
       </div>
-      {next && brings && (
-        <div className="xp-next">
-          Level {next.level}: {brings.icon} {brings.name}
-        </div>
-      )}
     </div>
   );
 }

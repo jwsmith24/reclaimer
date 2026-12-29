@@ -215,9 +215,9 @@
     },
     "spider": {
       "name": "Mine Spider",
-      "health": 95,
-      "damageMin": 7,
-      "damageMax": 11,
+      "health": 120,
+      "damageMin": 9,
+      "damageMax": 13,
       "swingIntervalSeconds": 1.7,
       "speed": 5,
       "radius": 0.8,
@@ -231,6 +231,28 @@
         {
           "item": "silk",
           "chance": 0.85,
+          "min": 1,
+          "max": 2
+        }
+      ]
+    },
+    "woodSpider": {
+      "name": "Thornwood Spider",
+      "health": 80,
+      "damageMin": 6,
+      "damageMax": 9,
+      "swingIntervalSeconds": 1.7,
+      "speed": 5,
+      "radius": 0.8,
+      "attackRange": 1.5,
+      "aggroRadius": 7.5,
+      "leashDistance": 26,
+      "respawnSeconds": 240,
+      "wanderRadius": 5,
+      "loot": [
+        {
+          "item": "silk",
+          "chance": 0.6,
           "min": 1,
           "max": 2
         }

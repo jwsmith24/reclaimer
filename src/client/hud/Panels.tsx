@@ -553,6 +553,12 @@ const FIND_MARK = {
   ore: <polygon points="0,-3.6 3.4,0.4 2,3 -2,3 -3.4,0.4" />,
   herb: <path d="M0 3.6 C-4 1 -3 -3 0 -3.8 C3 -3 4 1 0 3.6 Z" />,
   mushroom: <path d="M-4 0.4 C-3.6 -5 3.6 -5 4 0.4 H1.2 V4 H-1.2 V0.4 Z" />,
+  spider: (
+    <>
+      <path d="M-5.5 -3.5 L0 0 L5.5 -3.5 M-6 0.5 H6 M-5 4.5 L0 0.5 L5 4.5" fill="none" stroke="#c9a6ff" strokeWidth={1.3} />
+      <circle r={2.6} />
+    </>
+  ),
   wolf: <polygon points="-3.8,-3.6 -1.4,-1.8 1.4,-1.8 3.8,-3.6 3,1 0,4 -3,1" />,
 };
 
@@ -771,6 +777,7 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
       ['Camp', { kind: 'teleport', to: 'base' }],
       ['Glowing pine', { kind: 'teleport', to: 'heartPine' }],
       ['Goblin clearing', { kind: 'teleport', to: 'clearing' }],
+      ['Spider rocks', { kind: 'teleport', to: 'spiderRocks' }],
       ['Raiders', { kind: 'teleport', to: 'raiders' }],
       ['Crypt door', { kind: 'teleport', to: 'crypt' }],
       ['Inside crypt', { kind: 'teleport', to: 'insideCrypt' }],

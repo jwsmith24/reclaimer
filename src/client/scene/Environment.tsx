@@ -8,6 +8,9 @@ import { GoblinCamps, MineCamp, Town } from './Town';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 
+/** What the spiders have put by, among the rocks they have taken. */
+const COCOONS: Spot[] = config.zone.spiderRocks.cocoons.map(({ x, z, yaw }) => ({ position: [x, h(x, z), z], rotation: [0, yaw, 0], scale: 1 }));
+
 /** Loose plain stones around the ore, low enough to walk over: some flat, some not. */
 function rubble(): Record<'rock_b' | 'rock_c', Spot[]> {
   const rand = mulberry32(23);
@@ -48,6 +51,7 @@ export function Environment() {
       <Streams />
       <Fishing />
       <OreRubble />
+      <Repeated path="mine/cocoon.glb" spots={COCOONS} />
     </group>
   );
 }

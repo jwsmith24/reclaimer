@@ -1520,11 +1520,15 @@ button.glow {
 
 /* While working */
 .xp-bar {
-  width: 260px;
-  padding: 6px 10px 7px;
-  font-size: 13px;
-  background: rgba(12, 10, 8, 0.78);
+  width: 180px;
+  padding: 4px 9px 5px;
+  font-size: 12px;
+  background: rgba(12, 10, 8, 0.6);
   border-radius: 6px;
+}
+.touch .xp-bar {
+  width: 150px;
+  font-size: 11px;
 }
 .xp-head {
   display: flex;
@@ -1532,13 +1536,10 @@ button.glow {
   gap: 6px;
 }
 .xp-head .skill-icon {
-  font-size: 16px;
-}
-.xp-head .dim {
-  margin-left: auto;
-  font-size: 12px;
+  font-size: 14px;
 }
 .xp-gained {
+  margin-left: auto;
   color: #9ad0e8;
   font-weight: bold;
   animation: xp-gained 0.4s ease-out;
@@ -1549,8 +1550,8 @@ button.glow {
   }
 }
 .xp-line {
-  height: 5px;
-  margin: 5px 0;
+  height: 3px;
+  margin-top: 3px;
   overflow: hidden;
   background: #000;
   border-radius: 3px;
@@ -1559,10 +1560,6 @@ button.glow {
   display: block;
   height: 100%;
   transition: width 0.4s;
-}
-.xp-next {
-  font-size: 12px;
-  color: #cfc4a4;
 }
 
 /* What can be made: pick one above, see what it takes below */
@@ -2399,28 +2396,6 @@ body {
   height: 7px;
 }
 .touch .player-cast .gather .bar-text {
-  display: none;
-}
-/* How far off the next level is. What it brings is under Skills, and comes up when you get there. */
-.touch .xp-bar {
-  width: 150px;
-  padding: 3px 8px 4px;
-  font-size: 11px;
-  background: rgba(12, 10, 8, 0.6);
-}
-.touch .xp-head .skill-icon {
-  font-size: 13px;
-}
-.touch .xp-gained {
-  margin-left: auto;
-}
-.touch .xp-line {
-  height: 3px;
-  margin: 3px 0 0;
-}
-.touch .xp-bar.working,
-.touch .xp-head .dim,
-.touch .xp-next {
   display: none;
 }
 .touch .modal {

@@ -68,9 +68,10 @@ A compass along the top of the screen shows which way you are looking. North is 
 What you want to make decides where you go.
 
 - **Wolves** in the meadow north of camp leave pelts and meat. Five pelts are a jerkin.
-- **Ore** sits in clusters: the eastern rocks, the stony rise, and the creek ford, with two rich veins by the mine in the old ore camp, and far more down the mine.
+- **Ore** sits in clusters: the eastern rocks, the stony rise, and the creek ford, all in the east, and the spider rocks in the west. There are two rich veins by the mine in the old ore camp, and far more down the mine.
 - **Goblins** hold a clearing by the pond, a camp in the north-west, and the ground in front of the crypt. Clear them out and the ground is yours for ten minutes.
-- **A bow** wants silk for the string, and the spiders live in the mine. Any goblin archer might drop a worse one before then.
+- **The spider rocks**, past the western grove, are iron with three spiders roaming round it. They leave silk, though less often than the tougher ones in the mine.
+- **A bow** wants silk for the string, so it is the spiders you are after. Any goblin archer might drop a worse one before then.
 - **The ogre** in the old ore camp carries the key to the miners' strongbox. In it are four lumps of dark iron: half of what home wants, or enough for a Dark Iron Pickaxe.
 - **The mine** is shut until the ogre is dead. The dark iron veins, blue in the rock, are the only ones there are, and dark iron makes the best axe and pickaxe. Burn a nest, and the spiders from there stop coming back.
 - **The Morvane crypt** is in the north-western woods. Four goblins stand outside, one of them a brute: kick its Skullsplitter, or step out of the gold. The tomb at the far end is sealed with lead. Cutting through takes 24 seconds, and wakes more of the dead while you are at it. A blow or a step stops the work, but what has been cut stays cut until you leave. Then push the lid. Inside is a waystone: wear it, and 3 seconds of standing still takes you to the gate at camp, even from underground. Use it again at camp and you are back where you were. It rests for 3 minutes after each trip to camp, and is tied to this world's gate, so it is a bonus for the Thornwood only.
@@ -97,7 +98,7 @@ There are four, and you get better at each by doing it, up to level 10: woodcutt
 - **Tools say what you can cut, and skill says how well.** Every tree and rock takes a number of swings, fewer with a better tool. Skill never makes it fewer, or the best tools would end in a single swing. It brings luck and bigger hauls instead. What has been cut stays cut if you are called away.
 - Harder work teaches more, and so does making something for the first time.
 - Every level unlocks something: a recipe, more from every tree and rock, a chance for a swing to count twice, a chance for a tree or rock to give double, a chance to use up no materials, bigger batches of arrows and potions, and so on. They are listed in `src/config/skills.json`.
-- While you work, a bar shows how far off the next level is and what it brings. The skills panel (K) shows everything each skill unlocks, with what you have and what comes next. Recipes you still have to find in the world stay secret there.
+- When you gain experience, a small box shows how much, and how far off the next level is. The skills panel (K) shows everything each skill unlocks, with what you have and what comes next. Recipes you still have to find in the world stay secret there.
 
 Tips:
 

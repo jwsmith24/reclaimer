@@ -388,6 +388,8 @@ export interface ZoneConfig {
   };
   structures: StructureConfig[];
   nodes: { type: NodeType; x: number; z: number }[];
+  /** Ore out in the open, and what has moved in round it. Trees are left out here without disturbing the rest of the forest. */
+  spiderRocks: { x: number; z: number; r: number; spiders: { x: number; z: number; yaw: number }[]; cocoons: { x: number; z: number; yaw: number }[] };
   packs: { id: string; wolves: { x: number; z: number }[] }[];
   ogre: { id: string; x: number; z: number; yaw: number };
   camp: { x: number; z: number; radius: number; name: string };

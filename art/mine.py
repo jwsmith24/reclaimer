@@ -450,8 +450,16 @@ def nest():
         b.export(OUT, name)
 
 
+def bundle():
+    """A cocoon lying in the open, by the spider rocks."""
+    b = Builder()
+    cocoon(b, random.Random(7), G(0, 0, 0), 0.75, False)
+    b.occlude(floor=0.45)
+    b.export(OUT, "cocoon")
+
+
 noise.seed_set(1)
 if __name__ == "__main__":
-    for make in (interior, glowcap, whole_arrow, nest):
+    for make in (interior, glowcap, whole_arrow, nest, bundle):
         if not sys.argv[1:] or make.__name__ in sys.argv[1:]:
             make()

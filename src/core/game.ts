@@ -2008,6 +2008,11 @@ export class Game {
           const at = { x: camp.x + (camp.x < 0 ? 20 : -20), z: camp.z - 12 };
           return this.placePlayer(p, at, yawTo(at, camp));
         }
+        if (a.to === 'spiderRocks') {
+          const { spiderRocks } = this.cfg.zone;
+          const at = { x: spiderRocks.x - 14, z: spiderRocks.z - 10 };
+          return this.placePlayer(p, at, yawTo(at, spiderRocks));
+        }
         // On the trail to the crypt, short of its goblins.
         if (a.to === 'crypt') return this.placePlayer(p, { x: 50, z: 50 }, yawTo({ x: 50, z: 50 }, this.cfg.zone.crypt.door));
         // In front of the ogre's post on the camp side, just outside his notice.
