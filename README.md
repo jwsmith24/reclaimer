@@ -105,7 +105,7 @@ Tips:
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
 - Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood. The ones with heartwood glow amber.
 - Armor from every slot adds up: a Wolfhide Jerkin (15% less damage taken) and Helmet (5%), or Iron Armor (25%), Helmet (10%) and Shield (10%). The Wolfhide Satchel gives 3 more bag slots, kept for good even if you die.
-- The Iron Axe chops old pines and hits for 12, and the Heartwood Axe does it in fewer swings and hits for 15. The Iron Blade hits for 14, and the Broad Blade, which wants the anvil from home, for 18. The Iron Pickaxe hangs from your belt and is yours for good.
+- The Iron Axe chops old pines and hits for 12, and the Heartwood Axe does it in fewer swings and hits for 15. The Iron Blade hits for 14, and the Dark Iron Blade, which wants dark iron and the anvil from home, for 18. The Iron Pickaxe hangs from your belt and is yours for good.
 - You start with a Worn Blade (10 damage). Bare hands hit for 4. New gear lands in your bag: click it to equip, and what it replaces goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake in your tent, or at the gate, empty-handed. What you have learned stays with you. The place is marked with a red cross on your map (M) and on the map table, until you have the pack back. It never expires, and picking it up puts your weapon back in your hand.
 - If you can't get back to your pack, two lumps of ore and a length of wood make a Worn Blade at the forge.

@@ -19,13 +19,13 @@
         "ore": 5
       }
     },
-    "broadBlade": {
-      "name": "Broad Blade",
+    "darkIronBlade": {
+      "name": "Dark Iron Blade",
       "slot": "mainHand",
       "damage": 18,
       "description": "Made on the steel anvil from home.",
       "salvage": {
-        "ore": 7,
+        "darkIron": 3,
         "heartwood": 1
       }
     },

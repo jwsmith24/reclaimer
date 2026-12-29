@@ -58,7 +58,7 @@ test('heartwood is chopped in the north, sent home in the crate, and answered wi
   await play.closeModal();
   await expect(page.locator('.quest-banner')).toContainText('Delivered', { timeout: 20_000 });
   await play.use('forge', 'Craft');
-  await expect(play.modal).toContainText('Broad Blade');
+  await expect(play.modal).toContainText('Dark Iron Blade');
   await play.closeModal();
   await play.give([], { darkIron: 8 });
   await play.use('crate', 'Send');
@@ -96,7 +96,7 @@ test('skills say how good you are and what comes next', async ({ play, page }) =
   await play.press(play.modal.locator('.skill', { hasText: 'Smithing' }));
   // What nobody has shown you isn't given away.
   await expect(play.modal).toContainText('Secret recipe');
-  await expect(play.modal).not.toContainText('Broad Blade');
+  await expect(play.modal).not.toContainText('Dark Iron Blade');
 });
 
 test('old gear and grave goods are broken down, with two presses, and never what is worn', async ({ play }) => {
@@ -114,7 +114,7 @@ test('old gear and grave goods are broken down, with two presses, and never what
   await expect(rows).toHaveCount(1);
   expect(await play.state()).toMatchObject({ bag: ['wornBlade 1', 'wolfhideHelmet 1', 'ore 5'], mainHand: 'wornBlade', stash: { ore: 3 } });
   // What home has not sent the anvil for.
-  await expect(play.modal).not.toContainText('Broad Blade');
+  await expect(play.modal).not.toContainText('Dark Iron Blade');
 });
 
 test('things are made by hand at the forge and the workbench', async ({ play }) => {

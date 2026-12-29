@@ -17,7 +17,7 @@ export type SkillId = (typeof SKILLS)[number];
 export const GEAR = [
   'wornBlade',
   'ironBlade',
-  'broadBlade',
+  'darkIronBlade',
   'ironAxe',
   'heartwoodAxe',
   'darkIronAxe',

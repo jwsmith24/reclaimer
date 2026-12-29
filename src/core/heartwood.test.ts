@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Game, treeKey } from './game';
-import { nearestInteraction } from './interact';
+import { nearestInteraction, salvageOf } from './interact';
 import { readSave } from './save';
 import { bestAxe, bestPick, blowsFor, extraYield, levelFor, madeAtOnce, MAX_LEVEL, perksOf } from './skills';
 import { SKILLS, type GameEvent, type Material, type NodeEntity, type PlayerEntity, type StructureEntity } from './types';
@@ -170,14 +170,14 @@ describe('chopping and mining', () => {
 });
 
 describe('making things', () => {
-  const make = (output: 'ironAxe' | 'ironBlade' | 'broadBlade') => {
+  const make = (output: 'ironAxe' | 'ironBlade' | 'darkIronBlade') => {
     game.handle({ type: 'order', entityId: p().id, shop: 'forge', output });
     run(2.6);
   };
   beforeEach(() => {
     debug('buildCamp');
     beside({ x: thing('forge').pos.x - 3.4, z: thing('forge').pos.z });
-    Object.assign(game.state.stash, { ore: 90, wood: 90, heartwood: 9 });
+    Object.assign(game.state.stash, { ore: 90, wood: 90, heartwood: 9, darkIron: 9 });
     game.drainEvents();
   });
 
@@ -218,11 +218,12 @@ describe('making things', () => {
 
   it('can do more with the anvil from home', () => {
     p().xp.smithing = 1000;
-    make('broadBlade');
+    make('darkIronBlade');
     expect(told('made')).toHaveLength(0);
     game.state.flags.orderFilled = true;
-    make('broadBlade');
+    make('darkIronBlade');
     expect(told('made')).toHaveLength(1);
+    for (const item of ['darkIronBlade', 'darkIronAxe'] as const) expect(salvageOf(item, game.cfg)?.at).toBe('forge');
   });
 
   it('sometimes uses up nothing, and gives more arrows, with practice', () => {

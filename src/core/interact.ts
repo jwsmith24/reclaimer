@@ -45,7 +45,7 @@ export function hasAbility(equipment: PlayerEntity['equipment'], id: AbilityId, 
 /** What one of an item breaks down into, and where that is done: iron at the forge, and the rest at the workbench. */
 export function salvageOf(item: ItemId, cfg: GameConfig): { at: ShopId; into: Partial<Record<Material, number>> } | undefined {
   const into = isGear(item) ? cfg.items.gear[item].salvage : isRelic(item) ? cfg.items.relics[item].salvage : undefined;
-  return into && { at: into.ore ? 'forge' : 'workbench', into };
+  return into && { at: into.ore || into.darkIron ? 'forge' : 'workbench', into };
 }
 
 /** How much of a material there is to craft with: the stash and the bag together. */

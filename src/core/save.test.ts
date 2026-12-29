@@ -166,6 +166,14 @@ describe('reading a save', () => {
     expect(readSave(old, cfg)).toMatchObject({ version: SAVE_VERSION, hero: { xp: { mining: 40, crafting: 90 }, equipment: { neck: 'waystone' } }, flags: { waystoneFound: true, tombUnsealed: true }, sent: { heartwood: 5, darkIron: 0 } });
   });
 
+  it('turns a Broad Blade into a Dark Iron Blade, wherever it is', () => {
+    const now = at(START).game.save();
+    const old = { ...now, version: 8, hero: { ...now.hero, bag: [{ item: 'broadBlade', count: 1 }], equipment: { mainHand: 'broadBlade' }, made: ['broadBlade'] } };
+    const save = readSave(old, cfg) as Save;
+    expect(save.hero).toMatchObject({ equipment: { mainHand: 'darkIronBlade' }, made: ['darkIronBlade'] });
+    expect(save.hero.bag[0]).toEqual({ item: 'darkIronBlade', count: 1 });
+  });
+
   it('makes do with a broken one', () => {
     const save = readSave(
       {

@@ -92,10 +92,10 @@
         "xp": 110
       },
       {
-        "output": "broadBlade",
+        "output": "darkIronBlade",
         "level": 4,
         "input": {
-          "ore": 14,
+          "darkIron": 6,
           "heartwood": 2
         },
         "xp": 100,
