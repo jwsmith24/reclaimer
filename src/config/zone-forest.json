@@ -813,8 +813,8 @@
         "material": "heartwood",
         "count": 12,
         "where": "From the glowing pines in the north. Needs an Iron Axe.",
-        "reward": "Steel anvil",
-        "filled": "Home sent you a steel anvil. New recipe at the forge: Dark Iron Blade."
+        "reward": "Steel anvil, forging takes 1 fewer hit",
+        "filled": "Home sent you a steel anvil. Forging takes 1 fewer hit. New recipe at the forge: Dark Iron Blade."
       },
       {
         "material": "darkIron",

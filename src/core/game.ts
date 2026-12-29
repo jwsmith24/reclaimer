@@ -1699,7 +1699,9 @@ export class Game {
   private order(p: PlayerEntity, id: ShopId, output: Wares) {
     const at = this.wareAt(p, id, output);
     if (!at || !this.canMake(p, output, madeAtOnce(p, at.shop.skill, at.w, this.cfg), at.w.input)) return;
-    this.beginBlows(p, id === 'forge' ? 'forge' : 'build', at.shop.verb, MAKING_BLOWS - +quickHands(p, at.shop.skill, this.cfg), { targetId: id, making: output });
+    // The anvil from home saves a hit on whatever is forged.
+    const blows = MAKING_BLOWS - +quickHands(p, at.shop.skill, this.cfg) - +(id === 'forge' && this.state.flags.orderFilled);
+    this.beginBlows(p, id === 'forge' ? 'forge' : 'build', at.shop.verb, blows, { targetId: id, making: output });
   }
 
   private finishMaking(p: PlayerEntity, id: ShopId, output: Wares) {

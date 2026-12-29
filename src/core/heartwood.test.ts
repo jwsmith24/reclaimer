@@ -220,9 +220,12 @@ describe('making things', () => {
     p().xp.smithing = 1000;
     make('darkIronBlade');
     expect(told('made')).toHaveLength(0);
+    make('ironAxe');
+    const before = told('blow').length;
     game.state.flags.orderFilled = true;
     make('darkIronBlade');
-    expect(told('made')).toHaveLength(1);
+    expect(told('made').at(-1)).toMatchObject({ item: 'darkIronBlade' });
+    expect(told('blow').length - before).toBe(before - 1);
     for (const item of ['darkIronBlade', 'darkIronAxe'] as const) expect(salvageOf(item, game.cfg)?.at).toBe('forge');
   });
 

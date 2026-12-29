@@ -82,7 +82,7 @@ Each piece has its own ground, marked out with pegs and string. Walk up to it to
 - **The chest** holds as many materials as you bring, and keeps them if you fall. What is in it counts wherever you make something.
 - **The tent** is where you wake if you fall. Until it is up, that is at the gate. The map table goes up with it, and shows how much of the Thornwood you have walked. Your own map (M) names places, and marks ore, herbs and wolves, once you have been there.
 - **The workbench** makes everything out of hide, and arrows and bows.
-- **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. It is lit from the campfire. You hammer on a lump of raw iron until home sends a proper anvil, which takes its place.
+- **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. It is lit from the campfire. You hammer on a lump of raw iron until home sends a proper anvil, which takes its place and saves a hit on everything you forge.
 - **The crate** by the gate goes home. What you send does not come back.
 
 You make things with your own hands: three blows of the hammer, and moving away breaks it off at no cost. Old gear and the crypt's grave goods can be broken down for some of what is in them: iron at the forge, the rest at the workbench. What comes of it goes in the chest. Recipes are in `src/config/shops.json`, and what things break down into is in `items.json`.
