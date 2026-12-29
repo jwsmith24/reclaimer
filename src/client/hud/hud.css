@@ -603,6 +603,11 @@ button.glow {
   font-weight: bold;
   color: var(--gold-bright);
 }
+.quest-banner-note {
+  margin-top: 6px;
+  font: italic 17px Georgia, 'Times New Roman', serif;
+  color: #e8dcc4;
+}
 .quest-banner-step {
   font-size: 15px;
   color: #f0e8d0;
@@ -1909,6 +1914,51 @@ button.glow {
   padding-bottom: 12px;
   border-bottom: 1px solid rgba(201, 163, 106, 0.4);
 }
+/* In the shop he stands behind the counter, and what he says is along the bottom. */
+.intro.talk {
+  place-items: end center;
+  background: linear-gradient(to top, rgba(8, 7, 5, 0.92) 0%, rgba(8, 7, 5, 0.7) 24%, transparent 50%);
+}
+.intro.talk::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #000;
+  transition: opacity 1.2s ease 0.2s;
+}
+.intro.talk.ready::before {
+  opacity: 0;
+}
+.intro.talk .intro-card {
+  box-sizing: border-box;
+  width: min(680px, 100%);
+  max-width: none;
+  padding: 0 24px max(26px, env(safe-area-inset-bottom));
+}
+.intro-who {
+  font-size: 14px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+  margin-bottom: 8px;
+}
+.intro.talk .intro-line {
+  font-size: 20px;
+  line-height: 1.45;
+  margin: 0;
+}
+.intro.talk .intro-choices {
+  align-items: center;
+  margin-top: 16px;
+}
+.intro.talk .intro-sign {
+  margin-top: 14px;
+}
+.intro.talk .intro-note {
+  margin-top: 10px;
+  font-size: 14px;
+}
 .intro-line {
   font-size: 17px;
   line-height: 1.55;
@@ -1953,6 +2003,7 @@ button.glow {
   opacity: 0.6;
 }
 .intro-sign button {
+  white-space: nowrap;
   margin: 0;
   padding: 5px 18px;
 }
@@ -2450,6 +2501,10 @@ body {
 .touch .intro-card {
   margin: auto;
 }
+/* Along the bottom here too, or it would be over his face. */
+.touch .intro.talk .intro-card {
+  margin: auto auto 0;
+}
 .touch .tooltip {
   max-width: min(260px, 60vw);
 }
@@ -2509,6 +2564,19 @@ body {
   }
   .touch .intro-sign {
     margin-top: 8px;
+  }
+  .touch .intro.talk .intro-card {
+    padding: 0 20px 10px;
+  }
+  .touch .intro.talk .intro-line {
+    font-size: 15px;
+  }
+  .touch .intro-who {
+    margin-bottom: 2px;
+    font-size: 12px;
+  }
+  .touch .intro.talk :is(.intro-choices, .intro-sign, .intro-note) {
+    margin-top: 6px;
   }
 }
 

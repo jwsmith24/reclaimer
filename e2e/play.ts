@@ -85,10 +85,11 @@ export class Play {
     if (from === 'camp') await this.page.evaluate(() => void (window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'buildCamp' } })));
   }
 
-  /** Gives a name on the opening screen, and goes in. */
+  /** Gives the mage a name, and goes in. */
   async begin(name = '') {
     await this.page.locator('#player-name').fill(name);
     await this.press(this.page.locator('.intro-sign button'));
+    await this.press(this.page.getByRole('button', { name: 'Skip' }));
     await expect(this.page.locator('.intro')).toHaveCount(0);
     // Stepping out of the gate has a test of its own.
     await this.page.evaluate(() => window.__reclaimer.controller.endArrival());

@@ -1,6 +1,6 @@
 # Reclaimer: the Heartwood playtest
 
-Working title. The lamps at home burn on what grows nowhere near home, so there are gates to stranger places, and people who go through them with an axe and a sack. You are one of them. A browser prototype that tests one crossing: arrive with next to nothing, make a camp you can live from, get good at cutting and digging and making, and haul home what you were sent for. There is no town, no money and nobody with an errand. There is one bare clearing, one forest full of wolves and goblins, and an order for twelve lengths of heartwood.
+Working title. A very powerful mage keeps a shop of magic things, and magic things take odd materials. He has a gate to wherever those are found, and he has just hired you to go through it. The stakes are low: you run his errands, and now and then he makes you something. A browser prototype that tests one trip: arrive with next to nothing, make a camp you can live from, get good at cutting and digging and making, and send back what you were sent for. There is no town, no money and nobody out there with an errand. There is one bare clearing, one forest full of wolves and goblins, and an order for twelve lengths of heartwood.
 
 ## Run it
 
@@ -12,15 +12,15 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-The gate opens and you step out of it into what the last crew left of Harrow's Watch: a cold fire, and not much else. You have a worn blade, a borrowed hatchet and an empty crate to fill. Chop three lengths of wood from the young pines on the way out, and light the campfire. Then put up your camp, piece by piece, and make an iron axe, which is what it takes to chop an old pine.
+A new game starts in the back room of the mage's shop. He takes your name (leave it blank to stay the Reclaimer), tells you what he is after and opens the gate, and you step through it and out into what the last crew left of Harrow's Watch: a cold fire, and not much else. You have a worn blade, a borrowed hatchet and an empty crate to fill. Chop three lengths of wood from the young pines on the way out, and light the campfire. Then put up your camp, piece by piece, and make an iron axe, which is what it takes to chop an old pine.
 
-Heartwood is in the pines that bleed amber, far to the north. Put it in the crate by the gate, which wakes the gate and sends it through, or keep some, since it makes the best axe there is. When all twelve have gone through, home sends you a proper anvil.
+Heartwood is in the pines that bleed amber, far to the north. Put it in the crate by the gate, which wakes the gate and sends it through, or keep some, since it makes the best axe there is. When all twelve have gone through, he sends you the Restless Hammer.
 
-The order also asks for eight dark iron, from the old mine: get past the ogre, and bring an Iron Pickaxe. Home sends a Sturdy Pack for it, with room for three more stacks. Either half can come first. Once both are in, the order is complete. That is the end of the test, and the camp stays yours.
+The order also asks for eight dark iron, from the old mine: get past the ogre, and bring an Iron Pickaxe. He sends a Bottomless Pack for it, which has room for three more stacks and is not actually bottomless. Either half can come first. Once both are in, the order is complete. That is the end of the test, and the camp stays yours.
 
 The camp is safe. North of it is Thornwood, which isn't. The hills beyond the forest are lost in mist, and that is as far as you can go.
 
-A short scene-setting card greets you once the world loads; give a name (or leave it blank to stay the Reclaimer) and press Enter to begin. If you have played before in this browser, it offers to continue instead.
+All of the opening can be skipped. If you have played before in this browser, you are offered to continue instead.
 
 | Input | Action |
 | --- | --- |
@@ -85,9 +85,9 @@ Each piece has its own ground, marked out with pegs and string. Walk up to it to
 - **The chest** holds as many materials as you bring, and keeps them if you fall. What is in it counts wherever you make something.
 - **The tent** is where you wake if you fall. Until it is up, that is at the gate. The map table goes up with it, and shows how much of the Thornwood you have walked. Your own map (M) names places, and marks ore, herbs, mushrooms and wolves, once you have been there.
 - **The workbench** makes everything out of hide, arrows and bows, and a fishing rod.
-- **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. It is lit from the campfire. You hammer on a lump of raw iron until home sends a proper anvil, which flies over from its crate, takes its place and saves a hit on everything you forge.
+- **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. It is lit from the campfire. The mage's Restless Hammer, once you have it, floats beside it. It comes down between your own blows, and saves a hit on everything you forge.
 - **The cauldron** is built at the campfire. It makes the fire bigger, hangs over it, and brews potions there. A Dark Iron Cauldron, made at the forge, makes every potion stronger.
-- **The crate** by the gate goes home. What you send does not come back, but once home has all it asked for of something, a crate comes through the gate in return. Open it to get what is inside.
+- **The crate** by the gate goes to the mage. What you send does not come back, but once he has all he asked for of something, a crate comes through the gate in return, with a note. Open it to get what is inside.
 
 You make things with your own hands: three blows of the hammer, or three stirs of the pot, and moving away breaks it off at no cost. Old gear and the crypt's grave goods can be broken down for some of what is in them: iron at the forge, the rest at the workbench. What comes of it goes in the chest. Recipes are in `src/config/shops.json`, and what things break down into is in `items.json`.
 
@@ -109,7 +109,7 @@ Tips:
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
 - Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood. The ones with heartwood glow amber.
 - Armor from every slot adds up: a Wolfhide Jerkin (15% less damage taken) and Helmet (5%), or Iron Armor (25%), Helmet (10%) and Shield (10%). The Wolfhide Satchel gives 3 more bag slots, kept for good even if you die.
-- The Iron Axe chops old pines and hits for 12, and the Heartwood Axe does it in fewer swings and hits for 15. The Iron Blade hits for 14, and the Dark Iron Blade, which wants dark iron and the anvil from home, for 18. The Iron Pickaxe hangs from your belt and is yours for good.
+- The Iron Axe chops old pines and hits for 12, and the Heartwood Axe does it in fewer swings and hits for 15. The Iron Blade hits for 14, and the Dark Iron Blade, which wants dark iron and the Restless Hammer, for 18. The Iron Pickaxe hangs from your belt and is yours for good.
 - You start with a Worn Blade (10 damage). Bare hands hit for 4. New gear lands in your bag: click it to equip, and what it replaces goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake in your tent, or at the gate, empty-handed. What you have learned stays with you. The place is marked with a red cross on your map (M) and on the map table, until you have the pack back. It never expires, and picking it up puts your weapon back in your hand.
 - If you can't get back to your pack, two lumps of ore and a length of wood make a Worn Blade at the forge.
@@ -158,7 +158,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `skills.json` | Experience for each level, and which levels bring what |
 | `nodes.json` | Swings by grade of tool, experience, yields, respawn times, action prompt verbs |
 | `shops.json` | What the forge, the workbench and the cauldron make, and out of what. The skill it takes and teaches, and from which level. `when` keeps a recipe back until something has happened |
-| `zone-forest.json` | Intro text; the gate and the order; the camp, what each piece of it takes, and its fire; nodes, packs, goblin camps, and area positions; decor and fog settings |
+| `zone-forest.json` | What the mage says at the start; the gate and the order; the camp, what each piece of it takes, and its fire; nodes, packs, goblin camps, and area positions; decor and fog settings |
 | `crypt.json` | The Morvane crypt: goblins, rooms, zombies, the tomb and its seal, and where it all stands |
 | `mine.json` | The old mine: rooms, fungus, cocoons, ore, and spiders |
 | `jobs.json` | Things to burn: the nests in the mine |
@@ -220,7 +220,7 @@ When you add a place or an animation, add it to the list at the top of `tools/lo
 
 ## World art
 
-Everything is our own, built in Blender by eight scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, redcaps), `art/outpost.py` (everything at camp, the goblins' camps, and the old ore camp), `art/creatures.py` (the wolves, the ogre, the spiders and the mules), `art/undead.py` (the goblins and the crypt's dead), `art/crypt.py` (the crypt inside and out, and what its visitors left), `art/mine.py` (the mine and the arrows), `art/hero.py` (the hero, with every outfit and weapon) and `art/folk.py` (people, on the hero's bones). They share `art/kit.py` and `art/body.py`. A color can say what it is the color of, as in `of("leather", ...)`: skin, cloth, leather, metal, hair, gloss, wood, bark, stone or bone. `src/client/scene/surfaces.ts` gives each of those its shine and grain, one way for bodies and a cheaper way for what stays put. Wood runs the long way of whatever plank or trunk it is part of. A color that doesn't say is drawn plain. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
+Everything is our own, built in Blender by nine scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, redcaps), `art/outpost.py` (everything at camp, the goblins' camps, and the old ore camp), `art/creatures.py` (the wolves, the ogre, the spiders and the mules), `art/undead.py` (the goblins and the crypt's dead), `art/crypt.py` (the crypt inside and out, and what its visitors left), `art/mine.py` (the mine and the arrows), `art/hero.py` (the hero, with every outfit and weapon), `art/folk.py` (the mage and other people, on the hero's bones) and `art/shop.py` (the back room of his shop). They share `art/kit.py` and `art/body.py`. A color can say what it is the color of, as in `of("leather", ...)`: skin, cloth, leather, metal, hair, gloss, wood, bark, stone or bone. `src/client/scene/surfaces.ts` gives each of those its shine and grain, one way for bodies and a cheaper way for what stays put. Wood runs the long way of whatever plank or trunk it is part of. A color that doesn't say is drawn plain. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/forest.py
@@ -231,6 +231,7 @@ uv run --python 3.13 --with bpy==5.3.1 --with numpy art/crypt.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/mine.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/hero.py
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/folk.py
+uv run --python 3.13 --with bpy==5.3.1 --with numpy art/shop.py
 ```
 
 Then compress what they wrote, which roughly halves the download, and give every body a version with about a quarter of the triangles for when it is some way off (`art/lighten.mjs`):
@@ -247,7 +248,7 @@ What the ground is made of comes from CC0 textures, softened and evened out to g
 uv run --python 3.13 --with numpy --with pillow art/ground.py <folder>
 ```
 
-The others write to `public/models/forest`, `outpost`, `crypt`, `mine` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance, and so do the pieces of everything with a skeleton. The hero and creatures have skeletons, mostly posed in code by `src/client/scene/hero.ts` and `creatures.ts`. `src/client/scene/Town.tsx` places Harrow's Watch and the other camps; `Gate.tsx` the gate, the crate and the ground marked out for building; `Work.tsx` the chips, the falling trees and the amber; `Terrain.tsx` colors the ground and says where it is turf, mud or stone; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`. `contacts.ts` darkens the ground wherever one of our models or a tree touches it, worked out when the game loads and again when something is built, so a new thing in the world gets its own by being there. `Crypt.tsx` places the crypt, and `Mine.tsx` the mine and the hunter.
+The others write to `public/models/forest`, `outpost`, `crypt`, `mine`, `shop`, `folk` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance, and so do the pieces of everything with a skeleton. The hero and creatures have skeletons, mostly posed in code by `src/client/scene/hero.ts` and `creatures.ts`. `src/client/scene/Town.tsx` places Harrow's Watch and the other camps; `Gate.tsx` the gate, the crate and the ground marked out for building; `Work.tsx` the chips, the falling trees and the amber; `Terrain.tsx` colors the ground and says where it is turf, mud or stone; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`. `contacts.ts` darkens the ground wherever one of our models or a tree touches it, worked out when the game loads and again when something is built, so a new thing in the world gets its own by being there. `Crypt.tsx` places the crypt, and `Mine.tsx` the mine. `Shop.tsx` has the mage, his shop and the way through the gate, which only load for a new game; `src/client/opening.ts` has the order and timing of it.
 
 The hero's idles, walk, runs, sprint, armed strafe, attacks, block, door-opening and everything with the bow, getting up from a knee, the ogre's blows and roar, how the ogre, goblins and dead fall, and how the crypt's dead rise, stand, walk and attack, are [Mixamo](https://www.mixamo.com) clips, baked onto our skeleton as JSON in `src/client/scene/clips`. To add or replace one, download it as FBX and run the command below. Goblins and the ogre borrow the hero's clips. Mixamo has nothing on four legs, so the wolf's walk, trot and gallop are worked out in `src/client/scene/wolf.ts`, which plants each paw and bends the leg to reach it. The spider's eight legs are worked out the same way in `spider.ts`.
 

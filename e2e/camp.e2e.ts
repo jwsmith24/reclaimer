@@ -36,7 +36,7 @@ test('the fire is lit with wood from the young pines, and lights the forge as we
   await expect(play.modal).toContainText('Your bag');
 });
 
-test('heartwood is chopped in the north, sent home in the crate, and answered with an anvil', async ({ play, page }) => {
+test('heartwood is chopped in the north, sent to the mage in the crate, and answered with a hammer', async ({ play, page }) => {
   await play.start();
   await play.practise(300);
   await play.give([{ item: 'ironAxe', count: 1 }]);
@@ -58,7 +58,7 @@ test('heartwood is chopped in the north, sent home in the crate, and answered wi
   await play.say('Send all 9 Heartwood');
   await expect(play.modal).toHaveCount(0);
   await play.use('parcel', 'Open');
-  await expect(page.locator('.quest-banner')).toContainText('Steel Anvil', { timeout: 20_000 });
+  await expect(page.locator('.quest-banner')).toContainText('Restless Hammer', { timeout: 20_000 });
   await play.use('forge', 'Craft');
   await expect(play.modal).toContainText('Dark Iron Blade');
   await play.closeModal();
@@ -67,14 +67,19 @@ test('heartwood is chopped in the north, sent home in the crate, and answered wi
   await play.say('Send all 8 Dark Iron');
   await play.use('parcel', 'Open');
   await expect(page.locator('.quest-banner')).toContainText('Order complete', { timeout: 20_000 });
-  await expect(page.locator('.quest-banner')).toContainText('Sturdy Pack');
+  await expect(page.locator('.quest-banner')).toContainText('Bottomless Pack');
   await play.use('crate', 'Send');
-  await expect(play.modal).toContainText('Order complete');
+  await expect(play.modal).toContainText('No new orders yet');
 });
 
-test('a new game starts by stepping out of the gate, which any key cuts short', async ({ play, page }) => {
+test('a new game starts in the mage’s shop and goes through his gate, which any key cuts short', async ({ play, page }) => {
   await page.goto('/');
+  await expect(page.locator('.intro.ready')).toContainText('new hire');
+  await page.locator('#player-name').fill('Ash');
   await play.press(page.locator('.intro-sign button'));
+  await expect(page.locator('.intro')).toContainText('“Ash. Fine.');
+  await play.press(page.getByRole('button', { name: 'Sounds easy' }));
+  await play.press(page.getByRole('button', { name: 'Step through' }));
   const hud = page.locator('.hud');
   await expect(hud).toHaveClass(/arriving/);
   await expect(hud).not.toHaveClass(/arriving/, { timeout: 20_000 });
@@ -117,7 +122,7 @@ test('old gear and grave goods are broken down, with two presses, and never what
   await play.press(button);
   await expect(rows).toHaveCount(1);
   expect(await play.state()).toMatchObject({ bag: ['wornBlade 1', 'wolfhideHelmet 1', 'ore 5'], mainHand: 'wornBlade', stash: { ore: 3 } });
-  // What home has not sent the anvil for.
+  // What the mage has not sent the hammer for.
   await expect(play.modal).not.toContainText('Dark Iron Blade');
 });
 

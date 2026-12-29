@@ -1419,7 +1419,7 @@ export class Game {
     p.cast = { kind: 'gather', name: 'Opening the crate', ability: null, startedAt: now, endsAt: now + this.cfg.zone.order.parcel.seconds * 1000, targetId: s.id };
   }
 
-  /** What home sent is only yours once the crate is open. */
+  /** What the mage sent is only yours once the crate is open. */
   private openParcel(p: PlayerEntity, s: StructureEntity) {
     const { parcels, sent, flags } = this.state;
     const { lines } = this.cfg.zone.order;
@@ -1788,7 +1788,7 @@ export class Game {
   private order(p: PlayerEntity, id: ShopId, output: Wares) {
     const at = this.wareAt(p, id, output);
     if (!at || !this.canMake(p, output, madeAtOnce(p, at.shop.skill, at.w, this.cfg), at.w.input)) return;
-    // The anvil from home saves a hit on whatever is forged.
+    // The mage's hammer saves a hit on whatever is forged.
     const blows = MAKING_BLOWS - +quickHands(p, at.shop.skill, this.cfg) - +(id === 'forge' && this.state.flags.orderFilled);
     this.beginBlows(p, id === 'forge' ? 'forge' : id === 'cauldron' ? 'brew' : 'build', at.shop.verb, blows, { targetId: id, making: output });
   }

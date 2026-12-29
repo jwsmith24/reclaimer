@@ -1,4 +1,4 @@
-// When each part of a delivery from home happens, in milliseconds. What is seen and what is heard both go by this.
+// When each part of a delivery from the mage happens, in milliseconds. What is seen and what is heard both go by this.
 
 /** From the last of an order going through the gate: the crate that comes back. */
 export const PARCEL = { leaves: 1500, lands: 2500 };

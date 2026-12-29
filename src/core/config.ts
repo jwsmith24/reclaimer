@@ -357,10 +357,13 @@ export interface StructureConfig {
   with?: string;
 }
 
+export type Saying = 'hire' | 'job' | 'gate';
+
 export interface ZoneConfig {
   name: string;
   /** Scene-setting text shown once the world has loaded. */
-  intro: { title: string; paragraphs: string[]; prompt: string };
+  /** How a new game begins: what the mage says, one thing after another, with your answer to each on the button. `{name}` is the one you gave. */
+  intro: { title: string; says: Record<Saying, string>; answers: Record<Saying, string>; prompt: string };
   forest: Rect;
   /** The camp. Nothing comes in here that means any harm. */
   town: Rect & {
@@ -375,16 +378,16 @@ export interface ZoneConfig {
   fire: { wood: number; seconds: number; cold: string; lit: string; unlit: string };
   /** By the fire, where you wake once there is a tent. */
   respawnPoint: { x: number; z: number };
-  /** The way in from home, and which way it faces. */
+  /** The way in from the mage's shop, and which way it faces. */
   /** `out` is how far in front of it you find yourself. */
   gate: { x: number; z: number; yaw: number; out: number };
-  /** What home wants from here. `filled` is said when the last of a line has gone, and `thanks` when all of it has. The first line also brings the anvil. */
+  /** What the mage wants from here. `note` comes in the crate with the `gift` for a line, and `thanks` is said when all of it has gone. The first line brings the hammer. */
   order: {
     thanks: string;
     /** Where the crate with each reward in it lands, and how long it takes to open. */
     parcel: { x: number; z: number; yaw: number; name: string; seconds: number; coming: string };
     /** `gift` is what is in the crate, and `brings` what it does. */
-    lines: { material: Material; count: number; where: string; reward: string; gift: string; brings: string; gives?: UpgradeId }[];
+    lines: { material: Material; count: number; where: string; reward: string; gift: string; note: string; brings: string; gives?: UpgradeId }[];
   };
   structures: StructureConfig[];
   nodes: { type: NodeType; x: number; z: number }[];

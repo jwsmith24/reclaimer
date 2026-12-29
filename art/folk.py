@@ -1,4 +1,4 @@
-"""Builds the people who come to live at the outpost. Run from the repo root:
+"""Builds people: the mage you work for, and townsfolk with no part in the game for now. Run from the repo root:
 
     uv run --python 3.13 --with bpy==5.3.1 --with numpy art/folk.py
 
@@ -953,7 +953,121 @@ def hob():
                        neck=1.05, jaw=1.05, brow=1.2, nose=1.25, slim=1.02, lips=0.7, chin=1.0, hollows=0.8, cheeks=0.3, lines=1.0, brows=140), (0.090, 0.060, 0.044), (0.052, 0.050, 0.044), (0.048, 0.040, 0.032), 1.7, 1.08)
 
 
+def mage():
+    """Who you work for: a big man past sixty in a robe with burns in it, a hat that has been sat on, and a beard he forgets about."""
+    who = Looks(skin=(0.335, 0.200, 0.145), flush=(0.345, 0.120, 0.090), stubble=(0.260, 0.250, 0.230), hair=(0.330, 0.320, 0.300), iris=(0.040, 0.130, 0.190), scar=False, seed=21,
+                neck=1.05, jaw=1.02, brow=1.0, nose=1.25, slim=1.02, lips=0.8, chin=1.0, hollows=0.5, cheeks=0.45, lines=0.9, brows=170)
+    robe, lining, trim, hide = of("cloth", (0.052, 0.036, 0.098)), of("cloth", (0.150, 0.085, 0.030)), of("cloth", (0.260, 0.165, 0.050)), of("leather", (0.075, 0.045, 0.027))
+    trunk = lambda o=0.0: torso(o, 1.12) + [Lump("spine", (0, 1.140, 0.040), (0.162 + o, 0.165 + o, 0.142 + o)), Lump("chest", (0, 1.350, 0.010), (0.180 + o, 0.165 + o, 0.128 + o))]
+    big = 1.12
+    parts = trunk() + arms(0.0, big) + hero.head_parts()
+    for side, s in (("l", 1), ("r", -1)):
+        parts.append(Lump(f"hand_{side}", (s * 0.335, 0.87, 0.045), (0.040, 0.05, 0.05)))
+    c = Creature(BONES, parts, 0.018)
+    rnd = random.Random(77)
+    hero.face(who, c)
+    crease = lambda p, n: (0.006 + 0.009 * math.sin(p.z * 66 + 3 * noise.noise(p * 11)) * (0.4 + noise.noise(p * 8)) if abs(p.x) > 0.20 else 0.006 * noise.noise(V((p.x * 15, p.y * 15, p.z * 9))))
+
+    def burnt(p, n):  # things have gone wrong at the bench
+        spot = max(0, noise.noise(p * 9 + V((3, 1, 7))) - 0.34) * 5
+        return shade(mix(robe, (0.018, 0.014, 0.012), min(0.9, spot)), 1 + 0.5 * noise.noise(p * 7) + 0.25 * noise.noise(p * 26))
+    skin_of(c, trunk(0.010) + arms(0.014, big), 0.0120, 4, 5200, burnt, crease, keep=lambda p: min(p.z - (0.985 if abs(p.x) < 0.2 else 0.95), 1.560 - p.z))
+    neckband(c, trunk(0.010), 0.082, 0.078, 0.014, trim)
+    shoes(c)
+    skirt = bell((1.090, 0.180, 0.178), 0.060, 1.08, folds=10, deep=0.022)
+    hem = lambda u, v: trim if 0.90 < v < 0.965 else mix(robe, (0.055, 0.042, 0.030), max(0, (v - 0.86) * 4))
+    c.b.sheet(lambda u, v: skirt((0.5 - u) * math.tau + math.pi, v), 84, 26, hem, 0.6)
+    c.tie(follow)
+    A = [k / 36 * math.tau for k in range(37)]
+    band(c, [skirt(a, 0.0) + G(math.sin(a) * 0.014, 0.004, math.cos(a) * 0.014) for a in A], [G(math.sin(a), 0, math.cos(a)) for a in A], 0.055, hide, "hips", UP)
+    c.b.box(G(-0.028, 1.093, 0.202), G(0.028, 1.093, 0.202), 0.016, 0.062, BRASS, 1)
+    # At the belt: a purse, a ring of keys, and three little bottles
+    c.lump((0.155, 1.010, 0.130), (0.042, 0.055, 0.032), hide, "hips", 7, 12)
+    for k, tone in enumerate(((0.05, 0.22, 0.20), (0.26, 0.10, 0.03), (0.16, 0.05, 0.22))):
+        x = -0.080 - 0.040 * k
+        z = 0.196 - 0.018 * k
+        c.b.log(G(x, 0.990, z), G(x, 1.045, z), 0.015, 0.013, of("gloss", tone), 9, 0, 1)
+        c.b.log(G(x, 1.045, z), G(x, 1.068, z), 0.007, 0.008, WOODEN, 7, 0, 1)
+    c.tie("hips")
+
+    # Wide sleeves, open at the end, over bare wrists
+    for side, s in (("l", 1), ("r", -1)):
+        P, Q = G(s * 0.262, 1.215, -0.018), G(s * 0.322, 0.965, 0.028)
+        d = (Q - P).normalized()
+        across = d.cross(UP).normalized()
+        back = d.cross(across)
+        for inner in (0, 1):
+            def cuff(u, v, inner=inner):
+                a = (1 - u if inner else u) * math.tau
+                r = 0.066 + 0.044 * v ** 1.4 - 0.004 * inner + 0.004 * math.sin(a * 5) * v
+                return P.lerp(Q, v) + across * math.cos(a) * r * 0.86 + back * math.sin(a) * r * (1.0 + 0.25 * v)
+            c.b.sheet(cuff, 28, 10, (lambda u, v: shade(lining, 0.7)) if inner else (lambda u, v: trim if v > 0.88 else robe), 0.4)
+        c.tie(f"fa_{side}")
+    hands(c, who.skin)
+
+    # A leather apron pinned on the front, scorched
+    solid = trunk(0.026)
+
+    def front(x, y):
+        z = 0.36
+        while z > 0 and min(q.distance(G(x, y, z)) for q in solid) > 0.004:
+            z -= 0.003
+        return z
+
+    def apron(u, v):
+        y = 1.400 - 0.800 * v
+        x = (0.5 - u) * 2 * (0.095 + 0.085 * min(1, v * 2.4))
+        if y > 1.08:
+            return G(x, y, front(x, y))
+        low = skirt(math.atan2(x, 0.2), min(1, (1.09 - y) / 1.03))
+        return G(x, y, -low.y + 0.020 + 0.004 * math.sin(u * 15))
+    n0 = len(c.b.v)
+    c.b.sheet(apron, 18, 32, lambda u, v: mix(shade(hide, 1.5), (0.018, 0.015, 0.013), min(0.85, max(0, noise.noise(V((u * 4, v * 8, 3))) * 1.6))), 0.5)
+    c.tie()
+    for k in range(n0, len(c.b.v)):
+        if c.b.v[k].z < 1.05:
+            c.weights[k] = follow(c.b.v[k])
+
+    # Hair to the collar, a beard to the breastbone, and brows to match
+    fringe = lambda p: min(p.z - 1.625, 0.030 + p.y / 1.1 + max(0, p.z - 1.80))
+    skin_of(c, scalp(0.010) + [Lump("head", headed((0, 1.660, -0.052)), (0.076, 0.060, 0.056))], 0.0085, 2, 1300, lambda p, n: shade(who.hair, 0.95 + 0.9 * noise.noise(V((p.x * 80, p.y * 80, p.z * 12)))), lambda p, n: 0.007 * noise.noise(V((p.x * 60, p.y * 60, p.z * 14))), keep=fringe, bone="head")
+    jaw = [Capsule("head", headed((s * 0.066, 1.722, 0.010)), 0.017, headed((s * 0.040, 1.650, 0.048)), 0.032) for s in (-1, 1)]
+    jaw += [Lump("head", headed((0, 1.645, 0.058)), (0.058, 0.050, 0.044)), Capsule("head", headed((0, 1.625, 0.070)), 0.052, headed((0.004, 1.505, 0.108)), 0.044), Capsule("head", headed((0.004, 1.505, 0.108)), 0.042, headed((0.012, 1.400, 0.118)), 0.012)]
+    mouth = lambda p: math.hypot(p.x / 0.027, (p.z - headed((0, 1.6775, 0))[1]) / 0.0085) - 1
+    curl = lambda p, n: 0.007 * math.sin(p.x * 170 + 5 * noise.noise(p * 20)) + 0.005 * noise.noise(p * 60)
+    skin_of(c, jaw, 0.0065, 2, 2400, lambda p, n: shade(who.hair, 0.95 + 1.1 * noise.noise(V((p.x * 90, p.y * 90, p.z * 10)))), curl, keep=lambda p: mouth(p) * 0.02 if -p.y > 0.05 else 1, bone="head")
+    for s in (-1, 1):
+        strand(c, [headed((0.002 * s, 1.694, 0.094)), headed((s * 0.022, 1.690, 0.093)), headed((s * 0.044, 1.670, 0.084)), headed((s * 0.054, 1.630, 0.080))], [0.007, 0.0115, 0.010, 0.002], shade(who.hair, 1.15), 8)
+        for k in range(5):
+            x = 0.014 + 0.009 * k
+            strand(c, [headed((s * x, 1.758, 0.082 - 0.004 * k)), headed((s * (x + 0.006), 1.766, 0.098 - 0.005 * k)), headed((s * (x + 0.016), 1.764 - 0.002 * k, 0.102 - 0.007 * k))], [0.0045, 0.0042, 0.0006], shade(who.hair, rnd.uniform(0.9, 1.3)), 5)
+        eye = headed((s * 0.031, 1.732, 0.100))
+        ring = [G(eye[0] + math.cos(t / 14 * math.tau) * 0.0195, eye[1] + math.sin(t / 14 * math.tau) * 0.0180, eye[2]) for t in range(15)]
+        c.b.tube(ring, [0.0017] * 15, 4, BRASS)
+        strand(c, [(eye[0] + s * 0.0195, eye[1], eye[2] - 0.002), headed((s * 0.073, 1.738, 0.050)), headed((s * 0.080, 1.742, -0.002))], [0.0015] * 3, BRASS, 4)
+    a, b = headed((-0.0125, 1.734, 0.101)), headed((0.0125, 1.734, 0.101))
+    strand(c, [a, (0, a[1] + 0.004, a[2] + 0.004), b], [0.0015] * 3, BRASS, 4)
+
+    # The hat: a wide brim gone wavy, and a point that has fallen over
+    felt = of("cloth", (0.044, 0.032, 0.080))
+    base = headed((0, 1.806, -0.012))
+    tilt = lambda x, y, z: (x, y - 0.10 * (z - base[2]), z)
+
+    def brim(u, v):
+        a = u * math.tau
+        r = 0.098 + 0.118 * v
+        return G(*tilt(math.sin(a) * r, base[1] + 0.014 * v * math.sin(a * 3 + 0.8) - 0.020 * v * v, base[2] + math.cos(a) * r * 1.08))
+    c.b.sheet(lambda u, v: brim(u, v), 48, 5, lambda u, v: felt, 0.5)
+    c.b.sheet(lambda u, v: brim(1 - u, v) + UP * 0.006, 48, 5, lambda u, v: felt, 0.5)
+    spine = [(0, 0.000, 0.000, 0.106), (0, 0.055, -0.004, 0.098), (0.004, 0.115, -0.014, 0.076), (0.014, 0.170, -0.034, 0.055), (0.030, 0.212, -0.066, 0.038), (0.046, 0.222, -0.106, 0.023), (0.056, 0.200, -0.140, 0.006)]
+    c.b.tube([G(*tilt(x, base[1] + y, base[2] + z)) for x, y, z, _ in spine], [r for *_, r in spine], 22, felt, 0.12)
+    ribbon = [G(*tilt(math.sin(a) * 0.107, base[1] + 0.022, base[2] - 0.002 + math.cos(a) * 0.109)) for a in A]
+    band(c, ribbon, [G(math.sin(a), 0, math.cos(a)) for a in A], 0.032, trim, "head", UP)
+    c.tie("head")
+    finish(c, "mage", 0.030)
+
+
 noise.seed_set(1)
-for make in (wick, edda, bess, anna, joss, pell, tam, hob, garrick, nessa):
+for make in (wick, edda, bess, anna, joss, pell, tam, hob, garrick, nessa, mage):
     if len(sys.argv) < 2 or make.__name__ in sys.argv[1:]:
         make()

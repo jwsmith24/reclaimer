@@ -9,8 +9,8 @@ import { config, gameStore, localPlayer, useGame, world } from '../store';
 import { controller } from '../controller';
 import { clickable, smoothing } from './common';
 import { Flames } from './Fire';
-import { STIR } from './hero';
-import { anvilOnItsWay, Crate, Gate, Parcel, Plot } from './Gate';
+import { STIR, toolSwing } from './hero';
+import { Crate, Gate, hammerOnItsWay, Parcel, Plot } from './Gate';
 import { ForestModel, HeroInView, OwnModel, Windowed } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
@@ -108,31 +108,65 @@ function Stash({ id, x, z, yaw }: StructureConfig) {
   );
 }
 
-/** What there is to hit things on lies apart from the rest: a lump of iron, until home sends a proper anvil. */
+/** Where the lump of iron is that everything gets beaten out on, in the forge's own axes. */
+const ANVIL = new THREE.Vector3(0.7, 0.95, 0.1);
+/** From the end of the haft to its middle, and on to the head, in meters. */
+const HAFT = { end: 0.42, head: 0.27 };
+
+/** The mage's hammer hangs about beside the anvil until you forge something, and then comes down between your own blows. */
+function RestlessHammer({ yaw = 0, work }: StructureConfig) {
+  const hammer = useRef<THREE.Group>(null);
+  const { idle, turn, up, away, spin } = useMemo(() => {
+    // Across the anvil from whoever is working at it
+    const [dx, dz] = [work!.face.x - work!.stand.x, work!.face.z - work!.stand.z];
+    const away = new THREE.Vector3(dx * Math.cos(yaw) - dz * Math.sin(yaw), 0, dx * Math.sin(yaw) + dz * Math.cos(yaw)).normalize();
+    return { idle: away.clone().multiplyScalar(0.55).add(ANVIL).add(new THREE.Vector3(0, 0.55, 0)), turn: UP.clone().cross(away), up: new THREE.Vector3(), away, spin: new THREE.Quaternion() };
+  }, [yaw, work]);
+  const [at, facing, basis] = useMemo(() => [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Matrix4()], []);
+  useFrame(({ clock }, dt) => {
+    const h = hammer.current;
+    if (!h) return;
+    h.visible = !hammerOnItsWay();
+    const t = clock.elapsedTime;
+    const cast = localPlayer(gameStore.get()!)!.cast;
+    const forging = cast?.blows?.kind === 'forge';
+    if (forging) {
+      // Half a beat after you. Laid flat it is on the iron, and it swings up on the end of its haft.
+      const raised = (1 - toolSwing((Date.now() - cast.startedAt) / 1000 / config.player.swingSeconds + 0.5)) * 1.25;
+      along.copy(away).negate().applyAxisAngle(turn, raised);
+      up.copy(UP).applyAxisAngle(turn, raised);
+      at.copy(away).multiplyScalar(HAFT.end + HAFT.head).add(ANVIL).addScaledVector(UP, 0.2).addScaledVector(along, HAFT.end);
+      facing.setFromRotationMatrix(basis.makeBasis(up, along, new THREE.Vector3().crossVectors(up, along)));
+    } else {
+      at.copy(idle).addScaledVector(UP, Math.sin(t * 1.6) * 0.06);
+      facing.setFromAxisAngle(UP, t * 0.5).multiply(spin.setFromAxisAngle(turn, Math.sin(t * 1.1) * 0.12));
+    }
+    const soon = smoothing(dt, forging ? 26 : 4);
+    h.position.lerp(at, soon);
+    h.quaternion.slerp(facing, soon);
+  });
+  return (
+    <group ref={hammer} position={idle}>
+      <Prop name="hammer" />
+    </group>
+  );
+}
+
 function Forge() {
   const lit = useGame((s) => s.flags.fireLit);
-  const anvil = useGame((s) => s.flags.orderFilled);
+  const helped = useGame((s) => s.flags.orderFilled);
   const light = useRef<THREE.PointLight>(null);
   const coals = useRef<THREE.MeshBasicMaterial>(null);
-  const lump = useRef<THREE.Group>(null);
-  const steel = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
-    const there = anvil && !anvilOnItsWay();
-    if (lump.current) lump.current.visible = !there;
-    if (steel.current) steel.current.visible = there;
     if (coals.current) coals.current.opacity = 0.85 + 0.1 * Math.sin(t * 2.1) * Math.sin(t * 0.9);
     if (light.current) light.current.intensity = +lit * (10 + Math.sin(t * 9) * 2.5);
   });
   return (
     <>
       <Prop name="forge" />
-      <group ref={lump}>
-        <Prop name="lump_anvil" />
-      </group>
-      <group ref={steel}>
-        <Prop name="steel_anvil" />
-      </group>
+      <Prop name="lump_anvil" />
+      {helped && <RestlessHammer {...config.zone.structures.find((s) => s.id === 'forge')!} />}
       {/* Embers between the coals in the hearth */}
       <mesh position={[-1.2, 0.525, -1.15]} rotation={[-Math.PI / 2, 0, 0]} visible={lit}>
         <circleGeometry args={[0.55, 14]} />

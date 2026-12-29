@@ -12,6 +12,8 @@ interface Banner {
   key: string;
   heading: string;
   name: string;
+  /** What the mage wrote to go with it. */
+  note?: string;
   step?: string;
   icon?: ReactNode;
   /** What a new level has unlocked. */
@@ -21,7 +23,7 @@ interface Banner {
 }
 
 /** What has been unlocked takes a moment longer to read. */
-const msFor = (b: Banner) => BANNER_MS + (b.brings?.length ?? 0) * 900;
+const msFor = (b: Banner) => BANNER_MS + (b.brings?.length ?? 0) * 900 + (b.note ? 2500 : 0);
 
 /** Across the middle of the screen when something is done or learned, one at a time, once whoever is talking has finished. */
 export function QuestBanner() {
@@ -39,8 +41,8 @@ export function QuestBanner() {
           return add({ key: `${e.skill} ${e.level}`, heading: 'Level up!', name: `${name} ${e.level}`, icon: SKILL_ICON[e.skill], brings: brings.map((x) => perkShown(x, s)) });
         }
         if (e.type === 'parcelOpened') {
-          const { gift, brings } = order.lines.find((l) => l.material === e.material)!;
-          return add({ key: `order ${e.material}`, heading: e.all ? 'Order complete' : 'From home', name: gift, step: brings });
+          const { gift, note, brings } = order.lines.find((l) => l.material === e.material)!;
+          return add({ key: `order ${e.material}`, heading: e.all ? 'Order complete' : 'From the mage', name: gift, note, step: brings });
         }
         if (e.type === 'built' && e.structureId !== 'map') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
       }),
@@ -64,6 +66,7 @@ export function QuestBanner() {
       <div className="quest-banner-name">
         {banner.icon} {banner.name}
       </div>
+      {banner.note && <div className="quest-banner-note">“{banner.note}”</div>}
       {banner.step && <div className="quest-banner-step">{banner.step}</div>}
       {banner.brings?.map((b) => (
         <div key={b.name} className="quest-banner-perk">
@@ -115,7 +118,7 @@ function CampHint() {
   );
 }
 
-/** What home is waiting for, and what to do next about each. */
+/** What the mage is waiting for, and what to do next about each. */
 function OrderHint() {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
@@ -130,7 +133,7 @@ function OrderHint() {
   if (!left.length) return null;
   return (
     <div className="tracked">
-      <div className="tracked-name">Send Home</div>
+      <div className="tracked-name">For the Mage</div>
       {left.map((l) => (
         <div key={`${l.material} ${s.sent[l.material] ?? 0}`} className="tracked-step">
           {MAT_NAME[l.material]}{' '}
@@ -144,7 +147,7 @@ function OrderHint() {
   );
 }
 
-/** A crate from home is waiting. */
+/** A crate from the mage is waiting. */
 function ParcelHint() {
   const waiting = useGame((s) => s.parcels.length > 0);
   if (!waiting) return null;
@@ -156,7 +159,7 @@ function ParcelHint() {
   );
 }
 
-/** All of it in one small button, for a phone: what has gone home, and a red cross for a lost pack. */
+/** All of it in one small button, for a phone: what has been sent, and a red cross for a lost pack. */
 function TrackerButton({ open, toggle }: { open: boolean; toggle: () => void }) {
   const lit = useGame((s) => s.flags.fireLit);
   const sent = useGame((s) => s.sent);

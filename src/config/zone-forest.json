@@ -2,12 +2,13 @@
   "name": "Thornwood",
   "intro": {
     "title": "Heartwood",
-    "paragraphs": [
-      "Your people run on materials that only grow in other worlds. You are sent through the gate to bring them back.",
-      "This is the Thornwood. The last crew never came home.",
-      "Your order: 12 heartwood from the glowing pines in the north, and 8 dark iron from the old mine. Build a camp, make better tools, and send it home."
-    ],
-    "prompt": "What is your name?"
+    "says": {
+      "hire": "You’re the new hire? Good. You’re late. What do I call you?",
+      "job": "{name}. Fine. I make magic things, and magic things take odd materials. This week that’s twelve heartwood and eight dark iron. Bring me those and I’ll make you something too.",
+      "gate": "It’s all in there, in the Thornwood. I’d come along, but somebody has to hold the gate open. The last crew stopped writing, so do write."
+    },
+    "answers": { "hire": "That’s me", "job": "Sounds easy", "gate": "Step through" },
+    "prompt": "Your name"
   },
   "forest": {
     "minX": -75,
@@ -146,7 +147,7 @@
       "x": -10.9,
       "z": -27.6,
       "yaw": 0.9,
-      "name": "Crate for Home"
+      "name": "Crate for the Mage"
     }
   ],
   "nodes": [
@@ -925,26 +926,28 @@
       "x": -6.2,
       "z": -27.4,
       "yaw": 0.35,
-      "name": "Crate from Home",
+      "name": "Crate from the Mage",
       "seconds": 1.6,
       "coming": "A crate is coming through the gate. Open it."
     },
-    "thanks": "Order complete! There are no more orders yet, but you can keep playing.",
+    "thanks": "That’s everything. No new orders yet, so have a look around.",
     "lines": [
       {
         "material": "heartwood",
         "count": 12,
         "where": "From the glowing pines in the north. Needs an Iron Axe.",
-        "reward": "Steel anvil, forging takes 1 fewer hit",
-        "gift": "Steel Anvil",
-        "brings": "Forging takes 1 fewer hit. New recipe at the forge: Dark Iron Blade."
+        "reward": "Restless Hammer, forging takes 1 fewer hit",
+        "gift": "Restless Hammer",
+        "note": "Good wood. This hammer won’t hold still, so it may as well help.",
+        "brings": "It swings along with you at the forge. Forging takes 1 fewer hit. New recipe: Dark Iron Blade."
       },
       {
         "material": "darkIron",
         "count": 8,
         "where": "From the old mine. Needs an Iron Pickaxe.",
-        "reward": "Sturdy Pack, +3 bag slots",
-        "gift": "Sturdy Pack",
+        "reward": "Bottomless Pack, +3 bag slots",
+        "gift": "Bottomless Pack",
+        "note": "It’s not actually bottomless. Don’t test it.",
         "brings": "+3 bag slots.",
         "gives": "sturdyPack"
       }

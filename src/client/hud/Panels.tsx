@@ -469,7 +469,7 @@ function SitePanel({ id }: { id: string }) {
   );
 }
 
-/** What home has asked for, and what has gone so far. */
+/** What the mage has asked for, and what has gone so far. */
 function CratePanel() {
   const s = useGame((x) => x);
   const { lines, thanks } = config.zone.order;
@@ -477,8 +477,8 @@ function CratePanel() {
   // Out of the way, to see what comes back.
   useEffect(() => onGameEvent((e) => void (e.type === 'orderFilled' && close())), []);
   return (
-    <Modal title="Crate for Home" onClose={close}>
-      <p className="clue-text">{done ? thanks : 'Home needs these from the Thornwood. Send what you have, and bring the rest later.'}</p>
+    <Modal title="Crate for the Mage" onClose={close}>
+      <p className="clue-text">{done ? thanks : '“Send what you have now, and the rest when you find it.”'}</p>
       {lines.map(({ material, count, where, reward }) => {
         const sent = s.sent[material] ?? 0;
         const all = Math.min(stockOf(s, localPlayer(s)!, material), count - sent);

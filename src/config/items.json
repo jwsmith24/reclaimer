@@ -23,7 +23,7 @@
       "name": "Dark Iron Blade",
       "slot": "mainHand",
       "damage": 18,
-      "description": "Made on the steel anvil from home.",
+      "description": "Made with some help from the Restless Hammer.",
       "salvage": {
         "darkIron": 3,
         "heartwood": 1
@@ -264,9 +264,9 @@
       "description": "Permanent. You keep it when you die."
     },
     "sturdyPack": {
-      "name": "Sturdy Pack",
+      "name": "Bottomless Pack",
       "bagSlots": 3,
-      "description": "Permanent. You keep it when you die."
+      "description": "Bigger inside than out. Permanent. You keep it when you die."
     }
   }
 }

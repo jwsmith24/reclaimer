@@ -56,7 +56,7 @@ export interface Save {
   jobs: string[];
   /** Parts of the camp that are up, by id. */
   built: string[];
-  /** How much of each thing on the order has gone home. */
+  /** How much of each thing on the order has been sent. */
   sent: GameState['sent'];
   parcels: Material[];
   waymark: GameState['waymark'];

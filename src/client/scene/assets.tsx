@@ -28,7 +28,7 @@ export const ALL_MODELS = [
   ...['grass', 'fern', 'bramble', 'deadwood', 'pebbles', 'litter'].map((n) => `forest/${n}.glb`),
   ...[
     ...['campfire', 'campfire_big', 'log_seat', 'chest', 'barrel', 'crate', 'crate_open', 'gate', 'sacks'],
-    ...['forge', 'lump_anvil', 'steel_anvil', 'workbench', 'cauldron', 'cauldron_dark', 'paddle', 'tan_frame', 'hide_scraped', 'map_table'],
+    ...['forge', 'lump_anvil', 'hammer', 'pack', 'workbench', 'cauldron', 'cauldron_dark', 'paddle', 'tan_frame', 'hide_scraped', 'map_table'],
     ...['road_camp', 'tent', 'tent_torn', 'totem', 'mine', 'mine_boards', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
   ...[
@@ -91,6 +91,11 @@ export const loadProgress = {
     return () => loadListeners.delete(l);
   },
 };
+
+/** The mage and his shop, which only a new game needs. */
+export function preloadShop() {
+  for (const m of ['folk/mage.glb', 'shop/room.glb', 'shop/glow.glb']) useLoader.preload(GLTFLoader, modelUrl(m), unpack);
+}
 
 /** Starts every download at once instead of one suspense waterfall per component. */
 export function preloadModels() {

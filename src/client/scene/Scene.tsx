@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import type { Below, StructureEntity } from '../../core/types';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
-import { uiStore, useGame, world } from '../store';
+import { beatTime, OPENING } from '../opening';
+import { uiStore, useGame, useUi, world } from '../store';
 import { Sharpness } from '../sharpness';
 import { CryptGrounds, CryptInterior } from './Crypt';
 import { Entities } from './Entities';
@@ -14,6 +15,7 @@ import { contacts, layContacts } from './contacts';
 import { Drizzle, standing } from './Forest';
 import { MineDoor, MineInterior } from './Mine';
 import { Work } from './Work';
+import { Shop, ShopReady, Tunnel } from './Shop';
 import { Terrain } from './Terrain';
 import { loadProgress, SceneReady } from './assets';
 
@@ -24,14 +26,22 @@ const EXPOSURE = { above: 1.6, below: 1 };
 /** Below ground the camera stays this close, or the far walls would be lost in the dark. */
 const BELOW_CAM_DIST = 13;
 
-/** Which place under the ground the player is in, if any. */
-function useBelow() {
-  const [below, setBelow] = useState(() => world.below(controller.pos));
+/** Indoors: a place under the ground, or the shop a new game begins in. */
+type Inside = Below | 'shop';
+
+/** Which of them the player is in, if any. The shop only counts once it has loaded, and until the way through the gate hides it. */
+function useInside() {
+  const look = (): Inside | null => {
+    const { opening, shopReady } = uiStore.get();
+    if (opening && shopReady && !(opening === 'through' && beatTime() > OPENING.gone)) return 'shop';
+    return world.below(controller.pos);
+  };
+  const [inside, setInside] = useState(look);
   useFrame(() => {
-    const now = world.below(controller.pos);
-    if (now !== below) setBelow(now);
+    const now = look();
+    if (now !== inside) setInside(now);
   });
-  return below;
+  return inside;
 }
 
 /** Runs input and prediction first, then places the orbit camera. */
@@ -186,20 +196,21 @@ function Contacts() {
 }
 
 /** The scene's groups, by name, for `Prepare`. */
-const ABOVE = ['sun', 'above', 'rain'];
+const PARTS = ['sun', 'above', 'rain', 'crypt', 'mine', 'shop', 'entities'];
 
 /**
- * Compiles what a place under the ground needs, lit as it will be there. Shaders depend on how many
+ * Compiles what a place indoors needs, lit as it will be there. Shaders depend on how many
  * lights there are, so without this the first step inside would stall while they are built.
  */
-function Prepare({ place }: { place: Below }) {
+function Prepare({ place }: { place: Inside }) {
   const { gl, scene, camera } = useThree();
   useEffect(() => {
     const named = (n: string) => scene.getObjectByName(n)!;
-    const parts = [...ABOVE, 'crypt', 'mine'].map(named);
+    const parts = PARTS.map(named);
     const was = parts.map((o) => o.visible);
-    for (const o of parts) o.visible = o.name === place;
-    for (const o of [named(place), named('entities')]) {
+    const shows = place === 'shop' ? ['shop'] : [place, 'entities'];
+    for (const o of parts) o.visible = shows.includes(o.name);
+    for (const o of shows.map(named)) {
       // Its lights are counted with the rest of the scene's; compile() would count them twice.
       gl.compile(Object.create(o, { traverseVisible: { value: () => {} } }), camera, scene);
     }
@@ -209,7 +220,7 @@ function Prepare({ place }: { place: Below }) {
 }
 
 /** The rooms under the ground load once everything else has, since getting to them takes a while. */
-function Underground({ below }: { below: Below | null }) {
+function Underground({ below }: { below: Inside | null }) {
   const { done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
   return PLACES.map(([place, Rooms]) => (
     <group key={place} name={place} visible={below === place}>
@@ -227,8 +238,31 @@ const PLACES = [
   ['mine', MineInterior],
 ] as const;
 
+/** Only there for as long as a new game is beginning. */
+function Beginning({ shown }: { shown: boolean }) {
+  const { done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
+  const opening = useUi((u) => u.opening !== null);
+  return (
+    <>
+      <group name="shop" visible={shown}>
+        {done && opening && (
+          <Suspense fallback={null}>
+            <Shop shown={shown} />
+            <Prepare place="shop" />
+            <ShopReady />
+          </Suspense>
+        )}
+      </group>
+      {opening && <Tunnel />}
+    </>
+  );
+}
+
+/** Light from no lamp in particular. */
+const DIM: Record<Inside, number> = { mine: 1.25, crypt: 0.55, shop: 1.3 };
+
 export function Scene() {
-  const below = useBelow();
+  const below = useInside();
   return (
     <>
       {/* A break in the overcast: a warm sun over cooler, weaker sky light, so that shapes turn from light to shade, and mist that eats the treeline. Below, only firelight. */}
@@ -237,7 +271,7 @@ export function Scene() {
       <hemisphereLight
         color={below ? '#b9c6d2' : '#a9c0da'}
         groundColor="#4a463a"
-        intensity={below === 'mine' ? 1.25 : below ? 0.55 : 2}
+        intensity={below ? DIM[below] : 2}
       />
       <Exposure below={!!below} />
       <Sun visible={!below} />
@@ -257,11 +291,12 @@ export function Scene() {
         </group>
         <Contacts />
         <Underground below={below} />
-        <group name="entities">
+        <group name="entities" visible={below !== 'shop'}>
           <Entities />
         </group>
         <SceneReady />
       </Suspense>
+      <Beginning shown={below === 'shop'} />
       <group name="rain" visible={!below}>
         <Drizzle />
       </group>

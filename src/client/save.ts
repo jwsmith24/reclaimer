@@ -76,7 +76,7 @@ export function play(from: Save | null) {
 
 /** How far a save has come, in a few words. */
 export function describeSave(s: Save): string {
-  const done = [s.flags.fireLit ? 'Fire lit' : 'Fire still cold', Object.values(s.sent).some((n) => n) && `${Object.values(s.sent).reduce((a, n) => a + n, 0)} of ${config.zone.order.lines.reduce((a, l) => a + l.count, 0)} sent home`, s.flags.waystoneFound && 'waystone found', s.flags.ogreDefeated && 'ogre defeated'].filter((x) => x !== false);
+  const done = [s.flags.fireLit ? 'Fire lit' : 'Fire still cold', Object.values(s.sent).some((n) => n) && `${Object.values(s.sent).reduce((a, n) => a + n, 0)} of ${config.zone.order.lines.reduce((a, l) => a + l.count, 0)} sent`, s.flags.waystoneFound && 'waystone found', s.flags.ogreDefeated && 'ogre defeated'].filter((x) => x !== false);
   return done.join(', ');
 }
 

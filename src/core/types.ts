@@ -35,7 +35,7 @@ export const EQUIP_SLOTS = ['mainHand', 'offHand', 'ranged', 'head', 'chest', 'n
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 /** Things that open other things. They can't be stashed, or worn. */
 export type KeyId = 'mineKey';
-/** Things buried with the dead. No use as they are: they are carried home and broken down. */
+/** Things buried with the dead. No use as they are: they are carried to camp and broken down. */
 export const RELICS = ['burialBuckle', 'burialSword'] as const;
 export type RelicId = (typeof RELICS)[number];
 /** Cooked at the campfire, carried, and eaten for a while of extra strength. */
@@ -213,7 +213,7 @@ export interface StructureEntity extends BaseEntity {
   type: 'structure';
   structure: StructureKind;
   name: string;
-  /** Nothing to do here, or not yet: an opened tomb or strongbox, no crate from home, or a job that is done. */
+  /** Nothing to do here, or not yet: an opened tomb or strongbox, no crate from the mage, or a job that is done. */
   spent?: boolean;
   /** A part of the camp that has yet to be put up. */
   unbuilt?: boolean;
@@ -267,9 +267,9 @@ export interface GameState {
   felledTrees: Record<number, number>;
   map: MapState;
   flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; waystoneFound: boolean; fireLit: boolean; orderFilled: boolean };
-  /** How much of each thing home asked for has gone. */
+  /** How much of each thing the mage asked for has gone. */
   sent: Partial<Record<Material, number>>;
-  /** Crates from home still to be opened, by what each was sent in return for. */
+  /** Crates from the mage still to be opened, by what each was sent in return for. */
   parcels: Material[];
   /** Where the waystone took you from, until it takes you back. */
   waymark: { pos: Vec2; yaw: number } | null;
@@ -318,7 +318,7 @@ export type Intent =
   | { type: 'order'; entityId: string; shop: ShopId; output: Wares }
   /** Puts up a part of the camp, of the bag and the stash together. */
   | { type: 'build'; entityId: string; structureId: string }
-  /** Sends some of what was ordered home, out of the bag and the stash together. */
+  /** Sends the mage some of what he ordered, out of the bag and the stash together. */
   | { type: 'send'; entityId: string; material: Material; count: number }
   /** Breaks down what is in a bag slot, all of it, for the materials in it. `item` guards against the slot having changed since the click. */
   | { type: 'salvage'; entityId: string; shop: ShopId; bagIndex: number; item: ItemId }

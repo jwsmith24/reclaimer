@@ -100,7 +100,11 @@ onGameEvent((e: GameEvent) => {
       return play('done', { volume: 0.4 });
     case 'blow': {
       const last = e.left === 0 ? 1.15 : 1;
-      if (e.kind === 'forge') return play('smith', { volume: 0.4 });
+      if (e.kind === 'forge') {
+        // The mage's hammer comes down half a beat later.
+        if (e.left && gameStore.get()!.flags.orderFilled) play('smith', { volume: 0.22, pitch: 1.3, delay: config.player.swingSeconds / 2 });
+        return play('smith', { volume: 0.4 });
+      }
       if (e.kind === 'brew') return play('sew', { volume: 0.35, pitch: 0.55 });
       if (e.kind === 'build') return play('hammer', { volume: 0.45 });
       if (e.lucky) play('done', { volume: 0.3, pitch: 1.4 });
@@ -134,10 +138,10 @@ onGameEvent((e: GameEvent) => {
     case 'parcelOpened':
       playTune('victory', { volume: 0.7, over: true });
       play('chest', { volume: 0.6 });
-      // The anvil comes down at the forge.
+      // The hammer is off to the forge, and gives the anvil a knock.
       if (e.material !== 'heartwood') return;
-      play('slam', { volume: 0.7, delay: GIFT.lands / 1000 });
-      return play('smith', { volume: 0.5, delay: GIFT.lands / 1000 });
+      play('swing', { volume: 0.5, pitch: 0.8, delay: GIFT.goes / 1000 });
+      return play('smith', { volume: 0.5, pitch: 1.15, delay: GIFT.lands / 1000 });
     case 'salvaged':
       return play(e.shop === 'forge' ? 'smith' : 'hammer', { volume: 0.4 });
     case 'travelled':

@@ -733,7 +733,7 @@ const STRUCTURE_TIP: Partial<Record<StructureKind, string>> = {
   campfire: 'Cook food, or brew potions with a cauldron',
   shop: 'Make gear',
   map: 'See what you have explored',
-  crate: 'Send materials home',
+  crate: 'Send to the mage',
   parcel: 'Open it',
   tent: 'You wake here when you die',
 };

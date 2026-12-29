@@ -111,7 +111,7 @@ describe('putting up the camp', () => {
     p().made = ['ironAxe'];
     const again = reopened();
     expect((again.state.entities.forge as StructureEntity).unbuilt).toBe(false);
-    // Only the crate from home, which has not been sent.
+    // Only the crate from the mage, which has not been sent.
     expect([...again.world.missing]).toEqual(['parcel']);
     expect(again.state.sent).toMatchObject({ heartwood: 5 });
     expect(again.state.entities[again.state.playerId]).toMatchObject({ xp: { mining: 77 }, made: ['ironAxe'] });
@@ -228,7 +228,7 @@ describe('making things', () => {
     expect(told('made')).toHaveLength(0);
   });
 
-  it('can do more with the anvil from home', () => {
+  it('can do more with the hammer from the mage', () => {
     p().xp.smithing = 1000;
     make('darkIronBlade');
     expect(told('made')).toHaveLength(0);
@@ -306,7 +306,7 @@ describe('heartwood', () => {
     run(2);
   };
 
-  it('goes home by the crate, never more than was asked for, and brings an anvil', () => {
+  it('goes to the mage by the crate, never more than was asked for, and brings a hammer', () => {
     const [{ material: m, count }] = game.cfg.zone.order.lines;
     p().bag[0] = { item: m, count: 2 };
     game.handle({ type: 'send', entityId: p().id, material: m, count: 2 });
@@ -340,7 +340,7 @@ describe('heartwood', () => {
     expect(reopened().state).toMatchObject({ parcels: [], flags: { orderFilled: true }, entities: { parcel: { spent: true } } });
   });
 
-  it('is one line of the order, and dark iron the other, which brings a sturdy pack', () => {
+  it('is one line of the order, and dark iron the other, which brings a bottomless pack', () => {
     beside(thing('crate').pos);
     const send = (material: Material) => game.handle({ type: 'send', entityId: p().id, material, count: 99 });
     Object.assign(game.state.stash, { heartwood: 20, darkIron: 20, wood: 5 });

@@ -1,6 +1,7 @@
 // Client-side view of the game: the latest snapshot from the core, an event
 // bus, and local UI state. The HUD and renderer read from here and only ever
 // change the game by sending intents through the channel.
+import type { Beat } from './opening';
 import { useSyncExternalStore } from 'react';
 import { createLocalChannel, type Channel } from '../core/channel';
 import { Game } from '../core/game';
@@ -78,7 +79,11 @@ export interface UiState {
   helpOpen: boolean;
   /** Played with fingers rather than a mouse. */
   touch: boolean;
-  /** Stepping out of the gate, at the very start. */
+  /** What the mage is saying, in his shop at the very start, or that you are on your way through his gate. */
+  opening: Beat | null;
+  /** His shop has loaded. */
+  shopReady: boolean;
+  /** Stepping out of the gate, right after that. */
   arriving: boolean;
   /** Moving at a walk rather than a run. Sprinting overrides it. */
   walking: boolean;
@@ -102,6 +107,8 @@ export const uiStore = createStore<UiState>({
   debugOpen: false,
   helpOpen: !touchFirst,
   touch: touchFirst,
+  opening: null,
+  shopReady: false,
   arriving: false,
   walking: false,
   drawn: false,

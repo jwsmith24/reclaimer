@@ -672,16 +672,38 @@ def forge():
         b.block(G(0.7 + math.sin(a) * 0.3, 0.57, 0.1 + math.cos(a) * 0.24), (0.14, 0.1, 0.08), shade(WOOD, 1.1), rnd, a, 0.1)
     save(b, "lump_anvil")
 
-    b = Builder()  # and the real thing, made at home by people who have done it before
-    new = (0.115, 0.120, 0.132)
-    for y, w, d in ((0.59, 0.50, 0.38), (0.655, 0.38, 0.28), (0.71, 0.27, 0.19), (0.765, 0.30, 0.20)):
-        b.box(G(0.7 - w / 2, y, 0.1), G(0.7 + w / 2, y, 0.1), d, 0.08, new, 1)
-    b.box(G(0.36, 0.85, 0.1), G(1.08, 0.85, 0.1), 0.26, 0.12, new, 2)
-    b.box(G(0.44, 0.918, 0.1), G(1.08, 0.918, 0.1), 0.255, 0.022, (0.34, 0.35, 0.37), 2)
-    b.tube([G(0.40, 0.855, 0.1), G(0.22, 0.872, 0.1), G(0.06, 0.89, 0.1), G(-0.06, 0.90, 0.1)], [0.105, 0.09, 0.055, 0.012], 10, (0.20, 0.205, 0.22))
-    for x in (0.52, 0.88):  # spiked down
-        b.tube([G(x, 0.62, 0.28), G(x, 0.66, 0.28)], [0.022, 0.03], 6, STEEL)
-    save(b, "steel_anvil", floor=0.6)
+
+def hammer():
+    """What the mage sends for the heartwood: a smith's hammer that nobody needs to hold. It stands on the end of its haft, with its middle at the origin."""
+    b = Builder()
+    dark, bright = of("metal", (0.090, 0.082, 0.120)), of("metal", (0.330, 0.200, 0.060))
+    b.tube([G(0, y, 0) for y in (-0.42, -0.20, 0.05, 0.20, 0.33)], [0.034, 0.027, 0.024, 0.027, 0.024], 9, of("wood", (0.150, 0.062, 0.030)), 0.05)
+    for y in (-0.36, -0.31, -0.26, -0.21):
+        b.tube([G(0, y, 0), G(0, y + 0.028, 0)], [0.036, 0.035], 9, of("leather", (0.060, 0.034, 0.022)))
+    b.tube([G(0, -0.45, 0), G(0, -0.42, 0)], [0.026, 0.040], 9, bright)
+    b.box(G(-0.17, 0.27, 0), G(0.17, 0.27, 0), 0.130, 0.140, dark, 3)
+    for s in (-1, 1):
+        b.box(G(s * 0.15, 0.27, 0), G(s * 0.215, 0.27, 0), 0.165, 0.175, dark, 1)
+        b.box(G(s * 0.135, 0.27, 0), G(s * 0.152, 0.27, 0), 0.150, 0.160, bright, 1)
+        b.box(G(s * 0.212, 0.27, 0), G(s * 0.222, 0.27, 0), 0.145, 0.155, STEEL, 1)
+    b.tube([G(0, 0.33, 0), G(0, 0.36, 0)], [0.036, 0.020], 9, bright)
+    save(b, "hammer", ground=False, floor=0.6)
+
+
+def pack():
+    """And for the dark iron: a pack, with more room in it than there is of it. Its middle is at the origin."""
+    b, rnd = Builder(), random.Random(8)
+    hide, flap, strap = of("leather", (0.125, 0.066, 0.034)), of("leather", (0.085, 0.043, 0.024)), of("leather", (0.050, 0.029, 0.019))
+    lump(b, G(0, -0.05, 0), 0.25, 0.31, 0.155, hide, rnd, 0.06, 10, 18)
+    lump(b, G(0, 0.20, 0.03), 0.235, 0.10, 0.165, flap, rnd, 0.05, 8, 18)
+    for s in (-1, 1):
+        lump(b, G(s * 0.245, -0.14, 0.02), 0.075, 0.13, 0.095, shade(hide, 0.85), rnd, 0.05, 7, 12)
+        b.tube([G(s * 0.10, 0.27, 0.10), G(s * 0.105, 0.19, 0.195), G(s * 0.105, 0.06, 0.185), G(s * 0.105, -0.04, 0.165)], [0.018] * 4, 6, strap)
+        b.box(G(s * 0.105 - 0.026, 0.05, 0.205), G(s * 0.105 + 0.026, 0.05, 0.205), 0.018, 0.050, GOLD_DARK, 1)
+    b.log(G(-0.27, 0.335, -0.01), G(0.27, 0.335, -0.01), 0.075, 0.075, CANVAS, 12, 0.05, 4, shade(CANVAS, 0.55))
+    for s in (-1, 1):
+        b.tube([G(s * 0.15 + math.sin(0) * 0, 0.335 + 0.079 * math.cos(a), -0.01 + 0.079 * math.sin(a)) for a in [k / 10 * math.tau for k in range(11)]], [0.011] * 11, 5, strap)
+    save(b, "pack", ground=False, floor=0.6)
 
 
 def hide(name, color, spine):
@@ -1440,7 +1462,7 @@ def gate():
     save(b, "gate", ground=False)
 
 
-ALL = (gate, camp_fire, chest, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, workbench, cauldron, map_table, mine, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
+ALL = (gate, camp_fire, chest, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, hammer, pack, workbench, cauldron, map_table, mine, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

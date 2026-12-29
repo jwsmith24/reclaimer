@@ -253,6 +253,34 @@ export function splash(volume: number, delay = 0) {
   source.onended = () => g.disconnect();
 }
 
+/** Wind going past faster and faster, from one moment to another, in seconds. Gives back a way to cut it short. */
+export function rush(from: number, until: number) {
+  if (!mixer || mixer.ctx.state !== 'running') return () => {};
+  const { ctx } = mixer;
+  const [start, end] = [ctx.currentTime + from, ctx.currentTime + until];
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const d = buffer.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+  const band = ctx.createBiquadFilter();
+  band.type = 'bandpass';
+  band.Q.value = 1.1;
+  band.frequency.setValueAtTime(180, start);
+  band.frequency.exponentialRampToValueAtTime(1100, end);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, start);
+  g.gain.linearRampToValueAtTime(0.32, start + 0.5);
+  g.gain.linearRampToValueAtTime(0.5, end - 0.5);
+  g.gain.linearRampToValueAtTime(0, end);
+  source.connect(band).connect(g).connect(mixer.effects);
+  source.start(start);
+  source.stop(end);
+  source.onended = () => g.disconnect();
+  return () => source.stop();
+}
+
 /**
  * The music makes way for one of these, and only one plays at a time: two things worth a fanfare in one moment get the first.
  * With `over` it is a small sound that plays over whatever else there is.

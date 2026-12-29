@@ -25,9 +25,9 @@ const PERK_ICON: Record<Exclude<PerkKind, 'recipe'>, ReactNode> = {
   rare: MAT_ICON.moonfin,
 };
 
-/** What a perk is to the player: a recipe home has not sent the anvil for doesn't say what it is. */
+/** What a perk is to the player: a recipe the mage has not sent the hammer for doesn't say what it is. */
 export function perkShown(p: Perk, s: GameState) {
-  if (!holds(p.when, s)) return { icon: <LockIcon />, name: 'Secret recipe', text: 'Send home all the heartwood to unlock it' };
+  if (!holds(p.when, s)) return { icon: <LockIcon />, name: 'Secret recipe', text: 'Send the mage all the heartwood to unlock it' };
   return { icon: p.kind === 'recipe' ? MAT_ICON[p.item!] : PERK_ICON[p.kind], name: p.name, text: p.text };
 }
 
