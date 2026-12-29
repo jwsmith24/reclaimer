@@ -44,7 +44,7 @@ test('heartwood is chopped in the north, sent home in the crate, and answered wi
     game.placePlayer(game.state.entities['player-1'] as Parameters<typeof game.placePlayer>[0], { x: trees[treeIndex].x + 1.8, z: trees[treeIndex].z }, -Math.PI / 2);
     game.handle({ type: 'interact', entityId: 'player-1', treeIndex });
   });
-  await expect.poll(async () => (await play.state()).bag, { timeout: 15_000 }).toEqual(['ironAxe 1', 'heartwood 2', 'heartwood 1']);
+  await expect.poll(async () => (await play.state()).bag, { timeout: 15_000 }).toEqual(['ironAxe 1', 'heartwood 3']);
   await play.use('crate', 'Send');
   await play.say('Send all 3 Heartwood');
   await expect(play.modal).toContainText('3 of 12');
