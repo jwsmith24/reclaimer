@@ -113,6 +113,33 @@
     "verb": "Making",
     "makes": [
       {
+        "output": "bandage",
+        "count": 3,
+        "input": {
+          "herb": 2,
+          "pelt": 1
+        },
+        "xp": 8
+      },
+      {
+        "output": "healthTonic",
+        "count": 2,
+        "input": {
+          "herb": 3,
+          "wood": 1
+        },
+        "xp": 10
+      },
+      {
+        "output": "energyTonic",
+        "count": 2,
+        "input": {
+          "herb": 2,
+          "meat": 1
+        },
+        "xp": 10
+      },
+      {
         "output": "wolfhideHelmet",
         "input": {
           "pelt": 3

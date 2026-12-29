@@ -3,7 +3,7 @@
 // overlay projects registered HTML elements onto the canvas.
 import * as THREE from 'three';
 import { config, gameStore, onGameEvent } from './store';
-import { isFood, isGear, isMaterial, isRelic } from '../core/types';
+import { isFood, isGear, isMaterial, isRelic, isSupply } from '../core/types';
 
 interface Anchor {
   el: HTMLElement;
@@ -114,6 +114,9 @@ onGameEvent((e) => {
     case 'healed':
       if (Math.round(e.amount) > 0) overlay.spawn(e.targetId, `+${Math.round(e.amount)}`, 'fct-heal');
       return;
+    case 'energized':
+      overlay.spawn(e.targetId, `+${Math.round(e.amount)} energy`, 'fct-energy');
+      return;
     case 'missed':
       overlay.spawn(e.targetId, e.text, 'fct-miss');
       return;
@@ -124,7 +127,7 @@ onGameEvent((e) => {
       overlay.spawn(e.targetId, 'Interrupted!', 'fct-interrupt big', 3.6);
       return;
     case 'itemAdded':
-      overlay.spawn(e.entityId, e.item === 'arrow' ? `+${e.count} Arrows` : isMaterial(e.item) ? `+${e.count} ${LABEL[e.item] ?? e.item}` : `+ ${isGear(e.item) ? config.items.gear[e.item].name : (isFood(e.item) ? config.items.food[e.item] : isRelic(e.item) ? config.items.relics[e.item] : config.items.keys[e.item]).name}`, 'fct-loot', 2.5);
+      overlay.spawn(e.entityId, e.item === 'arrow' ? `+${e.count} Arrows` : isSupply(e.item) ? `+${e.count} ${config.items.supplies[e.item].name}` : isMaterial(e.item) ? `+${e.count} ${LABEL[e.item] ?? e.item}` : `+ ${isGear(e.item) ? config.items.gear[e.item].name : (isFood(e.item) ? config.items.food[e.item] : isRelic(e.item) ? config.items.relics[e.item] : config.items.keys[e.item]).name}`, 'fct-loot', 2.5);
       return;
     case 'salvaged':
       Object.entries(e.into).forEach(([m, n], i) => overlay.spawn(s.playerId, `+${n} ${LABEL[m] ?? m}`, 'fct-loot', 2.5 - i * 0.25));

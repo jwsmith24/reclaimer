@@ -38,6 +38,7 @@ A short scene-setting card greets you once the world loads; give a name (or leav
 | 1–5 | Strike, Hamstring, Heavy Swing, Bandage, Kick (interrupt) |
 | 6 | Waystone: go to camp from anywhere, and use it again at camp to go back (while wearing it) |
 | 7 | Shoot an arrow, up to 22 m (once you have a bow and arrows) |
+| 8, 9 | Health Tonic, Energy Tonic, while you have some |
 | E | Interact with the nearest thing |
 | Esc | Clear target, cancel cast, close panels |
 | M | Hex map |
@@ -100,7 +101,7 @@ Tips:
 
 - Abilities need your target within melee range and roughly in front of you (a 120° cone). With nothing selected, an ability picks the nearest enemy in range. Auto-attack runs whenever you are in range and facing your target.
 - Moving cancels Shoot, Bandage, and work of any kind, but not Heavy Swing. Taking damage breaks work and Bandage.
-- Bandage costs one herb from your bag. The chest takes materials and cooked food. At the chest, click a stack to send it across, whole, by half or one at a time, or drag it to where you want it. Depositing never takes your gear. What you are wearing can't be broken down: take it off first.
+- Bandages are made at the workbench, three at a time, out of two herbs and a pelt, and Bandage uses one from your bag. Tonics are made there too, two at a time: a Health Tonic (three herbs and a wood) or an Energy Tonic (two herbs and a meat) gives back 30% at once, even in a fight, and then neither can be drunk for 30 seconds. The chest takes materials, cooked food, bandages and tonics. At the chest, click a stack to send it across, whole, by half or one at a time, or drag it to where you want it. Depositing never takes your gear. What you are wearing can't be broken down: take it off first.
 - Wolves and goblins can drop herbs, wolf pelts, and wolf meat. Goblin archers can also drop their bow and some arrows, which is the cheap way into archery. The crypt's dead drop grave goods, which are only good for melting down. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the creature respawns.
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
 - Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood. The ones with heartwood glow amber.

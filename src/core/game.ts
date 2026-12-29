@@ -27,7 +27,7 @@ import type {
   StructureEntity,
   Vec2,
 } from './types';
-import { EQUIP_SLOTS, isFood, isGear, isMaterial, isStored, SKILLS, STORED, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
+import { EQUIP_SLOTS, isFood, isGear, isMaterial, isStored, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { makeSave, type Save } from './save';
 import { dist, forward, inRect, isFacing, mulberry32, World, yawTo } from './world';
 
@@ -634,11 +634,13 @@ export class Game {
       if (ab.arrowCost && !this.world.clearShot(p.pos, t.pos)) return this.error(p, 'There is no clear shot');
     }
     if (p.energy < ab.energyCost) return this.error(p, 'Not enough energy');
-    if (ab.herbCost && bagCount(p.bag, 'herb') < ab.herbCost) return this.error(p, 'You need a herb in your bag');
+    if (ab.uses && !bagCount(p.bag, ab.uses)) return this.error(p, 'You have none left. Make some at the workbench');
     if (ab.arrowCost && arrowsOf(p) < ab.arrowCost) return this.error(p, 'You are out of arrows');
     if (id === 'waystone' && this.isEngaged(p)) return this.error(p, "You can't do that in combat");
     if (id === 'waystone' && this.inCamp(p) && !this.state.waymark) return this.error(p, 'You are already at camp');
     if (ab.healPercent && p.hp >= p.maxHp) return this.error(p, 'You are already at full health');
+    if (ab.energyPercent && p.energy >= p.maxEnergy) return this.error(p, 'You are already at full energy');
+    if (ab.uses) bagRemove(p.bag, ab.uses, 1);
 
     if (!ab.offGcd) {
       p.gcdUntil = now + this.cfg.abilities.gcd * 1000;
@@ -646,13 +648,14 @@ export class Game {
     }
     // The waystone only needs a rest once it has taken you somewhere.
     if (ab.cooldown && id !== 'waystone') p.cooldowns[id] = now + ab.cooldown * 1000;
+    // One tonic at a time, whichever it is.
+    if (id === 'healthTonic' || id === 'energyTonic') p.cooldowns.healthTonic = p.cooldowns.energyTonic = p.cooldowns[id];
 
     if (ab.castTime <= 0) {
       p.energy -= ab.energyCost;
       this.applyAbility(p, id);
       return;
     }
-    if (ab.herbCost) bagRemove(p.bag, 'herb', ab.herbCost);
     p.cast = {
       kind: ab.channel ? 'channel' : 'cast',
       name: ab.name,
@@ -667,6 +670,11 @@ export class Game {
   private applyAbility(p: PlayerEntity, id: AbilityId) {
     const ab = this.cfg.abilities.abilities[id];
     if (ab.healPercent) return this.healPlayer(p, Math.round(ab.healPercent * p.maxHp), ab.name);
+    if (ab.energyPercent) {
+      const amount = Math.min(ab.energyPercent * p.maxEnergy, p.maxEnergy - p.energy);
+      p.energy += amount;
+      return this.emit({ type: 'energized', targetId: p.id, amount, ability: ab.name });
+    }
     const t = this.entity(p.targetId);
     if (!t || t.type !== 'enemy') return;
     const dmg = Math.round(this.variance(this.weaponDamage(p, ab.weaponSlot) * (ab.weaponMultiplier ?? 0)));
@@ -1735,7 +1743,7 @@ export class Game {
     return !!s && !(s.type === 'structure' && s.unbuilt) && dist(s.pos, p.pos) <= range;
   }
 
-  /** All the materials at once. Food is left in the bag, to be put away by hand. */
+  /** All the materials at once. Food and supplies are left in the bag, to be put away by hand. */
   private deposit(p: PlayerEntity) {
     if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the chest');
     let n = 0;
@@ -1766,7 +1774,7 @@ export class Game {
     };
     if (typeof to === 'string') {
       // Wherever in the stash it is put down, it goes with its own kind.
-      if (!isStored(item)) return this.error(p, 'Only materials and food go in the chest');
+      if (!isStored(item)) return this.error(p, 'Gear stays with you. Only materials, food and supplies go in the chest');
       if (typeof from === 'string') return;
       take(count);
       stash[item] += count;
@@ -1846,6 +1854,7 @@ export class Game {
         this.state.stash.pelt += 10;
         this.state.stash.silk += 8;
         this.state.stash.meat += 4;
+        for (const x of SUPPLIES) this.state.stash[x] += 5;
         this.state.stash.heartwood += 20;
         this.state.stash.darkIron += 20;
         this.emit({ type: 'notice', message: 'Debug: materials added to the stash.', tone: 'info' });

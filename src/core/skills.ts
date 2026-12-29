@@ -1,6 +1,6 @@
 // What the player has learned by doing, and what it is good for.
 import type { GameConfig, NodeConfig, ShopConfig, WareConfig } from './config';
-import { isGear, isUpgrade, type GearId, type PlayerEntity, type SkillId, type UpgradeId, type Wares } from './types';
+import { isGear, isSupply, isUpgrade, type GearId, type PlayerEntity, type SkillId, type UpgradeId, type Wares } from './types';
 
 export const MAX_LEVEL = (cfg: GameConfig) => cfg.skills.xpForLevel.length;
 
@@ -97,7 +97,7 @@ export function perksOf(skill: SkillId, cfg: GameConfig): Perk[] {
     if (shop.skill !== skill) continue;
     for (const { output: item, level, when } of shop.makes) {
       if (!level) continue;
-      const name = isGear(item) ? cfg.items.gear[item].name : isUpgrade(item) ? cfg.items.upgrades[item].name : cfg.items.ammo.arrow.name;
+      const name = isGear(item) ? cfg.items.gear[item].name : isUpgrade(item) ? cfg.items.upgrades[item].name : isSupply(item) ? cfg.items.supplies[item].name : cfg.items.ammo.arrow.name;
       perks.push({ level, kind: 'recipe', name, text: 'New recipe', item, when });
     }
   }

@@ -328,3 +328,25 @@ test('cooked food goes in the chest and comes back out', async ({ play }) => {
   await play.press(play.modal.getByRole('button', { name: 'Roast Wolf in the chest' }));
   await expect.poll(async () => (await play.state()).bag).toEqual(['roastMeat 2']);
 });
+
+test('bandages are made at the workbench and used from the bag, and a tonic from the bar', async ({ play, page }) => {
+  await play.start();
+  await play.give([], { herb: 2, pelt: 1 });
+  await play.use('workbench', 'Craft');
+  await play.make('Bandages');
+  await expect.poll(async () => (await play.state()).bag).toEqual(['bandage 3']);
+  await expect(page.locator('.ability.bandage .ability-count')).toHaveText('3');
+  // Out of camp, where nothing else heals
+  await play.stand(0, 25);
+  const hurt = () => page.evaluate(() => void ((window.__reclaimer.game.state.entities['player-1'] as { hp: number }).hp = 60));
+  await expect(page.locator('.ability.healthTonic')).toHaveCount(0);
+  await play.give([{ item: 'bandage', count: 3 }, { item: 'healthTonic', count: 2 }]);
+  await hurt();
+  await play.press(page.locator('.ability.healthTonic'));
+  await expect.poll(async () => (await play.state()).bag).toEqual(['bandage 3', 'healthTonic 1']);
+  expect((await play.state()).hp).toBeGreaterThan(120);
+  await hurt();
+  await play.openBag();
+  await play.press(page.locator('.bag-slot[aria-label="Bandages"]'));
+  await expect.poll(async () => (await play.state()).bag).toEqual(['bandage 2', 'healthTonic 1']);
+});

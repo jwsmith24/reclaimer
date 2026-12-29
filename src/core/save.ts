@@ -3,7 +3,7 @@
 // old saves too. Whatever is read back is checked, since it may be old or edited.
 import { stackCap } from './bag';
 import type { GameConfig } from './config';
-import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic, STORED, SKILLS, UPGRADES } from './types';
+import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isGear, isRelic, isStored, STORED, SKILLS, UPGRADES } from './types';
 import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
@@ -136,7 +136,7 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
   }
 
   const isItem = (v: unknown): v is ItemId =>
-    typeof v === 'string' && (isMaterial(v as ItemId) || isGear(v as ItemId) || isRelic(v as ItemId) || isFood(v as ItemId) || v === 'arrow' || Object.hasOwn(cfg.items.keys, v));
+    typeof v === 'string' && (isStored(v as ItemId) || isGear(v as ItemId) || isRelic(v as ItemId) || v === 'arrow' || Object.hasOwn(cfg.items.keys, v));
   const slot = (v: unknown): BagSlot | null => {
     const { item, count } = obj(v);
     return isItem(item) && int(count) > 0 ? { item, count: Math.min(int(count), stackCap(item, cfg.player.stackSize)) } : null;

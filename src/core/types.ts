@@ -41,16 +41,20 @@ export type RelicId = (typeof RELICS)[number];
 /** Cooked at the campfire, carried, and eaten for a while of extra strength. */
 export const FOODS = ['roastMeat'] as const;
 export type FoodId = (typeof FOODS)[number];
+/** Made at the workbench, and used up by an ability. */
+export const SUPPLIES = ['bandage', 'healthTonic', 'energyTonic'] as const;
+export type SupplyId = (typeof SUPPLIES)[number];
 /** What the camp chest holds. Everything else stays with you. */
-export type Stored = Material | FoodId;
-export const STORED: Stored[] = [...MATERIALS, ...FOODS];
+export type Stored = Material | FoodId | SupplyId;
+export const STORED: Stored[] = [...MATERIALS, ...FOODS, ...SUPPLIES];
 /** Shot from a bow. They stay in the bag: the stash does not take them. */
 export type AmmoId = 'arrow';
-/** Anything a bag slot can hold. Only materials, relics, food and arrows stack. */
-export type ItemId = Material | GearId | RelicId | FoodId | KeyId | AmmoId;
+/** Anything a bag slot can hold. Only materials, relics, food, supplies and arrows stack. */
+export type ItemId = Material | GearId | RelicId | FoodId | SupplyId | KeyId | AmmoId;
 export const isGear = (item: ItemId | UpgradeId): item is GearId => (GEAR as readonly string[]).includes(item);
 export const isRelic = (item: ItemId | UpgradeId): item is RelicId => (RELICS as readonly string[]).includes(item);
 export const isFood = (item: ItemId | UpgradeId): item is FoodId => (FOODS as readonly string[]).includes(item);
+export const isSupply = (item: ItemId | UpgradeId): item is SupplyId => (SUPPLIES as readonly string[]).includes(item);
 export const isStored = (item: ItemId | UpgradeId): item is Stored => (STORED as string[]).includes(item);
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
@@ -66,7 +70,7 @@ export interface BagSlot {
   count: number;
 }
 
-export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'waystone', 'shoot'] as const;
+export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'waystone', 'shoot', 'healthTonic', 'energyTonic'] as const;
 export type AbilityId = (typeof ABILITY_ORDER)[number];
 export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose';
 
@@ -355,6 +359,7 @@ export type GameEvent =
       auto: boolean;
     }
   | { type: 'healed'; targetId: string; amount: number; ability: string }
+  | { type: 'energized'; targetId: string; amount: number; ability: string }
   /** A blow caught on the shield. It did nothing. */
   | { type: 'blocked'; sourceId: string; targetId: string }
   | { type: 'ate'; entityId: string; item: FoodId }

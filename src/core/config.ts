@@ -11,7 +11,7 @@ import jobsJson from '../config/jobs.json';
 import itemsJson from '../config/items.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
-import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, UpgradeId, Vec2, Wares, When } from './types';
+import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, When } from './types';
 
 export interface GearConfig {
   name: string;
@@ -50,6 +50,7 @@ export interface ItemsConfig {
   food: Record<FoodId, { name: string; description: string; health: number; energyPerSecond: number; restMultiplier: number; seconds: number }>;
   keys: Record<KeyId, { name: string; description: string }>;
   ammo: Record<AmmoId, { name: string; description: string }>;
+  supplies: Record<SupplyId, { name: string; description: string }>;
   upgrades: Record<UpgradeId, UpgradeConfig>;
   /** What you can make at the campfire, paid from the stash and the bag together. */
   campfireRecipes: RecipeConfig[];
@@ -69,7 +70,8 @@ export interface AbilityConfig {
   key: string;
   description: string;
   energyCost: number;
-  herbCost?: number;
+  /** One of these is used up, from the bag. */
+  uses?: SupplyId;
   /** Arrows used up with each shot. */
   arrowCost?: number;
   /** How likely each arrow that hits is to be found whole on the body. */
@@ -92,6 +94,7 @@ export interface AbilityConfig {
   slow?: number;
   slowDuration?: number;
   healPercent?: number;
+  energyPercent?: number;
 }
 
 export interface AbilitiesConfig {

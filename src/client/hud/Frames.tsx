@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { arrowsOf, bagCount, stackCap } from '../../core/bag';
-import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, PlayerEntity, StructureKind, UpgradeId, Wares } from '../../core/types';
-import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
+import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, PlayerEntity, StructureKind, SupplyId, UpgradeId, Wares } from '../../core/types';
+import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, isStored, isSupply, RELICS, SUPPLIES, UPGRADES } from '../../core/types';
 import { dist, inRect, isFacing } from '../../core/world';
 import { bestAxe, bestPick, pickTier } from '../../core/skills';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, stockOf, totalArmor } from '../../core/interact';
-import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, FistIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, EnergyTonicIcon, FistIcon, HealthTonicIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -179,7 +179,7 @@ function abilityProblem(s: GameState, id: AbilityId): string | null {
   const p = localPlayer(s)!;
   const ab = config.abilities.abilities[id];
   if (p.energy < ab.energyCost) return 'energy';
-  if (ab.herbCost && bagCount(p.bag, 'herb') < ab.herbCost) return 'herb';
+  if (ab.uses && !bagCount(p.bag, ab.uses)) return 'supply';
   if (ab.arrowCost && arrowsOf(p) < ab.arrowCost) return 'arrow';
   if (ab.needsTarget) {
     const range = ab.range ?? config.player.meleeRange;
@@ -194,16 +194,18 @@ function abilityProblem(s: GameState, id: AbilityId): string | null {
   return null;
 }
 
+/** Tonics only take up room on the bar while there are some to drink. */
+const isTonic = (id: AbilityId): id is 'healthTonic' | 'energyTonic' => id === 'healthTonic' || id === 'energyTonic';
+
 export function ActionBar() {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
   const now = useFrameNow(true);
-  const herbs = bagCount(p.bag, 'herb');
   const gcdLeft = Math.max(0, p.gcdUntil - now);
   const gcdTotal = config.abilities.gcd * 1000;
   return (
     <div className="action-bar">
-      {ABILITY_ORDER.filter((id) => hasAbility(p.equipment, id, config)).map((id) => {
+      {ABILITY_ORDER.filter((id) => hasAbility(p.equipment, id, config) && (!isTonic(id) || bagCount(p.bag, id) > 0)).map((id) => {
         const ab = config.abilities.abilities[id];
         const problem = abilityProblem(s, id);
         // Whichever is longer: the global cooldown or the ability's own.
@@ -224,7 +226,7 @@ export function ActionBar() {
             <span className="ability-icon">{ICONS[id]}</span>
             <span className="ability-key">{ab.key}</span>
             {ab.energyCost > 0 && <span className="ability-cost">{ab.energyCost}</span>}
-            {id === 'bandage' && <span className="ability-count">{herbs}</span>}
+            {ab.uses && <span className="ability-count">{bagCount(p.bag, ab.uses)}</span>}
             {ab.arrowCost && <span className="ability-count">{arrowsOf(p)}</span>}
             {sweep > 0 && <span className="cooldown" style={{ background: `conic-gradient(rgba(0,0,0,0.65) ${sweep}deg, transparent 0)` }} />}
             {cdLeft > 0 && <span className="cooldown-text">{shortTime(cdLeft)}</span>}
@@ -236,7 +238,7 @@ export function ActionBar() {
   );
 }
 
-const ICONS: Record<AbilityId, ReactNode> = { strike: <StrikeIcon />, hamstring: <HamstringIcon />, heavySwing: <HeavySwingIcon />, bandage: <BandageIcon />, kick: <BootIcon />, waystone: <WaystoneIcon />, shoot: <BowIcon /> };
+const ICONS: Record<AbilityId, ReactNode> = { strike: <StrikeIcon />, hamstring: <HamstringIcon />, heavySwing: <HeavySwingIcon />, bandage: <BandageIcon />, kick: <BootIcon />, waystone: <WaystoneIcon />, shoot: <BowIcon />, healthTonic: <HealthTonicIcon />, energyTonic: <EnergyTonicIcon /> };
 
 // --------------------------------------------------------------------------
 
@@ -252,6 +254,9 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   pelt: <PeltIcon />,
   meat: <MeatIcon />,
   roastMeat: <RoastIcon />,
+  bandage: <BandageIcon />,
+  healthTonic: <HealthTonicIcon />,
+  energyTonic: <EnergyTonicIcon />,
   silk: <SilkIcon />,
   heartwood: <HeartwoodIcon />,
   darkIron: <DarkIronIcon />,
@@ -288,6 +293,7 @@ const MAT_NAME = {
   heartwood: 'Heartwood',
   darkIron: 'Dark Iron',
   arrow: config.items.ammo.arrow.name,
+  ...Object.fromEntries(SUPPLIES.map((x) => [x, config.items.supplies[x].name])),
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
   ...Object.fromEntries(UPGRADES.map((u) => [u, config.items.upgrades[u].name])),
   ...Object.fromEntries(FOODS.map((f) => [f, config.items.food[f].name])),
@@ -330,15 +336,15 @@ export function BagPanel() {
               <div
                 key={i}
                 {...slotProps(i, s)}
-                className={`bag-slot ${gear || s?.item === 'arrow' || (s && isFood(s.item)) ? 'gear' : ''}`}
+                className={`bag-slot ${gear || s?.item === 'arrow' || (s && (isSupply(s.item) || isFood(s.item))) ? 'gear' : ''}`}
                 aria-label={s ? MAT_NAME[s.item] : 'Empty'}
-                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${partsTip(s.item)}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\nDrag to move it${s.count > 1 ? ', with the right button for half' : ''}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}${partsTip(s.item)}` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
-                onClick={gear || s?.item === 'arrow' ? () => sendIntent({ type: 'equip', bagIndex: i }) : s && isFood(s.item) ? () => sendIntent({ type: 'eat', bagIndex: i }) : undefined}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${partsTip(s.item)}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\nDrag to move it${s.count > 1 ? ', with the right button for half' : ''}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isSupply(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.supplies[s.item].description}\nClick to use, or press ${config.abilities.abilities[s.item].key}` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}${partsTip(s.item)}` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
+                onClick={gear || s?.item === 'arrow' ? () => sendIntent({ type: 'equip', bagIndex: i }) : s && isSupply(s.item) ? () => controller.cast(s.item as SupplyId) : s && isFood(s.item) ? () => sendIntent({ type: 'eat', bagIndex: i }) : undefined}
               >
                 {s && (
                   <>
                     <span className="slot-icon">{MAT_ICON[s.item]}</span>
-                    {(isMaterial(s.item) || isRelic(s.item) || isFood(s.item) || s.item === 'arrow') && <span className="slot-count">{s.count}</span>}
+                    {(isStored(s.item) || isRelic(s.item) || s.item === 'arrow') && <span className="slot-count">{s.count}</span>}
                   </>
                 )}
               </div>
@@ -707,7 +713,7 @@ export function Tooltip() {
 }
 
 const STRUCTURE_TIP: Partial<Record<StructureKind, string>> = {
-  stash: 'Store materials and food',
+  stash: 'Store materials, food and supplies',
   campfire: 'Cook food',
   shop: 'Make gear',
   map: 'See what you have explored',

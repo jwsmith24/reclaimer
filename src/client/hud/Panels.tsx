@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
 import type { BagSlot, DebugAction, DebugKey, Material, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
-import { isFood, isGear, isMaterial, isStored, isUpgrade, STORED } from '../../core/types';
+import { isFood, isGear, isMaterial, isStored, isSupply, isUpgrade, STORED } from '../../core/types';
 import { canWork, madeAtOnce } from '../../core/skills';
 import { holds, salvageOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
@@ -182,7 +182,7 @@ function StashPanel() {
   );
 }
 
-const statOf = (g: Wares) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : null);
+const statOf = (g: Wares) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? config.items.supplies[g].description : null);
 
 /** What can be made here, one thing at a time, and what can be broken down. */
 function ShopPanel({ id }: { id: ShopId }) {
@@ -853,6 +853,7 @@ export function HelpPanel() {
             ['1 – 5', 'Abilities'],
             ['6', 'Waystone, once you have it'],
             ['7', 'Shoot your bow'],
+            ['8 / 9', 'Drink a tonic, once you have some'],
             ['E / Shift+E', 'Use nearest / loot all'],
             ['Esc', 'Cancel or close'],
             ['K / M / B', 'Skills / map / bag'],

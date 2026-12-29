@@ -326,12 +326,12 @@ button.glow {
   }
 }
 .ability.bad-energy,
-.ability.bad-herb,
+.ability.bad-supply,
 .ability.bad-arrow {
   filter: saturate(0.3);
 }
 .ability.bad-energy::after,
-.ability.bad-herb::after,
+.ability.bad-supply::after,
 .ability.bad-arrow::after {
   content: '';
   position: absolute;
@@ -791,6 +791,9 @@ button.glow {
 .fct-heal {
   color: #6aff6a;
 }
+.fct-energy {
+  color: #ffd95a;
+}
 .fct-miss {
   color: #c8d8ff;
   font-size: 16px;
@@ -1137,6 +1140,17 @@ button.glow {
 /* Narrower still, the log would cover the first abilities. */
 @media (max-width: 1100px) {
   .combat-log {
+    bottom: 98px;
+  }
+}
+/* A full action bar is wider, so it needs the room sooner. */
+@media (max-width: 1520px) {
+  :root:has(.ability:nth-child(8)) .stance-bar {
+    bottom: 98px;
+  }
+}
+@media (max-width: 1350px) {
+  :root:has(.ability:nth-child(8)) .combat-log {
     bottom: 98px;
   }
 }

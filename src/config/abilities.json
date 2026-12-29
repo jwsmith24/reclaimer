@@ -38,9 +38,9 @@
     "bandage": {
       "name": "Bandage",
       "key": "4",
-      "description": "Heals 40% of your health over 6 seconds. Uses 1 herb. Moving or taking damage stops it.",
+      "description": "Heals 40% of your health over 6 seconds. Uses 1 bandage, made at the workbench. Moving or taking damage stops it.",
       "energyCost": 0,
-      "herbCost": 1,
+      "uses": "bandage",
       "castTime": 6,
       "channel": true,
       "healPercent": 0.4,
@@ -67,6 +67,30 @@
       "castTime": 3,
       "channel": true,
       "cooldown": 180,
+      "needsTarget": false
+    },
+    "healthTonic": {
+      "name": "Health Tonic",
+      "key": "8",
+      "description": "Restores 30% of your health at once, even in combat. Uses 1 health tonic, made at the workbench.",
+      "energyCost": 0,
+      "uses": "healthTonic",
+      "castTime": 0,
+      "offGcd": true,
+      "cooldown": 30,
+      "healPercent": 0.3,
+      "needsTarget": false
+    },
+    "energyTonic": {
+      "name": "Energy Tonic",
+      "key": "9",
+      "description": "Restores 30% of your energy at once, even in combat. Uses 1 energy tonic, made at the workbench.",
+      "energyCost": 0,
+      "uses": "energyTonic",
+      "castTime": 0,
+      "offGcd": true,
+      "cooldown": 30,
+      "energyPercent": 0.3,
       "needsTarget": false
     },
     "shoot": {

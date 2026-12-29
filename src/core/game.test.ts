@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from './config';
 import { Game } from './game';
+import { readSave } from './save';
 import type { DebugAction, EnemyEntity, GameEvent, ItemId, Material, NodeEntity, PlayerEntity, ShopId, Wares } from './types';
 
 function setup() {
@@ -201,7 +202,7 @@ describe('moving stacks', () => {
     // Whichever place it is dropped on
     move(1, 'ore', 3);
     expect(game.state.stash).toMatchObject({ wood: 16, ore: 4 });
-    expect(move(3, 'wood')).toEqual(['Only materials and food go in the chest']);
+    expect(move(3, 'wood')).toEqual(['Gear stays with you. Only materials, food and supplies go in the chest']);
     expect(move('wood', 3)).toEqual(['There is something else there']);
     expect(game.state.stash.wood).toBe(16);
   });
@@ -650,6 +651,62 @@ describe('stash', () => {
   });
 });
 
+describe('bandages', () => {
+  it('are made of herbs and a pelt, stack, and are used up one at a time', () => {
+    const { game, advance, p, teleport, make } = setup();
+    const cast = () => game.handle({ type: 'cast', entityId: p().id, ability: 'bandage' });
+    p().hp = 100;
+    p().bag[0] = { item: 'herb', count: 2 };
+    p().bag[1] = { item: 'pelt', count: 1 };
+    cast();
+    expect(errors(game.drainEvents())).toEqual(['You have none left. Make some at the workbench']);
+    const { pos } = game.state.entities.workbench;
+    teleport(pos.x + 1.6, pos.z);
+    make('workbench', 'bandage');
+    expect(p().bag.filter(Boolean)).toEqual([{ item: 'bandage', count: 3 }]);
+    // Out of camp, where nothing else heals
+    teleport(0, 25);
+    const hp = (p().hp = 60);
+    cast();
+    expect(p().bag.find((s) => s?.item === 'bandage')?.count).toBe(2);
+    advance(6500);
+    expect(p().hp).toBeGreaterThan(hp + 50);
+    const save = readSave(JSON.parse(JSON.stringify(game.save())), game.cfg);
+    expect(save).toMatchObject({ hero: { bag: expect.arrayContaining([{ item: 'bandage', count: 2 }]) } });
+  });
+});
+
+describe('tonics', () => {
+  it('restore a share of health or energy at once, in a fight too, one at a time', () => {
+    const { game, p, teleport, make } = setup();
+    const { pos } = game.state.entities.workbench;
+    teleport(pos.x + 1.6, pos.z);
+    Object.assign(game.state.stash, { herb: 5, wood: 1, meat: 1 });
+    make('workbench', 'healthTonic');
+    make('workbench', 'energyTonic');
+    expect(p().bag.filter(Boolean)).toEqual([{ item: 'healthTonic', count: 2 }, { item: 'energyTonic', count: 2 }]);
+    teleport(0, 25);
+    const wolf = Object.values(game.state.entities).find((e): e is EnemyEntity => e.type === 'enemy' && e.enemyType === 'wolf')!;
+    Object.assign(wolf, { state: 'chase', targetId: p().id });
+    const drink = (ability: 'healthTonic' | 'energyTonic') => game.handle({ type: 'cast', entityId: p().id, ability });
+    game.drainEvents();
+    p().hp = p().maxHp;
+    drink('healthTonic');
+    expect(errors(game.drainEvents())).toEqual(['You are already at full health']);
+    p().hp = 100;
+    p().energy = 20;
+    drink('healthTonic');
+    expect(p().hp).toBe(100 + 0.3 * p().maxHp);
+    drink('energyTonic');
+    expect(errors(game.drainEvents())).toEqual(['Ability is not ready yet']);
+    expect(p().energy).toBe(20);
+    p().cooldowns = {};
+    drink('energyTonic');
+    expect(p().energy).toBe(50);
+    expect(p().bag.slice(0, 2)).toEqual([{ item: 'healthTonic', count: 1 }, { item: 'energyTonic', count: 1 }]);
+  });
+});
+
 describe('cooked food', () => {
   it('goes in the chest by hand, is left in the bag with the materials put away, and is kept in a save', () => {
     const { game, p, teleport } = setup();
@@ -724,7 +781,7 @@ describe('moving while casting', () => {
     wolf.hp = wolf.maxHp = 10_000;
     s.p().maxHp = 10_000;
     s.p().hp = 9_000;
-    s.p().bag[0] = { item: 'herb', count: 1 };
+    s.p().bag[0] = { item: 'bandage', count: 1 };
     s.teleport(wolf.pos.x, wolf.pos.z - 2.5, 0);
     s.game.handle({ type: 'target', entityId: s.p().id, targetId: wolf.id });
     s.game.handle({ type: 'cast', entityId: s.p().id, ability });
