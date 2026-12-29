@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { canFellOldTrees, stockOf } from '../../core/interact';
 import { perksOf, pickTier } from '../../core/skills';
 import type { Material, StructureEntity } from '../../core/types';
+import { GIFT } from '../scene/delivery';
 import { config, gameStore, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
 import { useLostPacks, whereabouts } from '../chart';
 import { MAT_ICON, MAT_NAME, partsOf } from './Frames';
@@ -42,7 +43,8 @@ export function QuestBanner() {
         }
         if (e.type === 'parcelOpened') {
           const { gift, note, brings } = order.lines.find((l) => l.material === e.material)!;
-          return add({ key: `order ${e.material}`, heading: e.all ? 'Order complete' : 'From the mage', name: gift, note, step: brings });
+          // The gift itself is to be seen first.
+          return void setTimeout(add, GIFT.goes, { key: `order ${e.material}`, heading: e.all ? 'Order complete' : 'From the mage', name: gift, note, step: brings });
         }
         if (e.type === 'built' && e.structureId !== 'map') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
       }),
