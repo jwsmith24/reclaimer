@@ -423,14 +423,6 @@
     "darkIron": 4,
     "found": "Dark iron! The miners must have dug it up in the mine."
   },
-  "hunter": {
-    "x": -27,
-    "z": 21,
-    "yaw": 0.5,
-    "clear": 4.2,
-    "name": "Dead Ranger",
-    "text": "A ranger, dead for years, with a fine bow across their knees. The string has rotted, but you can see how it was made."
-  },
   "ridge": {
     "x": -68,
     "z": 146,

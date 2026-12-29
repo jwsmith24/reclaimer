@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
 import type { BagSlot, DebugAction, DebugKey, Material, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
-import { isFood, isGear, isMaterial, isUpgrade, MATERIALS } from '../../core/types';
+import { isFood, isGear, isMaterial, isStored, isUpgrade, STORED } from '../../core/types';
 import { canWork, madeAtOnce } from '../../core/skills';
 import { holds, salvageOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
@@ -122,18 +122,17 @@ function StashPanel() {
   const bag = useGame((s) => localPlayer(s)!.bag);
   const touch = useUi((u) => u.touch);
   const [amount, setAmount] = useState<Amount>('stack');
-  // Gear stays with you: only resources go into the chest.
   const carrying = bag.reduce((n, s) => n + (s && isMaterial(s.item) ? s.count : 0), 0);
   const across = (from: StackPlace, stack: BagSlot, some: Amount) => {
     const count = amountOf(stack, some);
-    if (typeof from === 'string') sendIntent({ type: 'withdraw', material: from, count });
-    else if (isMaterial(stack.item)) sendIntent({ type: 'moveStack', from, to: stack.item, count });
+    if (typeof from === 'string') sendIntent({ type: 'withdraw', item: from, count });
+    else if (isStored(stack.item)) sendIntent({ type: 'moveStack', from, to: stack.item, count });
   };
   return (
     <Modal title="Camp Chest" onClose={close}>
-      <p className="flavor">Materials here are safe when you die. Crafting and building use them too.</p>
+      <p className="flavor">What you store here is safe when you die. Crafting and building can use it too.</p>
       <div className="chest">
-        {MATERIALS.map((m) => {
+        {STORED.map((m) => {
           const stack = stash[m] ? { item: m, count: stash[m] } : null;
           return (
             <div key={m} className="chest-cell">
@@ -179,24 +178,6 @@ function StashPanel() {
         Store all materials ({carrying})
       </button>
       <p className="hint">{touch ? 'Tap a stack to move it, or drag it.' : 'Click a stack to move it. Right-click moves half.'}</p>
-    </Modal>
-  );
-}
-
-/** The dead ranger, and what can be learned from them. */
-function HunterPanel() {
-  const { name, text } = config.zone.hunter;
-  return (
-    <Modal title={name} onClose={close}>
-      <p className="clue-text">{text}</p>
-      <div className="wo-title">New recipe</div>
-      <div className="craft-row">
-        <span className="loot-icon">{MAT_ICON.huntersBow}</span>
-        <div className="craft-info">
-          <div className="loot-name">{MAT_NAME.huntersBow}</div>
-          <div className="hint">Make it at the workbench. You need spider silk from the mine.</div>
-        </div>
-      </div>
     </Modal>
   );
 }
@@ -485,7 +466,6 @@ export function StructurePanels() {
   if (panel.kind === 'loot') return <LootPanel sourceIds={panel.sourceIds ?? [panel.structureId]} />;
   if (panel.kind === 'stash') return <StashPanel />;
   if (panel.kind === 'campfire') return <CampfirePanel />;
-  if (panel.kind === 'hunter') return <HunterPanel />;
   if (panel.kind === 'site') return <SitePanel id={panel.structureId} />;
   if (panel.kind === 'crate') return <CratePanel />;
   if (panel.kind === 'map') return <MapTablePanel />;
@@ -736,7 +716,6 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
       ['Glowing pine', { kind: 'teleport', to: 'heartPine' }],
       ['Goblin clearing', { kind: 'teleport', to: 'clearing' }],
       ['Raiders', { kind: 'teleport', to: 'raiders' }],
-      ['Old hunter', { kind: 'teleport', to: 'hunter' }],
       ['Crypt door', { kind: 'teleport', to: 'crypt' }],
       ['Inside crypt', { kind: 'teleport', to: 'insideCrypt' }],
       ['Tomb', { kind: 'teleport', to: 'tomb' }],

@@ -1,4 +1,4 @@
-"""Builds the tunnels of the old mine, and the hunter who never got that far. Run from the repo root:
+"""Builds the tunnels of the old mine, and the arrow. Run from the repo root:
 
     uv run --python 3.13 --with bpy==5.3.1 --with numpy art/mine.py
 
@@ -13,8 +13,8 @@ import sys
 import bpy  # noqa: F401  (mathutils only exists once bpy is loaded)
 from mathutils import Vector as V, noise
 
-from crypt import BONE, DARK_WOOD, IRON, LEATHER, RUST, WOOD, bone, face_out, lump, remains, skull, tuft
-from kit import MOSS, UP, Builder, compact, mix, of, out_dir, shade, stave
+from crypt import BONE, DARK_WOOD, IRON, LEATHER, RUST, WOOD, bone, face_out, lump, skull
+from kit import UP, Builder, compact, mix, of, out_dir, shade
 
 OUT = out_dir("mine")
 CFG = json.load(open("src/config/mine.json"))["interior"]
@@ -394,9 +394,9 @@ def glowcap():
 
 
 # --------------------------------------------------------------------------
-# The hunter
+# The arrow
 
-def shaft(b, p, d, L, color=YEW, head=False, feathers=False, snapped=0):
+def shaft(b, p, d, L, color=YEW, head=False, feathers=False):
     """Part of an arrow, from p along d."""
     q = p + d * L
     b.tube([p, q], [0.0085, 0.0085], 5, color)
@@ -408,76 +408,6 @@ def shaft(b, p, d, L, color=YEW, head=False, feathers=False, snapped=0):
             n = side * math.cos(a) + side.cross(d) * math.sin(a)
             b.add([p + d * 0.02, p + d * 0.15, p + d * 0.12 + n * 0.028, p + d * 0.02 + n * 0.034], [shade(FLETCH, 0.9)] * 4, [n.cross(d)] * 4, [(0, 1, 2, 3)])
             b.add([p + d * 0.02, p + d * 0.15, p + d * 0.12 + n * 0.028, p + d * 0.02 + n * 0.034], [shade(FLETCH, 0.9)] * 4, [d.cross(n)] * 4, [(3, 2, 1, 0)])
-    if snapped:  # splinters
-        for k in range(3):
-            a = k * 2.1
-            e = p if snapped < 0 else q
-            v = d * (1 if snapped > 0 else -1)
-            b.tube([e, e + v * 0.035 + (side * math.cos(a) + side.cross(d) * math.sin(a)) * 0.008], [0.004, 0.001], 3, shade(YEW, 1.9))
-
-
-def hunter():
-    """Sat down against a fallen trunk with his bow across his knees, a good few winters back."""
-    b, rnd = Builder(), random.Random(12)
-    b.log(G(-1.75, 0.30, -0.62), G(1.6, 0.26, -0.50), 0.36, 0.30, (0.105, 0.088, 0.070), 12, 0.22, 9, moss_to=1.1)
-    b.log(G(0.95, 0.4, -0.55), G(1.35, 1.05, -0.85), 0.07, 0.04, (0.105, 0.088, 0.070), 6, 0.2, 3)
-    coat = (0.086, 0.074, 0.044)
-    neck = remains(b, G(0, 0, 0), coat, tilt=0.35, slump=-0.05, head=(0.35, 0.55))
-    # His hood, fallen back, and a hat brim gone green
-    lump(b, neck + G(0, 0.0, -0.05), 0.15, 0.07, 0.12, shade(coat, 0.8), rnd, 0.2)
-    c = neck + G(-0.015, 0.215, 0.075)
-    tip = G(0.12, 1, 0.42).normalized()
-    side = tip.cross(G(1, 0, 0)).normalized()
-    other = tip.cross(side)
-    rim = [c + (side * math.cos(k / 14 * math.tau) + other * math.sin(k / 14 * math.tau)) * (0.185 + 0.025 * math.sin(k * 1.9)) - tip * (0.02 + 0.025 * math.sin(k * 1.3)) for k in range(14)]
-    band = [c + (side * math.cos(k / 14 * math.tau) + other * math.sin(k / 14 * math.tau)) * 0.10 for k in range(14)]
-    crown = [p + tip * 0.10 + (c - p) * 0.25 for p in band]
-    felt = mix(LEATHER, MOSS, 0.4)
-    P = rim + band + crown + [c + tip * 0.115]
-    F = [(i * 14 + k, i * 14 + (k + 1) % 14, (i + 1) * 14 + (k + 1) % 14, (i + 1) * 14 + k) for i in (0, 1) for k in range(14)] + [(28 + k, 28 + (k + 1) % 14, 42) for k in range(14)]
-    b.add(P, [shade(felt, 0.8 + 0.7 * noise.noise(p * 14)) for p in P], [tip] * 14 + [p - c + tip * 0.05 for p in band + crown] + [tip], F)
-    # Quiver at his side with a line scratched in it, and the arrows, none of them whole
-    o, d = G(0.62, 0.09, 0.12), G(0.55, 0.03, 0.8).normalized()
-    b.tube([o, o + d * 0.06, o + d * 0.44, o + d * 0.47], [0.055, 0.072, 0.082, 0.078], 10, (0.110, 0.070, 0.042), 0.06)
-    b.tube([o + d * 0.468, o + d * 0.30], [0.074, 0.05], 10, (0.02, 0.014, 0.010))
-    for t in (0.10, 0.38):
-        b.tube([o + d * t, o + d * (t + 0.03)], [0.080, 0.084], 10, shade(LEATHER, 0.55))
-    b.tube([o + d * 0.1 + UP * 0.07, o + G(0.22, 0.02, 0.0), o + G(0.30, -0.05, 0.3), o + d * 0.4 + UP * 0.08], [0.012] * 4, 4, LEATHER)
-    for k in range(6):
-        a = k * 1.1
-        shaft(b, o + d * 0.40 + G(math.sin(a) * 0.03, math.cos(a) * 0.03, 0), (d + G(math.sin(a) * 0.10, 0.08 * math.cos(a), 0)).normalized(), rnd.uniform(0.12, 0.22), snapped=1)
-    for k in range(8):
-        x, z, a = 0.45 + rnd.uniform(-0.25, 0.75), 0.95 + rnd.uniform(-0.22, 0.42), rnd.uniform(0, 6.28)
-        e = G(math.cos(a), rnd.uniform(0.0, 0.10), math.sin(a)).normalized()
-        L = rnd.uniform(0.24, 0.40)
-        shaft(b, G(x, 0.035, z), e, L, head=k % 2 == 0, feathers=k % 2 == 1, snapped=-1 if k % 2 == 0 else 1)
-    # The knife he was so careful of, stuck in the log
-    k = G(-0.62, 0.62, -0.50)
-    b.box(k, k + G(0.05, 0.16, 0.05), 0.030, 0.008, (0.27, 0.28, 0.29), 1)
-    b.tube([k + G(0.05, 0.16, 0.05), k + G(0.09, 0.28, 0.09)], [0.016, 0.018], 7, DARK_WOOD)
-    # Cold fire ring, and the grass that has come up through all of it
-    for i in range(9):
-        a = i / 9 * math.tau
-        b.block(G(-1.05 + math.cos(a) * 0.34, 0.05, 1.05 + math.sin(a) * 0.34), (0.17, 0.14, 0.12), (0.13, 0.13, 0.13), rnd, a, 0.2, 0.7)
-    lump(b, G(-1.05, 0.0, 1.05), 0.28, 0.05, 0.28, (0.020, 0.018, 0.017), rnd, 0.2)
-    for i in range(3):
-        a = i * 2.2
-        b.log(G(-1.05 - math.cos(a) * 0.2, 0.06, 1.05 - math.sin(a) * 0.2), G(-1.05 + math.cos(a) * 0.2, 0.09, 1.05 + math.sin(a) * 0.2), 0.035, 0.03, (0.018, 0.016, 0.015), 6)
-    for x, z, h in ((0.33, 0.25, 0.26), (-0.36, 0.42, 0.30), (-0.42, -0.05, 0.34), (0.42, -0.18, 0.30), (0.08, 0.62, 0.2), (1.05, 0.35, 0.28), (-1.35, 0.85, 0.24), (0.95, 1.2, 0.22), (-0.9, -0.15, 0.34)):
-        for _ in range(3):
-            tuft(b, rnd, G(x + rnd.uniform(-0.1, 0.1), 0, z + rnd.uniform(-0.1, 0.1)), h * rnd.uniform(0.7, 1.2))
-    b.occlude(floor=0.42)
-    b.export(OUT, "hunter")
-
-
-def weathered_bow():
-    """Lies across the hunter's knees until someone takes it."""
-    b = Builder()
-    lo, hi = stave(b, G(0.05, 0.50, 0.44), G(0.985, 0.03, 0.16).normalized(), G(-0.15, 0.15, 1).normalized(), (0.165, 0.158, 0.148), LEATHER, wear=0.10)
-    for e, s in ((lo, 1), (hi, -1)):  # all that is left of the string
-        b.tube([e, e + G(0.05 * s, -0.10, 0.02), e + G(0.03 * s, -0.22, 0.05)], [0.004, 0.003, 0.002], 4, (0.22, 0.19, 0.14))
-    b.occlude(floor=0.6, ground=False, reach=0.3)
-    b.export(OUT, "weathered_bow")
 
 
 def whole_arrow():
@@ -516,6 +446,6 @@ def nest():
 
 noise.seed_set(1)
 if __name__ == "__main__":
-    for make in (interior, glowcap, hunter, weathered_bow, whole_arrow, nest):
+    for make in (interior, glowcap, whole_arrow, nest):
         if not sys.argv[1:] or make.__name__ in sys.argv[1:]:
             make()

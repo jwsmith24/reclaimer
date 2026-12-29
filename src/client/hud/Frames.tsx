@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { arrowsOf, bagCount, stackCap } from '../../core/bag';
-import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, StructureKind, UpgradeId, Wares } from '../../core/types';
+import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, PlayerEntity, StructureKind, UpgradeId, Wares } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, RELICS, UPGRADES } from '../../core/types';
 import { dist, inRect, isFacing } from '../../core/world';
-import { pickTier } from '../../core/skills';
+import { bestAxe, bestPick, pickTier } from '../../core/skills';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, stockOf, totalArmor } from '../../core/interact';
-import { WaystoneIcon, ArrowIcon, AxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, FistIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, LanternIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, FistIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -379,7 +379,7 @@ const gearTip = (g: GearId, action: string) => {
 /** Where each piece sits on the figure behind them: the head on top, a hand either side of the chest, and what is slung on the back above the shoulders. */
 const SLOTS: { slot: EquipSlot; label: string; ghost: GearId; empty: string }[] = [
   { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nMake a helmet at the workbench or forge.' },
-  { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nGoblin archers sometimes drop one.' },
+  { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nMake one at the workbench. Goblin archers sometimes drop one.' },
   { slot: 'neck', label: 'Neck', ghost: 'waystone', empty: 'Neck: empty\nThere is a waystone in the crypt.' },
   { slot: 'mainHand', label: 'Main hand', ghost: 'ironBlade', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
   { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nMake armor at the workbench or forge.' },
@@ -437,6 +437,7 @@ function EquipmentPanel() {
           );
         })}
       </div>
+      <Tools />
     </div>
   );
 }
@@ -706,11 +707,11 @@ export function Tooltip() {
 }
 
 const STRUCTURE_TIP: Partial<Record<StructureKind, string>> = {
-  stash: 'Store materials',
+  stash: 'Store materials and food',
   campfire: 'Cook food',
   shop: 'Make gear',
   map: 'See what you have explored',
-  crate: 'Send heartwood home',
+  crate: 'Send materials home',
   tent: 'You wake here when you die',
 };
 
@@ -720,23 +721,55 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   cryptDoor: { verb: 'Enter', icon: <DoorIcon /> },
   cryptExit: { verb: 'Leave', icon: <DoorIcon /> },
   tomb: { verb: 'Push', icon: <TombIcon /> },
-  hunter: { verb: 'Search', icon: <LanternIcon /> },
   mineDoor: { verb: 'Enter', icon: <PickaxeIcon /> },
   mineExit: { verb: 'Leave', icon: <DoorIcon /> },
   shop: { verb: 'Craft', icon: <HammerIcon /> },
   map: { verb: 'Map', icon: <MapIcon /> },
   crate: { verb: 'Send', icon: <HeartwoodIcon /> },
 };
-const NODE_ICON: Record<string, ReactNode> = { tree: <AxeIcon />, rock: <PickaxeIcon />, richOre: <PickaxeIcon />, darkIron: <PickaxeIcon />, herb: <HerbIcon /> };
+
+/** What gets used on trees and on rock, which is always the best there is to hand. */
+function toolsOf(p: PlayerEntity) {
+  const axe = bestAxe(p, config);
+  const pick = bestPick(p, config);
+  return {
+    axe: axe ? { name: MAT_NAME[axe], icon: MAT_ICON[axe], stat: gearStat(axe) } : { name: 'Old Hatchet', icon: <AxeIcon head="#99948a" />, stat: 'cannot chop old pines' },
+    pick: pick ? { name: MAT_NAME[pick], icon: MAT_ICON[pick], stat: upgradeStat(pick) } : { name: 'Old Pickaxe', icon: <OldPickaxeIcon />, stat: 'cannot break dark iron' },
+  };
+}
+
+function Tools() {
+  const p = useGame((s) => localPlayer(s)!);
+  const { axe, pick } = toolsOf(p);
+  return (
+    <div className="tools">
+      {[
+        { label: 'Chopping with', use: 'chop', ...axe },
+        { label: 'Mining with', use: 'mine', ...pick },
+      ].map((t) => (
+        <div key={t.use} className="tool" data-tip={`${t.name}\n${t.stat}\nYou always ${t.use} with the best one you have. No need to equip it.`}>
+          <span className="slot-icon">{t.icon}</span>
+          <span>
+            <span className="equip-label">{t.label}</span>
+            <b>{t.name}</b>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked?: boolean } | null {
   const p = localPlayer(s);
   if (!p || p.cast) return null;
   const near = nearestInteraction(s, world, config, p.id, controller.pos);
   if (!near) return null;
-  if (near.kind === 'tree') return { verb: 'Chop', icon: <AxeIcon />, locked: !canFellOldTrees(p, config) };
+  if (near.kind === 'tree') return { verb: 'Chop', icon: toolsOf(p).axe.icon, locked: !canFellOldTrees(p, config) };
   const e = near.entity;
-  if (e.type === 'node') return { verb: config.nodes[e.nodeType].action, icon: NODE_ICON[e.nodeType] };
+  if (e.type === 'node') {
+    const { action, skill } = config.nodes[e.nodeType];
+    return { verb: action, icon: skill === 'woodcutting' ? toolsOf(p).axe.icon : skill === 'mining' ? toolsOf(p).pick.icon : <HerbIcon /> };
+  }
   if (e.type === 'enemy') return { verb: 'Loot', icon: <PurseIcon /> };
   if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };
   if (e.type === 'structure') {

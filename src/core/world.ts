@@ -138,7 +138,6 @@ export class World {
     for (const p of interior.rubble) this.circles.push({ x: p.x, z: p.z, r: p.look === 'slide' ? p.r * 0.7 : p.r });
     for (const f of interior.braziers) for (const s of [-1, 1]) this.circles.push({ x: f.x + s * f.side, z: f.z, r: 0.4 });
     this.boxes.push({ minX: interior.tomb.x - 1, maxX: interior.tomb.x + 1, minZ: interior.tomb.z - 1.6, maxZ: interior.tomb.z + 1.6 });
-    this.circles.push({ x: zone.hunter.x, z: zone.hunter.z, r: 0.7 });
     const mine = zone.mine.interior;
     for (const p of mine.props) this.circles.push({ x: p.x, z: p.z, r: 0.35 });
     for (const c of mine.cocoons) this.circles.push({ x: c.x, z: c.z, r: c.r });
@@ -224,8 +223,8 @@ export class World {
       ...this.zone.areas.filter((a) => a.clear !== false).map((a) => ({ x: a.x, z: a.z, r: 3 })),
       { x: this.zone.ridge.x, z: this.zone.ridge.z, r: 8 },
     ];
-    const { hunter, camps, crypt, town } = this.zone;
-    const cleared = [...crypt.clearings, ...camps.flatMap((c) => c.clearings), { x: hunter.x, z: hunter.z, r: hunter.clear }];
+    const { camps, crypt, town } = this.zone;
+    const cleared = [...crypt.clearings, ...camps.flatMap((c) => c.clearings)];
     const spots: Vec2[] = [];
     let attempts = 0;
     let placed = 0;

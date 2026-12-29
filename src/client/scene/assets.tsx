@@ -35,7 +35,7 @@ export const ALL_MODELS = [
     ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
     ...['tomb', 'tomb_lid'],
   ].map((n) => `crypt/${n}.glb`),
-  ...['glowcap', 'hunter', 'weathered_bow', 'arrow', 'nest', 'nest_burnt'].map((n) => `mine/${n}.glb`),
+  ...['glowcap', 'arrow', 'nest', 'nest_burnt'].map((n) => `mine/${n}.glb`),
 ];
 
 // Download progress for the loading overlay. GLTFLoader reports through the default manager.

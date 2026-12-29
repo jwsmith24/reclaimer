@@ -1,31 +1,16 @@
-// The old mine under the hill, lit by what grows there, and the ranger who lies in the woods
+// The old mine under the hill, lit by what grows there
 // (art/mine.py). Where everything stands is in mine.json and zone-forest.json.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { config, useGame, world } from '../store';
+import { config, world } from '../store';
 import { useGltf } from './assets';
 import { clickable } from './common';
-import { geometryOf, OwnModel } from './Forest';
+import { geometryOf } from './Forest';
 import { Jobs } from './Jobs';
 import { BareFloor, Lantern, Rooms } from './Rooms';
 
-const { hunter, mine } = config.zone;
-const { interior, door } = mine;
-
-/** The dead ranger against a log. The bow is gone once you have it. */
-export function OldHunter() {
-  const taken = useGame((s) => s.flags.hunterFound);
-  return (
-    <group position={[hunter.x, world.heightAt(hunter.x, hunter.z), hunter.z]} rotation={[0, hunter.yaw, 0]} {...clickable('hunter', 'interact')}>
-      <OwnModel path="mine/hunter.glb" />
-      {!taken && <OwnModel path="mine/weathered_bow.glb" />}
-      <mesh position={[0, 0.5, 0.2]} visible={false}>
-        <boxGeometry args={[2, 1.1, 2]} />
-      </mesh>
-    </group>
-  );
-}
+const { interior, door } = config.zone.mine;
 
 /** What there is to click at the mouth of the mine. The mouth itself is part of the camp. */
 export function MineDoor() {

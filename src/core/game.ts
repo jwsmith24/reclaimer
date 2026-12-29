@@ -27,7 +27,7 @@ import type {
   StructureEntity,
   Vec2,
 } from './types';
-import { EQUIP_SLOTS, isFood, isGear, isMaterial, MATERIALS, SKILLS, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
+import { EQUIP_SLOTS, isFood, isGear, isMaterial, isStored, SKILLS, STORED, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { makeSave, type Save } from './save';
 import { dist, forward, inRect, isFacing, mulberry32, World, yawTo } from './world';
 
@@ -178,7 +178,7 @@ export class Game {
       case 'moveStack':
         return this.moveStack(p, intent.from, intent.to, intent.count);
       case 'withdraw':
-        return this.withdraw(p, intent.material, intent.count);
+        return this.withdraw(p, intent.item, intent.count);
       case 'order':
         return this.order(p, intent.shop, intent.output);
       case 'build':
@@ -1298,7 +1298,6 @@ export class Game {
       if (structure === 'mineDoor' || structure === 'mineExit') return this.useMine(p, t);
       if (structure === 'campfire' && !this.state.flags.fireLit) return this.startFire(p, t);
       if (t.id === 'forge' && !this.state.flags.fireLit) return this.emit({ type: 'notice', message: this.cfg.zone.fire.coldForge, tone: 'info' });
-      if (structure === 'hunter') this.findHunter();
       if (structure === 'strongbox') return this.tryStrongbox(p, t);
       if (structure === 'job') return this.startJob(p, t);
       this.emit({ type: 'openPanel', entityId: p.id, panel: structure, structureId: t.id });
@@ -1492,14 +1491,7 @@ export class Game {
   }
 
   // ------------------------------------------------------------------------
-  // The old hunter, and the mine
-
-  /** What is learned from the bow is how to make one, so it takes up no room. */
-  private findHunter() {
-    if (this.state.flags.hunterFound) return;
-    this.state.flags.hunterFound = true;
-    this.emit({ type: 'notice', message: "New recipe: Hunter's Bow. Make it at the workbench.", tone: 'good' });
-  }
+  // The mine
 
   private useMine(p: PlayerEntity, s: StructureEntity) {
     const { door } = this.cfg.zone.mine;
@@ -1741,6 +1733,7 @@ export class Game {
     return !!s && !(s.type === 'structure' && s.unbuilt) && dist(s.pos, p.pos) <= range;
   }
 
+  /** All the materials at once. Food is left in the bag, to be put away by hand. */
   private deposit(p: PlayerEntity) {
     if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the chest');
     let n = 0;
@@ -1757,7 +1750,7 @@ export class Game {
   private moveStack(p: PlayerEntity, from: StackPlace, to: StackPlace, wanted: number) {
     const { bag } = p;
     const { stash } = this.state;
-    const known = (at: StackPlace) => (typeof at === 'number' ? at in bag : MATERIALS.includes(at));
+    const known = (at: StackPlace) => (typeof at === 'number' ? at in bag : STORED.includes(at));
     if (from === to || !known(from) || !known(to)) return;
     const atStash = typeof from === 'string' || typeof to === 'string';
     if (atStash && !this.near(p, 'stash')) return this.error(p, 'You need to be at the chest');
@@ -1771,7 +1764,7 @@ export class Game {
     };
     if (typeof to === 'string') {
       // Wherever in the stash it is put down, it goes with its own kind.
-      if (!isMaterial(item)) return this.error(p, 'Only materials go in the chest');
+      if (!isStored(item)) return this.error(p, 'Only materials and food go in the chest');
       if (typeof from === 'string') return;
       take(count);
       stash[item] += count;
@@ -1790,7 +1783,7 @@ export class Game {
       bag[from] = there;
       bag[to] = source;
     } else {
-      if (!isMaterial(there.item)) return this.error(p, 'There is something else there');
+      if (!isStored(there.item)) return this.error(p, 'There is something else there');
       const n = Math.min(count, max);
       take(n);
       stash[there.item] += there.count;
@@ -1798,13 +1791,13 @@ export class Game {
     }
   }
 
-  private withdraw(p: PlayerEntity, material: Material, count: number) {
+  private withdraw(p: PlayerEntity, item: Stored, count: number) {
     if (!this.near(p, 'stash')) return this.error(p, 'You need to be at the chest');
-    if (!MATERIALS.includes(material)) return;
-    const want = Math.min(Math.max(0, Math.floor(count)), this.state.stash[material]);
+    if (!STORED.includes(item)) return;
+    const want = Math.min(Math.max(0, Math.floor(count)), this.state.stash[item]);
     if (!want) return this.error(p, 'Nothing to withdraw');
-    const added = bagAdd(p.bag, material, want, this.cfg.player.stackSize);
-    this.state.stash[material] -= added;
+    const added = bagAdd(p.bag, item, want, this.cfg.player.stackSize);
+    this.state.stash[item] -= added;
     if (added < want) this.error(p, 'Bag full');
   }
 
@@ -1914,11 +1907,6 @@ export class Game {
           const pine = this.world.trees.filter((t) => t.heart).sort((x, y) => dist(x, base) - dist(y, base))[0];
           const at = { x: pine.x, z: pine.z - 4 };
           return this.placePlayer(p, at, yawTo(at, pine));
-        }
-        if (a.to === 'hunter') {
-          const { hunter } = this.cfg.zone;
-          const at = { x: hunter.x + 7, z: hunter.z - 5 };
-          return this.placePlayer(p, at, yawTo(at, hunter));
         }
         const camp = this.cfg.zone.camps.find((c) => c.id === a.to);
         if (camp) {

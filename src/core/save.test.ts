@@ -40,7 +40,7 @@ function underWay() {
   Object.assign(p.equipment, { mainHand: 'ironBlade', neck: 'waystone', ranged: 'huntersBow' });
   Object.assign(p, { quiver: 12, deaths: 2, hp: 140, pos: { x: 3, z: 40 }, yaw: 1, cooldowns: { waystone: START + 900_000, kick: START - 5 } });
   Object.assign(state.stash, { wood: 12, silk: 3 });
-  Object.assign(state.flags, { fireLit: true, hunterFound: true, tombUnsealed: true, waystoneFound: true });
+  Object.assign(state.flags, { fireLit: true, tombUnsealed: true, waystoneFound: true });
   state.map.explored[17] = 1;
   state.felledTrees[4] = START + 100_000;
   const node = Object.values(state.entities).find((e) => e.type === 'node')!;

@@ -979,38 +979,6 @@ def tomb():
     save(b, "tomb_lid", floor=0.4, ground=False)
 
 
-def remains(b, at, coat, boots=LEATHER, tilt=0.35, slump=0.0, head=(0.0, 0.0), reach=None):
-    """Someone who sat down and has been here since autumn: bones and clothes, facing +front."""
-    rnd = random.Random(17)
-    q = lambda x, y, z: at + G(x, y, z)
-    hip, neck = q(0, 0.12, 0), q(slump, 0.68, -0.20)
-    b.tube([hip, hip.lerp(neck, 0.5) + G(0, 0, 0.03), neck], [0.030, 0.024, 0.020], 6, BONE)
-    lump(b, q(0, 0.13, 0), 0.15, 0.09, 0.11, shade(coat, 0.7), rnd, 0.2)
-    lump(b, hip.lerp(neck, 0.62), 0.165, 0.20, 0.115, coat, rnd, 0.18, 8, 12)
-    for k in range(4):  # ribs at the open collar
-        c = hip.lerp(neck, 0.62 + k * 0.08)
-        b.tube([c + G(-0.10, 0, 0.07), c + G(-0.05, 0.0, 0.125), c + G(0.05, 0.0, 0.125), c + G(0.10, 0, 0.07)], [0.009] * 4, 4, BONE)
-    skull(b, neck + G(slump * 0.3, 0.12, 0.05), head[0], head[1])
-    for s in (-1, 1):
-        sh = neck + G(s * 0.17, -0.05, 0.02)
-        hand = (reach if reach and s > 0 else q(s * 0.20, 0.17, 0.30))
-        el = sh.lerp(hand, 0.5) + G(s * 0.09, -0.04 if reach and s > 0 else -0.10, -0.03)
-        lump(b, sh, 0.07, 0.065, 0.07, coat, rnd, 0.15)
-        b.tube([sh, sh.lerp(el, 0.6), el], [0.058, 0.050, 0.055], 8, shade(coat, 0.9), 0.15)
-        b.tube([el, el.lerp(hand, 0.55)], [0.048, 0.056], 8, shade(coat, 0.8), 0.15)
-        bone(b, el.lerp(hand, 0.4), hand, 0.014)
-        d = (hand - el).normalized()
-        for k in range(4):
-            f = hand + d * 0.03 + d.cross(UP).normalized() * (k - 1.5) * 0.018
-            b.tube([f, f + d * 0.05, f + d * 0.08 - UP * 0.025], [0.007, 0.006, 0.004], 4, BONE)
-        knee = q(s * 0.15, 0.40 if s > 0 else 0.13, 0.46)
-        foot = q(s * 0.19, 0.07, 0.78 if s > 0 else 0.92)
-        b.tube([q(s * 0.09, 0.12, 0.03), q(s * 0.13, 0.27 if s > 0 else 0.13, 0.26), knee], [0.080, 0.062, 0.055], 8, (0.060, 0.052, 0.042), 0.2)
-        b.tube([knee, knee.lerp(foot, 0.5), foot], [0.054, 0.056, 0.050], 8, boots, 0.1)
-        lump(b, foot + G(s * 0.01, 0.02, 0.05), 0.048, 0.055, 0.105, boots, rnd, 0.08)
-    return neck
-
-
 if __name__ == "__main__":  # mine.py borrows from here
     for make in (crypt, paving, headstones, fallen_rocks, totem, interior, arches, pillar, pillar_broken, brazier, tomb):
         make()

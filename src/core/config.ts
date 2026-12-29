@@ -283,17 +283,6 @@ export interface MineConfig {
   };
 }
 
-/** What is left of the old hunter, and the bow beside him. */
-export interface HunterConfig {
-  x: number;
-  z: number;
-  yaw: number;
-  /** Decor trees are left out this far around. */
-  clear: number;
-  name: string;
-  text: string;
-}
-
 export interface SkillConfig {
   name: string;
   /** How to get better at it. */
@@ -368,7 +357,6 @@ export interface ZoneConfig {
   camp: { x: number; z: number; radius: number; name: string };
   /** Holds some of what the miners dug up. The ogre carries its key. */
   strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string; darkIron: number; /** Said on opening it. */ found: string };
-  hunter: HunterConfig;
   camps: CampConfig[];
   /** From crypt.json. */
   crypt: CryptConfig;

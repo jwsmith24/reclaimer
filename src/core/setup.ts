@@ -110,7 +110,6 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   const place = (id: string, structure: StructureKind, at: { x: number; z: number; name: string }) =>
     add({ id, type: 'structure', structure, name: at.name, pos: { x: at.x, z: at.z } });
   place('strongbox', 'strongbox', zone.strongbox);
-  place('hunter', 'hunter', zone.hunter);
   place('mine-door', 'mineDoor', mine.door);
   place('mine-exit', 'mineExit', mine.interior.exit);
   place('crypt-door', 'cryptDoor', crypt.door);
@@ -152,7 +151,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     startedAt: now,
     playerId: player.id,
     entities,
-    stash: { wood: 0, ore: 0, herb: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0 },
+    stash: { wood: 0, ore: 0, herb: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0, roastMeat: 0 },
     felledTrees: {},
     map: {
       hexes: [
@@ -165,7 +164,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, waystoneFound: false, hunterFound: false, fireLit: false, orderFilled: false },
+    flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, waystoneFound: false, fireLit: false, orderFilled: false },
     sent: {},
     waymark: null,
     struck: {},

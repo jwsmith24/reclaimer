@@ -3,8 +3,8 @@
 // old saves too. Whatever is read back is checked, since it may be old or edited.
 import { stackCap } from './bag';
 import type { GameConfig } from './config';
-import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic, MATERIALS, SKILLS, UPGRADES } from './types';
-import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
+import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isFood, isGear, isMaterial, isRelic, STORED, SKILLS, UPGRADES } from './types';
+import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
 export const SAVE_VERSION = 8;
@@ -44,7 +44,7 @@ export interface Save {
     /** Time left rather than when it ends, so that a meal keeps while the game is closed. */
     meal: { item: FoodId; msLeft: number } | null;
   };
-  stash: Record<Material, number>;
+  stash: GameState['stash'];
   flags: GameState['flags'];
   jobs: string[];
   /** Parts of the camp that are up, by id. */
@@ -178,13 +178,12 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       cooldowns: Object.fromEntries(Object.entries(times(h.cooldowns)).filter(([id]) => has(ABILITY_ORDER, id))),
       meal: has(FOODS, meal.item) ? { item: meal.item, msLeft: num(meal.msLeft, 0, 0, cfg.items.food[meal.item].seconds * 1000) } : null,
     },
-    stash: Object.fromEntries(MATERIALS.map((m) => [m, int(stash[m])])) as Save['stash'],
+    stash: Object.fromEntries(STORED.map((m) => [m, int(stash[m])])) as Save['stash'],
     flags: {
       ogreDefeated: flags.ogreDefeated === true,
       strongboxOpened: flags.strongboxOpened === true,
       tombUnsealed: flags.tombUnsealed === true || flags.waystoneFound === true,
       waystoneFound: flags.waystoneFound === true,
-      hunterFound: flags.hunterFound === true,
       fireLit: flags.fireLit === true,
       orderFilled: flags.orderFilled === true,
     },

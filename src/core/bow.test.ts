@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { arrowsOf } from './bag';
-import { loadConfig } from './config';
 import { Game } from './game';
 import { nearestInteraction } from './interact';
 import type { EnemyEntity, GameEvent, PlayerEntity } from './types';
-import { direction, dist, World, yawTo } from './world';
+import { dist, yawTo } from './world';
 
 function setup() {
   let t = 1_000_000;
@@ -28,11 +27,6 @@ function setup() {
   };
   const use = (targetId: string) => game.handle({ type: 'interact', entityId: p.id, targetId });
   const enemy = (id: string) => game.state.entities[id] as EnemyEntity;
-  const findHunter = () => {
-    const { hunter } = game.cfg.zone;
-    stand(hunter.x + 2, hunter.z);
-    use('hunter');
-  };
   /** Makes some arrows. */
   const fletch = () => {
     const { pos } = game.state.entities.workbench;
@@ -50,33 +44,10 @@ function setup() {
   };
   const shoot = () => game.handle({ type: 'cast', entityId: p.id, ability: 'shoot' });
   const arrows = () => arrowsOf(p);
-  return { game, advance, p, stand, use, enemy, findHunter, fletch, mark, shoot, arrows };
+  return { game, advance, p, stand, use, enemy, fletch, mark, shoot, arrows };
 }
 
 const errors = (events: GameEvent[]) => events.flatMap((e) => (e.type === 'error' ? [e.message] : []));
-
-describe('the old hunter', () => {
-  it('lies east of the camp, closer than the first rocks, away from any wolves', () => {
-    const { zone, enemies, jobs } = loadConfig();
-    const gate = { x: 0, z: 0 };
-    expect(zone.hunter.x).toBeLessThan(-15);
-    expect(direction(gate, zone.hunter)).toContain('east');
-    for (const n of zone.nodes.filter((n) => n.type === 'rock')) expect(dist(gate, zone.hunter)).toBeLessThan(dist(gate, n));
-    for (const w of zone.packs.flatMap((k) => k.wolves)) expect(dist(w, zone.hunter)).toBeGreaterThan(enemies.types.wolf.aggroRadius + 5);
-    expect(new World(zone, jobs).trees.every((t) => dist(t, zone.hunter) >= zone.hunter.clear)).toBe(true);
-  });
-
-  it('teaches how the bow was made, once, and gives nothing to shoot with', () => {
-    const { game, findHunter, p } = setup();
-    findHunter();
-    const notices = () => game.drainEvents().filter((e) => e.type === 'notice').length;
-    expect(game.state.flags.hunterFound).toBe(true);
-    expect(notices()).toBe(1);
-    findHunter();
-    expect(notices()).toBe(0);
-    expect(p.equipment.ranged).toBeNull();
-  });
-});
 
 describe('the quiver', () => {
   it('fills before the bag, is used after it, and tips out and back', () => {

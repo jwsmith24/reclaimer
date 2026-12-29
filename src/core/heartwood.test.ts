@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Game, treeKey } from './game';
 import { nearestInteraction } from './interact';
 import { readSave } from './save';
-import { blowsFor, extraYield, levelFor, madeAtOnce, MAX_LEVEL, perksOf } from './skills';
+import { bestAxe, bestPick, blowsFor, extraYield, levelFor, madeAtOnce, MAX_LEVEL, perksOf } from './skills';
 import { SKILLS, type GameEvent, type Material, type NodeEntity, type PlayerEntity, type StructureEntity } from './types';
 import { dist } from './world';
 
@@ -342,8 +342,11 @@ describe('dark iron', () => {
     run(11);
     expect(p().bag.find((s) => s?.item === 'darkIron')?.count).toBeGreaterThanOrEqual(nodes.darkIron.yieldMin);
     p().upgrades = ['ironPickaxe', 'darkIronPickaxe'];
+    expect(bestPick(p(), game.cfg)).toBe('darkIronPickaxe');
     expect(blowsFor(p(), nodes.richOre, game.cfg)).toBeLessThan(nodes.richOre.blows![2]);
     p().bag[5] = { item: 'darkIronAxe', count: 1 };
+    p().equipment.mainHand = 'ironAxe';
+    expect(bestAxe(p(), game.cfg)).toBe('darkIronAxe');
     expect(blowsFor(p(), nodes.heartPine, game.cfg)).toBeLessThan(nodes.heartPine.blows![3]);
   });
 });

@@ -27,7 +27,6 @@ const VIEWS: Record<string, View> = {
   pond: { x: -62, z: 50, yaw: -Math.PI / 2, dist: 8, pitch: 0.35 },
   beck: { x: -69, z: 82, yaw: -1.1, dist: 7, pitch: 0.2 },
   forest: { x: 0, z: 14, dist: 9 },
-  hunter: { x: zone.hunter.x - 2.2, z: zone.hunter.z + 2.8, yaw: 2.4, camYaw: 3, pitch: 0.4, dist: 4.5 },
   ogre: { x: zone.ogre.x, z: zone.ogre.z - 9, dist: 9 },
   crypt: { x: 55, z: 66, yaw: Math.PI / 2, dist: 9 },
   insideCrypt: { x: 300, z: 13, pitch: 0.35, dist: 11 },

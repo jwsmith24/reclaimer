@@ -150,12 +150,7 @@
           "wood": 4,
           "silk": 4
         },
-        "xp": 60,
-        "when": {
-          "flags": [
-            "hunterFound"
-          ]
-        }
+        "xp": 60
       }
     ]
   }

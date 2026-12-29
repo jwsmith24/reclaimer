@@ -41,6 +41,9 @@ export type RelicId = (typeof RELICS)[number];
 /** Cooked at the campfire, carried, and eaten for a while of extra strength. */
 export const FOODS = ['roastMeat'] as const;
 export type FoodId = (typeof FOODS)[number];
+/** What the camp chest holds. Everything else stays with you. */
+export type Stored = Material | FoodId;
+export const STORED: Stored[] = [...MATERIALS, ...FOODS];
 /** Shot from a bow. They stay in the bag: the stash does not take them. */
 export type AmmoId = 'arrow';
 /** Anything a bag slot can hold. Only materials, relics, food and arrows stack. */
@@ -48,6 +51,7 @@ export type ItemId = Material | GearId | RelicId | FoodId | KeyId | AmmoId;
 export const isGear = (item: ItemId | UpgradeId): item is GearId => (GEAR as readonly string[]).includes(item);
 export const isRelic = (item: ItemId | UpgradeId): item is RelicId => (RELICS as readonly string[]).includes(item);
 export const isFood = (item: ItemId | UpgradeId): item is FoodId => (FOODS as readonly string[]).includes(item);
+export const isStored = (item: ItemId | UpgradeId): item is Stored => (STORED as string[]).includes(item);
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
@@ -70,7 +74,7 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' |
 export type NodeType = 'tree' | 'rock' | 'herb' | 'richOre' | 'darkIron' | 'oldTree' | 'heartPine';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider';
 export type ShopId = 'forge' | 'workbench';
-export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'hunter' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate';
+export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate';
 
 export interface Aura {
   id: 'slow' | 'fed';
@@ -248,11 +252,11 @@ export interface GameState {
   startedAt: number;
   playerId: string;
   entities: Record<string, Entity>;
-  stash: Record<Material, number>;
+  stash: Record<Stored, number>;
   /** Felled decor trees: index into world.trees -> the timestamp it regrows. */
   felledTrees: Record<number, number>;
   map: MapState;
-  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; waystoneFound: boolean; hunterFound: boolean; fireLit: boolean; orderFilled: boolean };
+  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; waystoneFound: boolean; fireLit: boolean; orderFilled: boolean };
   /** How much of each thing home asked for has gone. */
   sent: Partial<Record<Material, number>>;
   /** Where the waystone took you from, until it takes you back. */
@@ -271,8 +275,8 @@ export interface GameState {
 // ---------------------------------------------------------------------------
 // Intents: client -> core
 
-/** Where a stack can be: a slot of the bag, by its number, or a material's place in the stash. */
-export type StackPlace = number | Material;
+/** Where a stack can be: a slot of the bag, by its number, or its own place in the stash. */
+export type StackPlace = number | Stored;
 
 export type Intent =
   | { type: 'move'; entityId: string; pos: Vec2; yaw: number; sprint?: boolean }
@@ -297,7 +301,7 @@ export type Intent =
   | { type: 'eat'; entityId: string; bagIndex: number }
   /** Puts some of a stack somewhere else: on more of the same, in an empty slot, or in place of what is there. */
   | { type: 'moveStack'; entityId: string; from: StackPlace; to: StackPlace; count: number }
-  | { type: 'withdraw'; entityId: string; material: Material; count: number }
+  | { type: 'withdraw'; entityId: string; item: Stored; count: number }
   /** Make something at the forge or the workbench, of the bag and the stash together. */
   | { type: 'order'; entityId: string; shop: ShopId; output: Wares }
   /** Puts up a part of the camp, of the bag and the stash together. */
@@ -324,7 +328,7 @@ export type DebugAction =
   /** The fire lit and everything put up. */
   | { kind: 'buildCamp' }
   | { kind: 'giveXp' }
-  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'hunter' | 'insideMine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'tomb' };
+  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'insideMine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'tomb' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
 export type DebugGearSet = 'wolfhide' | 'iron';
@@ -339,7 +343,7 @@ export type DebugKey =
 // ---------------------------------------------------------------------------
 // Events: core -> client
 
-export type PanelId = 'stash' | 'shop' | 'map' | 'loot' | 'campfire' | 'hunter' | 'site' | 'crate';
+export type PanelId = 'stash' | 'shop' | 'map' | 'loot' | 'campfire' | 'site' | 'crate';
 
 export type GameEvent =
   | {

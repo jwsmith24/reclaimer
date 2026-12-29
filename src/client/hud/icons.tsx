@@ -216,17 +216,6 @@ export const TombIcon = draw(
     <path d="M7.4 11.6 L9.4 13.6 L8.6 15.6" stroke="#5d6b48" fill="none" />
   </g>,
 );
-/** For looking closely at something in the dark. */
-export const LanternIcon = draw(
-  <g stroke={INK} strokeWidth="0.9">
-    <path d="M7.6 6.6 Q7.6 1.6 12 1.6 Q16.4 1.6 16.4 6.6" fill="none" stroke="#8d949c" strokeWidth="1.5" />
-    <path d="M6.4 9 L9 5.6 H15 L17.6 9 Z" fill="#5d6269" />
-    <rect x="7" y="9" width="10" height="10" fill="#f0c04f" />
-    <path d="M12 11 Q14.6 14 12 17.4 Q9.4 14 12 11 Z" fill="#fff0c0" stroke="none" />
-    <path d="M7 9 V19 M17 9 V19 M12 9 V10 M12 18 V19" stroke="#5d6269" strokeWidth="1.6" />
-    <rect x="5.6" y="19" width="12.8" height="3" rx="0.8" fill="#5d6269" />
-  </g>,
-);
 const pickaxe = (head: string) =>
   draw(
   <g stroke={INK} strokeWidth="0.9">
@@ -236,6 +225,7 @@ const pickaxe = (head: string) =>
   </g>,
   );
 export const PickaxeIcon = pickaxe(steel);
+export const OldPickaxeIcon = pickaxe('#99948a');
 export const DarkPickaxeIcon = pickaxe('#4d6296');
 /** A hammer over an anvil. */
 /** A hide stretched on its frame. */

@@ -201,7 +201,7 @@ describe('moving stacks', () => {
     // Whichever place it is dropped on
     move(1, 'ore', 3);
     expect(game.state.stash).toMatchObject({ wood: 16, ore: 4 });
-    expect(move(3, 'wood')).toEqual(['Only materials go in the chest']);
+    expect(move(3, 'wood')).toEqual(['Only materials and food go in the chest']);
     expect(move('wood', 3)).toEqual(['There is something else there']);
     expect(game.state.stash.wood).toBe(16);
   });
@@ -254,23 +254,6 @@ describe('making and breaking down', () => {
     order();
     expect(errors(game.drainEvents())).toEqual(['Bag full']);
     expect(game.state.stash.pelt).toBe(45);
-  });
-
-  it('knows how to make a good bow only once one has been looked at', () => {
-    const { game, p, teleport, make } = at('workbench');
-    p().xp.crafting = 1000;
-    const { workbench } = game.state.entities;
-    Object.assign(game.state.stash, { wood: 50, silk: 50 });
-    const order = () => make('workbench', 'huntersBow');
-    order();
-    expect(p().equipment.ranged).toBeNull();
-    const { hunter } = game.cfg.zone;
-    teleport(hunter.x + 2, hunter.z);
-    game.handle({ type: 'interact', entityId: p().id, targetId: 'hunter' });
-    teleport(workbench.pos.x, workbench.pos.z + 1.5);
-    order();
-    expect(p().equipment.ranged).toBe('huntersBow');
-    expect(game.state.stash.silk).toBe(50 - game.cfg.shops.workbench.makes.find((m) => m.output === 'huntersBow')!.input.silk!);
   });
 
   it('breaks old gear and grave goods down into the chest, iron at the forge and the rest at the workbench', () => {
@@ -656,14 +639,32 @@ describe('stash', () => {
     game.handle({ type: 'deposit', entityId: p().id });
     expect(p().bag[0]?.item).toBe('wornBlade');
     expect(game.state.stash.ore).toBe(4);
-    game.handle({ type: 'withdraw', entityId: p().id, material: 'ore', count: 4 });
+    game.handle({ type: 'withdraw', entityId: p().id, item: 'ore', count: 4 });
     expect(p().bag[1]).toEqual({ item: 'ore', count: 4 });
     // Asking for more than the bag holds takes what fits and leaves the rest.
     game.state.stash.wood = 100;
     game.drainEvents();
-    game.handle({ type: 'withdraw', entityId: p().id, material: 'wood', count: 100 });
+    game.handle({ type: 'withdraw', entityId: p().id, item: 'wood', count: 100 });
     expect(game.state.stash.wood).toBe(60);
     expect(errors(game.drainEvents())).toContain('Bag full');
+  });
+});
+
+describe('cooked food', () => {
+  it('goes in the chest by hand, is left in the bag with the materials put away, and is kept in a save', () => {
+    const { game, p, teleport } = setup();
+    const { pos } = game.state.entities.stash;
+    teleport(pos.x + 2, pos.z);
+    p().bag[0] = { item: 'roastMeat', count: 3 };
+    p().bag[1] = { item: 'ore', count: 1 };
+    game.handle({ type: 'deposit', entityId: p().id });
+    expect(p().bag[0]).toEqual({ item: 'roastMeat', count: 3 });
+    game.handle({ type: 'moveStack', entityId: p().id, from: 0, to: 'roastMeat', count: 2 });
+    expect(game.state.stash.roastMeat).toBe(2);
+    expect(game.save().stash.roastMeat).toBe(2);
+    game.handle({ type: 'withdraw', entityId: p().id, item: 'roastMeat', count: 1 });
+    expect(p().bag[0]).toEqual({ item: 'roastMeat', count: 2 });
+    expect(game.state.stash.roastMeat).toBe(1);
   });
 });
 

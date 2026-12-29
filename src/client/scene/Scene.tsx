@@ -12,7 +12,7 @@ import { Environment } from './Environment';
 import { FINEST, MIST_END, view } from './common';
 import { contacts, layContacts } from './contacts';
 import { Drizzle, standing } from './Forest';
-import { MineDoor, MineInterior, OldHunter } from './Mine';
+import { MineDoor, MineInterior } from './Mine';
 import { Work } from './Work';
 import { Terrain } from './Terrain';
 import { loadProgress, SceneReady } from './assets';
@@ -250,7 +250,6 @@ export function Scene() {
           <Terrain />
           <Environment />
           <CryptGrounds />
-          <OldHunter />
           <MineDoor />
           <group name="work">
             <Work />

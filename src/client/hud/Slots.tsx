@@ -1,7 +1,7 @@
 // Stacks that are moved about by hand: dragged from slot to slot, in the bag and between it and the stash.
 import { useEffect, useRef, type PointerEvent as SlotPress } from 'react';
 import { stackCap } from '../../core/bag';
-import { isGear, isMaterial, type BagSlot, type StackPlace } from '../../core/types';
+import { isGear, isStored, type BagSlot, type StackPlace } from '../../core/types';
 import { config, sendIntent, setUi, uiStore, useUi } from '../store';
 import { MAT_ICON } from './Frames';
 
@@ -19,7 +19,7 @@ const SLOP = 7;
 const slotAt = (x: number, y: number) => document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-slot]') ?? null;
 
 function drop(from: StackPlace, { item }: BagSlot, count: number, onto: string) {
-  if (onto !== 'worn') return sendIntent({ type: 'moveStack', from, to: isMaterial(onto as BagSlot['item']) ? (onto as StackPlace) : Number(onto), count });
+  if (onto !== 'worn') return sendIntent({ type: 'moveStack', from, to: isStored(onto as BagSlot['item']) ? (onto as StackPlace) : Number(onto), count });
   if (typeof from === 'number' && (isGear(item) || item === 'arrow')) sendIntent({ type: 'equip', bagIndex: from });
 }
 

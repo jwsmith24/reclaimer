@@ -141,12 +141,9 @@ test('things are made by hand at the forge and the workbench', async ({ play }) 
   await expect.poll(() => play.state()).toMatchObject({ bag: ['ironBlade 1'], stash: { ore: 0 } });
 });
 
-test('a dead ranger shows how a bow is made', async ({ play }) => {
+test('a bow is made at the workbench', async ({ play }) => {
   await play.start();
   await play.practise(200);
-  await play.use('hunter', 'Search');
-  await expect(play.modal).toContainText('New recipe');
-  await play.closeModal();
   await play.give([], { wood: 9, silk: 9 });
   await play.use('workbench', 'Craft');
   await play.make('Hunter\'s Bow');
@@ -306,4 +303,24 @@ test('stacks are tapped across to and from the chest, and dragged to where they 
   if (play.touch) return;
   await stored.click({ button: 'right' });
   expect(await at()).toEqual(['wood 5', 'wood 10', '', '', '', '']);
+});
+
+test('the tools in use are named under what you wear, and are the best you have', async ({ play, page }) => {
+  await play.start();
+  if (play.touch) await play.press(page.getByRole('button', { name: 'Bag', exact: true }));
+  const tools = page.locator('.tools');
+  await expect(tools).toContainText('Old Hatchet');
+  await expect(tools).toContainText('Old Pickaxe');
+  await play.give([{ item: 'ironAxe', count: 1 }]);
+  await expect(tools).toContainText('Iron Axe');
+});
+
+test('cooked food goes in the chest and comes back out', async ({ play }) => {
+  await play.start();
+  await play.give([{ item: 'roastMeat', count: 2 }]);
+  await play.use('stash', 'Stash');
+  await play.press(play.modal.getByRole('button', { name: 'Roast Wolf in the bag' }));
+  await expect.poll(async () => (await play.state()).stash).toMatchObject({ roastMeat: 2 });
+  await play.press(play.modal.getByRole('button', { name: 'Roast Wolf in the chest' }));
+  await expect.poll(async () => (await play.state()).bag).toEqual(['roastMeat 2']);
 });
