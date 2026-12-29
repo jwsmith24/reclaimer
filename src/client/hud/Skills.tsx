@@ -8,7 +8,7 @@ import { MAT_ICON } from './Frames';
 import { CloverIcon, EnergyPotionIcon, HammerIcon, HealthPotionIcon, HeartwoodIcon, LockIcon, PeltIcon, PickaxeIcon, PurseIcon, SatchelIcon, SprintIcon } from './icons';
 import { Modal } from './Panels';
 
-export const SKILL_ICON: Record<SkillId, ReactNode> = { woodcutting: MAT_ICON.ironAxe, mining: <PickaxeIcon />, smithing: <HammerIcon />, crafting: <PeltIcon />, alchemy: <HealthPotionIcon /> };
+export const SKILL_ICON: Record<SkillId, ReactNode> = { woodcutting: MAT_ICON.ironAxe, mining: <PickaxeIcon />, smithing: <HammerIcon />, crafting: <PeltIcon />, alchemy: <HealthPotionIcon />, fishing: MAT_ICON.fishingRod };
 const PERK_ICON: Record<Exclude<PerkKind, 'recipe'>, ReactNode> = {
   lucky: <CloverIcon />,
   yield: <SatchelIcon />,
@@ -20,6 +20,9 @@ const PERK_ICON: Record<Exclude<PerkKind, 'recipe'>, ReactNode> = {
   arrows: MAT_ICON.arrow,
   potions: <EnergyPotionIcon />,
   sooner: <HealthPotionIcon />,
+  bite: MAT_ICON.fishingRod,
+  double: MAT_ICON.trout,
+  rare: MAT_ICON.moonfin,
 };
 
 /** What a perk is to the player: a recipe home has not sent the anvil for doesn't say what it is. */

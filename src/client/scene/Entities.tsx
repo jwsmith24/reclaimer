@@ -14,8 +14,9 @@ import { poseWolf, wolfStride } from './wolf';
 import { ForestModel, light } from './Forest';
 import { Glowcaps } from './Mine';
 import { nodeTurn } from './Work';
-import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, GRIP, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
+import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, GRIP, ROD_END, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
 import { poseFace } from './face';
+import { rodTip } from './Fishing';
 import { poseSpider, spiderStride } from './spider';
 import { Arrows, useArrow } from './Arrows';
 
@@ -71,6 +72,7 @@ function setEmissive(group: THREE.Object3D, color: string, intensity: number) {
 function laboring(p: PlayerEntity): Labor | null {
   const c = p.cast;
   if (c?.kind !== 'gather') return null;
+  if (c.fishing) return 'fish';
   if (c.blows) return c.blows.kind;
   const n = c.targetId ? get(c.targetId) : undefined;
   if (n?.type === 'structure' && (n.structure === 'job' || n.structure === 'campfire')) return 'pick';
@@ -295,7 +297,7 @@ function PlayerModel({ id }: { id: string }) {
       draw: m.draw,
       bow: m.bow,
       pulled: stringHeld(aim),
-      holding: gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather === 'forge' || gather === 'build' ? 'hammer' : gather || bandaging || push !== null ? 'nothing' : undefined,
+      holding: gather === 'fish' ? 'rod' : gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather === 'forge' || gather === 'build' ? 'hammer' : gather || bandaging || push !== null ? 'nothing' : undefined,
     });
     const float = poseHero(
       rig,
@@ -314,6 +316,7 @@ function PlayerModel({ id }: { id: string }) {
         shield: p.equipment.offHand === 'ironShield' && m.draw > 0.7 && !gather && !bandaging && push === null,
         gather,
         swings: gather && p.cast ? (Date.now() - p.cast.startedAt) / 1000 / config.player.swingSeconds : 0,
+        line: p.cast?.fishing ? { seconds: (Date.now() - p.cast.startedAt) / 1000, bite: p.cast.fishing.bitten } : null,
         bandaging,
         opening: push,
         settingOff: m.settingOff,
@@ -355,6 +358,7 @@ function PlayerModel({ id }: { id: string }) {
       rig.point('hand_r', STRING_HAND, arrow.position);
       arrow.lookAt(rig.point('hand_l', BOW_HAND, nockTo));
     }
+    if (gather === 'fish') rig.point('hand_r', ROD_END, rodTip);
     hammer.visible = gather === 'forge' || gather === 'build';
     if (hammer.visible) {
       rig.point('hand_r', GRIP[0], hammer.position);

@@ -32,9 +32,10 @@ import walkStartClip from './clips/walkStart.json';
 import walkStopClip from './clips/walkStop.json';
 import { BITES } from '../../core/game';
 import type { BlowKind, EquipSlot, GearId, UpgradeId } from '../../core/types';
+import { CAST } from './cast';
 import type { Angles, Rig } from './creatures';
 
-export type Tool = 'axe' | 'pickaxe' | 'hammer';
+export type Tool = 'axe' | 'pickaxe' | 'hammer' | 'rod';
 
 const WEAPONS: Partial<Record<GearId, string>> = { wornBlade: 'worn_blade', ironBlade: 'iron_blade', darkIronBlade: 'iron_blade', ironAxe: 'axe', heartwoodAxe: 'axe', darkIronAxe: 'axe' };
 const CHEST: Partial<Record<GearId, string>> = { wolfhideJerkin: 'jerkin', ironArmor: 'plate' };
@@ -42,7 +43,7 @@ const HEAD: Partial<Record<GearId, string>> = { wolfhideHelmet: 'hood', ironHelm
 const OFF_HAND: Partial<Record<GearId, string>> = { ironShield: 'shield' };
 
 /** Swinging a tool of some sort, or picking with bare hands. */
-export type Labor = BlowKind | 'pick';
+export type Labor = BlowKind | 'pick' | 'fish';
 /** How far round the pot a stir goes for each blow of the work, in radians. */
 export const STIR = Math.PI * 1.2;
 
@@ -119,6 +120,8 @@ export interface HeroMotion {
   gather: Labor | null;
   /** Swings of the tool since the work began. */
   swings: number;
+  /** Fishing: how long since the line was cast, in seconds, and whether something has hold of it. */
+  line: { seconds: number; bite: boolean } | null;
   bandaging: boolean;
   /** Progress of a Heavy Swing wind-up from 0 to 1. */
   windUp: number | null;
@@ -247,6 +250,8 @@ export const arrowShows = (aim: number | null) => aim !== null && aim > ARROW_OU
 export const stringHeld = (aim: number | null) => aim !== null && aim > ARROW_NOCKED;
 /** The nock and the grip at rest, from art/hero.py. */
 export const STRING_HAND = new THREE.Vector3(-0.332, 0.853, 0.045);
+/** The thin end of the fishing rod. */
+export const ROD_END = new THREE.Vector3(-0.32, 0.853, 1.99);
 /** Along the handle of whatever is held in the right hand: the grip, and a meter out from it. */
 export const GRIP = [new THREE.Vector3(-0.332, 0.8, 0), new THREE.Vector3(-0.332, 0.8, 1)] as const;
 export const BOW_HAND = new THREE.Vector3(0.332, 0.853, 0.045);
@@ -532,7 +537,20 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
     }
   }
 
-  if (m.gather === 'brew') {
+  if (m.line) {
+    // Back over the shoulder, forward, and then held out over the water. It is dragged down when something bites.
+    const { seconds: t, bite } = m.line;
+    const back = smooth(t, 0, 0.25) * (1 - smooth(t, 0.28, CAST.lets));
+    const held = smooth(t, 0.3, CAST.lands);
+    const tug = bite ? 0.16 + Math.sin(m.time * 26) * 0.07 : Math.sin(m.time * 1.3) * 0.02;
+    stance(r, 0.55);
+    r.turn('spine', 0.05 - back * 0.16 + (bite ? -0.1 : 0));
+    r.turn('chest', 0, 0.1);
+    r.turn('ua_r', -0.4 - back * 1.65 + tug, 0.25, 0);
+    r.turn('fa_r', -0.5 - back * 0.7 + held * 0.3);
+    r.turn('ua_l', -0.62 - back * 0.9 + tug, -0.55, 0);
+    r.turn('fa_l', -0.62 - back * 0.4, -0.3);
+  } else if (m.gather === 'brew') {
     // Both hands on the paddle, going round once for every turn of it
     const [out, across] = [Math.cos(m.swings * STIR), Math.sin(m.swings * STIR)];
     r.turn('spine', 0.16 + out * 0.05, across * 0.1);

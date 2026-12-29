@@ -55,7 +55,7 @@ export function UseButton() {
   const prompt = promptFor(gameStore.get()!);
   if (!prompt) return null;
   return (
-    <button className={`use-button ${prompt.locked ? 'locked' : ''}`} {...press(() => sendIntent({ type: 'interact' }))}>
+    <button className={`use-button ${prompt.locked ? 'locked' : ''} ${prompt.bite ? 'bite' : ''}`} {...press(() => sendIntent({ type: 'interact' }))}>
       <span>{prompt.locked ? <LockIcon /> : prompt.icon}</span> {prompt.verb}
     </button>
   );

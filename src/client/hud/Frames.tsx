@@ -5,7 +5,7 @@ import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isPotion, isRel
 import { dist, inRect, isFacing } from '../../core/world';
 import { bestAxe, bestPick, pickTier, cooldownOf, potionShare } from '../../core/skills';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, stockOf, totalArmor } from '../../core/interact';
-import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, CauldronIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, CauldronIcon, RodIcon, FishIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -156,7 +156,8 @@ export function TargetFrame() {
 
 export function PlayerCastBar() {
   const cast = useGame((s) => localPlayer(s)?.cast ?? null);
-  if (!cast) return null;
+  // How long until a bite is anyone's guess.
+  if (!cast || cast.fishing) return null;
   return (
     <div className="player-cast">
       <CastProgress cast={cast} />
@@ -276,6 +277,11 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   ironPickaxe: <PickaxeIcon />,
   darkIronPickaxe: <DarkPickaxeIcon />,
   darkIronCauldron: <CauldronIcon />,
+  fishingRod: <RodIcon />,
+  trout: <FishIcon />,
+  moonfin: <MoonfinIcon />,
+  grilledTrout: <GrilledFishIcon />,
+  moonfinSupper: <SupperIcon />,
   sturdyPack: <SatchelIcon />,
   ironShield: <ShieldIcon />,
   ironHelmet: <HelmetIcon />,
@@ -299,6 +305,8 @@ const MAT_NAME = {
   silk: 'Spider Silk',
   heartwood: 'Heartwood',
   darkIron: 'Dark Iron',
+  trout: 'Trout',
+  moonfin: 'Moonfin',
   arrow: config.items.ammo.arrow.name,
   ...Object.fromEntries(SUPPLIES.map((x) => [x, config.items.supplies[x].name])),
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
@@ -775,12 +783,14 @@ function Tools() {
   );
 }
 
-export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked?: boolean } | null {
+export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked?: boolean; /** Now or never. */ bite?: boolean } | null {
   const p = localPlayer(s);
+  if (p?.cast?.fishing) return { verb: p.cast.fishing.bitten ? 'Reel in!' : 'Wait for a bite', icon: <RodIcon />, bite: p.cast.fishing.bitten };
   if (!p || p.cast) return null;
   const near = nearestInteraction(s, world, config, p.id, controller.pos);
   if (!near) return null;
   if (near.kind === 'tree') return { verb: 'Chop', icon: toolsOf(p).axe.icon, locked: !canFellOldTrees(p, config) };
+  if (near.kind === 'water') return { verb: 'Fish', icon: <RodIcon />, locked: !p.upgrades.includes('fishingRod') };
   const e = near.entity;
   if (e.type === 'node') {
     const { action, skill } = config.nodes[e.nodeType];
@@ -815,7 +825,7 @@ export function ActionPrompt() {
   return (
     <div ref={ref} className="action-anchor">
       {prompt && (
-        <div className={`action-prompt ${prompt.locked ? 'locked' : ''}`}>
+        <div className={`action-prompt ${prompt.locked ? 'locked' : ''} ${prompt.bite ? 'bite' : ''}`}>
           <span className="ap-key">E</span>
           <span className="ap-icon">{prompt.locked ? <LockIcon /> : prompt.icon}</span>
           <span className="ap-verb">{prompt.verb}</span>

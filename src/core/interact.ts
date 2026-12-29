@@ -93,11 +93,11 @@ export function autoTarget(
   return best;
 }
 
-export type Reachable = { kind: 'entity'; entity: Entity; gap: number } | { kind: 'tree'; index: number; gap: number };
+export type Reachable = { kind: 'entity'; entity: Entity; gap: number } | { kind: 'tree'; index: number; gap: number } | { kind: 'water'; gap: number };
 
 /**
  * The nearest thing within interact range of `pos`. Entities win over decor
- * trees, which only answer when nothing else is in reach.
+ * trees and water, which only answer when nothing else is in reach.
  */
 export function nearestInteraction(
   state: Pick<GameState, 'entities' | 'felledTrees'>,
@@ -120,5 +120,7 @@ export function nearestInteraction(
     const gap = treeGap(world, cfg, index, pos);
     if (gap <= range && (!best || gap < best.gap)) best = { kind: 'tree', index, gap };
   });
-  return best;
+  const tree = best as Reachable | null;
+  const water = world.below(pos) ? Infinity : world.toWater(pos);
+  return water <= cfg.fishing.reach && (!tree || water < tree.gap) ? { kind: 'water', gap: water } : tree;
 }

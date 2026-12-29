@@ -130,6 +130,14 @@
         "xp": 8
       },
       {
+        "output": "fishingRod",
+        "input": {
+          "wood": 5,
+          "pelt": 1
+        },
+        "xp": 15
+      },
+      {
         "output": "wolfhideHelmet",
         "input": {
           "pelt": 3

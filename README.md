@@ -79,10 +79,11 @@ What you want to make decides where you go.
 
 Each piece has its own ground, marked out with pegs and string. Walk up to it to see what it takes. What is in your bag and your chest both count.
 
-- **The campfire** roasts wolf meat. While it burns you mend quickly in camp.
+- **The stream and the pond** in the north-east have trout in them, and now and then a moonfin. The pond is right by the goblins' clearing.
+- **The campfire** cooks wolf meat and fish. While it burns you mend quickly in camp.
 - **The chest** holds as many materials as you bring, and keeps them if you fall. What is in it counts wherever you make something.
 - **The tent** is where you wake if you fall. Until it is up, that is at the gate. The map table goes up with it, and shows how much of the Thornwood you have walked. Your own map (M) names places, and marks ore, herbs, mushrooms and wolves, once you have been there.
-- **The workbench** makes everything out of hide, and arrows and bows.
+- **The workbench** makes everything out of hide, arrows and bows, and a fishing rod.
 - **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. It is lit from the campfire. You hammer on a lump of raw iron until home sends a proper anvil, which flies over from its crate, takes its place and saves a hit on everything you forge.
 - **The cauldron** is built at the campfire. It makes the fire bigger, hangs over it, and brews potions there. A Dark Iron Cauldron, made at the forge, makes every potion stronger.
 - **The crate** by the gate goes home. What you send does not come back, but once home has all it asked for of something, a crate comes through the gate in return. Open it to get what is inside.
@@ -111,6 +112,8 @@ Tips:
 - You start with a Worn Blade (10 damage). Bare hands hit for 4. New gear lands in your bag: click it to equip, and what it replaces goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake in your tent, or at the gate, empty-handed. What you have learned stays with you. The place is marked with a red cross on your map (M) and on the map table, until you have the pack back. It never expires, and picking it up puts your weapon back in your hand.
 - If you can't get back to your pack, two lumps of ore and a length of wood make a Worn Blade at the forge.
+- To fish, make a rod at the workbench, stand at the water and press E (or the button, or tap the water). When the float goes under, press again within two seconds. Too soon and the fish is gone. Fish bite sooner where the water ripples, and there are more moonfins there. The ripples move every few minutes. Now and then what comes up is wood, or something somebody lost. It is all in `src/config/fishing.json`.
+- Trout grills into a meal that is best for energy, and a moonfin with a herb makes the best meal there is.
 - The campfire roasts wolf meat into a meal: click it in your bag, outside a fight, for more health and faster energy for 15 minutes. Between fights you recover slowly, and half as fast again on a full stomach (`restingEnergyRegenPerSecond` and `healthRegenPercentPerSecond` in `player.json`, `restMultiplier` in `items.json`). Eating again starts the time over, except within a minute of the last meal, when it would be wasted. Dying ends it. It uses what is in your bag first, then what is in the chest.
 - Shoot takes 1.2 seconds, and moving spoils it. New arrows go in your quiver, which holds 30, then in your bag. They are used up, though each one that hits has a 20% chance to be found whole on the body. With a bow on your back, your blade hangs at your hip. The bow has a slot of its own, so your blade stays ready: the first blow in reach puts the bow away.
 - Goblin archers keep their distance and shoot at where you are standing. Move while the arrow is in the air and it misses. Up close, Kick stops them drawing.
@@ -150,6 +153,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `player.json` | Health, energy, regen, speed, sprint, bag size, weapon and auto-attack damage |
 | `items.json` | Gear (weapon damage or armor, and what it breaks down into), unarmed damage, campfire recipes, meals (health, energy, how long) |
 | `enemies.json` | Health, damage, speed, aggro, leash, flee chance, loot, ogre special attacks |
+| `fishing.json` | How long fish take to bite, what there is to catch, and where the water ripples |
 | `skills.json` | Experience for each level, and which levels bring what |
 | `nodes.json` | Swings by grade of tool, experience, yields, respawn times, action prompt verbs |
 | `shops.json` | What the forge, the workbench and the cauldron make, and out of what. The skill it takes and teaches, and from which level. `when` keeps a recipe back until something has happened |

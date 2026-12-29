@@ -2673,3 +2673,17 @@ input[type='range']:disabled {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+/* Something is on the line. */
+.action-prompt.bite,
+.use-button.bite {
+  background: #a8281c;
+  border-color: #ffd98a;
+  color: #fff;
+  animation: bite 0.28s ease-in-out infinite alternate;
+}
+@keyframes bite {
+  to {
+    scale: 1.1;
+  }
+}

@@ -7,11 +7,11 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron'];
+export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'trout' | 'moonfin';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'trout', 'moonfin'];
 
 /** What the player gets better at by doing it. It goes with them wherever they go. */
-export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting', 'alchemy'] as const;
+export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting', 'alchemy', 'fishing'] as const;
 export type SkillId = (typeof SKILLS)[number];
 
 export const GEAR = [
@@ -39,7 +39,7 @@ export type KeyId = 'mineKey';
 export const RELICS = ['burialBuckle', 'burialSword'] as const;
 export type RelicId = (typeof RELICS)[number];
 /** Cooked at the campfire, carried, and eaten for a while of extra strength. */
-export const FOODS = ['roastMeat'] as const;
+export const FOODS = ['roastMeat', 'grilledTrout', 'moonfinSupper'] as const;
 export type FoodId = (typeof FOODS)[number];
 /** Made at the workbench or the cauldron, and used up by an ability. */
 export const SUPPLIES = ['bandage', 'healthPotion', 'energyPotion'] as const;
@@ -61,7 +61,7 @@ export const isStored = (item: ItemId | UpgradeId): item is Stored => (STORED as
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
-export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'darkIronCauldron', 'sturdyPack'] as const;
+export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'fishingRod', 'darkIronCauldron', 'sturdyPack'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: Wares): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
 /** Anything that can be made. */
@@ -110,6 +110,8 @@ export interface Cast {
   treeIndex?: number;
   /** Work done a blow at a time: what with, how many this will take, and how many have landed. */
   blows?: { kind: BlowKind; total: number; landed: number };
+  /** Fishing: where the float is, when something bites, and whether it has. The bite lasts until `endsAt`. */
+  fishing?: { at: Vec2; ripples: boolean; bitesAt: number; bitten: boolean };
   /** What is being made, at the forge or the workbench in `targetId`. */
   making?: Wares;
   /** Channels tick periodically (bandage). */
@@ -388,6 +390,10 @@ export type GameEvent =
   | { type: 'built'; structureId: string }
   | { type: 'sent'; material: Material; count: number }
   /** All of one thing on the order has gone. `all` is when that was the last. */
+  | { type: 'lineCast'; at: Vec2 }
+  | { type: 'fishBit'; at: Vec2 }
+  /** `item` is null when it got away. */
+  | { type: 'reeledIn'; at: Vec2; item: ItemId | null }
   | { type: 'orderFilled'; material: Material }
   | { type: 'parcelOpened'; material: Material; all: boolean }
   | { type: 'howl'; entityId: string }

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { mulberry32 } from '../../core/world';
 import { config, world } from '../store';
 import { Forest, Repeated, Undergrowth, type Spot } from './Forest';
+import { Fishing } from './Fishing';
 import { Streams } from './Stream';
 import { GoblinCamps, MineCamp, Town } from './Town';
 
@@ -45,6 +46,7 @@ export function Environment() {
       <MineCamp />
       <GoblinCamps />
       <Streams />
+      <Fishing />
       <OreRubble />
     </group>
   );

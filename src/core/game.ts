@@ -1,7 +1,7 @@
 // The game core: owns all state, validates intents, runs a fixed 10 Hz tick,
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
-import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift } from './skills';
+import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift, quickBite, doubleCatch, rareCatch } from './skills';
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
@@ -752,6 +752,7 @@ export class Game {
   private updateCast(p: PlayerEntity) {
     const c = p.cast!;
     const now = this.state.now;
+    if (c.fishing) return this.waitForBite(p, c);
     if (c.kind === 'gather') {
       if (c.blows) {
         const period = this.cfg.player.swingSeconds * 1000;
@@ -1281,6 +1282,7 @@ export class Game {
 
   private interact(p: PlayerEntity, targetId?: string, lootAll = false) {
     const range = this.cfg.player.interactRange;
+    if (p.cast?.fishing) return this.reelIn(p, p.cast);
     let t: Entity | undefined;
     if (targetId) {
       t = this.entity(targetId);
@@ -1291,6 +1293,7 @@ export class Game {
       const near = nearestInteraction(this.state, this.world, this.cfg, p.id, p.pos);
       if (!near) return this.error(p, 'Nothing to interact with nearby');
       if (near.kind === 'tree') return this.chopTree(p, near.index);
+      if (near.kind === 'water') return this.fish(p);
       t = near.entity;
     }
 
@@ -1707,6 +1710,61 @@ export class Game {
   }
 
   // ------------------------------------------------------------------------
+  // Fishing
+
+  private fish(p: PlayerEntity) {
+    const { fishing: f } = this.cfg;
+    if (p.cast) return this.error(p, 'Another action is in progress');
+    if (!p.upgrades.includes('fishingRod')) return this.emit({ type: 'notice', message: f.noRod, tone: 'info' });
+    const { now } = this.state;
+    const ripples = this.world.ripplesAt(now, f.ripples);
+    const at = this.world.floatFrom(p.pos, p.yaw, f.cast, ripples);
+    if (!at) return this.error(p, 'You need more open water');
+    const inRipples = ripples.some((r) => dist(r, at) <= f.ripples.radius);
+    const [least, most] = inRipples ? f.ripples.biteAfter : f.biteAfter;
+    const bitesAt = now + (least + this.rand() * (most - least)) * (1 - quickBite(p, this.cfg)) * 1000;
+    p.cast = { kind: 'gather', name: 'Fishing', ability: null, startedAt: now, endsAt: bitesAt + f.biteSeconds * 1000, targetId: null, fishing: { at, ripples: inRipples, bitesAt, bitten: false } };
+    this.emit({ type: 'lineCast', at: { ...at } });
+  }
+
+  private waitForBite(p: PlayerEntity, c: Cast) {
+    const f = c.fishing!;
+    const { now } = this.state;
+    if (!f.bitten && now >= f.bitesAt) {
+      f.bitten = true;
+      this.emit({ type: 'fishBit', at: { ...f.at } });
+    }
+    if (now >= c.endsAt) this.gotAway(p, f.at, 'It got away');
+  }
+
+  private gotAway(p: PlayerEntity, at: Vec2, why: string) {
+    p.cast = null;
+    this.emit({ type: 'reeledIn', at: { ...at }, item: null });
+    this.error(p, why);
+  }
+
+  /** In time it is a catch. Before that it scares the fish off. */
+  private reelIn(p: PlayerEntity, c: Cast) {
+    const { at, bitesAt, ripples } = c.fishing!;
+    if (this.state.now < bitesAt) return this.gotAway(p, at, 'Too soon');
+    p.cast = null;
+    const { rare, catches } = this.cfg.fishing;
+    let caught: { item: ItemId; xp: number } = rare;
+    if (this.rand() >= (ripples ? rare.inRipples : rare.chance) + rareCatch(p, this.cfg)) {
+      let roll = this.rand() * catches.reduce((n, x) => n + x.weight, 0);
+      caught = catches.find((x) => (roll -= x.weight) < 0) ?? catches[0];
+    }
+    const { item, xp } = caught;
+    const isFish = item === 'trout' || item === 'moonfin';
+    const count = isFish && this.rand() < doubleCatch(p, this.cfg) ? 2 : 1;
+    this.emit({ type: 'reeledIn', at: { ...at }, item });
+    const added = stow(p, item, count, this.cfg.player.stackSize);
+    if (added) this.emit({ type: 'itemAdded', entityId: p.id, item, count: added });
+    if (added < count) this.error(p, 'Bag full');
+    this.learn(p, 'fishing', xp);
+  }
+
+  // ------------------------------------------------------------------------
   // The camp: chest, forge and workbench
 
   /** The forge, the workbench or the cauldron, if the player is close enough to it and it can be used. */
@@ -1877,6 +1935,9 @@ export class Game {
         this.state.stash.pelt += 10;
         this.state.stash.silk += 8;
         this.state.stash.meat += 4;
+        this.state.stash.trout += 4;
+        this.state.stash.moonfin += 2;
+        this.fit(p, 'fishingRod');
         for (const x of SUPPLIES) this.state.stash[x] += 5;
         this.state.stash.heartwood += 20;
         this.state.stash.darkIron += 20;

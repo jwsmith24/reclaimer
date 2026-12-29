@@ -746,7 +746,7 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
   [
     'Give',
     [
-      ['Materials, enough for the order', { kind: 'giveMaterials' }],
+      ['Materials and a fishing rod', { kind: 'giveMaterials' }],
       ['+100 to every skill', { kind: 'giveXp' }],
       ['Iron axe and pickaxe', { kind: 'giveTools', metal: 'iron' }],
       ['Dark iron axe and pickaxe', { kind: 'giveTools', metal: 'darkIron' }],

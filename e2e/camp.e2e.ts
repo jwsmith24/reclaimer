@@ -92,7 +92,7 @@ test('skills say how good you are and what comes next', async ({ play, page }) =
   await play.practise(100);
   if (play.touch) await play.press(page.getByRole('button', { name: 'Skills', exact: true }));
   else await page.keyboard.press('k');
-  await expect(play.modal.locator('.skill')).toHaveCount(5);
+  await expect(play.modal.locator('.skill')).toHaveCount(6);
   await expect(play.modal.locator('.skill-level').first()).toHaveText('3');
   await play.press(play.modal.locator('.skill').first());
   await expect(play.modal.locator('.perk.got')).toHaveCount(2);
@@ -365,4 +365,26 @@ test('glowcaps are picked in the mine and go into an energy potion', async ({ pl
   await play.say('Brew');
   await play.make('Energy Potion');
   await expect.poll(async () => (await play.state()).bag.join()).toMatch(/energyPotion 2/);
+});
+
+test('a rod is made at the workbench, and a press as the float goes under brings in a catch', async ({ play, page }) => {
+  await play.start();
+  await play.give([], { wood: 5, pelt: 1 });
+  await play.use('workbench', 'Craft');
+  await play.make('Fishing Rod');
+  await expect.poll(() => page.evaluate(() => (window.__reclaimer.game.state.entities['player-1'] as { upgrades: string[] }).upgrades)).toEqual(['fishingRod']);
+  await page.evaluate(() => {
+    for (const e of Object.values(window.__reclaimer.game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', targetId: null, respawnAt: null });
+  });
+  await play.stand(-69.5, 45);
+  const prompt = page.locator(play.touch ? '.use-button' : '.action-prompt');
+  const use = () => (play.touch ? play.press(prompt) : page.keyboard.press('e'));
+  await expect(prompt).toContainText('Fish');
+  await use();
+  await expect(prompt).toContainText('Wait');
+  await expect(prompt).toContainText('Reel in', { timeout: 20_000 });
+  await use();
+  await expect.poll(async () => (await play.state()).bag.length).toBe(1);
+  // And again
+  await expect(prompt).toContainText('Fish');
 });

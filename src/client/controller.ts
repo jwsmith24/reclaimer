@@ -17,7 +17,7 @@ const DETOURS = [0, 0.4, 0.8, 1.2, 1.6, 2];
 const FORWARD_KEYS = ['KeyW', 'ArrowUp'];
 
 /** Somewhere a tap has sent the hero: a spot, perhaps with something to do there, or a thing to use or fight once in reach. */
-export type Goal = { at: Vec2; then?: () => void } | { id: string; act: 'interact' | 'attack' } | { tree: number };
+export type Goal = { at: Vec2; within?: number; then?: () => void } | { id: string; act: 'interact' | 'attack' } | { tree: number };
 
 const livingTarget = (s: GameState, p: PlayerEntity): EnemyEntity | null => {
   const t = p.targetId ? s.entities[p.targetId] : undefined;
@@ -27,6 +27,7 @@ const livingTarget = (s: GameState, p: PlayerEntity): EnemyEntity | null => {
 /** What the hero is busy with, to turn to. */
 function workAt(s: GameState, p: PlayerEntity): Vec2 | null {
   const c = p.cast;
+  if (c?.fishing) return c.fishing.at;
   if (!c?.blows) return null;
   if (c.treeIndex !== undefined) return world.trees[c.treeIndex];
   const made = c.making && config.zone.structures.find((x) => x.id === c.targetId)?.work?.face;
@@ -84,6 +85,8 @@ export const controller = {
   onArrival: null as (() => void) | null,
 
   goTo(goal: Goal) {
+    // With a line out, a tap anywhere pulls it in.
+    if (localPlayer()?.cast?.fishing) return sendIntent({ type: 'interact' });
     this.goal = goal;
     this.goalNearest = Infinity;
     this.goalNearedAt = performance.now();
@@ -141,7 +144,7 @@ export const controller = {
     let arrived = () => {};
     if ('at' in g) {
       at = g.at;
-      left = dist(this.pos, at) - 0.2;
+      left = dist(this.pos, at) - (g.within ?? 0.2);
       if (g.then) arrived = g.then;
     } else if ('tree' in g) {
       at = world.trees[g.tree];

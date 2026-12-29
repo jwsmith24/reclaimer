@@ -163,6 +163,22 @@
       "energyPerSecond": 2,
       "restMultiplier": 1.5,
       "seconds": 900
+    },
+    "grilledTrout": {
+      "name": "Grilled Trout",
+      "description": "Eat it outside combat.",
+      "health": 25,
+      "energyPerSecond": 4,
+      "restMultiplier": 1.5,
+      "seconds": 900
+    },
+    "moonfinSupper": {
+      "name": "Moonfin Supper",
+      "description": "Eat it outside combat.",
+      "health": 80,
+      "energyPerSecond": 4,
+      "restMultiplier": 2,
+      "seconds": 1800
     }
   },
   "keys": {
@@ -199,6 +215,23 @@
       "cost": {
         "meat": 1
       }
+    },
+    {
+      "output": "grilledTrout",
+      "count": 1,
+      "verb": "Grill",
+      "cost": {
+        "trout": 1
+      }
+    },
+    {
+      "output": "moonfinSupper",
+      "count": 1,
+      "verb": "Cook",
+      "cost": {
+        "moonfin": 1,
+        "herb": 1
+      }
     }
   ],
   "upgrades": {
@@ -218,6 +251,11 @@
       "bagSlots": 0,
       "pickTier": 3,
       "description": "Permanent. You keep it when you die."
+    },
+    "fishingRod": {
+      "name": "Fishing Rod",
+      "bagSlots": 0,
+      "description": "Lets you fish in the stream and the pond. Permanent. You keep it when you die."
     },
     "darkIronCauldron": {
       "name": "Dark Iron Cauldron",
