@@ -2,12 +2,13 @@
   "name": "Thornwood",
   "intro": {
     "title": "Heartwood",
-    "paragraphs": [
-      "Your people run on materials that only grow in other worlds. You are sent through the gate to bring them back.",
-      "This is the Thornwood. The last crew never came home.",
-      "Your order: 12 heartwood from the glowing pines in the north, and 8 dark iron from the old mine. Build a camp, make better tools, and send it home."
-    ],
-    "prompt": "What is your name?"
+    "says": {
+      "hire": "You’re the new hire? Good. You’re late. What do I call you?",
+      "job": "{name}. Fine. I make magic things, and magic things take odd materials. This week that’s twelve heartwood and eight dark iron. Bring me those and I’ll make you something too.",
+      "gate": "It’s all in there, in the Thornwood. I’d come along, but somebody has to hold the gate open. The last crew stopped writing, so do write."
+    },
+    "answers": { "hire": "That’s me", "job": "Sounds easy", "gate": "Step through" },
+    "prompt": "Your name"
   },
   "forest": {
     "minX": -75,
@@ -92,6 +93,31 @@
       }
     },
     {
+      "id": "cauldron",
+      "structure": "shop",
+      "x": 0,
+      "z": -20.5,
+      "on": "campfire",
+      "name": "Cauldron",
+      "build": {
+        "does": "Builds up the fire and hangs a cauldron over it, to brew health and energy potions.",
+        "cost": {
+          "ore": 5,
+          "wood": 2
+        }
+      },
+      "work": {
+        "stand": {
+          "x": 0,
+          "z": -22.2
+        },
+        "face": {
+          "x": 0,
+          "z": -20.5
+        }
+      }
+    },
+    {
       "id": "map",
       "structure": "map",
       "x": -3.8,
@@ -121,7 +147,7 @@
       "x": -10.9,
       "z": -27.6,
       "yaw": 0.9,
-      "name": "Crate for Home"
+      "name": "Crate for the Mage"
     }
   ],
   "nodes": [
@@ -369,8 +395,42 @@
       "type": "redcap",
       "x": 22.5,
       "z": 141.7
+    },
+    {
+      "type": "rock",
+      "x": 58.4,
+      "z": 38.6
+    },
+    {
+      "type": "rock",
+      "x": 62.2,
+      "z": 39.8
+    },
+    {
+      "type": "rock",
+      "x": 60.6,
+      "z": 35.2
+    },
+    {
+      "type": "rock",
+      "x": 64.2,
+      "z": 36.4
     }
   ],
+  "spiderRocks": {
+    "x": 61,
+    "z": 37,
+    "r": 7.5,
+    "spiders": [
+      { "x": 56.6, "z": 34.4, "yaw": 2.2 },
+      { "x": 62.6, "z": 32.2, "yaw": 3.4 },
+      { "x": 61, "z": 43, "yaw": 0.6 }
+    ],
+    "cocoons": [
+      { "x": 60.2, "z": 37.6, "yaw": 0.5 },
+      { "x": 65.4, "z": 38.8, "yaw": 2.4 }
+    ]
+  },
   "packs": [
     {
       "id": "pack-a",
@@ -530,6 +590,12 @@
       "x": 57,
       "z": 93,
       "clear": false
+    },
+    {
+      "name": "the spider rocks",
+      "x": 61,
+      "z": 44,
+      "clear": false
     }
   ],
   "decor": {
@@ -629,7 +695,11 @@
       "name": "the goblins' clearing",
       "x": -60.34,
       "z": 62.32,
-      "totem": "goblin-totem",
+      "totem": {
+        "x": -54.65,
+        "z": 61.15,
+        "yaw": 2.4
+      },
       "clearings": [
         {
           "x": -60.34,
@@ -843,7 +913,7 @@
     "seconds": 2.5,
     "cold": "You need 3 wood to light the fire. Chop a young pine.",
     "lit": "Campfire lit. You heal here, and you can cook.",
-    "coldForge": "Light the campfire first."
+    "unlit": "Light the campfire first."
   },
   "gate": {
     "x": -8.4,
@@ -852,21 +922,33 @@
     "out": 5.5
   },
   "order": {
-    "thanks": "Order complete! There are no more orders yet, but you can keep playing.",
+    "parcel": {
+      "x": -6.2,
+      "z": -27.4,
+      "yaw": 0.35,
+      "name": "Crate from the Mage",
+      "seconds": 1.6,
+      "coming": "A crate is coming through the gate. Open it."
+    },
+    "thanks": "That’s everything. No new orders yet, so have a look around.",
     "lines": [
       {
         "material": "heartwood",
         "count": 12,
         "where": "From the glowing pines in the north. Needs an Iron Axe.",
-        "reward": "Steel anvil, forging takes 1 fewer hit",
-        "filled": "Home sent you a steel anvil. Forging takes 1 fewer hit. New recipe at the forge: Dark Iron Blade."
+        "reward": "Restless Hammer, forging takes 1 fewer hit",
+        "gift": "Restless Hammer",
+        "note": "Good wood. This hammer won’t hold still, so it may as well help.",
+        "brings": "It swings along with you at the forge. Forging takes 1 fewer hit. New recipe: Dark Iron Blade."
       },
       {
         "material": "darkIron",
         "count": 8,
         "where": "From the old mine. Needs an Iron Pickaxe.",
-        "reward": "Sturdy Pack, +3 bag slots",
-        "filled": "Home sent you a Sturdy Pack. +3 bag slots.",
+        "reward": "Bottomless Pack, +3 bag slots",
+        "gift": "Bottomless Pack",
+        "note": "It’s not actually bottomless. Don’t test it.",
+        "brings": "+3 bag slots.",
         "gives": "sturdyPack"
       }
     ]

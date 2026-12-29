@@ -1373,6 +1373,17 @@ def pickaxe():
     h.done()
 
 
+def fishing_rod():
+    """A peeled sapling, whipped with cord where the line runs, and a spool to wind it on. Its far end is found in code by being the farthest out."""
+    h = Held("rod", **FIST)
+    h.rod([(0, -0.30), (0, 0.15), (0.004, 0.75), (0, 1.35), (-0.012, 1.95)], [0.017, 0.015, 0.0115, 0.008, 0.004], WOOD, 8, 0.04)
+    h.rod([(0, -0.10), (0, 0.08)], [0.021, 0.021], OLD_LEATHER)
+    h.rod([(0, 0.155, -0.022), (0, 0.155, 0.022)], [0.032, 0.032], DARK_STEEL, 10)
+    for y in (0.5, 0.95, 1.4, 1.8):
+        h.rod([(0, y), (0, y + 0.02)], [0.0155 - y * 0.005, 0.0155 - y * 0.005], of("cloth", (0.42, 0.36, 0.25)))
+    h.done()
+
+
 def scabbard(place, name):
     """Wherever the sword is carried, with what holds it there: a strap on the back, a loop on the belt."""
     h = Held(name, **place)
@@ -1526,6 +1537,7 @@ def main():
         make(SLUNG, f"{name}_back")
         make(HUNG if make is axe else HIP, f"{name}_hip")
     pickaxe()
+    fishing_rod()
     scabbard(SLUNG, "scabbard")
     scabbard(HIP, "scabbard_hip")
     shield(dict(bone="fa_l", at=(0.365, 1.055, 0.015), along=(0.0, 1, 0), edge=(0, 0, -1)), "shield")

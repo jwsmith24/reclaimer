@@ -5,10 +5,10 @@ import { holds } from '../../core/interact';
 import { SKILLS, type GameState, type SkillId } from '../../core/types';
 import { config, gameStore, localPlayer, onGameEvent, setUi, useGame, useUi } from '../store';
 import { MAT_ICON } from './Frames';
-import { CloverIcon, HammerIcon, HeartwoodIcon, LockIcon, PeltIcon, PickaxeIcon, PurseIcon, SatchelIcon, SprintIcon } from './icons';
+import { CloverIcon, EnergyPotionIcon, HammerIcon, HealthPotionIcon, HeartwoodIcon, LockIcon, PeltIcon, PickaxeIcon, PurseIcon, SatchelIcon, SprintIcon } from './icons';
 import { Modal } from './Panels';
 
-export const SKILL_ICON: Record<SkillId, ReactNode> = { woodcutting: MAT_ICON.ironAxe, mining: <PickaxeIcon />, smithing: <HammerIcon />, crafting: <PeltIcon /> };
+export const SKILL_ICON: Record<SkillId, ReactNode> = { woodcutting: MAT_ICON.ironAxe, mining: <PickaxeIcon />, smithing: <HammerIcon />, crafting: <PeltIcon />, alchemy: <HealthPotionIcon />, fishing: MAT_ICON.fishingRod };
 const PERK_ICON: Record<Exclude<PerkKind, 'recipe'>, ReactNode> = {
   lucky: <CloverIcon />,
   yield: <SatchelIcon />,
@@ -18,11 +18,16 @@ const PERK_ICON: Record<Exclude<PerkKind, 'recipe'>, ReactNode> = {
   thrift: <PurseIcon />,
   quick: <SprintIcon />,
   arrows: MAT_ICON.arrow,
+  potions: <EnergyPotionIcon />,
+  sooner: <HealthPotionIcon />,
+  bite: MAT_ICON.fishingRod,
+  double: MAT_ICON.trout,
+  rare: MAT_ICON.moonfin,
 };
 
-/** What a perk is to the player: a recipe home has not sent the anvil for doesn't say what it is. */
+/** What a perk is to the player: a recipe the mage has not sent the hammer for doesn't say what it is. */
 export function perkShown(p: Perk, s: GameState) {
-  if (!holds(p.when, s)) return { icon: <LockIcon />, name: 'Secret recipe', text: 'Send home all the heartwood to unlock it' };
+  if (!holds(p.when, s)) return { icon: <LockIcon />, name: 'Secret recipe', text: 'Send the mage all the heartwood to unlock it' };
   return { icon: p.kind === 'recipe' ? MAT_ICON[p.item!] : PERK_ICON[p.kind], name: p.name, text: p.text };
 }
 
@@ -105,14 +110,13 @@ function Skills() {
 
 const XP_MS = 5000;
 
-/** While you work, and for a little after: how far off the next level is, and what it brings. */
+/** For a little after you learn something: how far off the next level is. What that brings is in the skills panel. */
 export function XpBar() {
-  const [now, setNow] = useState<{ skill: SkillId; gained?: number; key: number } | null>(null);
+  const [now, setNow] = useState<{ skill: SkillId; gained: number; key: number } | null>(null);
   useEffect(
     () =>
       onGameEvent((e) => {
         if (e.type === 'xp' && e.entityId === gameStore.get()?.playerId) setNow((n) => ({ skill: e.skill, gained: e.amount, key: (n?.key ?? 0) + 1 }));
-        if (e.type === 'blow' && (e.kind === 'chop' || e.kind === 'mine') && e.entityId === gameStore.get()?.playerId) setNow((n) => ({ skill: e.kind === 'chop' ? 'woodcutting' : 'mining', key: (n?.key ?? 0) + 1 }));
       }),
     [],
   );
@@ -123,8 +127,7 @@ export function XpBar() {
   }, [now]);
   const s = useGame((x) => x);
   if (!now) return null;
-  const { level, part, text, next } = progress(now.skill, localPlayer(s)!.xp[now.skill]);
-  const brings = next && perkShown(next, s);
+  const { level, part } = progress(now.skill, localPlayer(s)!.xp[now.skill]);
   return (
     <div className="xp-bar">
       <div className="xp-head">
@@ -132,21 +135,13 @@ export function XpBar() {
         <span>
           {config.skills.skills[now.skill].name} {level}
         </span>
-        {now.gained && (
-          <span key={now.key} className="xp-gained">
-            +{now.gained} XP
-          </span>
-        )}
-        <span className="dim">{text}</span>
+        <span key={now.key} className="xp-gained">
+          +{now.gained} XP
+        </span>
       </div>
       <div className="xp-line">
         <span style={{ width: `${part * 100}%` }} />
       </div>
-      {next && brings && (
-        <div className="xp-next">
-          Level {next.level}: {brings.icon} {brings.name}
-        </div>
-      )}
     </div>
   );
 }

@@ -219,6 +219,68 @@ export function play(id: EffectId, { at, volume = 1, pitch = 1, delay = 0 }: Pla
   source.onended = () => pan.disconnect();
 }
 
+/** Water closing over something, made out of noise: a slap, and then bubbles rising in it. */
+export function splash(volume: number, delay = 0) {
+  if (!mixer || mixer.ctx.state !== 'running') return;
+  const { ctx } = mixer;
+  const when = ctx.currentTime + delay;
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
+  const d = buffer.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  const band = ctx.createBiquadFilter();
+  band.type = 'bandpass';
+  band.Q.value = 0.8;
+  band.frequency.setValueAtTime(1500, when);
+  band.frequency.exponentialRampToValueAtTime(420, when + 0.4);
+  const g = ctx.createGain();
+  g.gain.value = volume * 0.5;
+  source.connect(band).connect(g).connect(mixer.effects);
+  source.start(when);
+  for (let i = 0; i < 3; i++) {
+    const at = when + 0.05 + i * 0.07;
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(320 + i * 90, at);
+    o.frequency.exponentialRampToValueAtTime(760 + i * 120, at + 0.06);
+    const loud = ctx.createGain();
+    loud.gain.setValueAtTime(volume * 0.08, at);
+    loud.gain.exponentialRampToValueAtTime(0.0001, at + 0.07);
+    o.connect(loud).connect(mixer.effects);
+    o.start(at);
+    o.stop(at + 0.08);
+  }
+  source.onended = () => g.disconnect();
+}
+
+/** Wind going past faster and faster, from one moment to another, in seconds. Gives back a way to cut it short. */
+export function rush(from: number, until: number) {
+  if (!mixer || mixer.ctx.state !== 'running') return () => {};
+  const { ctx } = mixer;
+  const [start, end] = [ctx.currentTime + from, ctx.currentTime + until];
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const d = buffer.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+  const band = ctx.createBiquadFilter();
+  band.type = 'bandpass';
+  band.Q.value = 1.1;
+  band.frequency.setValueAtTime(180, start);
+  band.frequency.exponentialRampToValueAtTime(1100, end);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, start);
+  g.gain.linearRampToValueAtTime(0.32, start + 0.5);
+  g.gain.linearRampToValueAtTime(0.5, end - 0.5);
+  g.gain.linearRampToValueAtTime(0, end);
+  source.connect(band).connect(g).connect(mixer.effects);
+  source.start(start);
+  source.stop(end);
+  source.onended = () => g.disconnect();
+  return () => source.stop();
+}
+
 /**
  * The music makes way for one of these, and only one plays at a time: two things worth a fanfare in one moment get the first.
  * With `over` it is a small sound that plays over whatever else there is.

@@ -92,6 +92,14 @@
         "xp": 110
       },
       {
+        "output": "darkIronCauldron",
+        "level": 4,
+        "input": {
+          "darkIron": 4
+        },
+        "xp": 90
+      },
+      {
         "output": "darkIronBlade",
         "level": 4,
         "input": {
@@ -122,22 +130,12 @@
         "xp": 8
       },
       {
-        "output": "healthTonic",
-        "count": 2,
+        "output": "fishingRod",
         "input": {
-          "redcap": 2,
-          "herb": 1
+          "wood": 5,
+          "ore": 1
         },
-        "xp": 10
-      },
-      {
-        "output": "energyTonic",
-        "count": 2,
-        "input": {
-          "glowcap": 2,
-          "herb": 1
-        },
-        "xp": 10
+        "xp": 15
       },
       {
         "output": "wolfhideHelmet",
@@ -178,6 +176,31 @@
           "silk": 4
         },
         "xp": 60
+      }
+    ]
+  },
+  "cauldron": {
+    "name": "Cauldron",
+    "skill": "alchemy",
+    "verb": "Brewing",
+    "makes": [
+      {
+        "output": "healthPotion",
+        "count": 2,
+        "input": {
+          "redcap": 2,
+          "herb": 1
+        },
+        "xp": 15
+      },
+      {
+        "output": "energyPotion",
+        "count": 2,
+        "input": {
+          "glowcap": 2,
+          "herb": 1
+        },
+        "xp": 15
       }
     ]
   }

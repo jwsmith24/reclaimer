@@ -4,10 +4,10 @@
 import { stackCap } from './bag';
 import type { GameConfig } from './config';
 import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isGear, isRelic, isStored, STORED, SKILLS, UPGRADES } from './types';
-import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
+import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 /**
  * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
  * learn and nobody had ordered anything, and there is no making this game of that. In 7, Crafting was
@@ -24,6 +24,11 @@ const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, u
     return JSON.parse(JSON.stringify(now).replaceAll('"morvaneAmulet"', '"waystone"'));
   },
   8: (old) => JSON.parse(JSON.stringify(old).replaceAll('"broadBlade"', '"darkIronBlade"')),
+  9: (old) => {
+    // Burning the goblins' totem used to end them for good.
+    const dead = Object.entries((old.dead ?? {}) as Record<string, unknown>).filter(([id]) => !id.startsWith('clearing-') || !arr(old.jobs).includes('goblin-totem'));
+    return JSON.parse(JSON.stringify({ ...old, dead: Object.fromEntries(dead) }).replaceAll('Tonic"', 'Potion"'));
+  },
 };
 
 export interface Save {
@@ -51,8 +56,9 @@ export interface Save {
   jobs: string[];
   /** Parts of the camp that are up, by id. */
   built: string[];
-  /** How much of each thing on the order has gone home. */
+  /** How much of each thing on the order has been sent. */
   sent: GameState['sent'];
+  parcels: Material[];
   waymark: GameState['waymark'];
   /** Packs dropped on dying. */
   packs: { id: string; pos: Vec2; items: BagSlot[]; droppedAt: number }[];
@@ -94,6 +100,7 @@ export function makeSave(state: GameState): Save {
     jobs: state.jobs,
     built: all.flatMap((e) => (e.type === 'structure' && e.unbuilt === false ? [e.id] : [])),
     sent: state.sent,
+    parcels: state.parcels,
     waymark: state.waymark,
     packs: all
       .filter((e): e is BagEntity => e.type === 'bag')
@@ -192,6 +199,7 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
     built: cfg.zone.structures.filter((x) => (x.build || x.with) && arr(s.built).includes(x.id)).map((x) => x.id),
     sent: Object.fromEntries(cfg.zone.order.lines.map((l) => [l.material, int(obj(s.sent)[l.material], l.count)])),
+    parcels: cfg.zone.order.lines.map((l) => l.material).filter((m) => arr(s.parcels).includes(m)),
     waymark: obj(s.waymark).pos ? { pos: vec(obj(s.waymark).pos), yaw: num(obj(s.waymark).yaw, 0, -100, 100) } : null,
     packs: arr(s.packs, 100).flatMap((v) => {
       const b = obj(v);

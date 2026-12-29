@@ -1,5 +1,5 @@
-// How the mine spider moves. Eight legs step in two sets of four, each foot staying put while it bears
-// weight. It waits head down on a thread under the roof, and drops when something passes below.
+// How spiders move. Eight legs step in two sets of four, each foot staying put while it bears
+// weight. In the mine one waits head down on a thread under the roof, and drops when something passes below.
 import * as THREE from 'three';
 import { pulse, through, type Motion, type Rig } from './creatures';
 
@@ -29,7 +29,7 @@ export function poseSpider(r: Rig, m: Motion, body: THREE.Object3D) {
   const go = smooth(m.speed, 0.15, 1.2) * (1 - hang) * (1 - dead);
   const still = 1 - go;
   const land = pulse(m.sinceRise === null ? -1 : m.sinceRise - 0.4 * m.riseTime, 320) * (1 - dead);
-  const threat = (m.sinceRise === null ? 0 : pulse(m.sinceRise - 0.62 * m.riseTime, 620)) * (1 - dead);
+  const threat = (m.sinceRise === null ? 0 : m.riseTime ? pulse(m.sinceRise - 0.62 * m.riseTime, 620) : pulse(m.sinceRoar, 620)) * (1 - dead);
   const bite = m.sinceSwing / 560;
   const rear = through(bite, [[0, 0], [0.16, 1], [0.34, 0]]) * (1 - dead) + threat * 0.9;
   const lunge = through(bite, [[0.12, 0], [0.34, 1], [0.5, 0.8], [1, 0]]) * (1 - dead);

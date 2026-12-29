@@ -233,6 +233,27 @@ describe('the mine', () => {
     expect(spider.state).toBe('idle');
   });
 
+  it('spiders roam the rocks in the west, weaker than those in the mine, and leave the rest of the forest as it was', () => {
+    const { game, advance } = setup();
+    const { zone, enemies } = game.cfg;
+    const { spiderRocks } = zone;
+    const iron = zone.nodes.filter((n) => n.type === 'rock' && dist(n, spiderRocks) < spiderRocks.r);
+    expect(iron.length).toBe(4);
+    for (const s of spiderRocks.spiders) expect(dist(game.world.resolve(s, 0.8), s)).toBeLessThan(0.01);
+    expect(game.world.trees.filter((t) => dist(t, spiderRocks) < spiderRocks.r)).toEqual([]);
+    const spider = game.state.entities['wood-spider-0'] as EnemyEntity;
+    const { x, z } = spider.pos;
+    let far = 0;
+    for (let i = 0; i < 300; i++) {
+      advance(100);
+      far = Math.max(far, dist(spider.pos, { x, z }));
+    }
+    expect(far).toBeGreaterThan(1.5);
+    expect(enemies.types.woodSpider.health).toBeLessThan(enemies.types.spider.health);
+    // Every redcap still has its tree.
+    for (const n of zone.nodes.filter((n) => n.type === 'redcap')) expect(Math.min(...game.world.trees.map((t) => dist(t, n)))).toBeLessThan(2.5);
+  });
+
   it('arrows do not go through the walls', () => {
     const { game, p, stand, enemy } = inside();
     const far = enemy('spider-3');

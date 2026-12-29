@@ -1,11 +1,13 @@
 // Which sound goes with what. Most follow the core's events; the rest watch for
 // changes in the state (someone noticing you, a bow being drawn, work going on).
 import type { EnemyType, Entity, GameEvent } from '../../core/types';
+import { CAST } from '../scene/cast';
+import { GIFT, PARCEL } from '../scene/delivery';
 import { isGear } from '../../core/types';
 import { controller } from '../controller';
 import { config, gameStore, localPlayer, onGameEvent, uiStore, world } from '../store';
 import { fallMs } from '../scene/fall';
-import { play, playTune, type EffectId } from './sound';
+import { play, playTune, splash, type EffectId } from './sound';
 
 const { kick, shoot, heavySwing } = config.abilities.abilities;
 /** From the start of a blow until it lands, as the hero's swings are timed (seconds). */
@@ -13,12 +15,13 @@ const LANDS = 0.15;
 
 const entity = (id: string | null): Entity | undefined => (id ? gameStore.get()?.entities[id] : undefined);
 
-const VOICE: Record<EnemyType, number> = { wolf: 0.7, goblin: 0.6, goblinArcher: 0.55, brute: 0.85, zombie: 0.65, spider: 0.6, ogre: 1 };
+const VOICE: Record<EnemyType, number> = { wolf: 0.7, goblin: 0.6, goblinArcher: 0.55, brute: 0.85, zombie: 0.65, spider: 0.6, woodSpider: 0.5, ogre: 1 };
 function voice(e: Entity | undefined, says: 'Growl' | 'Bite' | 'Hurt' | 'Die', delay = 0) {
   if (e?.type !== 'enemy') return;
   // A brute has a goblin's voice, from further down.
   const brute = e.enemyType === 'brute';
-  play(`${brute || e.enemyType === 'goblinArcher' ? 'goblin' : e.enemyType}${says}` as EffectId, { at: e.pos, volume: VOICE[e.enemyType], pitch: brute ? 0.72 : e.enemyType === 'goblinArcher' ? 1.12 : 1, delay });
+  const kind = brute || e.enemyType === 'goblinArcher' ? 'goblin' : e.enemyType === 'woodSpider' ? 'spider' : e.enemyType;
+  play(`${kind}${says}` as EffectId, { at: e.pos, volume: VOICE[e.enemyType], pitch: brute ? 0.72 : e.enemyType === 'goblinArcher' ? 1.12 : 1, delay });
 }
 
 const METAL = /iron|Axe|Blade|Shield/;
@@ -97,7 +100,12 @@ onGameEvent((e: GameEvent) => {
       return play('done', { volume: 0.4 });
     case 'blow': {
       const last = e.left === 0 ? 1.15 : 1;
-      if (e.kind === 'forge') return play('smith', { volume: 0.4 });
+      if (e.kind === 'forge') {
+        // The mage's hammer comes down half a beat later.
+        if (e.left && gameStore.get()!.flags.orderFilled) play('smith', { volume: 0.22, pitch: 1.3, delay: config.player.swingSeconds / 2 });
+        return play('smith', { volume: 0.4 });
+      }
+      if (e.kind === 'brew') return play('sew', { volume: 0.35, pitch: 0.55 });
       if (e.kind === 'build') return play('hammer', { volume: 0.45 });
       if (e.lucky) play('done', { volume: 0.3, pitch: 1.4 });
       return play(e.kind, { volume: 0.6 * last, pitch: 0.94 + Math.random() * 0.12 });
@@ -117,8 +125,23 @@ onGameEvent((e: GameEvent) => {
       return play('ward', { volume: 0.7, pitch: 0.8 });
     case 'sent':
       return play('ward', { volume: 0.6, pitch: 0.7 });
+    case 'lineCast':
+      play('swing', { volume: 0.35, pitch: 1.35, delay: CAST.lets - 0.15 });
+      return splash(0.3, CAST.lands);
+    case 'fishBit':
+      return splash(1);
+    case 'reeledIn':
+      return splash(e.item ? 0.8 : 0.4);
     case 'orderFilled':
-      return playTune('victory', { volume: 0.7, over: true });
+      play('ward', { volume: 0.7, pitch: 0.8, delay: PARCEL.leaves / 1000 });
+      return play('slam', { volume: 0.45, pitch: 1.2, delay: PARCEL.lands / 1000 });
+    case 'parcelOpened':
+      playTune('victory', { volume: 0.7, over: true });
+      play('chest', { volume: 0.6 });
+      // The hammer is off to the forge, and gives the anvil a knock.
+      if (e.material !== 'heartwood') return;
+      play('swing', { volume: 0.5, pitch: 0.8, delay: GIFT.goes / 1000 });
+      return play('smith', { volume: 0.5, pitch: 1.15, delay: GIFT.lands / 1000 });
     case 'salvaged':
       return play(e.shop === 'forge' ? 'smith' : 'hammer', { volume: 0.4 });
     case 'travelled':

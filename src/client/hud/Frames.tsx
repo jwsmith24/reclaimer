@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { arrowsOf, bagCount, stackCap } from '../../core/bag';
-import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, PlayerEntity, StructureKind, SupplyId, UpgradeId, Wares } from '../../core/types';
-import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isRelic, isStored, isSupply, RELICS, SUPPLIES, UPGRADES } from '../../core/types';
+import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, PlayerEntity, StructureEntity, StructureKind, SupplyId, UpgradeId, Wares } from '../../core/types';
+import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isPotion, isRelic, isStored, isSupply, RELICS, SUPPLIES, UPGRADES } from '../../core/types';
 import { dist, inRect, isFacing } from '../../core/world';
-import { bestAxe, bestPick, pickTier } from '../../core/skills';
+import { bestAxe, bestPick, pickTier, cooldownOf, potionShare } from '../../core/skills';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, stockOf, totalArmor } from '../../core/interact';
-import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, EnergyTonicIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthTonicIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, CauldronIcon, RodIcon, FishIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -156,7 +156,8 @@ export function TargetFrame() {
 
 export function PlayerCastBar() {
   const cast = useGame((s) => localPlayer(s)?.cast ?? null);
-  if (!cast) return null;
+  // How long until a bite is anyone's guess.
+  if (!cast || cast.fishing) return null;
   return (
     <div className="player-cast">
       <CastProgress cast={cast} />
@@ -194,8 +195,9 @@ function abilityProblem(s: GameState, id: AbilityId): string | null {
   return null;
 }
 
-/** Tonics only take up room on the bar while there are some to drink. */
-const isTonic = (id: AbilityId): id is 'healthTonic' | 'energyTonic' => id === 'healthTonic' || id === 'energyTonic';
+/** Fills in how much a potion gives back. */
+const withShare = (text: string, p: PlayerEntity) => text.replace('{share}', `${Math.round(potionShare(p, config) * 100)}%`);
+export const supplyStat = (x: SupplyId, p: PlayerEntity) => withShare(config.items.supplies[x].description, p);
 
 export function ActionBar() {
   const s = useGame((x) => x);
@@ -205,14 +207,15 @@ export function ActionBar() {
   const gcdTotal = config.abilities.gcd * 1000;
   return (
     <div className="action-bar">
-      {ABILITY_ORDER.filter((id) => hasAbility(p.equipment, id, config) && (!isTonic(id) || bagCount(p.bag, id) > 0)).map((id) => {
+      {/* Potions only take up room while there are some to drink. */}
+      {ABILITY_ORDER.filter((id) => hasAbility(p.equipment, id, config) && (!isPotion(id) || bagCount(p.bag, id) > 0)).map((id) => {
         const ab = config.abilities.abilities[id];
         const problem = abilityProblem(s, id);
         // Whichever is longer: the global cooldown or the ability's own.
         const back = id === 'waystone' && !!s.waymark && inRect(p.pos, config.zone.town);
         const cdLeft = back ? 0 : Math.max(0, (p.cooldowns[id] ?? 0) - now);
         const gcd = ab.offGcd ? 0 : gcdLeft;
-        const sweep = cdLeft > gcd ? (cdLeft / ((ab.cooldown ?? 1) * 1000)) * 360 : (gcd / gcdTotal) * 360;
+        const sweep = cdLeft > gcd ? (cdLeft / (cooldownOf(p, id, config) * 1000)) * 360 : (gcd / gcdTotal) * 360;
         // Light the button up while there is a cast to stop.
         const t = abilityTarget(s, id);
         const ready = !!ab.interrupts && !cdLeft && !!t?.cast?.interruptible;
@@ -221,7 +224,7 @@ export function ActionBar() {
             key={id}
             className={`ability ${id} ${problem ? `bad-${problem}` : ''} ${ready || back ? 'proc' : ''}`}
             {...press(() => controller.cast(id))}
-            data-tip={`${ab.name}\n${ab.description}${ab.energyCost ? `\n${ab.energyCost} energy` : ''}${ab.cooldown ? `\nCooldown: ${duration(ab.cooldown)}` : ''}`}
+            data-tip={`${ab.name}\n${withShare(ab.description, p)}${ab.energyCost ? `\n${ab.energyCost} energy` : ''}${ab.cooldown ? `\nCooldown: ${duration(cooldownOf(p, id, config))}` : ''}`}
           >
             <span className="ability-icon">{ICONS[id]}</span>
             <span className="ability-key">{ab.key}</span>
@@ -238,7 +241,7 @@ export function ActionBar() {
   );
 }
 
-const ICONS: Record<AbilityId, ReactNode> = { strike: <StrikeIcon />, hamstring: <HamstringIcon />, heavySwing: <HeavySwingIcon />, bandage: <BandageIcon />, kick: <BootIcon />, waystone: <WaystoneIcon />, shoot: <BowIcon />, healthTonic: <HealthTonicIcon />, energyTonic: <EnergyTonicIcon /> };
+const ICONS: Record<AbilityId, ReactNode> = { strike: <StrikeIcon />, hamstring: <HamstringIcon />, heavySwing: <HeavySwingIcon />, bandage: <BandageIcon />, kick: <BootIcon />, waystone: <WaystoneIcon />, shoot: <BowIcon />, healthPotion: <HealthPotionIcon />, energyPotion: <EnergyPotionIcon /> };
 
 // --------------------------------------------------------------------------
 
@@ -257,8 +260,8 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   meat: <MeatIcon />,
   roastMeat: <RoastIcon />,
   bandage: <BandageIcon />,
-  healthTonic: <HealthTonicIcon />,
-  energyTonic: <EnergyTonicIcon />,
+  healthPotion: <HealthPotionIcon />,
+  energyPotion: <EnergyPotionIcon />,
   silk: <SilkIcon />,
   heartwood: <HeartwoodIcon />,
   darkIron: <DarkIronIcon />,
@@ -273,6 +276,12 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   darkIronAxe: <AxeIcon haft="#d9772e" head="#4d6296" />,
   ironPickaxe: <PickaxeIcon />,
   darkIronPickaxe: <DarkPickaxeIcon />,
+  darkIronCauldron: <CauldronIcon />,
+  fishingRod: <RodIcon />,
+  trout: <FishIcon />,
+  moonfin: <MoonfinIcon />,
+  grilledTrout: <GrilledFishIcon />,
+  moonfinSupper: <SupperIcon />,
   sturdyPack: <SatchelIcon />,
   ironShield: <ShieldIcon />,
   ironHelmet: <HelmetIcon />,
@@ -296,6 +305,8 @@ const MAT_NAME = {
   silk: 'Spider Silk',
   heartwood: 'Heartwood',
   darkIron: 'Dark Iron',
+  trout: 'Trout',
+  moonfin: 'Moonfin',
   arrow: config.items.ammo.arrow.name,
   ...Object.fromEntries(SUPPLIES.map((x) => [x, config.items.supplies[x].name])),
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
@@ -342,7 +353,7 @@ export function BagPanel() {
                 {...slotProps(i, s)}
                 className={`bag-slot ${gear || s?.item === 'arrow' || (s && (isSupply(s.item) || isFood(s.item))) ? 'gear' : ''}`}
                 aria-label={s ? MAT_NAME[s.item] : 'Empty'}
-                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${partsTip(s.item)}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\nDrag to move it${s.count > 1 ? ', with the right button for half' : ''}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isSupply(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.supplies[s.item].description}\nClick to use, or press ${config.abilities.abilities[s.item].key}` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}${partsTip(s.item)}` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${partsTip(s.item)}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\nDrag to move it${s.count > 1 ? ', with the right button for half' : ''}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isSupply(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${supplyStat(s.item, localPlayer(gameStore.get()!)!)}\nClick to use, or press ${config.abilities.abilities[s.item].key}` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}${partsTip(s.item)}` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
                 onClick={gear || s?.item === 'arrow' ? () => sendIntent({ type: 'equip', bagIndex: i }) : s && isSupply(s.item) ? () => controller.cast(s.item as SupplyId) : s && isFood(s.item) ? () => sendIntent({ type: 'eat', bagIndex: i }) : undefined}
               >
                 {s && (
@@ -377,7 +388,8 @@ export const gearStat = (g: GearId) => {
 };
 
 export const upgradeStat = (u: UpgradeId) => {
-  const { bagSlots, pickTier } = config.items.upgrades[u];
+  const { bagSlots, pickTier, potionPercent } = config.items.upgrades[u];
+  if (potionPercent) return `your potions restore ${Math.round(potionPercent * 100)}%, not ${Math.round(config.abilities.abilities.healthPotion.healPercent! * 100)}%`;
   return pickTier ? (pickTier > 2 ? 'mines fastest' : 'mines faster, and can break dark iron') : `+${bagSlots} bag slots`;
 };
 
@@ -458,7 +470,7 @@ function EquipmentPanel() {
 const waiting = (e: EnemyEntity) => e.state === 'idle' && !!config.enemies.types[e.enemyType].riseSeconds;
 
 /** Height of the name over each creature. */
-const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, goblinArcher: 1.75, brute: 2.6, zombie: 2.25, spider: 1.75 };
+const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, goblinArcher: 1.75, brute: 2.6, zombie: 2.25, spider: 1.75, woodSpider: 1.75 };
 
 export function Nameplates() {
   const plates = useGame((s) => {
@@ -718,10 +730,11 @@ export function Tooltip() {
 
 const STRUCTURE_TIP: Partial<Record<StructureKind, string>> = {
   stash: 'Store materials, food and supplies',
-  campfire: 'Cook food',
+  campfire: 'Cook food, or brew potions with a cauldron',
   shop: 'Make gear',
   map: 'See what you have explored',
-  crate: 'Send materials home',
+  crate: 'Send to the mage',
+  parcel: 'Open it',
   tent: 'You wake here when you die',
 };
 
@@ -735,6 +748,7 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   mineExit: { verb: 'Leave', icon: <DoorIcon /> },
   shop: { verb: 'Craft', icon: <HammerIcon /> },
   map: { verb: 'Map', icon: <MapIcon /> },
+  parcel: { verb: 'Open', icon: <ChestIcon /> },
   crate: { verb: 'Send', icon: <HeartwoodIcon /> },
 };
 
@@ -769,12 +783,14 @@ function Tools() {
   );
 }
 
-export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked?: boolean } | null {
+export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked?: boolean; /** Now or never. */ bite?: boolean } | null {
   const p = localPlayer(s);
+  if (p?.cast?.fishing) return { verb: p.cast.fishing.bitten ? 'Reel in!' : 'Wait for a bite', icon: <RodIcon />, bite: p.cast.fishing.bitten };
   if (!p || p.cast) return null;
   const near = nearestInteraction(s, world, config, p.id, controller.pos);
   if (!near) return null;
   if (near.kind === 'tree') return { verb: 'Chop', icon: toolsOf(p).axe.icon, locked: !canFellOldTrees(p, config) };
+  if (near.kind === 'water') return { verb: 'Fish', icon: <RodIcon />, locked: !p.upgrades.includes('fishingRod') };
   const e = near.entity;
   if (e.type === 'node') {
     const { action, skill } = config.nodes[e.nodeType];
@@ -789,6 +805,7 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
     if (e.structure === 'job') return { verb: config.jobs.find((x) => x.id === e.id)!.verb, icon: <FlameIcon /> };
+    if (e.structure === 'campfire' && !(s.entities.cauldron as StructureEntity).unbuilt) return { verb: 'Use', icon: <CauldronIcon /> };
     return STRUCTURE_ACTION[e.structure] ?? null;
   }
   return null;
@@ -808,7 +825,7 @@ export function ActionPrompt() {
   return (
     <div ref={ref} className="action-anchor">
       {prompt && (
-        <div className={`action-prompt ${prompt.locked ? 'locked' : ''}`}>
+        <div className={`action-prompt ${prompt.locked ? 'locked' : ''} ${prompt.bite ? 'bite' : ''}`}>
           <span className="ap-key">E</span>
           <span className="ap-icon">{prompt.locked ? <LockIcon /> : prompt.icon}</span>
           <span className="ap-verb">{prompt.verb}</span>

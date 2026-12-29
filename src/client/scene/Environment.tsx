@@ -2,10 +2,14 @@ import { useMemo } from 'react';
 import { mulberry32 } from '../../core/world';
 import { config, world } from '../store';
 import { Forest, Repeated, Undergrowth, type Spot } from './Forest';
+import { Fishing } from './Fishing';
 import { Streams } from './Stream';
 import { GoblinCamps, MineCamp, Town } from './Town';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
+
+/** What the spiders have put by, among the rocks they have taken. */
+const COCOONS: Spot[] = config.zone.spiderRocks.cocoons.map(({ x, z, yaw }) => ({ position: [x, h(x, z), z], rotation: [0, yaw, 0], scale: 1 }));
 
 /** Loose plain stones around the ore, low enough to walk over: some flat, some not. */
 function rubble(): Record<'rock_b' | 'rock_c', Spot[]> {
@@ -45,7 +49,9 @@ export function Environment() {
       <MineCamp />
       <GoblinCamps />
       <Streams />
+      <Fishing />
       <OreRubble />
+      <Repeated path="mine/cocoon.glb" spots={COCOONS} />
     </group>
   );
 }

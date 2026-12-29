@@ -124,7 +124,7 @@ describe('the fire', () => {
     game.handle({ type: 'order', entityId: p().id, shop: 'forge', output: 'ironBlade' });
     run();
     expect(events.some((e) => e.type === 'openPanel' || e.type === 'made')).toBe(false);
-    expect(events).toContainEqual(expect.objectContaining({ type: 'notice', message: game.cfg.zone.fire.coldForge }));
+    expect(events).toContainEqual(expect.objectContaining({ type: 'notice', message: game.cfg.zone.fire.unlit }));
   });
 
   it('is still lit after a save', () => {
@@ -199,7 +199,7 @@ describe('the goblins', () => {
     }
   });
 
-  it('are not the only ones whose nest can be burnt: spiders stop coming back too, but only those from there', () => {
+  it('are safe from fire, but a nest of spiders can be burnt: only those from there stop coming back', () => {
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', respawnAt: now + 1e9 });
     const [near, deep] = [game.state.entities['spider-0'], game.state.entities['spider-4']] as EnemyEntity[];
     for (const e of [near, deep]) e.respawnAt = now + 5000;
@@ -211,22 +211,16 @@ describe('the goblins', () => {
     expect(deep.state).not.toBe('dead');
   });
 
-  it('come back to the clearing until their totem burns', () => {
+  it('come back to the clearing, after ten minutes', () => {
     const { goblins } = game.cfg.zone.camps.find((c) => c.id === 'clearing')!;
     for (const { id } of goblins) kill(id);
     run(0.1);
-    const back = (game.state.entities[goblins[0].id] as EnemyEntity).respawnAt!;
-    now = back + 100;
-    run(0.1);
-    for (const { id } of goblins) expect(thing(id)).toMatchObject({ state: 'idle' });
-    for (const { id } of goblins) kill(id);
-    const { pos } = thing('goblin-totem');
-    p().pos = { x: pos.x, z: pos.z - 1.6 };
-    game.handle({ type: 'interact', entityId: p().id, targetId: 'goblin-totem' });
-    run(2);
-    expect(game.state.jobs).toEqual(['goblin-totem']);
-    now += 86_400_000;
+    const start = now;
+    now = start + 590_000;
     run(0.1);
     for (const { id } of goblins) expect(thing(id)).toMatchObject({ state: 'dead' });
+    now = start + 601_000;
+    run(0.1);
+    for (const { id } of goblins) expect(thing(id)).toMatchObject({ state: 'idle' });
   });
 });

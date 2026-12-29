@@ -5,12 +5,12 @@ import * as THREE from 'three';
 import type { StructureConfig } from '../../core/config';
 import { isPlant, type BagEntity, type GameState, type StructureEntity } from '../../core/types';
 import { isExplored, useLostPacks } from '../chart';
-import { config, gameStore, useGame, world } from '../store';
+import { config, gameStore, localPlayer, useGame, world } from '../store';
 import { controller } from '../controller';
 import { clickable, smoothing } from './common';
 import { Flames } from './Fire';
-import { Jobs } from './Jobs';
-import { Crate, Gate, Plot } from './Gate';
+import { STIR, toolSwing } from './hero';
+import { Crate, Gate, hammerOnItsWay, Parcel, Plot } from './Gate';
 import { ForestModel, HeroInView, OwnModel, Windowed } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
@@ -70,24 +70,32 @@ const Tent = ({ name, x, z, yaw }: { name: 'tent' | 'tent_torn'; x: number; z: n
 
 function Campfire({ id, x, z }: { id: string; x: number; z: number }) {
   const lit = useGame((s) => s.flags.fireLit);
+  const big = useGame((s) => !(s.entities.cauldron as StructureEntity).unbuilt);
   const light = useRef<THREE.PointLight>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     // Dark rather than gone, since every shader is built for a set number of lights.
-    if (light.current) light.current.intensity = +lit * 25 * (1 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.08);
+    if (light.current) light.current.intensity = +lit * (big ? 36 : 25) * (1 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.08);
   });
   return (
     <group position={[x, h(x, z), z]} {...clickable(id, 'interact')}>
-      <Prop name="campfire" castShadow={false} />
+      <group name={big ? 'unbuilt' : id} visible={!big}>
+        <Prop name="campfire" castShadow={false} />
+      </group>
+      {/* What it becomes with a cauldron over it. It is there all along, unseen, so that nothing stops for new shaders. */}
+      <group name={big ? id : 'unbuilt'} visible={big}>
+        <Prop name="campfire_big" castShadow={false} />
+        <Cauldron />
+      </group>
       {/* Unseen: fills the gaps between the tripod legs so the fire is easy to click. */}
       <mesh position={[0, 0.8, 0]} visible={false}>
-        <cylinderGeometry args={[0.7, 1.1, 1.6, 8]} />
+        <cylinderGeometry args={big ? [0.8, 1.35, 1.9, 8] : [0.7, 1.1, 1.6, 8]} />
       </mesh>
       {/* Wide and low, to lick the bottom of the pot. */}
-      <group scale={[1.15, 0.62, 1.15]} visible={lit}>
+      <group scale={big ? [1.65, 0.6, 1.65] : [1.15, 0.62, 1.15]} visible={lit}>
         <Flames />
       </group>
-      <pointLight ref={light} position={[0, 1.5, 0]} color="#ff9a40" distance={16} decay={1.6} />
+      <pointLight ref={light} position={[0, big ? 2.4 : 1.5, 0]} color="#ff9a40" distance={16} decay={1.6} />
     </group>
   );
 }
@@ -100,10 +108,53 @@ function Stash({ id, x, z, yaw }: StructureConfig) {
   );
 }
 
-/** What there is to hit things on lies apart from the rest: a lump of iron, until home sends a proper anvil. */
+/** Where the lump of iron is that everything gets beaten out on, in the forge's own axes. */
+const ANVIL = new THREE.Vector3(0.7, 0.95, 0.1);
+/** From the end of the haft to its middle, and on to the head, in meters. */
+const HAFT = { end: 0.42, head: 0.27 };
+
+/** The mage's hammer hangs about beside the anvil until you forge something, and then comes down between your own blows. */
+function RestlessHammer({ yaw = 0, work }: StructureConfig) {
+  const hammer = useRef<THREE.Group>(null);
+  const { idle, turn, up, away, spin } = useMemo(() => {
+    // Across the anvil from whoever is working at it
+    const [dx, dz] = [work!.face.x - work!.stand.x, work!.face.z - work!.stand.z];
+    const away = new THREE.Vector3(dx * Math.cos(yaw) - dz * Math.sin(yaw), 0, dx * Math.sin(yaw) + dz * Math.cos(yaw)).normalize();
+    return { idle: away.clone().multiplyScalar(0.55).add(ANVIL).add(new THREE.Vector3(0, 0.55, 0)), turn: UP.clone().cross(away), up: new THREE.Vector3(), away, spin: new THREE.Quaternion() };
+  }, [yaw, work]);
+  const [at, facing, basis] = useMemo(() => [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Matrix4()], []);
+  useFrame(({ clock }, dt) => {
+    const h = hammer.current;
+    if (!h) return;
+    h.visible = !hammerOnItsWay();
+    const t = clock.elapsedTime;
+    const cast = localPlayer(gameStore.get()!)!.cast;
+    const forging = cast?.blows?.kind === 'forge';
+    if (forging) {
+      // Half a beat after you. Laid flat it is on the iron, and it swings up on the end of its haft.
+      const raised = (1 - toolSwing((Date.now() - cast.startedAt) / 1000 / config.player.swingSeconds + 0.5)) * 1.25;
+      along.copy(away).negate().applyAxisAngle(turn, raised);
+      up.copy(UP).applyAxisAngle(turn, raised);
+      at.copy(away).multiplyScalar(HAFT.end + HAFT.head).add(ANVIL).addScaledVector(UP, 0.2).addScaledVector(along, HAFT.end);
+      facing.setFromRotationMatrix(basis.makeBasis(up, along, new THREE.Vector3().crossVectors(up, along)));
+    } else {
+      at.copy(idle).addScaledVector(UP, Math.sin(t * 1.6) * 0.06);
+      facing.setFromAxisAngle(UP, t * 0.5).multiply(spin.setFromAxisAngle(turn, Math.sin(t * 1.1) * 0.12));
+    }
+    const soon = smoothing(dt, forging ? 26 : 4);
+    h.position.lerp(at, soon);
+    h.quaternion.slerp(facing, soon);
+  });
+  return (
+    <group ref={hammer} position={idle}>
+      <Prop name="hammer" />
+    </group>
+  );
+}
+
 function Forge() {
   const lit = useGame((s) => s.flags.fireLit);
-  const anvil = useGame((s) => s.flags.orderFilled);
+  const helped = useGame((s) => s.flags.orderFilled);
   const light = useRef<THREE.PointLight>(null);
   const coals = useRef<THREE.MeshBasicMaterial>(null);
   useFrame(({ clock }) => {
@@ -114,12 +165,8 @@ function Forge() {
   return (
     <>
       <Prop name="forge" />
-      <group visible={!anvil}>
-        <Prop name="lump_anvil" />
-      </group>
-      <group visible={anvil}>
-        <Prop name="steel_anvil" />
-      </group>
+      <Prop name="lump_anvil" />
+      {helped && <RestlessHammer {...config.zone.structures.find((s) => s.id === 'forge')!} />}
       {/* Embers between the coals in the hearth */}
       <mesh position={[-1.2, 0.525, -1.15]} rotation={[-Math.PI / 2, 0, 0]} visible={lit}>
         <circleGeometry args={[0.55, 14]} />
@@ -138,6 +185,70 @@ function Workbench() {
       <group position={[-2.6, 0, 0.5]} rotation={[0, 0.5, 0]}>
         <Prop name="tan_frame" />
         <Prop name="hide_scraped" position={[0, 1.29, 0]} />
+      </group>
+    </>
+  );
+}
+
+/** Where the paddle stands in the pot, and how far out it leans. */
+/** The end of the paddle goes round in the pot while you brew. The other end stays where the hands are, on the side toward the gate. In between it `leans` on the rim. */
+const PADDLE = { deep: 0.88, round: 0.17, hands: new THREE.Vector3(0, 1.4, -1.2), leans: new THREE.Vector3(0.6, 2.1, 0.45) };
+const UP = new THREE.Vector3(0, 1, 0);
+const along = new THREE.Vector3();
+
+/** Hangs over the bigger fire. */
+function Cauldron() {
+  const lit = useGame((s) => s.flags.fireLit);
+  const dark = useGame((s) => localPlayer(s)!.upgrades.includes('darkIronCauldron'));
+  const paddle = useRef<THREE.Group>(null);
+  const turned = useRef(0);
+  const brew = useRef<THREE.MeshBasicMaterial>(null);
+  const bubbles = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    const cast = localPlayer(gameStore.get()!)!.cast;
+    const stirring = cast?.blows?.kind === 'brew';
+    if (paddle.current) {
+      if (stirring) turned.current = ((Date.now() - cast.startedAt) / 1000 / config.player.swingSeconds) * STIR;
+      const a = turned.current;
+      paddle.current.position.set(Math.sin(a) * PADDLE.round, PADDLE.deep, -Math.cos(a) * PADDLE.round);
+      paddle.current.quaternion.setFromUnitVectors(UP, along.copy(stirring ? PADDLE.hands : PADDLE.leans).sub(paddle.current.position).normalize());
+    }
+    if (brew.current) brew.current.color.setStyle('#1f6340').multiplyScalar(lit ? 0.9 + 0.12 * Math.sin(t * 1.7) + (stirring ? 0.5 : 0) : 0.35);
+    bubbles.current?.children.forEach((b, i) => {
+      // Each swells, breaks, and comes up somewhere else.
+      const at = t * (stirring ? 1.5 : 0.7) + i * 0.37;
+      const [turn, k] = [Math.floor(at), at % 1];
+      const a = (turn * 2.4 + i * 1.9) % (Math.PI * 2);
+      const r = 0.1 + ((turn * 0.37 + i * 0.21) % 1) * 0.24;
+      b.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      b.scale.setScalar(k < 0.85 ? 0.02 + k * 0.045 : 0.001);
+    });
+  });
+  return (
+    <>
+      <group visible={!dark}>
+        <Prop name="cauldron" />
+      </group>
+      <group visible={dark}>
+        <Prop name="cauldron_dark" />
+      </group>
+      <group position={[0, 1, 0]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.44, 18]} />
+          <meshBasicMaterial ref={brew} />
+        </mesh>
+        <group ref={bubbles} visible={lit}>
+          {Array.from({ length: 6 }, (_, i) => (
+            <mesh key={i}>
+              <sphereGeometry args={[1, 8, 6]} />
+              <meshBasicMaterial color="#4aa873" />
+            </mesh>
+          ))}
+        </group>
+      </group>
+      <group ref={paddle}>
+        <Prop name="paddle" />
       </group>
     </>
   );
@@ -301,9 +412,10 @@ export function Town() {
       <HeroInView />
       <Surroundings />
       <Gate />
+      <Parcel />
       {config.zone.structures.map((s) => {
         const Use = USES[s.structure];
-        if (!Use) return null;
+        if (!Use || s.on) return null;
         return s.build || s.with ? <Raised key={s.id} s={s} /> : <Use key={s.id} {...s} />;
       })}
     </group>
@@ -335,7 +447,7 @@ function Strongbox() {
 
 /** Where goblins live, and what they leave lying about. */
 export function GoblinCamps() {
-  return config.zone.camps.map(({ id, fire, tents }) => (
+  return config.zone.camps.map(({ id, fire, tents, totem }) => (
     <group key={id}>
       <group position={[fire.x, h(fire.x, fire.z), fire.z]}>
         <Prop name="road_camp" castShadow={false} />
@@ -347,6 +459,7 @@ export function GoblinCamps() {
       {tents.map((t, i) => (
         <Tent key={i} name="tent_torn" {...t} />
       ))}
+      {totem && <Placed name="totem" {...totem} />}
       <Placed name="bones" x={fire.x + 2.6} z={fire.z - 2.4} yaw={1} />
       <Placed name="bones" x={fire.x - 3.4} z={fire.z + 1.6} yaw={3.4} scale={0.8} />
       <Placed name="crate_open" x={fire.x + 3.6} z={fire.z + 3.4} yaw={0.4} />
@@ -366,7 +479,6 @@ export function MineCamp() {
       <Tent name="tent_torn" x={c.x - 10} z={c.z - 4} yaw={0.9} />
       <Tent name="tent" x={c.x - 7} z={c.z + 8} yaw={2.6} />
       <Tent name="tent_torn" x={c.x + 9} z={c.z - 8} yaw={-0.8} />
-      <Jobs place="forest" />
       <Placed name="spoil" x={c.x + 5} z={c.z + 17} yaw={0.5} sink={0.1} />
       <Placed name="bones" x={c.x - 6.5} z={c.z - 1.5} yaw={0.6} />
       <Placed name="bones" x={c.x + 1.5} z={c.z + 2} yaw={2.4} scale={0.85} />

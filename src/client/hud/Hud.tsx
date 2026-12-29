@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { debugging, config, sendIntent, useUi } from '../store';
-import { loadProgress } from '../scene/assets';
+import { loadProgress, preloadShop } from '../scene/assets';
 import { startSound } from '../audio/music';
 import { describeSave, play, savedWhen, saveStatus, storedSave } from '../save';
 import type { Save } from '../../core/save';
 import { fromCode, type CodeProblem } from '../../core/saveCode';
-import { controller } from '../controller';
+import { goThrough, toBeat } from '../opening';
 import { overlay } from '../overlay';
 import { ActionBar, ActionPrompt, BagPanel, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
 import { Compass } from './Compass';
@@ -34,9 +34,8 @@ function LoadingOverlay() {
 }
 
 /**
- * Scene-setting card shown once the models have loaded. The player gives a
- * name to begin, or goes on from where they left off; until then no key reaches
- * the game.
+ * What there is before play, once the models have loaded: the mage takes you on in his shop, or you go on from where
+ * you left off. Until then no key reaches the game.
  */
 function Intro() {
   const { done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
@@ -47,7 +46,15 @@ function Intro() {
   const saved = stored && typeof stored === 'object' ? stored : null;
   const [view, setView] = useState<'return' | 'new' | 'code'>(saved ? 'return' : 'new');
   const input = useRef<HTMLInputElement>(null);
-  const intro = config.zone.intro;
+  const { title, says, answers, prompt } = config.zone.intro;
+  const opening = useUi((u) => u.opening);
+  const ready = useUi((u) => u.shopReady);
+  const talking = view === 'new';
+  useEffect(() => {
+    if (leaving) return;
+    if (talking) preloadShop();
+    toBeat(talking && done ? 'hire' : null);
+  }, [talking, done, leaving]);
   useEffect(() => {
     if (!done || !open || leaving) return;
     input.current?.focus();
@@ -77,33 +84,48 @@ function Intro() {
     // Give the keyboard back to the game right away, not after the fade.
     (document.activeElement as HTMLElement | null)?.blur();
     setLeaving(true);
-    if (!from) controller.arrive();
   };
   const sign = (e: FormEvent) => {
     e.preventDefault();
+    startSound();
+    toBeat('job');
+  };
+  const leave = (skip?: boolean) => {
     if (leaving) return;
     sendIntent({ type: 'setName', name });
     start(null);
+    goThrough(skip);
   };
+  const beat = opening === 'job' || opening === 'gate' ? opening : 'hire';
   return (
     <div
-      className={`intro ${leaving ? 'leaving' : ''}`}
+      className={`intro ${leaving ? 'leaving' : ''} ${talking ? 'talk' : ''} ${ready ? 'ready' : ''}`}
       onKeyDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
     >
       <div className="intro-card">
-        <div className="intro-title">{intro.title}</div>
-        {view === 'new' && (
+        {talking ? <div className="intro-who">The mage</div> : <div className="intro-title">{title}</div>}
+        {talking && (
+          <p key={beat} className="intro-line">
+            “{says[beat].replace('{name}', name.trim() || config.player.name)}”
+          </p>
+        )}
+        {talking && beat !== 'hire' && (
+          <div key={`${beat} answer`} className="intro-choices">
+            <button className="primary" autoFocus onClick={() => (beat === 'job' ? toBeat('gate') : leave())}>
+              {answers[beat]}
+            </button>
+            <button type="button" className="intro-link" onClick={() => leave(true)}>
+              Skip
+            </button>
+          </div>
+        )}
+        {talking && beat === 'hire' && (
           <>
-            {intro.paragraphs.map((p, i) => (
-              <p key={i} className="intro-line" style={{ animationDelay: `${0.5 + i * 0.9}s` }}>
-                {p}
-              </p>
-            ))}
             <form className="intro-sign" onSubmit={sign}>
-              <label htmlFor="player-name">{intro.prompt}</label>
               <div className="intro-sign-row">
                 <input
+                  aria-label={prompt}
                   id="player-name"
                   ref={input}
                   value={name}
@@ -114,7 +136,7 @@ function Intro() {
                   spellCheck={false}
                 />
                 <button type="submit" className="primary">
-                  Begin
+                  {answers.hire}
                 </button>
               </div>
             </form>
@@ -135,11 +157,13 @@ function Intro() {
         {view === 'code' ? (
           <LoadCode replacing={saved} onLoad={start} onBack={() => setView(saved ? 'return' : 'new')} />
         ) : (
-          <p className="intro-note">
-            <button type="button" className="intro-link" onClick={() => setView('code')}>
-              Load a save code
-            </button>
-          </p>
+          beat === 'hire' && (
+            <p className="intro-note">
+              <button type="button" className="intro-link" onClick={() => setView('code')}>
+                Load a save code
+              </button>
+            </p>
+          )
         )}
       </div>
     </div>
@@ -230,7 +254,7 @@ function SaveTrouble() {
 /** HTML HUD over the canvas. It reads state and sends intents; it never changes game state. */
 export function Hud() {
   const touch = useUi((u) => u.touch);
-  const arriving = useUi((u) => u.arriving);
+  const arriving = useUi((u) => u.arriving || u.opening === 'through');
   const layer = useRef<HTMLDivElement>(null);
   useEffect(() => {
     overlay.layer = layer.current;

@@ -3,7 +3,7 @@
 // piece for the open, the crypt and the mine, and one for the ogre alone.
 import type { EnemyEntity } from '../../core/types';
 import { controller } from '../controller';
-import { config, gameStore, localPlayer, world } from '../store';
+import { config, gameStore, localPlayer, uiStore, world } from '../store';
 import { audioUrl, getMixer, heardFrom, playLoop, startAudio } from './sound';
 
 type Piece = 'town' | 'forest' | 'crypt' | 'mine' | 'battle' | 'cryptBattle' | 'mineBattle' | 'ogre';
@@ -28,6 +28,7 @@ let fightSeen = -1e9;
 let withOgre = false;
 
 function wanted(now: number): Piece {
+  if (uiStore.get().opening) return 'town';
   const s = gameStore.get()!;
   const foes = Object.values(s.entities).filter(
     (e): e is EnemyEntity => e.type === 'enemy' && e.targetId === s.playerId && e.state !== 'dead' && e.state !== 'reset',
@@ -95,7 +96,7 @@ export function startSound() {
   setInterval(() => {
     if (!localPlayer() || document.hidden) return;
     const t = ctx.currentTime;
-    rain.gain.gain.setTargetAtTime(world.below(controller.pos) ? 0 : RAIN_VOLUME, t, 0.5);
+    rain.gain.gain.setTargetAtTime(uiStore.get().opening || world.below(controller.pos) ? 0 : RAIN_VOLUME, t, 0.5);
     const from = heardFrom(campfire);
     fire.gain.gain.setTargetAtTime(gameStore.get()?.flags.fireLit ? from.volume * 1.1 : 0, t, 0.2);
     fire.pan.pan.setTargetAtTime(from.side, t, 0.2);

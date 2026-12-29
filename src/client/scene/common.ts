@@ -2,7 +2,7 @@ import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { radiusOf } from '../../core/interact';
 import { dist } from '../../core/world';
-import { useGame, sendIntent, setUi, gameStore, config, localPlayer, uiStore } from '../store';
+import { useGame, sendIntent, setUi, gameStore, config, localPlayer, uiStore, world } from '../store';
 import { controller, wasClick } from '../controller';
 import type { Entity } from '../../core/types';
 
@@ -70,13 +70,14 @@ function tapEntity(e: Entity) {
 /** A click on bare ground clears the target. A tap goes there, or to the small thing a fingertip just missed. */
 export function clickGround(e: ThreeEvent<MouseEvent>) {
   if (e.button !== 0 || !wasClick()) return;
-  if (!uiStore.get().touch) return sendIntent({ type: 'target', targetId: null });
+  if (!uiStore.get().touch) return sendIntent(localPlayer()?.cast?.fishing ? { type: 'interact' } : { type: 'target', targetId: null });
   const at = { x: e.point.x, z: e.point.z };
   const missed = Object.values(gameStore.get()?.entities ?? {})
     .filter((o) => (o.type === 'enemy' && (o.state !== 'dead' || o.loot.length > 0)) || (o.type === 'node' && !o.readyAt) || o.type === 'bag')
     .map((o) => ({ o, off: dist(o.pos, at) - radiusOf(o, config) }))
     .sort((a, b) => a.off - b.off)[0];
   if (missed && missed.off < 0.8) tapEntity(missed.o);
+  else if (localPlayer()?.upgrades.includes('fishingRod') && world.toWater(at) < 0) controller.goTo({ at, within: 3.5, then: () => sendIntent({ type: 'interact' }) });
   else controller.goTo({ at });
 }
 

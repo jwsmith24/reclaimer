@@ -13,7 +13,7 @@ export function radiusOf(e: Entity, cfg: GameConfig): number {
   if (e.type === 'player') return cfg.player.radius;
   if (e.type === 'enemy') return cfg.enemies.types[e.enemyType].radius;
   if (e.type === 'node') return e.nodeType === 'richOre' || e.nodeType === 'darkIron' ? 1.2 : isPlant(e.nodeType) ? 0.4 : 0.8;
-  if (e.type === 'structure') return e.structure === 'shop' ? 2.4 : e.structure === 'tomb' ? 1.5 : 1;
+  if (e.type === 'structure') return e.structure === 'shop' && e.id !== 'cauldron' ? 2.4 : e.structure === 'tomb' ? 1.5 : 1;
   return 0.5;
 }
 
@@ -22,6 +22,8 @@ export function isLootableBy(e: Entity, playerId: string): e is EnemyEntity {
 }
 
 function isInteractable(e: Entity, playerId: string) {
+  // It hangs over the campfire, and is used from there.
+  if (e.id === 'cauldron') return false;
   return (e.type === 'node' && !e.readyAt) || e.type === 'bag' || (e.type === 'structure' && !e.spent && !(e.unbuilt && e.structure === 'map')) || isLootableBy(e, playerId);
 }
 
@@ -91,11 +93,11 @@ export function autoTarget(
   return best;
 }
 
-export type Reachable = { kind: 'entity'; entity: Entity; gap: number } | { kind: 'tree'; index: number; gap: number };
+export type Reachable = { kind: 'entity'; entity: Entity; gap: number } | { kind: 'tree'; index: number; gap: number } | { kind: 'water'; gap: number };
 
 /**
  * The nearest thing within interact range of `pos`. Entities win over decor
- * trees, which only answer when nothing else is in reach.
+ * trees and water, which only answer when nothing else is in reach.
  */
 export function nearestInteraction(
   state: Pick<GameState, 'entities' | 'felledTrees'>,
@@ -118,5 +120,7 @@ export function nearestInteraction(
     const gap = treeGap(world, cfg, index, pos);
     if (gap <= range && (!best || gap < best.gap)) best = { kind: 'tree', index, gap };
   });
-  return best;
+  const tree = best as Reachable | null;
+  const water = world.below(pos) ? Infinity : world.toWater(pos);
+  return water <= cfg.fishing.reach && (!tree || water < tree.gap) ? { kind: 'water', gap: water } : tree;
 }

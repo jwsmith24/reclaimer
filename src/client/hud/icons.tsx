@@ -59,6 +59,37 @@ export const MeatIcon = draw(
     <path d="M7.4 12.6 Q8.4 9.6 11 8.6 M8.4 15.4 Q9.4 13.2 11.4 12.2" stroke="#cf7d6c" fill="none" />
   </g>,
 );
+export const RodIcon = draw(
+  <g fill="none" strokeLinecap="round">
+    <path d="M3 21.4 L20 3" stroke="#23160c" strokeWidth="3" />
+    <path d="M3 21.4 L20 3" stroke="#a9794a" strokeWidth="1.5" />
+    <path d="M20 3 Q21.6 9 19.6 14.6" stroke="#e8e4d4" strokeWidth="0.9" />
+    <circle cx="19.4" cy="16.6" r="2.1" fill="#c8452e" stroke="#2c0f0d" strokeWidth="0.9" />
+    <circle cx="8" cy="18.4" r="2" fill="#6b4a2c" stroke="#23160c" strokeWidth="0.9" />
+  </g>,
+);
+const fish = (body: string, belly: string, line: string) =>
+  draw(
+    <g stroke={line} strokeWidth="0.9">
+      <path d="M6.6 12 L2 7.6 Q3.4 12 2 16.4 Z" fill={body} />
+      <path d="M10.4 8 Q13 4.6 15.6 7.4 Z" fill={body} />
+      <path d="M5.6 12 Q10 6.2 16 7 Q21 8 22.4 12 Q21 16 16 17 Q10 17.8 5.6 12 Z" fill={body} />
+      <path d="M8.4 13.6 Q14 16.8 21.4 13.6 Q19.6 16 16 16.6 Q11.4 17 8.4 13.6 Z" fill={belly} stroke="none" />
+      <path d="M17.4 8.6 Q16 12 17.4 15.4" fill="none" />
+      <circle cx="19.6" cy="11" r="0.9" fill={line} stroke="none" />
+    </g>,
+  );
+export const FishIcon = fish('#8f8c5e', '#dccfa6', '#2a2718');
+export const MoonfinIcon = fish('#8fdcf5', '#eefcff', '#1d4a66');
+export const GrilledFishIcon = fish('#9a5a2a', '#d99a56', '#2e160a');
+export const SupperIcon = draw(
+  <g stroke="#1c2a33" strokeWidth="0.9">
+    <path d="M2.4 12.4 H21.6 Q20.8 20.4 12 20.6 Q3.2 20.4 2.4 12.4 Z" fill="#7a5a3a" />
+    <ellipse cx="12" cy="12.4" rx="9.6" ry="3" fill="#c98a45" />
+    <path d="M6.6 11.8 Q11 8.4 16 11 L18.4 9.6 L18 13.2 L16 12.4 Q11 14.6 6.6 11.8 Z" fill="#a8ecff" />
+    <path d="M8.6 7 Q7.4 5.4 8.8 3.8 M13.4 6.6 Q12.2 5 13.6 3.2" stroke="#d6f6ff" fill="none" />
+  </g>,
+);
 export const RoastIcon = draw(
   <g stroke="#23120a" strokeWidth="0.9">
     <path d="M13.6 13.4 L18.4 18.2 Q18 20.4 19.6 21.2 Q21.4 21.6 21.4 19.6 Q23 18.8 21.6 17.4 Q20 16.6 18.8 17.4 L14.6 12.6 Z" fill="#e6dcc4" />
@@ -142,6 +173,16 @@ const mushrooms = (cap: string, dark: string, spots: string, stalk: string) =>
   );
 export const RedcapIcon = mushrooms('#c23a28', '#8f2a1e', '#f3e6cf', '#d8c9a8');
 export const GlowcapIcon = mushrooms('#2fbf9f', '#1f8772', '#c8fff0', '#5f9488');
+export const CauldronIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M6 19 L4.6 22.4 M18 19 L19.4 22.4" strokeWidth="1.8" />
+    <path d="M3.6 9 Q1.6 21 12 21 Q22.4 21 20.4 9 Z" fill="#4d6296" />
+    <ellipse cx="12" cy="8.6" rx="9.6" ry="3" fill="#6f86bd" />
+    <ellipse cx="12" cy="8.6" rx="7.6" ry="2" fill="#5fd08a" />
+    <circle cx="10" cy="4.6" r="1.5" fill="#8fe8ae" />
+    <circle cx="14.4" cy="2.8" r="1" fill="#8fe8ae" />
+  </g>,
+);
 /** A corked bottle of something. */
 const bottle = (fill: string, light: string) =>
   draw(
@@ -152,8 +193,8 @@ const bottle = (fill: string, light: string) =>
       <rect x="9.9" y="2" width="4.2" height="4.4" rx="0.8" fill="#9a6b42" />
     </g>,
   );
-export const HealthTonicIcon = bottle('#c0392b', '#ff9d8c');
-export const EnergyTonicIcon = bottle('#e0b02c', '#fff0a8');
+export const HealthPotionIcon = bottle('#c0392b', '#ff9d8c');
+export const EnergyPotionIcon = bottle('#e0b02c', '#fff0a8');
 export const BootIcon = draw(
   <g stroke={INK} strokeWidth="0.9">
     <path d="M6.6 2 H14.4 L14 11.6 Q15.4 14 20 14.8 Q22.4 15.8 22 18.6 H6 Q7.2 10 6.6 2 Z" fill="#b07a4a" />

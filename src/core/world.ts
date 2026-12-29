@@ -128,10 +128,12 @@ export class World {
       if (s.structure === 'tent') this.circles.push({ x: s.x, z: s.z, r: 1.4, of: s.id });
       if (s.structure === 'crate') this.circles.push({ x: s.x, z: s.z, r: 0.9 });
       if (s.structure === 'campfire') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
+      if (s.id === 'cauldron') this.circles.push({ x: s.x, z: s.z, r: 1.15, of: s.id });
       if (s.structure === 'map') this.circles.push({ x: s.x, z: s.z, r: 1.0, of: s.id });
     }
     const { bank, interior } = zone.crypt;
     this.boxes.push(...bank);
+    this.circles.push({ x: zone.order.parcel.x, z: zone.order.parcel.z, r: 0.75, of: 'parcel' });
     this.circles.push({ x: zone.strongbox.x, z: zone.strongbox.z, r: 0.8 });
     for (const p of interior.pillars) this.circles.push({ x: p.x, z: p.z, r: 0.6 });
     // The foot of a slide is shallow enough to walk on.
@@ -140,13 +142,14 @@ export class World {
     this.boxes.push({ minX: interior.tomb.x - 1, maxX: interior.tomb.x + 1, minZ: interior.tomb.z - 1.6, maxZ: interior.tomb.z + 1.6 });
     const mine = zone.mine.interior;
     for (const p of mine.props) this.circles.push({ x: p.x, z: p.z, r: 0.35 });
+    for (const c of zone.spiderRocks.cocoons) this.circles.push({ x: c.x, z: c.z, r: 0.6 });
     for (const c of mine.cocoons) this.circles.push({ x: c.x, z: c.z, r: c.r });
     this.circles.push(...town.trees);
     // The stones either side of the gate
     const { gate } = zone;
     for (const side of [-1.7, 1.7]) this.circles.push({ x: gate.x + Math.cos(gate.yaw) * side, z: gate.z - Math.sin(gate.yaw) * side, r: 0.6 });
     this.boxes.push(...town.solid);
-    for (const c of zone.camps) this.circles.push({ ...c.fire, r: 0.8 }, ...c.tents.map((t) => ({ x: t.x, z: t.z, r: 1.3 })));
+    for (const c of zone.camps) this.circles.push({ ...c.fire, r: 0.8 }, ...c.tents.map((t) => ({ x: t.x, z: t.z, r: 1.3 })), ...(c.totem ? [{ x: c.totem.x, z: c.totem.z, r: 0.85 }] : []));
     for (const j of jobs) this.circles.push({ x: j.x, z: j.z, r: 0.85 });
     // Gatherable trees and rocks block movement; plants do not.
     for (const n of [...zone.nodes, ...mine.nodes]) {
@@ -213,19 +216,61 @@ export class World {
     return best;
   }
 
+  /** The middle of a stream, or somewhere on a pond well out from the shore. */
+  private isOpenWater(p: Vec2) {
+    return (this.toStream(p)?.gap ?? 9) < 0.35 && !this.streams.some(({ pond }) => pond && dist(p, pond) > pond.r - 0.8 && dist(p, pond) < pond.r + 0.8);
+  }
+
+  /** How far it is to the water's edge, and less than nothing in it. */
+  toWater(p: Vec2): number {
+    let gap = Infinity;
+    for (const { points, pond } of this.streams) {
+      if (pond) gap = Math.min(gap, dist(p, pond) - pond.r);
+      for (const q of points) gap = Math.min(gap, dist(p, q) - 1.1);
+    }
+    return gap;
+  }
+
+  /** Where a float lands that is cast from here, between `near` and `far` out: in the `ripples` if they are in reach, else ahead, else wherever there is water. */
+  floatFrom(p: Vec2, yaw: number, [near, far]: number[], ripples: Vec2[]): Vec2 | null {
+    const there = ripples.filter((r) => dist(r, p) <= far + 1).sort((a, b) => dist(a, p) - dist(b, p))[0];
+    if (there) return { ...there };
+    for (let turn = 0; turn <= Math.PI; turn += Math.PI / 12) {
+      for (const side of turn ? [1, -1] : [1]) {
+        const f = forward(yaw + turn * side);
+        for (let out = (near + far) / 2; out <= far; out += 0.25) if (this.isOpenWater({ x: p.x + f.x * out, z: p.z + f.z * out })) return { x: p.x + f.x * out, z: p.z + f.z * out };
+        for (let out = (near + far) / 2; out >= near; out -= 0.25) if (this.isOpenWater({ x: p.x + f.x * out, z: p.z + f.z * out })) return { x: p.x + f.x * out, z: p.z + f.z * out };
+      }
+    }
+    return null;
+  }
+
+  /** Where the water ripples at this time. The same everywhere for everyone, so nobody has to be told. */
+  ripplesAt(now: number, { count, moveSeconds }: { count: number; moveSeconds: number }): Vec2[] {
+    const spots = (this.rippling ??= this.streams.flatMap(({ points, pond }) => [
+      // Quiet water that can be walked up to, and a few places around the pond
+      ...points.filter((p, i) => i % 3 === 0 && points[i + 1] && p.level - points[i + 1].level < 0.06 && this.walkable.some((r) => inRect(p, r)) && this.isOpenWater(p) && !(pond && dist(p, pond) < pond.r + 1)),
+      ...(pond ? [0, 1, 2, 3, 4].map((k) => ({ x: pond.x + Math.cos(k * 1.26) * pond.r * 0.5, z: pond.z + Math.sin(k * 1.26) * pond.r * 0.5 })) : []),
+    ]).map(({ x, z }) => ({ x, z })));
+    const rand = mulberry32(Math.floor(now / 1000 / moveSeconds));
+    const left = [...spots];
+    return Array.from({ length: Math.min(count, left.length) }, () => left.splice(Math.floor(rand() * left.length), 1)[0]);
+  }
+  private rippling?: Vec2[];
+
   private generateTrees() {
-    const { decor, forest } = this.zone;
+    const { decor, forest, spiderRocks } = this.zone;
     const rand = mulberry32(decor.seed);
     const keepClear: Circle[] = [
       ...decor.clearings,
       // Redcaps grow at the foot of a tree.
-      ...this.zone.nodes.filter((n) => n.type !== 'redcap').map((n) => ({ x: n.x, z: n.z, r: 4 })),
+      ...this.zone.nodes.filter((n) => n.type !== 'redcap' && dist(n, spiderRocks) > spiderRocks.r).map((n) => ({ x: n.x, z: n.z, r: 4 })),
       ...this.zone.packs.flatMap((p) => p.wolves.map((w) => ({ x: w.x, z: w.z, r: 5 }))),
       ...this.zone.areas.filter((a) => a.clear !== false).map((a) => ({ x: a.x, z: a.z, r: 3 })),
       { x: this.zone.ridge.x, z: this.zone.ridge.z, r: 8 },
     ];
     const { camps, crypt, town } = this.zone;
-    const cleared = [...crypt.clearings, ...camps.flatMap((c) => c.clearings)];
+    const cleared = [spiderRocks, ...crypt.clearings, ...camps.flatMap((c) => c.clearings)];
     const spots: Vec2[] = [];
     let attempts = 0;
     let placed = 0;

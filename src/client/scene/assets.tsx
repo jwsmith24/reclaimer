@@ -27,15 +27,15 @@ export const ALL_MODELS = [
   ...['silverleaf', 'silverleaf_cut', 'redcap', 'redcap_cut', 'young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
   ...['grass', 'fern', 'bramble', 'deadwood', 'pebbles', 'litter'].map((n) => `forest/${n}.glb`),
   ...[
-    ...['campfire', 'log_seat', 'chest', 'barrel', 'crate', 'crate_open', 'gate', 'sacks'],
-    ...['forge', 'lump_anvil', 'steel_anvil', 'workbench', 'tan_frame', 'hide_scraped', 'map_table'],
-    ...['road_camp', 'tent', 'tent_torn', 'totem', 'totem_burnt', 'mine', 'mine_boards', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
+    ...['campfire', 'campfire_big', 'log_seat', 'chest', 'barrel', 'crate', 'crate_open', 'gate', 'sacks'],
+    ...['forge', 'lump_anvil', 'hammer', 'pack', 'workbench', 'cauldron', 'cauldron_dark', 'paddle', 'tan_frame', 'hide_scraped', 'map_table'],
+    ...['road_camp', 'tent', 'tent_torn', 'totem', 'mine', 'mine_boards', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
   ...[
     ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
     ...['tomb', 'tomb_lid'],
   ].map((n) => `crypt/${n}.glb`),
-  ...['glowcap', 'glowcap_cut', 'arrow', 'nest', 'nest_burnt'].map((n) => `mine/${n}.glb`),
+  ...['glowcap', 'glowcap_cut', 'arrow', 'cocoon', 'nest', 'nest_burnt'].map((n) => `mine/${n}.glb`),
 ];
 
 // Download progress for the loading overlay. GLTFLoader reports through the default manager.
@@ -91,6 +91,11 @@ export const loadProgress = {
     return () => loadListeners.delete(l);
   },
 };
+
+/** The mage and his shop, which only a new game needs. */
+export function preloadShop() {
+  for (const m of ['folk/mage.glb', 'shop/room.glb', 'shop/glow.glb']) useLoader.preload(GLTFLoader, modelUrl(m), unpack);
+}
 
 /** Starts every download at once instead of one suspense waterfall per component. */
 export function preloadModels() {

@@ -1,8 +1,6 @@
 [
   {
     "id": "nest-hall",
-    "place": "mine",
-    "look": "nest",
     "x": -307.6,
     "z": 26.4,
     "name": "Spider Nest",
@@ -12,8 +10,6 @@
   },
   {
     "id": "nest-side",
-    "place": "mine",
-    "look": "nest",
     "x": -293.6,
     "z": 16.6,
     "name": "Spider Nest",
@@ -23,25 +19,11 @@
   },
   {
     "id": "nest-seam",
-    "place": "mine",
-    "look": "nest",
     "x": -319.6,
     "z": 23.6,
     "name": "Spider Nest",
     "verb": "Burn",
     "doing": "Burning",
     "seconds": 2.5
-  },
-  {
-    "id": "goblin-totem",
-    "place": "forest",
-    "look": "totem",
-    "x": -54.65,
-    "z": 61.15,
-    "yaw": 2.4,
-    "name": "Goblin Totem",
-    "verb": "Burn",
-    "doing": "Burning",
-    "seconds": 1.5
   }
 ]

@@ -23,7 +23,7 @@
       "name": "Dark Iron Blade",
       "slot": "mainHand",
       "damage": 18,
-      "description": "Made on the steel anvil from home.",
+      "description": "Made with some help from the Restless Hammer.",
       "salvage": {
         "darkIron": 3,
         "heartwood": 1
@@ -163,6 +163,22 @@
       "energyPerSecond": 2,
       "restMultiplier": 1.5,
       "seconds": 900
+    },
+    "grilledTrout": {
+      "name": "Grilled Trout",
+      "description": "Eat it outside combat.",
+      "health": 25,
+      "energyPerSecond": 4,
+      "restMultiplier": 1.5,
+      "seconds": 900
+    },
+    "moonfinSupper": {
+      "name": "Moonfin Supper",
+      "description": "Eat it outside combat.",
+      "health": 80,
+      "energyPerSecond": 4,
+      "restMultiplier": 2,
+      "seconds": 1800
     }
   },
   "keys": {
@@ -182,13 +198,13 @@
       "name": "Bandages",
       "description": "Heals 40% of your health over 6 seconds."
     },
-    "healthTonic": {
-      "name": "Health Tonic",
-      "description": "Restores 30% of your health at once, even in combat."
+    "healthPotion": {
+      "name": "Health Potion",
+      "description": "Restores {share} of your health at once, even in combat."
     },
-    "energyTonic": {
-      "name": "Energy Tonic",
-      "description": "Restores 30% of your energy at once, even in combat."
+    "energyPotion": {
+      "name": "Energy Potion",
+      "description": "Restores {share} of your energy at once, even in combat."
     }
   },
   "campfireRecipes": [
@@ -198,6 +214,23 @@
       "verb": "Roast",
       "cost": {
         "meat": 1
+      }
+    },
+    {
+      "output": "grilledTrout",
+      "count": 1,
+      "verb": "Grill",
+      "cost": {
+        "trout": 1
+      }
+    },
+    {
+      "output": "moonfinSupper",
+      "count": 1,
+      "verb": "Cook",
+      "cost": {
+        "moonfin": 1,
+        "herb": 1
       }
     }
   ],
@@ -219,10 +252,21 @@
       "pickTier": 3,
       "description": "Permanent. You keep it when you die."
     },
-    "sturdyPack": {
-      "name": "Sturdy Pack",
-      "bagSlots": 3,
+    "fishingRod": {
+      "name": "Fishing Rod",
+      "bagSlots": 0,
+      "description": "Lets you fish in the stream and the pond. Permanent. You keep it when you die."
+    },
+    "darkIronCauldron": {
+      "name": "Dark Iron Cauldron",
+      "bagSlots": 0,
+      "potionPercent": 0.45,
       "description": "Permanent. You keep it when you die."
+    },
+    "sturdyPack": {
+      "name": "Bottomless Pack",
+      "bagSlots": 3,
+      "description": "Bigger inside than out. Permanent. You keep it when you die."
     }
   }
 }

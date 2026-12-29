@@ -36,7 +36,7 @@ test('the fire is lit with wood from the young pines, and lights the forge as we
   await expect(play.modal).toContainText('Your bag');
 });
 
-test('heartwood is chopped in the north, sent home in the crate, and answered with an anvil', async ({ play, page }) => {
+test('heartwood is chopped in the north, sent to the mage in the crate, and answered with a hammer', async ({ play, page }) => {
   await play.start();
   await play.practise(300);
   await play.give([{ item: 'ironAxe', count: 1 }]);
@@ -56,23 +56,30 @@ test('heartwood is chopped in the north, sent home in the crate, and answered wi
   await expect(play.modal).toContainText('3 of 12');
   await play.give([], { heartwood: 10 });
   await play.say('Send all 9 Heartwood');
-  await expect(play.modal).toContainText('12 of 12');
-  await play.closeModal();
-  await expect(page.locator('.quest-banner')).toContainText('Delivered', { timeout: 20_000 });
+  await expect(play.modal).toHaveCount(0);
+  await play.use('parcel', 'Open');
+  await expect(page.locator('.quest-banner')).toContainText('Restless Hammer', { timeout: 20_000 });
   await play.use('forge', 'Craft');
   await expect(play.modal).toContainText('Dark Iron Blade');
   await play.closeModal();
   await play.give([], { darkIron: 8 });
   await play.use('crate', 'Send');
   await play.say('Send all 8 Dark Iron');
-  await expect(play.modal).toContainText('Order complete');
-  await play.closeModal();
-  await expect(page.locator('.quest-banner')).toContainText('8 Dark Iron', { timeout: 20_000 });
+  await play.use('parcel', 'Open');
+  await expect(page.locator('.quest-banner')).toContainText('Order complete', { timeout: 20_000 });
+  await expect(page.locator('.quest-banner')).toContainText('Bottomless Pack');
+  await play.use('crate', 'Send');
+  await expect(play.modal).toContainText('No new orders yet');
 });
 
-test('a new game starts by stepping out of the gate, which any key cuts short', async ({ play, page }) => {
+test('a new game starts in the mage’s shop and goes through his gate, which any key cuts short', async ({ play, page }) => {
   await page.goto('/');
+  await expect(page.locator('.intro.ready')).toContainText('new hire');
+  await page.locator('#player-name').fill('Ash');
   await play.press(page.locator('.intro-sign button'));
+  await expect(page.locator('.intro')).toContainText('“Ash. Fine.');
+  await play.press(page.getByRole('button', { name: 'Sounds easy' }));
+  await play.press(page.getByRole('button', { name: 'Step through' }));
   const hud = page.locator('.hud');
   await expect(hud).toHaveClass(/arriving/);
   await expect(hud).not.toHaveClass(/arriving/, { timeout: 20_000 });
@@ -90,7 +97,7 @@ test('skills say how good you are and what comes next', async ({ play, page }) =
   await play.practise(100);
   if (play.touch) await play.press(page.getByRole('button', { name: 'Skills', exact: true }));
   else await page.keyboard.press('k');
-  await expect(play.modal.locator('.skill')).toHaveCount(4);
+  await expect(play.modal.locator('.skill')).toHaveCount(6);
   await expect(play.modal.locator('.skill-level').first()).toHaveText('3');
   await play.press(play.modal.locator('.skill').first());
   await expect(play.modal.locator('.perk.got')).toHaveCount(2);
@@ -115,12 +122,14 @@ test('old gear and grave goods are broken down, with two presses, and never what
   await play.press(button);
   await expect(rows).toHaveCount(1);
   expect(await play.state()).toMatchObject({ bag: ['wornBlade 1', 'wolfhideHelmet 1', 'ore 5'], mainHand: 'wornBlade', stash: { ore: 3 } });
-  // What home has not sent the anvil for.
+  // What the mage has not sent the hammer for.
   await expect(play.modal).not.toContainText('Dark Iron Blade');
 });
 
-test('things are made by hand at the forge and the workbench', async ({ play }) => {
+test('things are made by hand at the forge and the workbench', async ({ play, page }) => {
   await play.start();
+  // Practice brings a chance to use no materials, which is no good for counting them.
+  await page.evaluate(() => void (window.__reclaimer.game.cfg.skills.skills.crafting.thrift!.each = 0));
   await play.use('forge', 'Craft');
   await play.press(play.modal.locator('.ware', { hasText: 'Iron Blade' }));
   await expect(play.modal).toContainText('Requires Smithing 2');
@@ -175,16 +184,16 @@ test('a lost pack is marked on the map until you have it back', async ({ play, p
   await expect(tracker).not.toContainText('Your Lost Pack');
 });
 
-test('the goblin totem can be burnt', async ({ play, page }) => {
+test('a spider nest can be burnt', async ({ play, page }) => {
   await play.start('', 'cold');
-  await play.use('goblin-totem', 'Burn');
-  await expect.poll(() => page.evaluate(() => window.__reclaimer.game.state.jobs)).toEqual(['goblin-totem']);
+  await play.use('nest-hall', 'Burn');
+  await expect.poll(() => page.evaluate(() => window.__reclaimer.game.state.jobs)).toEqual(['nest-hall']);
 });
 
 test('wolf meat is roasted at the campfire and eaten from the bag', async ({ play, page }) => {
   await play.start();
   await play.give([{ item: 'meat', count: 1 }], { meat: 1 });
-  await play.use('campfire', 'Cook');
+  await play.use('campfire', 'Use');
   const roast = play.modal.getByRole('button', { name: 'Roast' });
   await play.press(roast);
   await play.press(roast);
@@ -329,7 +338,7 @@ test('cooked food goes in the chest and comes back out', async ({ play }) => {
   await expect.poll(async () => (await play.state()).bag).toEqual(['roastMeat 2']);
 });
 
-test('bandages are made at the workbench and used from the bag, and a tonic from the bar', async ({ play, page }) => {
+test('bandages are made at the workbench and used from the bag, and a potion from the bar', async ({ play, page }) => {
   await play.start();
   await play.give([], { herb: 2, pelt: 1 });
   await play.use('workbench', 'Craft');
@@ -339,19 +348,19 @@ test('bandages are made at the workbench and used from the bag, and a tonic from
   // Out of camp, where nothing else heals
   await play.stand(0, 25);
   const hurt = () => page.evaluate(() => void ((window.__reclaimer.game.state.entities['player-1'] as { hp: number }).hp = 60));
-  await expect(page.locator('.ability.healthTonic')).toHaveCount(0);
-  await play.give([{ item: 'bandage', count: 3 }, { item: 'healthTonic', count: 2 }]);
+  await expect(page.locator('.ability.healthPotion')).toHaveCount(0);
+  await play.give([{ item: 'bandage', count: 3 }, { item: 'healthPotion', count: 2 }]);
   await hurt();
-  await play.press(page.locator('.ability.healthTonic'));
-  await expect.poll(async () => (await play.state()).bag).toEqual(['bandage 3', 'healthTonic 1']);
+  await play.press(page.locator('.ability.healthPotion'));
+  await expect.poll(async () => (await play.state()).bag).toEqual(['bandage 3', 'healthPotion 1']);
   expect((await play.state()).hp).toBeGreaterThan(120);
   await hurt();
   await play.openBag();
   await play.press(page.locator('.bag-slot[aria-label="Bandages"]'));
-  await expect.poll(async () => (await play.state()).bag).toEqual(['bandage 2', 'healthTonic 1']);
+  await expect.poll(async () => (await play.state()).bag).toEqual(['bandage 2', 'healthPotion 1']);
 });
 
-test('glowcaps are picked in the mine and go into an energy tonic', async ({ play, page }) => {
+test('glowcaps are picked in the mine and go into an energy potion', async ({ play, page }) => {
   await play.start();
   await play.give([], { herb: 1 });
   await page.evaluate(() => {
@@ -359,7 +368,32 @@ test('glowcaps are picked in the mine and go into an energy tonic', async ({ pla
   });
   await play.use('glowcap', 'Pick');
   await expect.poll(async () => (await play.state()).bag.join()).toMatch(/^glowcap [23]$/);
+  await play.use('campfire', 'Use');
+  await play.say('Brew');
+  await play.make('Energy Potion');
+  await expect.poll(async () => (await play.state()).bag.join()).toMatch(/energyPotion 2/);
+});
+
+test('a rod is made at the workbench, and a press as the float goes under brings in a catch', async ({ play, page }) => {
+  await play.start();
+  await play.give([], { wood: 5, ore: 1 });
   await play.use('workbench', 'Craft');
-  await play.make('Energy Tonic');
-  await expect.poll(async () => (await play.state()).bag.join()).toMatch(/energyTonic 2/);
+  await play.make('Fishing Rod');
+  await expect.poll(() => page.evaluate(() => (window.__reclaimer.game.state.entities['player-1'] as { upgrades: string[] }).upgrades)).toEqual(['fishingRod']);
+  await page.evaluate(() => {
+    for (const e of Object.values(window.__reclaimer.game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', targetId: null, respawnAt: null });
+  });
+  // However slow the machine, there is time to press.
+  await page.evaluate(() => void (window.__reclaimer.game.cfg.fishing.biteSeconds = 15));
+  await play.stand(-69.5, 45);
+  const prompt = page.locator(play.touch ? '.use-button' : '.action-prompt');
+  const use = () => (play.touch ? play.press(prompt) : page.keyboard.press('e'));
+  await expect(prompt).toContainText('Fish');
+  await use();
+  await expect(prompt).toContainText('Wait');
+  await expect(prompt).toContainText('Reel in', { timeout: 20_000 });
+  await use();
+  await expect.poll(async () => (await play.state()).bag.length).toBe(1);
+  // And again
+  await expect(prompt).toContainText('Fish');
 });

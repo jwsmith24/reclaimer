@@ -603,6 +603,11 @@ button.glow {
   font-weight: bold;
   color: var(--gold-bright);
 }
+.quest-banner-note {
+  margin-top: 6px;
+  font: italic 17px Georgia, 'Times New Roman', serif;
+  color: #e8dcc4;
+}
 .quest-banner-step {
   font-size: 15px;
   color: #f0e8d0;
@@ -1388,7 +1393,7 @@ button.glow {
 /* The skills side by side, and the chosen one's perks below */
 .skills {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 6px;
 }
 .skill {
@@ -1520,11 +1525,15 @@ button.glow {
 
 /* While working */
 .xp-bar {
-  width: 260px;
-  padding: 6px 10px 7px;
-  font-size: 13px;
-  background: rgba(12, 10, 8, 0.78);
+  width: 180px;
+  padding: 4px 9px 5px;
+  font-size: 12px;
+  background: rgba(12, 10, 8, 0.6);
   border-radius: 6px;
+}
+.touch .xp-bar {
+  width: 150px;
+  font-size: 11px;
 }
 .xp-head {
   display: flex;
@@ -1532,13 +1541,10 @@ button.glow {
   gap: 6px;
 }
 .xp-head .skill-icon {
-  font-size: 16px;
-}
-.xp-head .dim {
-  margin-left: auto;
-  font-size: 12px;
+  font-size: 14px;
 }
 .xp-gained {
+  margin-left: auto;
   color: #9ad0e8;
   font-weight: bold;
   animation: xp-gained 0.4s ease-out;
@@ -1549,8 +1555,8 @@ button.glow {
   }
 }
 .xp-line {
-  height: 5px;
-  margin: 5px 0;
+  height: 3px;
+  margin-top: 3px;
   overflow: hidden;
   background: #000;
   border-radius: 3px;
@@ -1559,10 +1565,6 @@ button.glow {
   display: block;
   height: 100%;
   transition: width 0.4s;
-}
-.xp-next {
-  font-size: 12px;
-  color: #cfc4a4;
 }
 
 /* What can be made: pick one above, see what it takes below */
@@ -1912,6 +1914,51 @@ button.glow {
   padding-bottom: 12px;
   border-bottom: 1px solid rgba(201, 163, 106, 0.4);
 }
+/* In the shop he stands behind the counter, and what he says is along the bottom. */
+.intro.talk {
+  place-items: end center;
+  background: linear-gradient(to top, rgba(8, 7, 5, 0.92) 0%, rgba(8, 7, 5, 0.7) 24%, transparent 50%);
+}
+.intro.talk::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #000;
+  transition: opacity 1.2s ease 0.2s;
+}
+.intro.talk.ready::before {
+  opacity: 0;
+}
+.intro.talk .intro-card {
+  box-sizing: border-box;
+  width: min(680px, 100%);
+  max-width: none;
+  padding: 0 24px max(26px, env(safe-area-inset-bottom));
+}
+.intro-who {
+  font-size: 14px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+  margin-bottom: 8px;
+}
+.intro.talk .intro-line {
+  font-size: 20px;
+  line-height: 1.45;
+  margin: 0;
+}
+.intro.talk .intro-choices {
+  align-items: center;
+  margin-top: 16px;
+}
+.intro.talk .intro-sign {
+  margin-top: 14px;
+}
+.intro.talk .intro-note {
+  margin-top: 10px;
+  font-size: 14px;
+}
 .intro-line {
   font-size: 17px;
   line-height: 1.55;
@@ -1956,6 +2003,7 @@ button.glow {
   opacity: 0.6;
 }
 .intro-sign button {
+  white-space: nowrap;
   margin: 0;
   padding: 5px 18px;
 }
@@ -2382,9 +2430,24 @@ body {
 
 .touch .bottom-center {
   bottom: 34%;
+  gap: 6px;
 }
 .touch .player-cast {
-  width: 200px;
+  width: 150px;
+}
+.touch .player-cast .bar {
+  height: 16px;
+}
+.touch .player-cast .bar-text {
+  line-height: 14px;
+  font-size: 10px;
+}
+/* Work is there to be seen, so on a small screen its bar is only a line. */
+.touch .player-cast .bar.gather {
+  height: 7px;
+}
+.touch .player-cast .gather .bar-text {
+  display: none;
 }
 .touch .modal {
   transform: translate(-50%, -50%);
@@ -2437,6 +2500,10 @@ body {
 }
 .touch .intro-card {
   margin: auto;
+}
+/* Along the bottom here too, or it would be over his face. */
+.touch .intro.talk .intro-card {
+  margin: auto auto 0;
 }
 .touch .tooltip {
   max-width: min(260px, 60vw);
@@ -2497,6 +2564,19 @@ body {
   }
   .touch .intro-sign {
     margin-top: 8px;
+  }
+  .touch .intro.talk .intro-card {
+    padding: 0 20px 10px;
+  }
+  .touch .intro.talk .intro-line {
+    font-size: 15px;
+  }
+  .touch .intro-who {
+    margin-bottom: 2px;
+    font-size: 12px;
+  }
+  .touch .intro.talk :is(.intro-choices, .intro-sign, .intro-note) {
+    margin-top: 6px;
   }
 }
 
@@ -2652,4 +2732,38 @@ input[type='range']::-moz-range-thumb {
 }
 input[type='range']:disabled {
   opacity: 0.45;
+}
+
+/* Cooking or brewing, at a campfire with a cauldron */
+.fire-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.fire-tabs button {
+  flex: 1;
+}
+.fire-tabs button[aria-pressed='true'] {
+  border-color: #e0b45c;
+  color: #ffe6a8;
+}
+
+@media (max-width: 520px) {
+  .skills {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Something is on the line. */
+.action-prompt.bite,
+.use-button.bite {
+  background: #a8281c;
+  border-color: #ffd98a;
+  color: #fff;
+  animation: bite 0.28s ease-in-out infinite alternate;
+}
+@keyframes bite {
+  to {
+    box-shadow: 0 0 22px 6px rgba(255, 190, 90, 0.85);
+  }
 }

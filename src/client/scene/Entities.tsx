@@ -14,8 +14,9 @@ import { poseWolf, wolfStride } from './wolf';
 import { ForestModel, light } from './Forest';
 import { Glowcaps } from './Mine';
 import { nodeTurn } from './Work';
-import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, GRIP, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
+import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, GRIP, ROD_END, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
 import { poseFace } from './face';
+import { rodTip } from './Fishing';
 import { poseSpider, spiderStride } from './spider';
 import { Arrows, useArrow } from './Arrows';
 
@@ -71,6 +72,7 @@ function setEmissive(group: THREE.Object3D, color: string, intensity: number) {
 function laboring(p: PlayerEntity): Labor | null {
   const c = p.cast;
   if (c?.kind !== 'gather') return null;
+  if (c.fishing) return 'fish';
   if (c.blows) return c.blows.kind;
   const n = c.targetId ? get(c.targetId) : undefined;
   if (n?.type === 'structure' && (n.structure === 'job' || n.structure === 'campfire')) return 'pick';
@@ -295,7 +297,7 @@ function PlayerModel({ id }: { id: string }) {
       draw: m.draw,
       bow: m.bow,
       pulled: stringHeld(aim),
-      holding: gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather === 'forge' || gather === 'build' ? 'hammer' : gather || bandaging || push !== null ? 'nothing' : undefined,
+      holding: gather === 'fish' ? 'rod' : gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather === 'forge' || gather === 'build' ? 'hammer' : gather || bandaging || push !== null ? 'nothing' : undefined,
     });
     const float = poseHero(
       rig,
@@ -314,6 +316,7 @@ function PlayerModel({ id }: { id: string }) {
         shield: p.equipment.offHand === 'ironShield' && m.draw > 0.7 && !gather && !bandaging && push === null,
         gather,
         swings: gather && p.cast ? (Date.now() - p.cast.startedAt) / 1000 / config.player.swingSeconds : 0,
+        line: p.cast?.fishing ? { seconds: (Date.now() - p.cast.startedAt) / 1000, bite: p.cast.fishing.bitten } : null,
         bandaging,
         opening: push,
         settingOff: m.settingOff,
@@ -355,6 +358,7 @@ function PlayerModel({ id }: { id: string }) {
       rig.point('hand_r', STRING_HAND, arrow.position);
       arrow.lookAt(rig.point('hand_l', BOW_HAND, nockTo));
     }
+    if (gather === 'fish') rig.point('hand_r', ROD_END, rodTip);
     hammer.visible = gather === 'forge' || gather === 'build';
     if (hammer.visible) {
       rig.point('hand_r', GRIP[0], hammer.position);
@@ -394,6 +398,8 @@ function PlayerModel({ id }: { id: string }) {
 // Enemies
 
 interface Creature {
+  /** Whose body it has, if not one of its own. */
+  model?: string;
   /** Returns how high up its thread begins, for one that hangs from it. */
   pose: (r: Rig, m: Motion, body: THREE.Object3D) => void | number | null;
   /** Meters per stride at a speed. */
@@ -413,13 +419,15 @@ interface Creature {
 }
 /** A brute is a goblin that never stopped growing. */
 const BRUTE = 1.5;
+const SPIDER: Creature = { model: 'spider', pose: poseSpider, stride: spiderStride, soles: null, settle: 70, hit: { y: 0.6, size: [1.9, 1.2, 2] }, sparkle: 1.1 };
 const CREATURES: Record<EnemyType, Creature> = {
   wolf: { pose: poseWolf, stride: wolfStride, soles: null, settle: 140, hit: { y: 0.75, size: [0.7, 1.3, 2.2] }, sparkle: 1.1 },
   ogre: { pose: poseOgre, stride: () => OGRE_STRIDE, soles: OGRE_SOLES, falls: true, settle: 22, hit: { y: 2.05, size: [3, 4.1, 2.2] }, sparkle: 2.4 },
   goblin: { pose: poseGoblin, stride: goblinStride, soles: GOBLIN_SOLES, falls: true, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
   goblinArcher: { pose: poseArcher, stride: goblinStride, soles: GOBLIN_SOLES, falls: true, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
   brute: { pose: poseGoblin, scale: BRUTE, stride: (speed) => goblinStride(speed / BRUTE) * BRUTE, soles: GOBLIN_SOLES, falls: true, settle: 26, hit: { y: 0.95, size: [1.3, 1.95, 1.3] }, sparkle: 1.2 },
-  spider: { pose: poseSpider, stride: spiderStride, soles: null, settle: 70, hit: { y: 0.6, size: [1.9, 1.2, 2] }, sparkle: 1.1 },
+  spider: SPIDER,
+  woodSpider: SPIDER,
   zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, falls: true, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
 };
 
@@ -532,7 +540,7 @@ function EnemyModel({ id }: { id: string }) {
   const { radius, riseSeconds = 0, specials = [] } = config.enemies.types[initial.enemyType];
   const pos = useRef(new THREE.Vector3(initial.pos.x, h(initial.pos.x, initial.pos.z), initial.pos.z));
   const yaw = useRef(initial.yaw);
-  const rig = useRig(`creatures/${initial.enemyType}.glb`);
+  const rig = useRig(`creatures/${kind.model ?? initial.enemyType}.glb`);
   const shadow = useMemo(contactShadow, []);
   // What the pose needs to remember between frames
   const track = useRef({
@@ -543,7 +551,7 @@ function EnemyModel({ id }: { id: string }) {
     swingAt: -1e9,
     swings: 0,
     offset: Math.abs(initial.pos.x * 7.3 + initial.pos.z * 3.1) % 20,
-    roseAt: initial.state === 'idle' ? null : (-1e9 as number | null),
+    roseAt: initial.state === 'idle' && riseSeconds > 0 ? null : (-1e9 as number | null),
     diedAt: initial.state === 'dead' ? -1e9 : null as number | null,
     felled: false,
     noticedAt: -1e9,
@@ -608,7 +616,7 @@ function EnemyModel({ id }: { id: string }) {
     if (m.calm && (e.state === 'chase' || e.state === 'attack')) m.noticedAt = now;
     m.calm = e.state === 'idle';
     // The crypt's dead lie still until someone comes near, and the core holds them still while they get up.
-    if (e.state === 'idle') m.roseAt = null;
+    if (e.state === 'idle' && riseSeconds > 0) m.roseAt = null;
     else m.roseAt ??= now;
     const sinceRise = m.roseAt === null ? null : now - m.roseAt;
     const rising = sinceRise !== null && sinceRise < riseSeconds * 1000;

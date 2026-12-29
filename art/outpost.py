@@ -194,31 +194,48 @@ def log_seat(b, rnd, half=1.1, r=0.25):
         b.add(P2 + [mid], C2 + [shade(CUT, 0.4)], [n] * (5 * sides + 1), faces)
 
 
-def camp_fire():
-    b, rnd = Builder(), random.Random(6)
-    for k in range(10):
-        a = k / 10 * math.tau + rnd.uniform(-0.1, 0.1)
+def fire_bed(b, rnd, stones, r, log):
+    """A ring of field stones around burnt logs."""
+    for k in range(stones):
+        a = k / stones * math.tau + rnd.uniform(-0.1, 0.1)
         s = rnd.uniform(0.17, 0.25)
-        # Field stones, bedded in the ash and black on the side of the fire
+        # Bedded in the ash, and black on the side of the fire
         start = len(b.c)
-        boulder(b, 60 + k, s, s * rnd.uniform(0.75, 1.1), rnd.uniform(0.2, 0.32), 5, 2, G(math.sin(a) * 0.87, -0.02, math.cos(a) * 0.87))
+        boulder(b, 60 + k, s, s * rnd.uniform(0.75, 1.1), rnd.uniform(0.2, 0.32), 5, 2, G(math.sin(a) * r, -0.02, math.cos(a) * r))
         for i in range(start, len(b.c)):
-            b.c[i] = mix(shade(b.c[i], 0.85), CHAR, max(0, min(0.8, (0.92 - b.v[i].xy.length) * 4)))
-    lump(b, G(0, 0, 0), 0.72, 0.72, 0.1, CHAR, rnd, 0.3)
+            b.c[i] = mix(shade(b.c[i], 0.85), CHAR, max(0, min(0.8, (r + 0.05 - b.v[i].xy.length) * 4)))
+    lump(b, G(0, 0, 0), r * 0.83, r * 0.83, 0.1, CHAR, rnd, 0.3)
     for k in range(5):
         a = k * 1.26 + 0.3
-        b.log(G(math.sin(a) * 0.62, 0.08, math.cos(a) * 0.62), G(math.sin(a + 0.3) * -0.06, 0.5, math.cos(a + 0.3) * -0.06), 0.09, 0.06, mix(BARK, CHAR, 0.7), 6, 0.2, 3, CHAR)
-    top = G(0, 2.15, 0)
-    for k in range(3):  # tripod and pot
-        a = k * math.tau / 3 + 0.5
-        p = G(math.sin(a) * 1.15, -0.05, math.cos(a) * 1.15)
-        b.tube([p, top + (top - p) * 0.08], [0.045, 0.03], 5, DARK)
-    wrap(b, top, UP, 0.075, 3)
+        b.log(G(math.sin(a) * r * 0.71, 0.08, math.cos(a) * r * 0.71), G(math.sin(a + 0.3) * -0.06, log, math.cos(a + 0.3) * -0.06), 0.09, 0.06, mix(BARK, CHAR, 0.7), 6, 0.2, 3, CHAR)
+
+
+def tripod(b, height, spread, thick, turn):
+    """Three poles lashed together over the fire. Gives back where they meet."""
+    top = G(0, height, 0)
+    for k in range(3):
+        a = k * math.tau / 3 + turn
+        p = G(math.sin(a) * spread, -0.05, math.cos(a) * spread)
+        b.tube([p, top + (top - p) * 0.08], [thick, thick * 0.67], 6, DARK)
+    wrap(b, top, UP, thick * 1.67, 3)
+    return top
+
+
+def camp_fire():
+    b, rnd = Builder(), random.Random(6)
+    fire_bed(b, rnd, 10, 0.87, 0.5)
+    top = tripod(b, 2.15, 1.15, 0.045, 0.5)
     b.tube([top, G(0, 1.14, 0)], [0.012, 0.012], 4, IRON)
     b.tube([G(0, y, 0) for y in (0.64, 0.67, 0.80, 0.97, 1.05, 1.08)], [0.05, 0.2, 0.3, 0.29, 0.25, 0.28], 10, IRON)
     b.tube([G(math.cos(i / 6 * math.pi) * 0.27, 1.06 + math.sin(i / 6 * math.pi) * 0.12, 0) for i in range(7)], [0.012] * 7, 4, IRON)
     b.add([G(0, 1.03, 0)] + [G(math.cos(k / 8 * math.tau) * 0.25, 1.03, math.sin(k / 8 * math.tau) * 0.25) for k in range(8)], [(0.09, 0.055, 0.025)] * 9, [UP] * 9, [(0, k + 1, (k + 1) % 8 + 1) for k in range(8)])
     save(b, "campfire", floor=0.45)
+
+    # The bigger one it is made into when a cauldron goes over it. Nothing stands on the side toward the gate, where you brew.
+    b, rnd = Builder(), random.Random(7)
+    fire_bed(b, rnd, 13, 1.12, 0.32)
+    tripod(b, 2.75, 1.5, 0.06, 0)
+    save(b, "campfire_big", floor=0.45)
 
     b, rnd = Builder(), random.Random(16)
     log_seat(b, rnd)
@@ -655,16 +672,38 @@ def forge():
         b.block(G(0.7 + math.sin(a) * 0.3, 0.57, 0.1 + math.cos(a) * 0.24), (0.14, 0.1, 0.08), shade(WOOD, 1.1), rnd, a, 0.1)
     save(b, "lump_anvil")
 
-    b = Builder()  # and the real thing, made at home by people who have done it before
-    new = (0.115, 0.120, 0.132)
-    for y, w, d in ((0.59, 0.50, 0.38), (0.655, 0.38, 0.28), (0.71, 0.27, 0.19), (0.765, 0.30, 0.20)):
-        b.box(G(0.7 - w / 2, y, 0.1), G(0.7 + w / 2, y, 0.1), d, 0.08, new, 1)
-    b.box(G(0.36, 0.85, 0.1), G(1.08, 0.85, 0.1), 0.26, 0.12, new, 2)
-    b.box(G(0.44, 0.918, 0.1), G(1.08, 0.918, 0.1), 0.255, 0.022, (0.34, 0.35, 0.37), 2)
-    b.tube([G(0.40, 0.855, 0.1), G(0.22, 0.872, 0.1), G(0.06, 0.89, 0.1), G(-0.06, 0.90, 0.1)], [0.105, 0.09, 0.055, 0.012], 10, (0.20, 0.205, 0.22))
-    for x in (0.52, 0.88):  # spiked down
-        b.tube([G(x, 0.62, 0.28), G(x, 0.66, 0.28)], [0.022, 0.03], 6, STEEL)
-    save(b, "steel_anvil", floor=0.6)
+
+def hammer():
+    """What the mage sends for the heartwood: a smith's hammer that nobody needs to hold. It stands on the end of its haft, with its middle at the origin."""
+    b = Builder()
+    dark, bright = of("metal", (0.090, 0.082, 0.120)), of("metal", (0.330, 0.200, 0.060))
+    b.tube([G(0, y, 0) for y in (-0.42, -0.20, 0.05, 0.20, 0.33)], [0.034, 0.027, 0.024, 0.027, 0.024], 9, of("wood", (0.150, 0.062, 0.030)), 0.05)
+    for y in (-0.36, -0.31, -0.26, -0.21):
+        b.tube([G(0, y, 0), G(0, y + 0.028, 0)], [0.036, 0.035], 9, of("leather", (0.060, 0.034, 0.022)))
+    b.tube([G(0, -0.45, 0), G(0, -0.42, 0)], [0.026, 0.040], 9, bright)
+    b.box(G(-0.17, 0.27, 0), G(0.17, 0.27, 0), 0.130, 0.140, dark, 3)
+    for s in (-1, 1):
+        b.box(G(s * 0.15, 0.27, 0), G(s * 0.215, 0.27, 0), 0.165, 0.175, dark, 1)
+        b.box(G(s * 0.135, 0.27, 0), G(s * 0.152, 0.27, 0), 0.150, 0.160, bright, 1)
+        b.box(G(s * 0.212, 0.27, 0), G(s * 0.222, 0.27, 0), 0.145, 0.155, STEEL, 1)
+    b.tube([G(0, 0.33, 0), G(0, 0.36, 0)], [0.036, 0.020], 9, bright)
+    save(b, "hammer", ground=False, floor=0.6)
+
+
+def pack():
+    """And for the dark iron: a pack, with more room in it than there is of it. Its middle is at the origin."""
+    b, rnd = Builder(), random.Random(8)
+    hide, flap, strap = of("leather", (0.125, 0.066, 0.034)), of("leather", (0.085, 0.043, 0.024)), of("leather", (0.050, 0.029, 0.019))
+    lump(b, G(0, -0.05, 0), 0.25, 0.31, 0.155, hide, rnd, 0.06, 10, 18)
+    lump(b, G(0, 0.20, 0.03), 0.235, 0.10, 0.165, flap, rnd, 0.05, 8, 18)
+    for s in (-1, 1):
+        lump(b, G(s * 0.245, -0.14, 0.02), 0.075, 0.13, 0.095, shade(hide, 0.85), rnd, 0.05, 7, 12)
+        b.tube([G(s * 0.10, 0.27, 0.10), G(s * 0.105, 0.19, 0.195), G(s * 0.105, 0.06, 0.185), G(s * 0.105, -0.04, 0.165)], [0.018] * 4, 6, strap)
+        b.box(G(s * 0.105 - 0.026, 0.05, 0.205), G(s * 0.105 + 0.026, 0.05, 0.205), 0.018, 0.050, GOLD_DARK, 1)
+    b.log(G(-0.27, 0.335, -0.01), G(0.27, 0.335, -0.01), 0.075, 0.075, CANVAS, 12, 0.05, 4, shade(CANVAS, 0.55))
+    for s in (-1, 1):
+        b.tube([G(s * 0.15 + math.sin(0) * 0, 0.335 + 0.079 * math.cos(a), -0.01 + 0.079 * math.sin(a)) for a in [k / 10 * math.tau for k in range(11)]], [0.011] * 11, 5, strap)
+    save(b, "pack", ground=False, floor=0.6)
 
 
 def hide(name, color, spine):
@@ -835,6 +874,45 @@ def workbench():
         d = V((math.cos(a * 3), math.sin(a * 3), 0)) * 0.18
         b.log(c - d, c + d, 0.045, 0.04, SAWN, 5)
     save(b, "workbench")
+
+
+def cauldron():
+    """A round-bellied pot on chains, to hang over the bigger campfire from its three poles."""
+    HANGS = 0.14
+    for name, metal in (("cauldron", IRON), ("cauldron_dark", of("metal", (0.036, 0.046, 0.082)))):
+        b, rnd = Builder(), random.Random(12)
+        n = 18
+        outer = [(0.24, 0.10), (0.27, 0.34), (0.36, 0.48), (0.52, 0.555), (0.70, 0.545), (0.84, 0.48), (0.91, 0.465), (0.95, 0.54), (0.985, 0.545), (0.985, 0.47), (0.86, 0.44)]
+        P = [G(math.cos(i / n * math.tau) * r, y + HANGS, math.sin(i / n * math.tau) * r) for y, r in outer for i in range(n)]
+        # Black with soot at the bottom
+        C = [mix(shade(metal, rnd.uniform(0.85, 1.15)), CHAR, max(0, min(0.75, (0.5 - y) * 2.4))) for y, _ in outer for _ in range(n)]
+        N = []
+        for j, (y, r) in enumerate(outer):
+            (y0, r0), (y1, r1) = outer[max(0, j - 1)], outer[min(len(outer) - 1, j + 1)]
+            for i in range(n):
+                out = G(math.cos(i / n * math.tau), 0, math.sin(i / n * math.tau))
+                N.append(out * (y1 - y0) + UP * (r0 - r1))
+        F = [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(len(outer) - 1) for i in range(n)]
+        b.add(P, C, N, F)
+        # Three chains from the rim up to a ring
+        ring = G(0, 2.2, 0)
+        for k in range(3):
+            a = k * math.tau / 3 + math.pi / 3
+            foot = G(math.sin(a) * 0.53, 0.94 + HANGS, math.cos(a) * 0.53)
+            b.block(foot, (0.1, 0.12, 0.1), metal, rnd, a, 0.1)
+            links = 9
+            for i in range(links):
+                p, q = foot.lerp(ring, i / links), foot.lerp(ring, (i + 1.15) / links)
+                side = (q - p).cross(UP).normalized() if i % 2 else (q - p).cross((q - p).cross(UP)).normalized()
+                m = (p + q) / 2
+                b.tube([p, m + side * 0.028, q, m - side * 0.028, p], [0.011] * 5, 4, metal)
+        b.tube([ring + G(math.cos(i / 8 * math.tau) * 0.06, math.sin(i / 8 * math.tau) * 0.06, 0) for i in range(9)], [0.016] * 9, 5, metal)
+        b.tube([ring + G(0, 0.05, 0), G(0, 2.75, 0)], [0.016, 0.016], 5, metal)
+        save(b, name, floor=0.5)
+    b = Builder()
+    b.tube([G(0, 0, 0), G(0.008, 0.7, 0), G(0, 1.38, 0)], [0.036, 0.028, 0.032], 6, SAWN)
+    b.box(G(0, -0.24, 0), G(0, 0.08, 0), 0.17, 0.035, DARK, 3)
+    save(b, "paddle", floor=0.8)
 
 
 def map_table():
@@ -1008,34 +1086,26 @@ def mill():
     save(b, "mill_wheel_frame", ground=False)
 
     # A pole of skulls, to say whose clearing it is
-    for name, burnt in (("totem", False), ("totem_burnt", True)):
-        b, rnd = Builder(), random.Random(65)
-        wood = CHAR if burnt else DARK
-        b.log(G(0, -0.1, 0), G(0.05, 0.75 if burnt else 2.9, 0.02), 0.13, 0.06 if burnt else 0.10, wood, 8, 0.3, 5, wood)
-        for k in range(9):
-            a = k * 0.7
-            b.block(G(math.cos(a) * 0.42, 0.10, math.sin(a) * 0.42), (0.3, 0.24, 0.24), mix(STONE, CHAR, 0.7 if burnt else 0), rnd, a, 0.2)
-        if burnt:
-            for k in range(6):
-                a = rnd.uniform(0, 6.28)
-                b.log(G(math.cos(a) * 0.2, 0.06, math.sin(a) * 0.2), G(math.cos(a) * 0.9, 0.05, math.sin(a) * 0.9), 0.05, 0.03, CHAR, 5, 0.3, 2, CHAR)
-            lump(b, G(0, 0, 0), 0.55, 0.55, 0.12, (0.05, 0.048, 0.045), rnd, 0.5)
-        else:
-            b.log(G(-0.75, 2.25, 0.06), G(0.75, 2.38, 0.06), 0.05, 0.045, wood, 6, 0.2, 3)
-            for x, y, s in ((0.03, 2.95, 1.35), (-0.62, 2.12, 0.8), (0.60, 2.22, 0.8), (0.02, 1.62, 1.0)):
-                z = 0.02 if y > 2.9 else 0.14
-                lump(b, G(x, y, z), 0.12 * s, 0.14 * s, 0.13 * s, BONE, rnd, 0.06, 8, 11)
-                b.box(G(x, y - 0.10 * s, z + 0.05 * s), G(x, y - 0.12 * s, z + 0.19 * s), 0.12 * s, 0.09 * s, shade(BONE, 0.9), 2, 0.01, 0.7)
-                for e in (-1, 1):
-                    lump(b, G(x + e * 0.045 * s, y + 0.01 * s, z + 0.115 * s), 0.028 * s, 0.022 * s, 0.03 * s, CHAR, rnd, 0.0, 4, 7)
-            for s in (-1, 1):
-                b.tube([G(s * 0.10, 3.05, 0), G(s * 0.34, 3.22, -0.03), G(s * 0.42, 3.52, 0.02)], [0.035, 0.028, 0.006], 6, shade(BONE, 0.6))
-                b.tube([G(s * 0.34, 3.22, -0.03), G(s * 0.55, 3.34, 0.05)], [0.022, 0.005], 5, shade(BONE, 0.6))
-                x0 = s * 0.42
-                b.sheet(lambda u, v: G(x0 + (u - 0.5) * 0.24 * (1 - 0.3 * v), 2.28 - 0.85 * v, 0.13 + 0.03 * math.sin(v * 7 + u * 4)), 4, 7, RED, 0.6)
-                b.sheet(lambda u, v: G(x0 - (u - 0.5) * 0.24 * (1 - 0.3 * v), 2.28 - 0.85 * v, 0.12 + 0.03 * math.sin(v * 7 + (1 - u) * 4)), 4, 7, RED, 0.6)
-            wrap(b, G(0.03, 2.3, 0.04), UP, 0.11, 3)
-        save(b, name)
+    b, rnd = Builder(), random.Random(65)
+    b.log(G(0, -0.1, 0), G(0.05, 2.9, 0.02), 0.13, 0.10, DARK, 8, 0.3, 5, DARK)
+    for k in range(9):
+        a = k * 0.7
+        b.block(G(math.cos(a) * 0.42, 0.10, math.sin(a) * 0.42), (0.3, 0.24, 0.24), STONE, rnd, a, 0.2)
+    b.log(G(-0.75, 2.25, 0.06), G(0.75, 2.38, 0.06), 0.05, 0.045, DARK, 6, 0.2, 3)
+    for x, y, s in ((0.03, 2.95, 1.35), (-0.62, 2.12, 0.8), (0.60, 2.22, 0.8), (0.02, 1.62, 1.0)):
+        z = 0.02 if y > 2.9 else 0.14
+        lump(b, G(x, y, z), 0.12 * s, 0.14 * s, 0.13 * s, BONE, rnd, 0.06, 8, 11)
+        b.box(G(x, y - 0.10 * s, z + 0.05 * s), G(x, y - 0.12 * s, z + 0.19 * s), 0.12 * s, 0.09 * s, shade(BONE, 0.9), 2, 0.01, 0.7)
+        for e in (-1, 1):
+            lump(b, G(x + e * 0.045 * s, y + 0.01 * s, z + 0.115 * s), 0.028 * s, 0.022 * s, 0.03 * s, CHAR, rnd, 0.0, 4, 7)
+    for s in (-1, 1):
+        b.tube([G(s * 0.10, 3.05, 0), G(s * 0.34, 3.22, -0.03), G(s * 0.42, 3.52, 0.02)], [0.035, 0.028, 0.006], 6, shade(BONE, 0.6))
+        b.tube([G(s * 0.34, 3.22, -0.03), G(s * 0.55, 3.34, 0.05)], [0.022, 0.005], 5, shade(BONE, 0.6))
+        x0 = s * 0.42
+        b.sheet(lambda u, v: G(x0 + (u - 0.5) * 0.24 * (1 - 0.3 * v), 2.28 - 0.85 * v, 0.13 + 0.03 * math.sin(v * 7 + u * 4)), 4, 7, RED, 0.6)
+        b.sheet(lambda u, v: G(x0 - (u - 0.5) * 0.24 * (1 - 0.3 * v), 2.28 - 0.85 * v, 0.12 + 0.03 * math.sin(v * 7 + (1 - u) * 4)), 4, 7, RED, 0.6)
+    wrap(b, G(0.03, 2.3, 0.04), UP, 0.11, 3)
+    save(b, "totem")
 
 
 def spoil():
@@ -1392,7 +1462,7 @@ def gate():
     save(b, "gate", ground=False)
 
 
-ALL = (gate, camp_fire, chest, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, workbench, map_table, mine, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
+ALL = (gate, camp_fire, chest, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, hammer, pack, workbench, cauldron, map_table, mine, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

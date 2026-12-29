@@ -231,6 +231,7 @@ describe('making and breaking down', () => {
     const { game, p, make } = at('forge');
     p().xp.smithing = 1000;
     const order = () => make('forge', 'ironBlade');
+    game.cfg.skills.skills.smithing.thrift!.each = 0;
     const { input } = game.cfg.shops.forge.makes.find((m) => m.output === 'ironBlade')!;
     order();
     expect(errors(game.drainEvents())).toEqual(['Not enough materials']);
@@ -659,7 +660,7 @@ describe('bandages', () => {
     p().bag[0] = { item: 'herb', count: 2 };
     p().bag[1] = { item: 'pelt', count: 1 };
     cast();
-    expect(errors(game.drainEvents())).toEqual(['You have none left. Make some at the workbench']);
+    expect(errors(game.drainEvents())).toEqual(['You have none left. Make some at camp']);
     const { pos } = game.state.entities.workbench;
     teleport(pos.x + 1.6, pos.z);
     make('workbench', 'bandage');
@@ -701,34 +702,68 @@ describe('mushrooms', () => {
   });
 });
 
-describe('tonics', () => {
+describe('potions', () => {
   it('restore a share of health or energy at once, in a fight too, one at a time', () => {
     const { game, p, teleport, make } = setup();
-    const { pos } = game.state.entities.workbench;
-    teleport(pos.x + 1.6, pos.z);
+    const { stand } = game.cfg.zone.structures.find((s) => s.id === 'cauldron')!.work!;
+    teleport(stand.x, stand.z);
     Object.assign(game.state.stash, { herb: 2, redcap: 2, glowcap: 2 });
-    make('workbench', 'healthTonic');
-    make('workbench', 'energyTonic');
-    expect(p().bag.filter(Boolean)).toEqual([{ item: 'healthTonic', count: 2 }, { item: 'energyTonic', count: 2 }]);
+    make('cauldron', 'healthPotion');
+    make('cauldron', 'energyPotion');
+    expect(p().bag.filter(Boolean)).toEqual([{ item: 'healthPotion', count: 2 }, { item: 'energyPotion', count: 3 }]);
     teleport(0, 25);
     const wolf = Object.values(game.state.entities).find((e): e is EnemyEntity => e.type === 'enemy' && e.enemyType === 'wolf')!;
     Object.assign(wolf, { state: 'chase', targetId: p().id });
-    const drink = (ability: 'healthTonic' | 'energyTonic') => game.handle({ type: 'cast', entityId: p().id, ability });
+    const drink = (ability: 'healthPotion' | 'energyPotion') => game.handle({ type: 'cast', entityId: p().id, ability });
     game.drainEvents();
     p().hp = p().maxHp;
-    drink('healthTonic');
+    drink('healthPotion');
     expect(errors(game.drainEvents())).toEqual(['You are already at full health']);
     p().hp = 100;
     p().energy = 20;
-    drink('healthTonic');
+    drink('healthPotion');
     expect(p().hp).toBe(100 + 0.3 * p().maxHp);
-    drink('energyTonic');
+    drink('energyPotion');
     expect(errors(game.drainEvents())).toEqual(['Ability is not ready yet']);
     expect(p().energy).toBe(20);
     p().cooldowns = {};
-    drink('energyTonic');
+    drink('energyPotion');
     expect(p().energy).toBe(50);
-    expect(p().bag.slice(0, 2)).toEqual([{ item: 'healthTonic', count: 1 }, { item: 'energyTonic', count: 1 }]);
+    expect(p().bag.slice(0, 2)).toEqual([{ item: 'healthPotion', count: 1 }, { item: 'energyPotion', count: 2 }]);
+  });
+});
+
+describe('alchemy', () => {
+  it('is learned by brewing, and brings more potions, a shorter wait, and nothing wasted', () => {
+    const { game, p, teleport, make } = setup();
+    const { stand } = game.cfg.zone.structures.find((s) => s.id === 'cauldron')!.work!;
+    teleport(stand.x, stand.z);
+    Object.assign(game.state.stash, { herb: 9, redcap: 9 });
+    make('cauldron', 'healthPotion');
+    expect(p().xp).toMatchObject({ alchemy: 30, crafting: 0 });
+    // Which is level 2
+    make('cauldron', 'healthPotion');
+    expect(p().bag[0]).toEqual({ item: 'healthPotion', count: 5 });
+    p().xp.alchemy = 80;
+    teleport(0, 25);
+    p().hp = 50;
+    game.handle({ type: 'cast', entityId: p().id, ability: 'healthPotion' });
+    expect(p().cooldowns.energyPotion! - game.state.now).toBe(25_000);
+  });
+
+  it('gets more out of every potion with a cauldron of dark iron, from the forge', () => {
+    const { game, p, teleport, make } = setup();
+    const { pos } = game.state.entities.forge;
+    teleport(pos.x, pos.z - 1.5);
+    p().xp.smithing = 150;
+    game.state.stash.darkIron = 4;
+    make('forge', 'darkIronCauldron');
+    expect(p().upgrades).toEqual(['darkIronCauldron']);
+    teleport(0, 25);
+    p().hp = 50;
+    p().bag[0] = { item: 'healthPotion', count: 1 };
+    game.handle({ type: 'cast', entityId: p().id, ability: 'healthPotion' });
+    expect(p().hp).toBe(50 + Math.round(0.45 * p().maxHp));
   });
 });
 
@@ -984,6 +1019,7 @@ describe('Wolfhide Satchel', () => {
     const { game, p, teleport, make } = setup();
     p().xp.crafting = 1000;
     game.state.stash.pelt = 20;
+    game.cfg.skills.skills.crafting.thrift!.each = 0;
     p().bag[0] = { item: 'wood', count: 3 };
     const { workbench } = game.state.entities;
     teleport(workbench.pos.x + 1.6, workbench.pos.z);

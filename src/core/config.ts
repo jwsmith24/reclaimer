@@ -9,6 +9,7 @@ import shopsJson from '../config/shops.json';
 import zoneJson from '../config/zone-forest.json';
 import jobsJson from '../config/jobs.json';
 import itemsJson from '../config/items.json';
+import fishingJson from '../config/fishing.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
 import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, When } from './types';
@@ -37,6 +38,8 @@ export interface UpgradeConfig {
   bagSlots: number;
   /** Rocks take fewer blows the higher this is. Without one it is 1. */
   pickTier?: number;
+  /** How much a potion gives back, in place of the usual share. */
+  potionPercent?: number;
   description: string;
 }
 
@@ -256,8 +259,8 @@ export interface CampConfig {
   name: string;
   x: number;
   z: number;
-  /** The job that sends them away for good. */
-  totem?: string;
+  /** A pole of skulls, to say whose clearing it is. */
+  totem?: { x: number; z: number; yaw: number };
   /** Decor trees are left out here, without disturbing the rest of the forest. */
   clearings: { x: number; z: number; r: number }[];
   fire: Vec2;
@@ -284,6 +287,22 @@ export interface MineConfig {
   };
 }
 
+/** From fishing.json. Times are in seconds, distances in meters, and `[least, most]` where there are two. */
+export interface FishingConfig {
+  /** How near to the water you must be. */
+  reach: number;
+  /** How far out the float can land. */
+  cast: number[];
+  noRod: string;
+  biteAfter: number[];
+  /** How long there is to pull it in. */
+  biteSeconds: number;
+  /** Where the fish are thickest. They are somewhere else every `moveSeconds`. */
+  ripples: { count: number; moveSeconds: number; radius: number; biteAfter: number[] };
+  rare: { item: Material; xp: number; chance: number; inRipples: number };
+  catches: { item: Material | RelicId; xp: number; weight: number }[];
+}
+
 export interface SkillConfig {
   name: string;
   /** How to get better at it. */
@@ -295,6 +314,16 @@ export interface SkillConfig {
   thrift?: { levels: number[]; each: number };
   /** Each of these levels adds this many arrows to every batch. */
   moreArrows?: { levels: number[]; each: number };
+  /** Each of these levels adds this many potions to every brew. */
+  morePotions?: { levels: number[]; each: number };
+  /** Each of these levels takes this many seconds off the wait between potions. */
+  soonerAgain?: { levels: number[]; each: number };
+  /** Each of these levels makes fish bite this much sooner, as a share of the wait. */
+  quickBite?: { levels: number[]; each: number };
+  /** Each of these levels makes it this much likelier that two fish come up at once. */
+  doubleCatch?: { levels: number[]; each: number };
+  /** Each of these levels adds this much to the chance of the rare fish. */
+  rareCatch?: { levels: number[]; each: number };
   /** From this level on, making something takes one blow less. */
   quickHands?: number;
   /** From this level on, a heartwood pine gives one more length. */
@@ -322,14 +351,19 @@ export interface StructureConfig {
   work?: { stand: Vec2; face: Vec2 };
   /** Not there until the player puts it up. */
   build?: { does: string; cost: Partial<Record<Material, number>> };
+  /** Is part of another, by its id, and is built and used from there. */
+  on?: string;
   /** Comes with another, by its id. */
   with?: string;
 }
 
+export type Saying = 'hire' | 'job' | 'gate';
+
 export interface ZoneConfig {
   name: string;
   /** Scene-setting text shown once the world has loaded. */
-  intro: { title: string; paragraphs: string[]; prompt: string };
+  /** How a new game begins: what the mage says, one thing after another, with your answer to each on the button. `{name}` is the one you gave. */
+  intro: { title: string; says: Record<Saying, string>; answers: Record<Saying, string>; prompt: string };
   forest: Rect;
   /** The camp. Nothing comes in here that means any harm. */
   town: Rect & {
@@ -340,17 +374,25 @@ export interface ZoneConfig {
     solid: (Rect & { of?: string })[];
     trees: { x: number; z: number; r: number }[];
   };
-  /** What it takes to light the campfire the first time. `cold` is said when there isn't enough wood, and `coldForge` at the forge until then. */
-  fire: { wood: number; seconds: number; cold: string; lit: string; coldForge: string };
+  /** What it takes to light the campfire the first time. `cold` is said when there isn't enough wood, and `unlit` at the forge until then. */
+  fire: { wood: number; seconds: number; cold: string; lit: string; unlit: string };
   /** By the fire, where you wake once there is a tent. */
   respawnPoint: { x: number; z: number };
-  /** The way in from home, and which way it faces. */
+  /** The way in from the mage's shop, and which way it faces. */
   /** `out` is how far in front of it you find yourself. */
   gate: { x: number; z: number; yaw: number; out: number };
-  /** What home wants from here. `filled` is said when the last of a line has gone, and `thanks` when all of it has. The first line also brings the anvil. */
-  order: { thanks: string; lines: { material: Material; count: number; where: string; reward: string; filled: string; gives?: UpgradeId }[] };
+  /** What the mage wants from here. `note` comes in the crate with the `gift` for a line, and `thanks` is said when all of it has gone. The first line brings the hammer. */
+  order: {
+    thanks: string;
+    /** Where the crate with each reward in it lands, and how long it takes to open. */
+    parcel: { x: number; z: number; yaw: number; name: string; seconds: number; coming: string };
+    /** `gift` is what is in the crate, and `brings` what it does. */
+    lines: { material: Material; count: number; where: string; reward: string; gift: string; note: string; brings: string; gives?: UpgradeId }[];
+  };
   structures: StructureConfig[];
   nodes: { type: NodeType; x: number; z: number }[];
+  /** Ore out in the open, and what has moved in round it. Trees are left out here without disturbing the rest of the forest. */
+  spiderRocks: { x: number; z: number; r: number; spiders: { x: number; z: number; yaw: number }[]; cocoons: { x: number; z: number; yaw: number }[] };
   packs: { id: string; wolves: { x: number; z: number }[] }[];
   ogre: { id: string; x: number; z: number; yaw: number };
   camp: { x: number; z: number; radius: number; name: string };
@@ -380,14 +422,11 @@ export interface ZoneConfig {
   fog: { cellSize: number; revealRadius: number };
 }
 
-/** Something to be put right, once. */
+/** Something in the mine to be put right, once. */
 export interface JobConfig {
   id: string;
-  place: 'forest' | 'mine';
-  look: 'nest' | 'totem';
   x: number;
   z: number;
-  yaw?: number;
   name: string;
   /** On the button, and over the bar while it is being done. */
   verb: string;
@@ -405,6 +444,7 @@ export interface GameConfig {
   skills: SkillsConfig;
   zone: ZoneConfig;
   jobs: JobConfig[];
+  fishing: FishingConfig;
 }
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -414,6 +454,7 @@ export function loadConfig(): GameConfig {
   return {
     abilities: clone(abilitiesJson) as AbilitiesConfig,
     player: clone(playerJson),
+    fishing: clone(fishingJson) as FishingConfig,
     items: clone(itemsJson) as ItemsConfig,
     enemies: clone(enemiesJson) as EnemiesConfig,
     nodes: clone(nodesJson) as Record<NodeType, NodeConfig>,

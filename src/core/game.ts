@@ -1,7 +1,7 @@
 // The game core: owns all state, validates intents, runs a fixed 10 Hz tick,
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
-import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, richFind, thrift } from './skills';
+import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift, quickBite, doubleCatch, rareCatch } from './skills';
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
@@ -27,7 +27,7 @@ import type {
   StructureEntity,
   Vec2,
 } from './types';
-import { EQUIP_SLOTS, isFood, isGear, isMaterial, isStored, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
+import { EQUIP_SLOTS, isFood, isGear, isMaterial, isPotion, isStored, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { makeSave, type Save } from './save';
 import { dist, forward, inRect, isFacing, mulberry32, World, yawTo } from './world';
 
@@ -93,7 +93,7 @@ export class Game {
 
   /** Nothing gets in the way before it is there. */
   private clearSites() {
-    this.world.missing = new Set(Object.values(this.state.entities).flatMap((e) => (e.type === 'structure' && e.unbuilt ? [e.id] : [])));
+    this.world.missing = new Set(Object.values(this.state.entities).flatMap((e) => (e.type === 'structure' && (e.unbuilt || (e.structure === 'parcel' && e.spent)) ? [e.id] : [])));
   }
 
   private newState() {
@@ -223,6 +223,7 @@ export class Game {
     state.stash = { ...save.stash };
     state.jobs = [...save.jobs];
     state.sent = { ...save.sent };
+    state.parcels = [...save.parcels];
     state.waymark = save.waymark;
     state.stats = { ...save.stats };
 
@@ -232,6 +233,7 @@ export class Game {
       const dead = e.type === 'enemy' && save.dead[e.id];
       if (dead) Object.assign(e, { state: 'dead', hp: 0, pos: { ...dead.pos }, respawnAt: dead.respawnAt && at(dead.respawnAt), loot: dead.loot, lootOwnerId: p.id });
       if (e.type === 'structure' && ((e.structure === 'tomb' && save.flags.waystoneFound) || (e.structure === 'strongbox' && save.flags.strongboxOpened) || state.jobs.includes(e.id))) e.spent = true;
+      if (e.type === 'structure' && e.structure === 'parcel') e.spent = !state.parcels.length;
     }
     for (const [i, t] of Object.entries(save.trees)) if (this.world.trees[Number(i)]) state.felledTrees[Number(i)] = at(t);
     if (save.explored.length === map.explored.length) map.explored = Array.from(save.explored, (c) => (c === '1' ? 1 : 0));
@@ -461,9 +463,9 @@ export class Game {
   /** Gives the player something there is known to be room for. */
   private hand(p: PlayerEntity, what: Wares, count: number) {
     if (isUpgrade(what)) {
-      const { name, bagSlots } = this.cfg.items.upgrades[what];
+      const { name, bagSlots, potionPercent } = this.cfg.items.upgrades[what];
       this.fit(p, what);
-      this.emit({ type: 'notice', message: bagSlots ? `${name} added. +${bagSlots} bag slots.` : `${name} ready. You mine much faster now.`, tone: 'good' });
+      this.emit({ type: 'notice', message: bagSlots ? `${name} added. +${bagSlots} bag slots.` : potionPercent ? `${name} ready. Your potions are stronger now.` : `${name} ready. You mine much faster now.`, tone: 'good' });
     } else if (isGear(what)) {
       const { name } = this.cfg.items.gear[what];
       const worn = `${name} equipped.`;
@@ -634,7 +636,7 @@ export class Game {
       if (ab.arrowCost && !this.world.clearShot(p.pos, t.pos)) return this.error(p, 'There is no clear shot');
     }
     if (p.energy < ab.energyCost) return this.error(p, 'Not enough energy');
-    if (ab.uses && !bagCount(p.bag, ab.uses)) return this.error(p, 'You have none left. Make some at the workbench');
+    if (ab.uses && !bagCount(p.bag, ab.uses)) return this.error(p, 'You have none left. Make some at camp');
     if (ab.arrowCost && arrowsOf(p) < ab.arrowCost) return this.error(p, 'You are out of arrows');
     if (id === 'waystone' && this.isEngaged(p)) return this.error(p, "You can't do that in combat");
     if (id === 'waystone' && this.inCamp(p) && !this.state.waymark) return this.error(p, 'You are already at camp');
@@ -647,9 +649,9 @@ export class Game {
       p.gcdStartedAt = now;
     }
     // The waystone only needs a rest once it has taken you somewhere.
-    if (ab.cooldown && id !== 'waystone') p.cooldowns[id] = now + ab.cooldown * 1000;
-    // One tonic at a time, whichever it is.
-    if (id === 'healthTonic' || id === 'energyTonic') p.cooldowns.healthTonic = p.cooldowns.energyTonic = p.cooldowns[id];
+    if (ab.cooldown && id !== 'waystone') p.cooldowns[id] = now + cooldownOf(p, id, this.cfg) * 1000;
+    // One potion at a time, whichever it is.
+    if (isPotion(id)) p.cooldowns.healthPotion = p.cooldowns.energyPotion = p.cooldowns[id];
 
     if (ab.castTime <= 0) {
       p.energy -= ab.energyCost;
@@ -669,9 +671,9 @@ export class Game {
 
   private applyAbility(p: PlayerEntity, id: AbilityId) {
     const ab = this.cfg.abilities.abilities[id];
-    if (ab.healPercent) return this.healPlayer(p, Math.round(ab.healPercent * p.maxHp), ab.name);
+    if (ab.healPercent) return this.healPlayer(p, Math.round((isPotion(id) ? potionShare(p, this.cfg) : ab.healPercent) * p.maxHp), ab.name);
     if (ab.energyPercent) {
-      const amount = Math.min(ab.energyPercent * p.maxEnergy, p.maxEnergy - p.energy);
+      const amount = Math.min(potionShare(p, this.cfg) * p.maxEnergy, p.maxEnergy - p.energy);
       p.energy += amount;
       return this.emit({ type: 'energized', targetId: p.id, amount, ability: ab.name });
     }
@@ -750,6 +752,7 @@ export class Game {
   private updateCast(p: PlayerEntity) {
     const c = p.cast!;
     const now = this.state.now;
+    if (c.fishing) return this.waitForBite(p, c);
     if (c.kind === 'gather') {
       if (c.blows) {
         const period = this.cfg.player.swingSeconds * 1000;
@@ -1279,6 +1282,7 @@ export class Game {
 
   private interact(p: PlayerEntity, targetId?: string, lootAll = false) {
     const range = this.cfg.player.interactRange;
+    if (p.cast?.fishing) return this.reelIn(p, p.cast);
     let t: Entity | undefined;
     if (targetId) {
       t = this.entity(targetId);
@@ -1289,6 +1293,7 @@ export class Game {
       const near = nearestInteraction(this.state, this.world, this.cfg, p.id, p.pos);
       if (!near) return this.error(p, 'Nothing to interact with nearby');
       if (near.kind === 'tree') return this.chopTree(p, near.index);
+      if (near.kind === 'water') return this.fish(p);
       t = near.entity;
     }
 
@@ -1305,9 +1310,10 @@ export class Game {
       if (structure === 'cryptDoor' || structure === 'cryptExit' || structure === 'tomb') return this.useCrypt(p, t);
       if (structure === 'mineDoor' || structure === 'mineExit') return this.useMine(p, t);
       if (structure === 'campfire' && !this.state.flags.fireLit) return this.startFire(p, t);
-      if (t.id === 'forge' && !this.state.flags.fireLit) return this.emit({ type: 'notice', message: this.cfg.zone.fire.coldForge, tone: 'info' });
+      if (t.id === 'forge' && !this.state.flags.fireLit) return this.emit({ type: 'notice', message: this.cfg.zone.fire.unlit, tone: 'info' });
       if (structure === 'strongbox') return this.tryStrongbox(p, t);
       if (structure === 'job') return this.startJob(p, t);
+      if (structure === 'parcel') return this.startParcel(p, t);
       this.emit({ type: 'openPanel', entityId: p.id, panel: structure, structureId: t.id });
     }
   }
@@ -1318,6 +1324,7 @@ export class Game {
     else if (s.structure === 'tomb') this.state.flags.tombUnsealed ? this.openTomb(p, s) : this.unseal();
     else if (s.structure === 'strongbox') this.openStrongbox(p, s);
     else if (s.structure === 'job') this.finishJob(s);
+    else if (s.structure === 'parcel') this.openParcel(p, s);
     else if (s.structure === 'campfire') this.lightFire(p);
   }
 
@@ -1389,7 +1396,7 @@ export class Game {
 
   private send(p: PlayerEntity, material: Material, wanted: number) {
     if (!this.near(p, 'crate')) return this.error(p, 'Too far away');
-    const { sent, flags } = this.state;
+    const { sent } = this.state;
     const { lines } = this.cfg.zone.order;
     const line = lines.find((l) => l.material === material);
     if (!line) return;
@@ -1399,10 +1406,31 @@ export class Game {
     sent[material] = (sent[material] ?? 0) + n;
     this.emit({ type: 'sent', material, count: n });
     if (sent[material] < line.count) return;
+    this.state.parcels.push(material);
+    (this.entity('parcel') as StructureEntity).spent = false;
+    this.clearSites();
+    this.emit({ type: 'orderFilled', material });
+    this.emit({ type: 'notice', message: this.cfg.zone.order.parcel.coming, tone: 'good' });
+  }
+
+  private startParcel(p: PlayerEntity, s: StructureEntity) {
+    if (p.cast) return this.error(p, 'Another action is in progress');
+    const { now } = this.state;
+    p.cast = { kind: 'gather', name: 'Opening the crate', ability: null, startedAt: now, endsAt: now + this.cfg.zone.order.parcel.seconds * 1000, targetId: s.id };
+  }
+
+  /** What the mage sent is only yours once the crate is open. */
+  private openParcel(p: PlayerEntity, s: StructureEntity) {
+    const { parcels, sent, flags } = this.state;
+    const { lines } = this.cfg.zone.order;
+    const material = parcels.shift();
+    const line = lines.find((l) => l.material === material);
+    if (!material || !line) return;
+    s.spent = !parcels.length;
+    this.clearSites();
     if (line === lines[0]) flags.orderFilled = true;
     if (line.gives) this.fit(p, line.gives);
-    this.emit({ type: 'orderFilled', material, all: lines.every((l) => (sent[l.material] ?? 0) >= l.count) });
-    this.emit({ type: 'notice', message: line.filled, tone: 'good' });
+    this.emit({ type: 'parcelOpened', material, all: !parcels.length && lines.every((l) => (sent[l.material] ?? 0) >= l.count) });
   }
 
   // ------------------------------------------------------------------------
@@ -1465,10 +1493,8 @@ export class Game {
     for (const e of Object.values(this.state.entities)) if (e.type === 'enemy' && e.state === 'dead' && this.sentAway(e)) e.respawnAt = null;
   }
 
-  /** Nothing takes the place of a spider whose nest is gone, or of a goblin whose totem is. */
+  /** Nothing takes the place of a spider whose nest is gone. */
   private sentAway(e: EnemyEntity) {
-    const camp = this.cfg.zone.camps.find((c) => c.id === e.packId);
-    if (camp) return !!camp.totem && this.state.jobs.includes(camp.totem);
     if (e.enemyType !== 'spider') return false;
     const { nest } = this.cfg.zone.mine.interior.spiders[Number(e.id.slice('spider-'.length))];
     return !!nest && this.state.jobs.includes(nest);
@@ -1684,14 +1710,69 @@ export class Game {
   }
 
   // ------------------------------------------------------------------------
+  // Fishing
+
+  private fish(p: PlayerEntity) {
+    const { fishing: f } = this.cfg;
+    if (p.cast) return this.error(p, 'Another action is in progress');
+    if (!p.upgrades.includes('fishingRod')) return this.emit({ type: 'notice', message: f.noRod, tone: 'info' });
+    const { now } = this.state;
+    const ripples = this.world.ripplesAt(now, f.ripples);
+    const at = this.world.floatFrom(p.pos, p.yaw, f.cast, ripples);
+    if (!at) return this.error(p, 'You need more open water');
+    const inRipples = ripples.some((r) => dist(r, at) <= f.ripples.radius);
+    const [least, most] = inRipples ? f.ripples.biteAfter : f.biteAfter;
+    const bitesAt = now + (least + this.rand() * (most - least)) * (1 - quickBite(p, this.cfg)) * 1000;
+    p.cast = { kind: 'gather', name: 'Fishing', ability: null, startedAt: now, endsAt: bitesAt + f.biteSeconds * 1000, targetId: null, fishing: { at, ripples: inRipples, bitesAt, bitten: false } };
+    this.emit({ type: 'lineCast', at: { ...at } });
+  }
+
+  private waitForBite(p: PlayerEntity, c: Cast) {
+    const f = c.fishing!;
+    const { now } = this.state;
+    if (!f.bitten && now >= f.bitesAt) {
+      f.bitten = true;
+      this.emit({ type: 'fishBit', at: { ...f.at } });
+    }
+    if (now >= c.endsAt) this.gotAway(p, f.at, 'It got away');
+  }
+
+  private gotAway(p: PlayerEntity, at: Vec2, why: string) {
+    p.cast = null;
+    this.emit({ type: 'reeledIn', at: { ...at }, item: null });
+    this.error(p, why);
+  }
+
+  /** In time it is a catch. Before that it scares the fish off. */
+  private reelIn(p: PlayerEntity, c: Cast) {
+    const { at, bitesAt, ripples } = c.fishing!;
+    if (this.state.now < bitesAt) return this.gotAway(p, at, 'Too soon');
+    p.cast = null;
+    const { rare, catches } = this.cfg.fishing;
+    let caught: { item: ItemId; xp: number } = rare;
+    if (this.rand() >= (ripples ? rare.inRipples : rare.chance) + rareCatch(p, this.cfg)) {
+      let roll = this.rand() * catches.reduce((n, x) => n + x.weight, 0);
+      caught = catches.find((x) => (roll -= x.weight) < 0) ?? catches[0];
+    }
+    const { item, xp } = caught;
+    const isFish = item === 'trout' || item === 'moonfin';
+    const count = isFish && this.rand() < doubleCatch(p, this.cfg) ? 2 : 1;
+    this.emit({ type: 'reeledIn', at: { ...at }, item });
+    const added = stow(p, item, count, this.cfg.player.stackSize);
+    if (added) this.emit({ type: 'itemAdded', entityId: p.id, item, count: added });
+    if (added < count) this.error(p, 'Bag full');
+    this.learn(p, 'fishing', xp);
+  }
+
+  // ------------------------------------------------------------------------
   // The camp: chest, forge and workbench
 
-  /** The forge or the workbench, if the player is close enough to it and it can be used. */
+  /** The forge, the workbench or the cauldron, if the player is close enough to it and it can be used. */
   private shopAt(p: PlayerEntity, id: ShopId) {
     const at = this.entity(id);
     if (at?.type !== 'structure' || at.unbuilt) return void this.error(p, 'You need to build that first');
     if (!this.near(p, id)) return void this.error(p, 'Too far away');
-    if (id === 'forge' && !this.state.flags.fireLit) return void this.error(p, 'Light the campfire first');
+    if (id !== 'workbench' && !this.state.flags.fireLit) return void this.error(p, 'Light the campfire first');
     return this.cfg.shops[id];
   }
 
@@ -1707,9 +1788,9 @@ export class Game {
   private order(p: PlayerEntity, id: ShopId, output: Wares) {
     const at = this.wareAt(p, id, output);
     if (!at || !this.canMake(p, output, madeAtOnce(p, at.shop.skill, at.w, this.cfg), at.w.input)) return;
-    // The anvil from home saves a hit on whatever is forged.
+    // The mage's hammer saves a hit on whatever is forged.
     const blows = MAKING_BLOWS - +quickHands(p, at.shop.skill, this.cfg) - +(id === 'forge' && this.state.flags.orderFilled);
-    this.beginBlows(p, id === 'forge' ? 'forge' : 'build', at.shop.verb, blows, { targetId: id, making: output });
+    this.beginBlows(p, id === 'forge' ? 'forge' : id === 'cauldron' ? 'brew' : 'build', at.shop.verb, blows, { targetId: id, making: output });
   }
 
   private finishMaking(p: PlayerEntity, id: ShopId, output: Wares) {
@@ -1854,6 +1935,9 @@ export class Game {
         this.state.stash.pelt += 10;
         this.state.stash.silk += 8;
         this.state.stash.meat += 4;
+        this.state.stash.trout += 4;
+        this.state.stash.moonfin += 2;
+        this.fit(p, 'fishingRod');
         for (const x of SUPPLIES) this.state.stash[x] += 5;
         this.state.stash.heartwood += 20;
         this.state.stash.darkIron += 20;
@@ -1923,6 +2007,11 @@ export class Game {
         if (camp) {
           const at = { x: camp.x + (camp.x < 0 ? 20 : -20), z: camp.z - 12 };
           return this.placePlayer(p, at, yawTo(at, camp));
+        }
+        if (a.to === 'spiderRocks') {
+          const { spiderRocks } = this.cfg.zone;
+          const at = { x: spiderRocks.x - 14, z: spiderRocks.z - 10 };
+          return this.placePlayer(p, at, yawTo(at, spiderRocks));
         }
         // On the trail to the crypt, short of its goblins.
         if (a.to === 'crypt') return this.placePlayer(p, { x: 50, z: 50 }, yawTo({ x: 50, z: 50 }, this.cfg.zone.crypt.door));

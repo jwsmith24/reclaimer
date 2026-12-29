@@ -7,11 +7,11 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron'];
+export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'trout' | 'moonfin';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'trout', 'moonfin'];
 
 /** What the player gets better at by doing it. It goes with them wherever they go. */
-export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting'] as const;
+export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting', 'alchemy', 'fishing'] as const;
 export type SkillId = (typeof SKILLS)[number];
 
 export const GEAR = [
@@ -35,15 +35,16 @@ export const EQUIP_SLOTS = ['mainHand', 'offHand', 'ranged', 'head', 'chest', 'n
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 /** Things that open other things. They can't be stashed, or worn. */
 export type KeyId = 'mineKey';
-/** Things buried with the dead. No use as they are: they are carried home and broken down. */
+/** Things buried with the dead. No use as they are: they are carried to camp and broken down. */
 export const RELICS = ['burialBuckle', 'burialSword'] as const;
 export type RelicId = (typeof RELICS)[number];
 /** Cooked at the campfire, carried, and eaten for a while of extra strength. */
-export const FOODS = ['roastMeat'] as const;
+export const FOODS = ['roastMeat', 'grilledTrout', 'moonfinSupper'] as const;
 export type FoodId = (typeof FOODS)[number];
-/** Made at the workbench, and used up by an ability. */
-export const SUPPLIES = ['bandage', 'healthTonic', 'energyTonic'] as const;
+/** Made at the workbench or the cauldron, and used up by an ability. */
+export const SUPPLIES = ['bandage', 'healthPotion', 'energyPotion'] as const;
 export type SupplyId = (typeof SUPPLIES)[number];
+export type PotionId = 'healthPotion' | 'energyPotion';
 /** What the camp chest holds. Everything else stays with you. */
 export type Stored = Material | FoodId | SupplyId;
 export const STORED: Stored[] = [...MATERIALS, ...FOODS, ...SUPPLIES];
@@ -55,11 +56,12 @@ export const isGear = (item: ItemId | UpgradeId): item is GearId => (GEAR as rea
 export const isRelic = (item: ItemId | UpgradeId): item is RelicId => (RELICS as readonly string[]).includes(item);
 export const isFood = (item: ItemId | UpgradeId): item is FoodId => (FOODS as readonly string[]).includes(item);
 export const isSupply = (item: ItemId | UpgradeId): item is SupplyId => (SUPPLIES as readonly string[]).includes(item);
+export const isPotion = (x: string): x is PotionId => x === 'healthPotion' || x === 'energyPotion';
 export const isStored = (item: ItemId | UpgradeId): item is Stored => (STORED as string[]).includes(item);
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
-export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'sturdyPack'] as const;
+export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'fishingRod', 'darkIronCauldron', 'sturdyPack'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: Wares): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
 /** Anything that can be made. */
@@ -70,7 +72,7 @@ export interface BagSlot {
   count: number;
 }
 
-export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'waystone', 'shoot', 'healthTonic', 'energyTonic'] as const;
+export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'waystone', 'shoot', 'healthPotion', 'energyPotion'] as const;
 export type AbilityId = (typeof ABILITY_ORDER)[number];
 export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose';
 
@@ -78,9 +80,9 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' |
 /** Picked by hand, and no obstacle. */
 export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 'glowcap';
 export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'oldTree' | 'heartPine';
-export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider';
-export type ShopId = 'forge' | 'workbench';
-export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate';
+export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider' | 'woodSpider';
+export type ShopId = 'forge' | 'workbench' | 'cauldron';
+export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate' | 'parcel';
 
 export interface Aura {
   id: 'slow' | 'fed';
@@ -93,7 +95,7 @@ export interface Aura {
 }
 
 /** The axe, the pickaxe, or a hammer at the forge or on wood. */
-export type BlowKind = 'chop' | 'mine' | 'forge' | 'build';
+export type BlowKind = 'chop' | 'mine' | 'forge' | 'build' | 'brew';
 
 export interface Cast {
   kind: 'cast' | 'channel' | 'gather';
@@ -108,6 +110,8 @@ export interface Cast {
   treeIndex?: number;
   /** Work done a blow at a time: what with, how many this will take, and how many have landed. */
   blows?: { kind: BlowKind; total: number; landed: number };
+  /** Fishing: where the float is, when something bites, and whether it has. The bite lasts until `endsAt`. */
+  fishing?: { at: Vec2; ripples: boolean; bitesAt: number; bitten: boolean };
   /** What is being made, at the forge or the workbench in `targetId`. */
   making?: Wares;
   /** Channels tick periodically (bandage). */
@@ -209,7 +213,7 @@ export interface StructureEntity extends BaseEntity {
   type: 'structure';
   structure: StructureKind;
   name: string;
-  /** Nothing to do here, or not yet: an opened tomb or strongbox, or a job that is done. */
+  /** Nothing to do here, or not yet: an opened tomb or strongbox, no crate from the mage, or a job that is done. */
   spent?: boolean;
   /** A part of the camp that has yet to be put up. */
   unbuilt?: boolean;
@@ -263,8 +267,10 @@ export interface GameState {
   felledTrees: Record<number, number>;
   map: MapState;
   flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; waystoneFound: boolean; fireLit: boolean; orderFilled: boolean };
-  /** How much of each thing home asked for has gone. */
+  /** How much of each thing the mage asked for has gone. */
   sent: Partial<Record<Material, number>>;
+  /** Crates from the mage still to be opened, by what each was sent in return for. */
+  parcels: Material[];
   /** Where the waystone took you from, until it takes you back. */
   waymark: { pos: Vec2; yaw: number } | null;
   /** Blows already landed on what is still standing, by a node's id or `treeKey`. */
@@ -312,7 +318,7 @@ export type Intent =
   | { type: 'order'; entityId: string; shop: ShopId; output: Wares }
   /** Puts up a part of the camp, of the bag and the stash together. */
   | { type: 'build'; entityId: string; structureId: string }
-  /** Sends some of what was ordered home, out of the bag and the stash together. */
+  /** Sends the mage some of what he ordered, out of the bag and the stash together. */
   | { type: 'send'; entityId: string; material: Material; count: number }
   /** Breaks down what is in a bag slot, all of it, for the materials in it. `item` guards against the slot having changed since the click. */
   | { type: 'salvage'; entityId: string; shop: ShopId; bagIndex: number; item: ItemId }
@@ -334,7 +340,7 @@ export type DebugAction =
   /** The fire lit and everything put up. */
   | { kind: 'buildCamp' }
   | { kind: 'giveXp' }
-  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'insideMine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'tomb' };
+  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'insideMine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'tomb' | 'spiderRocks' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
 export type DebugGearSet = 'wolfhide' | 'iron';
@@ -384,7 +390,12 @@ export type GameEvent =
   | { type: 'built'; structureId: string }
   | { type: 'sent'; material: Material; count: number }
   /** All of one thing on the order has gone. `all` is when that was the last. */
-  | { type: 'orderFilled'; material: Material; all: boolean }
+  | { type: 'lineCast'; at: Vec2 }
+  | { type: 'fishBit'; at: Vec2 }
+  /** `item` is null when it got away. */
+  | { type: 'reeledIn'; at: Vec2; item: ItemId | null }
+  | { type: 'orderFilled'; material: Material }
+  | { type: 'parcelOpened'; material: Material; all: boolean }
   | { type: 'howl'; entityId: string }
   /** An arrow leaves the bow. It lands, and does its damage, `flightMs` later. */
   | { type: 'shot'; sourceId: string; targetId: string; flightMs: number; /** Where it comes down, if it was aimed at a spot. */ at?: Vec2 }

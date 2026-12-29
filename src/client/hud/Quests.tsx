@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { canFellOldTrees, stockOf } from '../../core/interact';
 import { perksOf, pickTier } from '../../core/skills';
 import type { Material, StructureEntity } from '../../core/types';
+import { GIFT } from '../scene/delivery';
 import { config, gameStore, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
 import { useLostPacks, whereabouts } from '../chart';
 import { MAT_ICON, MAT_NAME, partsOf } from './Frames';
@@ -12,6 +13,8 @@ interface Banner {
   key: string;
   heading: string;
   name: string;
+  /** What the mage wrote to go with it. */
+  note?: string;
   step?: string;
   icon?: ReactNode;
   /** What a new level has unlocked. */
@@ -21,7 +24,7 @@ interface Banner {
 }
 
 /** What has been unlocked takes a moment longer to read. */
-const msFor = (b: Banner) => BANNER_MS + (b.brings?.length ?? 0) * 900;
+const msFor = (b: Banner) => BANNER_MS + (b.brings?.length ?? 0) * 900 + (b.note ? 2500 : 0);
 
 /** Across the middle of the screen when something is done or learned, one at a time, once whoever is talking has finished. */
 export function QuestBanner() {
@@ -38,9 +41,10 @@ export function QuestBanner() {
           const brings = perksOf(e.skill, config).filter((x) => x.level === e.level);
           return add({ key: `${e.skill} ${e.level}`, heading: 'Level up!', name: `${name} ${e.level}`, icon: SKILL_ICON[e.skill], brings: brings.map((x) => perkShown(x, s)) });
         }
-        if (e.type === 'orderFilled') {
-          const { count, filled } = order.lines.find((l) => l.material === e.material)!;
-          return add({ key: `order ${e.material}`, heading: e.all ? 'Order complete' : 'Delivered', name: `${count} ${MAT_NAME[e.material]}`, step: filled });
+        if (e.type === 'parcelOpened') {
+          const { gift, note, brings } = order.lines.find((l) => l.material === e.material)!;
+          // The gift itself is to be seen first.
+          return void setTimeout(add, GIFT.goes, { key: `order ${e.material}`, heading: e.all ? 'Order complete' : 'From the mage', name: gift, note, step: brings });
         }
         if (e.type === 'built' && e.structureId !== 'map') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
       }),
@@ -64,6 +68,7 @@ export function QuestBanner() {
       <div className="quest-banner-name">
         {banner.icon} {banner.name}
       </div>
+      {banner.note && <div className="quest-banner-note">“{banner.note}”</div>}
       {banner.step && <div className="quest-banner-step">{banner.step}</div>}
       {banner.brings?.map((b) => (
         <div key={b.name} className="quest-banner-perk">
@@ -107,14 +112,15 @@ function CampHint() {
       <div className="tracked-name">Build Your Camp</div>
       {sites.map((x) => (
         <div key={x.id} className="tracked-step">
-          {x.name}: {partsOf(x.build!.cost)}
+          {x.name}
+          {x.on && ', at the campfire'}: {partsOf(x.build!.cost)}
         </div>
       ))}
     </div>
   );
 }
 
-/** What home is waiting for, and what to do next about each. */
+/** What the mage is waiting for, and what to do next about each. */
 function OrderHint() {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
@@ -129,7 +135,7 @@ function OrderHint() {
   if (!left.length) return null;
   return (
     <div className="tracked">
-      <div className="tracked-name">Send Home</div>
+      <div className="tracked-name">For the Mage</div>
       {left.map((l) => (
         <div key={`${l.material} ${s.sent[l.material] ?? 0}`} className="tracked-step">
           {MAT_NAME[l.material]}{' '}
@@ -143,15 +149,28 @@ function OrderHint() {
   );
 }
 
-/** All of it in one small button, for a phone: what has gone home, and a red cross for a lost pack. */
+/** A crate from the mage is waiting. */
+function ParcelHint() {
+  const waiting = useGame((s) => s.parcels.length > 0);
+  if (!waiting) return null;
+  return (
+    <div className="tracked">
+      <div className="tracked-name">{config.zone.order.parcel.name}</div>
+      <div className="tracked-step">Open it by the gate</div>
+    </div>
+  );
+}
+
+/** All of it in one small button, for a phone: what has been sent, and a red cross for a lost pack. */
 function TrackerButton({ open, toggle }: { open: boolean; toggle: () => void }) {
   const lit = useGame((s) => s.flags.fireLit);
   const sent = useGame((s) => s.sent);
   const building = useGame((s) => config.zone.structures.some((x) => x.build && (s.entities[x.id] as StructureEntity).unbuilt));
   const lost = useLostPacks().length > 0;
+  const parcel = useGame((s) => s.parcels.length > 0);
   const left = config.zone.order.lines.filter((l) => (sent[l.material] ?? 0) < l.count);
   // Until the fire is lit there is only the one thing to do, which is always spelled out.
-  if (!lost && (!lit || (!left.length && !building))) return null;
+  if (!lost && (!lit || (!left.length && !building && !parcel))) return null;
   return (
     <button className="tracker-button" aria-expanded={open} aria-label="To do" onClick={toggle}>
       {lit &&
@@ -181,6 +200,7 @@ export function QuestTracker() {
       <FireHint />
       {open && (
         <>
+          <ParcelHint />
           <OrderHint />
           <CampHint />
           <PackHint />

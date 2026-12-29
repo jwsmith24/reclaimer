@@ -79,7 +79,7 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     equipment: { mainHand: 'wornBlade', offHand: null, ranged: null, head: null, chest: null, neck: null },
     quiver: 0,
     upgrades: [],
-    xp: { woodcutting: 0, mining: 0, smithing: 0, crafting: 0 },
+    xp: { woodcutting: 0, mining: 0, smithing: 0, crafting: 0, alchemy: 0, fishing: 0 },
     made: [],
     auras: [],
     deaths: 0,
@@ -108,13 +108,14 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
 
   const { crypt, mine } = zone;
   const place = (id: string, structure: StructureKind, at: { x: number; z: number; name: string }) =>
-    add({ id, type: 'structure', structure, name: at.name, pos: { x: at.x, z: at.z } });
+    add({ id, type: 'structure', structure, name: at.name, pos: { x: at.x, z: at.z } }) as StructureEntity;
   place('strongbox', 'strongbox', zone.strongbox);
   place('mine-door', 'mineDoor', mine.door);
   place('mine-exit', 'mineExit', mine.interior.exit);
   place('crypt-door', 'cryptDoor', crypt.door);
   place('crypt-exit', 'cryptExit', crypt.interior.exit);
   place('crypt-tomb', 'tomb', crypt.interior.tomb);
+  place('parcel', 'parcel', zone.order.parcel).spent = true;
   for (const j of cfg.jobs) place(j.id, 'job', j);
 
   [...zone.nodes, ...mine.interior.nodes].forEach((n, i) => {
@@ -134,6 +135,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       add(createEnemy(cfg, `${pack.id}-wolf-${i}`, 'wolf', w, (i * 2.1) % (Math.PI * 2), pack.id));
     });
   }
+  zone.spiderRocks.spiders.forEach((s, i) => add(createEnemy(cfg, `wood-spider-${i}`, 'woodSpider', { x: s.x, z: s.z }, s.yaw, null)));
   add(createEnemy(cfg, zone.ogre.id, 'ogre', zone.ogre, zone.ogre.yaw, null));
 
   for (const g of crypt.goblins) add(createEnemy(cfg, g.id, g.type ?? 'goblin', { x: g.x, z: g.z }, g.yaw, g.pack));
@@ -151,7 +153,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     startedAt: now,
     playerId: player.id,
     entities,
-    stash: { wood: 0, ore: 0, herb: 0, redcap: 0, glowcap: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0, roastMeat: 0, bandage: 0, healthTonic: 0, energyTonic: 0 },
+    stash: { wood: 0, ore: 0, herb: 0, redcap: 0, glowcap: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0, trout: 0, moonfin: 0, roastMeat: 0, grilledTrout: 0, moonfinSupper: 0, bandage: 0, healthPotion: 0, energyPotion: 0 },
     felledTrees: {},
     map: {
       hexes: [
@@ -166,6 +168,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     },
     flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, waystoneFound: false, fireLit: false, orderFilled: false },
     sent: {},
+    parcels: [],
     waymark: null,
     struck: {},
     jobs: [],
