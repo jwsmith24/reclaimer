@@ -205,8 +205,8 @@
       "pickTier": 3,
       "description": "Permanent. You keep it when you die."
     },
-    "packFrame": {
-      "name": "Pack Frame",
+    "sturdyPack": {
+      "name": "Sturdy Pack",
       "bagSlots": 3,
       "description": "Permanent. You keep it when you die."
     }

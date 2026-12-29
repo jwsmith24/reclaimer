@@ -16,7 +16,7 @@ The gate opens and you step out of it into what the last crew left of Harrow's W
 
 Heartwood is in the pines that bleed amber, far to the north. It is long and heavy: two lengths fill a slot in your bag, so it takes several trips. Put it in the crate by the gate, which wakes the gate and sends it through, or keep some, since it makes the best axe there is. When all twelve have gone through, home sends you a proper anvil.
 
-The order also asks for eight dark iron, which is only found down the old mine: get past the ogre, and bring an Iron Pickaxe. Home sends a Pack Frame for it, with room for three more stacks. Either half can come first. Once both are in, the order is complete. That is the end of the test, and the camp stays yours.
+The order also asks for eight dark iron, which is only found down the old mine: get past the ogre, and bring an Iron Pickaxe. Home sends a Sturdy Pack for it, with room for three more stacks. Either half can come first. Once both are in, the order is complete. That is the end of the test, and the camp stays yours.
 
 The camp is safe. North of it is Thornwood, which isn't. The hills beyond the forest are lost in mist, and that is as far as you can go.
 

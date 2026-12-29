@@ -266,7 +266,7 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   darkIronAxe: <AxeIcon haft="#d9772e" head="#4d6296" />,
   ironPickaxe: <PickaxeIcon />,
   darkIronPickaxe: <DarkPickaxeIcon />,
-  packFrame: <SatchelIcon />,
+  sturdyPack: <SatchelIcon />,
   ironShield: <ShieldIcon />,
   ironHelmet: <HelmetIcon />,
   ironArmor: <PlateIcon />,

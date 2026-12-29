@@ -306,7 +306,7 @@ describe('heartwood', () => {
     expect(reopened().state.flags.orderFilled).toBe(true);
   });
 
-  it('is one line of the order, and dark iron the other, which brings a pack frame', () => {
+  it('is one line of the order, and dark iron the other, which brings a sturdy pack', () => {
     beside(thing('crate').pos);
     const send = (material: Material) => game.handle({ type: 'send', entityId: p().id, material, count: 99 });
     Object.assign(game.state.stash, { heartwood: 20, darkIron: 20, wood: 5 });
@@ -314,7 +314,7 @@ describe('heartwood', () => {
     send('wood');
     expect(game.state.stash.wood).toBe(5);
     send('darkIron');
-    expect(p().upgrades).toEqual(['packFrame']);
+    expect(p().upgrades).toEqual(['sturdyPack']);
     expect(p().bag).toHaveLength(slots + 3);
     expect(game.state.flags.orderFilled).toBe(false);
     send('heartwood');

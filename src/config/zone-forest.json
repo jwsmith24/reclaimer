@@ -827,9 +827,9 @@
         "material": "darkIron",
         "count": 8,
         "where": "From the old mine. Needs an Iron Pickaxe.",
-        "reward": "Pack Frame, +3 bag slots",
-        "filled": "Home sent you a Pack Frame. +3 bag slots.",
-        "gives": "packFrame"
+        "reward": "Sturdy Pack, +3 bag slots",
+        "filled": "Home sent you a Sturdy Pack. +3 bag slots.",
+        "gives": "sturdyPack"
       }
     ]
   }
