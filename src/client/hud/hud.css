@@ -2107,7 +2107,8 @@ button.glow {
     text-shadow: 0 0 10px var(--gold-bright);
   }
 }
-.survey .lost {
+.survey .lost,
+.tracker-button .lost {
   color: #ff8a6c;
 }
 
@@ -2179,6 +2180,20 @@ body {
   width: 190px;
   margin-top: 0;
   font-size: 12px;
+}
+.tracker-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 12px;
+  pointer-events: auto;
+}
+.tracker-button span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
 .touch .tracked {
   margin-top: 4px;

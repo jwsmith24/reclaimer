@@ -58,6 +58,7 @@ On a phone or tablet the controls switch to touch, upright or sideways:
 | Tap an enemy | Select it; tap it again to close in |
 | Ability buttons | Turn to face the enemy and use the ability |
 | Hold a finger on gear or an ability | Read about it |
+| Tap the counts under your health | Show or hide what there is to do |
 
 A compass along the top of the screen shows which way you are looking. North is straight out of camp, and the map (M) is drawn north up.
 
