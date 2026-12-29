@@ -371,7 +371,7 @@ test('glowcaps are picked in the mine and go into an energy potion', async ({ pl
 
 test('a rod is made at the workbench, and a press as the float goes under brings in a catch', async ({ play, page }) => {
   await play.start();
-  await play.give([], { wood: 5, pelt: 1 });
+  await play.give([], { wood: 5, ore: 1 });
   await play.use('workbench', 'Craft');
   await play.make('Fishing Rod');
   await expect.poll(() => page.evaluate(() => (window.__reclaimer.game.state.entities['player-1'] as { upgrades: string[] }).upgrades)).toEqual(['fishingRod']);

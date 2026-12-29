@@ -1374,7 +1374,7 @@ def pickaxe():
 
 
 def fishing_rod():
-    """A peeled sapling, whipped with gut where the line runs, and a spool to wind it on. Its far end is found in code by being the farthest out."""
+    """A peeled sapling, whipped with cord where the line runs, and a spool to wind it on. Its far end is found in code by being the farthest out."""
     h = Held("rod", **FIST)
     h.rod([(0, -0.30), (0, 0.15), (0.004, 0.75), (0, 1.35), (-0.012, 1.95)], [0.017, 0.015, 0.0115, 0.008, 0.004], WOOD, 8, 0.04)
     h.rod([(0, -0.10), (0, 0.08)], [0.021, 0.021], OLD_LEATHER)

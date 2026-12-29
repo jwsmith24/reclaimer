@@ -133,7 +133,7 @@
         "output": "fishingRod",
         "input": {
           "wood": 5,
-          "pelt": 1
+          "ore": 1
         },
         "xp": 15
       },
