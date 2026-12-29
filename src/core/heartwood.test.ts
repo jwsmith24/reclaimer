@@ -261,7 +261,7 @@ describe('heartwood', () => {
     for (const t of pines()) expect(t.z).toBeGreaterThan(70);
   });
 
-  it('needs an iron axe, and fills a bag fast', () => {
+  it('needs an iron axe, and stacks like any other wood', () => {
     const { i } = pines()[0];
     fell(i);
     run();
@@ -272,11 +272,10 @@ describe('heartwood', () => {
     expect(p().bag[1]).toEqual({ item: 'heartwood', count: 2 });
     expect(game.state.felledTrees[i]).toBeGreaterThan(now);
     expect(game.state.struck[treeKey(i)]).toBeUndefined();
-    p().bag[1] = { item: 'heartwood', count: 1 };
     game.state.felledTrees = {};
     fell(i);
     run(9);
-    expect(p().bag.slice(1, 3)).toEqual([{ item: 'heartwood', count: 2 }, { item: 'heartwood', count: 1 }]);
+    expect(p().bag.slice(1, 3)).toEqual([{ item: 'heartwood', count: 4 }, null]);
     expect(extraYield({ ...p(), xp: { ...p().xp, woodcutting: 1000 } }, game.cfg.nodes.heartPine, game.cfg)).toBe(1);
   });
 
