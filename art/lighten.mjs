@@ -32,8 +32,10 @@ export async function lighten(doc) {
       looks.set(normal.subarray(i * 3, i * 3 + 3), i * 6);
       looks.set(color.subarray(i * 3, i * 3 + 3), i * 6 + 3);
     }
+    // Merged across a seam, a piece would wear a bit of the relief from somewhere else.
+    const seams = !!prim.getAttribute('TEXCOORD_0');
     const target = Math.floor((index.length * KEEP) / 3) * 3;
-    const [fewer] = MeshoptSimplifier.simplifyWithAttributes(index, at, 3, looks, 6, [0.3, 0.3, 0.3, 1, 1, 1], null, target, STRAY, ['Permissive']);
+    const [fewer] = MeshoptSimplifier.simplifyWithAttributes(index, at, 3, looks, 6, [0.3, 0.3, 0.3, 1, 1, 1], null, target, STRAY, seams ? [] : ['Permissive']);
     far += fewer.length / 3;
     const accessor = doc.createAccessor().setType('SCALAR').setArray(at.length / 3 > 65535 ? fewer : Uint16Array.from(fewer)).setBuffer(root.listBuffers()[0]);
     const light = prim.clone().setIndices(accessor);

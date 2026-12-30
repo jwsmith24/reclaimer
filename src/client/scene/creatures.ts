@@ -80,7 +80,7 @@ export class Rig {
       if (!m.isMesh) return;
       if (m.name.endsWith(LIGHT)) return void light.set(m.name.slice(0, -LIGHT.length), m);
       this.meshes.push(m);
-      m.material = m.geometry.hasAttribute(SURFACE) ? surfaceMaterial() : forestMaterial(0, false, RIM);
+      m.material = m.geometry.hasAttribute(SURFACE) ? surfaceMaterial((m.material as THREE.MeshStandardMaterial).normalMap) : forestMaterial(0, false, RIM);
       m.castShadow = true;
       m.receiveShadow = true;
       m.frustumCulled = false;
