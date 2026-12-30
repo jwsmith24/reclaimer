@@ -8,7 +8,9 @@ import { ARRIVAL, controller } from '../controller';
 import { config, onGameEvent, uiStore, useGame, world } from '../store';
 import { clickable } from './common';
 import { CLEARED, GIFT, PARCEL } from './delivery';
-import { OwnModel } from './Forest';
+import { Flask } from './Flask';
+import { useGltf } from './assets';
+import { geometryOf, OwnModel } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 
@@ -25,6 +27,7 @@ let sentAt = -1e9;
 let filledAt = -1e9;
 /** What it was, for its color on the way. */
 let cargo: Material = 'heartwood';
+const CARGO: Partial<Record<Material, [color: string, glow: string]>> = { heartwood: ['#9c5a2a', '#7a3408'], darkIron: ['#39456b', '#2348a8'], redcap: ['#c23a28', '#5a120a'] };
 /** When a crate from the mage was last opened, and what it had been sent in return for. */
 let openedAt = -1e9;
 let gift: Material = 'heartwood';
@@ -225,94 +228,99 @@ export function Gate() {
     log.current.visible = f >= 0 && f < 1;
     if (!log.current.visible) return;
     const look = log.current.material as THREE.MeshLambertMaterial;
-    look.color.set(cargo === 'darkIron' ? '#39456b' : '#9c5a2a');
-    look.emissive.set(cargo === 'darkIron' ? '#2348a8' : '#7a3408');
+    const [color, glow] = CARGO[cargo] ?? CARGO.heartwood!;
+    look.color.set(color);
+    look.emissive.set(glow);
     log.current.position.set(crate.x * (1 - f), crate.y + (MIDDLE - crate.y) * f + Math.sin(f * Math.PI) * 0.9, crate.z * (1 - f));
     log.current.rotation.set(Math.PI / 2, 0, f * 5);
     log.current.scale.setScalar(1 - f * 0.45);
   });
   return (
     <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]}>
-      <Ring read={atCamp} />
-      <mesh ref={log} visible={false} raycast={() => {}}>
-        <cylinderGeometry args={[0.12, 0.13, 1.25, 7]} />
-        <meshLambertMaterial color="#9c5a2a" emissive="#7a3408" />
-      </mesh>
-    </group>
-  );
-}
-
-/** What is put in it goes straight through the gate, so it is always empty. */
-export function Crate({ id, x, z, yaw = 0 }: StructureConfig) {
-  return (
-    <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...clickable(id, 'interact')}>
-      <OwnModel path="outpost/crate_open.glb" />
-    </group>
-  );
-}
-
-const ease = (t: number) => t * t * (3 - 2 * t);
-
-/** The crate that the mage sends back. It is flung out of the gate, waits to be opened, and what is in it goes where it belongs. */
-export function Parcel() {
-  const { parcel } = config.zone.order;
-  const { gate, structures } = config.zone;
-  const waiting = useGame((s) => s.parcels.length > 0);
-  const crate = useRef<THREE.Group>(null);
-  const shut = useRef<THREE.Group>(null);
-  const open = useRef<THREE.Group>(null);
-  const hammer = useRef<THREE.Group>(null);
-  const pack = useRef<THREE.Group>(null);
-  const forge = structures.find((s) => s.id === 'forge')!.work!.face;
-  useFrame(() => {
-    const now = performance.now();
-    const [came, opened] = [now - filledAt, now - openedAt];
-    const emptied = opened < CLEARED;
-    const c = crate.current;
-    if (!c || !shut.current || !open.current) return;
-    c.visible = emptied || (waiting && came > PARCEL.leaves);
-    shut.current.visible = !emptied;
-    open.current.visible = emptied;
-    // Out of the gate, up and over, then a small bounce
-    const t = emptied ? 1 : Math.min(1, (came - PARCEL.leaves) / (PARCEL.lands - PARCEL.leaves));
-    const bounce = emptied ? 1 : Math.min(1, Math.max(0, (came - PARCEL.lands) / 350));
-    const x = gate.x + (parcel.x - gate.x) * t;
-    const z = gate.z + (parcel.z - gate.z) * t;
-    c.position.set(x, h(x, z) + (MIDDLE - 0.5) * (1 - t * t) + Math.sin(t * Math.PI) * 0.9 + Math.sin(bounce * Math.PI) * 0.16, z);
-    c.rotation.set((1 - t) * -1.1, parcel.yaw + (1 - t) * 2.5, 0);
-    // It grows as it comes through, and the empty one sinks away.
-    c.scale.setScalar(emptied ? 1 - ease(Math.max(0, (opened - CLEARED + 700) / 700)) : 0.35 + 0.65 * Math.min(1, t * 2.5));
-    // What was in it
-    for (const [g, is] of [[hammer.current, gift === 'heartwood'], [pack.current, gift !== 'heartwood']] as const) {
-      if (!g) continue;
-      g.visible = is && opened < GIFT.lands;
-      if (!g.visible) continue;
-      const up = ease(Math.min(1, opened / GIFT.up));
-      const going = Math.max(0, (opened - GIFT.goes) / (GIFT.lands - GIFT.goes));
-      const to = gift === 'heartwood' ? forge : controller.pos;
-      const [gx, gz] = [parcel.x + (to.x - parcel.x) * going, parcel.z + (to.z - parcel.z) * going];
-      const rise = 0.4 + up * 1.3 + Math.sin(opened / 260) * 0.05 * (1 - going);
-      const end = gift === 'heartwood' ? 1.5 : 1.1;
-      g.position.set(gx, h(gx, gz) + rise + (end - rise) * going * going + Math.sin(going * Math.PI) * (gift === 'heartwood' ? 2.6 : 0.5), gz);
-      // Round once to be looked at, and square to the forge as it lands
-      g.rotation.y = -Math.PI / 2 + (1 - Math.min(1, opened / GIFT.goes)) * -Math.PI * 2;
-      // The hammer can't wait, and goes end over end.
-      g.rotation.x = gift === 'heartwood' ? going * Math.PI * 4 : 0;
-      g.scale.setScalar((0.5 + 0.7 * up) * (gift === 'heartwood' ? 1 - going * 0.2 : 1 - going * 0.8));
-    }
-  });
-  return (
-    <>
-      <group ref={crate} visible={false} {...clickable('parcel', 'interact')}>
-        <group ref={shut}>
-          <OwnModel path="outpost/crate.glb" />
-        </group>
-        <group ref={open}>
-          <OwnModel path="outpost/crate_open.glb" />
-        </group>
+        <Ring read={atCamp} />
+        <mesh ref={log} visible={false} raycast={() => {}}>
+          <cylinderGeometry args={[0.12, 0.13, 1.25, 7]} />
+          <meshLambertMaterial color="#9c5a2a" emissive="#7a3408" />
+        </mesh>
+      </group>
+    );
+  }
+  
+  /** What is put in it goes straight through the gate, so it is always empty. */
+  export function Crate({ id, x, z, yaw = 0 }: StructureConfig) {
+    return (
+      <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...clickable(id, 'interact')}>
+        <OwnModel path="outpost/crate_open.glb" />
+      </group>
+    );
+  }
+  
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  
+  /** The crate that the mage sends back. It is flung out of the gate, waits to be opened, and what is in it goes where it belongs. */
+  export function Parcel() {
+    const { parcel } = config.zone.order;
+    const { gate, structures } = config.zone;
+    const waiting = useGame((s) => s.parcels.length > 0);
+    const crate = useRef<THREE.Group>(null);
+    const shut = useRef<THREE.Group>(null);
+    const open = useRef<THREE.Group>(null);
+    const hammer = useRef<THREE.Group>(null);
+    const pack = useRef<THREE.Group>(null);
+    const flask = useRef<THREE.Group>(null);
+    const forge = structures.find((s) => s.id === 'forge')!.work!.face;
+    useFrame(() => {
+      const now = performance.now();
+      const [came, opened] = [now - filledAt, now - openedAt];
+      const emptied = opened < CLEARED;
+      const c = crate.current;
+      if (!c || !shut.current || !open.current) return;
+      c.visible = emptied || (waiting && came > PARCEL.leaves);
+      shut.current.visible = !emptied;
+      open.current.visible = emptied;
+      // Out of the gate, up and over, then a small bounce
+      const t = emptied ? 1 : Math.min(1, (came - PARCEL.leaves) / (PARCEL.lands - PARCEL.leaves));
+      const bounce = emptied ? 1 : Math.min(1, Math.max(0, (came - PARCEL.lands) / 350));
+      const x = gate.x + (parcel.x - gate.x) * t;
+      const z = gate.z + (parcel.z - gate.z) * t;
+      c.position.set(x, h(x, z) + (MIDDLE - 0.5) * (1 - t * t) + Math.sin(t * Math.PI) * 0.9 + Math.sin(bounce * Math.PI) * 0.16, z);
+      c.rotation.set((1 - t) * -1.1, parcel.yaw + (1 - t) * 2.5, 0);
+      // It grows as it comes through, and the empty one sinks away.
+      c.scale.setScalar(emptied ? 1 - ease(Math.max(0, (opened - CLEARED + 700) / 700)) : 0.35 + 0.65 * Math.min(1, t * 2.5));
+      // What was in it
+      for (const [g, is] of [[hammer.current, gift === 'heartwood'], [pack.current, gift === 'darkIron'], [flask.current, gift === 'redcap']] as const) {
+        if (!g) continue;
+        g.visible = is && opened < GIFT.lands;
+        if (!g.visible) continue;
+        const up = ease(Math.min(1, opened / GIFT.up));
+        const going = Math.max(0, (opened - GIFT.goes) / (GIFT.lands - GIFT.goes));
+        const to = gift === 'heartwood' ? forge : controller.pos;
+        const [gx, gz] = [parcel.x + (to.x - parcel.x) * going, parcel.z + (to.z - parcel.z) * going];
+        const rise = 0.4 + up * 1.3 + Math.sin(opened / 260) * 0.05 * (1 - going);
+        const end = gift === 'heartwood' ? 1.5 : 1.1;
+        g.position.set(gx, h(gx, gz) + rise + (end - rise) * going * going + Math.sin(going * Math.PI) * (gift === 'heartwood' ? 2.6 : 0.5), gz);
+        // Round once to be looked at, and square to the forge as it lands
+        g.rotation.y = -Math.PI / 2 + (1 - Math.min(1, opened / GIFT.goes)) * -Math.PI * 2;
+        // The hammer can't wait, and goes end over end.
+        g.rotation.x = gift === 'heartwood' ? going * Math.PI * 4 : 0;
+        g.scale.setScalar((0.5 + 0.7 * up) * (gift === 'heartwood' ? 1 - going * 0.2 : 1 - going * 0.8));
+      }
+    });
+    return (
+      <>
+        <group ref={crate} visible={false} {...clickable('parcel', 'interact')}>
+          <group ref={shut}>
+            <OwnModel path="outpost/crate.glb" />
+          </group>
+          <group ref={open}>
+            <OwnModel path="outpost/crate_open.glb" />
+          </group>
       </group>
       <group ref={hammer} visible={false}>
         <OwnModel path="outpost/hammer.glb" raycast={() => {}} />
+      </group>
+      <group ref={flask} visible={false}>
+        <Flask scale={2} />
       </group>
       <group ref={pack} visible={false}>
         <OwnModel path="outpost/pack.glb" raycast={() => {}} />
@@ -324,27 +332,49 @@ export function Parcel() {
 /** How much ground each part of the camp takes up: width and depth. */
 const PLOTS: Record<string, [number, number]> = { forge: [6.4, 5.4], workbench: [3.4, 2.2], tent: [3, 4], stash: [1.8, 1.3] };
 
-/** Pegs and string where something is to go up. */
+/** Bright enough to read as gold in the rain. */
+const GOLD = new THREE.MeshLambertMaterial({ color: '#f0b440', emissive: '#c07a14', emissiveIntensity: 0.6 });
+
+/** A golden hammer over what can be built, always broadside to you, so that it shows from across the clearing. */
+function BuildMark({ x, z }: { x: number; z: number }) {
+  const mark = useRef<THREE.Mesh>(null);
+  const geometry = geometryOf(useGltf('outpost/hammer.glb'));
+  useFrame(({ clock, camera }) => {
+    if (!mark.current) return;
+    // Not in your face when you look past it
+    mark.current.visible = Math.hypot(camera.position.x - x, camera.position.z - z) > 3.5;
+    mark.current.position.y = 2.1 + Math.abs(Math.sin(clock.elapsedTime * 2.2)) * 0.22;
+    mark.current.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
+  });
+  return <mesh ref={mark} geometry={geometry} material={GOLD} rotation={[0, 0, -0.45, 'YXZ']} scale={1.35} castShadow />;
+}
+
+/** Pegs and string where something is to go up, and a hammer over the middle. */
 export function Plot({ id, x, z, yaw = 0 }: StructureConfig) {
   const [w, d] = PLOTS[id];
   return (
-    <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...clickable(id, 'interact')}>
+    <group {...clickable(id, 'interact')}>
+      <group position={[x, h(x, z), z]}>
+        <BuildMark x={x} z={z} />
+      </group>
+      <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
         <planeGeometry args={[w, d]} />
-        <meshBasicMaterial color="#d8c08a" transparent opacity={0.07} depthWrite={false} />
+        <meshBasicMaterial color="#d8c08a" transparent opacity={0.08} depthWrite={false} />
       </mesh>
       {[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b], i) => (
-        <mesh key={i} position={[(a * w) / 2, 0.2, (b * d) / 2]} rotation={[b * 0.12, 0, -a * 0.12]} castShadow>
-          <cylinderGeometry args={[0.035, 0.025, 0.55, 5]} />
-          <meshLambertMaterial color="#7a5c3a" />
+        <mesh key={i} position={[(a * w) / 2, 0.28, (b * d) / 2]} rotation={[b * 0.12, 0, -a * 0.12]} castShadow>
+          <cylinderGeometry args={[0.06, 0.04, 0.75, 6]} />
+          <meshLambertMaterial color="#a57a48" />
         </mesh>
       ))}
       {[[0, -1, w, 0], [0, 1, w, 0], [-1, 0, d, 1], [1, 0, d, 1]].map(([a, b, long, turned], i) => (
-        <mesh key={i} position={[(a * w) / 2, 0.36, (b * d) / 2]} rotation={[0, turned ? Math.PI / 2 : 0, 0]}>
-          <boxGeometry args={[long, 0.018, 0.018]} />
-          <meshLambertMaterial color="#cdbb92" />
+        <mesh key={i} position={[(a * w) / 2, 0.5, (b * d) / 2]} rotation={[0, turned ? Math.PI / 2 : 0, 0]}>
+          <boxGeometry args={[long, 0.035, 0.035]} />
+          <meshLambertMaterial color="#f0dfb0" />
         </mesh>
       ))}
+      </group>
     </group>
   );
 }

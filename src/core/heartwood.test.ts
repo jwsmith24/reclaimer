@@ -60,45 +60,45 @@ describe('arriving', () => {
 });
 
 describe('putting up the camp', () => {
+  const camp = () => {
+    beside(thing('campfire').pos);
+    game.handle({ type: 'interact', entityId: p().id });
+    run(2);
+    game.drainEvents();
+  };
   const build = (id: string) => {
     beside(thing(id).pos);
     game.handle({ type: 'build', entityId: p().id, structureId: id });
   };
 
   it('takes materials and a while, and nothing if it is broken off', () => {
-    game.handle({ type: 'interact', entityId: p().id, targetId: 'stash' });
-    beside(thing('stash').pos);
-    game.handle({ type: 'interact', entityId: p().id, targetId: 'stash' });
-    build('stash');
+    camp();
+    beside(thing('forge').pos);
+    game.handle({ type: 'interact', entityId: p().id, targetId: 'forge' });
+    build('forge');
     run();
-    expect(told('openPanel')).toEqual([expect.objectContaining({ panel: 'site', structureId: 'stash' })]);
+    expect(told('openPanel')).toEqual([expect.objectContaining({ panel: 'site', structureId: 'forge' })]);
     expect(errors()).toContain('Not enough materials');
     p().bag[0] = { item: 'wood', count: 10 };
-    build('stash');
+    p().bag[1] = { item: 'ore', count: 8 };
+    build('forge');
     run(1);
     game.handle({ type: 'cancel', entityId: p().id });
     run(4);
-    expect(thing('stash').unbuilt).toBe(true);
+    expect(thing('forge').unbuilt).toBe(true);
     expect(p().bag[0]!.count).toBe(10);
-    build('stash');
+    build('forge');
     run(4);
-    expect(thing('stash').unbuilt).toBe(false);
+    expect(thing('forge').unbuilt).toBe(false);
     expect(p().bag[0]!.count).toBe(4);
     expect(told('built')).toHaveLength(1);
   });
 
-  it('puts the map up with the tent, and is where you wake from then on', () => {
+  it('is where you wake once it is up', () => {
     const die = () => (game as unknown as { killPlayer(x: PlayerEntity): void }).killPlayer(p());
     die();
     expect(dist(p().pos, game.cfg.zone.gate)).toBeCloseTo(game.cfg.zone.gate.out);
-    beside(thing('map').pos);
-    delete game.state.entities['bag-1'];
-    expect(nearestInteraction(game.state, game.world, game.cfg, p().id, thing('map').pos)).not.toMatchObject({ entity: { id: 'map' } });
-    game.state.stash.wood = 20;
-    game.state.stash.pelt = 20;
-    build('tent');
-    run(4);
-    expect(thing('map').unbuilt).toBe(false);
+    camp();
     p().pos = { x: 0, z: 40 };
     die();
     expect(p().pos).toMatchObject(game.cfg.zone.respawnPoint);
@@ -204,10 +204,10 @@ describe('making things', () => {
   });
 
   it('has somewhere to stand for it, clear and in reach', () => {
-    for (const { id, work, on } of game.cfg.zone.structures.filter((s) => s.structure === 'shop')) {
+    for (const { id, work } of game.cfg.zone.structures.filter((s) => s.structure === 'shop')) {
       expect(game.world.resolve(work!.stand, game.cfg.player.radius), id).toEqual(work!.stand);
       p().pos = { ...work!.stand };
-      expect(nearestInteraction(game.state, game.world, game.cfg, p().id, p().pos)).toMatchObject({ entity: { id: on ?? id } });
+      expect(nearestInteraction(game.state, game.world, game.cfg, p().id, p().pos)).toMatchObject({ entity: { id } });
     }
   });
 
@@ -277,7 +277,7 @@ describe('heartwood', () => {
   };
 
   it('is far from camp, and there is enough of it for the order', () => {
-    const { count } = game.cfg.zone.order.lines[0];
+    const { count } = game.cfg.zone.order.lines.find((l) => l.material === 'heartwood')!;
     expect(pines().length * game.cfg.nodes.heartPine.yieldMin).toBeGreaterThan(count);
     for (const t of pines()) expect(t.z).toBeGreaterThan(70);
   });
@@ -307,7 +307,8 @@ describe('heartwood', () => {
   };
 
   it('goes to the mage by the crate, never more than was asked for, and brings a hammer', () => {
-    const [{ material: m, count }] = game.cfg.zone.order.lines;
+    debug('buildCamp');
+    const { material: m, count } = game.cfg.zone.order.lines.find((l) => l.material === 'heartwood')!;
     p().bag[0] = { item: m, count: 2 };
     game.handle({ type: 'send', entityId: p().id, material: m, count: 2 });
     p().pos = { x: 0, z: 40 };
@@ -340,7 +341,8 @@ describe('heartwood', () => {
     expect(reopened().state).toMatchObject({ parcels: [], flags: { orderFilled: true }, entities: { parcel: { spent: true } } });
   });
 
-  it('is one line of the order, and dark iron the other, which brings a bottomless pack', () => {
+  it('is one line of the order, with dark iron, which brings a bottomless pack, and redcaps, which bring the flask', () => {
+    debug('buildCamp');
     beside(thing('crate').pos);
     const send = (material: Material) => game.handle({ type: 'send', entityId: p().id, material, count: 99 });
     Object.assign(game.state.stash, { heartwood: 20, darkIron: 20, wood: 5 });
@@ -356,7 +358,16 @@ describe('heartwood', () => {
     expect(p().bag).toHaveLength(slots + 3);
     expect(game.state.flags.orderFilled).toBe(false);
     openCrate();
-    expect(told('parcelOpened')).toEqual([expect.objectContaining({ material: 'darkIron', all: false }), expect.objectContaining({ material: 'heartwood', all: true })]);
+    game.state.stash.redcap = 5;
+    send('redcap');
+    openCrate();
+    expect(game.state.stash.redcap).toBe(2);
+    expect(p().upgrades).toEqual(['sturdyPack', 'thirstyFlask']);
+    expect(told('parcelOpened')).toEqual([
+      expect.objectContaining({ material: 'darkIron', all: false }),
+      expect.objectContaining({ material: 'heartwood', all: false }),
+      expect.objectContaining({ material: 'redcap', all: true }),
+    ]);
     expect((reopened().state.entities[p().id] as PlayerEntity).bag).toHaveLength(slots + 3);
   });
 });

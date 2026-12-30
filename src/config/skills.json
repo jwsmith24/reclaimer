@@ -6,7 +6,7 @@
     "mining": { "name": "Mining", "how": "Mine ore. Rich veins give the most XP.", "luckySwing": { "levels": [2, 4, 6, 8], "each": 0.1 }, "richFind": { "levels": [3, 7, 9], "each": 0.15 }, "extraYield": [5, 10] },
     "smithing": { "name": "Smithing", "how": "Make things at the forge. The first of each item gives double XP.", "thrift": { "levels": [6, 8, 9, 10], "each": 0.1 }, "quickHands": 7 },
     "crafting": { "name": "Crafting", "how": "Make things at the workbench. The first of each item gives double XP.", "thrift": { "levels": [3, 6, 8, 10], "each": 0.1 }, "moreArrows": { "levels": [4, 7, 9], "each": 5 }, "quickHands": 5 },
-    "alchemy": { "name": "Alchemy", "how": "Brew potions at the cauldron. The first of each gives double XP.", "thrift": { "levels": [4, 7, 10], "each": 0.1 }, "morePotions": { "levels": [2, 5, 8], "each": 1 }, "soonerAgain": { "levels": [3, 6, 9], "each": 5 } },
-    "fishing": { "name": "Fishing", "how": "Fish in the stream and the pond. Fish bite sooner where the water ripples.", "quickBite": { "levels": [2, 5, 8], "each": 0.15 }, "doubleCatch": { "levels": [3, 6, 9], "each": 0.15 }, "rareCatch": { "levels": [4, 7, 10], "each": 0.04 } }
+    "alchemy": { "name": "Alchemy", "how": "Brew potions in the Thirsty Flask. The first of each gives double XP.", "thrift": { "levels": [4, 7, 10], "each": 0.1 }, "morePotions": { "levels": [2, 5, 8], "each": 1 }, "soonerAgain": { "levels": [3, 6, 9], "each": 5 } },
+    "fishing": { "name": "Fishing", "how": "Fish in the stream and the pond. Fish bite sooner where the water ripples.", "betterBait": { "levels": [2, 5, 8], "each": 0.15 }, "doubleCatch": { "levels": [3, 6, 9], "each": 0.15 }, "rareCatch": { "levels": [4, 7, 10], "each": 0.04 } }
   }
 }

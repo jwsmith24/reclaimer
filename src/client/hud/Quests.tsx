@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { canFellOldTrees, stockOf } from '../../core/interact';
+import { canFellOldTrees } from '../../core/interact';
 import { perksOf, pickTier } from '../../core/skills';
 import type { Material, StructureEntity } from '../../core/types';
 import { GIFT } from '../scene/delivery';
@@ -44,9 +44,9 @@ export function QuestBanner() {
         if (e.type === 'parcelOpened') {
           const { gift, note, brings } = order.lines.find((l) => l.material === e.material)!;
           // The gift itself is to be seen first.
-          return void setTimeout(add, GIFT.goes, { key: `order ${e.material}`, heading: e.all ? 'Order complete' : 'From the mage', name: gift, note, step: brings });
+          return void setTimeout(add, GIFT.goes, { key: `order ${e.material}`, heading: e.all ? 'You got the job' : 'From the mage', name: gift, note, step: brings });
         }
-        if (e.type === 'built' && e.structureId !== 'map') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
+        if (e.type === 'built') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
       }),
     [],
   );
@@ -84,36 +84,29 @@ export function QuestBanner() {
 }
 
 /** What there is to do before anything else. After that it is up to the player. */
-function FireHint() {
-  const lit = useGame((s) => s.flags.fireLit);
-  const { wood } = config.zone.fire;
-  const have = useGame((s) => Math.min(wood, stockOf(s, localPlayer(s)!, 'wood')));
-  if (lit) return null;
+function BottleHint() {
+  const up = useGame((s) => s.flags.campUp);
+  if (up) return null;
   return (
     <div className="tracked">
-      <div className="tracked-name">
-        Light the Campfire <span className="tracked-count">{have < wood && `${have}/${wood}`}</span>
-      </div>
-      <div key={have} className="tracked-step">
-        {have < wood ? 'Chop young pines for wood' : 'Use the campfire'}
-      </div>
+      <div className="tracked-name">Set Up Your Camp</div>
+      <div className="tracked-step">Open the mage’s bottle in this clearing</div>
     </div>
   );
 }
 
 /** The parts of the camp still to be put up, each with what it takes. */
 function CampHint() {
-  const lit = useGame((s) => s.flags.fireLit);
+  const up = useGame((s) => s.flags.campUp);
   const left = useGame((s) => config.zone.structures.filter((x) => x.build && (s.entities[x.id] as StructureEntity).unbuilt).map((x) => x.id).join());
-  if (!lit || !left) return null;
+  if (!up || !left) return null;
   const sites = config.zone.structures.filter((x) => left.split(',').includes(x.id));
   return (
     <div className="tracked">
-      <div className="tracked-name">Build Your Camp</div>
+      <div className="tracked-name">Add to Your Camp</div>
       {sites.map((x) => (
         <div key={x.id} className="tracked-step">
-          {x.name}
-          {x.on && ', at the campfire'}: {partsOf(x.build!.cost)}
+          {x.name}: {partsOf(x.build!.cost)}
         </div>
       ))}
     </div>
@@ -124,10 +117,11 @@ function CampHint() {
 function OrderHint() {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
-  if (!s.flags.fireLit) return null;
+  if (!s.flags.campUp) return null;
   const forge = !(s.entities.forge as StructureEntity).unbuilt;
   const makeFirst = (tool: string) => (forge ? `Make ${tool} at the forge` : 'Build a forge');
   const steps: Partial<Record<Material, string>> = {
+    redcap: 'Pick them at the foot of old pines',
     heartwood: canFellOldTrees(p, config) ? 'Chop the glowing pines in the north' : makeFirst('an Iron Axe'),
     darkIron: !s.flags.ogreDefeated ? 'Kill the ogre to open the mine' : pickTier(p, config) < config.nodes.darkIron.pickTier! ? makeFirst('an Iron Pickaxe') : 'Mine it deep in the old mine',
   };
@@ -163,23 +157,23 @@ function ParcelHint() {
 
 /** All of it in one small button, for a phone: what has been sent, and a red cross for a lost pack. */
 function TrackerButton({ open, toggle }: { open: boolean; toggle: () => void }) {
-  const lit = useGame((s) => s.flags.fireLit);
+  const up = useGame((s) => s.flags.campUp);
   const sent = useGame((s) => s.sent);
   const building = useGame((s) => config.zone.structures.some((x) => x.build && (s.entities[x.id] as StructureEntity).unbuilt));
   const lost = useLostPacks().length > 0;
   const parcel = useGame((s) => s.parcels.length > 0);
   const left = config.zone.order.lines.filter((l) => (sent[l.material] ?? 0) < l.count);
-  // Until the fire is lit there is only the one thing to do, which is always spelled out.
-  if (!lost && (!lit || (!left.length && !building && !parcel))) return null;
+  // Until the camp is up there is only the one thing to do, which is always spelled out.
+  if (!lost && (!up || (!left.length && !building && !parcel))) return null;
   return (
     <button className="tracker-button" aria-expanded={open} aria-label="To do" onClick={toggle}>
-      {lit &&
+      {up &&
         left.map((l) => (
           <span key={l.material}>
             {MAT_ICON[l.material]} {sent[l.material] ?? 0}/{l.count}
           </span>
         ))}
-      {!(lit && left.length) && <span>To do</span>}
+      {!(up && left.length) && <span>To do</span>}
       {lost && <span className="lost">✕</span>}
       <span className="dim">{open ? '▴' : '▾'}</span>
     </button>
@@ -197,7 +191,7 @@ export function QuestTracker() {
         Skills (K)
       </button>
       {touch && <TrackerButton open={open} toggle={() => setOpened(!opened)} />}
-      <FireHint />
+      <BottleHint />
       {open && (
         <>
           <ParcelHint />

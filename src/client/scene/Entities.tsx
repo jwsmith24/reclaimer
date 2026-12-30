@@ -14,6 +14,7 @@ import { poseWolf, wolfStride } from './wolf';
 import { ForestModel, light } from './Forest';
 import { Glowcaps } from './Mine';
 import { nodeTurn } from './Work';
+import { FlaskAtWork } from './Flask';
 import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, GRIP, ROD_END, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
 import { poseFace } from './face';
 import { rodTip } from './Fishing';
@@ -161,6 +162,7 @@ function PlayerModel({ id }: { id: string }) {
   const shadow = useMemo(contactShadow, []);
   const arrow = useArrow();
   const hammer = useMemo(makeHammer, []);
+  const flask = useRef<THREE.Group>(null);
   const glow = useRef<THREE.Mesh>(null);
   const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, kneltAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'], beat: 0, lit: false });
 
@@ -358,6 +360,11 @@ function PlayerModel({ id }: { id: string }) {
       rig.point('hand_r', STRING_HAND, arrow.position);
       arrow.lookAt(rig.point('hand_l', BOW_HAND, nockTo));
     }
+    if (flask.current) {
+      flask.current.visible = gather === 'brew';
+      if (flask.current.visible) flask.current.position.addVectors(rig.point('hand_r', STRING_HAND, nockTo), rig.point('hand_l', BOW_HAND, flask.current.position)).multiplyScalar(0.5);
+      flask.current.rotation.y = controller.yaw;
+    }
     if (gather === 'fish') rig.point('hand_r', ROD_END, rodTip);
     hammer.visible = gather === 'forge' || gather === 'build';
     if (hammer.visible) {
@@ -380,6 +387,9 @@ function PlayerModel({ id }: { id: string }) {
     <>
     <primitive object={arrow} />
       <primitive object={hammer} />
+      <group ref={flask} visible={false}>
+        <FlaskAtWork />
+      </group>
     <group ref={group}>
       <primitive object={shadow} />
       <mesh ref={glow} position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false} raycast={() => null}>

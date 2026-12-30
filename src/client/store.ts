@@ -126,3 +126,8 @@ export const setUi = (patch: Partial<UiState>) => uiStore.set((s) => ({ ...s, ..
 onGameEvent((e) => {
   if (e.type === 'openPanel') setUi({ panel: { kind: e.panel, structureId: e.structureId, sourceIds: e.sourceIds }, mapOpen: false, skillsOpen: false });
 });
+
+/** The flask is in your bag, so it is opened from there rather than by walking up to it. */
+export function openFlask() {
+  if (localPlayer(gameStore.get()!)?.upgrades.includes('thirstyFlask')) setUi({ panel: { kind: 'shop', structureId: 'flask' }, mapOpen: false, skillsOpen: false, bagOpen: uiStore.get().touch ? false : uiStore.get().bagOpen });
+}

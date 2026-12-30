@@ -12,7 +12,7 @@ import itemsJson from '../config/items.json';
 import fishingJson from '../config/fishing.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
-import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, When } from './types';
+import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, When } from './types';
 
 export interface GearConfig {
   name: string;
@@ -297,6 +297,8 @@ export interface FishingConfig {
   biteAfter: number[];
   /** How long there is to pull it in. */
   biteSeconds: number;
+  /** What comes up in place of a trout, and how often before any skill. */
+  poor: { item: Material; xp: number; chance: number };
   /** Where the fish are thickest. They are somewhere else every `moveSeconds`. */
   ripples: { count: number; moveSeconds: number; radius: number; biteAfter: number[] };
   rare: { item: Material; xp: number; chance: number; inRipples: number };
@@ -318,8 +320,8 @@ export interface SkillConfig {
   morePotions?: { levels: number[]; each: number };
   /** Each of these levels takes this many seconds off the wait between potions. */
   soonerAgain?: { levels: number[]; each: number };
-  /** Each of these levels makes fish bite this much sooner, as a share of the wait. */
-  quickBite?: { levels: number[]; each: number };
+  /** Each of these levels makes it this much less likely that it is a mudwhisker and not a trout. */
+  betterBait?: { levels: number[]; each: number };
   /** Each of these levels makes it this much likelier that two fish come up at once. */
   doubleCatch?: { levels: number[]; each: number };
   /** Each of these levels adds this much to the chance of the rare fish. */
@@ -351,19 +353,17 @@ export interface StructureConfig {
   work?: { stand: Vec2; face: Vec2 };
   /** Not there until the player puts it up. */
   build?: { does: string; cost: Partial<Record<Material, number>> };
-  /** Is part of another, by its id, and is built and used from there. */
-  on?: string;
-  /** Comes with another, by its id. */
-  with?: string;
+  /** Comes out of the mage's bottle. */
+  camp?: true;
 }
 
-export type Saying = 'hire' | 'job' | 'gate';
+export type Saying = 'hire' | 'job' | 'world' | 'why' | 'bottle' | 'gate';
 
 export interface ZoneConfig {
   name: string;
   /** Scene-setting text shown once the world has loaded. */
-  /** How a new game begins: what the mage says, one thing after another, with your answer to each on the button. `{name}` is the one you gave. */
-  intro: { title: string; says: Record<Saying, string>; answers: Record<Saying, string>; prompt: string };
+  /** How a new game begins: a few lines on black, `before` you meet him, and then what the mage says, one thing after another, with your answer to each on the button. `{name}` is the one you gave. */
+  intro: { before: string[]; says: Record<Saying, string>; answers: Record<Saying, string>; prompt: string };
   forest: Rect;
   /** The camp. Nothing comes in here that means any harm. */
   town: Rect & {
@@ -374,25 +374,26 @@ export interface ZoneConfig {
     solid: (Rect & { of?: string })[];
     trees: { x: number; z: number; r: number }[];
   };
-  /** What it takes to light the campfire the first time. `cold` is said when there isn't enough wood, and `unlit` at the forge until then. */
-  fire: { wood: number; seconds: number; cold: string; lit: string; unlit: string };
+  /** What the mage gives you: pull the cork, and all the `camp` structures come out of it. */
+  bottle: { name: string; seconds: number; up: string };
   /** By the fire, where you wake once there is a tent. */
   respawnPoint: { x: number; z: number };
   /** The way in from the mage's shop, and which way it faces. */
   /** `out` is how far in front of it you find yourself. */
   gate: { x: number; z: number; yaw: number; out: number };
-  /** What the mage wants from here. `note` comes in the crate with the `gift` for a line, and `thanks` is said when all of it has gone. The first line brings the hammer. */
+  /** What the mage wants from here. `note` comes in the crate with the `gift` for a line, and `thanks` is said when all of it has gone. */
   order: {
     thanks: string;
     /** Where the crate with each reward in it lands, and how long it takes to open. */
     parcel: { x: number; z: number; yaw: number; name: string; seconds: number; coming: string };
     /** `gift` is what is in the crate, and `brings` what it does. */
-    lines: { material: Material; count: number; where: string; reward: string; gift: string; note: string; brings: string; gives?: UpgradeId }[];
+    lines: { material: Material; count: number; where: string; reward: string; gift: string; note: string; brings: string; gives?: UpgradeId; flag?: keyof GameState['flags'] }[];
   };
   structures: StructureConfig[];
   nodes: { type: NodeType; x: number; z: number }[];
   /** Ore out in the open, and what has moved in round it. Trees are left out here without disturbing the rest of the forest. */
-  spiderRocks: { x: number; z: number; r: number; spiders: { x: number; z: number; yaw: number }[]; cocoons: { x: number; z: number; yaw: number }[] };
+  /** An old digging that the spiders have taken. `face` is the rock that was being cut, and `solid` what of it all can't be walked through. */
+  spiderRocks: { x: number; z: number; r: number; face: { x: number; z: number; yaw: number }; spoil: { x: number; z: number; yaw: number }[]; solid: { x: number; z: number; r: number }[]; spiders: { x: number; z: number; yaw: number }[]; cocoons: { x: number; z: number; yaw: number }[] };
   packs: { id: string; wolves: { x: number; z: number }[] }[];
   ogre: { id: string; x: number; z: number; yaw: number };
   camp: { x: number; z: number; radius: number; name: string };
