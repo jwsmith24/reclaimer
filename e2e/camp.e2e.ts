@@ -64,7 +64,7 @@ test('heartwood is chopped in the north, sent to the mage in the crate, and answ
   await play.use('crate', 'Send');
   await play.say('Send all 8 Dark Iron');
   await play.use('parcel', 'Open');
-  await expect(page.locator('.quest-banner')).toContainText('Order complete', { timeout: 20_000 });
+  await expect(page.locator('.quest-banner')).toContainText('You got the job', { timeout: 20_000 });
   await expect(page.locator('.quest-banner')).toContainText('Bottomless Pack');
   await play.use('crate', 'Send');
   await expect(play.modal).toContainText('No new orders yet');
@@ -82,9 +82,9 @@ test('a new game starts in the mage’s shop and goes through his gate, which an
   await page.locator('#player-name').fill('Ash');
   await play.press(page.locator('.intro-sign button'));
   await expect(page.locator('.intro')).toContainText('“Ash. Good.');
-  await play.press(page.getByRole('button', { name: 'Where to?' }));
-  await play.press(page.getByRole('button', { name: 'What is it for?' }));
-  await play.press(page.getByRole('button', { name: 'I’ll do it' }));
+  await play.press(page.getByRole('button', { name: 'When do I start?' }));
+  await play.press(page.getByRole('button', { name: 'What do I have to do?' }));
+  await play.press(page.getByRole('button', { name: 'Is that all?' }));
   await play.press(page.getByRole('button', { name: 'Take the bottle' }));
   await play.press(page.getByRole('button', { name: 'Step through' }));
   const hud = page.locator('.hud');
