@@ -1,7 +1,7 @@
 // The game core: owns all state, validates intents, runs a fixed 10 Hz tick,
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
-import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift, poorCatch, doubleCatch, rareCatch } from './skills';
+import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift, biteWait, findsChests, fishesLava, doubleCatch, rareCatch } from './skills';
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
@@ -1838,20 +1838,22 @@ export class Game {
     const { fishing: f } = this.cfg;
     if (p.cast) return this.error(p, 'Another action is in progress');
     if (!p.upgrades.includes('fishingRod')) return this.emit({ type: 'notice', message: f.noRod, tone: 'info' });
+    const lava = this.world.zoneAt(p.pos) === 'volcano';
+    if (lava && !fishesLava(p, this.cfg)) return this.error(p, f.lava.locked);
     const { now } = this.state;
-    const ripples = this.world.ripplesAt(now, f.ripples);
+    const ripples = lava ? [] : this.world.ripplesAt(now, f.ripples);
     const at = this.world.floatFrom(p.pos, p.yaw, f.cast, ripples);
-    if (!at) return this.error(p, 'You need more open water');
+    if (!at) return this.error(p, lava ? 'Get closer to the lava' : 'You need more open water');
     const inRipples = ripples.some((r) => dist(r, at) <= f.ripples.radius);
-    const bitesAt = now + this.untilBite(inRipples);
-    p.cast = { kind: 'gather', name: 'Fishing', ability: null, startedAt: now, endsAt: bitesAt + f.biteSeconds * 1000, targetId: null, fishing: { at, ripples: inRipples, bitesAt, bitten: false } };
+    const bitesAt = now + this.untilBite(p, inRipples);
+    p.cast = { kind: 'gather', name: 'Fishing', ability: null, startedAt: now, endsAt: bitesAt + f.biteSeconds * 1000, targetId: null, fishing: { at, ripples: inRipples, lava, bitesAt, bitten: false } };
     this.emit({ type: 'lineCast', at: { ...at } });
   }
 
-  private untilBite(inRipples: boolean) {
+  private untilBite(p: PlayerEntity, inRipples: boolean) {
     const { biteAfter, ripples } = this.cfg.fishing;
     const [least, most] = inRipples ? ripples.biteAfter : biteAfter;
-    return (least + this.rand() * (most - least)) * 1000;
+    return (least + this.rand() * (most - least)) * 1000 * biteWait(p, this.cfg);
   }
 
   private waitForBite(p: PlayerEntity, c: Cast) {
@@ -1868,31 +1870,57 @@ export class Game {
   private waitAgain(p: PlayerEntity, c: Cast, why: string) {
     const f = c.fishing!;
     f.bitten = false;
-    f.bitesAt = this.state.now + this.untilBite(f.ripples);
+    f.bitesAt = this.state.now + this.untilBite(p, f.ripples);
     c.endsAt = f.bitesAt + this.cfg.fishing.biteSeconds * 1000;
     this.error(p, why);
   }
 
   /** While something bites it is always a catch. Before that it only makes the wait longer. */
   private reelIn(p: PlayerEntity, c: Cast) {
-    const { at, bitesAt, ripples } = c.fishing!;
+    const { at, bitesAt, ripples, lava } = c.fishing!;
     if (this.state.now < bitesAt) return this.waitAgain(p, c, 'Too soon. Wait for the float to go under.');
     p.cast = null;
-    const { rare, poor, catches } = this.cfg.fishing;
+    const { rare, poor, chest, lava: fire } = this.cfg.fishing;
+    const catches: { item: ItemId; xp: number; weight: number }[] = lava ? fire.catches : this.cfg.fishing.catches;
+    if (!lava && findsChests(p, this.cfg) && this.rand() < chest.chance) return this.openSunken(p, at);
     let caught: { item: ItemId; xp: number } = rare;
-    if (this.rand() >= (ripples ? rare.inRipples : rare.chance) + rareCatch(p, this.cfg)) {
-      let roll = this.rand() * catches.reduce((n, x) => n + x.weight, 0);
-      caught = catches.find((x) => (roll -= x.weight) < 0) ?? catches[0];
+    if (lava || this.rand() >= (ripples ? rare.inRipples : rare.chance) + rareCatch(p, this.cfg)) {
+      caught = this.pick(catches);
     }
-    if (caught.item === 'trout' && this.rand() < poorCatch(p, this.cfg)) caught = poor;
+    if (caught.item === 'trout' && this.rand() < poor.chance) caught = poor;
     const { item, xp } = caught;
-    const isFish = item === 'trout' || item === 'mudwhisker' || item === 'moonfin';
+    const isFish = item === 'trout' || item === 'mudwhisker' || item === 'moonfin' || item === 'cinderback';
     const count = isFish && this.rand() < doubleCatch(p, this.cfg) ? 2 : 1;
     this.emit({ type: 'reeledIn', at: { ...at }, item });
     const added = stow(p, item, count, this.cfg.player.stackSize);
     if (added) this.emit({ type: 'itemAdded', entityId: p.id, item, count: added });
     if (added < count) this.error(p, 'Bag full');
     this.learn(p, 'fishing', xp);
+  }
+
+  /** One of these, the heavier the likelier. */
+  private pick<T extends { weight: number }>(from: T[]): T {
+    let roll = this.rand() * from.reduce((n, x) => n + x.weight, 0);
+    return from.find((x) => (roll -= x.weight) < 0) ?? from[0];
+  }
+
+  /** A small chest off the bottom. It comes open in your hands. */
+  private openSunken(p: PlayerEntity, at: Vec2) {
+    const { chest } = this.cfg.fishing;
+    this.emit({ type: 'reeledIn', at: { ...at }, item: 'chest' });
+    this.emit({ type: 'notice', message: 'You pulled up a small chest!', tone: 'good' });
+    let left = chest.holds;
+    let full = false;
+    for (let i = 0; i < chest.finds; i++) {
+      const found = this.pick(left);
+      left = left.filter((x) => x !== found);
+      const count = this.randInt(found.min, found.max);
+      const added = stow(p, found.item, count, this.cfg.player.stackSize);
+      if (added) this.emit({ type: 'itemAdded', entityId: p.id, item: found.item, count: added });
+      full ||= added < count;
+    }
+    if (full) this.error(p, 'Bag full');
+    this.learn(p, 'fishing', chest.xp);
   }
 
   // ------------------------------------------------------------------------
@@ -2069,6 +2097,7 @@ export class Game {
         this.state.stash.trout += 4;
         this.state.stash.mudwhisker += 4;
         this.state.stash.moonfin += 2;
+        this.state.stash.cinderback += 2;
         this.fit(p, 'fishingRod');
         this.fit(p, 'thirstyFlask');
         for (const x of SUPPLIES) this.state.stash[x] += 5;

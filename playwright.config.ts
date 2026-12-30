@@ -8,7 +8,8 @@ export default defineConfig({
   // Not .test or .spec, which Vitest would pick up.
   testMatch: '*.e2e.ts',
   outputDir: 'node_modules/.cache/e2e',
-  workers: 2,
+  // Half the cores. Each game keeps about two of them busy.
+  workers: '50%',
   fullyParallel: true,
   timeout: 60_000,
   expect: { timeout: 10_000 },

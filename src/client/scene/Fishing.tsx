@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { Vec2 } from '../../core/types';
 import { controller } from '../controller';
 import { CAST } from './cast';
+import { OwnModel } from './Forest';
 import { config, gameStore, localPlayer, onGameEvent, world } from '../store';
 
 /** Where the end of the rod is, while one is in the hero's hands. Entities.tsx keeps it up to date. */
@@ -12,7 +13,7 @@ export const rodTip = new THREE.Vector3();
 /** How long a catch takes from the water to your hand, in milliseconds. */
 const LANDED_MS = 650;
 
-const waterAt = (p: Vec2) => world.toStream(p)?.level ?? world.heightAt(p.x, p.z);
+const waterAt = (p: Vec2) => world.zoneAt(p) === 'volcano' ? world.lavaAt(Date.now()).level : world.toStream(p)?.level ?? world.heightAt(p.x, p.z);
 
 const RINGS = 3;
 /** Rings that spread and fade, over and over. */
@@ -70,7 +71,7 @@ function Ripples() {
   ));
 }
 
-const FISH = { mudwhisker: '#6b4a34', trout: '#8d8a5c', moonfin: '#9fe8ff' };
+const FISH = { mudwhisker: '#6b4a34', trout: '#8d8a5c', moonfin: '#9fe8ff', cinderback: '#e8541a' };
 /** Lies along x, nose first. */
 function Fish({ color = FISH.trout }: { color?: string }) {
   return (
@@ -139,6 +140,8 @@ export function Fishing() {
   const splash = useRef({ at: -1e9, x: 0, y: 0, z: 0, size: 1 });
   const landed = useRef<{ at: number; from: THREE.Vector3; what: string }>({ at: -1e9, from: new THREE.Vector3(), what: '' });
   const splashed = useRef(0);
+  const drop = useMemo(() => new THREE.MeshBasicMaterial({ color: '#dff4f2' }), []);
+  useEffect(() => () => drop.dispose(), [drop]);
   useEffect(() => () => {
     line.geometry.dispose();
     line.material.dispose();
@@ -191,6 +194,7 @@ export function Fishing() {
     const since = (now - s.at) / 1000;
     if (drops.current) {
       drops.current.visible = since < 0.7;
+      drop.color.set(world.zoneAt(s) === 'volcano' ? '#ff7a24' : '#dff4f2');
       if (drops.current.visible)
         drops.current.children.forEach((d, i) => {
           const a = i * 2.4;
@@ -204,7 +208,7 @@ export function Fishing() {
     const k = (now - l.at) / LANDED_MS;
     for (const [what, g] of Object.entries(catches.current)) {
       if (!g) continue;
-      g.visible = k < 1 && (what in FISH ? l.what === what : !(l.what in FISH));
+      g.visible = k < 1 && (what in FISH || what === 'chest' ? l.what === what : !(l.what in FISH) && l.what !== 'chest');
       if (!g.visible) continue;
       const to = controller.pos;
       g.position.set(l.from.x + (to.x - l.from.x) * k, l.from.y + (world.heightAt(to.x, to.z) + 1 - l.from.y) * k + Math.sin(k * Math.PI) * 1.5, l.from.z + (to.z - l.from.z) * k);
@@ -237,7 +241,7 @@ export function Fishing() {
         {Array.from({ length: DROPS }, (_, i) => (
           <mesh key={i} raycast={() => {}}>
             <sphereGeometry args={[1, 6, 5]} />
-            <meshBasicMaterial color="#dff4f2" />
+            <primitive object={drop} attach="material" />
           </mesh>
         ))}
       </group>
@@ -246,6 +250,11 @@ export function Fishing() {
           {what === 'mudwhisker' ? <Mudwhisker color={color} /> : <Fish color={color} />}
         </group>
       ))}
+      <group visible={false} ref={(g) => void (catches.current.chest = g)}>
+        <group scale={0.22}>
+          <OwnModel path="outpost/chest.glb" raycast={() => {}} />
+        </group>
+      </group>
       <group visible={false} ref={(g) => void (catches.current.other = g)}>
         <mesh rotation={[0, 0, 1.2]} raycast={() => {}}>
           <cylinderGeometry args={[0.04, 0.05, 0.4, 6]} />

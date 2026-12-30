@@ -106,29 +106,49 @@ describe('fishing', () => {
     expect(p().cast!.fishing!.bitesAt - game.now).toBeLessThanOrEqual(ripples.biteAfter[1] * 1000);
   });
 
-  it('always brings something in, and with skill the trout are bigger and there are more moonfins', () => {
+  it('bites sooner with skill', () => {
+    const { game, p, press, now } = setup();
+    game.cfg.fishing.biteAfter = [10, 10];
+    game.cfg.fishing.ripples.count = 0;
+    const waits = [0, 1000].map((xp) => {
+      p().xp.fishing = xp;
+      press();
+      const wait = p().cast!.fishing!.bitesAt - now();
+      game.handle({ type: 'cancel', entityId: p().id });
+      return Math.round(wait);
+    });
+    expect(waits).toEqual([10_000, 5_500]);
+  });
+
+  it('always brings something in, and with skill there are more moonfins, and small chests', () => {
     const haul = (xp: number) => {
-      const { game, p, fish } = setup(4);
+      const { game, p, fish, events } = setup(4);
       game.cfg.fishing.biteAfter = [1, 1];
       game.cfg.fishing.ripples.count = 0;
       const all: Partial<Record<ItemId, number>> = {};
+      let chests = 0;
       for (let i = 0; i < 300; i++) {
         p().xp.fishing = xp;
         fish();
         for (const s of p().bag) if (s) all[s.item] = (all[s.item] ?? 0) + s.count;
         p().bag.fill(null);
+        p().quiver = 0;
       }
-      return all;
+      chests = events.filter((e) => e.type === 'reeledIn' && e.item === 'chest').length;
+      return { all, chests };
     };
-    const [new_, old] = [haul(0), haul(1000)];
+    const [{ all: new_, chests: none }, { all: old, chests }] = [haul(0), haul(1000)];
+    expect(none).toBe(0);
+    expect(chests).toBeGreaterThan(8);
+    expect(chests).toBeLessThan(45);
     expect(Object.keys(new_).sort()).toEqual(['burialBuckle', 'moonfin', 'mudwhisker', 'trout', 'wood']);
     const caught = (x: typeof new_) => Object.values(x).reduce((a, n) => a + n, 0);
     expect(caught(new_)).toBe(300);
-    // About half are small to begin with, and hardly any in the end.
+    // About half are mudwhiskers, however good you are.
     const small = (x: typeof new_) => x.mudwhisker! / (x.mudwhisker! + x.trout!);
     expect(small(new_)).toBeGreaterThan(0.4);
     expect(small(new_)).toBeLessThan(0.6);
-    expect(small(old)).toBeLessThan(0.12);
+    expect(small(old)).toBeGreaterThan(0.4);
     expect(new_.moonfin!).toBeLessThan(35);
     expect(old.moonfin!).toBeGreaterThan(new_.moonfin! * 1.5);
   });

@@ -101,6 +101,8 @@ export const MudStewIcon = draw(
   </g>,
 );
 export const MoonfinIcon = fish('#8fdcf5', '#eefcff', '#1d4a66');
+export const CinderbackIcon = fish('#3a2420', '#ff8a3a', '#120a08');
+export const SearedFishIcon = fish('#7a3416', '#ffb45e', '#240d06');
 export const GrilledFishIcon = fish('#9a5a2a', '#d99a56', '#2e160a');
 export const SupperIcon = draw(
   <g stroke="#1c2a33" strokeWidth="0.9">
