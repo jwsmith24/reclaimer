@@ -175,14 +175,14 @@ def nail(o, p, out, long, r, bone):
     o.tie(bone)
 
 
-def lock(o, p, n, flow, long, wide, root, tip, bone, rnd, segs=3):
-    """A lock of fur: thick in the middle, curling to a point. It has a ridge down its back, so that it catches the light along one side."""
+def lock(o, p, n, flow, long, wide, root, tip, bone, rnd, segs=3, wavy=1.0):
+    """A lock of fur: thick in the middle, curling to a point, or nearly straight if less `wavy`. It has a ridge down its back, so that it catches the light along one side."""
     side = flow.cross(n).normalized()
-    curl = rnd.uniform(-0.3, 0.3)
+    curl = rnd.uniform(-0.3, 0.3) * wavy
     P, C, N = [], [], []
     for i in range(segs + 1):
         t = i / segs
-        c = p + flow * long * t + n * long * (0.16 * math.sin(t * math.pi * 0.8) - 0.10 * t * t) + side * long * curl * t * t
+        c = p + flow * long * t + n * long * wavy * (0.16 * math.sin(t * math.pi * 0.8) - 0.10 * t * t) + side * long * curl * t * t
         w = wide * (0.9 + 0.75 * t - 1.65 * t**1.7)
         tone = mix(root, tip, t)
         for x, up, light in ((-1, 0, 0.82), (0, 0.42, 1.16), (1, 0, 0.82)):

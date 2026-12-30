@@ -5,7 +5,7 @@
 Name some of them after it, such as `wolf ogre`, to build only those.
 
 Writes public/models/creatures/*.glb: one skinned mesh each, colored per vertex. Bodies start
-as overlapping lumps tied to bones, which are fused into one skin. The ogre's and the wolf's are
+as overlapping lumps tied to bones, which are fused into one skin. All but the mule's are
 worked finer than that, by art/sculpt.py. There are no baked
 animations: src/client/scene/creatures.ts poses the bones by name.
 """
@@ -339,25 +339,29 @@ def ogre_flesh(clay):
         ridge(S((0.095, 3.540, 1.12), (0.100, 3.480, 1.12)), 0.038, 0.026, 0.4)
         groove(S((0.11, 3.545, 1.10), (0.20, 3.470, 1.02), (0.29, 3.390, 0.92)), 0.026, 0.026)
         groove(S((0.27, 3.500, 0.95), (0.35, 3.420, 0.82)), 0.024, 0.018)
-        # Neck into shoulders, collarbone, and the great slabs of the breast
-        ridge(S((0.24, 3.38, 0.50), (0.42, 3.24, 0.20), (0.72, 3.22, -0.05)), 0.075, 0.045)
-        groove(S((0.10, 3.10, 0.66), (0.40, 3.12, 0.52), (0.74, 3.16, 0.24)), 0.040, 0.034)
-        groove(S((0.05, 2.46, 0.95), (0.35, 2.40, 0.85), (0.68, 2.48, 0.60), (0.86, 2.70, 0.35)), 0.055, 0.058, 0.8)
-        ridge(S((0.42, 2.60, 0.62)), 0.030, 0.026, 1.0)
-        groove(S((0.72, 3.08, 0.45), (0.80, 2.82, 0.42), (0.86, 2.62, 0.30)), 0.045, 0.042)
-        # Flanks: rolls of fat, one over the other
-        for k, y in enumerate((2.26, 1.94)):
-            groove(S((0.76, y - 0.06, 0.55), (0.86, y + 0.01, 0.20), (0.78, y + 0.07, -0.20), (0.50, y + 0.08, -0.50)), 0.055, 0.036, 0.6)
+        # Neck into shoulders, and a heavy breast that sags, its fold deepest at the outside
+        ridge(S((0.24, 3.38, 0.50), (0.42, 3.24, 0.20), (0.72, 3.22, -0.05)), 0.090, 0.035)
+        groove(S((0.14, 3.10, 0.66), (0.40, 3.13, 0.52), (0.70, 3.17, 0.24)), 0.055, 0.016, 0.2)
+        ridge(S((0.44, 2.58, 0.75)), 0.200, 0.040)
+        groove(S((0.20, 2.44, 0.90), (0.42, 2.37, 0.85), (0.64, 2.42, 0.68), (0.82, 2.58, 0.42)), 0.045, 0.036, 0.3)
+        ridge(S((0.46, 2.55, 0.70)), 0.028, 0.020, 1.0)
+        groove(S((0.76, 3.02, 0.42), (0.83, 2.80, 0.40)), 0.055, 0.026, 0.2)
+        # Fat over the hip: one soft roll, which dies out toward the front
+        ridge(S((0.76, 1.94, 0.40), (0.84, 1.98, 0.10), (0.70, 2.02, -0.30)), 0.130, 0.045)
+        groove(S((0.80, 2.20, 0.36), (0.85, 2.17, 0.08), (0.74, 2.20, -0.24)), 0.060, 0.022, 0.2)
+        for k in range(5):  # the skin has stretched over all that
+            x = 0.42 + k * 0.055
+            groove(S((x, 1.86 + k * 0.012, 0.95 - k * 0.06), (x + 0.020, 2.00 + 0.03 * (k % 2), 0.95 - k * 0.06)), 0.011, 0.0045, 0.2)
         # Back
-        groove(S((0.30, 3.10, -0.60), (0.34, 2.80, -0.58), (0.52, 2.55, -0.48)), 0.055, 0.046)
-        ridge(S((0.58, 3.02, -0.50), (0.60, 2.75, -0.50)), 0.110, 0.045)
-        groove(S((0.16, 2.60, -0.55), (0.18, 2.20, -0.50), (0.22, 1.95, -0.50)), 0.045, 0.034)
+        groove(S((0.30, 3.05, -0.60), (0.36, 2.80, -0.58), (0.52, 2.60, -0.48)), 0.070, 0.028, 0.2)
+        ridge(S((0.58, 3.02, -0.50), (0.60, 2.75, -0.50)), 0.120, 0.040)
+        ridge(S((0.24, 2.60, -0.55), (0.24, 2.20, -0.50), (0.26, 1.95, -0.50)), 0.110, 0.028)
         # Arms: three heads to the shoulder, biceps, elbow, and cords in the forearm
-        groove(S((0.92, 3.28, 0.32), (1.06, 2.95, 0.46), (1.20, 2.70, 0.36)), 0.036, 0.034)
-        groove(S((1.10, 3.32, 0.02), (1.34, 2.98, 0.05), (1.34, 2.72, 0.08)), 0.034, 0.028)
-        groove(S((0.98, 2.76, 0.40), (1.22, 2.60, 0.42), (1.46, 2.74, 0.20)), 0.045, 0.046)
-        groove(S((1.48, 2.66, 0.12), (1.52, 2.40, 0.10), (1.52, 2.24, 0.08)), 0.040, 0.034)
-        groove(S((1.10, 2.62, 0.20), (1.18, 2.38, 0.18), (1.26, 2.22, 0.18)), 0.040, 0.034)
+        groove(S((0.92, 3.28, 0.32), (1.06, 2.95, 0.46), (1.20, 2.70, 0.36)), 0.045, 0.021, 0.2)
+        groove(S((1.10, 3.32, 0.02), (1.34, 2.98, 0.05), (1.34, 2.72, 0.08)), 0.042, 0.017, 0.2)
+        groove(S((0.98, 2.76, 0.40), (1.22, 2.60, 0.42), (1.46, 2.74, 0.20)), 0.056, 0.029, 0.2)
+        groove(S((1.48, 2.66, 0.12), (1.52, 2.40, 0.10), (1.52, 2.24, 0.08)), 0.050, 0.021, 0.2)
+        groove(S((1.10, 2.62, 0.20), (1.18, 2.38, 0.18), (1.26, 2.22, 0.18)), 0.050, 0.021, 0.2)
         for k in range(3):
             y = 2.20 - k * 0.05
             groove(S((1.22, y, 0.18), (1.38, y - 0.015, 0.28), (1.54, y, 0.16)), 0.018, 0.018)
@@ -390,17 +394,17 @@ def ogre_flesh(clay):
             ridge(S((x, 0.17, 0.44 - k * 0.03), (0.56 + k * 0.04, 0.26, 0.20)), 0.020, 0.014)
             if k:
                 groove(S((x - 0.062, 0.18, 0.46), (x - 0.062, 0.08, 0.62)), 0.020, 0.044, 0.2)
-    # A navel you could lose a fist in, and the belly hanging over his belt
-    groove([(0, 1.96, 1.10)], 0.052, 0.085, 0.35)
-    groove([(0, 2.42, 1.0), (0, 2.75, 0.75), (0, 3.02, 0.70)], 0.045, 0.040)
-    groove([(0, 2.34, 1.05), (0, 2.12, 1.10)], 0.045, 0.018)
-    groove([(x * 0.72, 1.74 + 0.10 * x * x, 1.05 - 0.3 * x * x) for x in (-1, -0.5, 0, 0.5, 1)], 0.048, 0.048, 0.8)
+    # One great round belly, its own weight pulling it down over the belt, with a navel sunk in the fat
+    ridge([(0, 2.02, 1.10)], 0.400, 0.055)
+    groove([(x * 0.70, 1.70 + 0.17 * x * x, 1.05 - 0.3 * x * x) for x in (-1, -0.5, 0, 0.5, 1)], 0.050, 0.034, 0.3)
+    groove([(0, 1.985, 1.12), (0, 1.945, 1.12)], 0.040, 0.036, 0.5)
+    groove([(0, 2.46, 0.95), (0, 2.75, 0.75), (0, 2.96, 0.70)], 0.060, 0.022, 0.2)
     for k in range(9):  # his spine, sunk between the muscles
         ridge([(0, 3.10 - k * 0.15, -0.75)], 0.048, 0.030, 0.2)
-    groove([(0, 3.05, -0.75), (0, 2.50, -0.6), (0, 1.95, -0.6)], 0.080, 0.030, 0.1)
+    groove([(0, 3.05, -0.75), (0, 2.50, -0.6), (0, 1.95, -0.6)], 0.090, 0.024, 0.1)
     # Old wounds, healed badly
-    for line in (((0.25, 2.62, 0.7), (0.50, 2.46, 0.8), (0.72, 2.26, 0.75)), ((-0.42, 2.96, 0.6), (-0.66, 2.76, 0.55), (-0.84, 2.58, 0.45)), ((-0.10, 2.05, 1.1), (-0.32, 1.92, 1.05), (-0.50, 1.72, 0.95)), ((-0.12, 3.86, 0.95), (-0.17, 3.74, 1.0), (-0.24, 3.52, 0.95))):
-        groove(line, 0.018, 0.028, 0.9)
+    for line in (((-0.42, 2.96, 0.6), (-0.66, 2.76, 0.55), (-0.84, 2.58, 0.45)), ((-0.22, 2.30, 1.05), (-0.42, 2.18, 1.0), (-0.58, 1.98, 0.9)), ((-0.12, 3.86, 0.95), (-0.17, 3.74, 1.0), (-0.24, 3.52, 0.95))):
+        groove(line, 0.018, 0.019, 0.9)
         ridge(line, 0.050, 0.006, 1.0)
         for k in range(1, 5):  # where it was sewn
             i, f = divmod(k / 5 * (len(line) - 1), 1)
@@ -411,7 +415,7 @@ def ogre_flesh(clay):
     def hide(p, n):
         q = V((p.x * 13, p.y * 13, p.z * 26)) + noise.noise_vector(p * 3.5) * 1.6
         line = max(0, 1 - abs(noise.noise(q)) * 5)
-        return 0.022 * noise.noise(p * 4.0) + 0.009 * noise.noise(p * 9) - 0.0036 * line - 0.0040 * max(0, noise.noise(p * 44))
+        return 0.016 * noise.noise(p * 3.0) + 0.006 * noise.noise(p * 9) - 0.0036 * line - 0.0040 * max(0, noise.noise(p * 44))
 
     clay.texture(hide)
 
@@ -609,6 +613,10 @@ SPIDER_BONES = [
 SPIDER_LEGS = [(math.radians(a), knee, ankle, toe) for a, knee, ankle, toe in ((28, 0.66, 1.12, 1.42), (66, 0.58, 0.98, 1.24), (108, 0.56, 0.96, 1.22), (150, 0.70, 1.16, 1.50))]
 
 
+# Where one side's eyes are, and how big
+SPIDER_EYES = ((0.040, 0.715, 0.418, 0.030), (0.092, 0.735, 0.375, 0.022), (0.052, 0.770, 0.375, 0.017), (0.125, 0.700, 0.330, 0.016))
+
+
 def spider_leg(s, i):
     a, *out = SPIDER_LEGS[i]
     hip = (s * 0.17, 0.60, 0.20 - i * 0.11)
@@ -620,6 +628,67 @@ for side, s in (("l", 1), ("r", -1)):
     for i in range(4):
         hip, knee, ankle, toe = spider_leg(s, i)
         SPIDER_BONES += [(f"a{i}_{side}", "body", hip, knee), (f"b{i}_{side}", f"a{i}_{side}", knee, ankle), (f"c{i}_{side}", f"b{i}_{side}", ankle, toe)]
+
+
+def spider_shell(clay):
+    """Plates and joints in front, and behind them a bag of skin drawn tight."""
+    groove, ridge = clay.groove, clay.ridge
+    # The hard back: a dent in the middle, furrows from it to every leg, and the head set off by a deeper one
+    groove([(0, 0.78, 0.06), (0, 0.78, 0.01)], 0.0140, 0.0200, 0.3)
+    ridge([(0, 0.79, 0.34), (0, 0.80, 0.24), (0, 0.79, 0.14)], 0.0240, 0.0070)
+    for s in (-1, 1):
+        S = lambda *pts: [(s * x, y, z) for x, y, z in pts]
+        groove(S((0.020, 0.78, 0.10), (0.085, 0.77, 0.19), (0.140, 0.70, 0.25)), 0.0130, 0.0130)
+        for i in range(4):
+            x, y, z = spider_leg(1, i)[0]
+            groove(S((0.030, 0.77, 0.045 + (z - 0.04) * 0.2), (0.110, 0.75, 0.04 + (z - 0.04) * 0.75), (0.190, 0.67, z)), 0.0100, 0.0095)
+        groove(S((0.150, 0.66, 0.30), (0.212, 0.63, 0.10), (0.140, 0.65, -0.12)), 0.0090, 0.0095, 0.8)  # the rim of it
+        for x, y, z, r in SPIDER_EYES:
+            groove(S((x, y, z)), r * 1.05, 0.0065, 0.6)
+        ridge(S((0.020, 0.752, 0.40), (0.075, 0.768, 0.385), (0.125, 0.748, 0.340)), 0.0085, 0.0085)
+        # Jaws: a boss at the root, a seam where the fang folds
+        ridge(S((0.080, 0.605, 0.47)), 0.0260, 0.0100)
+        groove(S((0.060, 0.600, 0.485), (0.066, 0.520, 0.490), (0.072, 0.440, 0.470)), 0.0070, 0.0070)
+        groove(S((0.040, 0.460, 0.48), (0.080, 0.450, 0.49), (0.120, 0.465, 0.46)), 0.0070, 0.0080)
+        for i in range(4):
+            hip, knee, ankle, toe = spider_leg(s, i)
+            on = lambda a, b, f: tuple(p + (q - p) * f for p, q in zip(a, b))
+            out = V((knee[0] - hip[0], 0, knee[2] - hip[2])).normalized()
+            wide = V((-out.z, 0, out.x))
+            up = lambda q, d: tuple(V(q) + d)
+            # Two collars by the body, a knee in two pieces, and a joint above the foot. A groove right round each
+            for a, b, f, r, deep in ((hip, knee, 0.16, 0.070, 0.0085), (hip, knee, 0.30, 0.068, 0.0085), (hip, knee, 0.93, 0.055, 0.0090), (knee, ankle, 0.13, 0.052, 0.0090), (knee, ankle, 0.95, 0.032, 0.0055)):
+                q, d = V(on(a, b, f)), (V(b) - V(a)).normalized()
+                e = d.cross(wide)
+                groove([tuple(q + (wide * math.cos(g) + e * math.sin(g)) * r) for g in (k / 8 * math.tau for k in range(9))], 0.0075, deep, 0.7)
+            for side in (-1, 1):  # furrows down the sides of the thigh and the shin
+                w = wide * side * 0.06
+                groove([up(on(hip, knee, 0.36), w), up(on(hip, knee, 0.62), w), up(on(hip, knee, 0.88), w)], 0.0095, 0.0060)
+                groove([up(on(knee, ankle, 0.22), w), up(on(knee, ankle, 0.85), w)], 0.0075, 0.0045)
+        # The belly: dents where the muscles hold the skin from inside, and slack folds low on the flanks
+        for k, z in enumerate((-0.36, -0.50, -0.64, -0.77)):
+            x = 0.085 + 0.020 * math.sin(k * 1.1)
+            groove(S((x, 1.10, z)), 0.0180, 0.0170, 0.35)
+            groove(S((x + 0.02, 1.09, z), (0.200, 1.03, z - 0.045), (0.290, 0.93, z - 0.075)), 0.0170, 0.0060, 0.3)
+        for k in range(4):
+            z = -0.44 - k * 0.11
+            groove(S((0.350, 0.80, z), (0.310, 0.66, z - 0.03), (0.200, 0.54, z - 0.02)), 0.0130, 0.0085, 0.6)
+        ridge(S((0.050, 0.75, -1.05)), 0.0280, 0.0120)
+    ridge([(0, 1.12, -0.26), (0, 1.14, -0.44), (0, 1.13, -0.62)], 0.0320, 0.0080)
+    for k in range(3):  # drawn together round the spinnerets
+        r = 0.095 + k * 0.034
+        z = -1.045 + k * 0.045
+        groove([(math.sin(g) * r, 0.75 + math.cos(g) * r, z + 0.012 * math.sin(g * 3 + k * 2)) for g in (j / 14 * math.tau for j in range(15))], 0.0110, 0.0060 - k * 0.0015, 0.5)
+
+    def grain(p, n):
+        """Pores and dimples on the plates, and fine wrinkles across the belly."""
+        x, y, z = p.x, p.z, -p.y
+        belly = z < -0.2 and math.hypot(x, y - 0.8) < 0.45
+        if belly:
+            return 0.0050 * noise.noise(p * 9) + 0.0020 * noise.noise(V((x * 28, y * 28, z * 80)) + noise.noise_vector(p * 10)) + 0.0009 * noise.noise(p * 60)
+        return 0.0022 * noise.noise(p * 26) + 0.0013 * noise.noise(p * 60)
+
+    clay.texture(grain)
 
 
 def spider():
@@ -638,11 +707,20 @@ def spider():
             mid = tuple(p + (q - p) * 0.5 for p, q in zip(hip, knee))
             thick = 0.062 if i in (0, 3) else 0.055
             parts += [
-                Capsule(f"a{i}_{side}", hip, 0.052, mid, thick),
+                Lump("body", (hip[0] * 0.98, hip[1] - 0.012, hip[2]), (0.062, 0.058, 0.052)),
+                Lump(f"a{i}_{side}", (knee[0], knee[1] + 0.004, knee[2]), (0.052, 0.050, 0.052)),
+                Capsule(f"a{i}_{side}", hip, 0.054, mid, thick),
                 Capsule(f"a{i}_{side}", mid, thick, knee, 0.042),
                 Capsule(f"b{i}_{side}", knee, 0.044, ankle, 0.028),
                 Capsule(f"c{i}_{side}", ankle, 0.027, toe, 0.012),
             ]
+        # Feelers, like legs that never reach the ground
+        parts += [
+            Capsule("body", (s * 0.13, 0.58, 0.33), 0.030, (s * 0.175, 0.665, 0.46), 0.031),
+            Capsule("body", (s * 0.175, 0.665, 0.46), 0.031, (s * 0.20, 0.62, 0.56), 0.028),
+            Capsule("body", (s * 0.20, 0.62, 0.56), 0.028, (s * 0.185, 0.43, 0.665), 0.025),
+            Capsule("body", (s * 0.185, 0.43, 0.665), 0.026, (s * 0.17, 0.30, 0.68), 0.017),
+        ]
     rnd = random.Random(9)
     hide_, dark, pale = (of("leather", c) for c in ((0.100, 0.082, 0.066), (0.030, 0.025, 0.022), (0.230, 0.205, 0.165)))
 
@@ -650,9 +728,10 @@ def spider():
         x, y, z = p.x, p.z, -p.y
         c = mix(hide_, dark, min(1, max(0, 0.35 + 1.4 * noise.noise(p * 4))))
         if z < -0.2 and math.hypot(x, y - 0.8) < 0.42:  # a pale, broken pattern down the back of the belly
-            t = (z + 0.55) / 0.42
-            row = abs(((t * 3.2 + 0.5 * abs(x) * 4) % 1) - 0.5)
-            c = mix(c, pale, max(0, n.z) * (0.85 if row < 0.17 else 0.12) * max(0, 1 - abs(x) * 3.2))
+            # Chevrons pointing at its head. The skin has few points here, so they can't be any finer.
+            c = mix(c, dark, 0.65 * max(0, n.z) ** 0.5)
+            band = math.sin((z + abs(x) * 0.8) * 25 + 0.6 * noise.noise(p * 5))
+            c = mix(c, shade(pale, 0.95), max(0, n.z) ** 0.5 * min(0.95, max(0, 0.35 + 1.3 * band)) * min(1, max(0, 2.1 - abs(x) * 8.5)))
             c = mix(c, pale, 0.35 * max(0, -n.z))
         else:
             r = math.hypot(x, z)
@@ -663,39 +742,73 @@ def spider():
         return shade(c, 0.95 + 0.6 * noise.noise(p * 15))
 
     o = Creature(SPIDER_BONES, parts, 0.018)
-    P, N, F = fuse(parts, 0.0135, 4, 7000)
-    o.b.add(P, [hide(p, n) for p, n in zip(P, N)], N, F)
+    P, N, F, uv, _, o.b.relief = carve(parts, 0.0046, 7, 7600, spider_shell, k=1.2)
+    o.b.add(P, [hide(p, n) for p, n in zip(P, N)], N, F, uv)
     o.tie()
-    # Bristles: standing off the legs, lying back along the belly
+    # Hair: in tufts over the belly and round the edge of the back, and short and stiff on the legs
     order = list(range(len(P)))
     rnd.shuffle(order)
-    for i in order[:2600]:
+    taken = {}
+    for i in order:
         p, n = P[i], N[i]
-        belly = -p.y < -0.2 and math.hypot(p.x, p.z - 0.8) < 0.45
-        away = V((p.x, p.y, 0)).normalized() if not belly else G(0, -0.15, -1)
-        flow = (n * (0.55 if belly else 0.95) + away * 0.6 + G(rnd.uniform(-0.3, 0.3), 0, rnd.uniform(-0.3, 0.3))).normalized()
-        L = rnd.uniform(0.6, 1.3) * (0.085 if belly else 0.055)
-        side = flow.cross(n)
-        if side.length < 0.05:
+        x, y, z = p.x, p.z, -p.y
+        belly = z < -0.24 and math.hypot(x, y - 0.8) < 0.45
+        reach = math.hypot(x, z)
+        plate = not belly and reach < 0.34 and y > 0.5
+        if plate and (n.z > 0.55 or z > 0.28) or not belly and not plate and y < 0.10:
             continue
-        side = side.normalized() * L * 0.075
-        c = hide(p, n)
-        o.b.add([p - side - n * 0.004, p + side - n * 0.004, p + flow * L], [shade(c, 0.9)] * 2 + [shade(c, 1.9)], [n] * 3, [(0, 1, 2)])
-        o.tie(lambda _, k=o.weights[i]: k)
+        apart = 0.037 if belly else 0.032 if plate else 0.030
+        cell = tuple(math.floor(c / apart) for c in p)
+        if any((p - q).length < apart for d in range(27) for q in taken.get((cell[0] + d % 3 - 1, cell[1] + d // 3 % 3 - 1, cell[2] + d // 9 - 1), ())):
+            continue
+        taken.setdefault(cell, []).append(p)
+        away = G(0, -0.25, -1) if belly else V((p.x, p.y, 0)).normalized() + G(0, 0.25 if reach < 0.6 else -0.5, 0)
+        flow = away + G(rnd.uniform(-0.25, 0.25), rnd.uniform(-0.15, 0.15), rnd.uniform(-0.25, 0.25))
+        flow = flow - n * flow.dot(n)
+        if flow.length < 0.15:
+            continue
+        flow = (flow.normalized() + n * (0.13 if belly else 0.30 if plate else 0.55)).normalized()
+        c = shade(hide(p, n), rnd.uniform(0.75, 1.3))
+        tie = lambda _, k=o.weights[i]: k
+        if belly or plate:
+            lock(o, p - n * 0.006, n, flow, rnd.uniform(0.8, 1.3) * (0.120 if belly else 0.075), 0.0080 if belly else 0.0065, shade(c, 0.6), shade(c, 1.55), tie, rnd, 2, 0.4)
+        else:
+            L = rnd.uniform(0.6, 1.3) * 0.058
+            across = flow.cross(n).normalized() * L * 0.085
+            o.b.add([p - across - n * 0.004, p + across - n * 0.004, p + flow * L], [shade(c, 0.8)] * 2 + [shade(c, 1.9)], [n] * 3, [(0, 1, 2)])
+            o.tie(tie)
+    # Spines down the shins, and two hooks to a foot
+    for side, s in (("l", 1), ("r", -1)):
+        for i in range(4):
+            hip, knee, ankle, toe = (G(*q) for q in spider_leg(s, i))
+            d = (ankle - knee).normalized()
+            wide = d.cross(UP).normalized()
+            for k in range(6):
+                q = knee.lerp(ankle, 0.25 + k * 0.125)
+                out = (wide * (1 if k % 2 else -1) + d * 0.7 - d.cross(wide) * 0.2).normalized()
+                r = 0.040 - 0.012 * (0.25 + k * 0.125)
+                o.spike(q + out * r * 0.6, q + out * (r + 0.055), 0.0055, dark, f"b{i}_{side}", 4)
+            for turn in (-1, 1):
+                way = G(toe.x - ankle.x, 0, 0) + V((0, toe.y - ankle.y, 0))
+                way = way.normalized()
+                a = toe + UP * 0.018
+                o.spike(a, toe + way * 0.045 + way.cross(UP) * turn * 0.016 + UP * 0.002, 0.0070, of("gloss", (0.016, 0.012, 0.011)), f"c{i}_{side}", 5, UP * 0.012)
     # Eight eyes that catch whatever light there is
-    eye = (0.62, 0.70, 0.60)
+    eye = of("gloss", (0.62, 0.70, 0.60))
     for s in (-1, 1):
-        for x, y, z, r in ((0.040, 0.715, 0.418, 0.030), (0.092, 0.735, 0.375, 0.022), (0.052, 0.770, 0.375, 0.017), (0.125, 0.700, 0.330, 0.016)):
+        for x, y, z, r in SPIDER_EYES:
             o.lump((s * x, y, z), (r, r, r), of("gloss", (0.010, 0.010, 0.011)), "body", 6, 9)
             o.lump((s * x + r * 0.25, y + r * 0.35, z + r * 0.75), (r * 0.34, r * 0.34, r * 0.3), eye, "body", 4, 6)
         jaw = "jaw_l" if s > 0 else "jaw_r"
-        o.spike(G(s * 0.075, 0.44, 0.455), G(s * 0.040, 0.265, 0.435), 0.022, (0.016, 0.010, 0.010), jaw, 7, G(s * 0.015, 0, 0.045))
-        # Feelers
-        a, b, c = G(s * 0.13, 0.58, 0.33), G(s * 0.20, 0.62, 0.56), G(s * 0.17, 0.30, 0.68)
-        o.b.tube([a, a.lerp(b, 0.5) + G(0, 0.06, 0), b, b.lerp(c, 0.6) + G(0, 0, 0.03), c], [0.028, 0.030, 0.026, 0.024, 0.018], 7, hide_, 0.2)
-        o.tie("body")
-    for s in (-1, 1):
-        o.spike(G(s * 0.05, 0.74, -1.04), G(s * 0.075, 0.76, -1.17), 0.030, dark, "belly", 7)
+        # Fangs, folded in under it, black and wet
+        fang = [G(s * 0.076, 0.500, 0.440), G(s * 0.078, 0.450, 0.465), G(s * 0.082, 0.385, 0.492), G(s * 0.066, 0.315, 0.482), G(s * 0.042, 0.255, 0.440)]
+        o.b.tube(fang, [0.030, 0.026, 0.021, 0.013, 0.0012], 9, of("gloss", (0.020, 0.010, 0.009)))
+        o.tie(jaw)
+    for s in (-1, 1):  # spinnerets
+        for x, y, z, r in ((0.045, 0.735, -1.18, 0.026), (0.080, 0.775, -1.14, 0.018)):
+            a, b = G(s * x * 0.8, y, -1.03), G(s * x * 1.2, y + 0.02, z)
+            o.b.tube([a, a.lerp(b, 0.45), a.lerp(b, 0.52), b], [r, r * 0.9, r * 0.7, r * 0.25], 8, shade(hide_, 0.7))
+            o.tie("belly")
     o.export(OUT, "spider", 0.5, 0.45)
 
 
