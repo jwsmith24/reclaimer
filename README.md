@@ -1,6 +1,6 @@
 # Reclaimer: the Heartwood playtest
 
-Working title. A very powerful mage keeps a shop of magic things, and magic things take odd materials. He has a gate to wherever those are found, and he has just hired you to go through it. The stakes are low: you run his errands, and now and then he makes you something. A browser prototype that tests one trip: arrive with next to nothing, make a camp you can live from, get good at cutting and digging and making, and send back what you were sent for. There is no town, no money and nobody out there with an errand. There is one bare clearing, one forest full of wolves and goblins, and an order for twelve lengths of heartwood.
+Working title. A very powerful mage keeps a shop of magic things, and magic things take odd materials. He has a gate to wherever those are found, and he needs somebody to go through it. The Thornwood is your interview: he doesn’t need what is on the list, he wants to see if you can fetch it and not die. The stakes are low: you run his errands, and now and then he makes you something. A browser prototype that tests one trip: arrive with next to nothing, make a camp you can live from, get good at cutting and digging and making, and send back what you were sent for. There is no town, no money and nobody out there with an errand. There is one bare clearing, one forest full of wolves and goblins, and an order for twelve lengths of heartwood.
 
 ## Run it
 
@@ -12,11 +12,11 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-You are an adventurer who came to town for work and found a notice on the door of a famous magic shop. The mage inside takes your name (leave it blank to stay the Adventurer), tells you about the Thornwood and what he needs from it, and gives you a camp in a bottle. Then he opens his gate, and you step through it and out into an empty clearing. Pull the cork there: the campfire, a tent, a chest, a map table and the crate you send things home in come out of it. You have a worn blade, a borrowed hatchet and an order to fill. Chop wood from the young pines, build a forge, and make an iron axe, which is what it takes to chop an old pine.
+You are an adventurer who came to town for work and heard that a famous mage was hiring. That much goes by in a few lines on black (press anything to go on), and then you are in his shop. He takes your name (leave it blank to stay the Adventurer), tells you that the Thornwood is the interview and what to bring back from it, and gives you a camp in a bottle. Then he opens his gate, and you step through it and out into an empty clearing. Pull the cork there: the campfire, a tent, a chest, a map table and the crate you send things home in come out of it. You have a worn blade, a borrowed hatchet and an order to fill. Chop wood from the young pines, build a forge, and make an iron axe, which is what it takes to chop an old pine.
 
 Heartwood is in the pines that bleed amber, far to the north. Put it in the crate by the gate, which wakes the gate and sends it through, or keep some, since it makes the best axe there is. When all twelve have gone through, he sends you the Restless Hammer.
 
-The order also asks for eight dark iron, from the old mine: get past the ogre, and bring an Iron Pickaxe. He sends a Bottomless Pack for it, which has room for three more stacks and is not actually bottomless. Either half can come first. Once both are in, the order is complete. That is the end of the test, and the camp stays yours.
+The order also asks for eight dark iron, from the old mine: get past the ogre, and bring an Iron Pickaxe. He sends a Bottomless Pack for it, which has room for three more stacks and is not actually bottomless. Either half can come first. Once those and the three redcaps are in, you have the job. That is the end of the test, and the camp stays yours.
 
 The camp is safe. North of it is Thornwood, which isn't. The hills beyond the forest are lost in mist, and that is as far as you can go.
 
@@ -78,7 +78,7 @@ What you want to make decides where you go.
 
 ### Camp
 
-The fire, tent, chest, map table and crate come out of the bottle. The rest is yours to build. Each piece has its own ground, marked out with pegs and string. Walk up to it to see what it takes. What is in your bag and your chest both count.
+The fire, tent, chest, map table and crate come out of the bottle. The rest is yours to build. Each piece has its own ground, marked out with pegs and string and a golden hammer over it. Walk up to it to see what it takes. What is in your bag and your chest both count.
 
 - **The stream and the pond** in the north-east have trout in them, and now and then a moonfin. The pond is right by the goblins' clearing.
 - **The campfire** cooks wolf meat and fish. You mend quickly in camp.

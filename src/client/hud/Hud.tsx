@@ -33,6 +33,9 @@ function LoadingOverlay() {
   );
 }
 
+/** How the words before the shop go, in milliseconds: one line after another, all of them for a while, and then away. */
+const STORY = { line: 4200, stays: 1200, fades: 900 };
+
 /**
  * What there is before play: the title, and then either on from where you left off, or into the mage's shop, where he
  * takes you on. Until then no key reaches the game.
@@ -46,12 +49,14 @@ function Intro() {
   const [name, setName] = useState('');
   const [stored] = useState(storedSave);
   const saved = stored && typeof stored === 'object' ? stored : null;
-  const [view, setView] = useState<'title' | 'sure' | 'notice' | 'new' | 'code'>('title');
+  const [view, setView] = useState<'title' | 'sure' | 'story' | 'new' | 'code'>('title');
   const input = useRef<HTMLInputElement>(null);
-  const { notice, says, answers, prompt } = config.zone.intro;
+  const { before, says, answers, prompt } = config.zone.intro;
   const opening = useUi((u) => u.opening);
   const ready = useUi((u) => u.shopReady);
   const talking = view === 'new';
+  /** The words are on their way out. */
+  const [told, setTold] = useState(false);
   useEffect(() => {
     if (pressed) return;
     const press = (e: Event) => {
@@ -73,16 +78,22 @@ function Intro() {
     if (talking && ready && !leaving) return comeIn();
   }, [talking, ready, leaving]);
   useEffect(() => {
+    if (view !== 'story') return;
+    const t = setTimeout(told ? () => setView('new') : () => setTold(true), told ? STORY.fades : STORY.line * before.length + STORY.stays);
+    return () => clearTimeout(t);
+  }, [view, told]);
+  useEffect(() => {
     if (!open || leaving) return;
     if (opening === 'hire') input.current?.focus({ preventScroll: true });
     const swallow = (e: KeyboardEvent) => {
+      if (view === 'story' && !e.repeat) setTold(true);
       if (e.target === input.current || (e.target as Element | null)?.closest?.('.intro')) return;
       // The first press has work to do on its way.
       if (pressed) e.stopImmediatePropagation();
     };
     window.addEventListener('keydown', swallow, { capture: true });
     return () => window.removeEventListener('keydown', swallow, { capture: true });
-  }, [open, leaving, pressed, opening]);
+  }, [open, leaving, pressed, opening, view]);
   useEffect(() => {
     if (!leaving) return;
     const t = setTimeout(() => setOpen(false), 600);
@@ -111,7 +122,8 @@ function Intro() {
   // His shop loads while you read.
   const begin = () => {
     preloadShop();
-    setView('notice');
+    setTold(false);
+    setView('story');
   };
   const sign = (e: FormEvent) => {
     e.preventDefault();
@@ -128,11 +140,14 @@ function Intro() {
   const hero = (s: Save) => s.hero.name || config.player.name;
   return (
     <div
-      className={`intro ${leaving ? 'leaving' : ''} ${talking ? 'talk' : view === 'notice' ? 'reading' : 'title'} ${ready ? 'ready' : ''}`}
+      className={`intro ${leaving ? 'leaving' : ''} ${talking ? 'talk' : view === 'story' ? `story ${told ? 'told' : ''}` : 'title'} ${ready ? 'ready' : ''}`}
       onKeyDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
-      // No need to wait for him to look up.
-      onClick={() => talking && ready && beat === 'enter' && toBeat('hire')}
+      // No need to wait for the rest of it, or for him to look up.
+      onClick={() => {
+        if (view === 'story') setTold(true);
+        else if (talking && ready && beat === 'enter') toBeat('hire');
+      }}
     >
       <div className="intro-card">
         {talking && beat !== 'enter' && (
@@ -194,22 +209,12 @@ function Intro() {
             {stored === 'unreadable' && <p className="intro-note">Your old save can’t be read.</p>}
           </>
         )}
-        {view === 'notice' && (
-          <>
-            <p className="intro-line">{notice.before}</p>
-            <div className="intro-notice">
-              <h2>{notice.title}</h2>
-              {notice.lines.map((l) => (
-                <p key={l}>{l}</p>
-              ))}
-            </div>
-            <div className="intro-choices">
-              <button className="primary" autoFocus onClick={() => setView('new')}>
-                {notice.answer}
-              </button>
-            </div>
-          </>
-        )}
+        {view === 'story' &&
+          before.map((l, i) => (
+            <p key={l} className="intro-line" style={{ animationDelay: `${i * STORY.line + 400}ms` }}>
+              {l}
+            </p>
+          ))}
         {view === 'sure' && saved && (
           <>
             <div className="intro-title">New Game</div>

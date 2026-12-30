@@ -362,8 +362,8 @@ export type Saying = 'hire' | 'job' | 'world' | 'why' | 'bottle' | 'gate';
 export interface ZoneConfig {
   name: string;
   /** Scene-setting text shown once the world has loaded. */
-  /** How a new game begins: what the mage says, one thing after another, with your answer to each on the button. `{name}` is the one you gave. */
-  intro: { notice: { before: string; title: string; lines: string[]; answer: string }; says: Record<Saying, string>; answers: Record<Saying, string>; prompt: string };
+  /** How a new game begins: a few lines on black, `before` you meet him, and then what the mage says, one thing after another, with your answer to each on the button. `{name}` is the one you gave. */
+  intro: { before: string[]; says: Record<Saying, string>; answers: Record<Saying, string>; prompt: string };
   forest: Rect;
   /** The camp. Nothing comes in here that means any harm. */
   town: Rect & {

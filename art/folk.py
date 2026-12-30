@@ -69,6 +69,22 @@ def hands(c, skin, fist=None):
         skin_of(c, parts, 0.0055, 2, 800, lambda p, n: shade(skin, 0.95 + 0.3 * noise.noise(p * 40)), bone=hand)
 
 
+def pen_hand(c, skin):
+    """A second right hand, for holding a quill between finger and thumb. The game shows one or the other (src/client/scene/Shop.tsx)."""
+    m = lambda *p: (-p[0], p[1], p[2])
+    parts = [Lump("pen_r", m(0.332, 0.893, 0.045), (0.021, 0.046, 0.039)), Capsule("pen_r", m(0.325, 0.965, 0.028), 0.024, m(0.330, 0.915, 0.040), 0.024)]
+    for r, pts in (
+        (0.0088, [(0.338, 0.858, 0.016), (0.336, 0.828, 0.018), (0.318, 0.818, 0.022), (0.307, 0.834, 0.026)]),
+        (0.0094, [(0.338, 0.858, 0.0355), (0.337, 0.826, 0.038), (0.320, 0.811, 0.044), (0.306, 0.822, 0.050)]),
+        # Under the quill, then on it, and the thumb against it
+        (0.0094, [(0.338, 0.858, 0.055), (0.338, 0.824, 0.060), (0.324, 0.801, 0.069), (0.308, 0.794, 0.077)]),
+        (0.0090, [(0.338, 0.858, 0.0745), (0.341, 0.828, 0.0765), (0.334, 0.811, 0.079), (0.3225, 0.803, 0.0808)]),
+        (0.0115, [(0.322, 0.905, 0.066), (0.307, 0.868, 0.091), (0.3015, 0.812, 0.0935)]),
+    ):
+        parts += [Capsule("pen_r", m(*p), r, m(*q), r * 0.95) for p, q in zip(pts, pts[1:])]
+    skin_of(c, parts, 0.0050, 2, 1100, lambda p, n: shade(skin, 0.95 + 0.3 * noise.noise(p * 40)), bone="pen_r")
+
+
 def follow(p):
     """Skirts hang from the hips, and give a little to the knees."""
     t = min(0.45, max(0, (1.0 - p.z) * 0.7))
@@ -965,7 +981,7 @@ def mage():
     parts = trunk() + arms() + hero.leg_parts() + hero.head_parts()
     for side, s in (("l", 1), ("r", -1)):
         parts.append(Lump(f"hand_{side}", (s * 0.335, 0.87, 0.045), (0.038, 0.05, 0.05)))
-    c = Creature(BONES, parts, 0.018)
+    c = Creature(BONES + [("pen_r", "fa_r", (-0.325, 0.95, 0.03), (-0.335, 0.85, 0.05))], parts, 0.018)
     rnd = random.Random(77)
     hero.face(who, c)
     breeches(c, (0.050, 0.046, 0.050), (0.030, 0.022, 0.018), 0.44)
@@ -1022,6 +1038,7 @@ def mage():
             c.b.sheet(cuff, 30, 14, (lambda u, v: shade(lining, 0.8)) if inner else (lambda u, v: gold if v > 0.94 or 0.76 < v < 0.80 else lining if v > 0.80 else coat), 0.4)
         c.tie(f"fa_{side}")
     hands(c, who.skin)
+    pen_hand(c, who.skin)
 
     # Hair, swept back over the ears. The grey starts at the temples.
     line = lambda p: 0.077 - max(0, 1.806 - (1.61 + (p.z - 1.61) / 1.1)) * 1.02 + 0.010 * math.exp(-((p.x / 0.020) ** 2)) + p.y / 1.1

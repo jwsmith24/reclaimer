@@ -167,6 +167,11 @@ export class Rig {
     b.share *= 1 - weight;
   }
 
+  /** Shows or hides what hangs from a bone, by shrinking it to nothing. */
+  size(name: string, scale: number) {
+    this.bones.get(name)!.bone.scale.setScalar(scale);
+  }
+
   /** Where a point that sits on a bone at rest is now, in the world. */
   point(name: string, rest: THREE.Vector3, out: THREE.Vector3) {
     const b = this.bones.get(name)!;

@@ -31,12 +31,19 @@ const shoulder = new THREE.Vector3();
 const q = new THREE.Quaternion();
 const before = new THREE.Quaternion();
 const lean = new THREE.Quaternion();
+const about = new THREE.Quaternion();
+
+/** The turn that brings one direction to another, and then `roll` about where it now points. */
+function aim(out: THREE.Quaternion, from: THREE.Vector3, toward: THREE.Vector3, roll: number) {
+  out.setFromUnitVectors(rest.copy(from).normalize(), toward.normalize());
+  return out.premultiply(about.setFromAxisAngle(toward, roll));
+}
 
 /**
  * Bends an arm so that the wrist is at a point and the fingers point along `dir`. All in the body's own axes: x to its
- * left, y up, z the way it faces. `bow` is how far the body leans.
+ * left, y up, z the way it faces. `bow` is how far the body leans, and `roll` turns the hand about its fingers.
  */
-function reach(r: Rig, side: 'l' | 'r', wrist: THREE.Vector3, dir: THREE.Vector3, bow: number) {
+function reach(r: Rig, side: 'l' | 'r', wrist: THREE.Vector3, dir: THREE.Vector3, bow: number, roll = 0) {
   const s = side === 'l' ? -1 : 1;
   lean.setFromAxisAngle(X, bow);
   shoulder.copy(SHOULDER).setX(SHOULDER.x * s).sub(WAIST).applyQuaternion(lean).add(WAIST);
@@ -49,18 +56,21 @@ function reach(r: Rig, side: 'l' | 'r', wrist: THREE.Vector3, dir: THREE.Vector3
   elbow.set(-0.5 * s, -0.8, -0.35);
   elbow.addScaledVector(to, -elbow.dot(to)).normalize().multiplyScalar(Math.sqrt(Math.max(0, a * a - along * along))).addScaledVector(to, along);
   before.copy(lean);
-  const turn = (bone: string, from: THREE.Vector3, toward: THREE.Vector3) => {
-    q.setFromUnitVectors(rest.copy(from).normalize(), toward.normalize());
-    r.fade(bone, 1);
+  const turn = (bones: string[], from: THREE.Vector3, toward: THREE.Vector3, twist = 0) => {
+    aim(q, from, toward, twist);
     // Each bone turns on top of the one before it.
-    r.blend(bone, before.clone().invert().multiply(q), 1);
+    const step = before.clone().invert().multiply(q);
+    for (const bone of bones) {
+      r.fade(bone, 1);
+      r.blend(bone, step, 1);
+    }
     before.copy(q);
   };
   const mirrored = (v: THREE.Vector3) => rest.copy(v).setX(v.x * s).clone();
   const lower = to.clone().multiplyScalar(d).sub(elbow);
-  turn(`ua_${side}`, mirrored(UPPER_ARM), elbow.clone());
-  turn(`fa_${side}`, mirrored(FOREARM), lower);
-  turn(`hand_${side}`, FINGERS, dir.clone());
+  turn([`ua_${side}`], mirrored(UPPER_ARM), elbow.clone());
+  turn([`fa_${side}`], mirrored(FOREARM), lower);
+  turn(side === 'r' ? ['hand_r', 'pen_r'] : ['hand_l'], FINGERS, dir.clone(), roll);
 }
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -81,13 +91,23 @@ interface Bearing {
   aside: number;
   tilt: number;
   turn: number;
+  /** How far the right hand is turned palm down. */
+  roll: number;
   /** 1 while the quill is moving. */
   writes: number;
 }
 /** Hands flat on the counter, a little apart. */
 const LEFT = hand(0.24, 1.105, 0.44, -0.4, -0.12, 0.9);
 const RIGHT = hand(-0.24, 1.105, 0.44, 0.4, -0.12, 0.9);
-const WRITING: Bearing = { l: hand(0.27, 1.12, 0.46, -0.45, -0.15, 0.88), r: hand(-0.02, 1.155, 0.43, 0.2, -0.38, 0.9), bow: 0.2, down: 0.42, aside: 0.05, tilt: 0.04, turn: 0, writes: 1 };
+/** The hand that holds the quill (`pen_hand` in art/folk.py) at rest: its wrist, the point of the quill, and the way the quill leans from there. */
+const PEN = { wrist: v(-0.325, 0.95, 0.03), nib: v(-0.285, 0.772, 0.0754), up: v(-0.6, 0.75, 0.28).normalize() };
+/** Where the wrist goes for the point of the quill to be at `nib`. */
+function pointing(nib: THREE.Vector3, dir: THREE.Vector3, roll: number): Hand {
+  const turned = aim(new THREE.Quaternion(), FINGERS, dir.normalize(), roll);
+  return { at: nib.clone().sub(PEN.nib.clone().sub(PEN.wrist).applyQuaternion(turned)), dir };
+}
+const PALM_DOWN = -0.95;
+const WRITING: Bearing = { l: hand(0.27, 1.12, 0.46, -0.45, -0.15, 0.88), r: pointing(v(-0.06, 1.096, 0.6), v(0.3, -0.5, 0.8), PALM_DOWN), roll: PALM_DOWN, bow: 0.2, down: 0.42, aside: 0.05, tilt: 0.04, turn: 0, writes: 1 };
 
 /** What changes, and when, in seconds into each part. What isn't named stays as it was, and he eases from each to the next. */
 const ACTS: Record<Beat, [number, Partial<Bearing>][]> = {
@@ -96,7 +116,7 @@ const ACTS: Record<Beat, [number, Partial<Bearing>][]> = {
     [ENTRANCE.looks, { writes: 0 }],
     // Over the top of his spectacles, before he straightens up
     [ENTRANCE.looks + 0.35, { down: 0.02, aside: 0, tilt: -0.03 }],
-    [ENTRANCE.looks + 0.9, { bow: 0.1, r: hand(-0.14, 1.2, 0.44, 0.1, -0.1, 1) }],
+    [ENTRANCE.looks + 0.9, { bow: 0.1, roll: -0.5, r: hand(-0.16, 1.2, 0.42, 0.1, -0.1, 1) }],
   ],
   hire: [
     [0, { writes: 0, down: 0, aside: 0, bow: 0.07, tilt: 0 }],
@@ -106,8 +126,8 @@ const ACTS: Record<Beat, [number, Partial<Bearing>][]> = {
   ],
   job: [
     // Down goes the quill
-    [0, { r: hand(-0.27, 1.12, 0.42, 0.1, -0.2, 0.95), down: 0.22, aside: -0.2, writes: 0 }],
-    [0.9, { down: 0, aside: 0, r: hand(-0.25, 1.22, 0.4, 0.1, 0.15, 0.95) }],
+    [0, { r: hand(-0.27, 1.14, 0.42, 0.1, -0.3, 0.95), down: 0.22, aside: -0.2, writes: 0 }],
+    [0.9, { down: 0, aside: 0, roll: 0, r: hand(-0.25, 1.22, 0.4, 0.1, 0.15, 0.95) }],
     // The shelves behind him
     [1.6, { r: hand(-0.36, 1.33, 0.36, -0.55, 0.45, 0.7), aside: -0.3, tilt: 0.05, bow: 0.04 }],
     [3.2, { r: RIGHT, aside: 0, tilt: 0 }],
@@ -125,9 +145,9 @@ const ACTS: Record<Beat, [number, Partial<Bearing>][]> = {
     [6.6, { bow: 0.06, l: LEFT, tilt: 0.03 }],
   ],
   why: [
-    // Up at the one that hangs from the beams
-    [0.2, { down: -0.3, aside: 0.35, l: hand(0.3, 1.4, 0.38, 0.35, 0.75, 0.6), r: RIGHT, bow: 0, tilt: 0 }],
-    [2.0, { down: 0.1, aside: 0, l: LEFT, tilt: -0.05 }],
+    // Down the list in the book, with a finger on it
+    [0.2, { down: 0.4, aside: 0, l: hand(0.12, 1.13, 0.46, -0.3, -0.2, 0.9), r: RIGHT, bow: 0.14, tilt: 0.03 }],
+    [2.4, { down: 0, l: LEFT, bow: 0.06, tilt: -0.05 }],
     [3.2, { down: 0, r: hand(-0.24, 1.24, 0.46, 0.1, 0.25, 0.95), bow: 0.06, tilt: 0.02 }],
     [4.6, { r: RIGHT }],
     [5.6, { r: hand(-0.22, 1.19, 0.47, 0.1, 0.1, 1), bow: 0.09 }],
@@ -155,7 +175,7 @@ const ACTS: Record<Beat, [number, Partial<Bearing>][]> = {
 };
 
 const mix = THREE.MathUtils.lerp;
-const NUMBERS = ['bow', 'down', 'aside', 'tilt', 'turn', 'writes'] as const;
+const NUMBERS = ['bow', 'down', 'aside', 'tilt', 'turn', 'roll', 'writes'] as const;
 const copyOf = (b: Bearing): Bearing => ({ ...b, l: { at: b.l.at.clone(), dir: b.l.dir.clone() }, r: { at: b.r.at.clone(), dir: b.r.dir.clone() } });
 function toward(b: Bearing, goal: Bearing, k: number) {
   for (const n of NUMBERS) b[n] = mix(b[n], goal[n], k);
@@ -166,8 +186,12 @@ function toward(b: Bearing, goal: Bearing, k: number) {
 }
 
 /** Where the quill lies once he has put it down, from where he stands. */
-const PUT_DOWN = { at: v(-0.26, 1.075, 0.58), leans: new THREE.Quaternion().setFromEuler(new THREE.Euler(1.5, 0, 0.9)) };
-const HELD = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 0, 0.42));
+const PUT_DOWN = { at: v(-0.26, 1.075, 0.58), leans: new THREE.Quaternion().setFromEuler(new THREE.Euler(1.5, -0.9, 0, 'YXZ')) };
+/** How the quill sits in the hand at rest, with the end of the feather bending back over it. */
+const IN_HAND = (() => {
+  const back = v(0, -1, 0).addScaledVector(PEN.up, PEN.up.y).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(PEN.up.clone().cross(back), PEN.up, back));
+})();
 const QUILL = (() => {
   // A vane on either side of the shaft, bending back a little toward the end. The nib is at the origin.
   const at: number[] = [];
@@ -226,15 +250,18 @@ function Mage() {
     const free = (1 - b.writes) * THREE.MathUtils.smoothstep(b.r.at.y, 1.12, 1.25) * (beat === 'bottle' ? 0.25 : 1);
     wrist.add(rest.set(Math.sin(time * 1.3) * 0.012, Math.sin(time * 1.9) * 0.012, Math.sin(time * 0.8) * 0.01).multiplyScalar(free));
     reach(rig, 'l', b.l.at, b.l.dir, b.bow);
-    reach(rig, 'r', wrist, b.r.dir, b.bow);
+    reach(rig, 'r', wrist, b.r.dir, b.bow, b.roll);
     rig.settle(1);
 
     if (quill.current) {
       const down = beat !== 'enter' && beat !== 'hire' && (beat !== 'job' || t > 0.75);
       m.put = mix(m.put, +down, smoothing(dt, 9));
-      // Between finger and thumb
-      quill.current.position.copy(wrist).addScaledVector(b.r.dir, 0.115).add(rest.set(0.012, -0.045, 0)).lerp(PUT_DOWN.at, m.put);
-      quill.current.quaternion.slerpQuaternions(HELD, PUT_DOWN.leans, m.put);
+      // One hand for holding it, and another once he has let go
+      rig.size('pen_r', +(m.put < 0.12));
+      rig.size('hand_r', +(m.put >= 0.12));
+      const turned = aim(q, FINGERS, shoulder.copy(b.r.dir), b.roll);
+      quill.current.position.copy(PEN.nib).sub(PEN.wrist).applyQuaternion(turned).add(wrist).lerp(PUT_DOWN.at, m.put);
+      quill.current.quaternion.copy(turned).multiply(IN_HAND).slerp(PUT_DOWN.leans, m.put);
     }
     if (bottle.current) {
       const mine = beat === 'gate' ? THREE.MathUtils.smoothstep(t, 0, 0.55) : 0;

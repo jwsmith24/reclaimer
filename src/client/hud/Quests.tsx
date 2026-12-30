@@ -44,7 +44,7 @@ export function QuestBanner() {
         if (e.type === 'parcelOpened') {
           const { gift, note, brings } = order.lines.find((l) => l.material === e.material)!;
           // The gift itself is to be seen first.
-          return void setTimeout(add, GIFT.goes, { key: `order ${e.material}`, heading: e.all ? 'Order complete' : 'From the mage', name: gift, note, step: brings });
+          return void setTimeout(add, GIFT.goes, { key: `order ${e.material}`, heading: e.all ? 'You got the job' : 'From the mage', name: gift, note, step: brings });
         }
         if (e.type === 'built') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
       }),

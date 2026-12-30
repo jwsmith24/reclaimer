@@ -1,21 +1,20 @@
 {
   "name": "Thornwood",
   "intro": {
-    "notice": {
-      "before": "Everyone has heard of the magic shop on Lantern Lane. Its swords hum, its boots never get wet, and kings wait their turn like anybody else. You came to town looking for work, and this morning there was a notice on the shop’s door.",
-      "title": "Help Wanted",
-      "lines": ["Adventurer needed, to fetch unusual materials from unusual places.", "Must be handy with an axe. Must not mind weather, wolves, or being somewhere else entirely.", "Paid in enchanted goods. Ask inside."],
-      "answer": "Go in"
-    },
+    "before": [
+      "The mage once sold a king a lantern that burns moonlight, and a baker a broom that’s afraid of the dark.",
+      "Nobody asks what he makes them from. They’ve seen the mud on his floor, and it isn’t from around here.",
+      "This morning, he needs somebody new to track it in."
+    ],
     "says": {
-      "hire": "Ah, you’re here about the notice. The last three read it and kept walking. What do I call you?",
-      "job": "{name}. Good. Everything on these shelves is made from something that doesn’t grow in this world. So I open a gate to one where it does, and you go and get it.",
-      "world": "Today that’s the Thornwood. It’s all one forest, older than any kingdom here, and a few of its pines still have magic running in them. You’ll know them by the glow. The wood at the core is called heartwood.",
-      "why": "I’m building a ship that sails between the stars. The first one caught fire. Heartwood won’t burn, so I need twelve of it for the hull, and eight dark iron from the old mine there, for the nails. Bring me those and I’ll make something for you too.",
-      "bottle": "You’ll be there a while, so take this. It’s a camp. Pull the cork once you’re through, and do stand back.",
-      "gate": "That’s the Thornwood, just through there. I’d come along, but somebody has to hold the gate open. Anything you find, put it in the crate and I’ll have it here. Good luck."
+      "hire": "Ah, you’re here about the job. The last three took one look at the gate and remembered they had mothers. What do I call you?",
+      "job": "{name}. I’ll try to hold on to that. The work is simple. I open a gate to somewhere that isn’t here, you bring me back a piece of it, and you wipe your boots.",
+      "world": "When you’ve passed the interview. It’s called the Thornwood. The trees were old before there was anyone to name them, the wolves are always hungry, and an ogre has moved into the mine.",
+      "why": "Three redcaps, twelve heartwood from the pines that glow as if they’d swallowed a sunset, and eight dark iron from under the ogre. I’ve no use for any of it. I only want to see if you can fetch a thing and not die of it.",
+      "bottle": "That’s all. Here, have a camp. There’s a fire in there, and a tent, and a chest that sticks in the damp. Pull the cork once you’re through, and stand well back. It’s been in there a while.",
+      "gate": "There it is. Mind the step, it’s further than it looks. I’d come with you, but somebody has to hold the gate open, and you don’t know how. Whatever you find, leave it in the crate."
     },
-    "answers": { "hire": "That’s me", "job": "Where to?", "world": "What is it for?", "why": "I’ll do it", "bottle": "Take the bottle", "gate": "Step through" },
+    "answers": { "hire": "That’s me", "job": "When do I start?", "world": "What do I have to do?", "why": "Is that all?", "bottle": "Take the bottle", "gate": "Step through" },
     "prompt": "Your name"
   },
   "forest": {
@@ -896,7 +895,7 @@
       "seconds": 1.6,
       "coming": "A crate is coming through the gate. Open it."
     },
-    "thanks": "That’s everything. No new orders yet, so have a look around.",
+    "thanks": "That’s everything, and you’re alive. The job’s yours. No new orders yet, so have a look around.",
     "lines": [
       {
         "material": "redcap",
