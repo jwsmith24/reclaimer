@@ -11,7 +11,7 @@ const lathe = (at: [number, number][]) => new THREE.LatheGeometry(at.map(([r, y]
 const PROFILE = lathe([[0, 0.012], [0.07, 0.014], [0.106, 0.04], [0.114, 0.075], [0.1, 0.112], [0.066, 0.142], [0.037, 0.166], [0.03, 0.2], [0.032, 0.232], [0.05, 0.25]]);
 const DRINK = lathe([[0, 0.018], [0.066, 0.02], [0.1, 0.044], [0.107, 0.075], [0.098, 0.1], [0, 0.1]]);
 const COLOR: Record<string, string> = { healthPotion: '#c4321f', energyPotion: '#e8a91c', firePotion: '#ff5a14', fieryFlask: '#ff7a24' };
-const FED: Record<string, string> = { herb: '#8fb8a4', redcap: '#c23a28', glowcap: '#46e0b8', ember: '#e8641e', emberGland: '#ff9a3c' };
+const FED: Record<string, string> = { herb: '#8fb8a4', redcap: '#c23a28', glowcap: '#46e0b8', ember: '#e8641e', emberHeart: '#ff9a3c' };
 const PLAIN = new THREE.Color('#3c5a4a');
 
 /** About as tall as a forearm is long, standing on its origin. */

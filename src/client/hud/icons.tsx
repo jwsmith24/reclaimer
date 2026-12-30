@@ -227,7 +227,7 @@ export const StopperIcon = draw(
 export const HealthPotionIcon = bottle('#c0392b', '#ff9d8c');
 export const EnergyPotionIcon = bottle('#e0b02c', '#fff0a8');
 export const FirePotionIcon = bottle('#e8581c', '#ffd08a');
-export const GlandIcon = draw(
+export const EmberHeartIcon = draw(
   <g stroke={INK} strokeWidth="0.9">
     <path d="M12 3 Q11 6 8 7.4 Q3 10 3.4 15 Q4 21 11 21.4 Q19.6 21.6 20.6 15.4 Q21.2 9.6 15.8 7.4 Q13.4 6.2 12 3 Z" fill="#5a2418" />
     <path d="M12 9 Q7.4 11 7.4 15 Q8 18.6 12 18.6 Q16.6 18.4 16.8 14.6 Q16.4 11 12 9 Z" fill="#f2691e" stroke="none" />

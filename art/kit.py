@@ -20,7 +20,7 @@ def out_dir(name):
 
 
 # What a color can be the color of. src/client/scene/surfaces.ts gives each its shine and grain, in this order.
-SURFACES = ("plain", "skin", "cloth", "leather", "metal", "hair", "gloss", "wood", "bark", "stone", "bone", "fire")
+SURFACES = ("plain", "skin", "cloth", "leather", "metal", "hair", "gloss", "wood", "bark", "stone", "bone", "fire", "scorched")
 
 
 def of(surface, c):

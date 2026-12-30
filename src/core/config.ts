@@ -325,8 +325,8 @@ export interface VolcanoConfig {
     hurts: number; lavaHurts: number;
     warnAt: number; warning: string;
   };
-  /** What lives on the path and the floor, measured like the ore. */
-  spiders: { x: number; z: number; yaw: number }[];
+  /** Who still guards the path and the floor, measured like the ore. */
+  warriors: { x: number; z: number; yaw: number }[];
   nodes: { type: NodeType; x: number; z: number }[];
 }
 

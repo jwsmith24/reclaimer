@@ -5,7 +5,7 @@ import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isPotion, isRel
 import { dist, isFacing } from '../../core/world';
 import { bestAxe, bestPick, pickTier, cooldownOf, fishesLava, potionShare } from '../../core/skills';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, totalArmor } from '../../core/interact';
-import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, FirePotionIcon, GlandIcon, FieryFlaskIcon, DarkPickaxeIcon, DoorIcon, CampBottleIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, FirePotionIcon, EmberHeartIcon, FieryFlaskIcon, DarkPickaxeIcon, DoorIcon, CampBottleIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, openFlask, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -282,7 +282,7 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   firePotion: <FirePotionIcon />,
   cinderback: <CinderbackIcon />,
   searedCinderback: <SearedFishIcon />,
-  emberGland: <GlandIcon />,
+  emberHeart: <EmberHeartIcon />,
   fieryFlask: <FieryFlaskIcon />,
   silk: <SilkIcon />,
   heartwood: <HeartwoodIcon />,
@@ -336,7 +336,7 @@ const MAT_NAME = {
   trout: 'Trout',
   moonfin: 'Moonfin',
   cinderback: 'Cinderback',
-  emberGland: 'Ember Gland',
+  emberHeart: 'Ember Heart',
   arrow: config.items.ammo.arrow.name,
   ...Object.fromEntries(SUPPLIES.map((x) => [x, config.items.supplies[x].name])),
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
@@ -501,7 +501,7 @@ function EquipmentPanel() {
 const waiting = (e: EnemyEntity) => e.state === 'idle' && !!config.enemies.types[e.enemyType].riseSeconds;
 
 /** Height of the name over each creature. */
-const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, goblinArcher: 1.75, brute: 2.6, zombie: 2.25, spider: 1.75, woodSpider: 1.75, cinderSpider: 1.85 };
+const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, goblinArcher: 1.75, brute: 2.6, zombie: 2.25, spider: 1.75, woodSpider: 1.75, ashenWarrior: 2.75 };
 
 export function Nameplates() {
   const plates = useGame((s) => {

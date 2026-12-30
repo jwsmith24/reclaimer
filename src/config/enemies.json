@@ -258,22 +258,37 @@
         }
       ]
     },
-    "cinderSpider": {
-      "name": "Cinder Spider",
-      "health": 160,
-      "damageMin": 11,
-      "damageMax": 15,
-      "swingIntervalSeconds": 1.7,
-      "speed": 5,
-      "radius": 0.8,
-      "attackRange": 1.5,
-      "aggroRadius": 7.5,
+    "ashenWarrior": {
+      "name": "Ashen Warrior",
+      "health": 190,
+      "damageMin": 12,
+      "damageMax": 16,
+      "swingIntervalSeconds": 2.2,
+      "speed": 4.6,
+      "radius": 0.55,
+      "attackRange": 1.8,
+      "aggroRadius": 8,
       "leashDistance": 26,
       "respawnSeconds": 240,
       "wanderRadius": 3,
+      "specials": [
+        {
+          "id": "cinderCleave",
+          "name": "Cinder Cleave",
+          "interruptible": true,
+          "staggerSeconds": 2,
+          "intervalSeconds": 11,
+          "firstAfterSeconds": 5,
+          "castSeconds": 2,
+          "damageMultiplier": 2.5,
+          "startRange": 2.6,
+          "range": 3.2,
+          "coneDegrees": 120
+        }
+      ],
       "loot": [
         {
-          "item": "emberGland",
+          "item": "emberHeart",
           "chance": 0.5,
           "min": 1,
           "max": 1

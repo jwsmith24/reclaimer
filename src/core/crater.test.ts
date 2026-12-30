@@ -145,8 +145,8 @@ describe('what the crater has for those who come prepared', () => {
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', hp: 0, respawnAt: null });
   };
 
-  it('has spiders where they can be walked up to', () => {
-    const them = Object.values(game.state.entities).filter((e) => e.type === 'enemy' && e.enemyType === 'cinderSpider');
+  it('has warriors where they can be walked up to', () => {
+    const them = Object.values(game.state.entities).filter((e) => e.type === 'enemy' && e.enemyType === 'ashenWarrior');
     expect(them).toHaveLength(5);
     for (const e of them) expect(dist(game.world.resolve(e.pos, 0.8), e.pos)).toBeLessThan(0.05);
   });
@@ -176,7 +176,7 @@ describe('what the crater has for those who come prepared', () => {
     expect([...caught].sort()).toEqual(['cinderback', 'ember']);
   });
 
-  it('gives up a gland that lets the flask make fire potions, which keep the heat off', () => {
+  it('gives up a heart that lets the flask make fire potions, which keep the heat off', () => {
     quiet();
     const { stash } = game.state;
     const make = (output: 'fieryFlask' | 'firePotion') => {
@@ -188,13 +188,14 @@ describe('what the crater has for those who come prepared', () => {
     p().upgrades = ['thirstyFlask'];
     p().pos = game.world.resolve({ x: (game.state.entities.stash as { pos: Vec2 }).pos.x + 1.5, z: (game.state.entities.stash as { pos: Vec2 }).pos.z }, 0.4);
     game.state.flags.volcanoSeen = true;
-    Object.assign(stash, { ember: 5, herb: 5, emberGland: 1 });
+    Object.assign(stash, { ember: 5, herb: 5, emberHeart: 1 });
     make('firePotion');
     expect(p().bag.some((s) => s?.item === 'firePotion')).toBe(false);
     make('fieryFlask');
     expect(p().upgrades).toContain('fieryFlask');
     make('firePotion');
-    expect(p().bag).toContainEqual({ item: 'firePotion', count: 2 });
+    // Putting the heart in taught enough alchemy for one more than the usual two.
+    expect(p().bag).toContainEqual({ item: 'firePotion', count: 3 });
 
     const heatOf = (drink: boolean) => {
       p().pos = inCrater({ x: 20, z: 1 });
@@ -206,6 +207,9 @@ describe('what the crater has for those who come prepared', () => {
     };
     const bare = heatOf(false);
     expect(heatOf(true)).toBeCloseTo(bare * 0.3, 2);
+    // Somewhere cool, or the heat would have the last word
+    p().pos = inCrater(onPath(0.15));
+    p().heat = 0;
     run(60);
     expect(told('Your fire potion has worn off.')).toBe(true);
   });

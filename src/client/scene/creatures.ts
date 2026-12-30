@@ -27,7 +27,7 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useGltf } from './assets';
 import { forestMaterial } from './Forest';
-import { SURFACE, surfaceMaterial } from './surfaces';
+import { isHot, SURFACE, surfaceMaterial } from './surfaces';
 
 export type Angles = [x: number, y: number, z: number];
 
@@ -87,7 +87,7 @@ export class Rig {
       if (!m.isMesh) return;
       if (m.name.endsWith(LIGHT)) return void light.set(m.name.slice(0, -LIGHT.length), m);
       this.meshes.push(m);
-      m.material = m.geometry.hasAttribute(SURFACE) ? surfaceMaterial((m.material as THREE.MeshStandardMaterial).normalMap) : forestMaterial(0, false, RIM);
+      m.material = m.geometry.hasAttribute(SURFACE) ? surfaceMaterial((m.material as THREE.MeshStandardMaterial).normalMap, isHot(m.geometry)) : forestMaterial(0, false, RIM);
       m.castShadow = true;
       m.receiveShadow = true;
       m.frustumCulled = false;
@@ -446,10 +446,13 @@ export function poseOgre(r: Rig, m: Motion, body: THREE.Object3D) {
 export const goblinStride = (speed: number) => mix(1.05, 2.2, smooth(speed, 1.6, 3.6));
 export const ZOMBIE_STRIDE = 1.9;
 
+export const warriorStride = (speed: number) => mix(1.5, 2.9, smooth(speed, 1.6, 3.8));
+
 /** The bottoms of their feet at rest: heel and toe of each. */
 const soles = (x: number, heel: number, toe: number): [string, THREE.Vector3][] =>
   [['ft_l', x], ['ft_r', -x]].flatMap(([bone, x]) => [heel, toe].map((z) => [bone, new THREE.Vector3(x as number, 0, z)] as [string, THREE.Vector3]));
 export const GOBLIN_SOLES = soles(0.13, -0.06, 0.15);
+export const WARRIOR_SOLES = soles(0.113, -0.07, 0.15);
 export const OGRE_SOLES = soles(0.64, -0.17, 0.69);
 
 /** A goblin with a bow: draws it as the hero does his, and otherwise goes about like the rest of them. */
@@ -542,6 +545,66 @@ export function poseGoblin(r: Rig, m: Motion, body: THREE.Object3D) {
   }
   body.rotation.set(0, 0, Math.sin(m.time * 7) * 0.12 * r.ease('reel', m.reeling ? 1 : 0, 8, m.dt));
   body.position.set(0, rise * 0.53 + pulse(m.sinceSwing, 340) * 0.12, through(m.sinceSwing / 560, [[0, 0], [0.28, 0.38], [1, 0]]));
+}
+
+/** A foundry guard: drilled, upright and in no hurry, shield first. The clips are the hero's, whose size it is. */
+export function poseWarrior(r: Rig, m: Motion, body: THREE.Object3D) {
+  if (m.sinceDeath !== null) {
+    if (m.felled) lieDown(r, FLY_BACK, m.sinceDeath / 2500, 1, body, through(m.sinceDeath / 2500, [[0.02, 0], [0.17, 0.9], [0.33, 0]]));
+    else lieDown(r, FALL_BACK, 0.06 + m.sinceDeath / 2200, 1, body);
+    r.turn('jaw', 0.45);
+    return;
+  }
+  const go = smooth(m.speed, 0.05, 0.9);
+  const run = smooth(m.speed, 1.8, 3.8);
+  const fight = r.ease('fight', m.fighting ? 1 : 0, 6, m.dt);
+  const phase = m.stride * Math.PI * 2;
+  let rise = 0;
+  const gaits = [
+    [IDLE, m.time / 7, (1 - go) * (1 - fight)], [GUARD, m.time / 2.4, (1 - go) * fight],
+    [WALK, m.stride, go * (1 - run)], [RUN, m.stride, go * run],
+  ] as const;
+  for (const [clip, t, k] of gaits) if (k > 0.01) rise += k * play(r, clip, t, k);
+  // The weight of the plate rolls from side to side as it walks.
+  r.turn('chest', 0.03, 0, Math.sin(phase) * 0.045 * go);
+  // Shield up in front once it has seen you, and arms held clear of the scales on its thighs
+  r.turn('ua_l', -0.35 * fight * (1 - 0.5 * run), 0, 0.12);
+  r.turn('fa_l', -0.45 * fight);
+  r.turn('shield', 1.35 * Math.max(fight, run));
+  r.turn('ua_r', 0, 0, -0.12);
+  // Its head turns slowly, all the way to one side and then the other. The jaw hangs, and clacks when it fights.
+  const look = through(THREE.MathUtils.euclideanModulo(m.time / 11, 1), [[0.05, 0], [0.18, 0.7], [0.42, 0.7], [0.58, -0.6], [0.82, -0.6], [0.95, 0]]);
+  r.turn('head', 0.05 * (1 - fight), look * (1 - fight) * (1 - run), 0);
+  r.turn('jaw', 0.05 + fight * (0.1 + 0.08 * Math.max(0, Math.sin(m.time * 7) * Math.sin(m.time * 1.7))));
+  const t = m.sinceSwing / 760;
+  if (t < 1) {
+    const [from, lands, to] = m.swings % 2 ? BACKHAND : FOREHAND;
+    const k = through(t, [[0, 0], [0.12, 1], [0.7, 1], [1, 0]]);
+    const at = play(r, SLASH, through(t, [[0, from], [0.24, lands], [1, to]]), k, { over: true, upper: go > 0.5 });
+    if (go <= 0.5) rise = mix(rise, at, k);
+    r.turn('jaw', 0.3 * k);
+  }
+  // Cinder Cleave: the sword goes up and back over the shoulder, and comes down through everything in front.
+  if (m.cast) {
+    const t = smooth(m.cast.progress, 0, 0.7);
+    const shake = m.cast.progress > 0.6 ? Math.sin(m.time * 45) * 0.02 : 0;
+    r.turn('spine', -0.1 * t, -0.2 * t);
+    r.turn('chest', -0.2 * t + shake, -0.35 * t);
+    r.turn('head', 0.2 * t, 0.5 * t);
+    r.turn('jaw', 0.45 * t);
+    r.turn('ua_r', -2.3 * t, 0, -0.25 * t);
+    r.turn('fa_r', -0.7 * t);
+  }
+  const slam = through(m.sinceSlam / 800, [[0, 0], [0.12, 1], [0.45, 1], [1, 0]]);
+  if (slam > 0 && !m.cast) {
+    r.turn('spine', 0.28 * slam, 0.2 * slam);
+    r.turn('chest', 0.35 * slam, 0.3 * slam);
+    r.turn('head', -0.4 * slam);
+    r.turn('ua_r', -0.7 * slam, 0, 0.35 * slam);
+    r.turn('jaw', 0.4 * slam);
+  }
+  body.rotation.set(0, 0, Math.sin(m.time * 5) * 0.1 * r.ease('reel', m.reeling ? 1 : 0, 8, m.dt));
+  body.position.set(0, rise, through(m.sinceSwing / 760, [[0, 0], [0.24, 0.3], [1, 0]]));
 }
 
 const ZOMBIE_IDLE = loadClip(zombieIdleClip);

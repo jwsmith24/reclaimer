@@ -205,7 +205,7 @@
       {
         "output": "fieryFlask",
         "input": {
-          "emberGland": 1,
+          "emberHeart": 1,
           "ember": 2
         },
         "xp": 60,

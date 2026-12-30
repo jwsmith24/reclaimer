@@ -901,8 +901,8 @@ export class Game {
   private dropLoot(t: EnemyEntity, killer: PlayerEntity) {
     t.loot = [];
     for (const l of this.cfg.enemies.types[t.enemyType].loot ?? []) {
-      // One gland is all the flask has room for.
-      if (l.item === 'emberGland' && killer.upgrades.includes('fieryFlask')) continue;
+      // One heart is all the flask has room for.
+      if (l.item === 'emberHeart' && killer.upgrades.includes('fieryFlask')) continue;
       if (this.rand() < l.chance) t.loot.push({ item: l.item, count: this.randInt(l.min, l.max) });
     }
     const chance = this.cfg.abilities.abilities.shoot.arrowRecoverChance ?? 0;
@@ -2108,7 +2108,7 @@ export class Game {
         this.state.stash.mudwhisker += 4;
         this.state.stash.moonfin += 2;
         this.state.stash.cinderback += 2;
-        this.state.stash.emberGland += 1;
+        this.state.stash.emberHeart += 1;
         this.fit(p, 'fishingRod');
         this.fit(p, 'thirstyFlask');
         for (const x of SUPPLIES) this.state.stash[x] += 5;

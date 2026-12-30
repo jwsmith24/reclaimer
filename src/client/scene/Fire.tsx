@@ -144,6 +144,16 @@ let shared: ReturnType<typeof pieces> | undefined;
 
 const unseen = () => null;
 
+/** Two sheets of the same flame, a meter high, for something that is on fire. It goes wherever its group does. */
+export function Alight() {
+  const p = useMemo(() => (shared ??= pieces()), []);
+  useFrame(({ clock, scene }) => {
+    time.value = clock.elapsedTime;
+    if (scene.fog instanceof THREE.Fog) p.mist.value.set(scene.fog.near, scene.fog.far);
+  });
+  return [0, 1].map((i) => <mesh key={i} geometry={p.sheet} material={p.flames[i]} scale={[SHEETS[i][2], SHEETS[i][3], 1]} renderOrder={i + 1} frustumCulled={false} raycast={unseen} />);
+}
+
 /** A fire about a meter high, standing on the origin. */
 export function Flames() {
   const p = useMemo(() => (shared ??= pieces()), []);
