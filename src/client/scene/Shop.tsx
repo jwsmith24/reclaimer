@@ -8,6 +8,7 @@ import { beatTime, comeOut, ENTRANCE, OPENING, type Beat } from '../opening';
 import { setUi, uiStore, useUi } from '../store';
 import { smoothing, view } from './common';
 import { useRig, type Rig } from './creatures';
+import { poseFace } from './face';
 import { useGltf } from './assets';
 import { Bottle } from './Bottle';
 import { geometryOf, OwnModel } from './Forest';
@@ -174,6 +175,8 @@ const ACTS: Record<Beat, [number, Partial<Bearing>][]> = {
   through: [[0, {}]],
 };
 
+/** For `poseFace`: nothing to fight. */
+const CALM = { pace: 0, drawn: false, bearing: 0, windUp: null, aim: null, special: false, sinceSwing: Infinity, sinceHit: Infinity };
 const mix = THREE.MathUtils.lerp;
 const NUMBERS = ['bow', 'down', 'aside', 'tilt', 'turn', 'roll', 'writes'] as const;
 const copyOf = (b: Bearing): Bearing => ({ ...b, l: { at: b.l.at.clone(), dir: b.l.dir.clone() }, r: { at: b.r.at.clone(), dir: b.r.dir.clone() } });
@@ -236,6 +239,10 @@ function Mage() {
     rig.turn('chest', b.bow * 0.5 - breath, b.aside * 0.2, Math.sin(time * 0.5 + 0.6) * 0.012);
     rig.turn('neck', b.down * 0.4 - b.bow * 0.35, b.aside * 0.3, b.tilt * 0.4);
     rig.turn('head', b.down * 0.6 - b.bow * 0.35 + nod, b.aside * 0.5 + Math.sin(time * 0.43) * 0.03 * (1 - b.writes), b.tilt * 0.6 + Math.sin(time * 0.9) * 0.02 * says);
+
+    // He looks at whoever he is talking to, and down at the page. No words can be heard, so his mouth only has to keep moving.
+    poseFace(rig, { ...CALM, time, dt, busy: b.writes > 0.5 || b.down > 0.2 });
+    rig.turn('jaw', says * (0.02 + 0.1 * Math.max(0, Math.sin(time * 15) * 0.6 + Math.sin(time * 9.3 + 1) * 0.5) * (0.6 + 0.4 * Math.sin(time * 2.1))));
 
     // Along the line in small strokes, and back to start the next one
     line.current += dt * b.writes;
