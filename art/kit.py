@@ -316,9 +316,9 @@ def painted():
 def embossed(relief):
     """The same with a relief, which goes where a normal map would."""
     m = painted().copy()
-    size = len(relief)
-    im = bpy.data.images.new("relief", size, size, float_buffer=False, is_data=True)
-    im.pixels.foreach_set(np.dstack([relief[::-1], np.ones((size, size))]).astype("f").ravel())
+    tall, wide = relief.shape[:2]
+    im = bpy.data.images.new("relief", wide, tall, float_buffer=False, is_data=True)
+    im.pixels.foreach_set(np.dstack([relief[::-1], np.ones((tall, wide))]).astype("f").ravel())
     im.pack()
     nodes, links = m.node_tree.nodes, m.node_tree.links
     picture, lean = nodes.new("ShaderNodeTexImage"), nodes.new("ShaderNodeNormalMap")
@@ -415,14 +415,20 @@ def boulder(b, seed, sx, sy, h, cuts, sub=3, at=(0, 0, 0)):
 
 def stave(b, at, along, back, color, wrap, half=0.68, wear=0.0):
     """A yew bow without its string: `along` is up the bow, `back` faces what it is aimed at."""
-    n = 16
+    n = 28
     pts, rads = [], []
     for i in range(n + 1):
         t = i / n * 2 - 1
         bend = -0.17 * abs(t) ** 1.8 + 0.055 * max(0, abs(t) - 0.86) / 0.14
         pts.append(at + along * t * half + back * bend)
-        rads.append(0.019 * (1 - 0.55 * abs(t) ** 1.5))
-    b.tube(pts, rads, 7, color, wear)
-    g = [at + along * y for y in (-0.075, -0.06, 0.06, 0.075)]
-    b.tube(g, [0.019, 0.024, 0.024, 0.019], 8, wrap)
+        rads.append(0.0195 * (1 - 0.60 * abs(t) ** 1.4) * (1 + (0.10 if i in (6, 19) else 0)))
+    b.tube(pts, rads, 9, color, wear)
+    # A thong wound round the grip, thickest where the arrow rests
+    g = [-0.078 + 0.156 * i / 26 for i in range(27)]
+    b.tube([at + along * y for y in g], [(0.0205 if i in (0, 26) else 0.0235 + 0.0016 * (i % 2)) + 0.003 * max(0, y / 0.078) ** 6 for i, y in enumerate(g)], 9, wrap)
+    for y in (-0.42, -0.24, 0.24, 0.42):  # bindings along the limbs
+        t = y / half
+        q = at + along * y - back * 0.17 * abs(t) ** 1.8
+        r = 0.0195 * (1 - 0.60 * abs(t) ** 1.4)
+        b.tube([q + along * d for d in (-0.012, -0.010, -0.004, 0.004, 0.010, 0.012)], [r, r + 0.0022, r + 0.0030, r + 0.0022, r + 0.0030, r], 9, shade(wrap, 1.3))
     return pts[0], pts[-1]

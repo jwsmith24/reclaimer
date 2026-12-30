@@ -15,7 +15,7 @@ import { ForestModel, light } from './Forest';
 import { Glowcaps } from './Mine';
 import { nodeTurn } from './Work';
 import { FlaskAtWork } from './Flask';
-import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, GRIP, ROD_END, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
+import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, ROD_END, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
 import { poseFace } from './face';
 import { rodTip } from './Fishing';
 import { poseSpider, spiderStride } from './spider';
@@ -141,27 +141,12 @@ export const contactShadow = () => {
 };
 
 
-/** For the forge and for putting up the camp. It lies along z, held near the end. */
-function makeHammer() {
-  const group = new THREE.Group();
-  const haft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.5, 7).rotateX(Math.PI / 2).translate(0, 0, 0.16), new THREE.MeshLambertMaterial({ color: '#6b4a2c' }));
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.17, 0.08).translate(0, 0, 0.4), new THREE.MeshLambertMaterial({ color: '#6f757c' }));
-  group.add(haft, head);
-  group.traverse((o) => {
-    o.castShadow = true;
-    o.raycast = () => {};
-  });
-  group.visible = false;
-  return group;
-}
-
 function PlayerModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
   const rig = useRig('hero.glb');
   const shadow = useMemo(contactShadow, []);
   const arrow = useArrow();
-  const hammer = useMemo(makeHammer, []);
   const flask = useRef<THREE.Group>(null);
   const glow = useRef<THREE.Mesh>(null);
   const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, kneltAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'], beat: 0, lit: false });
@@ -366,11 +351,6 @@ function PlayerModel({ id }: { id: string }) {
       flask.current.rotation.y = controller.yaw;
     }
     if (gather === 'fish') rig.point('hand_r', ROD_END, rodTip);
-    hammer.visible = gather === 'forge' || gather === 'build';
-    if (hammer.visible) {
-      rig.point('hand_r', GRIP[0], hammer.position);
-      hammer.lookAt(rig.point('hand_r', GRIP[1], nockTo));
-    }
     // The waystone at work: a ring of light opens around the hero, and takes them.
     const leaving = p.cast?.ability === 'waystone' ? castProgress(p.cast) : 0;
     if (glow.current && m.lit !== leaving > 0) {
@@ -386,7 +366,6 @@ function PlayerModel({ id }: { id: string }) {
   return (
     <>
     <primitive object={arrow} />
-      <primitive object={hammer} />
       <group ref={flask} visible={false}>
         <FlaskAtWork />
       </group>

@@ -1,4 +1,4 @@
-"""Bakes a Mixamo clip onto the hero's bones, as the angles src/client/scene/hero.ts plays.
+"""Bakes a recorded clip onto the hero's bones, as the angles src/client/scene/hero.ts plays: one from Mixamo, or from Quaternius' Universal Animation Library.
 
 Download the clip from Mixamo as FBX ("without skin" is enough), then from the repo root:
 
@@ -8,6 +8,11 @@ A number after the name keeps only every so many frames, enough for slow clips: 
 The word `once` keeps a clip from being treated as a loop even if it ends as it began: attacks, say.
 That writes src/client/scene/clips/run.json. Keep the FBX itself out of the repo: Mixamo's terms
 let a game ship its animations, but not hand out the original files.
+
+The Universal Animation Library (CC0, https://opengameart.org/content/universal-animation-library) is one file
+of many clips. Give the .glb made for Godot, and then the name of the clip in it after an `@`:
+
+    uv run --python 3.13 --with bpy==5.3.1 --with numpy art/mixamo.py library.glb@Idle_Talking_Loop talk 2
 """
 import json
 import math
@@ -19,6 +24,7 @@ from mathutils import Matrix, Vector as V
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 source, name, *more = sys.argv[1:]
+source, _, chosen = source.partition("@")
 ONCE = "once" in more
 STEP = next((int(m) for m in more if m.isdigit()), 1)
 
@@ -28,7 +34,16 @@ for s, side in (("l", "Left"), ("r", "Right")):
     BONES += [(f"ua_{s}", f"{side}Arm", "chest"), (f"fa_{s}", f"{side}ForeArm", f"ua_{s}"), (f"hand_{s}", f"{side}Hand", f"fa_{s}")]
     BONES += [(f"th_{s}", f"{side}UpLeg", "hips"), (f"sh_{s}", f"{side}Leg", f"th_{s}"), (f"ft_{s}", f"{side}Foot", f"sh_{s}")]
 
-# Mixamo rests with its arms straight out; ours hang. Which way each of our arm bones points at rest:
+if chosen:
+    # The first library names its bones one way, and the second as Unreal does
+    NAMES = {"Hips": ("DEF-hips", "pelvis"), "Spine1": ("DEF-spine.002", "spine_02"), "Spine2": ("DEF-spine.003", "spine_03"), "Neck": ("DEF-neck", "neck_01"), "Head": ("DEF-head", "Head"),
+             "Arm": ("DEF-upper_arm", "upperarm"), "ForeArm": ("DEF-forearm", "lowerarm"), "Hand": ("DEF-hand", "hand"), "UpLeg": ("DEF-thigh", "thigh"), "Leg": ("DEF-shin", "calf"), "Foot": ("DEF-foot", "foot")}
+
+    def theirs(m, second):
+        side = next((k for k in ("Left", "Right") if m.startswith(k)), "")
+        return NAMES[m[len(side):]][second] + (side and (f"_{side[0].lower()}" if second else f".{side[0]}"))
+
+# Both rest with their arms straight out; ours hang. Which way each of our arm bones points at rest:
 HANG = {"ua": (0.075, -0.26, -0.01), "fa": (0.055, -0.24, 0.05), "hand": (0.055, -0.24, 0.05)}
 HIPS = 0.98  # height of the hero's hips
 
@@ -36,9 +51,22 @@ HIPS = 0.98  # height of the hero's hips
 AXES = Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0)))
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.fbx(filepath=source)
-rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
-prefix = next(b.name for b in rig.data.bones if b.name.endswith("Hips"))[: -len("Hips")]
+if chosen:
+    bpy.context.scene.render.fps = 30
+    bpy.ops.import_scene.gltf(filepath=source)
+    rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    for track in rig.animation_data.nla_tracks:
+        track.mute = True
+    rig.animation_data.action = next(a for a in bpy.data.actions if a.name.split(".")[0].removesuffix("_Rig") == chosen)
+    rig.animation_data.action_slot = rig.animation_data.action.slots[0]
+    second = "pelvis" in rig.data.bones
+    BONES = [(b, theirs(m, second), parent) for b, m, parent in BONES]
+    prefix, HIPS_BONE = "", theirs("Hips", second)
+else:
+    bpy.ops.import_scene.fbx(filepath=source)
+    rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    HIPS_BONE = next(b.name for b in rig.data.bones if b.name.endswith("Hips"))
+    prefix = HIPS_BONE[: -len("Hips")]
 first, last = (round(f) for f in rig.animation_data.action.frame_range)
 frames = range(first, last + 1)
 
@@ -56,7 +84,7 @@ for b, _, _ in BONES:
         x, y, z = HANG[b[:-2]]
         fix[b] = V((s * x, y, z)).rotation_difference(V((s, 0, 0))).to_matrix()
 
-tall = (rig.matrix_world @ rig.data.bones[prefix + "Hips"].head_local).z
+tall = (rig.matrix_world @ rig.data.bones[HIPS_BONE].head_local).z
 out = {b: [] for b, _, _ in BONES}
 seam = {}
 rise, travel = [], []
@@ -71,7 +99,7 @@ for f in frames:
         if out[b]:  # never jump a whole turn between frames
             a = [x + math.tau * round((p - x) / math.tau) for x, p in zip(a, out[b][-1])]
         out[b].append(a)
-    at = rig.matrix_world @ rig.pose.bones[prefix + "Hips"].head
+    at = rig.matrix_world @ rig.pose.bones[HIPS_BONE].head
     rise.append((at.z / tall - 1) * HIPS)
     travel.append((at.x, -at.y))
 

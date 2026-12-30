@@ -193,6 +193,11 @@ export class Rig {
     return out.copy(rest).applyMatrix4(b.unbind).applyMatrix4(b.bone.matrixWorld);
   }
 
+  /** A bone, and how it lies in the body at rest, for moving it further once the pose has settled. */
+  joint(name: string): { bone: THREE.Object3D; world: THREE.Quaternion } {
+    return this.bones.get(name)!;
+  }
+
   /** Height of the lowest of some points, given where they sit on their bones at rest. */
   lowest(points: [string, THREE.Vector3][]) {
     this.root.updateMatrixWorld(true);
