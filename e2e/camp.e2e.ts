@@ -457,8 +457,6 @@ test('it is hot on the floor of the crater, and there is ore to be had there', a
     const { game } = window.__reclaimer;
     // Time enough, whenever the lava last rose
     game.cfg.zone.volcano.swell.by = 0;
-    // One of them stands near the ore, and would put a stop to the digging
-    game.cfg.enemies.types.ashenWarrior.aggroRadius = 0;
     game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'giveTools', metal: 'darkIron' } });
     game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'craterFloor' } });
   });

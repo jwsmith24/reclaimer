@@ -15,8 +15,6 @@ interface Surface {
   sky: number;
   /** How far the light reaches round into the shade, as it does through skin. */
   soft?: number;
-  /** 1 glows along its cracks, and 2 all over. */
-  hot?: number;
   /** How brightly the edges catch the sky. */
   rim: number;
   /** How much of each pattern in the grain shows: threads, pebbles and blotches. */
@@ -38,14 +36,9 @@ const SURFACES: Surface[] = [
   { rough: 0.95, sky: 0.1, rim: 0.12, blotch: 0.4 }, // bark
   { rough: 0.8, sky: 0.2, rim: 0.12, pebble: 0.5, blotch: 0.4 }, // stone
   { rough: 0.55, sky: 0.25, rim: 0.12, blotch: 0.3 }, // bone
-  { rough: 1, sky: 0, rim: 0, blotch: 0.9, hot: 2 }, // fire
-  { rough: 0.5, metal: 0.5, sky: 1, rim: 0.3, blotch: 0.5, hot: 1 }, // scorched: plate with fire in its cracks
 ];
 
 const floats = (of: (s: Surface) => number) => SURFACES.map((s) => of(s).toFixed(3)).join(', ');
-
-/** Whether any of a model is hot: the last two of them are. */
-export const isHot = (g: THREE.BufferGeometry) => (g.getAttribute(SURFACE).array as ArrayLike<number> & { some(f: (n: number) => boolean): boolean }).some((n) => n > SURFACES.length - 2.5);
 
 /** How wide one tile of the grain is on a model, in meters, and in pixels. */
 const TILE = 0.11;
@@ -135,8 +128,7 @@ vec3 raised(vec3 n, float height, vec3 at) {
 const VARYINGS = /* glsl */ `
 varying vec3 vRest;
 varying vec3 vRestNormal;
-varying float vHot;
-  varying vec4 vLook; // rough, metal, soft, rim
+varying vec4 vLook; // rough, metal, soft, rim
 varying vec4 vGrain; // weave, pebble, blotch, and how much of the sky it mirrors
 `;
 
@@ -179,8 +171,7 @@ vec3 leaned(vec3 n, vec2 lean, vec3 at) {
  * Vertex-colored material for models that say what they are made of. The grain is laid on the pose at rest, so it moves with the body.
  * `relief` is finer than the points of the model: which way the skin leans, and in blue how far into a crease it is (art/sculpt.py).
  */
-/** `burns` is for those with something `hot` on them. */
-export function surfaceMaterial(relief: THREE.Texture | null = null, burns = false): THREE.MeshStandardMaterial {
+export function surfaceMaterial(relief: THREE.Texture | null = null): THREE.MeshStandardMaterial {
   grain.value ??= makeGrain();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
@@ -194,7 +185,6 @@ export function surfaceMaterial(relief: THREE.Texture | null = null, burns = fal
       ${relief ? 'varying vec2 vRelief;' : ''}
       ${VARYINGS}
       const float ROUGH[${SURFACES.length}] = float[](${floats((x) => x.rough)});
-      const float HOT[${SURFACES.length}] = float[](${floats((x) => x.hot ?? 0)});
       const float METAL[${SURFACES.length}] = float[](${floats((x) => x.metal ?? 0)});
       const float SKY[${SURFACES.length}] = float[](${floats((x) => x.sky)});
       const float SOFT[${SURFACES.length}] = float[](${floats((x) => x.soft ?? 0)});
@@ -211,7 +201,6 @@ export function surfaceMaterial(relief: THREE.Texture | null = null, burns = fal
       ${relief ? 'vRelief = uv;' : ''}
       vRest = position;
       vRestNormal = normal;
-      vHot = HOT[kind];
       vLook = vec4(ROUGH[kind], METAL[kind], SOFT[kind], RIM[kind]);
       vGrain = vec4(WEAVE[kind], PEBBLE[kind], BLOTCH[kind], SKY[kind]);`,
     );
@@ -237,10 +226,9 @@ export function surfaceMaterial(relief: THREE.Texture | null = null, burns = fal
       float worn = texture2D(uGrain, (vRest.xy + vRest.zz * vec2(0.8, 0.45)) * 1.6).b;
       float mottle = (fine.b + worn - 1.0) * 1.6;
       diffuseColor.rgb *= (1.0 + vGrain.z * mottle) * (1.0 + vGrain.x * (fine.r - 0.45) * 0.4) * (1.0 + vGrain.y * (fine.g - 0.7) * 0.4);
-      ${relief ? CREASED : ''}
-      ${burns ? BEATEN : ''}`,
+      ${relief ? CREASED : ''}`,
     );
-    f = swap(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vLook.x - vGrain.z * mottle * 0.35 + vGrain.y * (0.7 - fine.g) * 0.3, 0.08, 1.0);' + (burns ? '\nroughnessFactor = mix(roughnessFactor, mix(0.62, 0.95, soot) - bare * 0.27, iron);' : ''));
+    f = swap(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vLook.x - vGrain.z * mottle * 0.35 + vGrain.y * (0.7 - fine.g) * 0.3, 0.08, 1.0);');
     // Metal has no color of its own but what it reflects, so ours is made brighter to be as light as it was painted.
     f = swap(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = vLook.y;\ndiffuseColor.rgb *= 1.0 + 0.9 * metalnessFactor;');
     f = swap(
@@ -249,7 +237,7 @@ export function surfaceMaterial(relief: THREE.Texture | null = null, burns = fal
       // Hair and fur are single triangles: see forestMaterial for why their normals must not flip.
       `${THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')}
       ${relief ? 'normal = leaned(normal, relief.rg * 2.0 - 1.0, -vViewPosition);' : ''}
-      normal = raised(normal, vGrain.x * fine.r * 0.0005 + vGrain.y * fine.g * 0.0004${burns ? ' + iron * (dents * 0.012 + pits * 0.0045 + grit * 0.0012)' : ''}, -vViewPosition);`,
+      normal = raised(normal, vGrain.x * fine.r * 0.0005 + vGrain.y * fine.g * 0.0004, -vViewPosition);`,
     );
     f = swap(
       f,
@@ -264,37 +252,11 @@ export function surfaceMaterial(relief: THREE.Texture | null = null, burns = fal
         reflectedLight.indirectSpecular += vLook.w * edge * up * hemisphereLights[0].skyColor * (0.05 + 1.5 * diffuseColor.rgb);
       #endif`,
     );
-    if (burns) f = swap(f, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>${BURNING}`);
     s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => `surfaces${relief ? ', relief' : ''}${burns ? ', burns' : ''}`;
+  m.customProgramCacheKey = () => (relief ? 'surfaces, relief' : 'surfaces');
   return m;
 }
-
-/** Beaten and burnt: dents a hand across, pits, and scratches. `beaten` is how high the metal stands there, from 0 to 1. */
-const BEATEN = /* glsl */ `
-      float iron = min(1.0, vHot) * (1.0 - smoothstep(1.0, 1.6, vHot));
-      vec3 r = vRest;
-      vec2 across = normalize(abs(vRestNormal) + 0.001).x > 0.6 ? r.zy : abs(vRestNormal.y) > 0.6 ? r.xz : r.xy;
-      float dents = texture2D(uGrain, across * 2.3 + 0.13).b, pits = texture2D(uGrain, across * 7.1).b, grit = texture2D(uGrain, across * 19.0).b;
-      float beaten = clamp((dents * 0.36 + pits * 0.40 + grit * 0.24 - 0.5) * 2.0 + 0.5, 0.0, 1.0);
-      float soot = 1.0 - smoothstep(0.22, 0.52, beaten), bare = smoothstep(0.60, 0.88, beaten);
-      vec3 plate = diffuseColor.rgb * mix(1.3, 0.5, soot);
-      plate = mix(plate, plate * vec3(1.15, 0.80, 0.64), smoothstep(0.48, 0.62, pits) * (1.0 - bare) * 0.55);
-      plate = mix(plate, diffuseColor.rgb * 2.3 + vec3(0.045, 0.043, 0.042), bare);
-      diffuseColor.rgb = mix(diffuseColor.rgb, plate, iron);`;
-
-/** What is all fire shines in its own color. Plate glows only along its cracks, which run where the grain crosses its middle, in some places and not in others, and dull red for some way around them. */
-const BURNING = /* glsl */ `
-      {
-        float n = texture2D(uGrain, r.xy * 1.5 + r.z * vec2(0.65, 0.31)).b + texture2D(uGrain, r.zy * 1.95 + r.x * 0.55).b - 1.0;
-        float where = smoothstep(0.50, 0.64, texture2D(uGrain, r.yx * 1.35 + r.z * vec2(1.05, 0.6) + 0.37).b);
-        float crack = (1.0 - smoothstep(0.0, 0.035, abs(n))) * where;
-        float haze = exp(-abs(n) * 14.0) * where * (0.35 + 0.65 * soot);
-        vec3 fire = mix(vec3(0.55, 0.045, 0.003), vec3(1.35, 0.27, 0.025), crack * crack) * crack + vec3(0.20, 0.014, 0.001) * haze;
-        float flicker = 0.55 + 0.9 * grit;
-        totalEmissiveRadiance += fire * iron + diffuseColor.rgb * 2.0 * flicker * smoothstep(1.0, 2.0, vHot);
-      }`;
 
 /** How something that stays put looks. */
 interface Weathered {

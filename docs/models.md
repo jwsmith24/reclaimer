@@ -36,7 +36,7 @@ A helper in `kit.py`, `body.py`, `gear.py` or `sculpt.py` is shared. After chang
 | Fur and hair | `lock` | `gear.py` |
 | Rope, bindings, wrapped grips | `rope`, `tube` | `gear.py`, `kit.py` |
 
-**Say what a color is the color of**: `of("leather", (0.10, 0.06, 0.03))`. The surfaces are skin, cloth, leather, metal, hair, gloss, wood, bark, stone, bone, fire (its own light) and scorched (beaten plate with fire in its cracks). `src/client/scene/surfaces.ts` gives each its shine and grain. A color that doesn't say is drawn flat, which looks like plastic next to the rest.
+**Say what a color is the color of**: `of("leather", (0.10, 0.06, 0.03))`. The surfaces are skin, cloth, leather, metal, hair, gloss, wood, bark, stone and bone. `src/client/scene/surfaces.ts` gives each its shine and grain. A color that doesn't say is drawn flat, which looks like plastic next to the rest.
 
 **Relief.** `carve` cuts the detail into a dense copy of the shape and bakes it into a small picture that the light one wears. Use it for what is too fine for triangles. A piece can have only one, 1024 pixels square. Whatever in the piece wasn't carved stays flat, and `mail` adds its rings below the carved part of the picture.
 
@@ -70,7 +70,6 @@ The hero is many meshes on one skeleton in `hero.glb`, and `dressHero` in `src/c
 | --- | --- | --- |
 | Goblin, wolf, spider, or anything else met in numbers | 16,000 to 21,000 | 0.6 to 0.9 MB |
 | A big one, met alone (the ogre) | 29,000 | 1.0 MB |
-| An armored one, met one or two at a time (the ashen warrior) | 36,000 | 1.0 MB |
 | Someone met face to face and close up (the mage) | 85,000 | 1.8 MB |
 | The hero's body in the heaviest outfit: face, clothes, plate and helm | 74,000 | |
 | A set of armor | 10,000 to 31,000 | |

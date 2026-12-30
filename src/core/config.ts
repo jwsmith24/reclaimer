@@ -99,8 +99,6 @@ export interface AbilityConfig {
   slowDuration?: number;
   healPercent?: number;
   energyPercent?: number;
-  /** For so long, this share less heat gets to you, and less of what lava does. */
-  fireproof?: { seconds: number; share: number };
 }
 
 export interface AbilitiesConfig {
@@ -201,8 +199,6 @@ export interface WareConfig {
   level?: number;
   /** Unknown until this holds, and not shown before. */
   when?: When;
-  /** Not shown before you have this. */
-  needs?: UpgradeId;
 }
 
 /** Somewhere to make things. */
@@ -325,8 +321,6 @@ export interface VolcanoConfig {
     hurts: number; lavaHurts: number;
     warnAt: number; warning: string;
   };
-  /** Who still guards the path and the floor, measured like the ore. */
-  warriors: { x: number; z: number; yaw: number }[];
   nodes: { type: NodeType; x: number; z: number }[];
 }
 

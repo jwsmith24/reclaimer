@@ -147,7 +147,6 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   for (const c of zone.camps) for (const g of c.goblins) add(createEnemy(cfg, g.id, g.type ?? 'goblin', { x: g.x, z: g.z }, g.yaw, c.id));
   crypt.interior.zombies.forEach((z, i) => add(createEnemy(cfg, `zombie-${i}`, 'zombie', { x: z.x, z: z.z }, z.yaw, null)));
   mine.interior.spiders.forEach((s, i) => add(createEnemy(cfg, `spider-${i}`, 'spider', { x: s.x, z: s.z }, s.yaw, null)));
-  zone.volcano.warriors.forEach((s, i) => add(createEnemy(cfg, `ashen-warrior-${i}`, 'ashenWarrior', { x: s.x + shift.x, z: s.z + shift.z }, s.yaw, null)));
 
   const cellSize = zone.fog.cellSize;
   const cols = Math.ceil((zone.forest.maxX - zone.forest.minX) / cellSize);
@@ -159,7 +158,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     startedAt: now,
     playerId: player.id,
     entities,
-    stash: { wood: 0, ore: 0, herb: 0, redcap: 0, glowcap: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0, ember: 0, mudwhisker: 0, trout: 0, moonfin: 0, cinderback: 0, emberHeart: 0, roastMeat: 0, mudwhiskerStew: 0, grilledTrout: 0, moonfinSupper: 0, searedCinderback: 0, bandage: 0, healthPotion: 0, energyPotion: 0, firePotion: 0 },
+    stash: { wood: 0, ore: 0, herb: 0, redcap: 0, glowcap: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0, ember: 0, mudwhisker: 0, trout: 0, moonfin: 0, cinderback: 0, roastMeat: 0, mudwhiskerStew: 0, grilledTrout: 0, moonfinSupper: 0, searedCinderback: 0, bandage: 0, healthPotion: 0, energyPotion: 0 },
     felledTrees: {},
     map: {
       hexes: [

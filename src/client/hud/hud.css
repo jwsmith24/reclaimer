@@ -2745,11 +2745,6 @@ body {
 .player-frame .aura {
   pointer-events: auto;
 }
-.aura.fireproof {
-  color: #ffd9b0;
-  background: #6a2410;
-  border-color: #e0702c;
-}
 .aura.fed {
   color: #ffe3b0;
   background: #5c3a18;

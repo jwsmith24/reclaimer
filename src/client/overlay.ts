@@ -89,7 +89,7 @@ export const overlay = {
   },
 };
 
-const LABEL: Record<string, string> = { wood: 'Wood', ore: 'Iron Ore', herb: 'Herb', redcap: 'Redcap', glowcap: 'Glowcap', pelt: 'Wolf Pelt', meat: 'Wolf Meat', silk: 'Spider Silk', heartwood: 'Heartwood', darkIron: 'Dark Iron', ember: 'Ember Ore', mudwhisker: 'Mudwhisker', trout: 'Trout', moonfin: 'Moonfin', cinderback: 'Cinderback', emberHeart: 'Ember Heart' };
+const LABEL: Record<string, string> = { wood: 'Wood', ore: 'Iron Ore', herb: 'Herb', redcap: 'Redcap', glowcap: 'Glowcap', pelt: 'Wolf Pelt', meat: 'Wolf Meat', silk: 'Spider Silk', heartwood: 'Heartwood', darkIron: 'Dark Iron', ember: 'Ember Ore', mudwhisker: 'Mudwhisker', trout: 'Trout', moonfin: 'Moonfin', cinderback: 'Cinderback' };
 
 /**
  * Health regenerates in fractions, so a killing blow or a heal to full can be worth a fraction too.

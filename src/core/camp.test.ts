@@ -59,7 +59,7 @@ describe('the camp', () => {
 
   it('is safe: nothing follows you in, or lies in wait near it', () => {
     const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
-    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && !game.world.below(e.spawn) && game.world.zoneAt(e.spawn) === 'thornwood') expect(e.spawn.z).toBeGreaterThan(20);
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && !game.world.below(e.spawn)) expect(e.spawn.z).toBeGreaterThan(20);
     wolf.spawn = { x: 0, z: 8 };
     wolf.pos = { x: 0, z: 5 };
     p().pos = { x: 0, z: 2 };

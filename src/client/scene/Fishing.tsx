@@ -251,7 +251,7 @@ export function Fishing() {
         </group>
       ))}
       <group visible={false} ref={(g) => void (catches.current.chest = g)}>
-        <group scale={0.4}>
+        <group scale={0.22}>
           <OwnModel path="outpost/chest.glb" raycast={() => {}} />
         </group>
       </group>

@@ -8,7 +8,7 @@ import { ARRIVAL, controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, useGame, setUi, uiStore, world } from '../store';
 import { castProgress, clickable, MIST_END, smoothing, useEntityIds, view } from './common';
-import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseWarrior, poseZombie, WARRIOR_SOLES, warriorStride, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
+import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseZombie, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
 import { ForestModel, light } from './Forest';
@@ -18,7 +18,6 @@ import { FlaskAtWork } from './Flask';
 import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, ROD_END, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
 import { poseFace } from './face';
 import { rodTip } from './Fishing';
-import { Alight } from './Fire';
 import { poseSpider, spiderStride } from './spider';
 import { Arrows, useArrow } from './Arrows';
 
@@ -404,15 +403,11 @@ interface Creature {
   hit: { y: number; size: [number, number, number] };
   /** How many times life size to draw it. */
   scale?: number;
-  /** Where it is on fire: a bone, a place on it at rest, and how high the flames are. */
-  alight?: [bone: string, at: THREE.Vector3, high: number][];
   /** How high the loot sparkle floats over the corpse. */
   sparkle: number;
 }
 /** A brute is a goblin that never stopped growing. */
 const BRUTE = 1.5;
-/** Taller than anyone at camp. */
-const WARRIOR = 1.12;
 const SPIDER: Creature = { model: 'spider', pose: poseSpider, stride: spiderStride, soles: null, settle: 70, hit: { y: 0.6, size: [1.9, 1.2, 2] }, sparkle: 1.1 };
 const CREATURES: Record<EnemyType, Creature> = {
   wolf: { pose: poseWolf, stride: wolfStride, soles: null, settle: 140, hit: { y: 0.75, size: [0.7, 1.3, 2.2] }, sparkle: 1.1 },
@@ -422,10 +417,6 @@ const CREATURES: Record<EnemyType, Creature> = {
   brute: { pose: poseGoblin, scale: BRUTE, stride: (speed) => goblinStride(speed / BRUTE) * BRUTE, soles: GOBLIN_SOLES, falls: true, settle: 26, hit: { y: 0.95, size: [1.3, 1.95, 1.3] }, sparkle: 1.2 },
   spider: SPIDER,
   woodSpider: SPIDER,
-  ashenWarrior: {
-    pose: poseWarrior, scale: WARRIOR, stride: (speed) => warriorStride(speed / WARRIOR) * WARRIOR, soles: WARRIOR_SOLES, falls: true, settle: 30, hit: { y: 1.05, size: [1.1, 2.1, 1.0] }, sparkle: 1,
-    alight: [['head', new THREE.Vector3(0, 1.8, -0.03), 0.3], ['chest', new THREE.Vector3(0.21, 1.46, -0.04), 0.24], ['chest', new THREE.Vector3(-0.21, 1.46, -0.04), 0.28]],
-  },
   zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, falls: true, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
 };
 
@@ -536,7 +527,6 @@ function EnemyModel({ id }: { id: string }) {
   const pos = useRef(new THREE.Vector3(initial.pos.x, h(initial.pos.x, initial.pos.z), initial.pos.z));
   const yaw = useRef(initial.yaw);
   const rig = useRig(`creatures/${kind.model ?? initial.enemyType}.glb`);
-  const flames = useRef<THREE.Group>(null);
   const shadow = useMemo(contactShadow, []);
   // What the pose needs to remember between frames
   const track = useRef({
@@ -688,17 +678,6 @@ function EnemyModel({ id }: { id: string }) {
       }
       if (kind.soles && !dead) inner.current.position.y = Math.max(-rig.lowest(kind.soles) * (kind.scale ?? 1), inner.current.position.y);
     }
-    if (flames.current && kind.alight && inner.current && (drawn || shaded)) {
-      // It goes out with its owner.
-      const left = m.diedAt === null ? 1 : 1 - THREE.MathUtils.smoothstep(now - m.diedAt, 300, 2200);
-      g.updateWorldMatrix(true, false);
-      kind.alight.forEach(([bone, at, high], i) => {
-        const fire = flames.current!.children[i];
-        fire.visible = left > 0.01;
-        if (fire.visible) g.worldToLocal(rig.point(bone, at, fire.position));
-        fire.scale.setScalar(high * left);
-      });
-    }
     // A faint glow invites a click, so what is already targeted goes without: in a fight the
     // enemy keeps passing under the pointer, and would flicker.
     const player = get(gameStore.get()!.playerId);
@@ -754,15 +733,6 @@ function EnemyModel({ id }: { id: string }) {
           <boxGeometry args={kind.hit.size} />
         </mesh>
       </group>
-      {kind.alight && (
-        <group ref={flames}>
-          {kind.alight.map((_, i) => (
-            <group key={i}>
-              <Alight />
-            </group>
-          ))}
-        </group>
-      )}
       {initial.enemyType === 'spider' && (
         <mesh ref={thread} raycast={() => null}>
           <cylinderGeometry args={[0.012, 0.012, 1, 4]} />

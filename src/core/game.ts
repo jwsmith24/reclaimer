@@ -28,7 +28,7 @@ import type {
   Vec2,
   ZoneId,
 } from './types';
-import { EQUIP_SLOTS, isFood, isGear, isMaterial, isPotion, isStored, POTIONS, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
+import { EQUIP_SLOTS, isFood, isGear, isMaterial, isPotion, isStored, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { makeSave, type Save } from './save';
 import { heatAt } from './volcano';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
@@ -493,7 +493,6 @@ export class Game {
       this.endMeal(p);
       this.emit({ type: 'notice', message: 'Your meal has worn off.', tone: 'info' });
     }
-    if (p.auras.some((a) => a.id === 'fireproof' && a.expiresAt <= now)) this.emit({ type: 'notice', message: 'Your fire potion has worn off.', tone: 'warn' });
     p.auras = p.auras.filter((a) => a.expiresAt > now);
     // In a fight energy comes back quickly, to keep blows coming. Between fights you take your time, unless you have eaten.
     const engaged = this.isEngaged(p);
@@ -659,7 +658,7 @@ export class Game {
     // The waystone only needs a rest once it has taken you somewhere.
     if (ab.cooldown && id !== 'waystone') p.cooldowns[id] = now + cooldownOf(p, id, this.cfg) * 1000;
     // One potion at a time, whichever it is.
-    if (isPotion(id)) for (const other of POTIONS) p.cooldowns[other] = p.cooldowns[id];
+    if (isPotion(id)) p.cooldowns.healthPotion = p.cooldowns.energyPotion = p.cooldowns[id];
 
     if (ab.castTime <= 0) {
       p.energy -= ab.energyCost;
@@ -684,11 +683,6 @@ export class Game {
       const amount = Math.min(potionShare(p, this.cfg) * p.maxEnergy, p.maxEnergy - p.energy);
       p.energy += amount;
       return this.emit({ type: 'energized', targetId: p.id, amount, ability: ab.name });
-    }
-    if (ab.fireproof) {
-      p.auras = p.auras.filter((a) => a.id !== 'fireproof');
-      p.auras.push({ id: 'fireproof', name: 'Fireproof', magnitude: ab.fireproof.share, expiresAt: this.state.now + ab.fireproof.seconds * 1000 });
-      return this.emit({ type: 'notice', message: 'The heat hardly touches you.', tone: 'good' });
     }
     const t = this.entity(p.targetId);
     if (!t || t.type !== 'enemy') return;
@@ -901,8 +895,6 @@ export class Game {
   private dropLoot(t: EnemyEntity, killer: PlayerEntity) {
     t.loot = [];
     for (const l of this.cfg.enemies.types[t.enemyType].loot ?? []) {
-      // One heart is all the flask has room for.
-      if (l.item === 'emberHeart' && killer.upgrades.includes('fieryFlask')) continue;
       if (this.rand() < l.chance) t.loot.push({ item: l.item, count: this.randInt(l.min, l.max) });
     }
     const chance = this.cfg.abilities.abilities.shoot.arrowRecoverChance ?? 0;
@@ -994,9 +986,7 @@ export class Game {
     const safe = !there || (this.state.flags.campUp && this.world.inTown(p.pos));
     const y = there ? this.world.heightAt(p.pos.x, p.pos.z) : 0;
     const was = p.heat;
-    const felt = 1 - (p.auras.find((a) => a.id === 'fireproof')?.magnitude ?? 0);
-    const warms = safe ? heat.camp : heatAt(y, heat);
-    p.heat = Math.min(1, Math.max(0, p.heat + (warms > 0 ? warms * felt : warms) * dt));
+    p.heat = Math.min(1, Math.max(0, p.heat + (safe ? heat.camp : heatAt(y, heat)) * dt));
     if (!there) return false;
     const { level, risesIn } = this.world.lavaAt(now);
     if (y < swell.warnBelow) {
@@ -1005,7 +995,7 @@ export class Game {
       if (before < risesIn) this.emit({ type: 'notice', message: swell.over, tone: 'good' });
     }
     if (p.heat >= heat.warnAt && was < heat.warnAt) this.emit({ type: 'notice', message: heat.warning, tone: 'warn' });
-    const share = y < level ? heat.lavaHurts * felt : p.heat >= 1 ? heat.hurts : 0;
+    const share = y < level ? heat.lavaHurts : p.heat >= 1 ? heat.hurts : 0;
     if (!share) return false;
     p.hp -= p.maxHp * share * dt;
     // Nothing mends while it burns.
@@ -1948,7 +1938,7 @@ export class Game {
   /** What can be made there, if the player knows how. */
   private wareAt(p: PlayerEntity, id: ShopId, output: Wares) {
     const shop = this.shopAt(p, id);
-    const w = shop?.makes.find((x) => x.output === output && holds(x.when, this.state) && (!x.needs || p.upgrades.includes(x.needs)));
+    const w = shop?.makes.find((x) => x.output === output && holds(x.when, this.state));
     if (!shop || !w) return null;
     if (!canWork(p, shop, w, this.cfg)) return void this.error(p, `Requires ${this.cfg.skills.skills[shop.skill].name} ${w.level}`);
     return { shop, w };
@@ -2108,7 +2098,6 @@ export class Game {
         this.state.stash.mudwhisker += 4;
         this.state.stash.moonfin += 2;
         this.state.stash.cinderback += 2;
-        this.state.stash.emberHeart += 1;
         this.fit(p, 'fishingRod');
         this.fit(p, 'thirstyFlask');
         for (const x of SUPPLIES) this.state.stash[x] += 5;
@@ -2168,7 +2157,7 @@ export class Game {
         // Whatever was chasing you goes home, so you arrive to a fresh fight or a quiet camp.
         this.shakeOffEnemies(p);
         if (a.to === 'craterFloor') {
-          this.state.flags.volcanoOpen = this.state.flags.volcanoSeen = true;
+          this.state.flags.volcanoOpen = true;
           this.openGate();
           this.moveCamp('volcano');
           const { shift, crater } = this.cfg.zone.volcano;

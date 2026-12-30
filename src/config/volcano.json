@@ -27,13 +27,6 @@
     "warnAt": 0.75,
     "warning": "It’s too hot down here. Get back up the path before you burn."
   },
-  "warriors": [
-    { "x": 21.9, "z": 109.8, "yaw": 1.0 },
-    { "x": 16.8, "z": 34.3, "yaw": 2.4 },
-    { "x": -31.5, "z": 80.2, "yaw": 0.4 },
-    { "x": 20.0, "z": 58.0, "yaw": 1.6 },
-    { "x": 14.7, "z": 88.9, "yaw": 2.8 }
-  ],
   "nodes": [
     { "type": "rock", "x": -38.6, "z": 28.9 },
     { "type": "rock", "x": -54.2, "z": 70.0 },

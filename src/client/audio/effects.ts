@@ -17,12 +17,12 @@ const LANDS = 0.15;
 const thick = (at: Vec2) => (world.toLava(at) < 0 ? 0.5 : 1);
 const entity = (id: string | null): Entity | undefined => (id ? gameStore.get()?.entities[id] : undefined);
 
-const VOICE: Record<EnemyType, number> = { wolf: 0.7, goblin: 0.6, goblinArcher: 0.55, brute: 0.85, zombie: 0.65, spider: 0.6, woodSpider: 0.5, ashenWarrior: 0.75, ogre: 1 };
+const VOICE: Record<EnemyType, number> = { wolf: 0.7, goblin: 0.6, goblinArcher: 0.55, brute: 0.85, zombie: 0.65, spider: 0.6, woodSpider: 0.5, ogre: 1 };
 function voice(e: Entity | undefined, says: 'Growl' | 'Bite' | 'Hurt' | 'Die', delay = 0) {
   if (e?.type !== 'enemy') return;
   // A brute has a goblin's voice, from further down.
   const brute = e.enemyType === 'brute';
-  const kind = brute || e.enemyType === 'goblinArcher' ? 'goblin' : e.enemyType === 'woodSpider' ? 'spider' : e.enemyType === 'ashenWarrior' ? 'zombie' : e.enemyType;
+  const kind = brute || e.enemyType === 'goblinArcher' ? 'goblin' : e.enemyType === 'woodSpider' ? 'spider' : e.enemyType;
   play(`${kind}${says}` as EffectId, { at: e.pos, volume: VOICE[e.enemyType], pitch: brute ? 0.72 : e.enemyType === 'goblinArcher' ? 1.12 : 1, delay });
 }
 

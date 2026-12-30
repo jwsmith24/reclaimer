@@ -93,18 +93,6 @@
       "energyPercent": 0.3,
       "needsTarget": false
     },
-    "firePotion": {
-      "name": "Fire Potion",
-      "key": "0",
-      "description": "For 60 seconds you heat up much slower, and lava burns you less. Uses 1 fire potion, from the Thirsty Flask.",
-      "energyCost": 0,
-      "uses": "firePotion",
-      "castTime": 0,
-      "offGcd": true,
-      "cooldown": 30,
-      "fireproof": { "seconds": 60, "share": 0.7 },
-      "needsTarget": false
-    },
     "shoot": {
       "name": "Shoot",
       "key": "7",
