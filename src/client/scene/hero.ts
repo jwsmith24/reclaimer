@@ -44,8 +44,6 @@ const OFF_HAND: Partial<Record<GearId, string>> = { ironShield: 'shield' };
 
 /** Swinging a tool of some sort, or picking with bare hands. */
 export type Labor = BlowKind | 'pick' | 'fish';
-/** How far round the pot a stir goes for each blow of the work, in radians. */
-export const STIR = Math.PI * 1.2;
 
 export interface Outfit {
   equipment: Record<EquipSlot, GearId | null>;
@@ -551,15 +549,17 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
     r.turn('ua_l', -0.62 - back * 0.9 + tug, -0.55, 0);
     r.turn('fa_l', -0.62 - back * 0.4, -0.3);
   } else if (m.gather === 'brew') {
-    // Both hands on the paddle, going round once for every turn of it
-    const [out, across] = [Math.cos(m.swings * STIR), Math.sin(m.swings * STIR)];
-    r.turn('spine', 0.16 + out * 0.05, across * 0.1);
-    r.turn('chest', 0.12 + out * 0.04, across * 0.08);
-    r.turn('head', 0.22);
-    r.turn('ua_r', -1.15 - out * 0.16, 0.35 + across * 0.16, 0);
-    r.turn('fa_r', -0.75 + out * 0.2, 0.2);
-    r.turn('ua_l', -1.2 - out * 0.16, -0.4 + across * 0.16, 0);
-    r.turn('fa_l', -0.95 + out * 0.2, -0.2);
+    // Held up in both hands to be fed, and then hung on to
+    const shake = smooth(m.swings, 1, 2.2);
+    const [jolt, lurch] = [Math.sin(m.time * 31) * shake, Math.sin(m.time * 11) * shake];
+    stance(r, 0.5);
+    r.turn('spine', 0.02 - shake * 0.07 + lurch * 0.03, lurch * 0.05);
+    r.turn('chest', 0.04);
+    r.turn('head', 0.24 - shake * 0.12, lurch * 0.05);
+    r.turn('ua_r', -0.62 + jolt * 0.05 + lurch * 0.08, 0.42, 0);
+    r.turn('fa_r', -1.05 + jolt * 0.06, 0.3);
+    r.turn('ua_l', -0.62 - jolt * 0.05 + lurch * 0.08, -0.42, 0);
+    r.turn('fa_l', -1.05 - jolt * 0.06, -0.3);
   } else if (m.gather && m.gather !== 'pick') {
     stance(r, 0.8);
     chop(r, toolSwing(m.swings), m.gather === 'chop' ? 0 : m.gather === 'mine' ? 1 : 0.5);

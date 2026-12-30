@@ -12,7 +12,7 @@ import itemsJson from '../config/items.json';
 import fishingJson from '../config/fishing.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
-import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, When } from './types';
+import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, When } from './types';
 
 export interface GearConfig {
   name: string;
@@ -297,8 +297,8 @@ export interface FishingConfig {
   biteAfter: number[];
   /** How long there is to pull it in. */
   biteSeconds: number;
-  /** What some of the trout are instead, and how many of them before any skill. */
-  small: { item: Material; xp: number; chance: number };
+  /** What comes up in place of a trout, and how often before any skill. */
+  poor: { item: Material; xp: number; chance: number };
   /** Where the fish are thickest. They are somewhere else every `moveSeconds`. */
   ripples: { count: number; moveSeconds: number; radius: number; biteAfter: number[] };
   rare: { item: Material; xp: number; chance: number; inRipples: number };
@@ -320,8 +320,8 @@ export interface SkillConfig {
   morePotions?: { levels: number[]; each: number };
   /** Each of these levels takes this many seconds off the wait between potions. */
   soonerAgain?: { levels: number[]; each: number };
-  /** Each of these levels makes it this much less likely that a trout is a small one. */
-  biggerFish?: { levels: number[]; each: number };
+  /** Each of these levels makes it this much less likely that it is a mudwhisker and not a trout. */
+  betterBait?: { levels: number[]; each: number };
   /** Each of these levels makes it this much likelier that two fish come up at once. */
   doubleCatch?: { levels: number[]; each: number };
   /** Each of these levels adds this much to the chance of the rare fish. */
@@ -353,8 +353,6 @@ export interface StructureConfig {
   work?: { stand: Vec2; face: Vec2 };
   /** Not there until the player puts it up. */
   build?: { does: string; cost: Partial<Record<Material, number>> };
-  /** Is part of another, by its id, and is built and used from there. */
-  on?: string;
   /** Comes out of the mage's bottle. */
   camp?: true;
 }
@@ -383,13 +381,13 @@ export interface ZoneConfig {
   /** The way in from the mage's shop, and which way it faces. */
   /** `out` is how far in front of it you find yourself. */
   gate: { x: number; z: number; yaw: number; out: number };
-  /** What the mage wants from here. `note` comes in the crate with the `gift` for a line, and `thanks` is said when all of it has gone. The first line brings the hammer. */
+  /** What the mage wants from here. `note` comes in the crate with the `gift` for a line, and `thanks` is said when all of it has gone. */
   order: {
     thanks: string;
     /** Where the crate with each reward in it lands, and how long it takes to open. */
     parcel: { x: number; z: number; yaw: number; name: string; seconds: number; coming: string };
     /** `gift` is what is in the crate, and `brings` what it does. */
-    lines: { material: Material; count: number; where: string; reward: string; gift: string; note: string; brings: string; gives?: UpgradeId }[];
+    lines: { material: Material; count: number; where: string; reward: string; gift: string; note: string; brings: string; gives?: UpgradeId; flag?: keyof GameState['flags'] }[];
   };
   structures: StructureConfig[];
   nodes: { type: NodeType; x: number; z: number }[];

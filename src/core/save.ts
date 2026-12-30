@@ -24,10 +24,13 @@ const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, u
     return JSON.parse(JSON.stringify(now).replaceAll('"morvaneAmulet"', '"waystone"'));
   },
   8: (old) => JSON.parse(JSON.stringify(old).replaceAll('"broadBlade"', '"darkIronBlade"')),
-  // Camps used to be built from nothing, starting with the fire.
+  // Camps used to be built from nothing, starting with the fire, and potions came out of a cauldron over it.
   10: (old) => {
     const flags = old.flags as Record<string, unknown> | undefined;
-    return { ...old, flags: { ...flags, campUp: flags?.fireLit === true || arr(old.built).length > 0 } };
+    const now = { ...old, flags: { ...flags, campUp: flags?.fireLit === true || arr(old.built).length > 0 } };
+    const next = JSON.parse(JSON.stringify(now).replaceAll('"darkIronCauldron"', '"darkIronStopper"'));
+    if (!arr(old.built).includes('cauldron')) return next;
+    return { ...next, sent: { ...next.sent, redcap: 3 }, hero: { ...next.hero, upgrades: [...arr(next.hero.upgrades), 'thirstyFlask'] } };
   },
   9: (old) => {
     // Burning the goblins' totem used to end them for good.

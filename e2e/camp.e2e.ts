@@ -373,8 +373,15 @@ test('glowcaps are picked in the mine and go into an energy potion', async ({ pl
   });
   await play.use('glowcap', 'Pick');
   await expect.poll(async () => (await play.state()).bag.join()).toMatch(/^glowcap [23]$/);
-  await play.use('campfire', 'Use');
-  await play.say('Brew');
+  // The flask comes from the mage, for a few redcaps, and works down here too.
+  await play.give([{ item: 'glowcap', count: 2 }, { item: 'herb', count: 1 }], { redcap: 3 });
+  await play.use('crate', 'Send');
+  await play.say('Send all 3 Redcap');
+  await play.use('parcel', 'Open');
+  await expect(page.locator('.quest-banner')).toContainText('Thirsty Flask', { timeout: 20_000 });
+  await play.stand(0, 25);
+  if (play.touch) await play.press(page.getByRole('button', { name: 'Bag', exact: true }));
+  await play.press(page.getByRole('button', { name: 'Thirsty Flask' }));
   await play.make('Energy Potion');
   await expect.poll(async () => (await play.state()).bag.join()).toMatch(/energyPotion 2/);
 });

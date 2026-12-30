@@ -106,8 +106,7 @@ function CampHint() {
       <div className="tracked-name">Add to Your Camp</div>
       {sites.map((x) => (
         <div key={x.id} className="tracked-step">
-          {x.name}
-          {x.on && ', at the campfire'}: {partsOf(x.build!.cost)}
+          {x.name}: {partsOf(x.build!.cost)}
         </div>
       ))}
     </div>
@@ -122,6 +121,7 @@ function OrderHint() {
   const forge = !(s.entities.forge as StructureEntity).unbuilt;
   const makeFirst = (tool: string) => (forge ? `Make ${tool} at the forge` : 'Build a forge');
   const steps: Partial<Record<Material, string>> = {
+    redcap: 'Pick them at the foot of old pines',
     heartwood: canFellOldTrees(p, config) ? 'Chop the glowing pines in the north' : makeFirst('an Iron Axe'),
     darkIron: !s.flags.ogreDefeated ? 'Kill the ogre to open the mine' : pickTier(p, config) < config.nodes.darkIron.pickTier! ? makeFirst('an Iron Pickaxe') : 'Mine it deep in the old mine',
   };

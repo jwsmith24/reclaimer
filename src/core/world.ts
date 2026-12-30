@@ -128,7 +128,6 @@ export class World {
       if (s.structure === 'tent') this.circles.push({ x: s.x, z: s.z, r: 1.4, of: s.id });
       if (s.structure === 'crate') this.circles.push({ x: s.x, z: s.z, r: 0.9 });
       if (s.structure === 'campfire') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
-      if (s.id === 'cauldron') this.circles.push({ x: s.x, z: s.z, r: 1.15, of: s.id });
       if (s.structure === 'map') this.circles.push({ x: s.x, z: s.z, r: 1.0, of: s.id });
     }
     const { bank, interior } = zone.crypt;

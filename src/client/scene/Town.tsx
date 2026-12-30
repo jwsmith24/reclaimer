@@ -9,7 +9,7 @@ import { config, gameStore, localPlayer, useGame, world } from '../store';
 import { controller } from '../controller';
 import { clickable, smoothing } from './common';
 import { Flames } from './Fire';
-import { STIR, toolSwing } from './hero';
+import { toolSwing } from './hero';
 import { CampInABottle, mouth, sinceCork, UNPACK } from './Bottle';
 import { Crate, Gate, hammerOnItsWay, Parcel, Plot } from './Gate';
 import { ForestModel, HeroInView, OwnModel, Windowed } from './Forest';
@@ -71,35 +71,27 @@ const Tent = ({ name, x, z, yaw }: { name: 'tent' | 'tent_torn'; x: number; z: n
 
 function Campfire({ id, x, z }: { id: string; x: number; z: number }) {
   const lit = useGame((s) => s.flags.campUp);
-  const big = useGame((s) => !(s.entities.cauldron as StructureEntity).unbuilt);
   const light = useRef<THREE.PointLight>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     // Dark rather than gone, since every shader is built for a set number of lights.
-    if (light.current) light.current.intensity = +lit * (big ? 36 : 25) * (1 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.08);
+    if (light.current) light.current.intensity = +lit * 25 * (1 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.08);
   });
   return (
     <>
     <Placed name="log_seat" x={x - 2.5} z={z + 1.9} yaw={-0.92} />
     <Placed name="log_seat" x={x + 2.4} z={z + 2} yaw={0.88} />
     <group position={[x, h(x, z), z]} {...clickable(id, 'interact')}>
-      <group name={big ? 'unbuilt' : id} visible={!big}>
-        <Prop name="campfire" castShadow={false} />
-      </group>
-      {/* What it becomes with a cauldron over it. It is there all along, unseen, so that nothing stops for new shaders. */}
-      <group name={big ? id : 'unbuilt'} visible={big}>
-        <Prop name="campfire_big" castShadow={false} />
-        <Cauldron />
-      </group>
+      <Prop name="campfire" castShadow={false} />
       {/* Unseen: fills the gaps between the tripod legs so the fire is easy to click. */}
       <mesh position={[0, 0.8, 0]} visible={false}>
-        <cylinderGeometry args={big ? [0.8, 1.35, 1.9, 8] : [0.7, 1.1, 1.6, 8]} />
+        <cylinderGeometry args={[0.7, 1.1, 1.6, 8]} />
       </mesh>
       {/* Wide and low, to lick the bottom of the pot. */}
-      <group scale={big ? [1.65, 0.6, 1.65] : [1.15, 0.62, 1.15]} visible={lit}>
+      <group scale={[1.15, 0.62, 1.15]} visible={lit}>
         <Flames />
       </group>
-      <pointLight ref={light} position={[0, big ? 2.4 : 1.5, 0]} color="#ff9a40" distance={16} decay={1.6} />
+      <pointLight ref={light} position={[0, 1.5, 0]} color="#ff9a40" distance={16} decay={1.6} />
     </group>
     </>
   );
@@ -112,6 +104,9 @@ function Stash({ id, x, z, yaw }: StructureConfig) {
     </group>
   );
 }
+
+const UP = new THREE.Vector3(0, 1, 0);
+const along = new THREE.Vector3();
 
 /** Where the lump of iron is that everything gets beaten out on, in the forge's own axes. */
 const ANVIL = new THREE.Vector3(0.7, 0.95, 0.1);
@@ -190,70 +185,6 @@ function Workbench() {
       <group position={[-2.6, 0, 0.5]} rotation={[0, 0.5, 0]}>
         <Prop name="tan_frame" />
         <Prop name="hide_scraped" position={[0, 1.29, 0]} />
-      </group>
-    </>
-  );
-}
-
-/** Where the paddle stands in the pot, and how far out it leans. */
-/** The end of the paddle goes round in the pot while you brew. The other end stays where the hands are, on the side toward the gate. In between it `leans` on the rim. */
-const PADDLE = { deep: 0.88, round: 0.17, hands: new THREE.Vector3(0, 1.4, -1.2), leans: new THREE.Vector3(0.6, 2.1, 0.45) };
-const UP = new THREE.Vector3(0, 1, 0);
-const along = new THREE.Vector3();
-
-/** Hangs over the bigger fire. */
-function Cauldron() {
-  const lit = useGame((s) => s.flags.campUp);
-  const dark = useGame((s) => localPlayer(s)!.upgrades.includes('darkIronCauldron'));
-  const paddle = useRef<THREE.Group>(null);
-  const turned = useRef(0);
-  const brew = useRef<THREE.MeshBasicMaterial>(null);
-  const bubbles = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    const cast = localPlayer(gameStore.get()!)!.cast;
-    const stirring = cast?.blows?.kind === 'brew';
-    if (paddle.current) {
-      if (stirring) turned.current = ((Date.now() - cast.startedAt) / 1000 / config.player.swingSeconds) * STIR;
-      const a = turned.current;
-      paddle.current.position.set(Math.sin(a) * PADDLE.round, PADDLE.deep, -Math.cos(a) * PADDLE.round);
-      paddle.current.quaternion.setFromUnitVectors(UP, along.copy(stirring ? PADDLE.hands : PADDLE.leans).sub(paddle.current.position).normalize());
-    }
-    if (brew.current) brew.current.color.setStyle('#1f6340').multiplyScalar(lit ? 0.9 + 0.12 * Math.sin(t * 1.7) + (stirring ? 0.5 : 0) : 0.35);
-    bubbles.current?.children.forEach((b, i) => {
-      // Each swells, breaks, and comes up somewhere else.
-      const at = t * (stirring ? 1.5 : 0.7) + i * 0.37;
-      const [turn, k] = [Math.floor(at), at % 1];
-      const a = (turn * 2.4 + i * 1.9) % (Math.PI * 2);
-      const r = 0.1 + ((turn * 0.37 + i * 0.21) % 1) * 0.24;
-      b.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-      b.scale.setScalar(k < 0.85 ? 0.02 + k * 0.045 : 0.001);
-    });
-  });
-  return (
-    <>
-      <group visible={!dark}>
-        <Prop name="cauldron" />
-      </group>
-      <group visible={dark}>
-        <Prop name="cauldron_dark" />
-      </group>
-      <group position={[0, 1, 0]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.44, 18]} />
-          <meshBasicMaterial ref={brew} />
-        </mesh>
-        <group ref={bubbles} visible={lit}>
-          {Array.from({ length: 6 }, (_, i) => (
-            <mesh key={i}>
-              <sphereGeometry args={[1, 8, 6]} />
-              <meshBasicMaterial color="#4aa873" />
-            </mesh>
-          ))}
-        </group>
-      </group>
-      <group ref={paddle}>
-        <Prop name="paddle" />
       </group>
     </>
   );
@@ -434,7 +365,7 @@ export function Town() {
       <CampInABottle />
       {config.zone.structures.map((s) => {
         const Use = USES[s.structure];
-        if (!Use || s.on) return null;
+        if (!Use) return null;
         return <Raised key={s.id} s={s} />;
       })}
     </group>

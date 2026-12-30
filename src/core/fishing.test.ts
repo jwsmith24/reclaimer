@@ -121,11 +121,11 @@ describe('fishing', () => {
       return all;
     };
     const [new_, old] = [haul(0), haul(1000)];
-    expect(Object.keys(new_).sort()).toEqual(['burialBuckle', 'moonfin', 'smallTrout', 'trout', 'wood']);
+    expect(Object.keys(new_).sort()).toEqual(['burialBuckle', 'moonfin', 'mudwhisker', 'trout', 'wood']);
     const caught = (x: typeof new_) => Object.values(x).reduce((a, n) => a + n, 0);
     expect(caught(new_)).toBe(300);
     // About half are small to begin with, and hardly any in the end.
-    const small = (x: typeof new_) => x.smallTrout! / (x.smallTrout! + x.trout!);
+    const small = (x: typeof new_) => x.mudwhisker! / (x.mudwhisker! + x.trout!);
     expect(small(new_)).toBeGreaterThan(0.4);
     expect(small(new_)).toBeLessThan(0.6);
     expect(small(old)).toBeLessThan(0.12);

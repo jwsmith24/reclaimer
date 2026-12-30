@@ -25,7 +25,8 @@ onGameEvent((e) => {
   openedAt = performance.now();
 });
 
-const GLASS = new THREE.ShaderMaterial({
+/** Of anything in glass: hardly there, but for its edges. */
+export const GLASS = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
   vertexShader: `

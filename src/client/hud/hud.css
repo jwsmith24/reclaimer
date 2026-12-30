@@ -1349,6 +1349,11 @@ button.glow {
   gap: 8px;
   font-size: 12px;
 }
+button.tool {
+  padding: 3px 6px;
+  margin: 2px -7px 0;
+  text-align: left;
+}
 .tool .slot-icon,
 .tool .sword-icon {
   width: 22px;
@@ -2845,20 +2850,6 @@ input[type='range']::-moz-range-thumb {
 }
 input[type='range']:disabled {
   opacity: 0.45;
-}
-
-/* Cooking or brewing, at a campfire with a cauldron */
-.fire-tabs {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-.fire-tabs button {
-  flex: 1;
-}
-.fire-tabs button[aria-pressed='true'] {
-  border-color: #e0b45c;
-  color: #ffe6a8;
 }
 
 @media (max-width: 520px) {

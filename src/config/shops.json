@@ -92,7 +92,7 @@
         "xp": 110
       },
       {
-        "output": "darkIronCauldron",
+        "output": "darkIronStopper",
         "level": 4,
         "input": {
           "darkIron": 4
@@ -179,8 +179,8 @@
       }
     ]
   },
-  "cauldron": {
-    "name": "Cauldron",
+  "flask": {
+    "name": "Thirsty Flask",
     "skill": "alchemy",
     "verb": "Brewing",
     "makes": [

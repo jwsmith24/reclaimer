@@ -97,31 +97,6 @@
       }
     },
     {
-      "id": "cauldron",
-      "structure": "shop",
-      "x": 0,
-      "z": -20.5,
-      "on": "campfire",
-      "name": "Cauldron",
-      "build": {
-        "does": "Builds up the fire and hangs a cauldron over it, to brew health and energy potions.",
-        "cost": {
-          "ore": 5,
-          "wood": 2
-        }
-      },
-      "work": {
-        "stand": {
-          "x": 0,
-          "z": -22.2
-        },
-        "face": {
-          "x": 0,
-          "z": -20.5
-        }
-      }
-    },
-    {
       "id": "map",
       "structure": "map",
       "x": -3.8,
@@ -924,11 +899,22 @@
     "thanks": "That’s everything. No new orders yet, so have a look around.",
     "lines": [
       {
+        "material": "redcap",
+        "count": 3,
+        "where": "Red mushrooms at the foot of old pines. No tool needed.",
+        "reward": "Thirsty Flask, turns herbs and mushrooms into potions",
+        "gift": "Thirsty Flask",
+        "note": "Lovely in an omelette. This flask keeps drinking my ink, so you have it.",
+        "brings": "Feed it herbs and mushrooms, wherever you are, and it makes potions. Open it from your bag.",
+        "gives": "thirstyFlask"
+      },
+      {
         "material": "heartwood",
         "count": 12,
         "where": "From the glowing pines in the north. Needs an Iron Axe.",
         "reward": "Restless Hammer, forging takes 1 fewer hit",
         "gift": "Restless Hammer",
+        "flag": "orderFilled",
         "note": "Good wood. This hammer won’t hold still, so it may as well help.",
         "brings": "It swings along with you at the forge. Forging takes 1 fewer hit. New recipe: Dark Iron Blade."
       },

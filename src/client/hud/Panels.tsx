@@ -1,14 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
-import type { BagSlot, DebugAction, DebugKey, Material, PlayerEntity, ShopId, StackPlace, StructureEntity, Vec2, Wares } from '../../core/types';
+import type { BagSlot, DebugAction, DebugKey, Material, PlayerEntity, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
 import { isFood, isGear, isMaterial, isStored, isSupply, isUpgrade, STORED } from '../../core/types';
 import { canWork, madeAtOnce } from '../../core/skills';
-import { holds, salvageOf, stockOf } from '../../core/interact';
+import { holds, salvageOf, chestInReach, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { charted, FINDS, isExplored, PLACES, useLostPacks, whereabouts } from '../chart';
 import { config, gameStore, localPlayer, onGameEvent, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
-import { CauldronIcon, LockIcon } from './icons';
+import { LockIcon } from './icons';
 import { amountOf, slotProps, type Amount } from './Slots';
 import { foodStat, supplyStat, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow, partsOf } from './Frames';
 
@@ -37,7 +37,8 @@ export function PanelRange() {
       const p = localPlayer(s);
       if (!ui.panel || !s || !p) return;
       const st = s.entities[ui.panel.structureId];
-      if (!st || dist(st.pos, p.pos) > 9) setUi({ panel: null });
+      // The flask comes along.
+      if (ui.panel.structureId !== 'flask' && (!st || dist(st.pos, p.pos) > 9)) setUi({ panel: null });
     }, 250);
     return () => clearInterval(t);
   }, []);
@@ -185,17 +186,18 @@ function StashPanel() {
 const statOf = (g: Wares, p: PlayerEntity) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? supplyStat(g, p) : null);
 
 /** What can be made here, one thing at a time, and what can be broken down. */
-function ShopPanel({ id, top }: { id: ShopId; top?: ReactNode }) {
+function ShopPanel({ id }: { id: ShopId }) {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
   const shop = config.shops[id];
   const makes = shop.makes.filter((w) => holds(w.when, s));
   const { name: skillName } = config.skills.skills[shop.skill];
+  const chest = chestInReach(p, id, config);
   const stateOf = (w: WareConfig) => {
     // Upgrades are one of a kind.
     if (isUpgrade(w.output) && p.upgrades.includes(w.output)) return 'owned';
     if (!canWork(p, shop, w, config)) return 'locked';
-    return Object.entries(w.input).every(([m, n]) => stockOf(s, p, m as Material) >= n) ? 'ready' : 'short';
+    return Object.entries(w.input).every(([m, n]) => stockOf(s, p, m as Material, chest) >= n) ? 'ready' : 'short';
   };
   /** Worn or carried. What is lost with a pack loses its tick, since it wants making again. */
   const has = (g: Wares) => (isUpgrade(g) ? p.upgrades.includes(g) : isGear(g) && (Object.values(p.equipment).includes(g) || p.bag.some((x) => x?.item === g)));
@@ -205,10 +207,10 @@ function ShopPanel({ id, top }: { id: ShopId; top?: ReactNode }) {
   const state = stateOf(w);
   const count = madeAtOnce(p, shop.skill, w, config);
   const first = !p.made.includes(chosen);
-  const verb = id === 'cauldron' ? 'Brew' : 'Make';
+  const verb = id === 'flask' ? 'Brew' : 'Make';
   return (
     <Modal title={shop.name} onClose={close} wide>
-      {top}
+      {id === 'flask' && <p className="flavor">{chest ? 'It sloshes hopefully.' : 'It sloshes hopefully. Out here it can only drink what is in your bag.'}</p>}
       <div className="wares">
         {makes.map((x) => {
           const is = stateOf(x);
@@ -243,7 +245,7 @@ function ShopPanel({ id, top }: { id: ShopId; top?: ReactNode }) {
         </div>
         <ul className="ware-cost">
           {(Object.entries(w.input) as [Material, number][]).map(([m, need]) => {
-            const have = stockOf(s, p, m);
+            const have = stockOf(s, p, m, chest);
             return (
               <li key={m} className={have >= need ? 'ok' : 'short'}>
                 <span className="ware-icon">{MAT_ICON[m]}</span>
@@ -265,7 +267,10 @@ function ShopPanel({ id, top }: { id: ShopId; top?: ReactNode }) {
             aria-label={`${verb} ${MAT_NAME[chosen]}`}
             onClick={() => {
               // Out of the way, to see it made.
-              controller.goTo({ at: config.zone.structures.find((x) => x.id === id)!.work!.stand, then: () => sendIntent({ type: 'order', shop: id, output: chosen }) });
+              const start = () => sendIntent({ type: 'order', shop: id, output: chosen });
+              const at = config.zone.structures.find((x) => x.id === id)?.work?.stand;
+              if (at) controller.goTo({ at, then: start });
+              else start();
               close();
             }}
           >
@@ -362,31 +367,11 @@ function LootPanel({ sourceIds }: { sourceIds: string[] }) {
   );
 }
 
-/** Which side of the fire was last in use, to open on again. */
-let lastBrewed = false;
-
 function CampfirePanel() {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
-  const [brewing, setBrewing] = useState(lastBrewed);
-  const { name, build } = config.zone.structures.find((x) => x.id === 'cauldron')!;
-  const hung = !(s.entities.cauldron as StructureEntity).unbuilt;
-  const turnTo = (brew: boolean) => setBrewing((lastBrewed = brew));
-  const top = hung && (
-    <div className="fire-tabs">
-      <button aria-pressed={!brewing} onClick={() => turnTo(false)}>
-        Cook
-      </button>
-      <button aria-pressed={brewing} onClick={() => turnTo(true)}>
-        Brew
-      </button>
-    </div>
-  );
-  if (hung && brewing) return <ShopPanel id="cauldron" top={top} />;
-  const dear = Object.entries(build!.cost).some(([m, n]) => stockOf(s, p, m as Material) < n);
   return (
     <Modal title="Campfire" onClose={close}>
-      {top}
       <p className="flavor">You heal while you are near the fire.</p>
       {config.items.campfireRecipes.map((r) => {
         const short = (Object.entries(r.cost) as [Material, number][]).find(([m, n]) => stockOf(s, p, m) < n)?.[0];
@@ -412,31 +397,6 @@ function CampfirePanel() {
           </div>
         );
       })}
-      {!hung && (
-        <div className="craft-row">
-          <span className="loot-icon">
-            <CauldronIcon />
-          </span>
-          <div className="craft-info">
-            <div className="loot-name">{name}</div>
-            <div className="hint">
-              <div>{build!.does}</div>
-              <Cost cost={build!.cost} />
-            </div>
-          </div>
-          <button
-            className="primary"
-            aria-label={`Build ${name}`}
-            disabled={dear}
-            onClick={() => {
-              sendIntent({ type: 'build', structureId: 'cauldron' });
-              close();
-            }}
-          >
-            Build
-          </button>
-        </div>
-      )}
       <p className="hint">Uses materials from your bag and your chest.</p>
     </Modal>
   );
@@ -752,7 +712,7 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
   [
     'Give',
     [
-      ['Materials and a fishing rod', { kind: 'giveMaterials' }],
+      ['Materials, fishing rod and flask', { kind: 'giveMaterials' }],
       ['+100 to every skill', { kind: 'giveXp' }],
       ['Iron axe and pickaxe', { kind: 'giveTools', metal: 'iron' }],
       ['Dark iron axe and pickaxe', { kind: 'giveTools', metal: 'darkIron' }],

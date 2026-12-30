@@ -106,7 +106,7 @@ onGameEvent((e: GameEvent) => {
         if (e.left && gameStore.get()!.flags.orderFilled) play('smith', { volume: 0.22, pitch: 1.3, delay: config.player.swingSeconds / 2 });
         return play('smith', { volume: 0.4 });
       }
-      if (e.kind === 'brew') return play('sew', { volume: 0.35, pitch: 0.55 });
+      if (e.kind === 'brew') return splash(e.left ? 0.35 : 0.8);
       if (e.kind === 'build') return play('hammer', { volume: 0.45 });
       if (e.lucky) play('done', { volume: 0.3, pitch: 1.4 });
       return play(e.kind, { volume: 0.6 * last, pitch: 0.94 + Math.random() * 0.12 });

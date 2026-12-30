@@ -219,6 +219,32 @@ def bottle():
     b.export(OUT, "bottle")
 
 
+def flask():
+    """What the Thirsty Flask has besides glass, which the game draws (src/client/scene/Flask.tsx): a foot, straps, and its stopper hung on a chain."""
+    leather, pewter = of("cloth", (0.110, 0.056, 0.030)), of("metal", (0.120, 0.118, 0.112))
+    circle = lambda r, y, n=24: [G(math.cos(q / n * math.tau) * r, y, math.sin(q / n * math.tau) * r) for q in range(n + 1)]
+    for name, metal in (("flask", None), ("flask_dark", of("metal", (0.036, 0.046, 0.082)))):
+        b, rnd = Builder(), random.Random(5)
+        trim = metal or pewter
+        b.tube([G(0, 0, 0), G(0, 0.010, 0), G(0, 0.018, 0)], [0.064, 0.070, 0.058], 20, trim)
+        b.tube(circle(0.116, 0.074), [0.0060] * 25, 6, leather)
+        for k in range(4):
+            a = k * math.tau / 4 + 0.5
+            b.tube([G(math.cos(a) * r, y, math.sin(a) * r) for r, y in ((0.070, 0.012), (0.109, 0.040), (0.118, 0.075), (0.104, 0.113), (0.070, 0.144), (0.040, 0.168))], [0.0046] * 6, 5, leather)
+        for y in (0.166, 0.176):
+            b.tube(circle(0.038, y, 16), [0.0055] * 17, 6, leather)
+        b.tube(circle(0.050, 0.250), [0.0046] * 25, 6, trim)
+        # The stopper hangs down its side
+        links = [G(0.036, 0.170, 0.016), G(0.070, 0.176, 0.030), G(0.106, 0.150, 0.046), G(0.122, 0.118, 0.053)]
+        b.tube(links, [0.0024] * 4, 4, trim)
+        top = links[-1]
+        if metal:
+            b.tube([top, top - UP * 0.012, top - UP * 0.016, top - UP * 0.050], [0.010, 0.026, 0.019, 0.015], 12, metal)
+        else:
+            b.log(top, top - UP * 0.046, 0.022, 0.016, CUT, 10, 0.05, 1)
+        b.export(OUT, name)
+
+
 def ship(b, at):
     """A model of one that sails between the worlds."""
     def hull(u, v):
@@ -251,3 +277,5 @@ noise.seed_set(1)
 room()
 noise.seed_set(1)
 bottle()
+noise.seed_set(1)
+flask()

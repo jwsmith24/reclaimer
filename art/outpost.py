@@ -231,12 +231,6 @@ def camp_fire():
     b.add([G(0, 1.03, 0)] + [G(math.cos(k / 8 * math.tau) * 0.25, 1.03, math.sin(k / 8 * math.tau) * 0.25) for k in range(8)], [(0.09, 0.055, 0.025)] * 9, [UP] * 9, [(0, k + 1, (k + 1) % 8 + 1) for k in range(8)])
     save(b, "campfire", floor=0.45)
 
-    # The bigger one it is made into when a cauldron goes over it. Nothing stands on the side toward the gate, where you brew.
-    b, rnd = Builder(), random.Random(7)
-    fire_bed(b, rnd, 13, 1.12, 0.32)
-    tripod(b, 2.75, 1.5, 0.06, 0)
-    save(b, "campfire_big", floor=0.45)
-
     b, rnd = Builder(), random.Random(16)
     log_seat(b, rnd)
     save(b, "log_seat")
@@ -874,45 +868,6 @@ def workbench():
         d = V((math.cos(a * 3), math.sin(a * 3), 0)) * 0.18
         b.log(c - d, c + d, 0.045, 0.04, SAWN, 5)
     save(b, "workbench")
-
-
-def cauldron():
-    """A round-bellied pot on chains, to hang over the bigger campfire from its three poles."""
-    HANGS = 0.14
-    for name, metal in (("cauldron", IRON), ("cauldron_dark", of("metal", (0.036, 0.046, 0.082)))):
-        b, rnd = Builder(), random.Random(12)
-        n = 18
-        outer = [(0.24, 0.10), (0.27, 0.34), (0.36, 0.48), (0.52, 0.555), (0.70, 0.545), (0.84, 0.48), (0.91, 0.465), (0.95, 0.54), (0.985, 0.545), (0.985, 0.47), (0.86, 0.44)]
-        P = [G(math.cos(i / n * math.tau) * r, y + HANGS, math.sin(i / n * math.tau) * r) for y, r in outer for i in range(n)]
-        # Black with soot at the bottom
-        C = [mix(shade(metal, rnd.uniform(0.85, 1.15)), CHAR, max(0, min(0.75, (0.5 - y) * 2.4))) for y, _ in outer for _ in range(n)]
-        N = []
-        for j, (y, r) in enumerate(outer):
-            (y0, r0), (y1, r1) = outer[max(0, j - 1)], outer[min(len(outer) - 1, j + 1)]
-            for i in range(n):
-                out = G(math.cos(i / n * math.tau), 0, math.sin(i / n * math.tau))
-                N.append(out * (y1 - y0) + UP * (r0 - r1))
-        F = [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(len(outer) - 1) for i in range(n)]
-        b.add(P, C, N, F)
-        # Three chains from the rim up to a ring
-        ring = G(0, 2.2, 0)
-        for k in range(3):
-            a = k * math.tau / 3 + math.pi / 3
-            foot = G(math.sin(a) * 0.53, 0.94 + HANGS, math.cos(a) * 0.53)
-            b.block(foot, (0.1, 0.12, 0.1), metal, rnd, a, 0.1)
-            links = 9
-            for i in range(links):
-                p, q = foot.lerp(ring, i / links), foot.lerp(ring, (i + 1.15) / links)
-                side = (q - p).cross(UP).normalized() if i % 2 else (q - p).cross((q - p).cross(UP)).normalized()
-                m = (p + q) / 2
-                b.tube([p, m + side * 0.028, q, m - side * 0.028, p], [0.011] * 5, 4, metal)
-        b.tube([ring + G(math.cos(i / 8 * math.tau) * 0.06, math.sin(i / 8 * math.tau) * 0.06, 0) for i in range(9)], [0.016] * 9, 5, metal)
-        b.tube([ring + G(0, 0.05, 0), G(0, 2.75, 0)], [0.016, 0.016], 5, metal)
-        save(b, name, floor=0.5)
-    b = Builder()
-    b.tube([G(0, 0, 0), G(0.008, 0.7, 0), G(0, 1.38, 0)], [0.036, 0.028, 0.032], 6, SAWN)
-    b.box(G(0, -0.24, 0), G(0, 0.08, 0), 0.17, 0.035, DARK, 3)
-    save(b, "paddle", floor=0.8)
 
 
 def map_table():
@@ -1553,7 +1508,7 @@ def gate():
     save(b, "gate", ground=False)
 
 
-ALL = (gate, camp_fire, chest, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, hammer, pack, workbench, cauldron, map_table, mine, digging, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
+ALL = (gate, camp_fire, chest, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, hammer, pack, workbench, map_table, mine, digging, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

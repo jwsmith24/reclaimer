@@ -88,7 +88,7 @@ describe('the camp in a bottle', () => {
     expect(game.state.flags.campUp).toBe(true);
     for (const id of parts) expect(thing(id).unbuilt, id).toBe(false);
     // Those are still to be built.
-    for (const id of ['forge', 'workbench', 'cauldron']) expect(thing(id).unbuilt, id).toBe(true);
+    for (const id of ['forge', 'workbench']) expect(thing(id).unbuilt, id).toBe(true);
     expect(events.filter((e) => e.type === 'campUp')).toHaveLength(1);
     expect(game.world.resolve(p().pos, game.cfg.player.radius)).toEqual(p().pos);
   });

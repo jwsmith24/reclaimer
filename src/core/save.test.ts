@@ -33,7 +33,7 @@ function underWay() {
   p.upgrades = ['wolfhideSatchel'];
   p.xp.mining = 90;
   p.made = ['wornBlade'];
-  state.sent = { heartwood: 4, darkIron: 2 };
+  state.sent = { redcap: 0, heartwood: 4, darkIron: 2 };
   state.waymark = { pos: { x: 20, z: 80 }, yaw: 1 };
   game.handle({ type: 'debug', entityId: p.id, action: { kind: 'buildCamp' } });
   p.bag = [{ item: 'ore', count: 7 }, null, { item: 'burialSword', count: 2 }, null, null, null, null, null, { item: 'mineKey', count: 1 }, null, null, null];
@@ -182,6 +182,13 @@ describe('reading a save', () => {
     expect(save).toMatchObject({ jobs: ['nest-hall'], stash: { energyPotion: 3 }, hero: { made: ['healthPotion'] } });
     expect(save.hero.bag[0]).toEqual({ item: 'healthPotion', count: 2 });
     expect(Object.keys(save.dead)).toEqual(['spider-0']);
+  });
+
+  it('turns a cauldron into the flask, and leaves the camp standing', () => {
+    const now = at(START).game.save();
+    const old = { ...now, version: 10, flags: { fireLit: true }, built: ['forge', 'cauldron'], sent: { heartwood: 3 }, hero: { ...now.hero, upgrades: ['darkIronCauldron'], made: ['darkIronCauldron'] } };
+    expect(readSave(old, cfg)).toMatchObject({ flags: { campUp: true }, built: ['forge'], sent: { redcap: 3, heartwood: 3 }, hero: { upgrades: ['thirstyFlask', 'darkIronStopper'], made: ['darkIronStopper'] } });
+    expect(readSave({ ...old, built: ['forge'], hero: now.hero }, cfg)).toMatchObject({ sent: { redcap: 0 }, hero: { upgrades: [] } });
   });
 
   it('makes do with a broken one', () => {

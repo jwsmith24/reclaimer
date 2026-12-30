@@ -6,14 +6,14 @@ import { bagCount } from './bag';
 import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, ShopId, Vec2, When } from './types';
 import { isGear, isPlant, isRelic } from './types';
 import { axeTier } from './skills';
-import { dist, isFacing, type World } from './world';
+import { dist, inRect, isFacing, type World } from './world';
 
 /** Collision radius used for edge-to-edge reach checks. */
 export function radiusOf(e: Entity, cfg: GameConfig): number {
   if (e.type === 'player') return cfg.player.radius;
   if (e.type === 'enemy') return cfg.enemies.types[e.enemyType].radius;
   if (e.type === 'node') return e.nodeType === 'richOre' || e.nodeType === 'darkIron' ? 1.2 : isPlant(e.nodeType) ? 0.4 : 0.8;
-  if (e.type === 'structure') return e.structure === 'shop' && e.id !== 'cauldron' ? 2.4 : e.structure === 'tomb' ? 1.5 : 1;
+  if (e.type === 'structure') return e.structure === 'shop' ? 2.4 : e.structure === 'tomb' ? 1.5 : 1;
   return 0.5;
 }
 
@@ -22,8 +22,6 @@ export function isLootableBy(e: Entity, playerId: string): e is EnemyEntity {
 }
 
 function isInteractable(e: Entity, playerId: string) {
-  // It hangs over the campfire, and is used from there.
-  if (e.id === 'cauldron') return false;
   return (e.type === 'node' && !e.readyAt) || e.type === 'bag' || (e.type === 'structure' && !e.spent) || isLootableBy(e, playerId);
 }
 
@@ -50,8 +48,11 @@ export function salvageOf(item: ItemId, cfg: GameConfig): { at: ShopId; into: Pa
   return into && { at: into.ore || into.darkIron ? 'forge' : 'workbench', into };
 }
 
-/** How much of a material there is to craft with: the stash and the bag together. */
-export const stockOf = (state: Pick<GameState, 'stash'>, p: PlayerEntity, m: Material) => state.stash[m] + bagCount(p.bag, m);
+/** How much of a material there is to craft with: the bag and, unless it is out of reach, the chest. */
+export const stockOf = (state: Pick<GameState, 'stash'>, p: PlayerEntity, m: Material, chest = true) => (chest ? state.stash[m] : 0) + bagCount(p.bag, m);
+
+/** Whether what is made there can use what is in the chest. The flask goes everywhere with you, and the chest doesn't. */
+export const chestInReach = (p: PlayerEntity, at: ShopId, cfg: GameConfig) => at !== 'flask' || inRect(p.pos, cfg.zone.town);
 
 /** Whether something that depends on what has happened so far holds. */
 export const holds = (when: When | undefined, s: Pick<GameState, 'flags'>): boolean => (when?.flags ?? []).every((f) => s.flags[f]) && !(when?.unless ?? []).some((f) => s.flags[f]);
