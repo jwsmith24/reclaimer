@@ -322,9 +322,40 @@ for side, s in (("l", 1), ("r", -1)):
     ]
 
 
+# His jaw is sculpted this far below the rest of him, or it would melt into his face, and then put where it belongs.
+JAW_APART = 5
+
+
+def ogre_jaw():
+    at = lambda x, y, z: (x, y - JAW_APART, z)
+    parts = [
+        Lump("jaw", at(0, 3.215, 0.80), (0.26, 0.085, 0.28)),  # the floor of his mouth
+        Lump("jaw", at(0, 3.225, 1.02), (0.16, 0.105, 0.13)),  # chin
+    ]
+    for s in (-1, 1):
+        parts += [
+            Capsule("jaw", at(s * 0.235, 3.37, 0.54), 0.080, at(s * 0.245, 3.27, 0.82), 0.108),
+            Capsule("jaw", at(s * 0.245, 3.27, 0.82), 0.108, at(s * 0.10, 3.25, 1.05), 0.105),
+            Capsule("jaw", at(s * 0.262, 3.330, 0.78), 0.048, at(s * 0.215, 3.345, 1.01), 0.056),  # lip
+            Capsule("jaw", at(s * 0.215, 3.345, 1.01), 0.056, at(0, 3.330, 1.115), 0.052),
+            Lump("jaw", at(s * 0.205, 3.335, 1.035), (0.082, 0.078, 0.075)),  # pushed out by the tusk
+            Lump("jaw", at(s * 0.235, 3.205, 0.70), (0.115, 0.11, 0.17)),  # jowl
+        ]
+    return parts
+
+
 def ogre_flesh(clay):
     """A mountain of muscle under a good deal of fat."""
     groove, ridge = clay.groove, clay.ridge
+    J = lambda s, *pts: [(s * x, y - JAW_APART, z) for x, y, z in pts]
+    groove(J(1, (-0.23, 3.285, 0.98), (-0.12, 3.268, 1.13), (0, 3.275, 1.17), (0.12, 3.268, 1.13), (0.23, 3.285, 0.98)), 0.020, 0.024)  # under the lip
+    groove(J(1, (0, 3.24, 1.16), (0, 3.16, 1.10)), 0.022, 0.018)
+    for s in (-1, 1):
+        groove(J(s, (0.30, 3.33, 0.95), (0.33, 3.24, 0.88), (0.30, 3.14, 0.82)), 0.022, 0.020)
+        groove(J(s, (0.38, 3.31, 0.78), (0.39, 3.22, 0.72), (0.34, 3.12, 0.68)), 0.022, 0.016)
+        for k in range(4):  # a cracked lip
+            x = 0.035 + k * 0.040
+            groove(J(s, (x, 3.385, 1.12 - k * 0.018), (x + 0.004, 3.340 + 0.012 * (k % 2), 1.17 - k * 0.020)), 0.0085, 0.0045, 0.5)
     for k, y in enumerate((3.755, 3.800, 3.850)):  # a brow in folds
         groove([(x, y - abs(x) * 0.12 + 0.02 * math.cos(x * 14), 1.0) for x in (-0.24, -0.12, 0, 0.12, 0.24)], 0.019, 0.017 - k * 0.003)
     for y in (3.665, 3.625):
@@ -480,23 +511,55 @@ def ogre():
         return shade(c, 1 + 0.5 * noise.noise(p * 6) + 0.3 * noise.noise(p * 17))
 
     o = Creature(OGRE_BONES, parts, 0.07, {"cap_l": 0.16, "cap_r": 0.16})
-    P, N, F, uv, red, o.b.relief = carve(parts, 0.0136, 10, 8000, ogre_flesh, k=4)
-    o.b.add(P, [mix(hide(p, n), sore, 0.5 * r) for p, n, r in zip(P, N, red)], N, F, uv)
-    o.tie()
+    P, N, F, uv, red, o.b.relief = carve(parts + ogre_jaw(), 0.0136, 10, 9200, ogre_flesh, k=4)
+    is_jaw = [p.z < -1 for p in P]
+    P = [p + UP * JAW_APART if j else p for p, j in zip(P, is_jaw)]
+    raw = of("skin", (0.105, 0.030, 0.026))
+
+    def flesh(p, n, r, j):
+        x, y, z = p.x, p.z, -p.y
+        c = mix(hide(p, n), sore, 0.5 * r)
+        if j:  # wet inside, and red along the lip
+            inside = min(1, max(0, (0.255 - math.hypot(x, (z - 0.80) * 0.80)) * 22)) * min(1, max(0, n.z * 3))
+            return mix(mix(c, sore, 0.45 * min(1, max(0, (y - 3.33) * 25))), raw, inside)
+        if y < 3.38 and z > 0.62 and abs(x) < 0.25 and n.z < 0:  # the roof of it
+            return mix(c, raw, min(1, -n.z * 2.5) * min(1, max(0, (1.045 - z) * 25)))
+        return c
+
+    o.b.add(P, [flesh(*q) for q in zip(P, N, red, is_jaw)], N, F, uv)
+    near = iter(is_jaw)
+    o.tie(lambda p: {"jaw": 1.0} if next(near) else o.nearest(p))
 
     rnd = random.Random(2)
     ivory, dark, leather = of("bone", (0.36, 0.31, 0.20)), (0.012, 0.010, 0.009), of("leather", (0.075, 0.048, 0.030))
     iron, rust, hemp = of("metal", (0.070, 0.066, 0.062)), (0.130, 0.058, 0.030), of("cloth", (0.20, 0.155, 0.09))
-    # Head: jutting jaw with tusks, sunken eyes, torn ears
-    o.lump((0, 3.29, 0.82), (0.345, 0.155, 0.30), hide, "jaw", 8, 14)
-    o.lump((0, 3.385, 0.90), (0.25, 0.035, 0.20), (0.05, 0.014, 0.012), "jaw", 4, 12)
+    # Head: teeth and tongue, sunken eyes, torn ears
+    o.lump((0, 3.300, 0.84), (0.105, 0.038, 0.19), lambda p, n: shade(of("skin", (0.190, 0.062, 0.055)), 1 + 0.7 * noise.noise(p * 24)), "jaw", 7, 12)  # tongue
+    peg = lambda a, b, r, c, bone: (o.b.tube([a, a.lerp(b, 0.55), a.lerp(b, 0.92), b], [r, r * 0.92, r * 0.62, r * 0.18], 7, c), o.tie(bone))
+    stained = lambda q: mix(shade(ivory, q), of("bone", (0.13, 0.085, 0.04)), 0.35)
     for s in (-1, 1):
-        o.spike(G(s * 0.20, 3.33, 1.06), G(s * 0.25, 3.62 - (0.10 if s < 0 else 0), 1.13), 0.05, ivory, "jaw", 7, G(s * 0.03, 0, 0.03))
-        for k in range(3):
-            o.spike(G(s * (0.03 + k * 0.055), 3.36, 1.10 - k * 0.012), G(s * (0.03 + k * 0.055), 3.42 + rnd.uniform(0, 0.03), 1.11 - k * 0.012), 0.024, shade(ivory, 0.8), "jaw", 5)
+        # Tusks, growing up out of the jaw and outward past his lip. One has lost its point
+        tusk = [G(s * 0.198, 3.330, 1.030), G(s * 0.222, 3.405, 1.082), G(s * 0.256, 3.480, 1.104), G(s * 0.278, 3.550, 1.092)]
+        if s > 0:
+            tusk.append(G(0.284, 3.610, 1.062))
+        o.b.tube(tusk, [0.056, 0.051, 0.040, 0.026, 0.003] if s > 0 else [0.056, 0.051, 0.041, 0.031], 10, ivory)
+        o.tie("jaw")
+        rim = G(s * 0.214, 3.386, 1.066)
+        o.b.tube([rim + (G(1, 0, 0) * math.cos(a) + G(0, -0.45, 0.9) * math.sin(a)) * 0.049 for a in (k / 10 * math.tau for k in range(11))], [0.016] * 11, 6, mix(skin, sore, 0.75))  # gum
+        o.tie("jaw")
+        for k, (x, z, high) in enumerate(((0.030, 1.082, 0.060), (0.086, 1.070, 0.045), (0.142, 1.050, 0.056))):
+            if (s, k) != (-1, 1):  # knocked out
+                peg(G(s * x, 3.335, z), G(s * x * 1.03, 3.368 + high * 0.75, z + 0.004), 0.025 - k * 0.002, stained(0.95 - 0.12 * k), "jaw")
+        for k, (x, z, long) in enumerate(((0.032, 1.030, 0.060), (0.090, 1.012, 0.050), (0.144, 0.976, 0.085), (0.186, 0.915, 0.045), (0.208, 0.850, 0.045))):
+            if (s, k) != (1, 1):
+                peg(G(s * x, 3.365, z), G(s * x, 3.320 - long, z + 0.004), 0.026 - k * 0.0015, stained(0.9 - 0.08 * k), "head")
+        # The inside of his cheek, which stretches as the jaw drops
+        fold = lambda u, v: G(s * (0.268 - 0.030 * u * u), 3.420 - 0.130 * v, 0.58 + 0.27 * u)
+        way = (lambda u: u) if s < 0 else (lambda u: 1 - u)
+        shell(o, lambda u, v: fold(way(u), v), 6, 5, lambda u, v, p: mix(shade(skin, 0.8), sore, 0.4), raw, 0.012, lambda p: {"head": max(0.0, min(1.0, (p.z - 3.29) / 0.13)), "jaw": 1 - max(0.0, min(1.0, (p.z - 3.29) / 0.13))}, 1.0, k=4)
         o.lump((s * 0.135, 3.615, 0.945), (0.062, 0.045, 0.05), dark, "head", 6, 9)
         o.lump((s * 0.135, 3.612, 0.970), (0.034, 0.027, 0.030), of("gloss", (0.60, 0.42, 0.10)), "head", 5, 8)
-        o.lump((s * 0.045, 3.47, 1.165), (0.022, 0.02, 0.02), dark, "head", 4, 6)
+        o.lump((s * 0.045, 3.468, 1.128), (0.024, 0.022, 0.022), dark, "head", 4, 6)
         # Lids like shutters
         lid = lambda ps, r, c: (o.b.tube([G(s * x, y, z) for x, y, z in ps], r, 7, c), o.tie("head"))
         lid(((0.062, 3.620, 0.965), (0.100, 3.648, 0.985), (0.145, 3.665, 0.982), (0.190, 3.660, 0.950), (0.215, 3.635, 0.910)), [0.010, 0.026, 0.030, 0.026, 0.010], shade(skin, 0.75))
