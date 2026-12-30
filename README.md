@@ -160,9 +160,10 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `zone-forest.json` | What the mage says at the start; the gate and the order; the camp, what each piece of it takes, and the bottle; nodes, packs, goblin camps, and area positions; decor and fog settings |
 | `crypt.json` | The Morvane crypt: goblins, rooms, zombies, the tomb and its seal, and where it all stands |
 | `mine.json` | The old mine: rooms, fungus, cocoons, ore, and spiders |
+| `volcano.json` | The second zone: how far it lies from the first, and where its crater is |
 | `jobs.json` | Things to burn: the nests in the mine |
 
-The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, and enemy damage live. It can also put up the whole camp, give practice at every skill, give materials (enough for the whole order), open the mine, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you iron or dark iron tools, the bow with arrows, or the waystone, and teleport you to a glowing pine, the ogre, the mine and its dark iron, the crypt and its tomb, the goblin camps, or back to camp. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
+The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, and enemy damage live. It can also put up the whole camp, give practice at every skill, give materials (enough for the whole order), open the mine, open the gate to the volcano, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you iron or dark iron tools, the bow with arrows, or the waystone, and teleport you to a glowing pine, the ogre, the mine and its dark iron, the crypt and its tomb, the goblin camps, or back to camp. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
 
 ## Architecture
 
@@ -172,6 +173,7 @@ src/
     game.ts      State, intent validation, 10 Hz tick, combat, AI, gathering, making things
     skills.ts    What levels are worth: swings, yields, recipes
     world.ts     Terrain height, colliders, decor layout (shared with the client)
+    volcano.ts   The shape of the volcano's crater
     channel.ts   The single message boundary: intents in, state and events out
     types.ts     Entities, intents, events, and channel messages
   config/    Tuning JSON
@@ -187,6 +189,12 @@ src/
 - Everything, the player included, is an entity with an id, so a second player is another entity.
 - The client predicts its own movement and streams positions. The core validates speed and collision and sends a correction when it disagrees.
 - `channel.ts` is shaped like the WebSocket protocol a server would speak. Porting the core to Go means replacing `createLocalChannel` with a socket; the renderer, HUD, and message shapes stay the same.
+
+### Zones
+
+There are two sides to the mage's gate: the Thornwood and the volcano. Both are in the one world, a long way apart, and `World.zoneAt` tells which is which. So far the volcano is only a ledge for the camp on the rim of the crater, and the gate leads there only once the debug panel says so.
+
+There is one camp. `state.zone` says which side it is on, and the clearing is the same shape on both. Everything in the config is placed as it is in the Thornwood, and shifted by `World.shiftOf(zone)`. In the client, use `inCamp(at)` from `store.ts` rather than reading a camp position straight from the config. Packing up at the campfire puts the camp back in its bottle, and `state.packed` remembers what had been built. The gate won't let you through until you have.
 
 ## Scripts
 

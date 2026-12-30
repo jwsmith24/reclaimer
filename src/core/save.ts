@@ -4,15 +4,15 @@
 import { stackCap } from './bag';
 import type { GameConfig } from './config';
 import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isGear, isRelic, isStored, STORED, SKILLS, UPGRADES } from './types';
-import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
+import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares, ZoneId } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 /**
  * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
  * learn and nobody had ordered anything, and there is no making this game of that. In 7, Crafting was
  * Leatherworking, the tomb held an amulet, and home only wanted heartwood.
- * In 8, the Dark Iron Blade was the Broad Blade.
+ * In 8, the Dark Iron Blade was the Broad Blade. Up to 11 there was only the forest.
  */
 const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
   7: (old) => {
@@ -32,6 +32,7 @@ const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, u
     if (!arr(old.built).includes('cauldron')) return next;
     return { ...next, sent: { ...next.sent, redcap: 3 }, hero: { ...next.hero, upgrades: [...arr(next.hero.upgrades), 'thirstyFlask'] } };
   },
+  11: (old) => ({ ...old, zone: 'thornwood' }),
   9: (old) => {
     // Burning the goblins' totem used to end them for good.
     const dead = Object.entries((old.dead ?? {}) as Record<string, unknown>).filter(([id]) => !id.startsWith('clearing-') || !arr(old.jobs).includes('goblin-totem'));
@@ -61,8 +62,10 @@ export interface Save {
   };
   stash: GameState['stash'];
   flags: GameState['flags'];
+  /** Which side of the mage's gate the camp is on, or its bottle. */
+  zone: ZoneId;
   jobs: string[];
-  /** Parts of the camp that are up, by id. */
+  /** Parts of the camp that have been built, by id, whether it is up or in its bottle. */
   built: string[];
   /** How much of each thing on the order has been sent. */
   sent: GameState['sent'];
@@ -106,7 +109,8 @@ export function makeSave(state: GameState): Save {
     stash: state.stash,
     flags: state.flags,
     jobs: state.jobs,
-    built: all.flatMap((e) => (e.type === 'structure' && e.unbuilt === false ? [e.id] : [])),
+    zone: state.zone,
+    built: [...all.flatMap((e) => (e.type === 'structure' && e.unbuilt === false ? [e.id] : [])), ...state.packed],
     sent: state.sent,
     parcels: state.parcels,
     waymark: state.waymark,
@@ -203,7 +207,9 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       waystoneFound: flags.waystoneFound === true,
       campUp: flags.campUp === true,
       orderFilled: flags.orderFilled === true,
+      volcanoOpen: flags.volcanoOpen === true,
     },
+    zone: s.zone === 'volcano' ? 'volcano' : 'thornwood',
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
     built: cfg.zone.structures.filter((x) => x.build && arr(s.built).includes(x.id)).map((x) => x.id),
     sent: Object.fromEntries(cfg.zone.order.lines.map((l) => [l.material, int(obj(s.sent)[l.material], l.count)])),

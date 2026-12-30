@@ -2841,3 +2841,17 @@ input[type='range']:disabled {
     box-shadow: 0 0 22px 6px rgba(255, 190, 90, 0.85);
   }
 }
+
+/* Putting the camp back in its bottle, at the foot of the campfire's panel */
+.pack-up {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.pack-up button {
+  flex: none;
+}

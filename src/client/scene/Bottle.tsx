@@ -3,25 +3,37 @@ import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import { controller } from '../controller';
-import { config, gameStore, localPlayer, onGameEvent, useGame, world } from '../store';
+import { config, gameStore, localPlayer, onGameEvent, world } from '../store';
 import { OwnModel } from './Forest';
 
 /** Seconds: each thing takes `flies` to get to its place, the last of them sets out at `last`, and the dome of light is gone by `dome`. */
 export const UNPACK = { flies: 1.1, last: 0.9, dome: 2.2 };
+/** And to go back: the last of it sets out at `last`, and takes `flies`. */
+const PACK = { flies: 0.75, last: 0.55 };
 let openedAt = -1e9;
-/** Where the bottle was put down. */
+let packedAt = -1e9;
+/** Where the bottle was put down, measured from the camp's own clearing. */
 export const mouth = new THREE.Vector3();
 /** Seconds since the cork came out. */
 export const sinceCork = () => (performance.now() - openedAt) / 1000;
+
+/** How much of something that is `order` of the way down the list is still out, from 1 to 0, while the camp goes back in. */
+export const stillOut = (order: number) => 1 - Math.min(1, Math.max(0, ((performance.now() - packedAt) / 1000 - order * PACK.last) / PACK.flies));
 
 /** On the ground, an arm's length away and to one side, where you can see it past yourself. */
 function putDown() {
   const { x, z, yaw } = { ...controller.pos, yaw: controller.yaw + 0.75 };
   const [bx, bz] = [x + Math.sin(yaw) * 1.1, z + Math.cos(yaw) * 1.1];
-  mouth.set(bx, world.heightAt(bx, bz), bz);
+  const by = world.shiftAt(controller.pos);
+  mouth.set(bx - by.x, world.heightAt(bx, bz), bz - by.z);
 }
 onGameEvent((e) => {
+  if (e.type === 'campPacked') {
+    packedAt = performance.now();
+    openedAt = -1e9;
+  }
   if (e.type !== 'campUp') return;
+  packedAt = -1e9;
   openedAt = performance.now();
 });
 
@@ -99,7 +111,6 @@ const DOME = {
 
 /** You put it down and pull the cork. A dome of light goes out over the clearing, and the camp comes with it. */
 export function CampInABottle() {
-  const up = useGame((s) => s.flags.campUp);
   const bottle = useRef<THREE.Group>(null);
   const dome = useRef<THREE.Mesh>(null);
   const light = useMemo(() => new THREE.ShaderMaterial({ ...DOME, uniforms: { uLeft: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), []);
@@ -109,18 +120,21 @@ export function CampInABottle() {
     const [b, d] = [bottle.current, dome.current];
     if (!b || !d) return;
     const cast = localPlayer(gameStore.get()!)?.cast;
-    const now = !up && cast?.targetId === 'campfire';
+    const now = cast?.targetId === 'campfire';
     if (now && !pulling.current) putDown();
     pulling.current = now;
     const t = sinceCork();
-    b.visible = now || t < UNPACK.last;
+    // The other way about, it stands there until everything is back in.
+    const filling = (performance.now() - packedAt) / 1000 / (PACK.last + PACK.flies);
+    b.visible = now || t < UNPACK.last || filling < 1.25;
     if (now) {
       // It can't wait to get out.
       const k = Math.min(1, (Date.now() - cast.startedAt) / (config.zone.bottle.seconds * 1000));
       b.position.copy(mouth);
       b.rotation.set(Math.sin(performance.now() / 23) * 0.09 * k, 0, Math.cos(performance.now() / 19) * 0.09 * k);
       b.scale.setScalar(1.5);
-    } else b.scale.setScalar(1.5 * Math.max(0.001, 1 - (t / UNPACK.last) ** 2));
+    } else if (filling < 1.25) b.scale.setScalar(1.5 * (1 + 0.12 * Math.abs(Math.sin(filling * 14)) * Math.max(0, 1 - filling)));
+    else b.scale.setScalar(1.5 * Math.max(0.001, 1 - (t / UNPACK.last) ** 2));
     d.visible = t < UNPACK.dome;
     if (!d.visible) return;
     const out = 1 - (1 - Math.min(1, t / UNPACK.dome)) ** 3;

@@ -11,6 +11,7 @@ import { Sharpness } from '../sharpness';
 import { CryptGrounds, CryptInterior } from './Crypt';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
+import { SMOKE, Volcano, VOLCANO_END } from './Volcano';
 import { FINEST, MIST_END, view } from './common';
 import { contacts, layContacts } from './contacts';
 import { Drizzle, standing } from './Forest';
@@ -18,24 +19,44 @@ import { MineDoor, MineInterior } from './Mine';
 import { Work } from './Work';
 import { Shop, ShopReady, Tunnel } from './Shop';
 import { Terrain } from './Terrain';
+import { Town } from './Town';
 import { loadProgress, SceneReady } from './assets';
 
-const MIST = '#87919a';
-const DARKNESS = '#07080a';
-/** How much light the camera lets in. Mist is mixed in after this, so it stays the same gray whatever this is. */
-const EXPOSURE = { above: 1.6, below: 1 };
+/**
+ * What each kind of place looks like. `exposure` is how much light the camera lets in; mist is mixed in after that,
+ * so it stays the same whatever it is. `sun` is the light from above, where there is a sky.
+ */
+interface Mood {
+  mist: string;
+  /** Where it begins, and where there is nothing to be seen for it (meters). */
+  thick: [number, number];
+  sky: [color: string, ground: string, strength: number];
+  exposure: number;
+  sun?: [color: string, strength: number];
+}
+/** A break in the overcast: a warm sun over cooler, weaker sky light, so that shapes turn from light to shade, and mist that eats the treeline. */
+const FOREST: Mood = { mist: '#87919a', thick: [12, MIST_END], sky: ['#a9c0da', '#4a463a', 2], exposure: 1.6, sun: ['#ffe8c8', 3.6] };
+/** Only firelight, and light from no lamp in particular. */
+const dark = (strength: number): Mood => ({ mist: '#07080a', thick: [14, 38], sky: ['#b9c6d2', '#4a463a', strength], exposure: 1 });
+const MOODS: Record<Inside, Mood> = {
+  mine: dark(1.25),
+  crypt: dark(0.55),
+  shop: dark(1.3),
+  // A smoky night. What light there is from above is cold, against the fire below.
+  volcano: { mist: SMOKE, thick: [30, VOLCANO_END], sky: ['#9a8f94', '#6a3322', 1.9], exposure: 1.15, sun: ['#e6c8b4', 1.7] },
+};
 /** Below ground the camera stays this close, or the far walls would be lost in the dark. */
 const BELOW_CAM_DIST = 13;
 
-/** Indoors: a place under the ground, or the shop a new game begins in. */
-type Inside = Below | 'shop';
+/** Anywhere but the forest: a place under the ground, the volcano, or the shop a new game begins in. */
+type Inside = Below | 'shop' | 'volcano';
 
 /** Which of them the player is in, if any. The shop only counts once it has loaded, and until the way through the gate hides it. */
 function useInside() {
   const look = (): Inside | null => {
     const { opening, shopReady } = uiStore.get();
     if (opening && shopReady && !(opening === 'through' && beatTime() > OPENING.gone)) return 'shop';
-    return world.below(controller.pos);
+    return world.below(controller.pos) ?? (world.zoneAt(controller.pos) === 'volcano' ? 'volcano' : null);
   };
   const [inside, setInside] = useState(look);
   useFrame(() => {
@@ -77,7 +98,7 @@ function CameraRig() {
 }
 
 /** Sun with a shadow frustum that follows the player. */
-function Sun({ visible }: { visible: boolean }) {
+function Sun({ light: shines }: { light: Mood['sun'] }) {
   const light = useRef<THREE.DirectionalLight>(null);
   const { gl, scene } = useThree();
   const frame = useRef(0);
@@ -98,9 +119,9 @@ function Sun({ visible }: { visible: boolean }) {
     <directionalLight
       ref={light}
       name="sun"
-      visible={visible}
-      intensity={3.6}
-      color="#ffe8c8"
+      visible={!!shines}
+      intensity={shines?.[1] ?? 0}
+      color={shines?.[0]}
       castShadow
       shadow-mapSize={[2048, 2048]}
       shadow-camera-left={-45}
@@ -116,11 +137,11 @@ function Sun({ visible }: { visible: boolean }) {
 }
 
 /** The eye opens up under the gray sky. Below, the dark stays dark. */
-function Exposure({ below }: { below: boolean }) {
+function Exposure({ much }: { much: number }) {
   const { gl } = useThree();
   useLayoutEffect(() => {
-    gl.toneMappingExposure = below ? EXPOSURE.below : EXPOSURE.above;
-  }, [gl, below]);
+    gl.toneMappingExposure = much;
+  }, [gl, much]);
   return null;
 }
 
@@ -187,7 +208,9 @@ function Contacts() {
     const lay = () => {
       const trees = world.trees.map((t) => ({ x: t.x, z: t.z, r: 0.75 * t.scale }));
       const nodes = world.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: { tree: 0.3, oldTree: 0.75, heartPine: 0.75, herb: 0.2, redcap: 0.2, glowcap: 0.2, rock: 1.1, richOre: 1.5, darkIron: 1.5 }[n.type] }));
-      return layContacts(standing(scene.getObjectByName('above')!, ['work', 'unbuilt']), [...trees, ...nodes], (x, z) => world.heightAt(x, z));
+      // The volcano's ground doesn't show them.
+      if (world.zoneAt(controller.pos) === 'volcano') return;
+      return layContacts(['above', 'camp'].flatMap((part) => standing(scene.getObjectByName(part)!, ['work', 'unbuilt'])), [...trees, ...nodes], (x, z) => world.heightAt(x, z));
     };
     // One at a time, so that the last to finish is the latest.
     const wait = setTimeout(() => void (laying = laying.then(lay)), contacts.version ? Math.max(RISEN_MS, (UNPACK.last + UNPACK.flies - sinceCork()) * 1000 + 100) : 0);
@@ -197,7 +220,7 @@ function Contacts() {
 }
 
 /** The scene's groups, by name, for `Prepare`. */
-const PARTS = ['sun', 'above', 'rain', 'crypt', 'mine', 'shop', 'entities'];
+const PARTS = ['sun', 'above', 'camp', 'rain', 'crypt', 'mine', 'volcano', 'shop', 'entities'];
 
 /**
  * Compiles what a place indoors needs, lit as it will be there. Shaders depend on how many
@@ -209,7 +232,7 @@ function Prepare({ place }: { place: Inside }) {
     const named = (n: string) => scene.getObjectByName(n)!;
     const parts = PARTS.map(named);
     const was = parts.map((o) => o.visible);
-    const shows = place === 'shop' ? ['shop'] : [place, 'entities'];
+    const shows = place === 'shop' ? ['shop'] : place === 'volcano' ? ['sun', 'camp', 'volcano', 'entities'] : [place, 'entities'];
     for (const o of parts) o.visible = shows.includes(o.name);
     for (const o of shows.map(named)) {
       // Its lights are counted with the rest of the scene's; compile() would count them twice.
@@ -220,14 +243,16 @@ function Prepare({ place }: { place: Inside }) {
   return null;
 }
 
-/** The rooms under the ground load once everything else has, since getting to them takes a while. */
-function Underground({ below }: { below: Inside | null }) {
+/** Places away from the forest load once everything else has, since getting to them takes a while. */
+function Elsewhere({ below }: { below: Inside | null }) {
   const { done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
+  // Nobody can get to the volcano before the gate goes there.
+  const gate = useGame((s) => s.flags.volcanoOpen);
   return PLACES.map(([place, Rooms]) => (
     <group key={place} name={place} visible={below === place}>
-      {done && (
+      {done && (gate || place !== 'volcano') && (
         <Suspense fallback={null}>
-          <Rooms />
+          <Rooms shown={below === place} />
           <Prepare place={place} />
         </Suspense>
       )}
@@ -237,6 +262,7 @@ function Underground({ below }: { below: Inside | null }) {
 const PLACES = [
   ['crypt', CryptInterior],
   ['mine', MineInterior],
+  ['volcano', Volcano],
 ] as const;
 
 /** Only there for as long as a new game is beginning. */
@@ -259,23 +285,16 @@ function Beginning({ shown }: { shown: boolean }) {
   );
 }
 
-/** Light from no lamp in particular. */
-const DIM: Record<Inside, number> = { mine: 1.25, crypt: 0.55, shop: 1.3 };
-
 export function Scene() {
   const below = useInside();
+  const { mist, thick, sky, exposure, sun } = below ? MOODS[below] : FOREST;
   return (
     <>
-      {/* A break in the overcast: a warm sun over cooler, weaker sky light, so that shapes turn from light to shade, and mist that eats the treeline. Below, only firelight. */}
-      <color attach="background" args={[below ? DARKNESS : MIST]} />
-      <fog attach="fog" args={below ? [DARKNESS, 14, 38] : [MIST, 12, MIST_END]} />
-      <hemisphereLight
-        color={below ? '#b9c6d2' : '#a9c0da'}
-        groundColor="#4a463a"
-        intensity={below ? DIM[below] : 2}
-      />
-      <Exposure below={!!below} />
-      <Sun visible={!below} />
+      <color attach="background" args={[mist]} />
+      <fog attach="fog" args={[mist, ...thick]} />
+      <hemisphereLight color={sky[0]} groundColor={sky[1]} intensity={sky[2]} />
+      <Exposure much={exposure} />
+      <Sun light={sun} />
       <Lens />
       <CameraRig />
       <Focus />
@@ -290,8 +309,12 @@ export function Scene() {
             <Work />
           </group>
         </group>
+        {/* The camp comes along to wherever the gate leads. */}
+        <group name="camp" visible={!below || below === 'volcano'}>
+          <Town />
+        </group>
         <Contacts />
-        <Underground below={below} />
+        <Elsewhere below={below} />
         <group name="entities" visible={below !== 'shop'}>
           <Entities />
         </group>

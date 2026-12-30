@@ -415,3 +415,38 @@ test('a rod is made at the workbench, and a press as the float goes under brings
   // And again
   await expect(prompt).toContainText('Fish');
 });
+
+test('the camp goes through the gate in its bottle, and comes out of it on the volcano', async ({ play, page }) => {
+  await play.start();
+  await play.give([], { ore: 5 });
+  // As things are, there is nowhere to go, and so no call to pack.
+  await play.use('campfire', 'Cook');
+  await expect(play.modal.getByRole('button', { name: 'Pack up the camp' })).toHaveCount(0);
+  await play.closeModal();
+  await page.evaluate(() => window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'openVolcano' } }));
+
+  await play.use('gate', 'Go through');
+  await expect(page.locator('.hud')).toContainText('Put your camp back in its bottle first');
+  await play.use('campfire', 'Cook');
+  await play.say('Pack up the camp');
+  await expect(play.modal).toHaveCount(0);
+  await expect(page.locator('.quest-tracker')).toContainText('Set Up Your Camp');
+
+  await play.use('gate', 'Go through');
+  await expect(page.locator('.zone-label')).toContainText('The Volcano');
+  await page.evaluate(() => window.__reclaimer.controller.endArrival());
+  const prompt = page.locator(play.touch ? '.use-button' : '.action-prompt', { hasText: 'Set up camp' });
+  await expect(prompt).toBeVisible();
+  if (play.touch) await play.press(prompt);
+  else await page.keyboard.press('e');
+  await expect(page.locator('.zone-label')).toContainText('Your Camp');
+
+  // It is all there, and still there after coming back to the game.
+  await play.comeBack();
+  await expect(page.locator('.zone-label')).toContainText('Your Camp');
+  await play.use('stash', 'Stash');
+  await expect(play.modal).toContainText('Iron Ore');
+  await play.closeModal();
+  await play.use('forge', 'Craft');
+  await expect(play.modal).toContainText('Iron Axe');
+});

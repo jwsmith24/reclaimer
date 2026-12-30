@@ -1,7 +1,8 @@
 // Static world geometry shared by the core (authoritative validation, AI) and
 // the client (movement prediction, rendering). No Three.js imports here.
 import type { Rect, JobConfig, ZoneConfig } from './config';
-import type { Below, Vec2 } from './types';
+import type { Below, Vec2, ZoneId } from './types';
+import { volcanoHeight } from './volcano';
 
 export interface Circle {
   x: number;
@@ -86,6 +87,8 @@ function nearestOn({ a, b }: { a: Vec2; b: Vec2 }, p: Vec2): Vec2 {
   return { x: a.x + dx * t, z: a.z + dz * t };
 }
 
+export const moved = (r: Rect, by: Vec2): Rect => ({ minX: r.minX + by.x, maxX: r.maxX + by.x, minZ: r.minZ + by.z, maxZ: r.maxZ + by.z });
+
 export const inRect = (p: Vec2, r: Rect) => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ;
 
 // --------------------------------------------------------------------------
@@ -104,6 +107,10 @@ export interface Stream {
 
 const STRETCH = 8;
 
+/** Nothing that belongs to the forest lies beyond this. */
+const FAR_SOUTH = -500;
+const NOWHERE: Vec2 = { x: 0, z: 0 };
+
 export class World {
   readonly zone: ZoneConfig;
   readonly walkable: Rect[];
@@ -115,24 +122,22 @@ export class World {
   missing = new Set<string>();
   /** Ground that lies level, whatever the hills do. */
   private readonly level: Rect[];
+  /** The same for the volcano, measured from its own camp. */
+  private readonly rim: Rect[];
 
   constructor(zone: ZoneConfig, jobs: JobConfig[] = []) {
     this.zone = zone;
     const { town } = zone;
     this.walkable = [zone.forest, town, town.pass, ...zone.crypt.interior.rooms, ...zone.mine.interior.rooms];
+    const { shift, ledge } = zone.volcano;
+    this.rim = [town, ledge];
+    this.walkable.push(...this.rim.map((r) => moved(r, shift)));
     this.level = [town, town.pass];
 
-    // Structures get small colliders so the player walks around them.
-    for (const s of zone.structures) {
-      if (s.structure === 'stash') this.circles.push({ x: s.x, z: s.z, r: 0.9, of: s.id });
-      if (s.structure === 'tent') this.circles.push({ x: s.x, z: s.z, r: 1.4, of: s.id });
-      if (s.structure === 'crate') this.circles.push({ x: s.x, z: s.z, r: 0.9 });
-      if (s.structure === 'campfire') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
-      if (s.structure === 'map') this.circles.push({ x: s.x, z: s.z, r: 1.0, of: s.id });
-    }
+    // The camp is the same wherever it is put up.
+    for (const at of [{ x: 0, z: 0 }, shift]) this.layCamp(at);
     const { bank, interior } = zone.crypt;
     this.boxes.push(...bank);
-    this.circles.push({ x: zone.order.parcel.x, z: zone.order.parcel.z, r: 0.75, of: 'parcel' });
     this.circles.push({ x: zone.strongbox.x, z: zone.strongbox.z, r: 0.8 });
     for (const p of interior.pillars) this.circles.push({ x: p.x, z: p.z, r: 0.6 });
     // The foot of a slide is shallow enough to walk on.
@@ -144,11 +149,6 @@ export class World {
     this.circles.push(...zone.spiderRocks.solid);
     for (const c of zone.spiderRocks.cocoons) this.circles.push({ x: c.x, z: c.z, r: 0.6 });
     for (const c of mine.cocoons) this.circles.push({ x: c.x, z: c.z, r: c.r });
-    this.circles.push(...town.trees);
-    // The stones either side of the gate
-    const { gate } = zone;
-    for (const side of [-1.7, 1.7]) this.circles.push({ x: gate.x + Math.cos(gate.yaw) * side, z: gate.z - Math.sin(gate.yaw) * side, r: 0.6 });
-    this.boxes.push(...town.solid);
     for (const c of zone.camps) this.circles.push({ ...c.fire, r: 0.8 }, ...c.tents.map((t) => ({ x: t.x, z: t.z, r: 1.3 })), ...(c.totem ? [{ x: c.totem.x, z: c.totem.z, r: 0.85 }] : []));
     for (const j of jobs) this.circles.push({ x: j.x, z: j.z, r: 0.85 });
     // Gatherable trees and rocks block movement; plants do not.
@@ -160,6 +160,26 @@ export class World {
     this.streams = [];
     for (const { way, pond } of zone.streams) this.streams.push(this.runStream(way, pond));
     this.generateTrees();
+  }
+
+  /** What is in the way in the clearing and in the camp there, `by` this far from where the config has it. */
+  private layCamp(by: Vec2) {
+    const { structures, town, gate, order } = this.zone;
+    const block = (c: Circle) => this.circles.push({ ...c, x: c.x + by.x, z: c.z + by.z });
+    // Structures get small colliders so the player walks around them.
+    for (const s of structures) {
+      if (s.structure === 'stash') block({ x: s.x, z: s.z, r: 0.9, of: s.id });
+      if (s.structure === 'tent') block({ x: s.x, z: s.z, r: 1.4, of: s.id });
+      if (s.structure === 'crate') block({ x: s.x, z: s.z, r: 0.9 });
+      if (s.structure === 'campfire') block({ x: s.x, z: s.z, r: 1.0 });
+      if (s.structure === 'map') block({ x: s.x, z: s.z, r: 1.0, of: s.id });
+    }
+    block({ x: order.parcel.x, z: order.parcel.z, r: 0.75, of: 'parcel' });
+    // Old trees in the forest, and columns of rock on the volcano
+    for (const t of town.trees) block(t);
+    // The stones either side of the gate
+    for (const side of [-1.7, 1.7]) block({ x: gate.x + Math.cos(gate.yaw) * side, z: gate.z - Math.sin(gate.yaw) * side, r: 0.6 });
+    this.boxes.push(...town.solid.map((b) => ({ ...moved(b, by), of: b.of })));
   }
 
   /** Lets the water find its level: below the ground on both sides, and never uphill. */
@@ -333,6 +353,10 @@ export class World {
   /** Gentle rolling terrain, flat in camp, rising past the edges of what can be walked. */
   heightAt(x: number, z: number): number {
     if (this.below({ x, z })) return 0;
+    if (z < FAR_SOUTH) {
+      const { shift, crater } = this.zone.volcano;
+      return volcanoHeight(x - shift.x, z - shift.z, this.rim, crater);
+    }
     // Level ground at the crypt's door, and a hillside that has slid down over the rest of it.
     const b = this.zone.crypt.building;
     const d = Math.hypot(x - b.x, z - b.z);
@@ -366,8 +390,26 @@ export class World {
 
   /** Whether this is where nothing comes that means any harm: the camp, and the open ground before the woods. */
   inTown(p: Vec2): boolean {
-    return p.z < this.zone.forest.minZ && !this.below(p);
+    return this.zoneAt(p) === 'volcano' ? this.inCamp(p) : p.z < this.zone.forest.minZ && !this.below(p);
   }
+
+  /** Whether this is in the clearing where the camp goes, in the forest or on the volcano. */
+  inCamp(p: Vec2): boolean {
+    const by = this.shiftAt(p);
+    return inRect({ x: p.x - by.x, z: p.z - by.z }, this.zone.town);
+  }
+
+  /** Which side of the mage's gate this is on. */
+  zoneAt(p: Vec2): ZoneId {
+    return p.z < FAR_SOUTH ? 'volcano' : 'thornwood';
+  }
+
+  /** How far the camp there is from where the config has it. */
+  shiftOf(zone: ZoneId): Vec2 {
+    return zone === 'volcano' ? this.zone.volcano.shift : NOWHERE;
+  }
+
+  shiftAt = (p: Vec2) => this.shiftOf(this.zoneAt(p));
 
   /** Which place under the ground this is in, if any. The crypt's rooms lie well west of anything else, the mine's well east. */
   below(p: Vec2): Below | null {
@@ -462,9 +504,10 @@ export class World {
 
   /** Name of the closest named area, to say where something is. */
   nearestAreaName(p: Vec2): string {
-    const { crypt, mine, areas } = this.zone;
+    const { crypt, mine, volcano, areas } = this.zone;
     const below = this.below(p);
     if (below) return below === 'crypt' ? `the tombs under ${crypt.name}` : `the tunnels of ${mine.name}`;
+    if (this.zoneAt(p) === 'volcano') return this.inCamp(p) ? this.zone.town.name : volcano.name;
     let best = areas[0];
     for (const a of [...areas, { ...crypt.door, name: crypt.name }]) if (dist(a, p) < dist(best, p)) best = a;
     if (this.inTown(p)) return this.zone.town.name;

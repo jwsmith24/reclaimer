@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { StructureConfig } from '../../core/config';
 import type { Material } from '../../core/types';
 import { ARRIVAL, controller } from '../controller';
-import { config, onGameEvent, uiStore, useGame, world } from '../store';
+import { config, localPlayer, onGameEvent, uiStore, useGame, world } from '../store';
 import { clickable } from './common';
 import { CLEARED, GIFT, PARCEL } from './delivery';
 import { Flask } from './Flask';
@@ -52,6 +52,7 @@ onGameEvent((e) => {
 function awake() {
   const now = performance.now();
   if (controller.arrivedAt !== null) return now - controller.arrivedAt > ARRIVAL.opens * 1000 && now - controller.arrivedAt < ARRIVAL.shuts * 1000;
+  if (localPlayer()?.cast?.targetId === 'gate') return true;
   return uiStore.get().panel?.kind === 'crate' || now - Math.max(sentAt, cameAt) < STAYS_OPEN * 1000 || now - filledAt < PARCEL.lands + 600;
 }
 
@@ -215,6 +216,8 @@ const atCamp: Doing = (now) => {
 /** The way back to the mage's shop, and what is on its way there from the crate. */
 export function Gate() {
   const { x, z, yaw } = config.zone.gate;
+  // Until it leads somewhere there is nothing to click.
+  const open = useGame((s) => s.flags.volcanoOpen);
   const log = useRef<THREE.Mesh>(null);
   // The crate, as seen from the gate
   const crate = useMemo(() => {
@@ -236,7 +239,7 @@ export function Gate() {
     log.current.scale.setScalar(1 - f * 0.45);
   });
   return (
-    <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]}>
+    <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...(open && clickable('gate', 'interact'))}>
         <Ring read={atCamp} />
         <mesh ref={log} visible={false} raycast={() => {}}>
           <cylinderGeometry args={[0.12, 0.13, 1.25, 7]} />
@@ -294,7 +297,8 @@ export function Gate() {
         if (!g.visible) continue;
         const up = ease(Math.min(1, opened / GIFT.up));
         const going = Math.max(0, (opened - GIFT.goes) / (GIFT.lands - GIFT.goes));
-        const to = gift === 'heartwood' ? forge : controller.pos;
+        const by = world.shiftAt(controller.pos);
+        const to = gift === 'heartwood' ? forge : { x: controller.pos.x - by.x, z: controller.pos.z - by.z };
         const [gx, gz] = [parcel.x + (to.x - parcel.x) * going, parcel.z + (to.z - parcel.z) * going];
         const rise = 0.4 + up * 1.3 + Math.sin(opened / 260) * 0.05 * (1 - going);
         const end = gift === 'heartwood' ? 1.5 : 1.1;
@@ -341,10 +345,12 @@ function BuildMark({ x, z }: { x: number; z: number }) {
   const geometry = geometryOf(useGltf('outpost/hammer.glb'));
   useFrame(({ clock, camera }) => {
     if (!mark.current) return;
+    const by = world.shiftAt(controller.pos);
+    const [across, along] = [camera.position.x - by.x - x, camera.position.z - by.z - z];
     // Not in your face when you look past it
-    mark.current.visible = Math.hypot(camera.position.x - x, camera.position.z - z) > 3.5;
+    mark.current.visible = Math.hypot(across, along) > 3.5;
     mark.current.position.y = 2.1 + Math.abs(Math.sin(clock.elapsedTime * 2.2)) * 0.22;
-    mark.current.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
+    mark.current.rotation.y = Math.atan2(across, along);
   });
   return <mesh ref={mark} geometry={geometry} material={GOLD} rotation={[0, 0, -0.45, 'YXZ']} scale={1.35} castShadow />;
 }

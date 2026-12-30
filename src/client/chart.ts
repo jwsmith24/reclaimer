@@ -32,4 +32,4 @@ export function useLostPacks(): BagEntity[] {
 }
 
 /** Said of something lying there: "by the old mine". */
-export const whereabouts = (pos: Vec2) => `${world.below(pos) ? 'in' : 'by'} ${world.nearestAreaName(pos)}`;
+export const whereabouts = (pos: Vec2) => `${world.below(pos) || world.zoneAt(pos) === 'volcano' ? 'in' : 'by'} ${world.nearestAreaName(pos)}`;

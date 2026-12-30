@@ -82,7 +82,7 @@ export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 
 export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'oldTree' | 'heartPine';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider' | 'woodSpider';
 export type ShopId = 'forge' | 'workbench' | 'flask';
-export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate' | 'parcel';
+export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate' | 'parcel' | 'gate';
 
 export interface Aura {
   id: 'slow' | 'fed';
@@ -228,6 +228,9 @@ export interface When {
   unless?: (keyof GameState['flags'])[];
 }
 
+/** What the mage's gate leads to. The crypt and the old mine are part of the forest. */
+export type ZoneId = 'thornwood' | 'volcano';
+
 /** The places under the ground. */
 export type Below = 'crypt' | 'mine';
 
@@ -266,7 +269,11 @@ export interface GameState {
   /** Felled decor trees: index into world.trees -> the timestamp it regrows. */
   felledTrees: Record<number, number>;
   map: MapState;
-  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; waystoneFound: boolean; campUp: boolean; orderFilled: boolean };
+  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; waystoneFound: boolean; campUp: boolean; orderFilled: boolean; /** The mage's gate goes on to the volcano. */ volcanoOpen: boolean };
+  /** Where the camp is, or would be if the bottle were opened. It goes wherever the player does. */
+  zone: ZoneId;
+  /** What had been built, by id, while the camp is back in its bottle. */
+  packed: string[];
   /** How much of each thing the mage asked for has gone. */
   sent: Partial<Record<Material, number>>;
   /** Crates from the mage still to be opened, by what each was sent in return for. */
@@ -318,6 +325,8 @@ export type Intent =
   | { type: 'order'; entityId: string; shop: ShopId; output: Wares }
   /** Puts up a part of the camp, of the bag and the stash together. */
   | { type: 'build'; entityId: string; structureId: string }
+  /** Puts the camp back in its bottle, from the fire. */
+  | { type: 'packUp'; entityId: string }
   /** Sends the mage some of what he ordered, out of the bag and the stash together. */
   | { type: 'send'; entityId: string; material: Material; count: number }
   /** Breaks down what is in a bag slot, all of it, for the materials in it. `item` guards against the slot having changed since the click. */
@@ -337,6 +346,8 @@ export type DebugAction =
   | { kind: 'giveTools'; metal: 'iron' | 'darkIron' }
   /** As if the ogre were dead. */
   | { kind: 'openMine' }
+  /** The gate goes on to the volcano. */
+  | { kind: 'openVolcano' }
   /** The fire lit and everything put up. */
   | { kind: 'buildCamp' }
   | { kind: 'giveXp' }
@@ -381,6 +392,10 @@ export type GameEvent =
   | { type: 'died'; entityId: string }
   /** The campfire has been lit, once and for all. */
   | { type: 'campUp' }
+  /** It has all gone back in its bottle. */
+  | { type: 'campPacked' }
+  /** The player has gone through the mage's gate, and is in front of it on the far side. */
+  | { type: 'throughGate'; entityId: string; to: ZoneId }
   /** An axe, a pickaxe or a hammer comes down. `left` is how many more it takes. */
   | { type: 'blow'; entityId: string; kind: BlowKind; at: Vec2; targetId: string | null; treeIndex?: number; left: number; lucky: boolean }
   /** A tree comes down, away from whoever felled it, or a rock breaks up. */

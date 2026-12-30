@@ -10,7 +10,7 @@ import { controller } from '../controller';
 import { clickable, smoothing } from './common';
 import { Flames } from './Fire';
 import { toolSwing } from './hero';
-import { CampInABottle, mouth, sinceCork, UNPACK } from './Bottle';
+import { CampInABottle, mouth, sinceCork, stillOut, UNPACK } from './Bottle';
 import { Crate, Gate, hammerOnItsWay, Parcel, Plot } from './Gate';
 import { ForestModel, HeroInView, OwnModel, Windowed } from './Forest';
 
@@ -235,6 +235,7 @@ function drawChart(canvas: HTMLCanvasElement, map: GameState['map'], packs: BagE
   g.strokeStyle = '#c8321c';
   g.lineWidth = 5;
   for (const { pos } of packs) {
+    if (world.zoneAt(pos) !== 'thornwood') continue;
     const below = world.below(pos);
     const on = below ? config.zone[below].door : pos;
     const [x, y] = at(on.x, Math.max(on.z, f.minZ));
@@ -310,24 +311,28 @@ function Raised({ s }: { s: StructureConfig }) {
   const up = useRef(unbuilt ? 0 : 1);
   const y = h(s.x, s.z);
   // One after the other, the fire first
+  const place = config.zone.structures.indexOf(s);
   const wait = (config.zone.structures.filter((x) => x.camp).indexOf(s) / 4) * UNPACK.last;
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
-    if (unbuilt) up.current = 0;
+    // Back into the bottle in the same order it came out of it, and what was built goes with it.
+    if (unbuilt) up.current = up.current && stillOut(place / config.zone.structures.length);
     else if (s.camp && sinceCork() < UNPACK.last + UNPACK.flies) up.current = Math.max(0, Math.min(1, (sinceCork() - wait) / UNPACK.flies));
     else up.current = Math.min(1, up.current + dt * 1.6);
     const t = up.current;
     const swell = t === 1 ? 1 : Math.max(0.001, 1 + 0.12 * Math.sin(t * Math.PI) - (1 - t) ** 3);
-    g.scale.set(s.camp ? swell : 1, swell, s.camp ? swell : 1);
+    const flies = s.camp || unbuilt;
+    g.visible = !unbuilt || t > 0 || s.structure === 'campfire';
+    g.scale.set(flies ? swell : 1, swell, flies ? swell : 1);
     g.position.set(s.x, y, s.z);
-    if (s.camp && t < 1) {
+    if (flies && t < 1) {
       // Up out of the neck and over, turning, to where it belongs
       const there = 1 - (1 - t) ** 2;
       g.position.lerpVectors(mouth, g.position, there);
       g.position.y += Math.sin(there * Math.PI) * 2.6;
     }
-    g.rotation.y = s.camp ? (1 - t) ** 2 * 4 : 0;
+    g.rotation.y = flies ? (1 - t) ** 2 * 4 : 0;
   });
   const Use = USES[s.structure]!;
   // It is there all along, unseen, so that nothing stops for new shaders when it goes up. The fire's light has to be counted even then, so that is only very small.
@@ -343,8 +348,8 @@ function Raised({ s }: { s: StructureConfig }) {
   );
 }
 
-/** Everything that is only there to be looked at, or walked round. */
-function Surroundings() {
+/** Three big ones at the edge of the clearing. */
+export function OldPines() {
   const { town } = config.zone;
   return (
     <group>
@@ -355,11 +360,13 @@ function Surroundings() {
   );
 }
 
+/** The camp and the gate, on whichever side of it you are. Everything in here is placed as it is in the forest. */
 export function Town() {
+  const zone = useGame((s) => s.zone);
+  const by = world.shiftOf(zone);
   return (
-    <group>
+    <group position={[by.x, 0, by.z]}>
       <HeroInView />
-      <Surroundings />
       <Gate />
       <Parcel />
       <CampInABottle />

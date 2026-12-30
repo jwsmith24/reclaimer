@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, PlayerEntity, StructureKind, SupplyId, UpgradeId, Wares } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isPotion, isRelic, isStored, isSupply, RELICS, SUPPLIES, UPGRADES } from '../../core/types';
-import { dist, inRect, isFacing } from '../../core/world';
+import { dist, isFacing } from '../../core/world';
 import { bestAxe, bestPick, pickTier, cooldownOf, potionShare } from '../../core/skills';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, totalArmor } from '../../core/interact';
 import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, CampBottleIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
@@ -108,8 +108,13 @@ export function TravelFade() {
   const [key, setKey] = useState(0);
   useEffect(() => onGameEvent((e) => e.type === 'travelled' && setKey((k) => k + 1)), []);
   const arriving = useUi((u) => u.arriving);
-  // The way in is cut to in the dark too.
-  return key || arriving ? <div key={arriving ? 'arriving' : key} className="travel-fade" /> : null;
+  const [was, setWas] = useState(false);
+  // Stepping out of the gate is cut to in the dark too. There is nothing to hide once that is over.
+  if (arriving !== was) {
+    setWas(arriving);
+    if (arriving) setKey(key + 1);
+  }
+  return key ? <div key={key} className="travel-fade" /> : null;
 }
 
 function describeTarget(t: Entity, s: GameState) {
@@ -212,7 +217,7 @@ export function ActionBar() {
         const ab = config.abilities.abilities[id];
         const problem = abilityProblem(s, id);
         // Whichever is longer: the global cooldown or the ability's own.
-        const back = id === 'waystone' && !!s.waymark && inRect(p.pos, config.zone.town);
+        const back = id === 'waystone' && !!s.waymark && world.inCamp(p.pos);
         const cdLeft = back ? 0 : Math.max(0, (p.cooldowns[id] ?? 0) - now);
         const gcd = ab.offGcd ? 0 : gcdLeft;
         const sweep = cdLeft > gcd ? (cdLeft / (cooldownOf(p, id, config) * 1000)) * 360 : (gcd / gcdTotal) * 360;
@@ -586,6 +591,7 @@ export function ZoneLabel() {
     const z = config.zone;
     const below = world.below(p.pos);
     if (below) return below === 'crypt' ? CRYPT_NAME : MINE_NAME;
+    if (world.zoneAt(p.pos) === 'volcano') return s.flags.campUp && world.inCamp(p.pos) ? z.town.name : z.volcano.title;
     if (p.pos.z < 0) return z.town.name;
     const c = z.camp;
     if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < c.radius) return `${z.name}: The Old Ore Camp`;
@@ -753,6 +759,7 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   shop: { verb: 'Craft', icon: <HammerIcon /> },
   map: { verb: 'Map', icon: <MapIcon /> },
   parcel: { verb: 'Open', icon: <ChestIcon /> },
+  gate: { verb: 'Go through', icon: <DoorIcon /> },
   crate: { verb: 'Send', icon: <HeartwoodIcon /> },
 };
 
@@ -819,6 +826,7 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
     if (e.structure === 'tomb' && !s.flags.tombUnsealed) return { verb: 'Cut', icon: <TombIcon /> };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
+    if (e.structure === 'gate') return { ...STRUCTURE_ACTION.gate, locked: s.flags.campUp };
     if (e.structure === 'job') return { verb: config.jobs.find((x) => x.id === e.id)!.verb, icon: <FlameIcon /> };
     return STRUCTURE_ACTION[e.structure] ?? null;
   }

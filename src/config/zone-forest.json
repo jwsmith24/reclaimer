@@ -878,13 +878,17 @@
   "bottle": {
     "name": "Camp in a Bottle",
     "seconds": 1.2,
-    "up": "Your camp is up. You heal by the fire, and wake here when you die."
+    "up": "Your camp is up. You heal by the fire, and wake here when you die.",
+    "down": "Your camp is back in its bottle, with everything in it."
   },
   "gate": {
     "x": -8.4,
     "z": -30.2,
     "yaw": 0.7,
-    "out": 5.5
+    "out": 5.5,
+    "name": "The Mage’s Gate",
+    "seconds": 1.8,
+    "campFirst": "Put your camp back in its bottle first, at the campfire"
   },
   "order": {
     "parcel": {

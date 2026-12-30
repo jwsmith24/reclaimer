@@ -92,6 +92,10 @@ onGameEvent((e: GameEvent) => {
       return play(e.panel === 'stash' ? 'chest' : e.panel === 'loot' ? 'take' : 'page', { volume: 0.4 });
     case 'jobDone':
       return play('slam', { volume: 0.6 });
+    case 'campPacked':
+      return play('ward', { volume: 0.5, pitch: 0.75 });
+    case 'throughGate':
+      return play('ward', { volume: 0.6, pitch: 0.8 });
     case 'campUp':
       play('ward', { volume: 0.6, pitch: 1.3 });
       return playTune('questDone', { over: true });
@@ -207,7 +211,7 @@ gameStore.subscribe(watch);
 // Called by the hero's and the creatures' animation, on the frame a foot or a tool comes down
 
 export function footstep(how: 'walk' | 'run' | 'sprint') {
-  const ground = world.below(controller.pos) ? 'stepStone' : world.inTown(controller.pos) ? 'stepDirt' : 'stepGrass';
+  const ground = world.below(controller.pos) || world.zoneAt(controller.pos) === 'volcano' ? 'stepStone' : world.inTown(controller.pos) ? 'stepDirt' : 'stepGrass';
   play(ground, { volume: how === 'walk' ? 0.16 : how === 'run' ? 0.24 : 0.32 });
 }
 

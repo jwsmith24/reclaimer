@@ -86,11 +86,12 @@ export function QuestBanner() {
 /** What there is to do before anything else. After that it is up to the player. */
 function BottleHint() {
   const up = useGame((s) => s.flags.campUp);
+  const open = useGame((s) => s.flags.volcanoOpen);
   if (up) return null;
   return (
     <div className="tracked">
       <div className="tracked-name">Set Up Your Camp</div>
-      <div className="tracked-step">Open the mage’s bottle in this clearing</div>
+      <div className="tracked-step">Open the mage’s bottle in this clearing{open && ', or take it through his gate'}</div>
     </div>
   );
 }

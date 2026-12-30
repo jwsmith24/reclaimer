@@ -1,0 +1,76 @@
+// The shape of the volcano: a crater with one path winding down the inside of it, and level ground for the camp on its rim.
+// Everything here is measured from where the camp is, as it is in the forest, with the rim at zero.
+import type { Rect } from './config';
+
+const TURNS = 1.75;
+/** How much nearer the middle each turn of the path is than the last. */
+const PITCH = 17;
+export const RIM = 60;
+const DEEP = 32;
+const FLOOR = 1.7;
+/** How much of each turn is path. The rest is the wall down to the next. */
+const SHELF = 0.56;
+export const LAKE = 17;
+/** The rim is this far above the bottom of the scale the path is measured on. */
+const TOP = FLOOR + DEEP;
+/** How high the lava stands. */
+export const LAVA = 0.1 - TOP;
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const smooth = (x: number, from: number, to: number) => {
+  const t = clamp01((x - from) / (to - from));
+  return t * t * (3 - 2 * t);
+};
+const hash = (x: number, y: number) => {
+  const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return h - Math.floor(h);
+};
+/** Smooth noise from 0 to 1. */
+export function noise(x: number, y: number) {
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  let u = x - i;
+  let v = y - j;
+  u = u * u * (3 - 2 * u);
+  v = v * v * (3 - 2 * v);
+  return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v);
+}
+export const clouds = (x: number, y: number) => noise(x, y) * 0.55 + noise(x * 2.1 + 7, y * 2.1) * 0.3 + noise(x * 4.3 + 19, y * 4.3) * 0.15;
+
+/** How high the path is after so many turns. */
+const pathY = (turn: number) => TOP - DEEP * clamp01(turn / TURNS);
+
+/** The middle of the path after so many turns, from the middle of the crater, and `aside` meters toward the wall. It sets out below the camp. */
+export function onPath(turn: number, aside = 0) {
+  const a = turn * Math.PI * 2;
+  const r = RIM - (turn + SHELF * 0.5) * PITCH + aside;
+  return { x: -Math.sin(a) * r, z: -Math.cos(a) * r };
+}
+
+const outside = (x: number, z: number, r: Rect) => Math.hypot(Math.max(r.minX - x, 0, x - r.maxX), Math.max(r.minZ - z, 0, z - r.maxZ));
+
+/** How high the ground is. `level` is what has to lie flat, and `crater` where the middle of it all is. */
+export function volcanoHeight(x: number, z: number, level: Rect[], crater: { x: number; z: number }): number {
+  let off = Infinity;
+  for (const l of level) off = Math.min(off, outside(x, z, l));
+  if (off === 0) return 0;
+  const cx = crater.x - x;
+  const cz = crater.z - z;
+  const r = Math.hypot(cx, cz);
+  const a = (Math.atan2(cx, cz) / (Math.PI * 2) + 1) % 1;
+  // How many turns down the path one would be, this far in
+  const s = (RIM - r + 1.4 * (noise(cx * 0.16, cz * 0.16) - 0.5)) / PITCH - a;
+  const k = Math.floor(s);
+  const f = s - k;
+  const here = pathY(a + k);
+  const next = pathY(a + k + 1);
+  let y = f < SHELF ? here : mix(here, next, smooth(f, SHELF, 0.97));
+  // The wall is broken into steps.
+  if (f > SHELF && here - next > 1) y += 0.9 * Math.sin(f * 40 + 3 * noise(cx * 0.2, cz * 0.2)) * Math.sin(((f - SHELF) / (1 - SHELF)) * Math.PI);
+  y += 0.35 * clouds(cx * 0.4, cz * 0.4);
+  y = mix(-3, y, smooth(r + 2 * noise(cx * 0.25, cz * 0.25), LAKE - 3, LAKE + 1.5)) - TOP;
+  // Broken towers of rock stand round the rim, and close in behind the camp.
+  const wall = 19 * smooth(r + 6 * clouds(cx * 0.1, cz * 0.1), 71, 82) * (0.5 + 0.8 * clouds(cx * 0.13, cz * 0.13));
+  return y * smooth(off, 0, 5) + wall * smooth(off, 1, 11);
+}
