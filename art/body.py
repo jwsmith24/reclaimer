@@ -1,10 +1,11 @@
 """Shared parts for building bodies: lumps tied to bones, fused into one skin."""
+import copy
 import math
 
 import bpy
 from mathutils import Vector as V
 
-from kit import Builder
+from kit import UP, Builder
 
 
 def G(x, y, z):
@@ -38,6 +39,16 @@ class Lump:
 
     def points(self):
         return [self.c + V((n.x * self.r.x, n.y * self.r.y, n.z * self.r.z)) for n in SPHERE]
+
+
+def moved(part, k, up):
+    """The same lump, `k` times as big and moved up."""
+    q = copy.copy(part)
+    if isinstance(part, Capsule):
+        q.a, q.b, q.ra, q.rb = part.a * k + UP * up, part.b * k + UP * up, part.ra * k, part.rb * k
+    else:
+        q.c, q.r = part.c * k + UP * up, part.r * k
+    return q
 
 
 def sphere_points(n=90):
@@ -81,9 +92,10 @@ def fuse(parts, voxel, smooth, tris):
 
 
 class Creature:
-    def __init__(self, bones, parts, blend):
+    def __init__(self, bones, parts, blend, soft={}):
+        """`blend` is how far bones share the skin between them, and `soft` how far those that reach further do."""
         self.b, self.weights = Builder(), []
-        self.bones, self.parts, self.blend = bones, parts, blend
+        self.bones, self.parts, self.blend, self.soft = bones, parts, blend, soft
 
     def nearest(self, p):
         """Weights for a point on the skin: the closest lumps win, and neighbors blend."""
@@ -91,7 +103,7 @@ class Creature:
         for part in self.parts:
             d[part.bone] = min(d.get(part.bone, 1e9), part.distance(p))
         low = min(d.values())
-        w = sorted(((math.exp(-(x - low) / self.blend), k) for k, x in d.items()), reverse=True)[:4]
+        w = sorted(((math.exp(-(x - low) / self.soft.get(k, self.blend)), k) for k, x in d.items()), reverse=True)[:4]
         total = sum(x for x, _ in w)
         return {k: x / total for x, k in w if x / total > 0.02}
 
@@ -99,6 +111,20 @@ class Creature:
         """Ties everything added since the last call to one bone, or to whatever skin is closest."""
         for p in self.b.v[len(self.weights):]:
             self.weights.append({bone: 1.0} if isinstance(bone, str) else bone(p) if bone else self.nearest(p))
+
+    def reshape(self, changes):
+        """Changes the build of the finished body, bones and all: for each bone where a place on it goes, and how much bigger it gets around there each way, in game axes."""
+        fit = {bone: (G(*a), G(*b), V((k[0], k[2], k[1]))) for bone, (a, b, k) in changes.items()}
+        go = lambda bone, p: fit[bone][1] + (p - fit[bone][0]) * fit[bone][2]
+        for i, w in enumerate(self.weights):
+            total = sum(w.values())
+            p = V(self.b.v[i])
+            self.b.v[i] = sum((go(bone, p) * (k / total) for bone, k in w.items()), V((0, 0, 0)))
+            grown = sum((fit[bone][2] * (k / total) for bone, k in w.items()), V((0, 0, 0)))
+            n = self.b.n[i]
+            self.b.n[i] = V((n[0] / grown.x, n[1] / grown.y, n[2] / grown.z)).normalized()
+        back = lambda p: (p.x, p.z, -p.y)
+        self.bones = [(name, parent, back(go(name, G(*a))), back(go(name, G(*b)))) for name, parent, a, b in self.bones]
 
     def spike(self, p, q, r, color, bone, sides=5, bend=None):
         mid = p.lerp(q, 0.5) + (bend or V((0, 0, 0)))

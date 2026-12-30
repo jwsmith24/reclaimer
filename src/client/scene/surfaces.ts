@@ -144,17 +144,45 @@ function swap(shader: string, from: string, to: string) {
   return shader.replace(from, to);
 }
 
-/** Vertex-colored material for models that say what they are made of. The grain is laid on the pose at rest, so it moves with the body. */
-export function surfaceMaterial(): THREE.MeshStandardMaterial {
+/** Dirt and shadow gather in the creases, and what stands out is worn paler. */
+const CREASED = /* glsl */ `
+      vec3 relief = texture2D(uRelief, vRelief).rgb;
+      float crease = (relief.b - 0.5) * 2.0;
+      diffuseColor.rgb *= crease < 0.0 ? mix(vec3(1.0), vec3(0.40, 0.32, 0.29), min(1.0, -crease * 1.2)) : vec3(1.0 + 0.6 * crease);`;
+
+const RELIEF = /* glsl */ `
+uniform sampler2D uRelief;
+varying vec2 vRelief;
+/** Leans a normal as the relief says: along the ways u and v grow, as art/sculpt.py had them when it made it. */
+vec3 leaned(vec3 n, vec2 lean, vec3 at) {
+  vec3 r1 = cross(dFdy(at), n);
+  vec3 r2 = cross(n, dFdx(at));
+  vec2 dx = dFdx(vRelief);
+  vec2 dy = dFdy(vRelief);
+  vec3 u = r1 * dx.x + r2 * dy.x;
+  vec3 v = r1 * dx.y + r2 * dy.y;
+  float size = max(dot(u, u), dot(v, v));
+  if (size < 1e-20) return n; // all in one place, which is where what has no relief is
+  return normalize((u * lean.x + v * lean.y) * inversesqrt(size) + n * sqrt(max(0.05, 1.0 - dot(lean, lean))));
+}
+`;
+
+/**
+ * Vertex-colored material for models that say what they are made of. The grain is laid on the pose at rest, so it moves with the body.
+ * `relief` is finer than the points of the model: which way the skin leans, and in blue how far into a crease it is (art/sculpt.py).
+ */
+export function surfaceMaterial(relief: THREE.Texture | null = null): THREE.MeshStandardMaterial {
   grain.value ??= makeGrain();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     s.uniforms.uGrain = grain;
+    s.uniforms.uRelief = { value: relief };
     s.vertexShader = swap(
       s.vertexShader,
       '#include <common>',
       `#include <common>
       attribute float ${SURFACE};
+      ${relief ? 'varying vec2 vRelief;' : ''}
       ${VARYINGS}
       const float ROUGH[${SURFACES.length}] = float[](${floats((x) => x.rough)});
       const float METAL[${SURFACES.length}] = float[](${floats((x) => x.metal ?? 0)});
@@ -170,6 +198,7 @@ export function surfaceMaterial(): THREE.MeshStandardMaterial {
       '#include <begin_vertex>',
       `#include <begin_vertex>
       int kind = int(${SURFACE} + 0.5);
+      ${relief ? 'vRelief = uv;' : ''}
       vRest = position;
       vRestNormal = normal;
       vLook = vec4(ROUGH[kind], METAL[kind], SOFT[kind], RIM[kind]);
@@ -183,7 +212,7 @@ export function surfaceMaterial(): THREE.MeshStandardMaterial {
       float wrapped = saturate((dot(geometryNormal, directLight.direction) + vLook.z) / (1.0 + vLook.z));
       reflectedLight.directDiffuse += max(0.0, wrapped - dotNL) * vec3(1.0, 0.42, 0.28) * step(0.001, vLook.z) * directLight.color * BRDF_Lambert(material.diffuseContribution);`,
     );
-    let f = swap(s.fragmentShader, '#include <common>', `#include <common>${FRAGMENT}`);
+    let f = swap(s.fragmentShader, '#include <common>', `#include <common>${FRAGMENT}${relief ? RELIEF : ''}`);
     f = swap(f, '#include <lights_physical_pars_fragment>', lights);
     f = swap(
       f,
@@ -196,7 +225,8 @@ export function surfaceMaterial(): THREE.MeshStandardMaterial {
       // Wear, in patches a hand across
       float worn = texture2D(uGrain, (vRest.xy + vRest.zz * vec2(0.8, 0.45)) * 1.6).b;
       float mottle = (fine.b + worn - 1.0) * 1.6;
-      diffuseColor.rgb *= (1.0 + vGrain.z * mottle) * (1.0 + vGrain.x * (fine.r - 0.45) * 0.4) * (1.0 + vGrain.y * (fine.g - 0.7) * 0.4);`,
+      diffuseColor.rgb *= (1.0 + vGrain.z * mottle) * (1.0 + vGrain.x * (fine.r - 0.45) * 0.4) * (1.0 + vGrain.y * (fine.g - 0.7) * 0.4);
+      ${relief ? CREASED : ''}`,
     );
     f = swap(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vLook.x - vGrain.z * mottle * 0.35 + vGrain.y * (0.7 - fine.g) * 0.3, 0.08, 1.0);');
     // Metal has no color of its own but what it reflects, so ours is made brighter to be as light as it was painted.
@@ -206,6 +236,7 @@ export function surfaceMaterial(): THREE.MeshStandardMaterial {
       '#include <normal_fragment_begin>',
       // Hair and fur are single triangles: see forestMaterial for why their normals must not flip.
       `${THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')}
+      ${relief ? 'normal = leaned(normal, relief.rg * 2.0 - 1.0, -vViewPosition);' : ''}
       normal = raised(normal, vGrain.x * fine.r * 0.0005 + vGrain.y * fine.g * 0.0004, -vViewPosition);`,
     );
     f = swap(
@@ -223,7 +254,7 @@ export function surfaceMaterial(): THREE.MeshStandardMaterial {
     );
     s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => 'surfaces';
+  m.customProgramCacheKey = () => (relief ? 'surfaces, relief' : 'surfaces');
   return m;
 }
 

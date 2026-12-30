@@ -75,9 +75,12 @@ class Builder:
 
     def __init__(self):
         self.v, self.f, self.c, self.n = [], [], [], []
+        # Where each point is in the relief, if there is one (see art/sculpt.py). (0, 0) is flat.
+        self.uv, self.relief = [], None
 
-    def add(self, points, colors, normals, faces):
+    def add(self, points, colors, normals, faces, uv=None):
         s = len(self.v)
+        self.uv += uv or [(0.0, 0.0)] * len(points)
         self.v += points
         self.c += colors
         self.n += [n.normalized() for n in normals]
@@ -274,9 +277,16 @@ class Builder:
             me.attributes.new("_SURFACE", "FLOAT", "POINT").data.foreach_set("value", kinds)
             if grain and np.isin(kinds, [SURFACES.index("wood"), SURFACES.index("bark")]).any():
                 me.attributes.new("_ALONG", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", self.along(kinds).astype("f").ravel())
+        if self.relief is not None:
+            layer = me.uv_layers.new(name="UVMap")
+            corner = np.zeros(len(me.loops), "i")
+            me.loops.foreach_get("vertex_index", corner)
+            uv = np.array(self.uv, "f")[corner]
+            uv[:, 1] = 1 - uv[:, 1]
+            layer.data.foreach_set("uv", uv.ravel())
         me.shade_smooth()
         me.normals_split_custom_set_from_vertices(self.n)
-        me.materials.append(painted())
+        me.materials.append(painted() if self.relief is None else embossed(self.relief))
         o = bpy.data.objects.new(name, me)
         bpy.context.scene.collection.objects.link(o)
         o.select_set(True)
@@ -303,6 +313,21 @@ def painted():
     return m
 
 
+def embossed(relief):
+    """The same with a relief, which goes where a normal map would."""
+    m = painted().copy()
+    size = len(relief)
+    im = bpy.data.images.new("relief", size, size, float_buffer=False, is_data=True)
+    im.pixels.foreach_set(np.dstack([relief[::-1], np.ones((size, size))]).astype("f").ravel())
+    im.pack()
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    picture, lean = nodes.new("ShaderNodeTexImage"), nodes.new("ShaderNodeNormalMap")
+    picture.image = im
+    links.new(picture.outputs[0], lean.inputs["Color"])
+    links.new(lean.outputs[0], next(x for x in nodes if x.type == "BSDF_PRINCIPLED").inputs["Normal"])
+    return m
+
+
 def export_parts(out, name, parts, bones=None):
     """Writes one glb of named meshes: {name: (builder, weights)}.
 
@@ -315,7 +340,7 @@ def export_parts(out, name, parts, bones=None):
     if bones:
         attach_skeleton(objects, bones)
     path = f"{out}/{name}.glb"
-    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_attributes=surfaces)
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_attributes=surfaces, export_image_format="WEBP", export_image_quality=92)
     tris = 0
     for o, _ in objects:
         o.data.calc_loop_triangles()
