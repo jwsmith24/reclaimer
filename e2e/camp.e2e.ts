@@ -200,7 +200,7 @@ test('a spider nest can be burnt', async ({ play, page }) => {
 test('wolf meat is roasted at the campfire and eaten from the bag', async ({ play, page }) => {
   await play.start();
   await play.give([{ item: 'meat', count: 1 }], { meat: 1 });
-  await play.use('campfire', 'Use');
+  await play.use('campfire', 'Cook');
   const roast = play.modal.getByRole('button', { name: 'Roast' });
   await play.press(roast);
   await play.press(roast);
