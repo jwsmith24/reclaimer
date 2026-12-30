@@ -7,7 +7,7 @@ import type { Save } from '../../core/save';
 import { fromCode, type CodeProblem } from '../../core/saveCode';
 import { comeIn, goThrough, toBeat } from '../opening';
 import { overlay } from '../overlay';
-import { ActionBar, ActionPrompt, BagPanel, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
+import { ActionBar, ActionPrompt, BagPanel, CombatFlash, HeatGlow, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
 import { Compass } from './Compass';
 import { CombatLog } from './CombatLog';
 import { QuestBanner, QuestTracker } from './Quests';
@@ -313,6 +313,7 @@ export function Hud() {
     <div className={`hud ${touch ? 'touch' : ''} ${arriving ? 'arriving' : ''}`} onContextMenu={(e) => touch && e.preventDefault()}>
       {touch && <Stick />}
       <div className="vignette" />
+      <HeatGlow />
       <CombatFlash />
       <TravelFade />
       <LoadingOverlay />

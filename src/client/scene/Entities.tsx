@@ -6,7 +6,7 @@ import type { EnemySpecialConfig } from '../../core/config';
 import { footstep, heavyStep, picking } from '../audio/effects';
 import { ARRIVAL, controller } from '../controller';
 import { overlay } from '../overlay';
-import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
+import { config, gameStore, onGameEvent, useGame, setUi, uiStore, world } from '../store';
 import { clickable, MIST_END, smoothing, useEntityIds, view } from './common';
 import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseZombie, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
 import { Trail } from './trail';
@@ -770,12 +770,14 @@ const IRON = new THREE.Color('#3d3f44');
 const IRON_RUST = new THREE.Color('#44291d');
 /** Dark iron shows blue in the dark, so it is known from a way off. */
 const DARK_ORE = new THREE.MeshLambertMaterial({ flatShading: true, emissive: '#1d2f66', emissiveIntensity: 0.55 });
+/** By the light of the lava there is no call for it to show so much. */
+const DARK_ORE_LIT = new THREE.MeshLambertMaterial({ flatShading: true, emissive: '#1d2f66', emissiveIntensity: 0.12 });
 const DARK_IRON = new THREE.Color('#2b3142');
 const ORE_LUMP = new THREE.DodecahedronGeometry(0.24);
 
 /** Lumps of ore, each dropped straight down onto the rock so that none float. */
-function oreLumps(count: number, turn: number, rocks: THREE.Object3D, dark: boolean) {
-  const lumps = new THREE.InstancedMesh(ORE_LUMP, dark ? DARK_ORE : ORE, count);
+function oreLumps(count: number, turn: number, rocks: THREE.Object3D, dark: boolean, lit: boolean) {
+  const lumps = new THREE.InstancedMesh(ORE_LUMP, !dark ? ORE : lit ? DARK_ORE_LIT : DARK_ORE, count);
   const o = new THREE.Object3D();
   const ray = new THREE.Raycaster();
   const down = new THREE.Vector3(0, -1, 0);
@@ -825,7 +827,7 @@ function NodeModel({ id }: { id: string }) {
   useEffect(() => overlay.setPosition(id, x, y, z), [id, x, y, z]);
   useLayoutEffect(() => {
     if (!rocks.current) return;
-    const lumps = oreLumps(vein ? 12 : 9, rot, rocks.current, node.nodeType === 'darkIron');
+    const lumps = oreLumps(vein ? 12 : 9, rot, rocks.current, node.nodeType === 'darkIron', world.zoneAt(node.pos) === 'volcano');
     const parent = full.current!;
     parent.add(lumps);
     Object.assign(struck.current, { lumps, whole: lumps.count });
@@ -980,6 +982,8 @@ export function Entities() {
   const enemies = useEntityIds('enemy');
   const nodes = useEntityIds('node');
   const bags = useEntityIds('bag');
+  // Nobody can get to those on the volcano before the gate goes there.
+  const gate = useGame((s) => s.flags.volcanoOpen);
   const me = gameStore.get()?.playerId;
   return (
     <group>
@@ -989,7 +993,7 @@ export function Entities() {
       {enemies.map((id) => (
         <EnemyModel key={id} id={id} />
       ))}
-      {nodes.map((id) => (
+      {nodes.filter((id) => gate || world.zoneAt(get(id)!.pos) === 'thornwood').map((id) => (
         <NodeModel key={id} id={id} />
       ))}
       {bags.map((id) => (

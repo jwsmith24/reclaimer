@@ -1,6 +1,6 @@
 // The shape of the volcano: a crater with one path winding down the inside of it, and level ground for the camp on its rim.
 // Everything here is measured from where the camp is, as it is in the forest, with the rim at zero.
-import type { Rect } from './config';
+import type { Rect, VolcanoConfig } from './config';
 
 const TURNS = 1.75;
 /** How much nearer the middle each turn of the path is than the last. */
@@ -13,8 +13,12 @@ const SHELF = 0.56;
 export const LAKE = 17;
 /** The rim is this far above the bottom of the scale the path is measured on. */
 const TOP = FLOOR + DEEP;
-/** How high the lava stands. */
+/** How high the lava stands at its lowest. */
 export const LAVA = 0.1 - TOP;
+/** A rock on the floor that stays dry, from the middle of the crater. Its sides can be walked up. */
+export const REFUGE = { x: -4, z: -24, r: 2.4, y: 4.3 - TOP };
+/** Old workings, dug into the wall after so many turns. */
+export const DIGS = [0.33, 0.7, 1.2];
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -70,7 +74,54 @@ export function volcanoHeight(x: number, z: number, level: Rect[], crater: { x: 
   if (f > SHELF && here - next > 1) y += 0.9 * Math.sin(f * 40 + 3 * noise(cx * 0.2, cz * 0.2)) * Math.sin(((f - SHELF) / (1 - SHELF)) * Math.PI);
   y += 0.35 * clouds(cx * 0.4, cz * 0.4);
   y = mix(-3, y, smooth(r + 2 * noise(cx * 0.25, cz * 0.25), LAKE - 3, LAKE + 1.5)) - TOP;
+  y = Math.max(y, mix(REFUGE.y, -3 - TOP, smooth(Math.hypot(cx + REFUGE.x, cz + REFUGE.z), REFUGE.r, REFUGE.r + 9.5)));
   // Broken towers of rock stand round the rim, and close in behind the camp.
   const wall = 19 * smooth(r + 6 * clouds(cx * 0.1, cz * 0.1), 71, 82) * (0.5 + 0.8 * clouds(cx * 0.13, cz * 0.13));
   return y * smooth(off, 0, 5) + wall * smooth(off, 1, 11);
+}
+
+/** How far from the edges of the path one stays, in meters. The edges aren't straight. */
+const EDGE = 0.7;
+/** The shore of the lake when it is low. */
+const SHORE = LAKE + 0.8;
+/** The floor goes round from the end of the path to where the wall comes down to the shore, in turns. */
+const FLOOR_ENDS = [0.75, 0.42];
+
+/** The nearest place to this one on the path or the floor. Both are measured from the middle of the crater. */
+export function ontoPath(x: number, z: number): { x: number; z: number } {
+  const a = (Math.atan2(-x, -z) / (Math.PI * 2) + 1) % 1;
+  const r = Math.hypot(x, z);
+  let best = { x, z };
+  let near = Infinity;
+  const consider = (turn: number, from: number, to: number) => {
+    if (from > to) return;
+    const out = Math.min(to, Math.max(from, r));
+    const at = turn === a ? { x: (x / (r || 1)) * out, z: (z / (r || 1)) * out } : { x: -Math.sin(turn * Math.PI * 2) * out, z: -Math.cos(turn * Math.PI * 2) * out };
+    const d = Math.hypot(at.x - x, at.z - z);
+    if (d < near) [best, near] = [at, d];
+  };
+  const path = (at: number, turn: number) => consider(at, RIM - (turn + SHELF) * PITCH + EDGE, RIM - turn * PITCH - EDGE);
+  const floor = (at: number) => consider(at, SHORE, RIM - (at >= FLOOR_ENDS[0] ? at + 1 : at + 2) * PITCH - EDGE);
+  path(a, a);
+  if (a + 1 <= TURNS) path(a, a + 1);
+  if (a >= FLOOR_ENDS[0] || a <= FLOOR_ENDS[1]) floor(a);
+  // And where each of them comes to an end
+  path(0, 0);
+  for (const end of FLOOR_ENDS) floor(end);
+  return best;
+}
+
+type Swell = VolcanoConfig['swell'];
+/** How high the lava stands at a time, in milliseconds, and how many seconds it is until it next begins to rise. */
+export function lavaAt(now: number, { low, up, high, down, by }: Swell): { level: number; risesIn: number } {
+  const s = (now / 1000) % (low + up + high + down);
+  const k = s < low ? 0 : s < low + up ? smooth(s, low, low + up) : s < low + up + high ? 1 : 1 - smooth(s, low + up + high, low + up + high + down);
+  return { level: LAVA + 0.08 * Math.sin((now / 1000) % (Math.PI * 4) / 2) + by * k, risesIn: low - s };
+}
+
+/** How fast it gets hotter at this height, in parts of all one can take per second. */
+export function heatAt(y: number, h: VolcanoConfig['heat']): number {
+  if (y > h.rimAbove) return h.rim;
+  const t = clamp01((h.rimAbove - y) / (h.rimAbove + TOP - 6));
+  return mix(h.path[0], h.path[1], t) + h.floor * smooth(6 - TOP - y, 0, 2.5);
 }

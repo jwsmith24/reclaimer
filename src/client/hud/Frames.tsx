@@ -77,6 +77,12 @@ export function PlayerFrame() {
         </div>
         <Bar value={p.hp} max={p.maxHp} cls="hp" />
         <Bar value={p.energy} max={p.maxEnergy} cls="energy" />
+        {p.heat > 0.02 && (
+          <div className={`bar heat ${p.heat >= config.zone.volcano.heat.warnAt ? 'hot' : ''}`}>
+            <div className="bar-fill" style={{ width: `${p.heat * 100}%` }} />
+            <div className="bar-text">Heat</div>
+          </div>
+        )}
         <div className="weapon-line">{p.equipment.mainHand ? MAT_NAME[p.equipment.mainHand] : 'Unarmed'}</div>
         <div className="auras">
           {p.auras.map((a) => (
@@ -88,6 +94,12 @@ export function PlayerFrame() {
       </div>
     </div>
   );
+}
+
+/** The edges of everything glow as it gets too hot. */
+export function HeatGlow() {
+  const heat = useGame((s) => Math.round((localPlayer(s)?.heat ?? 0) * 25) / 25);
+  return heat > 0.4 ? <div className="heat-glow" style={{ opacity: (heat - 0.4) / 0.6 }} /> : null;
 }
 
 /** Flashes a red vignette around the screen edge the moment something aggroes you. */

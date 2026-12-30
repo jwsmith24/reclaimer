@@ -83,6 +83,7 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     made: [],
     auras: [],
     deaths: 0,
+    heat: 0,
   };
 }
 
@@ -120,7 +121,9 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   place('gate', 'gate', zone.gate).spent = true;
   for (const j of cfg.jobs) place(j.id, 'job', j);
 
-  [...zone.nodes, ...mine.interior.nodes].forEach((n, i) => {
+  const { shift, nodes: veins } = zone.volcano;
+  // In this order for good: a node goes by its number.
+  [...zone.nodes, ...mine.interior.nodes, ...veins.map((n) => ({ ...n, x: n.x + shift.x, z: n.z + shift.z }))].forEach((n, i) => {
     const node: NodeEntity = {
       id: `node-${n.type}-${i}`,
       type: 'node',

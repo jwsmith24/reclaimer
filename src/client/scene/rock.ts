@@ -115,19 +115,24 @@ export function plume(wide: number, tall: number) {
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: lava.time },
+    uniforms: { uTime: lava.time, uTall: { value: tall } },
     vertexShader: /* glsl */ `
       varying vec2 vAt;
       varying float vFace;
+      varying float vSeen;
+      uniform float uTall;
       void main() {
         vAt = uv;
         vec4 at = modelViewMatrix * vec4(position, 1.0);
+        // From down in it, it is only air.
+        vSeen = smoothstep(uTall * 0.16, uTall * 0.42, cameraPosition.y - modelMatrix[3].y);
         vFace = abs(dot(normalize(normalMatrix * normal), normalize(-at.xyz)));
         gl_Position = projectionMatrix * at;
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vAt;
       varying float vFace;
+      varying float vSeen;
       uniform float uTime;
       ${NOISE}
       void main() {
@@ -135,7 +140,7 @@ export function plume(wide: number, tall: number) {
         float round = abs(vAt.x * 2.0 - 1.0) * 9.0;
         float smoke = clouds(vec2(round, vAt.y * 4.0 - uTime * 0.09));
         float a = pow(1.0 - vAt.y, 1.8) * smoothstep(0.1, 1.0, vFace) * smoothstep(0.3, 0.8, smoke);
-        gl_FragColor = vec4(mix(vec3(0.5, 0.06, 0.01), vec3(0.95, 0.27, 0.05), smoke) * a * 0.42, 1.0);
+        gl_FragColor = vec4(mix(vec3(0.5, 0.06, 0.01), vec3(0.95, 0.27, 0.05), smoke) * a * 0.42 * vSeen, 1.0);
         #include <colorspace_fragment>
       }`,
   });

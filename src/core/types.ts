@@ -155,6 +155,8 @@ export interface PlayerEntity extends BaseEntity {
   made: Wares[];
   auras: Aura[];
   deaths: number;
+  /** How hot it has got, from 0 to 1, which is more than anyone can take. Only the volcano does this. */
+  heat: number;
 }
 
 export type EnemyState = 'idle' | 'chase' | 'attack' | 'flee' | 'reset' | 'dead';
@@ -351,7 +353,7 @@ export type DebugAction =
   /** The fire lit and everything put up. */
   | { kind: 'buildCamp' }
   | { kind: 'giveXp' }
-  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'insideMine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'tomb' | 'spiderRocks' };
+  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'insideMine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'tomb' | 'spiderRocks' | 'craterFloor' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
 export type DebugGearSet = 'wolfhide' | 'iron';

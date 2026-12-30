@@ -83,13 +83,16 @@ function CameraRig() {
     const fz = Math.cos(controller.camYaw);
     let dist = world.below(controller.pos) ? Math.min(BELOW_CAM_DIST, controller.camDist) : controller.camDist;
     const cam = place.current;
+    // Lava can stand higher than the ground under it.
+    const lava = world.zoneAt(controller.pos) === 'volcano' ? world.lavaAt(Date.now()).level + 0.4 : -Infinity;
+    const floor = () => Math.max(lava, world.heightAt(cam.x, cam.z)) + 0.6;
     // Pull the camera in if terrain would block it.
     for (let i = 0; i < 6; i++) {
       cam.set(x - fx * dist * cp, target.current.y + dist * sp, z - fz * dist * cp);
-      if (cam.y > world.heightAt(cam.x, cam.z) + 0.6) break;
+      if (cam.y > floor()) break;
       dist *= 0.8;
     }
-    cam.y = Math.max(cam.y, world.heightAt(cam.x, cam.z) + 0.6);
+    cam.y = Math.max(cam.y, floor());
     camera.position.copy(cam);
     camera.lookAt(target.current);
     view.update(camera);
