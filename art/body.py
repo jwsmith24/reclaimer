@@ -81,9 +81,10 @@ def fuse(parts, voxel, smooth, tris):
 
 
 class Creature:
-    def __init__(self, bones, parts, blend):
+    def __init__(self, bones, parts, blend, soft={}):
+        """`blend` is how far bones share the skin between them, and `soft` how far those that reach further do."""
         self.b, self.weights = Builder(), []
-        self.bones, self.parts, self.blend = bones, parts, blend
+        self.bones, self.parts, self.blend, self.soft = bones, parts, blend, soft
 
     def nearest(self, p):
         """Weights for a point on the skin: the closest lumps win, and neighbors blend."""
@@ -91,7 +92,7 @@ class Creature:
         for part in self.parts:
             d[part.bone] = min(d.get(part.bone, 1e9), part.distance(p))
         low = min(d.values())
-        w = sorted(((math.exp(-(x - low) / self.blend), k) for k, x in d.items()), reverse=True)[:4]
+        w = sorted(((math.exp(-(x - low) / self.soft.get(k, self.blend)), k) for k, x in d.items()), reverse=True)[:4]
         total = sum(x for x, _ in w)
         return {k: x / total for x, k in w if x / total > 0.02}
 

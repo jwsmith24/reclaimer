@@ -312,6 +312,7 @@ OGRE_BONES = [
 ]
 for side, s in (("l", 1), ("r", -1)):
     OGRE_BONES += [
+        (f"cap_{side}", "chest", (s * 0.98, 3.02, 0.08), (s * 1.18, 2.60, 0.05)),  # turns half as far as the arm does
         (f"ua_{side}", "chest", (s * 0.98, 3.02, 0.08), (s * 1.38, 2.18, 0.02)),
         (f"fa_{side}", f"ua_{side}", (s * 1.38, 2.18, 0.02), (s * 1.48, 1.28, 0.36)),
         (f"hand_{side}", f"fa_{side}", (s * 1.48, 1.28, 0.36), (s * 1.46, 0.92, 0.50)),
@@ -440,7 +441,7 @@ def ogre():
         parts += [
             Lump("chest", (s * 0.42, 2.70, 0.48), (0.44, 0.30, 0.24)),
             Capsule("chest", (s * 0.26, 3.26, 0.02), 0.25, (s * 0.86, 2.99, -0.02), 0.26),
-            Lump(ua, (s * 1.02, 2.92, 0.06), (0.37, 0.42, 0.38)),
+            Lump(f"cap_{side}", (s * 1.02, 2.92, 0.06), (0.37, 0.42, 0.38)),
             Capsule(ua, (s * 1.12, 2.80, 0.05), 0.33, (s * 1.38, 2.18, 0.02), 0.22),
             Lump(ua, (s * 1.27, 2.55, 0.12), (0.26, 0.32, 0.25)),
             Capsule(fa, (s * 1.38, 2.18, 0.02), 0.23, (s * 1.48, 1.32, 0.34), 0.17),
@@ -478,7 +479,7 @@ def ogre():
             c = mix(c, sore, 0.28)
         return shade(c, 1 + 0.5 * noise.noise(p * 6) + 0.3 * noise.noise(p * 17))
 
-    o = Creature(OGRE_BONES, parts, 0.07)
+    o = Creature(OGRE_BONES, parts, 0.07, {"cap_l": 0.16, "cap_r": 0.16})
     P, N, F, uv, red, o.b.relief = carve(parts, 0.0136, 10, 8000, ogre_flesh, k=4)
     o.b.add(P, [mix(hide(p, n), sore, 0.5 * r) for p, n, r in zip(P, N, red)], N, F, uv)
     o.tie()
@@ -608,6 +609,7 @@ def ogre():
     }
     for side, s in (("l", 1), ("r", -1)):
         build |= {
+            f"cap_{side}": ((s * 0.98, 3.02, 0.08), (s * 0.86, 3.04, 0.076), (0.88, 0.95, 0.86)),
             f"ua_{side}": ((s * 0.98, 3.02, 0.08), (s * 0.86, 3.04, 0.076), (0.88, 0.95, 0.86)),
             f"fa_{side}": ((s * 1.38, 2.18, 0.02), (s * 1.212, 2.242, 0.024), (0.90, 0.97, 0.92)),
             f"hand_{side}": ((s * 1.48, 1.28, 0.36), (s * 1.302, 1.369, 0.337), (0.98, 0.98, 0.98)),

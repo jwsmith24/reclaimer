@@ -37,6 +37,11 @@ const LIGHT_FROM = 9.5;
 /** How brightly the edges of a body catch the sky. Those that say what they are made of have their own (surfaces.ts). */
 const RIM = 0.3;
 
+/** A shoulder, on bodies that have them apart from the arm. It turns half as far as the arm, and rises with it, so that the skin doesn't pinch. */
+const CAP = 'cap_';
+/** How far up and inward it goes under a raised arm, in meters on the ogre, the only one who has them. */
+const SHRUG = { up: 0.3, inward: 0.1 };
+
 /**
  * Turns bones by angles around the creature's own axes, measured from its rest pose:
  * +x pitches forward and down (and swings a hanging limb back), +y turns left, +z rolls.
@@ -47,7 +52,8 @@ export class Rig {
   private isLight = false;
   readonly root: THREE.Object3D;
   readonly meshes: THREE.SkinnedMesh[] = [];
-  private bones = new Map<string, { bone: THREE.Object3D; rest: THREE.Quaternion; world: THREE.Quaternion; unbind: THREE.Matrix4; now: Angles; goal: Angles; base: THREE.Quaternion; mix: THREE.Vector4; share: number }>();
+  private caps: { cap: THREE.Object3D; arm: THREE.Object3D; name: string; joint: THREE.Vector3; along: THREE.Vector3; toChest: THREE.Quaternion }[] = [];
+  private bones = new Map<string, { bone: THREE.Object3D; rest: THREE.Quaternion; world: THREE.Quaternion; unbind: THREE.Matrix4; now: Angles; goal: Angles; base: THREE.Quaternion; mix: THREE.Vector4; share: number; turned: THREE.Quaternion }>();
   private eased = new Map<string, number>();
   private skin?: [THREE.SkinnedMesh, number][];
   private e = new THREE.Euler();
@@ -74,6 +80,7 @@ export class Rig {
           base: new THREE.Quaternion(),
           mix: new THREE.Vector4(0, 0, 0, 0),
           share: 0,
+          turned: new THREE.Quaternion(),
         });
       }
       const m = o as THREE.SkinnedMesh;
@@ -87,6 +94,13 @@ export class Rig {
       // Clicks test a simple shape instead; checking every skinned triangle is slow.
       m.raycast = () => {};
     });
+    for (const [name, { bone }] of this.bones) {
+      if (!name.startsWith(CAP)) continue;
+      const arm = this.bones.get(`ua_${name.slice(CAP.length)}`)!;
+      const elbow = arm.bone.children.find((o) => (o as THREE.Bone).isBone)!;
+      const toChest = bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert();
+      this.caps.push({ cap: bone, arm: arm.bone, name, joint: bone.position.clone(), along: elbow.position.clone().normalize().applyQuaternion(arm.world), toChest });
+    }
     for (const mesh of this.meshes) {
       const twin = light.get(mesh.name);
       if (!twin) continue;
@@ -213,7 +227,8 @@ export class Rig {
   settle(k: number) {
     if (this.hidden) k = 1;
     this.hidden = false;
-    for (const b of this.bones.values()) {
+    for (const [name, b] of this.bones) {
+      if (name.startsWith(CAP)) continue;
       for (let i = 0; i < 3; i++) {
         b.now[i] += (b.goal[i] - b.now[i]) * k;
         b.goal[i] = 0;
@@ -225,8 +240,18 @@ export class Rig {
       b.base.slerp(this.q, k);
       b.mix.set(0, 0, 0, 0);
       b.share = 0;
-      this.q.setFromEuler(this.e.set(b.now[0], b.now[1], b.now[2])).multiply(b.base);
-      b.bone.quaternion.copy(b.rest).multiply(this.inv.copy(b.world).invert()).multiply(this.q).multiply(b.world);
+      b.turned.setFromEuler(this.e.set(b.now[0], b.now[1], b.now[2])).multiply(b.base);
+      b.bone.quaternion.copy(b.rest).multiply(this.inv.copy(b.world).invert()).multiply(b.turned).multiply(b.world);
+    }
+    for (const { cap, arm, name, joint, along, toChest } of this.caps) {
+      const b = this.bones.get(name)!;
+      const { turned } = this.bones.get(arm.name)!;
+      this.q.identity().slerp(turned, 0.5);
+      cap.quaternion.copy(b.rest).multiply(this.inv.copy(b.world).invert()).multiply(this.q).multiply(b.world);
+      const raised = THREE.MathUtils.smoothstep(this.v.copy(along).applyQuaternion(turned).y, -0.4, 0.8);
+      this.v.set(-Math.sign(along.x) * SHRUG.inward, SHRUG.up, 0).multiplyScalar(raised).applyQuaternion(toChest);
+      cap.position.copy(joint).add(this.v);
+      arm.position.copy(cap.position);
     }
   }
 }
