@@ -100,6 +100,20 @@ class Creature:
         for p in self.b.v[len(self.weights):]:
             self.weights.append({bone: 1.0} if isinstance(bone, str) else bone(p) if bone else self.nearest(p))
 
+    def reshape(self, changes):
+        """Changes the build of the finished body, bones and all: for each bone where a place on it goes, and how much bigger it gets around there each way, in game axes."""
+        fit = {bone: (G(*a), G(*b), V((k[0], k[2], k[1]))) for bone, (a, b, k) in changes.items()}
+        go = lambda bone, p: fit[bone][1] + (p - fit[bone][0]) * fit[bone][2]
+        for i, w in enumerate(self.weights):
+            total = sum(w.values())
+            p = V(self.b.v[i])
+            self.b.v[i] = sum((go(bone, p) * (k / total) for bone, k in w.items()), V((0, 0, 0)))
+            grown = sum((fit[bone][2] * (k / total) for bone, k in w.items()), V((0, 0, 0)))
+            n = self.b.n[i]
+            self.b.n[i] = V((n[0] / grown.x, n[1] / grown.y, n[2] / grown.z)).normalized()
+        back = lambda p: (p.x, p.z, -p.y)
+        self.bones = [(name, parent, back(go(name, G(*a))), back(go(name, G(*b)))) for name, parent, a, b in self.bones]
+
     def spike(self, p, q, r, color, bone, sides=5, bend=None):
         mid = p.lerp(q, 0.5) + (bend or V((0, 0, 0)))
         self.b.tube([p, mid, q], [r, r * 0.68, r * 0.05], sides, color)

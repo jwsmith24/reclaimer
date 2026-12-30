@@ -439,8 +439,8 @@ def ogre():
         ua, fa, hand, th, sh, ft = (f"{k}_{side}" for k in ("ua", "fa", "hand", "th", "sh", "ft"))
         parts += [
             Lump("chest", (s * 0.42, 2.70, 0.48), (0.44, 0.30, 0.24)),
-            Capsule("chest", (s * 0.30, 3.24, -0.02), 0.26, (s * 0.88, 3.12, -0.02), 0.27),
-            Lump(ua, (s * 1.04, 3.00, 0.06), (0.40, 0.42, 0.40)),
+            Capsule("chest", (s * 0.26, 3.26, 0.02), 0.25, (s * 0.86, 2.99, -0.02), 0.26),
+            Lump(ua, (s * 1.02, 2.92, 0.06), (0.37, 0.42, 0.38)),
             Capsule(ua, (s * 1.12, 2.80, 0.05), 0.33, (s * 1.38, 2.18, 0.02), 0.22),
             Lump(ua, (s * 1.27, 2.55, 0.12), (0.26, 0.32, 0.25)),
             Capsule(fa, (s * 1.38, 2.18, 0.02), 0.23, (s * 1.48, 1.32, 0.34), 0.17),
@@ -533,7 +533,7 @@ def ogre():
     for k in range(24):
         over = k >= 11
         a = (k - 11) / 13 * math.tau + 0.1 if over else k / 11 * math.tau
-        long = rnd.uniform(0.40, 0.62) if over else rnd.uniform(0.66, 0.86)
+        long = rnd.uniform(0.32, 0.50) if over else rnd.uniform(0.52, 0.68)
         half = rnd.uniform(0.27, 0.34) if over else 0.36
         r = 0.045 if over else 0.015
         hue = shade((leather, dun, pelt)[k % 3], rnd.uniform(0.95, 1.5) if over else 0.8)
@@ -597,6 +597,25 @@ def ogre():
         X = G(1, 0, 0) if k % 2 else G(0, 0, 1)
         o.b.tube([q + X * math.cos(t) * 0.040 + UP * math.sin(t) * 0.072 for t in [i / 8 * math.tau for i in range(9)]], [0.014] * 9, 4, iron)
     o.tie("hand_r")
+    # All that was modeled too top-heavy. This is his real build: more leg and head, less shoulder and arm
+    build = {
+        "hips": ((0, 1.55, 0), (0, 1.78, 0), (0.97, 0.86, 1.0)),
+        "spine": ((0, 1.55, 0), (0, 1.78, 0), (0.97, 0.86, 1.0)),
+        "chest": ((0, 2.55, 0), (0, 2.64, 0), (0.92, 0.86, 0.95)),
+        "neck": ((0, 3.12, 0.30), (0, 3.13, 0.285), (1.10, 1.10, 1.10)),
+        "head": ((0, 3.32, 0.55), (0, 3.35, 0.56), (1.22, 1.22, 1.22)),
+        "jaw": ((0, 3.32, 0.55), (0, 3.35, 0.56), (1.22, 1.22, 1.22)),
+    }
+    for side, s in (("l", 1), ("r", -1)):
+        build |= {
+            f"ua_{side}": ((s * 0.98, 3.02, 0.08), (s * 0.86, 3.04, 0.076), (0.88, 0.95, 0.86)),
+            f"fa_{side}": ((s * 1.38, 2.18, 0.02), (s * 1.212, 2.242, 0.024), (0.90, 0.97, 0.92)),
+            f"hand_{side}": ((s * 1.48, 1.28, 0.36), (s * 1.302, 1.369, 0.337), (0.98, 0.98, 0.98)),
+            f"th_{side}": ((s * 0.46, 1.55, 0), (s * 0.47, 1.78, 0), (1.05, 1.148, 1.05)),
+            f"sh_{side}": ((s * 0.58, 0.85, 0.12), (s * 0.596, 0.976, 0.126), (1.08, 1.14, 1.08)),
+            f"ft_{side}": ((s * 0.60, 0, -0.04), (s * 0.618, 0, -0.047), (1.15, 1.175, 1.15)),
+        }
+    o.reshape(build)
     o.export(OUT, "ogre", 0.9, 0.42)
 
 
