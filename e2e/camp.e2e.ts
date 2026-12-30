@@ -74,13 +74,13 @@ test('a new game starts in the mage’s shop and goes through his gate, which an
   await page.goto('/');
   await play.wake();
   await play.press(page.getByRole('button', { name: 'New Game' }));
-  await expect(page.locator('.intro.story')).toContainText('he’s hiring');
+  await expect(page.locator('.intro.story')).toContainText('mud on his floor');
   // What brings you there goes by itself, and he looks up by himself, sooner or later.
   await expect(page.locator('.intro.ready')).toContainText('about the job', { timeout: 30_000 });
   await expect(page.locator('#player-name')).toHaveAttribute('placeholder', 'Adventurer');
   await page.locator('#player-name').fill('Ash');
   await play.press(page.locator('.intro-sign button'));
-  await expect(page.locator('.intro')).toContainText('“Ash. Good.');
+  await expect(page.locator('.intro')).toContainText('“Ash. I’ll try');
   await play.press(page.getByRole('button', { name: 'When do I start?' }));
   await play.press(page.getByRole('button', { name: 'What do I have to do?' }));
   await play.press(page.getByRole('button', { name: 'Is that all?' }));
@@ -160,8 +160,10 @@ test('things are made by hand at the forge and the workbench', async ({ play, pa
   await expect(blade).toContainText('✓');
 });
 
-test('a bow is made at the workbench', async ({ play }) => {
+test('a bow is made at the workbench', async ({ play, page }) => {
   await play.start();
+  // At this level it may use no materials at all.
+  await page.evaluate(() => void (window.__reclaimer.game.cfg.skills.skills.crafting.thrift!.each = 0));
   await play.practise(200);
   await play.give([], { wood: 9, silk: 9 });
   await play.use('workbench', 'Craft');

@@ -2,17 +2,17 @@
   "name": "Thornwood",
   "intro": {
     "before": [
-      "The best magic items in the kingdom all come from one mage.",
-      "Nobody knows where he gets the materials.",
-      "Today he’s hiring, and you could use the work."
+      "The mage once sold a king a lantern that burns moonlight, and a baker a broom that’s afraid of the dark.",
+      "Nobody asks what he makes them from. They’ve seen the mud on his floor, and it isn’t from around here.",
+      "This morning, he needs somebody new to track it in."
     ],
     "says": {
-      "hire": "Ah, you’re here about the job. The last three took one look at the gate and left. What do I call you?",
-      "job": "{name}. Good. The job’s simple. I open a gate to another world, you go and get what’s on the list, and you come back. It’s the last part people have trouble with.",
-      "world": "Not so fast. This is the interview. I’m sending you to the Thornwood, which is one big old forest with wolves in it. And goblins. And an ogre, if he’s still about.",
-      "why": "Three redcaps, twelve heartwood from the pines that glow, and eight dark iron from the old mine. I don’t need them for anything. I’d just like to see if you can go and get some things and not die.",
-      "bottle": "That’s all. It’ll take you a while, so have this. It’s a camp. Pull the cork once you’re through, and do stand back.",
-      "gate": "That’s the Thornwood, just through there. I’d come along, but somebody has to hold the gate open. Put what you find in the crate and I’ll have it here. Good luck."
+      "hire": "Ah, you’re here about the job. The last three took one look at the gate and remembered they had mothers. What do I call you?",
+      "job": "{name}. I’ll try to hold on to that. The work is simple. I open a gate to somewhere that isn’t here, you bring me back a piece of it, and you wipe your boots.",
+      "world": "When you’ve passed the interview. It’s called the Thornwood. The trees were old before there was anyone to name them, the wolves are always hungry, and an ogre has moved into the mine.",
+      "why": "Three redcaps, twelve heartwood from the pines that glow as if they’d swallowed a sunset, and eight dark iron from under the ogre. I’ve no use for any of it. I only want to see if you can fetch a thing and not die of it.",
+      "bottle": "That’s all. Here, have a camp. There’s a fire in there, and a tent, and a chest that sticks in the damp. Pull the cork once you’re through, and stand well back. It’s been in there a while.",
+      "gate": "There it is. Mind the step, it’s further than it looks. I’d come with you, but somebody has to hold the gate open, and you don’t know how. Whatever you find, leave it in the crate."
     },
     "answers": { "hire": "That’s me", "job": "When do I start?", "world": "What do I have to do?", "why": "Is that all?", "bottle": "Take the bottle", "gate": "Step through" },
     "prompt": "Your name"

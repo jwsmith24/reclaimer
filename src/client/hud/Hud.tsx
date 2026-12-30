@@ -34,7 +34,7 @@ function LoadingOverlay() {
 }
 
 /** How the words before the shop go, in milliseconds: one line after another, all of them for a while, and then away. */
-const STORY = { line: 2600, stays: 2600, fades: 900 };
+const STORY = { line: 4200, stays: 1200, fades: 900 };
 
 /**
  * What there is before play: the title, and then either on from where you left off, or into the mage's shop, where he
