@@ -6,7 +6,7 @@ import type { StructureConfig } from '../../core/config';
 import type { Material, ZoneId } from '../../core/types';
 import { ARRIVAL, controller } from '../controller';
 import { config, gameStore, localPlayer, onGameEvent, uiStore, useGame, world } from '../store';
-import { clickable } from './common';
+import { castProgress, clickable, smoothing } from './common';
 import { CLEARED, GIFT, PARCEL } from './delivery';
 import { Flask } from './Flask';
 import { useGltf } from './assets';
@@ -321,27 +321,63 @@ export function Gate() {
   
   const ease = (t: number) => t * t * (3 - 2 * t);
   
+  /** Light standing up out of the open crate, gone by the top. Drawn, not cast: one more lamp would cost everything in sight. */
+  function lightShaft() {
+    const g = new THREE.CylinderGeometry(0.66, 0.58, 1.5, 4, 1, true).rotateY(Math.PI / 4).translate(0, 0.75, 0);
+    const at = g.getAttribute('position');
+    const color = new THREE.Color();
+    const shade = new Float32Array(at.count * 3);
+    for (let i = 0; i < at.count; i++) color.set(at.getY(i) > 0.7 ? '#000000' : '#4a2c10').toArray(shade, i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(shade, 3));
+    return g;
+  }
+
   /** The crate that the mage sends back. It is flung out of the gate, waits to be opened, and what is in it goes where it belongs. */
   export function Parcel() {
     const { parcel } = config.zone.order;
     const { gate, structures } = config.zone;
     const waiting = useGame((s) => s.parcels.length > 0);
     const crate = useRef<THREE.Group>(null);
-    const shut = useRef<THREE.Group>(null);
-    const open = useRef<THREE.Group>(null);
+    const lid = useRef<THREE.Group>(null);
+    const inside = useRef<THREE.Mesh>(null);
+    const shaft = useMemo(lightShaft, []);
+    useEffect(() => () => shaft.dispose(), [shaft]);
+    const pried = useRef(0);
+    const hinge = useRef<THREE.Group>(null);
     const hammer = useRef<THREE.Group>(null);
     const pack = useRef<THREE.Group>(null);
     const flask = useRef<THREE.Group>(null);
     const forge = structures.find((s) => s.id === 'forge')!.work!.face;
-    useFrame(() => {
+    useFrame((_, dt) => {
       const now = performance.now();
       const [came, opened] = [now - filledAt, now - openedAt];
       const emptied = opened < CLEARED;
       const c = crate.current;
-      if (!c || !shut.current || !open.current) return;
+      if (!c || !lid.current || !hinge.current || !inside.current) return;
       c.visible = emptied || (waiting && came > PARCEL.leaves);
-      shut.current.visible = !emptied;
-      open.current.visible = emptied;
+      // Worked loose a little at a time, creaking up and dropping back, and then it goes over the back of the crate
+      const cast = localPlayer()?.cast;
+      const work = !emptied && cast?.targetId === 'parcel' ? castProgress(cast) : 0;
+      // It opens toward you, whichever side you have come to.
+      if (work && pried.current < 0.02) {
+        const by = world.shiftAt(controller.pos);
+        const side = Math.atan2(controller.pos.x - by.x - parcel.x, controller.pos.z - by.z - parcel.z) - parcel.yaw;
+        hinge.current.rotation.y = Math.round(side / (Math.PI / 2)) * (Math.PI / 2);
+      }
+      const give = work ? 0.42 * work * work + 0.1 * Math.max(0, Math.sin(work * Math.PI * 6)) * work : 0;
+      pried.current += (give - pried.current) * smoothing(dt, 16);
+      const off = emptied ? Math.min(1, opened / 520) : 0;
+      if (emptied) pried.current = 0.42;
+      const turn = pried.current + off * (Math.PI * 1.5 - 0.42 - 0.14);
+      // It comes to rest on edge, leaning on the back of the crate
+      const drop = ease(Math.max(0, (off - 0.45) / 0.55));
+      lid.current.rotation.x = -turn;
+      lid.current.position.set(0, 1 + Math.sin(off * Math.PI) * 0.35 - drop * 0.02, -0.5 - Math.sin(off * Math.PI) * 0.12 - drop * 0.12);
+      // What the mage has packed shines out of the crack
+      const shine = emptied ? Math.max(0, 1 - opened / GIFT.goes) : pried.current * 1.2;
+      inside.current.visible = shine > 0.01;
+      inside.current.scale.y = emptied ? 0.4 + 0.35 * ease(Math.min(1, opened / 500)) : 0.05 + pried.current * 0.6;
+      (inside.current.material as THREE.MeshBasicMaterial).opacity = shine;
       // Out of the gate, up and over, then a small bounce
       const t = emptied ? 1 : Math.min(1, (came - PARCEL.leaves) / (PARCEL.lands - PARCEL.leaves));
       const bounce = emptied ? 1 : Math.min(1, Math.max(0, (came - PARCEL.lands) / 350));
@@ -374,12 +410,15 @@ export function Gate() {
     return (
       <>
         <group ref={crate} visible={false} {...clickable('parcel', 'interact')}>
-          <group ref={shut}>
-            <OwnModel path="outpost/crate.glb" />
+          <OwnModel path="outpost/parcel.glb" />
+          <group ref={hinge}>
+            <group ref={lid} position={[0, 1, -0.5]}>
+              <OwnModel path="outpost/parcel_lid.glb" />
+            </group>
           </group>
-          <group ref={open}>
-            <OwnModel path="outpost/crate_open.glb" />
-          </group>
+          <mesh ref={inside} geometry={shaft} position={[0, 0.7, 0]} visible={false} raycast={() => {}} renderOrder={3}>
+            <meshBasicMaterial vertexColors transparent depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
+          </mesh>
       </group>
       <group ref={hammer} visible={false}>
         <OwnModel path="outpost/hammer.glb" raycast={() => {}} />

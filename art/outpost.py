@@ -306,6 +306,37 @@ def crates():
         save(b, name)
 
 
+def parcel():
+    """The mage's crate, in two parts: the box, and a lid that is hinged by nothing but its nails along the back."""
+    b, rnd = Builder(), random.Random(9)
+    s = 0.5
+    for side in range(4):
+        a = side * math.pi / 2
+        X, Z = G(math.cos(a), 0, math.sin(a)), G(-math.sin(a), 0, math.cos(a))
+        for k in range(4):
+            y = 0.13 + k * 0.245
+            b.box(X * -s + Z * s + UP * y, X * s + Z * s + UP * y, 0.05, 0.225, WOOD, 2, 0.01)
+        for e in (-1, 1):
+            b.box(X * s * 0.86 * e + Z * (s + 0.04), X * s * 0.86 * e + Z * (s + 0.04) + UP * 0.97, 0.13, 0.04, DARK, 2)
+    for k in range(4):
+        b.box(G(-s, 0.05, -0.375 + k * 0.25), G(s, 0.05, -0.375 + k * 0.25), 0.235, 0.05, DARK, 1)
+    # Straw, to keep what is in it from rattling
+    for _ in range(46):
+        x, z, a = rnd.uniform(-0.36, 0.36), rnd.uniform(-0.36, 0.36), rnd.uniform(0, math.tau)
+        d = G(math.cos(a), 0, math.sin(a)) * 0.13
+        c = G(x, rnd.uniform(0.5, 0.62), z)
+        b.tube([c - d, c + UP * 0.05, c + d], [0.012, 0.016, 0.01], 4, CANVAS)
+    lump(b, G(0, 0.36, 0), 0.44, 0.44, 0.2, CANVAS, rnd, 0.3, 6, 10)
+    save(b, "parcel")
+    # Its back edge is where it turns.
+    b = Builder()
+    for k in range(4):
+        b.box(G(-s, 0, 0.125 + k * 0.25), G(s, 0, 0.125 + k * 0.25), 0.235, 0.05, WOOD, 2, 0.01)
+    for x in (-0.34, 0.34):
+        b.box(G(x, -0.045, 0.08), G(x, -0.045, 0.92), 0.1, 0.04, DARK, 2)
+    save(b, "parcel_lid", ground=False)
+
+
 def sacks():
     b, rnd = Builder(), random.Random(10)
     for x, z, s, y in ((0, 0, 0.34, 0.3), (0.55, 0.15, 0.3, 0.26), (0.25, 0.5, 0.31, 0.2)):
@@ -1480,7 +1511,7 @@ def bridge():
     save(b, "bridge", ground=False)
 
 
-ALL = (camp_fire, chest, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, hammer, pack, workbench, map_table, mine, digging, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
+ALL = (camp_fire, chest, barrel, crates, parcel, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, hammer, pack, workbench, map_table, mine, digging, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

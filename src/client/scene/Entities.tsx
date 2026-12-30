@@ -7,7 +7,7 @@ import { footstep, heavyStep, picking } from '../audio/effects';
 import { ARRIVAL, controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, useGame, setUi, uiStore, world } from '../store';
-import { clickable, MIST_END, smoothing, useEntityIds, view } from './common';
+import { castProgress, clickable, MIST_END, smoothing, useEntityIds, view } from './common';
 import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseZombie, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
@@ -98,7 +98,7 @@ function pickSwing(ability: string, last: Swing | undefined): Swing | undefined 
 }
 
 /** How much of the opening clip each thing gets: a push for the door, a long heave for the tomb's lid. */
-const OPENING: Partial<Record<StructureKind, [number, number]>> = { cryptDoor: [0.05, 0.42], tomb: [0.05, 0.68], strongbox: [0.05, 0.42], mineDoor: [0.05, 0.42] };
+const OPENING: Partial<Record<StructureKind, [number, number]>> = { cryptDoor: [0.05, 0.42], tomb: [0.05, 0.68], strongbox: [0.05, 0.42], mineDoor: [0.05, 0.42], parcel: [0.05, 0.6] };
 function opening(p: PlayerEntity): number | null {
   const s = p.cast?.kind === 'gather' && p.cast.targetId ? get(p.cast.targetId) : undefined;
   const span = s?.type === 'structure' ? OPENING[s.structure] : undefined;
@@ -507,9 +507,6 @@ const ROOF = 7;
 const FALLS_MS = 1500;
 /** How long a hit's red glow takes to fade. */
 const HIT_GLOW_MS = 220;
-
-const castProgress = (c: { startedAt: number; endsAt: number }) =>
-  Math.min(1, Math.max(0, (Date.now() - c.startedAt) / (c.endsAt - c.startedAt)));
 
 /** How far a creature's limbs and weapons may stick out of its hit box (meters). */
 const REACH = 1.5;
