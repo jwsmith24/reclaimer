@@ -12,6 +12,7 @@ import itemsJson from '../config/items.json';
 import fishingJson from '../config/fishing.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
+import volcanoJson from '../config/volcano.json';
 import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, When } from './types';
 
 export interface GearConfig {
@@ -287,6 +288,19 @@ export interface MineConfig {
   };
 }
 
+/** The volcano, on the far side of the mage's gate. It lies far off the forest's own map. */
+export interface VolcanoConfig {
+  /** In the middle of a sentence, and on its own. */
+  name: string;
+  title: string;
+  /** From anywhere in the clearing in the forest to the same place in the one here. The camp looks the same in both. */
+  shift: Vec2;
+  /** Open ground between the camp and the edge, measured as if it were in the forest. */
+  ledge: Rect;
+  /** The middle of the crater, measured the same way. */
+  crater: Vec2;
+}
+
 /** From fishing.json. Times are in seconds, distances in meters, and `[least, most]` where there are two. */
 export interface FishingConfig {
   /** How near to the water you must be. */
@@ -375,12 +389,12 @@ export interface ZoneConfig {
     trees: { x: number; z: number; r: number }[];
   };
   /** What the mage gives you: pull the cork, and all the `camp` structures come out of it. */
-  bottle: { name: string; seconds: number; up: string };
+  bottle: { name: string; seconds: number; up: string; down: string };
   /** By the fire, where you wake once there is a tent. */
   respawnPoint: { x: number; z: number };
   /** The way in from the mage's shop, and which way it faces. */
   /** `out` is how far in front of it you find yourself. */
-  gate: { x: number; z: number; yaw: number; out: number };
+  gate: { x: number; z: number; yaw: number; out: number; name: string; seconds: number; campFirst: string };
   /** What the mage wants from here. `note` comes in the crate with the `gift` for a line, and `thanks` is said when all of it has gone. */
   order: {
     thanks: string;
@@ -404,6 +418,8 @@ export interface ZoneConfig {
   crypt: CryptConfig;
   /** From mine.json. */
   mine: MineConfig;
+  /** From volcano.json. */
+  volcano: VolcanoConfig;
   ridge: { x: number; z: number; message: string };
   /** The way each stream runs, from high in the hills down to its pond or out of sight. They are shallow enough to wade. */
   streams: { way: [number, number][]; pond?: { x: number; z: number; r: number } }[];
@@ -461,7 +477,7 @@ export function loadConfig(): GameConfig {
     nodes: clone(nodesJson) as Record<NodeType, NodeConfig>,
     shops: clone(shopsJson) as Record<ShopId, ShopConfig>,
     skills: clone(skillsJson) as SkillsConfig,
-    zone: clone({ ...zoneJson, crypt: cryptJson, mine: mineJson }) as unknown as ZoneConfig,
+    zone: clone({ ...zoneJson, crypt: cryptJson, mine: mineJson, volcano: volcanoJson }) as unknown as ZoneConfig,
     jobs: clone(jobsJson) as JobConfig[],
   };
 }

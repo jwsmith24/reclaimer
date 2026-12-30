@@ -6,7 +6,7 @@ import { bagCount } from './bag';
 import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, ShopId, Vec2, When } from './types';
 import { isGear, isPlant, isRelic } from './types';
 import { axeTier } from './skills';
-import { dist, inRect, isFacing, type World } from './world';
+import { dist, isFacing, type World } from './world';
 
 /** Collision radius used for edge-to-edge reach checks. */
 export function radiusOf(e: Entity, cfg: GameConfig): number {
@@ -52,7 +52,7 @@ export function salvageOf(item: ItemId, cfg: GameConfig): { at: ShopId; into: Pa
 export const stockOf = (state: Pick<GameState, 'stash'>, p: PlayerEntity, m: Material, chest = true) => (chest ? state.stash[m] : 0) + bagCount(p.bag, m);
 
 /** Whether what is made there can use what is in the chest. The flask goes everywhere with you, and the chest doesn't. */
-export const chestInReach = (p: PlayerEntity, at: ShopId, cfg: GameConfig) => at !== 'flask' || inRect(p.pos, cfg.zone.town);
+export const chestInReach = (p: PlayerEntity, at: ShopId, world: World) => at !== 'flask' || world.inCamp(p.pos);
 
 /** Whether something that depends on what has happened so far holds. */
 export const holds = (when: When | undefined, s: Pick<GameState, 'flags'>): boolean => (when?.flags ?? []).every((f) => s.flags[f]) && !(when?.unless ?? []).some((f) => s.flags[f]);
@@ -117,6 +117,8 @@ export function nearestInteraction(
     // There is no place for a forge yet.
     if (e.type === 'structure' && e.unbuilt && !camped) continue;
     const gap = dist(pos, e.pos) - radiusOf(e, cfg) - pr;
+    // Out of the gate, the bottle comes first. One has to walk up to it to go back.
+    if (e.type === 'structure' && e.structure === 'gate' && gap > range / 2) continue;
     if (gap <= range && (!best || gap < best.gap)) best = { kind: 'entity', entity: e, gap };
   }
   if (best) return best;

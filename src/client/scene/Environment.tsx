@@ -4,7 +4,7 @@ import { config, world } from '../store';
 import { Forest, OwnModel, Repeated, Undergrowth, type Spot } from './Forest';
 import { Fishing } from './Fishing';
 import { Streams } from './Stream';
-import { GoblinCamps, MineCamp, Town } from './Town';
+import { GoblinCamps, MineCamp, OldPines } from './Town';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 
@@ -58,7 +58,7 @@ export function Environment() {
     <group>
       <Forest />
       <Undergrowth />
-      <Town />
+      <OldPines />
       <MineCamp />
       <GoblinCamps />
       <Streams />

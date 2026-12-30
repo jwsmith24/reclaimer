@@ -3,7 +3,7 @@
 import { autoTarget, radiusOf, treeGap } from '../core/interact';
 import { angleDiff, dist, forward, yawTo } from '../core/world';
 import type { AbilityId, EnemyEntity, GameState, PlayerEntity, Vec2 } from '../core/types';
-import { debugging, config, game, gameStore, localPlayer, openFlask, onGameEvent, sendIntent, setUi, uiStore, world } from './store';
+import { debugging, config, game, gameStore, inCamp, localPlayer, openFlask, onGameEvent, sendIntent, setUi, uiStore, world } from './store';
 
 const TURN_SPEED = 2.6; // radians per second for arrow-key turning
 const SEND_INTERVAL = 50;
@@ -31,7 +31,7 @@ function workAt(s: GameState, p: PlayerEntity): Vec2 | null {
   if (!c?.blows) return null;
   if (c.treeIndex !== undefined) return world.trees[c.treeIndex];
   const made = c.making && config.zone.structures.find((x) => x.id === c.targetId)?.work?.face;
-  return made || (c.targetId ? (s.entities[c.targetId]?.pos ?? null) : null);
+  return (made && inCamp(made)) || (c.targetId ? (s.entities[c.targetId]?.pos ?? null) : null);
 }
 
 /** How far back the camera is as you take over, just in front of the gate. */
@@ -191,7 +191,7 @@ export const controller = {
   /** Out of the gate, with the camera on you, and then round behind you. */
   playArrival(p: PlayerEntity, dt: number) {
     const t = (performance.now() - this.arrivedAt!) / 1000;
-    const { gate } = config.zone;
+    const gate = inCamp(config.zone.gate);
     const out = Math.min(1, Math.max(0, (t - ARRIVAL.steps) / ARRIVAL.walk));
     const from = { x: gate.x - Math.sin(gate.yaw) * 0.5, z: gate.z - Math.cos(gate.yaw) * 0.5 };
     this.pos = { x: from.x + (p.pos.x - from.x) * out, z: from.z + (p.pos.z - from.z) * out };
@@ -213,7 +213,7 @@ export const controller = {
     if (!s || !p) return;
     if (this.arrivedAt !== null) return this.playArrival(p, dt);
     if (this.closeIn) {
-      this.camDist = Math.min(11, Math.max(this.camDist, dist(this.pos, config.zone.gate) - 0.7));
+      this.camDist = Math.min(11, Math.max(this.camDist, dist(this.pos, inCamp(config.zone.gate)) - 0.7));
       this.closeIn = this.camDist < 11;
     }
     if (!this.ready) {
@@ -332,6 +332,11 @@ onGameEvent((e) => {
 onGameEvent((e) => {
   // The correction just before said which way that is. The state isn't here yet.
   if (e.type === 'travelled' && e.entityId === gameStore.get()?.playerId) controller.yaw = controller.camYaw = controller.lastSent.yaw;
+});
+
+// Out of the mage's gate somewhere else, as at the start.
+onGameEvent((e) => {
+  if (e.type === 'throughGate' && e.entityId === gameStore.get()?.playerId) controller.arrive();
 });
 
 // Brought to camp by the waystone, you stand as close to the gate as at the start.

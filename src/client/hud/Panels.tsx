@@ -6,7 +6,7 @@ import { canWork, madeAtOnce } from '../../core/skills';
 import { holds, salvageOf, chestInReach, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { charted, FINDS, isExplored, PLACES, useLostPacks, whereabouts } from '../chart';
-import { config, gameStore, localPlayer, onGameEvent, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
+import { config, gameStore, inCamp, localPlayer, onGameEvent, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
 import { LockIcon } from './icons';
 import { amountOf, slotProps, type Amount } from './Slots';
@@ -192,7 +192,7 @@ function ShopPanel({ id }: { id: ShopId }) {
   const shop = config.shops[id];
   const makes = shop.makes.filter((w) => holds(w.when, s));
   const { name: skillName } = config.skills.skills[shop.skill];
-  const chest = chestInReach(p, id, config);
+  const chest = chestInReach(p, id, world);
   const stateOf = (w: WareConfig) => {
     // Upgrades are one of a kind.
     if (isUpgrade(w.output) && p.upgrades.includes(w.output)) return 'owned';
@@ -269,7 +269,7 @@ function ShopPanel({ id }: { id: ShopId }) {
               // Out of the way, to see it made.
               const start = () => sendIntent({ type: 'order', shop: id, output: chosen });
               const at = config.zone.structures.find((x) => x.id === id)?.work?.stand;
-              if (at) controller.goTo({ at, then: start });
+              if (at) controller.goTo({ at: inCamp(at), then: start });
               else start();
               close();
             }}
@@ -398,6 +398,21 @@ function CampfirePanel() {
         );
       })}
       <p className="hint">Uses materials from your bag and your chest.</p>
+      {/* There is no call for it until there is somewhere to take it. */}
+      {s.flags.volcanoOpen && (
+        <div className="pack-up">
+          <span className="hint">Everything goes back in the bottle, with what you have built and stored.</span>
+          <button
+            onClick={() => {
+              // Out of the way, to see it go.
+              sendIntent({ type: 'packUp' });
+              close();
+            }}
+          >
+            Pack up the camp
+          </button>
+        </div>
+      )}
     </Modal>
   );
 }
@@ -526,7 +541,9 @@ export function HexMap() {
   const open = useUi((u) => u.mapOpen);
   const map = useGame((s) => s.map);
   const p = useGame((s) => localPlayer(s)!);
-  const packs = useLostPacks();
+  // There is no map of the volcano yet.
+  const packs = useLostPacks().filter((b) => world.zoneAt(b.pos) === 'thornwood');
+  const away = useGame((s) => s.zone !== 'thornwood');
   if (!open) return null;
   const zone = config.zone;
   const f = zone.forest;
@@ -670,9 +687,9 @@ export function HexMap() {
           );
         })}
         {/* You */}
-        <g transform={`translate(${me.x} ${me.y}) rotate(${(-p.yaw * 180) / Math.PI})`}>
+        {!away && <g transform={`translate(${me.x} ${me.y}) rotate(${(-p.yaw * 180) / Math.PI})`}>
           <polygon points="0,-9 6,7 0,3 -6,7" fill="#ffe27a" stroke="#000" strokeWidth={1} />
-        </g>
+        </g>}
       </svg>
         <div className="map-key">
           {FINDS.map(({ kind, label, color }) => (
@@ -693,7 +710,7 @@ export function HexMap() {
           )}
         </div>
       <p className="hint">
-        Gray areas are unexplored.
+        {away ? `You are on the far side of the mage’s gate, at ${zone.volcano.name}.` : 'Gray areas are unexplored.'}
       </p>
     </Modal>
   );
@@ -727,6 +744,7 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
     [
       ['Build the whole camp', { kind: 'buildCamp' }],
       ['Open the mine', { kind: 'openMine' }],
+      ['Open the gate to the volcano', { kind: 'openVolcano' }],
       ['Kill target', { kind: 'killTarget' }],
       ['Full heal, reset cooldowns', { kind: 'fullHeal' }],
     ],

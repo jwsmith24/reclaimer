@@ -1,0 +1,7 @@
+{
+  "name": "the volcano",
+  "title": "The Volcano",
+  "shift": { "x": 0, "z": -1000 },
+  "ledge": { "minX": -12, "maxX": 12, "minZ": -10, "maxZ": 4 },
+  "crater": { "x": 0, "z": 70 }
+}

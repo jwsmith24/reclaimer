@@ -3,7 +3,7 @@
 // piece for the open, the crypt and the mine, and one for the ogre alone.
 import type { EnemyEntity } from '../../core/types';
 import { controller } from '../controller';
-import { config, gameStore, localPlayer, uiStore, world } from '../store';
+import { config, gameStore, inCamp, localPlayer, uiStore, world } from '../store';
 import { audioUrl, getMixer, heardFrom, playLoop, startAudio } from './sound';
 
 type Piece = 'town' | 'forest' | 'crypt' | 'mine' | 'battle' | 'cryptBattle' | 'mineBattle' | 'ogre';
@@ -44,7 +44,8 @@ function wanted(now: number): Piece {
   if (withOgre) return 'ogre';
   const below = world.below(controller.pos);
   if (fightSince !== null && fightSeen - fightSince > FIGHT_LASTS) return below ? `${below}Battle` : 'battle';
-  return below ?? (world.inTown(controller.pos) ? 'town' : 'forest');
+  // The volcano has no music of its own yet.
+  return below ?? (world.inTown(controller.pos) ? 'town' : world.zoneAt(controller.pos) === 'volcano' ? 'mine' : 'forest');
 }
 
 function stop(p: Playing, seconds: number) {
@@ -96,8 +97,8 @@ export function startSound() {
   setInterval(() => {
     if (!localPlayer() || document.hidden) return;
     const t = ctx.currentTime;
-    rain.gain.gain.setTargetAtTime(uiStore.get().opening || world.below(controller.pos) ? 0 : RAIN_VOLUME, t, 0.5);
-    const from = heardFrom(campfire);
+    rain.gain.gain.setTargetAtTime(uiStore.get().opening || world.below(controller.pos) || world.zoneAt(controller.pos) === 'volcano' ? 0 : RAIN_VOLUME, t, 0.5);
+    const from = heardFrom(inCamp(campfire));
     fire.gain.gain.setTargetAtTime(gameStore.get()?.flags.campUp ? from.volume * 1.1 : 0, t, 0.2);
     fire.pan.pan.setTargetAtTime(from.side, t, 0.2);
     conduct(performance.now());

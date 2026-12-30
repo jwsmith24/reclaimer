@@ -116,6 +116,8 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   place('crypt-exit', 'cryptExit', crypt.interior.exit);
   place('crypt-tomb', 'tomb', crypt.interior.tomb);
   place('parcel', 'parcel', zone.order.parcel).spent = true;
+  // Only the way in, until it goes on to somewhere else.
+  place('gate', 'gate', zone.gate).spent = true;
   for (const j of cfg.jobs) place(j.id, 'job', j);
 
   [...zone.nodes, ...mine.interior.nodes].forEach((n, i) => {
@@ -166,7 +168,9 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, waystoneFound: false, campUp: false, orderFilled: false },
+    flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, waystoneFound: false, campUp: false, orderFilled: false, volcanoOpen: false },
+    zone: 'thornwood',
+    packed: [],
     sent: {},
     parcels: [],
     waymark: null,
