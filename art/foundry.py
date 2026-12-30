@@ -65,7 +65,9 @@ def skeleton():
         Lump("head", (0, 1.722, 0.052), (0.056, 0.040, 0.036)),
         Lump("head", (0, 1.678, 0.060), (0.034, 0.028, 0.030)),
         Lump("head", (0, 1.752, 0.074), (0.050, 0.011, 0.012)),
-        Lump("jaw", (0, 1.622, 0.056), (0.034, 0.014, 0.028)),
+        Lump("jaw", (0, 1.620, 0.054), (0.035, 0.014, 0.033)),
+        Lump("jaw", (0, 1.630, 0.051), (0.0345, 0.0105, 0.0385)),
+        Lump("head", (0, 1.669, 0.053), (0.0355, 0.0100, 0.0390)),
         Lump("hips", (0, 1.000, -0.045), (0.050, 0.060, 0.026)),
     ]
     parts += [Capsule("spine", (0, 1.02, -0.020), 0.022, (0, 1.26, -0.012), 0.022), Capsule("neck", (0, 1.46, -0.022), 0.024, (0, 1.68, -0.004), 0.024)]
@@ -117,8 +119,9 @@ def weathered(clay):
         groove(S((0.050, 1.690, 0.060), (0.058, 1.700, 0.030)), 0.0110, 0.0100, 0.1)
         groove(S((0.074, 1.755, 0.040), (0.078, 1.740, 0.010)), 0.0160, 0.0060, 0.1)
         groove(S((0.006, 1.83, 0.04), (0.030, 1.822, 0.00), (0.020, 1.828, -0.04)), 0.0022, 0.0026)
-        for k in range(4):
-            groove(S((0.005 + k * 0.008, 1.676, 0.095 - k * 0.004), (0.005 + k * 0.008, 1.655, 0.09 - k * 0.004)), 0.0016, 0.0030)
+        for k in range(4):  # roots, showing through
+            x = 0.0046 + k * 0.0078
+            ridge(S((x, 1.690, 0.095 - k * k * 0.002), (x, 1.674, 0.095 - k * k * 0.002)), 0.0026, 0.0018)
         for a, b, w in (((0.118, 0.90, 0.03), (0.106, 0.60, 0.035), 0.004), ((0.21, 1.40, 0.02), (0.26, 1.24, 0.01), 0.0035)):
             ridge(S(a, b), w, 0.0030)
     clay.texture(lambda p, n: 0.0016 * noise.noise(p * 22) + 0.0011 * noise.noise(p * 70) - 0.0022 * max(0, noise.noise(p * 45) - 0.35) * 3)
@@ -199,17 +202,14 @@ def warrior():
     P, N, F, uv, _, o.b.relief = carve(parts, 0.0034, 6, 4800, weathered)
     o.b.add(P, [bone(p, n) for p, n in zip(P, N)], N, F, uv)
     o.tie()
-    # What looks out of the skull, and its teeth
+    # What looks out of the skull: a coal, far back in the dark
     for s in (-1, 1):
-        o.lump((s * 0.029, 1.730, 0.068), (0.0175, 0.0145, 0.014), DARK, "head", 6, 9)
-        o.lump((s * 0.029, 1.729, 0.0785), (0.0095, 0.0070, 0.0060), lambda p, n: mix(RED, WHITE, 0.25), "head", 5, 8)
-        for k in range(5):
-            x, z = 0.0045 + k * 0.0080, 0.0915 - k * k * 0.0019
-            o.b.tube([G(s * x, 1.666, z - 0.004), G(s * x, 1.648, z)], [0.0046, 0.0036], 5, shade(BONE, 1.15))
-            o.tie("head")
-            o.b.tube([G(s * x, 1.630, z - 0.008), G(s * x, 1.646, z - 0.005)], [0.0042, 0.0034], 5, shade(BONE, 1.0))
-            o.tie("jaw")
+        def glare(p, n, s=s):
+            d = math.hypot(p.x - s * 0.029, (p.z - 1.728) * 1.15) / 0.0165
+            return mix(of("fire", (0.012, 0.002, 0.001)), WHITE, max(0, 1 - d * 1.25) ** 1.6)
 
+        o.lump((s * 0.030, 1.729, 0.066), (0.0185, 0.0155, 0.0120), glare, "head", 10, 14)
+    teeth(o, rnd)
     breastplate(o)
     # A yoke over the shoulders, coming to a point on the breast, and a collar standing on it
     yoke = ring([(1.515, 0.082, 0.080, -0.006), (1.490, 0.122, 0.096, -0.004), (1.455, 0.158, 0.116, 0.000)])
@@ -365,6 +365,35 @@ def breastplate(o):
     for k in range(5):  # a plate over each joint of the spine
         y = 1.420 - k * 0.045
         horn(o, G(0, y + 0.010, -0.128), G(0, y - 0.020, -0.176 + 0.004 * abs(k - 1)), 0.024, "chest")
+
+
+def teeth(o, rnd):
+    """Set in an arch, each its own size: broad in front, pointed at the corners, square behind. Some are chipped, and one is gone."""
+    enamel, root = of("bone", (0.360, 0.275, 0.150)), of("bone", (0.120, 0.072, 0.034))
+    for upper in (True, False):
+        wide = (0.0092, 0.0072, 0.0078, 0.0080, 0.0086) if upper else (0.0062, 0.0066, 0.0074, 0.0080, 0.0086)
+        # Along a half ellipse from the middle of the mouth
+        w, d, z0 = (0.0305, 0.034, 0.0530) if upper else (0.0280, 0.0300, 0.0500)
+        for s in (-1, 1):
+            a = 0.0
+            for k, size in enumerate(wide):
+                step = size / math.hypot(w * math.cos(a), d * math.sin(a))
+                at, a = a + step / 2, a + step
+                if (upper, s, k) == (True, -1, 3):
+                    continue
+                out = G(s * math.sin(at) / w, 0, math.cos(at) / d).normalized()
+                side = out.cross(G(0, 1, 0))
+                gum, tip = (1.6690, 1.6480) if upper else (1.6300, 1.6485)
+                tip += (gum - tip) * rnd.choice((0, 0.04, 0.08, 0.22 if k < 2 else 0.05))
+                c = G(s * math.sin(at) * w, 0, z0 + math.cos(at) * d)
+                sharp, lean = k == 2, side * rnd.uniform(-0.0012, 0.0012)
+                rows = []
+                for v, broad, thick in ((0.0, 0.62, 0.8), (0.35, 0.86, 1.0), (0.70, 0.80 if sharp else 0.97, 0.9), (0.92, 0.42 if sharp else 0.88, 0.6), (1.0, 0.08 if sharp else 0.60, 0.2)):
+                    m = c + G(0, gum + (tip - gum) * v, 0) + lean * v - out * 0.0015 * v
+                    x, y = side * size * 0.49 * broad, out * (0.0034 if k < 3 else 0.0046) * thick
+                    rows.append([m + x * math.cos(q) + y * math.sin(q) for q in (n / 8 * math.tau for n in range(8))])
+                tone = rnd.uniform(0.75, 1.1)
+                loft(o, rows, lambda p, i, q: shade(mix(root, enamel, (0.0, 0.55, 0.9, 1.0, 1.0)[i]), tone), "head" if upper else "jaw", crisp=False)
 
 
 def helmet(o):
