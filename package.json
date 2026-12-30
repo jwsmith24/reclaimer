@@ -14,6 +14,7 @@
     "moves": "node tools/moves.ts",
     "model": "node tools/model.ts",
     "work": "node tools/work.ts",
+    "mines": "vite --config prototypes/mine/vite.config.ts",
     "pack-models": "node art/pack.mjs"
   },
   "dependencies": {

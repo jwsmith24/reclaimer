@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Reclaimer mine prototypes</title>
+<meta name="claude:search" content="Three small walkable 3D prototypes of a volcanic mine zone for the game Reclaimer: an open lava field, a descent into a crater, and a ruined dwarven foundry. The player walks a hero around, mines ore and unpacks a camp from a bottle. Dark fantasy look, black rock lit by lava." />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<style>
+  :root { color-scheme: dark; --ink: #f0e4d4; --dim: #b9a695; --lava: #ff8a3c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0706; color: var(--ink); font: 16px/1.45 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { position: fixed; inset: 0; display: block; outline: none; }
+  nav { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; gap: 6px; justify-content: center; }
+  button { font: inherit; color: var(--ink); background: #1a100ccc; border: 1px solid #6b4a36; border-radius: 6px; min-height: 44px; padding: 0 14px; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--lava); outline-offset: 2px; }
+  nav button[aria-pressed='true'] { background: #7a3213; border-color: var(--lava); }
+  #status { position: fixed; top: 64px; left: 12px; width: min(230px, 45vw); text-shadow: 0 1px 3px #000; pointer-events: none; }
+  .bar { height: 9px; margin: 3px 0 8px; background: #000a; border: 1px solid #0008; border-radius: 5px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 100%; background: #a8382a; }
+  #heat i { background: linear-gradient(90deg, #d08a2c, #ff4a1c); }
+  #bag { font-size: 15px; white-space: pre-line; }
+  #fps { position: fixed; top: 64px; right: 12px; font-size: 14px; color: var(--dim); text-shadow: 0 1px 3px #000; pointer-events: none; }
+  #say { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); width: min(520px, 88vw); text-align: center; font-size: 18px; text-shadow: 0 1px 4px #000, 0 0 12px #000; pointer-events: none; transition: opacity 0.5s; }
+  #act { position: fixed; right: 24px; bottom: 40px; min-width: 112px; min-height: 64px; background: #7a3213e6; border-color: var(--lava); }
+  #keys { position: fixed; left: 12px; bottom: 10px; font-size: 14px; color: var(--dim); text-shadow: 0 1px 3px #000; pointer-events: none; }
+  #stick { position: fixed; left: 26px; bottom: 34px; width: 112px; height: 112px; border-radius: 50%; border: 2px solid #f0e4d455; background: #0003; pointer-events: none; }
+  #stick i { position: absolute; left: 32px; top: 32px; width: 44px; height: 44px; border-radius: 50%; background: #f0e4d488; }
+  #wait { position: fixed; inset: 0; display: grid; place-items: center; background: #0b0706; text-align: center; padding: 24px; font-size: 20px; }
+  [hidden] { display: none !important; }
+  @media (hover: hover) and (pointer: fine) { #stick { display: none; } }
+  @media (hover: none), (pointer: coarse) { #keys { display: none; } }
+  @media (max-width: 480px) { nav button { padding: 0 10px; font-size: 15px; } }
+</style>
+</head>
+<body>
+<nav id="lands"></nav>
+<div id="status">Health<div class="bar" id="health"><i></i></div><div id="hot">Heat<div class="bar" id="heat"><i></i></div></div><div id="bag"></div></div>
+<div id="fps"></div>
+<div id="say" role="status"></div>
+<div id="keys">WASD move &middot; Shift sprint &middot; drag to look &middot; wheel zoom &middot; E use</div>
+<div id="stick"><i></i></div>
+<button id="act" hidden></button>
+<div id="wait">Heating up the rock&hellip;</div>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
