@@ -2,18 +2,24 @@
 
     uv run --python 3.13 --with bpy==5.3.1 --with numpy art/creatures.py
 
+Name some of them after it, such as `wolf ogre`, to build only those.
+
 Writes public/models/creatures/*.glb: one skinned mesh each, colored per vertex. Bodies start
-as overlapping lumps tied to bones, which are fused into one skin. There are no baked
+as overlapping lumps tied to bones, which are fused into one skin. The ogre's and the wolf's are
+worked finer than that, by art/sculpt.py. There are no baked
 animations: src/client/scene/creatures.ts poses the bones by name.
 """
 import math
 import random
+import sys
 
 import bpy  # noqa: F401  (must load before mathutils)
 from mathutils import Vector as V, noise
 
 from body import Capsule, Creature, G, Lump, fuse
+from gear import RUST, cudgel, ear, grip, hoop, lock, nail, rope, shell, tatter
 from kit import UP, mix, of, out_dir, shade
+from sculpt import carve
 
 OUT = out_dir("creatures")
 
@@ -39,6 +45,54 @@ for side, s in (("l", 1), ("r", -1)):
         (f"hl_{side}", f"hu_{side}", (s * 0.17, 0.53, -0.36), (s * 0.16, 0.30, -0.66)),
         (f"hf_{side}", f"hl_{side}", (s * 0.16, 0.30, -0.66), (s * 0.16, 0.05, -0.56)),
     ]
+
+
+def wolf_flesh(clay):
+    """What shows of the wolf where the fur lies short: the face, the legs, and the way the coat runs."""
+    groove, ridge = clay.groove, clay.ridge
+    for s in (-1, 1):
+        S = lambda *pts: [(s * x, y, z) for x, y, z in pts]
+        ridge(S((0.022, 1.222, 0.96), (0.060, 1.240, 0.90), (0.105, 1.235, 0.84)), 0.0150, 0.0130)  # brow
+        groove(S((0.070, 1.205, 0.92)), 0.0170, 0.0120, 0.2)
+        ridge(S((0.060, 1.170, 0.93), (0.105, 1.165, 0.86), (0.130, 1.190, 0.78)), 0.0200, 0.0120)  # cheekbone
+        groove(S((0.014, 1.225, 0.93), (0.012, 1.260, 0.86)), 0.0090, 0.0070)
+        for k in range(4):  # a snarl, all the way up the muzzle
+            z = 1.13 - k * 0.032
+            groove(S((0.012, 1.178 + k * 0.004, z), (0.038, 1.164 + k * 0.003, z + 0.004 + 0.006 * (k % 2)), (0.056, 1.138 + 0.006 * (k % 3), z - 0.014)), 0.0066, 0.0036, 0.8)
+        ridge(S((0.034, 1.108, 1.14), (0.052, 1.104, 1.06), (0.064, 1.108, 0.96), (0.082, 1.128, 0.88)), 0.0085, 0.0085)  # lip
+        groove(S((0.012, 1.128, 1.20), (0.022, 1.118, 1.18)), 0.0060, 0.0070, 0.2)
+        # Shoulder and haunch
+        groove(S((0.22, 1.02, 0.18), (0.24, 0.86, 0.20), (0.24, 0.70, 0.22)), 0.0320, 0.0200)
+        groove(S((0.20, 0.98, -0.30), (0.22, 0.80, -0.28), (0.22, 0.62, -0.26)), 0.0320, 0.0200)
+        # Forelegs: bone and tendon, the wrist, and a dewclaw's knob
+        groove(S((0.215, 0.44, 0.27), (0.205, 0.30, 0.28), (0.195, 0.18, 0.30)), 0.0130, 0.0090)
+        groove(S((0.115, 0.44, 0.27), (0.120, 0.30, 0.28), (0.125, 0.18, 0.30)), 0.0130, 0.0080)
+        ridge(S((0.165, 0.48, 0.21)), 0.0260, 0.0160)
+        ridge(S((0.160, 0.145, 0.35)), 0.0220, 0.0100)
+        ridge(S((0.160, 0.120, 0.265)), 0.0140, 0.0110)
+        # Hind legs: thigh, the great tendon, the hock
+        groove(S((0.255, 0.72, -0.38), (0.250, 0.58, -0.34), (0.230, 0.46, -0.42)), 0.0220, 0.0150)
+        groove(S((0.200, 0.46, -0.52), (0.190, 0.38, -0.60)), 0.0130, 0.0110)
+        groove(S((0.120, 0.46, -0.52), (0.130, 0.38, -0.60)), 0.0130, 0.0100)
+        ridge(S((0.160, 0.320, -0.70)), 0.0200, 0.0160)
+        ridge(S((0.160, 0.28, -0.60), (0.160, 0.16, -0.575), (0.160, 0.09, -0.56)), 0.0110, 0.0060)
+        for z in (0.0, -0.91):  # four toes to a paw
+            for k in (-0.5, 0.5, -1.5, 1.5):
+                ridge(S((0.16 + k * 0.026, 0.052, 0.435 + z - abs(k) * 0.012)), 0.0135, 0.0125)
+            for k in (-1, 0, 1):
+                groove(S((0.16 + k * 0.026, 0.085, 0.385 + z), (0.16 + k * 0.027, 0.050, 0.455 + z), (0.16 + k * 0.027, 0.020, 0.460 + z)), 0.0060, 0.0140, 0.1)
+
+    def lie(p, n):
+        """Hair by hair: long streaks the way the coat runs, back along the body and down the legs."""
+        x, y, z = p.x, p.z, -p.y
+        wave = noise.noise_vector(p * 9) * 1.1
+        leg = y < 0.60
+        q = (V((x * 75, z * 75, y * 13)) if leg else V((x * 70, y * 70 + z * 12, z * 13))) + wave
+        fine = noise.noise(q) + 0.6 * noise.noise(q * 2.1)
+        face = z > 0.90 and y > 1.0
+        return (0.0011 if face else 0.0024) * fine + 0.0030 * noise.noise(p * 13)
+
+    clay.texture(lie)
 
 
 def wolf():
@@ -86,35 +140,34 @@ def wolf():
         return shade(c, 0.95 + 0.7 * noise.noise(p * 14) + 0.35 * noise.noise(p * 31))
 
     w = Creature(WOLF_BONES, parts, 0.028)
-    P, N, F = fuse(parts, 0.017, 6, 3400)
-    w.b.add(P, [coat(p, n) for p, n in zip(P, N)], N, F)
+    P, N, F, uv, _, w.b.relief = carve(parts, 0.0046, 14, 5200, wolf_flesh, k=1.35)
+    w.b.add(P, [coat(p, n) for p, n in zip(P, N)], N, F, uv)
     w.tie()
 
-    # Shaggy guard hairs lying back along the body: long at the ruff, spine and tail.
+    # The coat in locks, lying back along the body, longest at the ruff, spine and tail. They keep their distance from each other.
     order = list(range(len(P)))
     rnd.shuffle(order)
-    made = 0
+    taken = {}
     for i in order:
         p, n = P[i], N[i]
-        y, z = p.z, -p.y
-        if z > 0.66 or y < 0.52 and z > -0.85:
+        x, y, z = p.x, p.z, -p.y
+        cheek = 0.66 < z < 0.84 and abs(x) > 0.085 and y < 1.23
+        if z > 0.66 and not cheek or y < 0.50 and z > -0.85:
             continue
-        tail, ruff, spine = z < -0.72, z > 0.28 and y > 0.7, n.z > 0.75
-        flow = G(0, -0.9, -0.6) if tail else G(0, -0.45, -1) if ruff else G(0, -0.35, -1)
+        tail, ruff, spine = z < -0.72, z > 0.22 and y > 0.66, n.z > 0.72
+        apart = 0.039 if ruff else 0.035 if tail or spine else 0.043
+        cell = tuple(math.floor(c / apart) for c in p)
+        if any((p - q).length < apart for d in range(27) for q in taken.get((cell[0] + d % 3 - 1, cell[1] + d // 3 % 3 - 1, cell[2] + d // 9 - 1), ())):
+            continue
+        taken.setdefault(cell, []).append(p)
+        flow = G(0, -0.9, -0.6) if tail else G(0, -0.60, -1) if ruff else G(0, -0.30, -1) if y > 0.7 else G(0, -1, -0.5)
         flow = flow - n * flow.dot(n)
         if flow.length < 0.2:
             continue
-        flow = (flow.normalized() + n * (0.42 if ruff or spine or tail else 0.2)).normalized()
-        L = rnd.uniform(0.7, 1.25) * (0.17 if ruff else 0.15 if tail else 0.12 if spine else 0.085)
-        side = flow.cross(n).normalized() * L * 0.15
-        o = p - n * 0.012
-        c = coat(p, n)
-        tip = shade(c, rnd.uniform(1.05, 1.45))
-        w.b.add([o - side, o + side, o + flow * L], [shade(c, 0.85)] * 2 + [tip], [n + flow * 0.2] * 3, [(0, 1, 2)])
-        w.tie(lambda _, k=w.weights[i]: k)
-        made += 1
-        if made >= 1700:
-            break
+        flow = (flow.normalized() + n * (0.30 if ruff or tail else 0.24 if spine else 0.10)).normalized()
+        long = rnd.uniform(0.8, 1.25) * (0.185 if ruff else 0.16 if tail else 0.150 if spine else 0.120)
+        c = shade(coat(p, n), rnd.uniform(0.75, 1.3))
+        lock(w, p - n * 0.010, n, flow, long, 0.0195 if ruff else 0.0170, shade(c, 0.45), shade(mix(c, pale, 0.25), 1.35), lambda _, k=w.weights[i]: k, rnd)
 
     dark, gum = (0.012, 0.011, 0.011), (0.055, 0.018, 0.016)
     ivory = of("bone", (0.42, 0.38, 0.28))
@@ -131,21 +184,26 @@ def wolf():
             w.spike(G(s * 0.036, 1.108, z), G(s * 0.038, 1.082, z), 0.009, ivory, "head", 4)
         w.lump((s * 0.072, 1.205, 0.905), (0.019, 0.015, 0.013), dark, "head", 5, 8)
         w.lump((s * 0.076, 1.206, 0.914), (0.012, 0.010, 0.009), of("gloss", (0.62, 0.40, 0.05)), "head", 4, 7)
-        w.b.box(G(s * 0.045, 1.225, 0.925), G(s * 0.105, 1.232, 0.872), 0.035, 0.017, shade(back, 1.2), 1)  # brow
-        w.tie("head")
-        # Ears: a folded leaf, dark inside
-        base = [G(s * 0.035, 1.285, 0.79), G(s * 0.118, 1.245, 0.775), G(s * 0.075, 1.262, 0.725)]
-        tip = G(s * 0.098, 1.415, 0.755)
-        for tri, c in (((0, 1), shade(gum, 1.2)), ((1, 2), shade(back, 2)), ((2, 0), shade(back, 2))):
-            a, b = base[tri[0]], base[tri[1]]
-            n = (b - a).cross(tip - a)
-            if n.dot(a + b + tip - sum(base, V()) - tip) < 0:
-                n = -n
-            w.b.add([a, b, tip], [c, c, shade(c, 1.5)], [n] * 3, [(0, 1, 2)])
-        w.tie("head")
+        lid = lambda ps, r, c: (w.b.tube([G(s * a, b, c_) for a, b, c_ in ps], r, 6, c), w.tie("head"))
+        lid(((0.050, 1.200, 0.938), (0.062, 1.214, 0.930), (0.078, 1.222, 0.916), (0.094, 1.220, 0.895)), [0.004, 0.0078, 0.0085, 0.004], shade(back, 0.9))
+        lid(((0.052, 1.198, 0.936), (0.068, 1.193, 0.928), (0.084, 1.198, 0.910), (0.095, 1.212, 0.892)), [0.003, 0.0048, 0.0048, 0.003], dark)
+
+        def cup(u, v):  # an ear, pricked and turned a little out
+            t, a = v, (u - 0.5) * 2
+            wide = 0.058 * (1 - t**1.7) * (1 + 0.35 * t) + 0.0015
+            mid = V((0.080 + 0.022 * t, 1.245 + 0.150 * t, 0.775 - 0.012 * t))
+            return G(s * (mid.x + a * wide * 0.86), mid.y - 0.018 * abs(a) * (1 - t), mid.z + 0.030 * a * a * (1 - 0.5 * t) + 0.020 * a * (1 - t))
+
+        fur = lambda u, v, p: shade(back, (1.9 + 0.9 * noise.noise(V((u * 14, v * 3, 1)))) * (1.25 - 0.6 * v))
+        lining = lambda u, v, p: shade(mix(shade(gum, 1.6), flank, min(1, abs(u - 0.5) * 2.2)), 0.7 + 0.5 * v)
+        shell(w, (lambda u, v: cup(1 - u, 1 - v)) if s < 0 else (lambda u, v: cup(u, 1 - v)), 8, 7, lambda u, v, p: lining(u, 1 - v, p), lambda u, v, p: fur(u, 1 - v, p), 0.007, "head", 1.3)
+        for k in range(5):  # tufts inside
+            q = cup(0.3 + k * 0.1, 0.10)
+            lock(w, q, G(0, 0.2, 1), G(s * (k - 2) * 0.12, 1, 0.12).normalized(), 0.065, 0.007, shade(flank, 0.9), pale, "head", rnd)
         for bone, z in ((f"ff_{'l' if s > 0 else 'r'}", 0.445), (f"hf_{'l' if s > 0 else 'r'}", -0.465)):
-            for k in (-1, 0, 1):
-                w.spike(G(s * 0.16 + k * 0.028, 0.045, z), G(s * 0.16 + k * 0.031, 0.008, z + 0.035), 0.009, dark, bone, 4)
+            for k in (-1.5, -0.5, 0.5, 1.5):
+                y, front = 0.036, z + 0.008 - abs(k) * 0.012
+                w.spike(G(s * 0.16 + k * 0.026, y, front), G(s * 0.16 + k * 0.028, 0.006, front + 0.036), 0.0075, of("bone", (0.045, 0.040, 0.036)), bone, 5, G(0, 0.006, 0.004))
     w.export(OUT, "wolf", 0.45, 0.5)
 
 
@@ -263,6 +321,101 @@ for side, s in (("l", 1), ("r", -1)):
     ]
 
 
+def ogre_flesh(clay):
+    """A mountain of muscle under a good deal of fat."""
+    groove, ridge = clay.groove, clay.ridge
+    for k, y in enumerate((3.755, 3.800, 3.850)):  # a brow in folds
+        groove([(x, y - abs(x) * 0.12 + 0.02 * math.cos(x * 14), 1.0) for x in (-0.24, -0.12, 0, 0.12, 0.24)], 0.019, 0.017 - k * 0.003)
+    for y in (3.665, 3.625):
+        groove([(-0.07, y + 0.02, 1.06), (0, y, 1.10), (0.07, y + 0.02, 1.06)], 0.015, 0.012)
+    for s in (-1, 1):
+        S = lambda *pts: [(s * x, y, z) for x, y, z in pts]
+        ridge(S((0.05, 3.660, 1.02), (0.17, 3.705, 1.02), (0.30, 3.660, 0.90)), 0.045, 0.040)
+        groove(S((0.035, 3.690, 1.05), (0.050, 3.755, 1.03)), 0.017, 0.018)
+        groove(S((0.08, 3.560, 1.02), (0.15, 3.535, 1.00), (0.23, 3.560, 0.94)), 0.018, 0.016)
+        for k in range(3):
+            groove(S((0.25, 3.610 - k * 0.035, 0.88), (0.33, 3.640 - k * 0.07, 0.72)), 0.014, 0.011)
+        groove(S((0.045, 3.470, 1.20)), 0.026, 0.042, 0.3)  # nostrils
+        ridge(S((0.095, 3.540, 1.12), (0.100, 3.480, 1.12)), 0.038, 0.026, 0.4)
+        groove(S((0.11, 3.545, 1.10), (0.20, 3.470, 1.02), (0.29, 3.390, 0.92)), 0.026, 0.026)
+        groove(S((0.27, 3.500, 0.95), (0.35, 3.420, 0.82)), 0.024, 0.018)
+        # Neck into shoulders, collarbone, and the great slabs of the breast
+        ridge(S((0.24, 3.38, 0.50), (0.42, 3.24, 0.20), (0.72, 3.22, -0.05)), 0.075, 0.045)
+        groove(S((0.10, 3.10, 0.66), (0.40, 3.12, 0.52), (0.74, 3.16, 0.24)), 0.040, 0.034)
+        groove(S((0.05, 2.46, 0.95), (0.35, 2.40, 0.85), (0.68, 2.48, 0.60), (0.86, 2.70, 0.35)), 0.055, 0.058, 0.8)
+        ridge(S((0.42, 2.60, 0.62)), 0.030, 0.026, 1.0)
+        groove(S((0.72, 3.08, 0.45), (0.80, 2.82, 0.42), (0.86, 2.62, 0.30)), 0.045, 0.042)
+        # Flanks: rolls of fat, one over the other
+        for k, y in enumerate((2.26, 1.94)):
+            groove(S((0.76, y - 0.06, 0.55), (0.86, y + 0.01, 0.20), (0.78, y + 0.07, -0.20), (0.50, y + 0.08, -0.50)), 0.055, 0.036, 0.6)
+        # Back
+        groove(S((0.30, 3.10, -0.60), (0.34, 2.80, -0.58), (0.52, 2.55, -0.48)), 0.055, 0.046)
+        ridge(S((0.58, 3.02, -0.50), (0.60, 2.75, -0.50)), 0.110, 0.045)
+        groove(S((0.16, 2.60, -0.55), (0.18, 2.20, -0.50), (0.22, 1.95, -0.50)), 0.045, 0.034)
+        # Arms: three heads to the shoulder, biceps, elbow, and cords in the forearm
+        groove(S((0.92, 3.28, 0.32), (1.06, 2.95, 0.46), (1.20, 2.70, 0.36)), 0.036, 0.034)
+        groove(S((1.10, 3.32, 0.02), (1.34, 2.98, 0.05), (1.34, 2.72, 0.08)), 0.034, 0.028)
+        groove(S((0.98, 2.76, 0.40), (1.22, 2.60, 0.42), (1.46, 2.74, 0.20)), 0.045, 0.046)
+        groove(S((1.48, 2.66, 0.12), (1.52, 2.40, 0.10), (1.52, 2.24, 0.08)), 0.040, 0.034)
+        groove(S((1.10, 2.62, 0.20), (1.18, 2.38, 0.18), (1.26, 2.22, 0.18)), 0.040, 0.034)
+        for k in range(3):
+            y = 2.20 - k * 0.05
+            groove(S((1.22, y, 0.18), (1.38, y - 0.015, 0.28), (1.54, y, 0.16)), 0.018, 0.018)
+        ridge(S((1.42, 2.12, -0.22)), 0.080, 0.052, 0.5)
+        groove(S((1.38, 2.05, 0.38), (1.40, 1.75, 0.42), (1.42, 1.45, 0.52)), 0.034, 0.030)
+        groove(S((1.64, 2.05, 0.12), (1.66, 1.75, 0.22), (1.62, 1.42, 0.36)), 0.034, 0.030)
+        ridge(S((1.30, 2.45, 0.38), (1.36, 2.18, 0.30), (1.50, 1.95, 0.38), (1.44, 1.70, 0.42), (1.54, 1.45, 0.48), (1.50, 1.20, 0.60)), 0.015, 0.015)
+        ridge(S((1.10, 2.95, 0.48), (1.20, 2.72, 0.44), (1.24, 2.52, 0.42)), 0.014, 0.013)
+        for k in range(4):  # knuckles, and between the fingers
+            z = 0.26 + k * 0.11
+            ridge(S((1.66, 1.10 - k * 0.02, z)), 0.038, 0.030, 0.8)
+            ridge(S((1.59, 0.90 - k * 0.02, z + 0.02)), 0.034, 0.024, 0.6)
+            if k:
+                groove(S((1.67, 1.06, z - 0.055), (1.60, 0.90, z - 0.045), (1.42, 0.84, z - 0.045)), 0.020, 0.030, 0.2)
+        # Legs: great thighs, a buried knee, creases behind the ankle
+        groove(S((0.30, 1.40, 0.42), (0.46, 1.10, 0.44), (0.52, 0.94, 0.40)), 0.045, 0.036)
+        groove(S((0.76, 1.36, 0.32), (0.80, 1.10, 0.28), (0.76, 0.92, 0.28)), 0.045, 0.034)
+        ridge(S((0.58, 0.86, 0.42)), 0.090, 0.046, 0.6)
+        for k in range(3):
+            groove(S((0.42, 0.75 - k * 0.055, 0.30), (0.58, 0.71 - k * 0.055, 0.40), (0.76, 0.75 - k * 0.055, 0.28)), 0.022, 0.024 - k * 0.004)
+        groove(S((0.44, 0.94, 0.36), (0.58, 0.985, 0.44), (0.74, 0.94, 0.34)), 0.022, 0.022)
+        groove(S((0.60, 0.80, -0.30), (0.60, 0.55, -0.32), (0.60, 0.36, -0.26)), 0.040, 0.036)
+        for y in (0.30, 0.24):
+            groove(S((0.42, y, 0.08), (0.60, y - 0.02, 0.22), (0.79, y, 0.06)), 0.020, 0.022)
+        for x in (0.39, 0.82):
+            ridge(S((x, 0.27, -0.02)), 0.048, 0.030, 0.3)
+        for k in range(4):
+            x = 0.45 + k * 0.125
+            ridge(S((x, 0.15, 0.50 - k * 0.03)), 0.036, 0.020, 0.7)
+            ridge(S((x, 0.17, 0.44 - k * 0.03), (0.56 + k * 0.04, 0.26, 0.20)), 0.020, 0.014)
+            if k:
+                groove(S((x - 0.062, 0.18, 0.46), (x - 0.062, 0.08, 0.62)), 0.020, 0.044, 0.2)
+    # A navel you could lose a fist in, and the belly hanging over his belt
+    groove([(0, 1.96, 1.10)], 0.052, 0.085, 0.35)
+    groove([(0, 2.42, 1.0), (0, 2.75, 0.75), (0, 3.02, 0.70)], 0.045, 0.040)
+    groove([(0, 2.34, 1.05), (0, 2.12, 1.10)], 0.045, 0.018)
+    groove([(x * 0.72, 1.74 + 0.10 * x * x, 1.05 - 0.3 * x * x) for x in (-1, -0.5, 0, 0.5, 1)], 0.048, 0.048, 0.8)
+    for k in range(9):  # his spine, sunk between the muscles
+        ridge([(0, 3.10 - k * 0.15, -0.75)], 0.048, 0.030, 0.2)
+    groove([(0, 3.05, -0.75), (0, 2.50, -0.6), (0, 1.95, -0.6)], 0.080, 0.030, 0.1)
+    # Old wounds, healed badly
+    for line in (((0.25, 2.62, 0.7), (0.50, 2.46, 0.8), (0.72, 2.26, 0.75)), ((-0.42, 2.96, 0.6), (-0.66, 2.76, 0.55), (-0.84, 2.58, 0.45)), ((-0.10, 2.05, 1.1), (-0.32, 1.92, 1.05), (-0.50, 1.72, 0.95)), ((-0.12, 3.86, 0.95), (-0.17, 3.74, 1.0), (-0.24, 3.52, 0.95))):
+        groove(line, 0.018, 0.028, 0.9)
+        ridge(line, 0.050, 0.006, 1.0)
+        for k in range(1, 5):  # where it was sewn
+            i, f = divmod(k / 5 * (len(line) - 1), 1)
+            a, b = line[int(i)], line[int(i) + 1]
+            x, y, z = (p + (q - p) * f for p, q in zip(a, b))
+            groove([(x - 0.045, y - 0.050, z), (x + 0.045, y + 0.050, z)], 0.010, 0.013)
+
+    def hide(p, n):
+        q = V((p.x * 13, p.y * 13, p.z * 26)) + noise.noise_vector(p * 3.5) * 1.6
+        line = max(0, 1 - abs(noise.noise(q)) * 5)
+        return 0.022 * noise.noise(p * 4.0) + 0.009 * noise.noise(p * 9) - 0.0036 * line - 0.0040 * max(0, noise.noise(p * 44))
+
+    clay.texture(hide)
+
+
 def ogre():
     parts = [
         Lump("hips", (0, 1.62, -0.08), (0.76, 0.46, 0.58)),
@@ -322,15 +475,13 @@ def ogre():
         return shade(c, 1 + 0.5 * noise.noise(p * 6) + 0.3 * noise.noise(p * 17))
 
     o = Creature(OGRE_BONES, parts, 0.07)
-    P, N, F = fuse(parts, 0.045, 5, 6500)
-    # Folds, veins and lumps pushed into the skin
-    P = [p + n * (0.022 * noise.noise(p * 4.5) + 0.016 * noise.noise(p * 11) - 0.03 * max(0, math.sin(p.z * 15 + 2 * noise.noise(p * 2)) - 0.6) * (1.6 < p.z < 2.4)) for p, n in zip(P, N)]
-    o.b.add(P, [hide(p, n) for p, n in zip(P, N)], N, F)
+    P, N, F, uv, red, o.b.relief = carve(parts, 0.0136, 10, 8000, ogre_flesh, k=4)
+    o.b.add(P, [mix(hide(p, n), sore, 0.5 * r) for p, n, r in zip(P, N, red)], N, F, uv)
     o.tie()
 
     rnd = random.Random(2)
     ivory, dark, leather = of("bone", (0.36, 0.31, 0.20)), (0.012, 0.010, 0.009), of("leather", (0.075, 0.048, 0.030))
-    iron, rust, rope = of("metal", (0.070, 0.066, 0.062)), (0.130, 0.058, 0.030), of("cloth", (0.20, 0.155, 0.09))
+    iron, rust, hemp = of("metal", (0.070, 0.066, 0.062)), (0.130, 0.058, 0.030), of("cloth", (0.20, 0.155, 0.09))
     # Head: jutting jaw with tusks, sunken eyes, torn ears
     o.lump((0, 3.29, 0.82), (0.345, 0.155, 0.30), hide, "jaw", 8, 14)
     o.lump((0, 3.385, 0.90), (0.25, 0.035, 0.20), (0.05, 0.014, 0.012), "jaw", 4, 12)
@@ -341,13 +492,19 @@ def ogre():
         o.lump((s * 0.135, 3.615, 0.945), (0.062, 0.045, 0.05), dark, "head", 6, 9)
         o.lump((s * 0.135, 3.612, 0.970), (0.034, 0.027, 0.030), of("gloss", (0.60, 0.42, 0.10)), "head", 5, 8)
         o.lump((s * 0.045, 3.47, 1.165), (0.022, 0.02, 0.02), dark, "head", 4, 6)
-        ear = [G(s * 0.30, 3.66, 0.58), G(s * 0.31, 3.46, 0.60), G(s * 0.50, 3.50, 0.50), G(s * (0.62 if s > 0 else 0.5), 3.70, 0.42)]
-        n = (ear[1] - ear[0]).cross(ear[3] - ear[0])
-        n = n if n.dot(G(0, 0, 1)) > 0 else -n
-        c = shade(skin, 0.9)
-        o.b.add(ear, [c, c, c, mix(c, sore, 0.6)], [n] * 4, [(0, 1, 2, 3)])
-        o.b.add([q - n.normalized() * 0.05 * (i < 2) for i, q in enumerate(ear)], [shade(c, 0.7)] * 4, [-n] * 4, [(3, 2, 1, 0)])
-        o.tie("head")
+        # Lids like shutters
+        lid = lambda ps, r, c: (o.b.tube([G(s * x, y, z) for x, y, z in ps], r, 7, c), o.tie("head"))
+        lid(((0.062, 3.620, 0.965), (0.100, 3.648, 0.985), (0.145, 3.665, 0.982), (0.190, 3.660, 0.950), (0.215, 3.635, 0.910)), [0.010, 0.026, 0.030, 0.026, 0.010], shade(skin, 0.75))
+        lid(((0.070, 3.592, 0.965), (0.110, 3.572, 0.980), (0.155, 3.570, 0.972), (0.195, 3.592, 0.935), (0.215, 3.620, 0.905)), [0.007, 0.016, 0.018, 0.015, 0.007], mix(skin, sore, 0.5))
+        ear(o, s, (0.300, 3.560, 0.590), (0.430, 3.590, 0.520), (0.640 if s > 0 else 0.540, 3.720, 0.400), (0.115, 0.16), skin, deep, sore, ((0.55, 0.5), (0.8, 0.4)) if s > 0 else ((0.40, 0.6), (0.62, 0.5), (0.85, 0.5)), k=2.6)
+        for k in range(4):  # nails, thick and yellow
+            x = 0.45 + k * 0.125
+            o.lump((s * x, 0.105, 0.625 - k * 0.032), (0.048 - k * 0.004, 0.030, 0.034), of("bone", (0.200, 0.165, 0.095)), f"ft_{'l' if s > 0 else 'r'}", 5, 8)
+            z = 0.28 + k * 0.11
+            o.lump((s * 1.352, 0.905 - k * 0.02, z), (0.020, 0.030, 0.034), of("bone", (0.150, 0.125, 0.080)), f"hand_{'l' if s > 0 else 'r'}", 4, 7)
+    # A ring of somebody's gold in the good ear
+    o.b.tube([G(0.455, 3.475 + 0.075 * math.cos(t), 0.500 + 0.075 * math.sin(t)) for t in [i / 14 * math.tau for i in range(15)]], [0.012] * 15, 6, of("metal", (0.300, 0.190, 0.050)))
+    o.tie("head")
     for k in range(26):  # a few greasy strands
         a = rnd.uniform(-1.3, 1.3)
         q = G(math.sin(a) * 0.29, 3.86 - abs(a) * 0.07, 0.52 - math.cos(a) * 0.14)
@@ -359,34 +516,30 @@ def ogre():
             r = rnd.uniform(0.02, 0.045)
             q = P[i]
             o.lump((q.x, q.z, -q.y), (r, r, r), mix(skin, sore, 0.6), lambda _, k=o.weights[i]: k, 4, 6)
-    for s, x0, y0, L in ((1, 0.25, 2.45, 0.5), (-1, 0.45, 2.85, 0.45), (1, 0.05, 1.95, 0.4)):  # old scars across the front
-        pts = []
-        for k in range(6):
-            x, y = s * (x0 + L * k / 5), y0 - 0.32 * k / 5
-            near = min(range(len(P)), key=lambda i: (P[i].x - x) ** 2 + (P[i].z - y) ** 2 + (0 if -P[i].y > 0.2 else 9))
-            pts.append(G(x, y, -P[near].y + 0.004))
-        o.b.tube(pts, [0.008, 0.02, 0.024, 0.022, 0.016, 0.006], 5, mix(pale, sore, 0.45))
-        o.tie()
-
     # Rope belt with trophies, and a kilt of raw hides
     ring = lambda a, y, out=0.0: G(math.sin(a) * (0.86 + out), y - 0.10 * max(0, math.cos(a)), math.cos(a) * (0.80 + out) + 0.08 + 0.10 * max(0, math.cos(a)))
-    for dy in (0, 0.075):
-        o.b.tube([ring(k / 28 * math.tau, 1.56 + dy) for k in range(29)], [0.05] * 29, 6, rope)
-    o.tie("hips")
+    rope(o, lambda a, up, out: ring(a, 1.60 + up, 0.01 + out), hemp, "hips", 17, 90, 5, k=5.4)
 
     def swing(p):  # the kilt follows the hips at the belt, the thighs lower down
         t = min(0.6, max(0, (1.45 - p.z) * 0.8))
         k = min(1, max(0, 0.5 + p.x * 1.4))
         return {"hips": 1 - t, "th_l": t * k, "th_r": t * (1 - k)}
 
-    for k in range(13):
-        a = k / 13 * math.tau + 0.1
-        L = rnd.uniform(0.55, 0.85)
-        c = shade(leather if k % 3 else (0.13, 0.125, 0.12), rnd.uniform(0.7, 1.3))
-        wide = rnd.uniform(0.28, 0.36)
-        cut = rnd.uniform(0, 9)
-        o.b.sheet(lambda u, v: ring(a + (0.5 - u) * wide * 2 * (1 - 0.35 * v), 1.57 - v * L * (1 - 0.35 * abs(math.sin(u * 7 + cut))), 0.02 + v * 0.10 + 0.02 * math.sin(u * 9 + v * 4) + 0.012 * (k % 2)), 5, 6, c, 0.8)
-    o.tie(swing)
+    pelt, dun = of("hair", (0.130, 0.105, 0.078)), of("leather", (0.115, 0.082, 0.050))
+    for k in range(24):
+        over = k >= 11
+        a = (k - 11) / 13 * math.tau + 0.1 if over else k / 11 * math.tau
+        long = rnd.uniform(0.40, 0.62) if over else rnd.uniform(0.66, 0.86)
+        half = rnd.uniform(0.27, 0.34) if over else 0.36
+        r = 0.045 if over else 0.015
+        hue = shade((leather, dun, pelt)[k % 3], rnd.uniform(0.95, 1.5) if over else 0.8)
+        tatter(o, (ring(a - half, 1.57, r), ring(a + half, 1.57, r)), G(math.sin(a) * 0.14, -long, math.cos(a) * 0.12), hue, swing, rnd, 8, 5, k=4)
+    for row in range(2):  # fur left on at the top, turned over the rope
+        for k in range(46):
+            a = (k + row * 0.5) / 46 * math.tau
+            out = G(math.sin(a), 0, math.cos(a))
+            tone = shade(pelt, rnd.uniform(0.7, 1.5))
+            lock(o, ring(a, 1.545 - row * 0.05, 0.06 - row * 0.012), out, (G(rnd.uniform(-0.25, 0.25), -1, 0) + out * 0.30).normalized(), rnd.uniform(0.17, 0.27), 0.046, shade(tone, 0.6), shade(tone, 2.0), "hips", rnd)
     for a, y in ((0.55, 1.36), (-0.35, 1.32), (1.0, 1.38)):  # skulls of people who also had charters
         q = ring(a, y, 0.10)
         x, up, z = q.x, q.z, -q.y
@@ -394,13 +547,16 @@ def ogre():
         o.lump((x, up - 0.09, z + 0.035), (0.06, 0.055, 0.06), shade(ivory, 0.9), "hips", 5, 8)
         for s in (-1, 1):
             o.lump((x + s * 0.038, up + 0.005, z + 0.088), (0.024, 0.024, 0.02), dark, "hips", 4, 6)
-        o.b.tube([ring(a, 1.55, 0.05), G(x, up + 0.09, z)], [0.012, 0.012], 4, rope)
+        o.b.tube([ring(a, 1.55, 0.05), G(x, up + 0.09, z)], [0.012, 0.012], 4, hemp)
         o.tie("hips")
     # A miner's shackle on the left wrist, chain snapped; hide wraps on the right
     A, B = G(1.38, 2.18, 0.02), G(1.48, 1.32, 0.34)
     ax = (B - A).normalized()
     c = A.lerp(B, 0.84)
-    o.b.tube([c - ax * 0.09, c - ax * 0.085, c + ax * 0.085, c + ax * 0.09], [0.20, 0.235, 0.235, 0.20], 12, rust)
+    e1 = ax.cross(UP).normalized()
+    e2 = ax.cross(e1)
+    on = lambda t, g, lift=1.0: c + ax * t + (e1 * math.cos(g) + e2 * math.sin(g)) * 0.205 * lift
+    hoop(o, on, 0.0, 0.17, shade(iron, 1.3), "fa_l", 20, 1.12, 4, k=3.4)
     link = c + G(0.18, -0.10, 0.08)
     for k in range(4):
         q = link + G(0.02 * k, -0.115 * k, 0.01 * k)
@@ -410,27 +566,32 @@ def ogre():
     A, B = G(-1.38, 2.18, 0.02), G(-1.48, 1.32, 0.34)
     for k in range(5):
         c = A.lerp(B, 0.52 + k * 0.095)
-        o.b.tube([c - ax * 0.055, c, c + ax * 0.05], [0.225 - k * 0.006, 0.245 - k * 0.008, 0.215 - k * 0.006], 10, shade(leather, rnd.uniform(0.8, 1.5)))
-    o.tie("fa_r")
+        ax_r = (B - A).normalized()
+        f1 = ax_r.cross(UP).normalized()
+        f2 = ax_r.cross(f1)
+        r, tilt = 0.232 - k * 0.007, rnd.uniform(-0.03, 0.03)
+        strip = lambda u, v: c + ax_r * ((v - 0.5) * 0.125 + tilt * math.sin(u * math.tau)) + (f1 * math.cos(u * math.tau) + f2 * math.sin(u * math.tau)) * (r + 0.016 * (1 - v) + 0.006 * math.sin(u * 25 + k))
+        hue = shade(leather, rnd.uniform(1.0, 1.7))
+        shell(o, strip, 16, 2, hue, shade(hue, 0.4), 0.014, "fa_r", 1.8, k=3)
 
     # The club: most of a tree, with mine spikes driven through it
     a, z = G(-1.47, 1.06, -0.10), G(-1.52, 0.62, 2.15)
     d = (z - a).normalized()
     wood = of("wood", (0.120, 0.088, 0.060))
     at = lambda t: a.lerp(z, t)
-    o.b.tube([at(t) for t in (0, 0.03, 0.2, 0.4, 0.6, 0.78, 0.92, 1.0)], [0.08, 0.105, 0.095, 0.115, 0.18, 0.25, 0.27, 0.20], 10, wood, 0.22)
-    s0 = len(o.b.v) - 10
-    o.b.add([at(1.01)] + o.b.v[s0:], [shade(wood, 2.2)] + [shade(wood, 1.6)] * 10, [d] * 11, [(0, k + 1, (k + 1) % 10 + 1) for k in range(10)])
-    side = d.cross(UP).normalized()
-    up = side.cross(d)
-    for t, r in ((0.62, 0.20), (0.86, 0.285)):
-        o.b.tube([at(t) - d * 0.045, at(t) + d * 0.045], [r, r * 1.04], 12, rust)
-    for k in range(11):
-        t, g = rnd.uniform(0.68, 0.98), k * 2.4
-        out = side * math.cos(g) + up * math.sin(g)
-        o.b.tube([at(t) + out * 0.18, at(t) + out * 0.42], [0.028, 0.004], 5, iron)
-    for t in (0.06, 0.12, 0.18, 0.24):
-        o.b.tube([at(t) - d * 0.03, at(t) + d * 0.03], [0.125, 0.125], 8, leather)
+    on = cudgel(o, a, z, [0.090, 0.092, 0.095, 0.110, 0.150, 0.215, 0.255, 0.225], shade(wood, 0.85), "hand_r", rnd, 18, 34, 8)
+    grip(o, on, 0.03, 0.27, 9, shade(leather, 0.9), "hand_r", 1.12, 9, k=4)
+    for t, wide in ((0.60, 0.050), (0.87, 0.055)):
+        hoop(o, on, t, wide, iron, "hand_r", 18, 1.13, 6, k=4)
+    for k in range(17):
+        t, g = 0.65 + (k * 0.618 % 1) * 0.32, k * 2.4
+        p = on(t, g, 0.92)
+        nail(o, p, (p - on(t, g, 0.0)).normalized(), rnd.uniform(0.19, 0.30), 0.030, "hand_r")
+    # The chain it was dragged here with
+    for k in range(5):
+        q = on(0.44, 0, 1.25) + G(-0.03, -0.10 * k, 0.012 * k)
+        X = G(1, 0, 0) if k % 2 else G(0, 0, 1)
+        o.b.tube([q + X * math.cos(t) * 0.040 + UP * math.sin(t) * 0.072 for t in [i / 8 * math.tau for i in range(9)]], [0.014] * 9, 4, iron)
     o.tie("hand_r")
     o.export(OUT, "ogre", 0.9, 0.42)
 
@@ -538,8 +699,7 @@ def spider():
     o.export(OUT, "spider", 0.5, 0.45)
 
 
-noise.seed_set(1)
-wolf()
-ogre()
-spider()
-mule()
+MAKE = {"wolf": wolf, "ogre": ogre, "spider": spider, "mule": mule}
+for name in sys.argv[1:] or MAKE:
+    noise.seed_set(1)
+    MAKE[name]()

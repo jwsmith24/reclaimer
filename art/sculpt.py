@@ -18,9 +18,10 @@ FLAT = 0.02
 
 
 class Clay:
-    """A dense skin, and strokes to work it with. Places are in game axes, and are moved onto the skin, so they can be rough."""
+    """A dense skin, and strokes to work it with. Places are in game axes, and are moved onto the skin, so they can be rough. `k` is how big it all is, a goblin being 1."""
 
-    def __init__(self, P, N, F):
+    def __init__(self, P, N, F, k=1.0):
+        self.k = k
         self.v, self.f = P, F
         self.tree = BVHTree.FromPolygons(P, F)
         self.p, self.n = np.array([tuple(p) for p in P]), np.array([tuple(n) for n in N])
@@ -32,7 +33,7 @@ class Clay:
 
     def far(self, points, reach):
         """Which points of the skin are within reach of a line of places, how far they are from it, and how strong the stroke is there: it fades toward its ends."""
-        line = np.array([self.onto(q) for q in dense(points)])
+        line = np.array([self.onto(q) for q in dense(points, 0.012 * self.k)])
         near = np.flatnonzero(((self.p > line.min(0) - reach) & (self.p < line.max(0) + reach)).all(1))
         q, best, along = self.p[near], np.full(len(near), 1e9), np.zeros(len(near))
         steps = list(zip(line, line[1:])) or [(line[0], line[0])]
@@ -75,7 +76,7 @@ class Clay:
         for step in range(1, 25):
             q = spread(q)
             if step in (4, 24):
-                below += np.einsum("ij,ij->i", q - self.p, self.n) / (0.0022 if step == 4 else 0.0075)
+                below += np.einsum("ij,ij->i", q - self.p, self.n) / ((0.0022 if step == 4 else 0.0075) * self.k)
         self.crease = np.clip(spread(below[:, None])[:, 0], -1, 1)
 
 
@@ -96,9 +97,9 @@ def normals(p, tri):
     return out / np.maximum(1e-12, np.linalg.norm(out, axis=1))[:, None]
 
 
-def carve(parts, voxel, smooth, tris, strokes, size=1024):
+def carve(parts, voxel, smooth, tris, strokes, size=1024, k=1.0):
     """The parts as one skin, worked with `strokes(clay)`: points, normals, faces, where each point is in the picture, its redness, and the picture."""
-    clay = Clay(*fuse(parts, voxel, smooth, 10**9))
+    clay = Clay(*fuse(parts, voxel, smooth, 10**9), k)
     strokes(clay)
     clay.settle()
     P, F, UV = unwrap(clay, tris)
@@ -182,7 +183,7 @@ def bake(clay, p, n, uv, tri, size):
         hits = []
         for q, m in zip(at, face_n):
             q, m = V(q), V(m)
-            hit = high.ray_cast(q + m * 0.006, -m, 0.014)
+            hit = high.ray_cast(q + m * 0.006 * clay.k, -m, 0.014 * clay.k)
             hits.append(hit if hit[0] is not None else high.find_nearest(q))
         spots, which = np.array([tuple(h[0]) for h in hits]), np.array([h[2] for h in hits])
         k = corners(spots, clay.p[faces[which]])
