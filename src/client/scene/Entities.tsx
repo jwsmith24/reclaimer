@@ -7,8 +7,8 @@ import { footstep, heavyStep, picking } from '../audio/effects';
 import { ARRIVAL, controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, useGame, setUi, uiStore, world } from '../store';
-import { castProgress, clickable, MIST_END, smoothing, useEntityIds, view } from './common';
-import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseZombie, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
+import { castProgress, clickable, MIST_END, sinceFrame, smoothing, useEntityIds, view } from './common';
+import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseSkeleton, poseZombie, SKELETON_SOLES, skeletonStride, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
 import { ForestModel, light } from './Forest';
@@ -25,10 +25,10 @@ const h = (x: number, z: number) => world.heightAt(x, z);
 const get = (id: string): Entity | undefined => gameStore.get()?.entities[id];
 
 /** Timestamps of recent hits and swings per entity, for simple reactive animation. */
-const anim = new Map<string, { hitAt: number; hitBy: string | null; swingAt: number; shotAt: number; howlAt: number; ability: string | null }>();
+const anim = new Map<string, { hitAt: number; hitBy: string | null; swingAt: number; shotAt: number; howlAt: number; blockAt: number; ability: string | null }>();
 const animOf = (id: string) => {
   let a = anim.get(id);
-  if (!a) anim.set(id, (a = { hitAt: -1e9, hitBy: null, swingAt: -1e9, shotAt: -1e9, howlAt: -1e9, ability: null }));
+  if (!a) anim.set(id, (a = { hitAt: -1e9, hitBy: null, swingAt: -1e9, shotAt: -1e9, howlAt: -1e9, blockAt: -1e9, ability: null }));
   return a;
 };
 onGameEvent((e) => {
@@ -36,7 +36,8 @@ onGameEvent((e) => {
   if (e.type === 'shot') animOf(e.sourceId).shotAt = performance.now();
   // The shield comes up to it, as it does for a blow that hurts.
   if (e.type === 'blocked') {
-    animOf(e.targetId).hitAt = performance.now();
+    // A blow that never got through leaves no mark on an enemy.
+    animOf(e.targetId)[get(e.targetId)?.type === 'enemy' ? 'blockAt' : 'hitAt'] = performance.now();
     Object.assign(animOf(e.sourceId), { swingAt: performance.now(), ability: null });
   }
   if (e.type === 'damageDealt') {
@@ -60,8 +61,10 @@ function setEmissive(group: THREE.Object3D, color: string, intensity: number) {
   group.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined;
     if (m && 'emissive' in m && !m.userData.fixed) {
-      m.emissive.set(color);
-      m.emissiveIntensity = intensity;
+      // One that glows by itself flares up in its own colors, and never goes out.
+      const own = ((m as THREE.Material).userData.ownGlow ??= m.emissiveMap ? m.emissiveIntensity : 0) as number;
+      if (!own) m.emissive.set(color);
+      m.emissiveIntensity = own ? own * (1 + 4 * intensity) : intensity;
     }
   });
 }
@@ -418,6 +421,7 @@ const CREATURES: Record<EnemyType, Creature> = {
   spider: SPIDER,
   woodSpider: SPIDER,
   zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, falls: true, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
+  flamingSkeleton: { pose: poseSkeleton, stride: skeletonStride, soles: SKELETON_SOLES, falls: true, settle: 30, hit: { y: 1, size: [0.9, 2, 0.9] }, sparkle: 0.9 },
 };
 
 const TELEGRAPH_LIFT = 0.1;
@@ -523,7 +527,7 @@ function EnemyModel({ id }: { id: string }) {
   const kind = CREATURES[initial.enemyType];
   // Some of the crypt's dead never lay down.
   const stands = /[13]$/.test(id);
-  const { radius, riseSeconds = 0, specials = [] } = config.enemies.types[initial.enemyType];
+  const { radius, attackRange, riseSeconds = 0, specials = [] } = config.enemies.types[initial.enemyType];
   const pos = useRef(new THREE.Vector3(initial.pos.x, h(initial.pos.x, initial.pos.z), initial.pos.z));
   const yaw = useRef(initial.yaw);
   const rig = useRig(`creatures/${kind.model ?? initial.enemyType}.glb`);
@@ -563,7 +567,7 @@ function EnemyModel({ id }: { id: string }) {
       m.trail.clear();
     }
     m.trail.add(gameStore.get()!.now, e.pos.x, e.pos.z);
-    const at = m.trail.at(Date.now());
+    const at = m.trail.at(Date.now() - sinceFrame());
     // Softens setting off and pulling up, which the core does at once.
     const soft = smoothing(dt, 14);
     pos.current.x += (at.x - pos.current.x) * soft;
@@ -583,7 +587,7 @@ function EnemyModel({ id }: { id: string }) {
     if (!g.visible) return;
 
     const a = animOf(id);
-    const now = performance.now();
+    const now = performance.now() - sinceFrame();
     const dead = e.state === 'dead';
     const step = jumped ? 0 : Math.hypot(pos.current.x - fromX, pos.current.z - fromZ);
     if (dt > 0) m.speed += (step / dt - m.speed) * smoothing(dt, 8);
@@ -613,6 +617,10 @@ function EnemyModel({ id }: { id: string }) {
       m.slam = m.cast;
     }
     m.cast = e.cast?.ability ?? null;
+    // The core only says that a blow has landed, so to be seen coming it has to be worked out from when the next is due.
+    const foe = e.targetId ? get(e.targetId) : undefined;
+    const close = foe?.type === 'player' && Math.hypot(foe.pos.x - e.pos.x, foe.pos.z - e.pos.z) - radius - config.player.radius <= attackRange + (e.state === 'chase' ? 1.2 : 0);
+    const untilSwing = close && !e.cast && !reeling && (e.state === 'attack' || e.state === 'chase') ? e.swingReadyAt - Date.now() + sinceFrame() : null;
     // Out of sight it isn't posed, and is in the right pose at once when it comes into view. Its height is last frame's.
     const middle = pos.current.y + kind.hit.y + (inner.current?.position.y ?? 0);
     const size = Math.hypot(...kind.hit.size) / 2 + REACH;
@@ -631,8 +639,10 @@ function EnemyModel({ id }: { id: string }) {
           speed: m.speed,
           stride: m.stride,
           sinceSwing: now - a.swingAt,
+          untilSwing,
           swings: m.swings,
           sinceHowl: now - a.howlAt,
+          sinceBlock: now - a.blockAt,
           sinceRoar: now - m.noticedAt,
           sinceRise,
           riseTime: riseSeconds * 1000,

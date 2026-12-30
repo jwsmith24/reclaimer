@@ -1,4 +1,4 @@
-import type { ThreeEvent } from '@react-three/fiber';
+import { addEffect, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { radiusOf } from '../../core/interact';
 import { dist } from '../../core/world';
@@ -54,6 +54,32 @@ export const view = {
     return view.sees(x - radius * 0.75, y - radius, z + radius * 0.5, radius);
   },
 };
+
+/** When the browser began the frame being drawn, by `performance.now()`. */
+const frame = { began: 0 };
+addEffect((t) => void (frame.began = t));
+/**
+ * How long ago that was (ms). Frames are shown at even intervals, but a tick of the core can hold up the work on one.
+ * What moves has to be where it is when the frame is due, not when we get round to it, or it goes by fits and starts.
+ */
+export function sinceFrame() {
+  const late = performance.now() - frame.began;
+  return late > 0 && late < 100 ? late : 0;
+}
+/** Makes the time between frames, as every `useFrame` gets it, the time between when they began. */
+export function steady(clock: THREE.Clock) {
+  clock.getDelta = () => {
+    if (!clock.running) {
+      clock.start();
+      return 0;
+    }
+    const now = performance.now() - sinceFrame();
+    const dt = Math.max(0, (now - clock.oldTime) / 1000);
+    clock.oldTime = now;
+    clock.elapsedTime += dt;
+    return dt;
+  };
+}
 
 export const smoothing = (dt: number, rate = 12) => 1 - Math.exp(-dt * rate);
 

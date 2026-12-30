@@ -825,6 +825,13 @@ export class Game {
       this.emit({ type: 'missed', sourceId: src.id, targetId: t.id, text: 'Evade' });
       return;
     }
+    const { blockChance } = this.cfg.enemies.types[t.enemyType];
+    const guarding = (t.state === 'chase' || t.state === 'attack') && !t.cast && now >= t.staggeredUntil && isFacing(t.pos, t.yaw, src.pos, 120);
+    if (blockChance && guarding && ability !== 'Debug' && this.rand() < blockChance) {
+      src.lastCombatAt = now;
+      this.emit({ type: 'blocked', sourceId: src.id, targetId: t.id });
+      return;
+    }
     amount = Math.min(amount, t.hp);
     t.hp -= amount;
     src.lastCombatAt = now;
@@ -2133,6 +2140,18 @@ export class Game {
           this.moveCamp('volcano');
           const { shift, crater } = this.cfg.zone.volcano;
           return this.placePlayer(p, { x: crater.x + shift.x + 20, z: crater.z + shift.z + 1 }, -Math.PI / 2);
+        }
+        if (a.to === 'skeletons') {
+          this.state.flags.volcanoOpen = true;
+          this.openGate();
+          this.moveCamp('volcano');
+          const { shift, skeletons } = this.cfg.zone.volcano;
+          // Up the path from the first of them, just outside its notice
+          const post = { x: skeletons[0].x + shift.x, z: skeletons[0].z + shift.z };
+          const f = forward(skeletons[0].yaw);
+          const out = this.cfg.enemies.types.flamingSkeleton.aggroRadius + 3;
+          const at = this.world.resolve({ x: post.x + f.x * out, z: post.z + f.z * out }, cfg.player.radius);
+          return this.placePlayer(p, at, yawTo(at, post));
         }
         // Everywhere else there is to go is in the forest, and the camp comes along.
         if (a.to !== 'base') this.moveCamp('thornwood');

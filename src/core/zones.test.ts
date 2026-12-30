@@ -169,7 +169,7 @@ describe('the volcano', () => {
   });
 
   it('is nowhere near anything in the forest', () => {
-    for (const e of Object.values(game.state.entities)) if (e.type !== 'node') expect(game.world.zoneAt(e.pos), e.id).toBe('thornwood');
+    for (const e of Object.values(game.state.entities)) if (e.type !== 'node') expect(game.world.zoneAt(e.pos), e.id).toBe(e.type === 'enemy' && e.enemyType === 'flamingSkeleton' ? 'volcano' : 'thornwood');
     expect(game.world.inTown(moved({ x: 0, z: 2 }))).toBe(false);
     expect(game.world.inTown(moved({ x: 0, z: -20 }))).toBe(true);
     const wolf = Object.values(game.state.entities).find((e) => e.type === 'enemy') as EnemyEntity;

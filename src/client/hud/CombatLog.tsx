@@ -44,6 +44,7 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
       if (e.targetId !== me) return null;
       return { text: `You avoid ${nameOf(e.sourceId)}'s attack.`, kind: 'miss' };
     case 'blocked':
+      if (e.sourceId === me) return { text: `${nameOf(e.targetId)} blocks your attack.`, kind: 'miss' };
       if (e.targetId !== me) return null;
       return { text: `You block ${nameOf(e.sourceId)}'s attack.`, kind: 'miss' };
     case 'castStarted':
