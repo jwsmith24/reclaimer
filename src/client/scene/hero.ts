@@ -246,12 +246,11 @@ const LOOSED = [0.625, 0.95] as const;
 const LOOSED_MS = 950;
 export const arrowShows = (aim: number | null) => aim !== null && aim > ARROW_OUT;
 export const stringHeld = (aim: number | null) => aim !== null && aim > ARROW_NOCKED;
-/** The nock and the grip at rest, from art/hero.py. */
+/** Where the right hand holds the string, at rest, from art/hero.py. */
 export const STRING_HAND = new THREE.Vector3(-0.332, 0.853, 0.045);
 /** The thin end of the fishing rod. */
 export const ROD_END = new THREE.Vector3(-0.32, 0.853, 1.99);
-/** Along the handle of whatever is held in the right hand: the grip, and a meter out from it. */
-export const GRIP = [new THREE.Vector3(-0.332, 0.8, 0), new THREE.Vector3(-0.332, 0.8, 1)] as const;
+/** Where the left hand holds the bow. */
 export const BOW_HAND = new THREE.Vector3(0.332, 0.853, 0.045);
 
 /** How long the shield stays up after taking a blow. */

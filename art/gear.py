@@ -1,6 +1,7 @@
-"""What bodies wear, carry and grow, with a thickness to it: cloth, rope, ears, clubs and locks of fur. `k` is how big, a goblin being 1."""
+"""What bodies wear, carry and grow, with a thickness to it: cloth, rope, ears, clubs, locks of fur, mail, and anything forged, whittled or turned. `k` is how big, a goblin being 1."""
 import math
 
+import numpy as np
 from mathutils import Vector as V, noise
 
 from body import G
@@ -203,4 +204,108 @@ def lock(o, p, n, flow, long, wide, root, tip, bone, rnd, segs=3, wavy=1.0):
             N.append(n + side * x * 0.75 + flow * 0.15)
     F = [(i * 3 + j, i * 3 + j + 1, i * 3 + j + 4, i * 3 + j + 3) for i in range(segs) for j in range(2)]
     o.b.add(P, C, N, F)
+    o.tie(bone)
+
+
+def loft(o, rows, color, bone=None, crisp=True, ends=True, edge=1.0):
+    """A solid drawn through closed rings of points, for anything forged or whittled. `crisp` keeps the corners of the rings sharp all along it. `color` can be a function of the place, the row and the strip."""
+    n = len(rows[0])
+    hub = [sum(r, V((0, 0, 0))) / n for r in rows]
+    last = len(rows) - 1
+    tone = [[(color(p, i, k) if callable(color) else shade(color, 0.95 + 0.4 * noise.noise(p * 24))) for k, p in enumerate(r)] for i, r in enumerate(rows)]
+    flat = [[(rows[i][(k + 1) % n] - rows[i][k]).cross(rows[min(i + 1, last)][k] - rows[max(i - 1, 0)][k]) for k in range(n)] for i in range(last + 1)]
+    for i in range(last + 1):  # a ring that has closed to a point has no way it faces
+        near = flat[min(max(i, 1), last - 1)] if last > 1 else flat[i]
+        flat[i] = [f.normalized() if f.length > 1e-10 else g.normalized() for f, g in zip(flat[i], near)]
+    turned = sum(f.dot(p - hub[i]) for i, r in enumerate(rows) for f, p in zip(flat[i], r)) < 0
+    if turned:
+        flat = [[-f for f in r] for r in flat]
+    face = lambda *q: q[::-1] if turned else q
+    if crisp:
+        for k in range(n):
+            j = (k + 1) % n
+            P = [q for r in rows for q in (r[k], r[j])]
+            C = [(color(q, i, k) if callable(color) else t) for i, r in enumerate(rows) for q, t in ((r[k], tone[i][k]), (r[j], tone[i][j]))]
+            o.b.add(P, C, [flat[i][k] for i in range(last + 1) for _ in (0, 1)], [face(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(last)])
+    else:
+        o.b.add([p for r in rows for p in r], [t for r in tone for t in r], [flat[i][k] + flat[i][k - 1] for i in range(last + 1) for k in range(n)],
+                [face(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(last) for k in range(n)])
+    if ends:
+        for i, way in ((0, -1), (last, 1)):
+            out = (hub[last] - hub[0]).normalized() * way
+            r = rows[i]
+            if max((p - hub[i]).length for p in r) < 1e-5:
+                continue
+            right = sum((r[(k + 1) % n] - r[k]).cross(hub[i] - r[k]).dot(out) for k in range(n)) > 0
+            o.b.add([*r, hub[i]], [shade(t, edge) for t in [*tone[i], tone[i][0]]], [out] * (n + 1), [(k, (k + 1) % n, n)[::1 if right else -1] for k in range(n)])
+    o.tie(bone)
+
+
+def lathe(o, at, axis, profile, color, bone=None, sides=14, crisp=False, oval=1.0, across=None):
+    """Turned about an axis, through (how far along it, how wide) from one end to the other."""
+    axis = axis.normalized()
+    a = (across or axis.cross(V((0.31, 0.2, 0.93)))).normalized()
+    b = axis.cross(a).normalized()
+    turn = [(k + 0.5) / sides * math.tau for k in range(sides)]
+    loft(o, [[at + axis * y + (a * math.cos(t) + b * math.sin(t) * oval) * r for t in turn] for y, r in profile], color, bone, crisp)
+
+
+def squared(at, across, up, w, h, cut=0.3):
+    """A ring for `loft`: a rectangle, `w` and `h` from its middle to its sides, with its corners cut."""
+    c = min(w, h) * cut
+    return [at + across * x + up * y for x, y in ((w, -h + c), (w, h - c), (w - c, h), (c - w, h), (-w, h - c), (-w, c - h), (c - w, -h), (w - c, -h))]
+
+
+MAIL = (1024, 512)
+MAIL_FLAT = 14  # rows at the top left without rings, for whatever else shares the picture
+
+
+def mail_picture(links=64, rows=40):
+    """Riveted rings, each through its neighbors, as a relief like those of art/sculpt.py. It goes round without a seam."""
+    W, H = MAIL
+    x, y = np.meshgrid(np.arange(W) + 0.5, np.arange(H) + 0.5)
+    dx, dy = W / links, H / rows
+    high = np.full((H, W), -1.0)
+    R, wire = dx * 0.52, dx * 0.155
+    for near in range(-1, 3):  # the rows whose rings reach here
+        row = np.floor(y / dy) + near - 0.5
+        cx = (np.round((x / dx) - 0.5 * (row % 2)) + 0.5 * (row % 2)) * dx
+        for side in (-1, 0, 1):
+            u, v = x - cx - side * dx, y - (row + 0.5) * dy
+            off = np.abs(np.hypot(u, v) - R) / wire
+            # Every ring leans, so one side of it lies over the next row and the other side under
+            here = np.where(off < 1, np.sqrt(np.maximum(0, 1 - off * off)) * wire + v * 0.34, -wire * 2.4)
+            high = np.maximum(high, here) if (near, side) != (-1, -1) else here
+    lean = lambda k: -(np.roll(high, -1, k) - np.roll(high, 1, k)) / 2
+    gx, gy = lean(1) * 0.8, lean(0) * 0.8
+    size = np.sqrt(gx * gx + gy * gy + 1)
+    deep = np.clip((high - high.min()) / (high.max() - high.min()), 0, 1)
+    out = np.stack([0.5 + 0.5 * gx / size, 0.5 + 0.5 * gy / size, 0.06 + 0.62 * deep], 2)
+    out[:MAIL_FLAT] = 0.5
+    return out
+
+
+def mail(o, fn, nu, nv, color, bone, times=1):
+    """A sheet of iron rings: `fn(u, v)` as in `shell`. The rings are in its relief, below whatever the piece has carved already. `times` is how often the picture goes across, about once for every half meter."""
+    W, H = MAIL
+    old = o.b.relief
+    start = 0
+    if old is not None:
+        start = len(old)
+        assert old.shape[1] == W, "carve it at the width of the mail"
+        o.b.uv = [(u, v * start / (start + H)) for u, v in o.b.uv]
+        o.b.relief = np.concatenate([old, mail_picture()])
+    else:
+        o.b.relief = mail_picture()
+    top, tall = start + MAIL_FLAT + 3, start + H
+    for part in range(times):
+        n = nu // times
+        P = [fn((part + i / n) / times, j / nv) for j in range(nv + 1) for i in range(n + 1)]
+        w = n + 1
+        du = lambda i, j: P[j * w + min(i + 1, n)] - P[j * w + max(i - 1, 0)]
+        dv = lambda i, j: P[min(j + 1, nv) * w + i] - P[max(j - 1, 0) * w + i]
+        N = [du(i, j).cross(dv(i, j)) for j in range(nv + 1) for i in range(w)]
+        C = [shade(color, 1 + 0.5 * noise.noise(p * 11)) for p in P]
+        T = [(i / n, (top + (tall - 3 - top) * j / nv) / tall) for j in range(nv + 1) for i in range(w)]
+        o.b.add(P, C, N, [(j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i) for j in range(nv) for i in range(n)], T)
     o.tie(bone)

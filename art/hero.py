@@ -14,7 +14,7 @@ from mathutils import Vector as V, noise
 from mathutils.bvhtree import BVHTree
 
 from body import Capsule, Creature, G, Lump, fuse, moved
-from gear import cloth_shell, lock
+from gear import cloth_shell, lathe, lock, loft, mail, squared
 from kit import UP, Builder, export_parts, mix, of, out_dir, shade, stave
 from sculpt import carve
 
@@ -55,6 +55,7 @@ HAIR = of("hair", (0.038, 0.027, 0.020))
 LINEN, WOOL = of("cloth", (0.150, 0.132, 0.104)), of("cloth", (0.046, 0.043, 0.040))
 LEATHER, OLD_LEATHER = of("leather", (0.070, 0.042, 0.026)), of("leather", (0.120, 0.076, 0.046))
 PADDED = of("cloth", (0.062, 0.050, 0.043))
+RINGS = of("metal", (0.095, 0.095, 0.098))
 STEEL, DARK_STEEL, BRASS = of("metal", (0.108, 0.109, 0.112)), of("metal", (0.046, 0.046, 0.048)), of("metal", (0.200, 0.140, 0.055))
 WOOD = (0.135, 0.088, 0.052)
 BACK, FLANK, PALE = of("hair", (0.046, 0.046, 0.049)), of("hair", (0.150, 0.150, 0.152)), of("hair", (0.300, 0.290, 0.270))  # as the wolves
@@ -303,10 +304,18 @@ def band(c, points, normals, width, color, bone=None, axis=None):
     c.tie(bone)
 
 
+def trunk(c):
+    """Weights for what goes round the body: those of the closest skin, but never an arm's. The hands hang right beside the belt."""
+    def w(p):
+        near = {b: x for b, x in c.nearest(p).items() if b in ("hips", "spine", "chest")}
+        return near or {"hips": 1.0}
+    return w
+
+
 def belt(c, y, o, width, color, tilt=0.0):
     A = [k / 32 * math.tau for k in range(33)]
     pts = [ring(y + tilt * math.sin(a), a, o) for a in A]
-    band(c, pts, [G(math.sin(a), 0, math.cos(a)) for a in A], width, color, axis=UP)
+    band(c, pts, [G(math.sin(a), 0, math.cos(a)) for a in A], width, color, trunk(c), UP)
 
 
 def baldric(c, o, width, color):
@@ -323,7 +332,7 @@ def baldric(c, o, width, color):
         z = z * min(1, abs(front) * 6)
         pts.append(G(x, y, math.copysign(z, front)))
         nrm.append(G(math.sin(a) * 0.3 if a else 0, 0.8 * max(0, -math.sin(a)) ** 3, math.copysign(min(1, abs(front) * 3), front)))
-    band(c, pts, [n.normalized() for n in nrm], width, color)
+    band(c, pts, [n.normalized() for n in nrm], width, color, trunk(c))
 
 
 def buckle(c, p, n, size, color, bone=None):
@@ -334,16 +343,16 @@ def buckle(c, p, n, size, color, bone=None):
     c.tie(bone)
 
 
-def swing(top, bottom, most):
-    """Skirts follow the hips at the belt and the thighs lower down."""
+def swing(top, bottom, most, split=5):
+    """Skirts follow the hips at the belt and the thighs lower down: `most` of the way, or a raised knee comes through. `split` is how sharply one leg's side gives way to the other's."""
     def w(p):
         t = min(most, max(0, (top - p.z) / (top - bottom)) * most)
-        k = min(1, max(0, 0.5 + p.x * 5))
+        k = min(1, max(0, 0.5 + p.x * split))
         return {b: x for b, x in (("hips", 1 - t), ("th_l", t * k), ("th_r", t * (1 - k))) if x > 0.01} or {"hips": 1}
     return w
 
 
-def skirt(c, y, length, o, flare, color, panels, most=0.75, blotch=0.5, ragged=0.0, rnd=None):
+def skirt(c, y, length, o, flare, color, panels, most=1.0, blotch=0.5, ragged=0.0, rnd=None):
     """Cloth or hide hanging from the belt in panels, split so the legs can move."""
     for k in range(panels):
         a0, wide = k / panels * math.tau + math.pi / panels, math.tau / panels
@@ -357,7 +366,7 @@ def skirt(c, y, length, o, flare, color, panels, most=0.75, blotch=0.5, ragged=0
             fold = (0.010 * math.sin(u * 9 + k * 2) + 0.004 * math.sin(u * 17 + k)) * v
             return p + out * (flare * v + fold) - UP * L * v * (1 - ragged * abs(math.sin(u * 8 + cut)))
         middle = G(math.sin(a0), 0, math.cos(a0))
-        cloth_shell(c, f, 8, 7, (lambda u, v, p: shade(color(u, v), 1 + blotch * noise.noise(p * 14))) if callable(color) else color, shade(color(0.5, 0.5) if callable(color) else color, 0.55), 0.006, swing(y, y - length, most), middle)
+        cloth_shell(c, f, 8, 7, (lambda u, v, p: shade(color(u, v), 1 + blotch * noise.noise(p * 14))) if callable(color) else color, shade(color(0.5, 0.5) if callable(color) else color, 0.55), 0.006, swing(y - 0.02, y - 0.22, most), middle)
 
 
 def coat(p, n):
@@ -1062,8 +1071,19 @@ def hair():
     c.tie("head")
 
 
+def fist_parts(side, s):
+    """A gloved hand, closed on whatever it holds."""
+    hand = f"hand_{side}"
+    parts = [Lump(hand, (s * 0.332, 0.893, 0.045), (0.030, 0.050, 0.046)), Capsule(hand, (s * 0.325, 0.955, 0.03), 0.030, (s * 0.33, 0.91, 0.042), 0.032)]
+    for k in range(4):
+        z = 0.010 + k * 0.0235
+        r = 0.0125 - 0.001 * abs(k - 1.5)
+        parts += [Capsule(hand, (s * 0.356, 0.880, z), r, (s * 0.355, 0.838, z), r), Capsule(hand, (s * 0.355, 0.838, z), r, (s * 0.318, 0.828, z), r), Capsule(hand, (s * 0.318, 0.828, z), r, (s * 0.310, 0.852, z), r)]
+    return parts + [Capsule(hand, (s * 0.312, 0.90, 0.070), 0.016, (s * 0.303, 0.862, 0.088), 0.013), Capsule(hand, (s * 0.303, 0.862, 0.088), 0.013, (s * 0.322, 0.826, 0.092), 0.011)]
+
+
 def clothes():
-    """Linen shirt, wool trousers, tall boots, gloves, belt and pouches: always worn."""
+    """Linen shirt, wool trousers, tall boots and gloves: always worn. The belt goes with what is over them."""
     c = piece("clothes")
 
     def color(p, n):
@@ -1077,15 +1097,7 @@ def clothes():
 
     # The gloves are carved with it, twice the size and well below
     low = 5
-    fists = []
-    for side, s in (("l", 1), ("r", -1)):
-        hand = f"hand_{side}"
-        fists += [Lump(hand, (s * 0.332, 0.893, 0.045), (0.030, 0.050, 0.046)), Capsule(hand, (s * 0.325, 0.955, 0.03), 0.030, (s * 0.33, 0.91, 0.042), 0.032)]
-        for k in range(4):
-            z = 0.010 + k * 0.0235
-            r = 0.0125 - 0.001 * abs(k - 1.5)
-            fists += [Capsule(hand, (s * 0.356, 0.880, z), r, (s * 0.355, 0.838, z), r), Capsule(hand, (s * 0.355, 0.838, z), r, (s * 0.318, 0.828, z), r), Capsule(hand, (s * 0.318, 0.828, z), r, (s * 0.310, 0.852, z), r)]
-        fists += [Capsule(hand, (s * 0.312, 0.90, 0.070), 0.016, (s * 0.303, 0.862, 0.088), 0.013), Capsule(hand, (s * 0.303, 0.862, 0.088), 0.013, (s * 0.322, 0.826, 0.092), 0.011)]
+    fists = [q for side, s in (("l", 1), ("r", -1)) for q in fist_parts(side, s)]
 
     def work(clay):
         for s in (-1, 1):
@@ -1136,8 +1148,8 @@ def clothes():
         c.tie(f"sh_{side}")
         for y, x, z in ((0.385, 0.110, -0.014), (0.150, 0.111, -0.026)):
             band(c, round_(y, x, z, 0.006), out, 0.020, shade(LEATHER, 0.7), f"sh_{side}", UP)
-        q = outside(leg, G(s * 0.110, 0.385, -0.014), G(s, 0, 0), 0.008)
-        buckle(c, q, G(s, 0, 0), 0.024, BRASS, f"sh_{side}")
+        q = outside(leg, G(s * 0.110, 0.385, -0.014), G(s * 0.55, 0, -0.83), 0.008)
+        buckle(c, q, G(s * 0.55, 0, -0.83), 0.024, BRASS, f"sh_{side}")
         # The sole stands out a little all round, on a heel of its own
         edge = [(s * (0.112 + lean) + (w + 0.006), z) for z, w, _, lean in LAST] + [(s * (0.112 + lean) - (w + 0.006), z) for z, w, _, lean in reversed(LAST)]
 
@@ -1178,15 +1190,57 @@ def clothes():
             p += (d + UP * 0.8) * 0.001
         return p
     cloth_shell(c, collar, 34, 10, shade(LINEN, 1.1), shade(LINEN, 1.1), 0.0035, "chest")
-    belt(c, 1.045, 0.016, 0.046, LEATHER)
-    buckle(c, ring(1.045, 0, 0.020), G(0, 0, 1), 0.050, BRASS, "hips")
-    for a, w, tall in ((1.05, 0.050, 0.085), (2.25, 0.065, 0.10), (-1.15, 0.045, 0.075)):
-        q = ring(1.005, a, 0.030)
+
+
+def pouches(c, start, y, hang):
+    """On the belt at height y, over whatever has been added to the piece since `start`, however far that stands out. They hang with it, by the weights of `hang`."""
+    under = Builder()
+    under.add(c.b.v[start:], c.b.c[start:], c.b.n[start:], [tuple(i - start for i in f) for f in c.b.f if min(f) >= start])
+    tree = BVHTree.FromPolygons(under.v, under.f)
+    for a, w, tall, deep in ((-0.98, 0.042, 0.100, 0.044), (-0.47, 0.027, 0.066, 0.034), (2.08, 0.036, 0.086, 0.040)):
         out = G(math.sin(a), 0, math.cos(a))
-        side = out.cross(UP)
-        c.b.box(q - UP * tall * 0.55, q + UP * tall * 0.45, w, 0.040, OLD_LEATHER, 3, 0.006, 0.92, math.atan2(side.y, side.x))
-        c.b.box(q + UP * tall * 0.10 + out * 0.004, q + UP * tall * 0.52, w * 1.06, 0.046, LEATHER, 1, 0.0, 1, math.atan2(side.y, side.x))
-        c.tie("hips")
+        side = UP.cross(out)
+
+        def clear(h):
+            """How far out the back has to be, at this height, to touch nothing."""
+            far = []
+            for k in range(-3, 4):
+                from_ = out * 0.5 + side * (w * 1.15 * k / 3) + UP * h
+                hit = tree.ray_cast(from_, -out)[0]
+                far.append((hit - UP * h).dot(out) if hit else 0)
+            return max(far) + 0.003
+        top, low = y + 0.012, y + 0.012 - tall
+        hi, lo = clear(top), max(clear(low + tall * k / 5) for k in range(4))
+        lo = max(lo, hi - 0.01)
+        at = lambda x, u, d: UP * (low + tall * u) + out * (lo + (hi - lo) * max(0, min(1, u)) + d) + side * x
+        soft = lambda q, e: math.copysign(abs(q) ** e, q)
+        full = lambda u: (w * (0.90 + 0.14 * math.sin(math.pi * min(1, 1.15 * u) ** 0.8)), deep * (0.72 + 0.42 * math.sin(math.pi * min(1, 1.05 * u) ** 0.7) - 0.22 * u))
+        rows = []
+        for u, k in ((0.0, 0.02), (0.0, 0.62), (0.025, 0.86), (0.08, 0.98), (0.22, 1), (0.42, 1), (0.62, 1), (0.80, 1), (0.95, 0.98), (1.0, 0.90), (1.0, 0.02)):
+            x, d = full(u)
+            rows.append([at(x * k * soft(math.cos(q), 0.5), u, d * (0.5 + 0.5 * k * soft(math.sin(q), 0.5))) for q in (m / 12 * math.tau for m in range(12))])
+        hide = lambda tone, k: lambda p, *_: shade(tone, k + 0.5 * noise.noise(p * 26) + 0.25 * noise.noise(p * 80))
+        loft(c, rows, hide(OLD_LEATHER, 0.85), hang, False, False)
+        d1 = full(0.9)[1]
+        path = [(1.02, 0.001), (1.05, d1 * 0.45), (1.02, d1 + 0.001), (0.86, full(0.86)[1] + 0.004), (0.66, full(0.66)[1] + 0.005), (0.44, full(0.44)[1] + 0.005)]
+
+        def flap(u, v):
+            """Over the top and most of the way down the front, to a rounded end."""
+            i = min(4, int(v * 5))
+            f = v * 5 - i
+            h, d = (m + (n - m) * f for m, n in zip(path[i], path[i + 1]))
+            x = 2 * u - 1
+            h += 0.11 * abs(x) ** 3 * max(0, v - 0.6) / 0.4
+            return at(-x * (w * 1.09), h, d - (0.006 + 0.10 * deep) * abs(x) ** 5 * min(1, v * 3))
+        cloth_shell(c, flap, 6, 5, lambda u, v, p: hide(LEATHER, 1.35 if v > 0.95 or u in (0, 1) else 1.0)(p), shade(LEATHER, 0.6), 0.003, hang, out)
+        strap = [at(0, h, d + 0.0045) for h, d in ((0.80, full(0.80)[1] + 0.004), (0.62, full(0.62)[1] + 0.005), (0.44, full(0.44)[1] + 0.006), (0.36, full(0.36)[1] + 0.003), (0.24, full(0.24)[1] + 0.001))]
+        band(c, strap, [out] * 5, w * 0.36, OLD_LEATHER, hang, side)
+        q = at(0, 0.44, full(0.44)[1] + 0.006)
+        ring_ = [q + out * 0.0075 + side * (x * w * 0.29) + UP * (z * w * 0.26) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]
+        c.b.tube(ring_, [0.0021] * 5, 5, BRASS)
+        c.tie(hang)
+        for s in (-1, 1):  # what it hangs by
+            band(c, [at(s * w * 0.55, h, d) for h, d in ((0.72, -0.001), (1.0, 0.002), (1.0 + 0.030 / tall, 0.001), (1.0 + 0.040 / tall, -0.010))], [out, out, (out + UP * 0.6).normalized(), UP], 0.015, LEATHER, hang, side)
 
 
 def filled(o):
@@ -1240,6 +1294,7 @@ def vest():
     for s in (-1, 1):  # bound in leather where the arms come out
         bound(c, P, s, armhole, 0.0065, LEATHER)
     c.tie()
+    start = len(c.b.v)
     skirt(c, 1.075, 0.30, 0.020, 0.055, PADDED, 6)
     for k in range(5):  # toggles down the front
         y = 1.15 + k * 0.055
@@ -1250,6 +1305,7 @@ def vest():
     c.tie()
     belt(c, 1.075, 0.027, 0.050, LEATHER)
     buckle(c, ring(1.075, 0, 0.031), G(0, 0, 1), 0.052, BRASS, "hips")
+    pouches(c, start, 1.045, swing(1.075, 0.775, 0.75))
 
 
 def jerkin():
@@ -1262,15 +1318,111 @@ def jerkin():
     fur(c, P, N, W, 1000, 0.082, rnd)
     top = [i for i in range(len(P)) if P[i].z > 1.42]
     fur(c, [P[i] for i in top], [N[i] for i in top], [W[i] for i in top], 560, 0.120, rnd, lambda p: G(p.x * 4, -0.75, -p.y * 2 - 0.25), 0.12)
-    skirt(c, 1.075, 0.27, 0.026, 0.060, lambda u, v: shade(mix(FLANK, BACK, 0.8 * (1 - v)), 0.75), 7, 0.75, 0.7, 0.30, rnd)
+    start = len(c.b.v)
+    skirt(c, 1.075, 0.27, 0.026, 0.060, lambda u, v: shade(mix(FLANK, BACK, 0.8 * (1 - v)), 0.75), 7, 1.0, 0.7, 0.30, rnd)
     belt(c, 1.075, 0.036, 0.054, LEATHER)
     buckle(c, ring(1.075, 0, 0.040), G(0, 0, 1), 0.052, BRASS, "hips")
+    pouches(c, start, 1.045, swing(1.075, 0.805, 0.75))
     for k in range(4):  # laced across the chest
         y = 1.16 + k * 0.055
         a, b = ring(y, 0.20, 0.036), ring(y + 0.035, -0.20, 0.036)
         m = ring(y + 0.018, 0, 0.044)
         c.b.tube([a, m, b], [0.0045] * 3, 5, OLD_LEATHER)
     c.tie()
+
+
+def capped(c, at, way, r, color, bone, wide):
+    """A cup over an elbow or a knee, facing `way`: ridged across the middle, with a rolled edge and a rosette on the outside of the joint."""
+    way = way.normalized()
+    over = (UP - way * UP.dot(way)).normalized()
+    side = over.cross(way)
+
+    def cup(u, v):
+        a, b = u * math.tau, 0.02 + v * wide
+        keel = 1 + 0.10 * math.exp(-(math.sin(a) * math.sin(b) / 0.16) ** 2) * math.sin(min(1, b) * math.pi / 2)
+        return at + (way * math.cos(b) + (side * math.cos(a) + over * math.sin(a) * 0.96) * math.sin(b)) * r * keel
+    cloth_shell(c, cup, 18, 5, color, DARK_STEEL, 0.0035, bone, None if way.z > 0.9 else way)
+    c.b.tube([cup(k / 20, 1) for k in range(21)], [0.0040] * 21, 5, shade(STEEL, 1.2))
+    c.tie(bone)
+    out = G(math.copysign(1, at.x), 0, 0)
+    hub = at + (out + way * 0.15).normalized() * (r - 0.001)
+    a, b = UP.cross(out), UP
+    petal = lambda t: 0.029 * (1 + 0.16 * abs(math.cos(t * 2.5)))
+    P = [hub + out * 0.007] + [hub + (a * math.cos(t) + b * math.sin(t)) * petal(t) * q + out * h for q, h in ((0.45, 0.004), (0.8, 0.0045), (1, -0.004)) for t in (k / 20 * math.tau for k in range(20))]
+    N = [out] + [out + (a * math.cos(t) + b * math.sin(t)) * q for q in (0.3, -0.2, 0.9) for t in (k / 20 * math.tau for k in range(20))]
+    F = [(0, k + 1, (k + 1) % 20 + 1) for k in range(20)] + [(1 + 20 * j + k, 21 + 20 * j + k, 21 + 20 * j + (k + 1) % 20, 1 + 20 * j + (k + 1) % 20) for j in range(2) for k in range(20)]
+    c.b.add(P, [shade(STEEL, (0.8 if 0 < i < 21 else 1.25) + 0.4 * noise.noise(p * 40)) for i, p in enumerate(P)], N, F)
+    c.tie(bone)
+    rivet(c, hub + out * 0.008, 0.0075, BRASS, bone)
+
+
+def forearm(c, s, steel, worn):
+    """A bracer in two halves, strapped shut on the inside, and plates over the back of the hand."""
+    side = "l" if s > 0 else "r"
+    P0, P1 = G(s * 0.27, 1.19, -0.02), G(s * 0.325, 0.95, 0.03)
+    way = (P1 - P0).normalized()
+    out = (G(s, 0, 0) - way * way.x * s).normalized()
+    fore = way.cross(out)
+    bone = f"fa_{side}"
+
+    def shape(t):
+        return 0.0645 - 0.0130 * t + 0.0090 * max(0, 0.36 - t) / 0.12 * (t < 0.36) * 0.6 + 0.010 * max(0, (t - 0.86) / 0.12) ** 1.5
+
+    def tube(u, v):
+        a = (0.5 - u) * math.tau
+        t = 0.24 + 0.75 * v
+        keel = 0.0055 * max(0, 1 - abs(a) / 0.30)
+        return P0.lerp(P1, t) + (out * math.cos(a) + fore * math.sin(a)) * (shape(t) + keel)
+    cloth_shell(c, tube, 22, 7, worn(1.0), DARK_STEEL, 0.0035, bone)
+    for v in (0.0, 1.0):
+        c.b.tube([tube(k / 24, v) for k in range(25)], [0.0038] * 25, 5, shade(STEEL, 1.2))
+    c.tie(bone)
+    for v in (0.30, 0.66):
+        A = [math.pi + (k / 8 - 0.5) * 2.4 for k in range(9)]
+        at = lambda a, o: P0.lerp(P1, 0.24 + 0.75 * v) + (out * math.cos(a) + fore * math.sin(a)) * (shape(0.24 + 0.75 * v) + o)
+        band(c, [at(a, 0.003) for a in A], [out * math.cos(a) + fore * math.sin(a) for a in A], 0.016, LEATHER, bone, way)
+        for a in (A[0], A[-1]):
+            rivet(c, at(a, 0.007), 0.0050, BRASS, bone)
+    hand, fist = f"hand_{side}", fist_parts(side, s)
+    over = lambda y, z, o: outside(fist, G(s * 0.326, y, z), G(s, 0, 0), o)
+
+    def back_(u, v):
+        """From the wrist to the knuckles, following the hand, and turned down over its edges."""
+        z = 0.045 + (u - 0.5) * (0.078 + 0.024 * v)
+        o = 0.0065 - 0.012 * max(0, abs(u - 0.5) - 0.40) / 0.10
+        p = over(0.952 - 0.074 * v, z, 0.004)
+        return p + G(s * (o + 0.004 * math.cos((u - 0.5) * math.pi) - 0.003), 0, 0)
+    cloth_shell(c, back_, 12, 6, worn(1.05), DARK_STEEL, 0.003, hand, G(s, 0, 0))
+    for k in range(3):  # lames over the knuckles, and the first joint of the fingers
+        def lame(u, v):
+            z = 0.045 + (u - 0.5) * 0.102
+            p = over(0.886 - 0.017 * k - 0.021 * v, z, 0.0040 - 0.0010 * k)
+            return p + G(s * (0.0024 * abs(math.sin(u * math.pi * 4)) + 0.002 * (1 - v)), 0, 0)
+        cloth_shell(c, lame, 16, 2, worn(1.0 + 0.1 * (k == 0)), DARK_STEEL, 0.0026, hand, G(s, 0, 0))
+    for u in (0.12, 0.88):
+        rivet(c, back_(u, 0.16), 0.0040, BRASS, hand)
+
+
+def shod(c, s, worn):
+    """Plates over the top of the boot, each over the next, down to the toe."""
+    side = "l" if s > 0 else "r"
+    spots = [(0.006, 0.052), (0.040, 0.050), (0.072, 0.048), (0.102, 0.046), (0.130, 0.046)]
+    for k, (z, long) in enumerate(spots):
+        def lame(u, v):
+            a = (0.5 - u) * 2.9
+            f = z + long * v
+            at, o = min(f, 0.1705), 0.0095 - 0.0045 * v + (0.004 * v if k == 4 else 0)
+            shut = max(0, (v - 0.7) / 0.3) ** 2 if k == 4 else 0  # over the toe
+            i = next(i for i in range(len(LAST) - 1) if LAST[i + 1][0] >= at)
+            q = (at - LAST[i][0]) / (LAST[i + 1][0] - LAST[i][0])
+            _, w, top, lean = (m + (n - m) * q for m, n in zip(LAST[i], LAST[i + 1]))
+            across, up = math.sin(a), max(0.0, math.cos(a))
+            return G(s * (0.112 + lean) + math.copysign(abs(across) ** 0.8, across) * (w + o) * (1 - 0.4 * shut), 0.018 + (top + o - 0.018) * up ** 0.8 * (1 - 0.8 * shut), f + 0.004 * shut)
+        cloth_shell(c, lame, 10, 5 if k == 4 else 2, worn(1.05 - 0.05 * (k % 2)), DARK_STEEL, 0.003, f"ft_{side}", UP)
+        if k == 4:
+            continue
+        c.b.tube([lame(i / 10, 1.0) for i in range(11)], [0.0024] * 11, 4, shade(STEEL, 1.2))
+        c.tie(f"ft_{side}")
 
 
 def plate():
@@ -1309,57 +1461,63 @@ def plate():
             L = rnd.uniform(0.012, 0.040)
             clay.groove([(x - math.cos(a) * L, y - math.sin(a) * L, 0.16), (x + math.cos(a) * L, y + math.sin(a) * L, 0.16)], 0.0020, 0.0018, 0.5)
         clay.texture(lambda p, n: 0.0010 * noise.noise(p * 34) + 0.0018 * noise.noise(p * 12))
-    P = lay(c, carve(parts, 0.0046, 14, 5200, beaten, k=1.3), lambda p: True, lambda p: p, lambda p, n, r: steel(p, n), None, keep)
+    P = lay(c, carve(parts, 0.0046, 14, 4400, beaten, k=1.3), lambda p: True, lambda p: p, lambda p, n, r: steel(p, n), None, keep)
     for s in (-1, 1):
         bound(c, P, s, lambda z: 0.196, 0.0070, shade(STEEL, 1.15))
     c.tie()
     A = [k / 32 * math.tau for k in range(33)]
     rolled = lambda y, o, r: c.b.tube([ring(y, a, o) for a in A], [r] * 33, 6, shade(STEEL, 1.15))
     rolled(1.095, 0.030, 0.008)
-    c.tie()
+    c.tie(trunk(c))
     collar = [G(math.sin(a) * 0.096, 1.515 - 0.030 * math.cos(a), math.cos(a) * 0.088 - 0.008) for a in A]
     c.b.tube(collar, [0.010] * 33, 6, shade(STEEL, 1.15))
     c.tie("chest")
+    start = len(c.b.v)
     for k in range(3):  # fauld
         y = 1.095 - k * 0.050
-        hoop = lambda u, v: ring(max(0.93, y), -u * math.tau, 0.026 + k * 0.009 + v * 0.014 + 0.004 * (v > 0.9)) - UP * (0.062 * v + max(0, 0.93 - y))
+        hoop = lambda u, v: ring(max(0.93, y), -u * math.tau, 0.026 + k * 0.015 + v * 0.012 + 0.004 * (v > 0.9)) - UP * (0.062 * v + max(0, 0.93 - y))
         cloth_shell(c, hoop, 36, 4, worn(0.9 + 0.12 * k), DARK_STEEL, 0.004, swing(1.10, 0.90, 0.30))
         for a in range(8):
             q = hoop((a + 0.5) / 8, 0.25)
             c.lump((q.x, q.z, -q.y), (0.0055, 0.0055, 0.0055), BRASS, swing(1.10, 0.90, 0.30), 4, 6)
-    skirt(c, 1.00, 0.235, 0.022, 0.045, DARK_STEEL, 8, 0.8, 0.9)  # mail below it
-    rivet = lambda q, bone: c.lump((q.x, q.z, -q.y), (0.007, 0.007, 0.007), BRASS, bone, 4, 6)
+
+    def hung(u, v):
+        """Mail below it, in deep folds."""
+        a = (0.5 - u) * math.tau
+        return ring(1.0, a, 0.020) + G(math.sin(a), 0, math.cos(a)) * (0.042 * v + (0.009 * math.sin(a * 9) + 0.004 * math.sin(a * 16 + 1)) * v) - UP * 0.240 * v
+    mail(c, hung, 72, 8, RINGS, swing(1.02, 0.88, 1.0, 10), 2)
+    stud = lambda q, bone: rivet(c, q, 0.007, BRASS, bone)
     for a in (-0.75, 0.75, 2.4, -2.4):
-        rivet(ring(1.46, a * 0.55 if abs(a) < 1 else a, 0.034), None)
+        stud(ring(1.46, a * 0.55 if abs(a) < 1 else a, 0.034), None)
     for side, s in (("l", 1), ("r", -1)):
         bone = f"ua_{side}"
         for k in range(4):  # shoulder lames, biggest on top
             y, r = 1.462 - k * 0.040, 0.105 - k * 0.007
+            lift = 0.0 if k else 0.20  # the top one closes over the shoulder
             x = 0.205 + k * 0.011
-            lame = lambda u, v: G(s * (x - 0.012) + s * math.sin(v * 1.35 + 0.22) * math.sin(math.pi * (0.04 + 0.92 * u)) * r * 1.02, y + math.cos(v * 1.35 + 0.22) * r * 0.78 - 0.010, -s * math.cos(math.pi * (0.04 + 0.92 * u)) * math.sin(v * 0.95 + 0.62) * r - 0.01)
+            lame = lambda u, v: G(s * (x - 0.012) + s * math.sin(v * (1.35 + lift) + 0.22 - lift) * math.sin(math.pi * (0.04 + 0.92 * u)) * r * 1.02, y + math.cos(v * (1.35 + lift) + 0.22 - lift) * r * 0.78 - 0.010, -s * math.cos(math.pi * (0.04 + 0.92 * u)) * math.sin(v * 0.95 + 0.62) * r - 0.01)
             cloth_shell(c, lame, 16, 6, worn(1.10 - 0.08 * k), DARK_STEEL, 0.004, bone, G(s, 0.4, 0))
             c.b.tube([lame(i / 16, 1.0) for i in range(17)], [0.0038] * 17, 5, shade(STEEL, 1.2))
             c.tie(bone)
             for u in (0.14, 0.86):
-                rivet(lame(u, 0.72), bone)
-        P0, P1 = G(s * 0.27, 1.19, -0.02), G(s * 0.325, 0.95, 0.03)
-        at = lambda t: P0.lerp(P1, t)
-        c.b.tube([at(0.24), at(0.26), at(0.5), at(0.94), at(0.98)], [0.054, 0.062, 0.058, 0.047, 0.050], 14, STEEL, 0.03)
-        c.tie(f"fa_{side}")
-        c.lump((s * 0.274, 1.195, -0.028), (0.054, 0.050, 0.054), steel, f"fa_{side}", 7, 12)
-        c.lump((s * 0.106, 0.525, 0.034), (0.066, 0.064, 0.056), steel, f"sh_{side}", 8, 12)
+                stud(lame(u, 0.72), bone)
+        forearm(c, s, steel, worn)
+        capped(c, G(s * 0.274, 1.195, -0.030), G(s * 0.62, -0.05, -0.78), 0.060, worn(1.05), f"fa_{side}", 1.62)
+        capped(c, G(s * 0.106, 0.528, 0.026), G(s * 0.10, 0.05, 1), 0.071, worn(1.05), f"sh_{side}", 1.40)
+        shod(c, s, worn)
         turn = lambda u: (0.5 - u) * 4.0
         greave = lambda u, v: G(s * 0.110 + math.sin(turn(u)) * (0.089 - 0.026 * v), 0.485 - 0.345 * v, 0.004 - 0.030 * v + math.cos(turn(u)) * (0.090 - 0.022 * v) + 0.012 * max(0, math.cos(turn(u) * 2)) + 0.007 * max(0, 1 - abs(turn(u)) / 0.35))
         cloth_shell(c, greave, 18, 8, worn(1.0), DARK_STEEL, 0.004, f"sh_{side}", G(0, 0, 1))
         for v in (0.0, 1.0):
             c.b.tube([greave(i / 18, v) for i in range(19)], [0.0040] * 19, 5, shade(STEEL, 1.2))
         c.tie(f"sh_{side}")
-        cuisse = lambda u, v: G(s * 0.100 + math.sin(turn(u)) * (0.107 - 0.030 * v), 0.80 - 0.23 * v, 0.004 + math.cos(turn(u)) * (0.107 - 0.026 * v))
+        cuisse = lambda u, v: G(s * 0.100 + math.sin(turn(u)) * (0.104 - 0.021 * v), 0.785 - 0.215 * v, 0.004 + math.cos(turn(u)) * (0.104 - 0.018 * v))
         cloth_shell(c, cuisse, 16, 5, worn(0.92), DARK_STEEL, 0.004, f"th_{side}", G(0, 0, 1))
         c.b.tube([cuisse(i / 16, 1.0) for i in range(17)], [0.0040] * 17, 5, shade(STEEL, 1.2))
         c.tie(f"th_{side}")
     belt(c, 1.080, 0.040, 0.044, LEATHER)
     buckle(c, ring(1.080, 0, 0.050), G(0, 0, 1), 0.048, BRASS, "hips")
+    pouches(c, start, 1.050, swing(1.10, 0.90, 0.30))
 
 
 # --------------------------------------------------------------------------
@@ -1423,9 +1581,12 @@ def helm():
             q = cheek(u, 0.16)
             c.lump((q.x, q.z, -q.y), (0.0050, 0.0050, 0.0050), BRASS, "head", 4, 6)
     c.tie("head")
-    mail = lambda u, v: G(math.sin((0.5 - u) * 4.3 + math.pi) * (0.106 + 0.050 * v * v), 1.790 - 0.235 * v, cz + math.cos((0.5 - u) * 4.3 + math.pi) * (0.118 + 0.012 * v))
-    c.b.sheet(mail, 22, 12, lambda u, v: shade(DARK_STEEL, 1.5 if int(v * 12 + 0.5) % 2 else 0.6), 0.5)
-    c.tie(lambda p: {"head": 1 - (t := max(0.0, min(0.7, (1.68 - p.z) * 7))), "chest": t})
+
+    def curtain(u, v):
+        a = (0.5 - u) * 4.3 + math.pi
+        fold = 0.0045 * math.sin(a * 11) * v
+        return G(math.sin(a) * (0.106 + 0.050 * v * v + fold), 1.790 - 0.235 * v, cz + math.cos(a) * (0.118 + 0.012 * v + fold))
+    mail(c, curtain, 44, 12, RINGS, lambda p: {"head": 1 - (t := max(0.0, min(0.7, (1.68 - p.z) * 7))), "chest": t})
 
 
 # --------------------------------------------------------------------------
@@ -1473,87 +1634,195 @@ HUNG = dict(bone="hips", at=(0.235, 0.555, -0.035), along=(-0.06, 0.99, 0.10), e
 SLUNG = dict(bone="chest", at=(-0.150, 1.575, -0.172), along=(0.42, -0.90, -0.02), edge=(0.9, 0.42, 0))
 
 
-def blade(h, length, wide, thick, color, fuller):
-    n = 8
-    for s in (-1, 1):
-        P, N, C = [], [], []
-        for k in range(n + 1):
-            y = 0.10 + length * k / n
-            w = wide * (1 - 0.30 * k / n) * (1 if k < n - 1 else 0.62 if k == n - 1 else 0.02)
-            for x, z in ((-w, 0.0005), (-w * 0.28, thick), (0, thick * fuller), (w * 0.28, thick), (w, 0.0005)):
-                P.append(h.P(x, y, s * z))
-                N.append(h.Z * s + h.X * x / wide * 0.7)
-                C.append(shade(color, (1.45 if abs(x) >= w * 0.9 else 0.62 if x == 0 else 0.95) + 0.35 * noise.noise(P[-1] * 26)))
-        h.c.b.add(P, C, N, [(5 * k + j, 5 * k + j + 1, 5 * k + j + 6, 5 * k + j + 5) for k in range(n) for j in range(4)])
+STEEL_EDGE = of("metal", (0.300, 0.305, 0.312))
+
+
+def whittled(h, pts, sides=10, color=WOOD, oval=0.8, crisp=False):
+    """A haft: (x, y, radius) up its length, a little thinner than it is wide. The ends are rounded off."""
+    x0, y0, r0 = pts[0]
+    x1, y1, r1 = pts[-1]
+    pts = [(x0, y0 - r0 * 0.25, r0 * 0.70), *pts, (x1, y1 + r1 * 0.15, r1 * 0.80)]
+    row = lambda x, y, r: [h.P(x + math.cos(t) * r, y, math.sin(t) * r * oval) for t in (k / sides * math.tau for k in range(sides))]
+    seed = noise.noise(h.o * 31) * 9
+    grain = lambda p, i, k: shade(color, 0.90 + 0.55 * noise.noise(V((k * 1.7 % 5, seed, (p - h.o).dot(h.Y) * 5))) + 0.35 * noise.noise(V((k * 2.9 % 7, seed + 3, (p - h.o).dot(h.Y) * 17))))
+    loft(h.c, [row(*p) for p in pts], grain, h.bone, crisp)
+
+
+def wound(h, y0, y1, r, color, turns, sides=8, at=lambda y: 1.0, oval=0.8, lean=0.0):
+    """A thong or cord wound tightly round a grip, `at` saying how thick it is along the way."""
+    n = turns * 3
+    row = lambda y, i: [h.P(lean + math.cos(t) * q, y, math.sin(t) * q * oval) for t in (k / sides * math.tau for k in range(sides))
+                        for q in (r * at((y - y0) / (y1 - y0)) * (0.88 if i in (0, n) else 1 + 0.085 * math.sin(i / 3 * math.tau + t)),)]
+    loft(h.c, [row(y0 + (y1 - y0) * i / n, i) for i in range(n + 1)], lambda p, i, k: shade(color, 0.95 + 0.35 * math.sin(i / 3 * math.tau + k / sides * math.tau) + 0.35 * noise.noise(p * 40)), h.bone, False)
+
+
+def forged(h, spots, color, cut=0.3, ends=True):
+    """A bar through (x, y, half its width across the way it runs, half its thickness), bent as they lie."""
+    rows = []
+    for i, (x, y, w, t) in enumerate(spots):
+        a, b = spots[max(i - 1, 0)], spots[min(i + 1, len(spots) - 1)]
+        run = (h.X * (b[0] - a[0]) + h.Y * (b[1] - a[1])).normalized()
+        rows.append(squared(h.P(x, y), h.Z.cross(run), h.Z, w, t, cut))
+    loft(h.c, rows, lambda p, i, k: shade(color, (1.0 if k % 2 else 1.45) + 0.45 * noise.noise(p * 30)), h.bone, True, ends)
+
+
+def blade(h, length, wide, thick, color, spots=None, nicks=0, seed=1):
+    """A ground edge, flat cheeks, and a fuller two thirds of the way to the point."""
+    rnd = random.Random(seed)
+    rust = lambda p: min(0.85, max(0, noise.noise(p * 17 + V((seed, 0, 0))) - 0.10) * 3) * (spots or 0)
+    n = 26
+    bad = {rnd.randrange(3, n - 5): rnd.uniform(0.86, 0.94) for _ in range(nicks)}
+    left, right, rows = {}, dict(bad), []
+    for i in range(nicks):
+        left[rnd.randrange(3, n - 5)] = rnd.uniform(0.86, 0.94)
+    for i in range(n + 1):
+        t = 1 - (1 - i / n) ** 1.25
+        point = max(0, (t - 0.84) / 0.16)
+        w = wide * (1 - 0.24 * t) * max(0.02, 1 - point ** 2.0)
+        th = thick * (1 - 0.35 * t) * (1 - 0.75 * point)
+        full = min(1, max(0, (0.68 - t) * 9))  # the fuller runs out
+        floor = th * (1 - 0.62 * full)
+        half = [(-0.66, th * 0.82), (-0.26, th), (0, floor), (0.26, th), (0.66, th * 0.82)]
+        a, b = left.get(i, 1), right.get(i, 1)
+        y = 0.10 + length * t
+        rows.append([h.P(-w * a, y, 0)] + [h.P(x * w, y, z) for x, z in half] + [h.P(w * b, y, 0)] + [h.P(x * w, y, -z) for x, z in reversed(half)])
+    lights = (1.55, 0.95, 0.50, 0.62, 1.05, 1.55) * 2
+    loft(h.c, rows, lambda p, i, k: mix(shade(color, lights[k] * (1 + 0.35 * noise.noise(p * 26))), (0.120, 0.058, 0.032), rust(p) * (0.6 if k % 6 in (0, 5) else 1)), h.bone)
 
 
 def worn_blade(place, name):
-    """Good steel once: gone dark, spotted with rust, and tied up where the grip has split."""
+    """Good steel once: gone dark, spotted with rust and nicked, and tied up where the grip has split."""
     h = Held(name, **place)
-    blade(h, 0.75, 0.029, 0.0062, of("metal", (0.150, 0.140, 0.128)), 0.45)
-    for y, x, r in ((0.27, 0.010, 0.011), (0.44, -0.008, 0.014), (0.63, 0.006, 0.010)):
-        for s in (-1, 1):
-            h.rod([(x, y - r, 0.0035 * s), (x, y + r, 0.0030 * s)], [r * 0.55, r * 0.4], (0.120, 0.058, 0.032), 6)
-    h.rod([(0, y) for y in (-0.115, -0.03, 0.09)], [0.014, 0.017, 0.016], OLD_LEATHER)
-    for k in (0, 1, 3):
-        h.rod([(0, -0.085 + k * 0.040), (0, -0.068 + k * 0.040)], [0.0185, 0.0185], of("cloth", (0.21, 0.165, 0.095)))
+    old = of("metal", (0.105, 0.078, 0.060))
+    blade(h, 0.75, 0.029, 0.0062, of("metal", (0.150, 0.140, 0.128)), 1, 5, 3)
+    swell = lambda t: 0.90 + 0.22 * math.sin(math.pi * min(1, t * 1.15))
+    wound(h, -0.112, 0.084, 0.0165, OLD_LEATHER, 9, at=swell)
+    for y in (-0.074, -0.030, 0.044):  # rag, where the leather has gone
+        wound(h, y - 0.010, y + 0.011, 0.0195, of("cloth", (0.21, 0.165, 0.095)), 2)
     # One side of the guard has been bent, and nobody has bent it back.
-    h.rod([(-0.095, 0.082), (0, 0.092), (0.075, 0.100), (0.098, 0.122)], [0.008, 0.012, 0.010, 0.007], (0.105, 0.078, 0.060))
-    h.rod([(0, -0.150), (0, -0.143), (0, -0.126), (0, -0.112)], [0.010, 0.021, 0.021, 0.010], (0.105, 0.078, 0.060), 8)
-    h.done()
+    forged(h, [(-0.100, 0.081, 0.0085, 0.0085), (-0.086, 0.083, 0.0070, 0.0070), (-0.022, 0.091, 0.0090, 0.0100), (0.022, 0.094, 0.0090, 0.0100), (0.072, 0.100, 0.0070, 0.0070), (0.092, 0.114, 0.0070, 0.0070), (0.101, 0.128, 0.0080, 0.0080)], old)
+    lathe(h.c, h.P(0, -0.131), h.Y, [(-0.022, 0.0), (-0.022, 0.007), (-0.018, 0.009), (-0.015, 0.018), (0.000, 0.0235), (0.011, 0.019), (0.018, 0.011), (0.021, 0.011)], old, h.bone, 8, True)
 
 
 def iron_blade(place, name):
     h = Held(name, **place)
-    blade(h, 0.80, 0.027, 0.0060, of("metal", (0.240, 0.247, 0.258)), 0.35)
-    h.rod([(0, y) for y in (-0.115, -0.03, 0.09)], [0.013, 0.017, 0.015], LEATHER)
-    for k in range(6):
-        h.rod([(0, -0.095 + k * 0.033), (0, -0.083 + k * 0.033)], [0.0185, 0.0185], shade(LEATHER, 0.55))
-    h.rod([(-0.105, 0.108), (-0.09, 0.097), (0, 0.092), (0.09, 0.097), (0.105, 0.108)], [0.007, 0.011, 0.013, 0.011, 0.007], DARK_STEEL)
-    h.rod([(0, -0.155), (0, -0.147), (0, -0.128), (0, -0.112)], [0.010, 0.023, 0.023, 0.010], DARK_STEEL, 10)
-    h.done()
+    blade(h, 0.80, 0.027, 0.0060, of("metal", (0.240, 0.247, 0.258)))
+    wound(h, -0.112, 0.082, 0.0165, LEATHER, 11, at=lambda t: 0.90 + 0.22 * math.sin(math.pi * min(1, t * 1.15)))
+    for y in (-0.108, -0.012, 0.078):  # risers of brass wire
+        wound(h, y - 0.004, y + 0.004, 0.0195, BRASS, 1)
+    forged(h, [(-0.112, 0.116, 0.0110, 0.0105), (-0.104, 0.111, 0.0085, 0.0080), (-0.060, 0.097, 0.0068, 0.0070), (-0.020, 0.091, 0.0095, 0.0105), (0.020, 0.091, 0.0095, 0.0105), (0.060, 0.097, 0.0068, 0.0070), (0.104, 0.111, 0.0085, 0.0080), (0.112, 0.116, 0.0110, 0.0105)], DARK_STEEL)
+    for s in (-1, 1):  # a tongue of the guard holds the mouth of the scabbard
+        loft(h.c, [[h.P(x * w, y, s * (0.0065 + z)) for x, z in ((-1, 0), (-0.6, 0.0030), (0.6, 0.0030), (1, 0))] for y, w in ((0.094, 0.0130), (0.112, 0.0110), (0.128, 0.0010))], DARK_STEEL, h.bone)
+    # A wheel, with a button where the tang comes through and a brass boss on each face
+    lathe(h.c, h.P(0, -0.135), h.Z, [(-0.0135, 0.0), (-0.0135, 0.015), (-0.0115, 0.017), (-0.0085, 0.024), (-0.003, 0.0262), (0.003, 0.0262), (0.0085, 0.024), (0.0115, 0.017), (0.0135, 0.015), (0.0135, 0.0)], DARK_STEEL, h.bone, 16)
+    lathe(h.c, h.P(0, -0.135), h.Z, [(-0.0160, 0.0), (-0.0155, 0.006), (-0.0130, 0.0085), (0.0130, 0.0085), (0.0155, 0.006), (0.0160, 0.0)], BRASS, h.bone, 10)
+    lathe(h.c, h.P(0, -0.162), h.Y, [(-0.005, 0.0), (-0.004, 0.005), (0.004, 0.007)], STEEL, h.bone, 8)
 
 
 def axe(place, name):
+    """A bearded head on an ash haft, held by a wedge and two straps."""
     h = Held(name, **place)
-    h.rod([(-0.006, -0.17), (0, -0.05), (0.004, 0.2), (0, 0.45), (0, 0.555)], [0.019, 0.016, 0.015, 0.017, 0.018], WOOD, 8, 0.05)
-    h.rod([(0, -0.06), (0, 0.06)], [0.021, 0.021], OLD_LEATHER)
-    h.solid([(-0.045, 0.445), (0.03, 0.450), (0.085, 0.405), (0.135, 0.375), (0.152, 0.45), (0.148, 0.53), (0.128, 0.585), (0.075, 0.540), (0.03, 0.520), (-0.045, 0.525)], 0.021, STEEL, 0.55, 1.1)
-    h.done()
+    whittled(h, [(-0.016, -0.172, 0.0215), (-0.010, -0.150, 0.0205), (-0.002, -0.105, 0.0165), (0.003, 0.0, 0.0165), (0.005, 0.12, 0.0170), (0.004, 0.30, 0.0180), (0.0, 0.42, 0.0185), (0, 0.548, 0.0175)])
+    wound(h, -0.080, 0.060, 0.0190, OLD_LEATHER, 7)
+    J = 6
+
+    def slab(x, low, high, t, curve=0.0, tip=1.0):
+        """The head cut across at x: how high it stands there, and how thick it is."""
+        ys = [low + (high - low) * j / J for j in range(J + 1)]
+        bow = lambda j: x - curve * (2 * j / J - 1) ** 2
+        side = lambda j: t * (1 if 0 < j < J else 0.6)
+        return [h.P(bow(j), ys[j], side(j)) for j in range(J + 1)] + [h.P(bow(j), ys[j], -side(j)) for j in range(J, -1, -1)]
+    iron = lambda p, i, k: shade(STEEL, (0.95 if k not in (J, 2 * J + 1) else 1.5) + 0.55 * noise.noise(p * 21) + 0.25 * noise.noise(p * 70))
+    loft(h.c, [slab(-0.052, 0.447, 0.517, 0.0165), slab(-0.047, 0.445, 0.519, 0.0190), slab(-0.026, 0.446, 0.520, 0.0215), slab(0.000, 0.440, 0.526, 0.0255), slab(0.022, 0.446, 0.520, 0.0205),
+               slab(0.045, 0.450, 0.520, 0.0140), slab(0.072, 0.440, 0.530, 0.0105), slab(0.102, 0.412, 0.553, 0.0085, 0.004), slab(0.134, 0.374, 0.583, 0.0070, 0.012)], iron, h.bone)
+    loft(h.c, [slab(0.134, 0.374, 0.583, 0.0070, 0.012), slab(0.158, 0.366, 0.592, 0.0004, 0.018)], lambda p, i, k: shade(STEEL_EDGE, (1.25 if i else 0.75) + 0.35 * noise.noise(p * 40)), h.bone, True, False)
+    for s in (-1, 1):  # straps down the haft
+        loft(h.c, [[h.P(x * w, y, s * z) for x, z in ((-1, 0.0125), (-0.7, 0.0185), (0.7, 0.0185), (1, 0.0125))] for y, w in ((0.455, 0.011), (0.375, 0.0095), (0.352, 0.0085), (0.342, 0.003))], DARK_STEEL, h.bone)
+        for y in (0.420, 0.368):
+            rivet(h.c, h.P(0, y, s * 0.0190), 0.0042, STEEL, h.bone)
+    forged(h, [(-0.010, 0.553, 0.0035, 0.009), (0.010, 0.553, 0.0035, 0.009)], DARK_STEEL)
+
+
+def rivet(c, at, r, color, bone=None):
+    q = (at.x, at.z, -at.y)
+    c.lump(q, (r, r, r), color, bone, 4, 6)
 
 
 def pickaxe():
+    """One end drawn to a point, the other to a chisel."""
     h = Held("pickaxe", **FIST)
-    h.rod([(0, -0.20), (0, 0.2), (0, 0.60)], [0.018, 0.016, 0.020], WOOD, 8, 0.05)
-    h.rod([(0, 0.50), (0, 0.585)], [0.032, 0.034], DARK_STEEL)
+    whittled(h, [(0, -0.200, 0.0215), (0, -0.180, 0.0205), (0, -0.120, 0.0165), (0.002, 0.05, 0.0165), (0.003, 0.25, 0.0175), (0, 0.44, 0.0190), (0, 0.52, 0.0225), (0, 0.592, 0.0255)])
+    wound(h, -0.090, 0.050, 0.0190, OLD_LEATHER, 7)
+    iron = lambda p, i, k: shade(STEEL, (0.90 if k % 2 else 1.35) + 0.55 * noise.noise(p * 21) + 0.25 * noise.noise(p * 60))
+    spots = [(-0.304, 0.462, 0.0025, 0.0235), (-0.285, 0.477, 0.0065, 0.0225), (-0.235, 0.510, 0.0120, 0.0165), (-0.160, 0.541, 0.0165, 0.0150), (-0.080, 0.556, 0.0205, 0.0165), (-0.040, 0.558, 0.0270, 0.0250), (0, 0.558, 0.0300, 0.0330),
+             (0.040, 0.558, 0.0270, 0.0250), (0.080, 0.556, 0.0205, 0.0165), (0.160, 0.541, 0.0165, 0.0145), (0.235, 0.508, 0.0120, 0.0110), (0.285, 0.470, 0.0070, 0.0068), (0.312, 0.443, 0.0010, 0.0010)]
+    rows = []
+    for i, (x, y, w, t) in enumerate(spots):
+        a, b = spots[max(i - 1, 0)], spots[min(i + 1, len(spots) - 1)]
+        rows.append(squared(h.P(x, y), h.Z.cross((h.X * (b[0] - a[0]) + h.Y * (b[1] - a[1])).normalized()), h.Z, w, t, 0.45))
+    loft(h.c, rows, lambda p, i, k: mix(iron(p, i, k), STEEL_EDGE, 0.75 if i in (0, 1, len(spots) - 1, len(spots) - 2) else 0), h.bone)
     for s in (-1, 1):
-        h.rod([(0, 0.545), (s * 0.12, 0.550), (s * 0.22, 0.520), (s * 0.30, 0.460)], [0.030, 0.024, 0.017, 0.003], STEEL, 6)
-    h.done()
+        loft(h.c, [[h.P(x * w, y, s * z) for x, z in ((-1, 0.0125), (-0.7, 0.0185), (0.7, 0.0185), (1, 0.0125))] for y, w in ((0.535, 0.012), (0.450, 0.0100), (0.425, 0.0090), (0.414, 0.003))], DARK_STEEL, h.bone)
+        for y in (0.505, 0.445):
+            rivet(h.c, h.P(0, y, s * 0.0195), 0.0044, STEEL, h.bone)
+
+
+def hammer():
+    """For the forge and for putting up the camp: a flat face, and a wedge behind it."""
+    h = Held("hammer", **FIST)
+    whittled(h, [(0, -0.110, 0.0205), (0, -0.092, 0.0195), (0, -0.045, 0.0160), (0, 0.06, 0.0165), (0, 0.20, 0.0150), (0, 0.33, 0.0165), (0, 0.440, 0.0175)])
+    wound(h, -0.070, 0.055, 0.0185, OLD_LEATHER, 6)
+    spots = [(-0.098, 0.0040, 0.0300), (-0.090, 0.0085, 0.0310), (-0.048, 0.0240, 0.0290), (-0.030, 0.0300, 0.0290), (0.030, 0.0300, 0.0290), (0.044, 0.0250, 0.0250), (0.056, 0.0260, 0.0260), (0.064, 0.0310, 0.0310), (0.086, 0.0310, 0.0310), (0.091, 0.0270, 0.0270)]
+    worn = lambda p, i, k: mix(shade(STEEL, (0.80 if k % 2 else 1.30) + 0.55 * noise.noise(p * 21) + 0.3 * noise.noise(p * 70)), STEEL_EDGE, 0.7 if i in (0, len(spots) - 1) else 0.25 if i > 6 else 0)
+    loft(h.c, [squared(h.P(x, 0.405), h.Y, h.Z, w, t, 0.5) for x, w, t in spots], worn, h.bone)
+    for y in (0.369, 0.436):  # collars where the haft goes through
+        lathe(h.c, h.P(0, y), h.Y, [(-0.007, 0.0185), (-0.004, 0.0225), (0.004, 0.0225), (0.007, 0.0185)], DARK_STEEL, h.bone, 10)
+    forged(h, [(-0.010, 0.445, 0.0035, 0.009), (0.010, 0.445, 0.0035, 0.009)], DARK_STEEL)
 
 
 def fishing_rod():
-    """A peeled sapling, whipped with cord where the line runs, and a spool to wind it on. Its far end is found in code by being the farthest out."""
+    """A peeled sapling, whipped with cord where the line runs, and a reel to wind it on. Its far end is found in code by being the farthest out."""
     h = Held("rod", **FIST)
-    h.rod([(0, -0.30), (0, 0.15), (0.004, 0.75), (0, 1.35), (-0.012, 1.95)], [0.017, 0.015, 0.0115, 0.008, 0.004], WOOD, 8, 0.04)
-    h.rod([(0, -0.10), (0, 0.08)], [0.021, 0.021], OLD_LEATHER)
-    h.rod([(0, 0.155, -0.022), (0, 0.155, 0.022)], [0.032, 0.032], DARK_STEEL, 10)
-    for y in (0.5, 0.95, 1.4, 1.8):
-        h.rod([(0, y), (0, y + 0.02)], [0.0155 - y * 0.005, 0.0155 - y * 0.005], of("cloth", (0.42, 0.36, 0.25)))
+    knots = [(0.35, 1.16), (0.71, 1.18), (1.12, 1.20), (1.52, 1.25)]
+    reach = [-0.30, -0.12, 0.15, *(y + d for y, _ in knots for d in (-0.02, 0, 0.02)), 1.75, 1.95]
+    thin = lambda y: 0.0165 - 0.0125 * ((y + 0.3) / 2.25) ** 0.9
+    whittled(h, [(0.006 * math.sin(y * 2.6) - 0.004 * y, y, thin(y) * next((k for at, k in knots if at == y), 1)) for y in reach], 8, WOOD, 1.0)
+    wound(h, -0.285, -0.265, 0.0195, HEMP, 3, oval=1.0)
+    wound(h, -0.10, 0.09, 0.0190, OLD_LEATHER, 9, oval=1.0)
+    lean = lambda y: 0.006 * math.sin(y * 2.6) - 0.004 * y
+    for y in (0.50, 0.92, 1.33, 1.70):
+        wound(h, y - 0.012, y + 0.012, thin(y) + 0.0022, HEMP, 3, 7, oval=1.0, lean=lean(y))
+        r = 0.011 - 0.003 * y
+        h.rod([(lean(y) + thin(y) + r + math.cos(t) * r, y + math.sin(t) * 0.002, math.sin(t) * r) for t in (k / 10 * math.tau for k in range(11))], [0.0016] * 11, DARK_STEEL, 4)
+    # The reel, on a foot bound to the rod
+    at = h.P(0.046, 0.150)
+    forged(h, [(0.014, 0.120, 0.004, 0.006), (0.018, 0.150, 0.010, 0.006), (0.044, 0.150, 0.009, 0.005)], DARK_STEEL)
+    lathe(h.c, at, h.Z, [(-0.020, 0.0), (-0.020, 0.030), (-0.016, 0.031), (-0.015, 0.017), (0.015, 0.017), (0.016, 0.031), (0.020, 0.030), (0.020, 0.0)], WOOD, h.bone, 14)
+    lathe(h.c, at, h.Z, [(-0.0145, 0.016), (-0.0135, 0.023), (-0.005, 0.0245), (0.005, 0.0235), (0.0135, 0.024), (0.0145, 0.016)], HEMP, h.bone, 12)
+    h.rod([(0.046, 0.150, 0.018), (0.046, 0.150, 0.028), (0.054, 0.168, 0.030), (0.060, 0.178, 0.030)], [0.004, 0.004, 0.0032, 0.0032], DARK_STEEL, 6)
+    lathe(h.c, h.P(0.059, 0.177, 0.040), h.Z, [(-0.011, 0.0), (-0.010, 0.0045), (0.0, 0.0062), (0.010, 0.0050), (0.012, 0.0)], OLD_LEATHER, h.bone, 8)
+    for y in (0.118, 0.182):
+        wound(h, y - 0.010, y + 0.010, 0.0175, HEMP, 3, oval=1.0)
     h.done()
 
 
 def scabbard(place, name):
     """Wherever the sword is carried, with what holds it there: a strap on the back, a loop on the belt."""
     h = Held(name, **place)
-    ring_ = lambda y, w, t: [h.P(math.cos(a) * w, y, math.sin(a) * t) for a in [k / 10 * math.tau for k in range(10)]]
-    rows = [(0.115, 0.036, 0.017), (0.13, 0.038, 0.018), (0.45, 0.033, 0.016), (0.85, 0.028, 0.014), (0.915, 0.014, 0.010)]
-    bits = [(a, b, DARK_STEEL if a[0] < 0.12 or a[0] > 0.8 else shade(LEATHER, 0.8)) for a, b in zip(rows, rows[1:])]
-    bits += [((y, 0.042, 0.022), (y + 0.028, 0.041, 0.021), OLD_LEATHER) for y in (0.19, 0.59)]
-    for (y0, w0, t0), (y1, w1, t1), col in bits:
-        a, b = ring_(y0, w0, t0), ring_(y1, w1, t1)
-        n = [(p - h.P(0, y0)).normalized() for p in a]
-        h.c.b.add(a + b, [col] * 20, n + n, [(k, (k + 1) % 10, (k + 1) % 10 + 10, k + 10) for k in range(10)])
-    h.done()
+    n = 14
+
+    def row(y, w, t, keel=0.0):
+        """Rounder in the middle, where the wood under the leather is thickest."""
+        return [h.P(math.cos(a) * w, y, math.sin(a) * t * (1 + keel * abs(math.sin(a)) ** 6)) for a in (k / n * math.tau for k in range(n))]
+    wide = lambda y: 0.0360 - 0.0090 * (y - 0.13) / 0.72
+    leather = lambda p, i, k: shade(LEATHER, 0.82 + 0.5 * noise.noise(p * 19) + 0.3 * noise.noise(p * 60) + (0.35 if k in (0, n // 2) else 0))
+    loft(h.c, [row(y, wide(y), wide(y) * 0.44, 0.22) for y in (0.120, 0.20, 0.30, 0.42, 0.54, 0.66, 0.78, 0.86)], leather, h.bone, False, False)
+    iron = lambda y0, y1, more, color=DARK_STEEL: loft(h.c, [row(y, wide(y) + m, (wide(y) + m) * 0.48, 0.2) for y, m in ((y0, more * 0.2), (y0 + 0.003, more), (y1 - 0.003, more), (y1, more * 0.2))], color, h.bone, False, False)
+    loft(h.c, [row(0.116, 0.029, 0.010), row(0.114, 0.036, 0.0165), row(0.117, 0.0405, 0.0195), row(0.124, 0.0405, 0.0195), row(0.127, 0.0380, 0.0175), row(0.158, 0.0375, 0.0172), row(0.162, 0.0385, 0.0185), row(0.167, 0.0385, 0.0185), row(0.169, 0.0350, 0.0160)], DARK_STEEL, h.bone, False)
+    loft(h.c, [row(0.790, 0.0270, 0.0125), row(0.793, 0.0315, 0.0155), row(0.800, 0.0315, 0.0155), row(0.803, 0.0298, 0.0142), row(0.870, 0.0275, 0.0130), row(0.900, 0.0190, 0.0110), row(0.912, 0.0095, 0.0085), row(0.916, 0.0100, 0.0095), row(0.924, 0.0090, 0.0085), row(0.929, 0.0020, 0.0020)], DARK_STEEL, h.bone, False)
+    for y in (0.235, 0.590):
+        iron(y - 0.015, y + 0.015, 0.0052, OLD_LEATHER)
+        iron(y - 0.004, y + 0.004, 0.0068, LEATHER)
     if h.bone == "chest":
         baldric(h.c, 0.046, 0.036, LEATHER)
     else:
@@ -1562,39 +1831,62 @@ def scabbard(place, name):
         h.done()
 
 
-def shield(place, name):
-    """Planks, an iron rim and boss, and a good many cuts."""
+def shield(place, name, held):
+    """Planks, an iron rim and boss, and a good many cuts. When `held`, a strap for the arm and a bar for the hand are behind it."""
     h = Held(name, **place)
     R, rnd = 0.285, random.Random(4)
     bulge = lambda x, y: 0.045 * (1 - (x * x + y * y) / (R * R))
     for k in range(7):
         x0, x1 = (-R + k * 2 * R / 7 + 0.0015, -R + (k + 1) * 2 * R / 7 - 0.0015)
-        tone = shade((0.092, 0.060, 0.038), rnd.uniform(0.75, 1.3))
+        tone, seed = shade(of("wood", (0.092, 0.060, 0.038)), rnd.uniform(0.75, 1.3)), rnd.uniform(0, 9)
         for s, off in ((1, 0), (-1, -0.016)):
-            P, C = [], []
-            for j in range(9):
-                for x in (x0, x1):
-                    y = math.sqrt(max(0, R * R - min(R, abs(x)) ** 2)) * (j / 4 - 1)
-                    P.append(h.P(x, y, bulge(x, y) + off))
-                    C.append(shade(tone, (1 if s > 0 else 0.6) * (0.9 + 0.6 * noise.noise(V((x * 60, y * 7, k))))))
-            h.c.b.add(P, C, [h.Z * s] * len(P), [(2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2) for j in range(8)])
-    T = [k / 28 * math.tau for k in range(29)]
-    h.rod([(math.cos(t) * R, math.sin(t) * R, -0.006) for t in T], [0.014] * 29, shade(STEEL, 0.75), 6)
+            P, C, N = [], [], []
+            for j in range(13):
+                for q in range(4):  # the long edges are worn round
+                    x = x0 + (x1 - x0) * (0, 0.10, 0.90, 1)[q]
+                    y = math.sqrt(max(0, R * R - min(R, abs(x)) ** 2)) * (j / 6 - 1)
+                    P.append(h.P(x, y, bulge(x, y) + off - s * (0.0035 if q in (0, 3) else 0)))
+                    N.append(h.Z * s + h.X * (-0.7, -0.15, 0.15, 0.7)[q])
+                    grain = 0.5 * noise.noise(V((x * 75, y * 5, seed))) + 0.35 * noise.noise(V((x * 190, y * 9, seed)))
+                    C.append(shade(tone, (1 if s > 0 else 0.6) * (0.55 if q in (0, 3) else 1) * (0.95 + grain) * (1 - 0.35 * (j in (0, 12)))))
+            h.c.b.add(P, C, N, [(4 * j + q, 4 * j + q + 1, 4 * j + q + 5, 4 * j + q + 4) for j in range(12) for q in range(3)])
+    T = [k / 40 * math.tau for k in range(41)]
+    out = lambda t, r, z: h.P(math.cos(t) * r, math.sin(t) * r, z)
+    iron = shade(STEEL, 0.75)
+    # The rim, folded over the ends of the planks
+    fold = [(R - 0.020, 0.0085), (R - 0.004, 0.0085), (R + 0.006, 0.003), (R + 0.007, -0.006), (R + 0.006, -0.015), (R - 0.004, -0.0205), (R - 0.018, -0.0205)]
+    P = [out(t, r, z + (0.006 if r < R - 0.01 and z > 0 else 0)) for r, z in fold for t in T]
+    N = [h.Z * z + (out(t, 1, 0) - h.o) * r for r, z in ((0, 1), (0.4, 1), (1, 0.6), (1, 0), (1, -0.6), (0.4, -1), (0, -1)) for t in T]
+    h.c.b.add(P, [shade(iron, 0.95 + 0.5 * noise.noise(p * 16) + 0.25 * noise.noise(p * 50)) for p in P], N, [(j * 41 + k, j * 41 + k + 1, (j + 1) * 41 + k + 1, (j + 1) * 41 + k) for j in range(6) for k in range(40)])
+    for k in range(12):
+        rivet(h.c, out((k + 0.5) / 12 * math.tau, R - 0.011, 0.0145), 0.0048, STEEL, h.bone)
     for t in (0, math.pi / 2):
-        L = [-R + k * R / 6 for k in range(13)]
+        L = [-R + 0.01 + k * (R - 0.01) / 6 for k in range(13)]
         pts = [(math.cos(t) * r, math.sin(t) * r) for r in L]
         band(h.c, [h.P(x, y, bulge(x, y) + 0.004) for x, y in pts], [h.Z] * 13, 0.034, shade(STEEL, 0.7), h.bone)
-    for i in range(5):
-        a0, a1 = i / 5 * math.pi / 2, (i + 1) / 5 * math.pi / 2
-        for k in range(14):
-            q = lambda a, t: h.P(math.cos(t) * math.cos(a) * 0.072, math.sin(t) * math.cos(a) * 0.072, 0.042 + math.sin(a) * 0.050)
-            t0, t1 = k / 14 * math.tau, (k + 1) / 14 * math.tau
-            pts = [q(a0, t0), q(a0, t1), q(a1, t1), q(a1, t0)]
-            h.c.b.add(pts, [shade(STEEL, 0.9 + 0.3 * a1)] * 4, [p - h.P(0, 0, 0.03) for p in pts], [(0, 1, 2, 3)])
+        for r in (-0.205, -0.125, 0.125, 0.205):
+            x, y = math.cos(t) * r, math.sin(t) * r
+            rivet(h.c, h.P(x, y, bulge(x, y) + 0.0085), 0.0052, STEEL, h.bone)
+    lathe(h.c, h.P(0, 0, 0.044), h.Z, [(0.0, 0.098), (0.004, 0.097), (0.005, 0.076), (0.007, 0.071), (0.020, 0.069), (0.034, 0.060), (0.046, 0.043), (0.053, 0.022), (0.055, 0.010), (0.062, 0.008), (0.064, 0.0)], lambda p, i, k: shade(STEEL, (0.75 if i < 3 else 1.1) + 0.5 * noise.noise(p * 24)), h.bone, 20)
+    for k in range(8):
+        rivet(h.c, out((k + 0.5) / 8 * math.tau, 0.087, 0.050), 0.0050, STEEL, h.bone)
     for k in range(9):  # sword cuts
         x, y, a = rnd.uniform(-0.18, 0.18), rnd.uniform(-0.18, 0.18), rnd.uniform(0, 3)
         d = (math.cos(a) * 0.045, math.sin(a) * 0.045)
         h.rod([(x - d[0], y - d[1], bulge(x, y) + 0.000), (x, y, bulge(x, y) + 0.001), (x + d[0], y + d[1], bulge(x, y))], [0.0005, 0.004, 0.0005], (0.24, 0.17, 0.11), 4)
+    h.done()
+    if not held:
+        return
+    for y in (0.130, -0.095):  # battens across the planks
+        L = math.sqrt(R * R - y * y) - 0.03
+        rows = [squared(h.P(x, y, bulge(x, y) - 0.021), h.Y, h.Z, 0.016, 0.007, 0.5) for x in (L * (k / 4 - 1) for k in range(9))]
+        loft(h.c, rows, shade(of("wood", WOOD), 0.7), h.bone)
+        for x in (-0.16, -0.07, 0.07, 0.16):
+            rivet(h.c, h.P(x, y, bulge(x, y) - 0.0285), 0.0045, DARK_STEEL, h.bone)
+    turn = [(k / 14 - 0.5) * 3.5 for k in range(15)]
+    loop = lambda t: (math.sin(t) * 0.072, 0.040 - 0.090 * max(-0.2, math.cos(t)) - 0.016)
+    band(h.c, [h.P(loop(t)[0], 0.055, loop(t)[1]) for t in turn], [h.X * math.sin(t) - h.Z * math.cos(t) for t in turn], 0.042, OLD_LEATHER, h.bone, h.Y)
+    h.rod([(-0.085, -0.150, 0.018), (-0.075, -0.153, -0.020), (-0.045, -0.155, -0.036), (0.045, -0.155, -0.036), (0.075, -0.153, -0.020), (0.085, -0.150, 0.018)], [0.007, 0.008, 0.011, 0.011, 0.008, 0.007], LEATHER, 8)
     h.done()
 
 
@@ -1625,13 +1917,36 @@ def amulet(over):
         return G(x, y, (-hit.y if hit else 0.08) + off)
 
     gold = of("metal", (0.300, 0.205, 0.070))
+    face = [on(0, 1.352 + d, 0.010) for d in (-0.03, 0, 0.03)]
+    m = max(face, key=lambda p: -p.y) * 1.0
+    m = G(0, 1.352, -m.y)
     for s in (-1, 1):
-        c.b.tube([on(s * 0.062 * (1 - t) ** 0.8, 1.505 - 0.125 * t) for t in [k / 10 for k in range(11)]], [0.0042] * 11, 5, gold)
-    m = on(0, 1.352, 0.010)
-    c.b.tube([m - G(0, 0, 0.012), m - G(0, 0, 0.004), m + G(0, 0, 0.004), m + G(0, 0, 0.007)], [0.030, 0.036, 0.034, 0.026], 14, gold)
-    c.b.add([m + G(0, 0, 0.007)] + [m + G(math.cos(a) * 0.026, math.sin(a) * 0.026, 0.007) for a in [k / 14 * math.tau for k in range(14)]], [gold] * 15, [G(0, 0, 1)] * 15, [(0, k + 1, (k + 1) % 14 + 1) for k in range(14)])
+        path = [on(s * 0.062 * (1 - t) ** 0.8, 1.505 - 0.118 * t, 0.008) for t in (k / 24 for k in range(25))]
+        for _ in range(6):  # a chain hangs taut over the hollows
+            path = [path[0]] + [max((path[k - 1] + path[k + 1]) / 2, path[k], key=lambda p: -p.y) * 0.5 + (path[k - 1] + path[k + 1]) / 4 for k in range(1, 24)] + [m + G(s * 0.004, 0.036, 0)]
+        run = [0.0]
+        for a, b in zip(path, path[1:]):
+            run.append(run[-1] + (b - a).length)
+        links = round(run[-1] / 0.0105)
+        for k in range(links):
+            d = (k + 0.5) / links * run[-1]
+            i = next(i for i in range(24) if run[i + 1] >= d)
+            p, way = path[i].lerp(path[i + 1], (d - run[i]) / (run[i + 1] - run[i])), (path[i + 1] - path[i]).normalized()
+            flat = way.cross(G(0, 0, 1)).normalized()
+            wide = (flat + way.cross(flat) * (1 if k % 2 else -1)).normalized()  # each is turned from the last
+            c.b.tube([p + way * math.cos(t) * 0.0070 + wide * math.sin(t) * 0.0040 for t in (q / 6 * math.tau for q in range(7))], [0.0015] * 7, 3, gold)
+    out = G(0, 0, 1)
+    c.b.tube([m + G(math.cos(t) * 0.006, 0.037 + math.sin(t) * 0.006, 0) for t in (q / 10 * math.tau for q in range(11))], [0.0022] * 11, 5, gold)
+    lathe(c, m, out, [(-0.010, 0.0), (-0.010, 0.029), (-0.006, 0.0335), (0.000, 0.0345), (0.004, 0.0330), (0.0055, 0.0305), (0.0035, 0.0285), (0.0035, 0.0245), (0.0065, 0.0230), (0.0080, 0.0205), (0.0070, 0.0)], lambda p, i, k: shade(gold, (0.55 if i in (6, 7) else 1.1) + 0.3 * noise.noise(p * 60)), "chest", 24)
+    for k in range(16):  # beads round the edge
+        a = k / 16 * math.tau
+        c.lump((m.x + math.cos(a) * 0.0265, m.z + math.sin(a) * 0.0265, -m.y + 0.0040), (0.0024, 0.0024, 0.0024), shade(gold, 1.3), "chest", 4, 5)
+    for k in range(4):  # and claws that hold the stone
+        a = (k + 0.5) / 4 * math.tau
+        d = G(math.cos(a), math.sin(a), 0)
+        c.b.tube([m + d * 0.0215 + out * 0.006, m + d * 0.0200 + out * 0.013, m + d * 0.0145 + out * 0.0175], [0.0026, 0.0024, 0.0012], 5, gold)
     c.tie("chest")
-    c.lump((m.x, m.z, -m.y + 0.008), (0.017, 0.021, 0.012), of("gloss", (0.10, 0.62, 0.40)), "chest", 6, 10)
+    c.lump((m.x, m.z, -m.y + 0.008), (0.0185, 0.0200, 0.0120), of("gloss", (0.10, 0.62, 0.40)), "chest", 8, 14)
 
 
 # The bow. In hand it stands upright, aimed ahead, when the arm is where a full draw puts it.
@@ -1641,12 +1956,20 @@ WORN = dict(at=(0.02, 1.30, -0.335), along=(-0.42, 0.91, 0.0), edge=(0, 0, -1))
 NEW_YEW, HEMP = (0.190, 0.112, 0.058), of("cloth", (0.330, 0.310, 0.260))
 
 
+def horn(b, e, way, back):
+    """The tip of a limb, with a notch the string sits in."""
+    way = (way.normalized() * 0.75 + back * 0.65).normalized()
+    pale = of("bone", (0.36, 0.33, 0.26))
+    b.tube([e + way * d for d in (-0.024, -0.020, -0.004, 0.000, 0.004, 0.016, 0.026)], [0.0085, 0.0110, 0.0105, 0.0078, 0.0100, 0.0070, 0.0025], 8, pale)
+    b.tube([e + way * d for d in (-0.0022, 0.0022)], [0.0096, 0.0096], 8, HEMP)
+
+
 def bow():
     """The bow with and without its string, which is either straight or held back by the right hand."""
     h = Held("bow", None, **AIMED)
     lo, hi = stave(h.c.b, h.o, h.Y, h.X, NEW_YEW, LEATHER)
     for e in (lo, hi):
-        h.c.b.tube([e - h.X * 0.008, e + h.X * 0.012], [0.011, 0.006], 6, (0.36, 0.33, 0.26))
+        horn(h.c.b, e, (e - h.o).dot(h.Y) * h.Y, h.X)
     limb = lambda p: "bow_t" if (p - h.o).dot(h.Y) > 0 else "bow_b"
 
     def bends(p):
@@ -1662,28 +1985,57 @@ def bow():
     w = Held("bow_back", "chest", **WORN)
     lo, hi = stave(w.c.b, w.o, w.Y, w.X, NEW_YEW, LEATHER)
     w.c.b.tube([lo, hi], [0.0035, 0.0035], 4, HEMP)
+    for e in (lo, hi):
+        horn(w.c.b, e, (e - w.o).dot(w.Y) * w.Y, w.X)
     w.done()
 
 
 def quiver(name, bone, at, along, edge):
+    """Stiff leather, laced up one side, with a cap on the bottom. On the back it hangs from a strap of its own."""
     h = Held(name, bone, at, along, edge)
     rnd = random.Random(14)
-    h.rod([(0, 0), (0, 0.03), (0, 0.42), (0, 0.45)], [0.036, 0.046, 0.054, 0.052], OLD_LEATHER, 10, 0.05)
-    h.rod([(0, 0.447), (0, 0.30)], [0.048, 0.03], (0.012, 0.010, 0.009), 10)
-    for y in (0.07, 0.38):
-        h.rod([(0, y), (0, y + 0.025)], [0.053, 0.056], shade(LEATHER, 0.7), 10)
-    for k in range(7):
-        a, r = k * 2.4, 0.012 * math.sqrt(k + 0.5)
-        x, z, top = math.cos(a) * r, math.sin(a) * r, rnd.uniform(0.60, 0.66)
-        h.rod([(x, 0.35, z), (x * 1.6, top, z * 1.6)], [0.0055, 0.0055], WOOD, 5)
+    n = 14
+    row = lambda y, r, flat=0.86: [h.P(math.cos(a) * r, y, math.sin(a) * r * flat) for a in (k / n * math.tau for k in range(n))]
+    hide = lambda p, i, k: shade(OLD_LEATHER, 0.80 + 0.55 * noise.noise(p * 13) + 0.3 * noise.noise(p * 47))
+    loft(h.c, [row(y, r) for y, r in ((0.0, 0.040), (0.05, 0.0445), (0.13, 0.0475), (0.24, 0.0500), (0.34, 0.0525), (0.42, 0.0550), (0.447, 0.0575))], hide, h.bone, False)
+    dark = shade(LEATHER, 0.7)
+    loft(h.c, [row(y, r) for y, r in ((-0.012, 0.0), (-0.012, 0.030), (-0.007, 0.0420), (0.004, 0.0465), (0.046, 0.0490), (0.050, 0.0460))], dark, h.bone, False)
+    loft(h.c, [row(y, r) for y, r in ((0.425, 0.0560), (0.427, 0.0600), (0.436, 0.0625), (0.448, 0.0625), (0.455, 0.0600), (0.452, 0.0540), (0.440, 0.0500))], dark, h.bone, False, False)
+    loft(h.c, [row(0.441, 0.0520), row(0.30, 0.03)], of("leather", (0.012, 0.010, 0.009)), h.bone, False)
+    for y in (0.110, 0.355):
+        o = 0.0465 + 0.02 * y
+        loft(h.c, [row(y + d, o + e) for d, e in ((-0.013, 0.001), (-0.012, 0.0050), (0.012, 0.0055), (0.013, 0.001))], LEATHER, h.bone, False, False)
+        buckle(h.c, h.P(0, y, -0.86 * o + 0.006) if bone == "chest" else h.P(-o + 0.006, y), -h.Z if bone == "chest" else -h.X, 0.024, BRASS, h.bone)
+    side = 0.45 if bone == "chest" else 0.9
+    for k in range(9):  # the lacing
+        y = 0.140 + k * 0.022
+        q = lambda a, y: h.P(-math.cos(a) * (0.0495 + 0.02 * (y - 0.13)), y, -math.sin(a) * (0.0495 + 0.02 * (y - 0.13)) * 0.86)
+        a = side + (0.09 if k % 2 else -0.09)
+        h.c.b.tube([q(a, y), q(side, y + 0.011) - (h.o + h.Y * (y + 0.011) - q(side, y + 0.011)).normalized() * 0.002, q(2 * side - a, y + 0.022)], [0.0022] * 3, 4, HEMP)
+    for k in range(8):
+        a, r = k * 2.4, 0.0125 * math.sqrt(k + 0.5)
+        x, z, top = math.cos(a) * r, math.sin(a) * r, rnd.uniform(0.59, 0.66)
+        h.rod([(x, 0.35, z), (x * 1.6, top, z * 1.6)], [0.0042, 0.0042], WOOD, 5)
+        at_ = lambda y: (x * (1 + 0.6 * (y - 0.35) / (top - 0.35)), z * (1 + 0.6 * (y - 0.35) / (top - 0.35)))
+        for y in (top - 0.118, top - 0.022):  # bound with thread at both ends of the feathers
+            u, v = at_(y)
+            h.rod([(u, y - 0.005, v), (u, y + 0.005, v)], [0.0054, 0.0054], HEMP, 5)
+        tip = at_(top)
+        h.rod([(tip[0], top - 0.004, tip[1]), (tip[0], top + 0.004, tip[1]), (tip[0], top + 0.007, tip[1])], [0.0052, 0.0058, 0.0030], (0.36, 0.33, 0.26), 5)
+        odd = shade((0.27, 0.255, 0.225), rnd.uniform(0.6, 1.1))
         for q in range(3):
-            t = q * 2.1 + k
-            u, v = math.cos(t) * 0.024, math.sin(t) * 0.024
-            pts = [h.P(x * 1.5, top - 0.11, z * 1.5), h.P(x * 1.5 + u, top - 0.085, z * 1.5 + v), h.P(x * 1.6 + u, top - 0.015, z * 1.6 + v), h.P(x * 1.6, top - 0.01, z * 1.6)]
-            n = (pts[1] - pts[0]).cross(pts[2] - pts[0])
+            t = q * math.tau / 3 + k
+            pts = []
+            for y, w in ((-0.114, 0.003), (-0.098, 0.014), (-0.070, 0.021), (-0.036, 0.024), (-0.024, 0.017)):
+                u, v = at_(top + y)
+                pts += [h.P(u, top + y, v), h.P(u + math.cos(t) * w, top + y - w * 0.35, v + math.sin(t) * w)]
+            out = (pts[1] - pts[0]).cross(pts[3] - pts[1])
+            tone = [shade((0.10, 0.09, 0.08) if q == 0 else odd, 0.75 if i % 2 == 0 else 1.0 + 0.4 * noise.noise(p * 90)) for i, p in enumerate(pts)]
             for s in (1, -1):
-                h.c.b.add(pts, [shade((0.27, 0.255, 0.225), rnd.uniform(0.7, 1.1))] * 4, [n * s] * 4, [(0, 1, 2, 3)[::s]])
+                h.c.b.add(pts, tone, [out * s] * 10, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2)[::s] for i in range(4)])
     h.done()
+    if bone == "chest":
+        baldric(h.c, 0.050, 0.026, OLD_LEATHER)
 
 
 def main():
@@ -1695,11 +2047,12 @@ def main():
         make(SLUNG, f"{name}_back")
         make(HUNG if make is axe else HIP, f"{name}_hip")
     pickaxe()
+    hammer()
     fishing_rod()
     scabbard(SLUNG, "scabbard")
     scabbard(HIP, "scabbard_hip")
-    shield(dict(bone="fa_l", at=(0.365, 1.055, 0.015), along=(0.0, 1, 0), edge=(0, 0, -1)), "shield")
-    shield(dict(bone="chest", at=(0.0, 1.345, -0.232), along=(0, 1, 0), edge=(-1, 0, 0)), "shield_back")
+    shield(dict(bone="fa_l", at=(0.365, 1.055, 0.015), along=(0.0, 1, 0), edge=(0, 0, -1)), "shield", True)
+    shield(dict(bone="chest", at=(0.0, 1.345, -0.232), along=(0, 1, 0), edge=(-1, 0, 0)), "shield_back", False)
     satchel()
     bow()
     quiver("quiver", "chest", (0.105, 1.135, -0.262), (-0.32, 0.95, 0.03), (1, 0, 0))

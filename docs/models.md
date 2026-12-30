@@ -1,0 +1,100 @@
+# Making models
+
+How to add a model, or improve one, so that it belongs with the rest. The numbers are what the models in the repo have today.
+
+## The look
+
+- **Our own, and built by a script.** Every model comes from a Python script in `art/`. Nothing is modeled by hand or bought in. Improve the script that is there before starting over: the shape and character of what players know should survive.
+- **Dark fantasy, muted.** Colors are dark and low in saturation, and written as linear RGB. Brass, blood, amber and magic are the only bright things, and there is little of each.
+- **Worn.** Things have been used: dents, nicks, patches, dirt toward the ground, lighter edges where hands and weather have been.
+- **It reads at 8 m first.** That is where the camera is. Get the outline and proportions right, then the big forms, then the detail. Detail on wrong proportions looks worse, not better.
+
+## The way of working
+
+```bash
+uv run -q --python 3.13 --with bpy==5.3.1 --with numpy art/hero.py     # build it (some scripts take names: art/folk.py mage)
+npm run -s pack-models                                                  # compress it, and make its _far version
+npm run model -- hero --show face,clothes,plate                         # look at it, and see what each piece costs
+npm run model -- hero --show clothes,plate --clip run                   # and moving
+npm run moves -- run --gear iron                                        # and in the game
+```
+
+A helper in `kit.py`, `body.py`, `gear.py` or `sculpt.py` is shared. After changing one, rebuild something else that uses it and check that its file is byte for byte what it was, or that you meant the difference. Seeds are fixed, so it will be.
+
+**Axes.** Work in the game's: `G(x, y, z)` is meters to the creature's left, up, and the way it faces. The hero is 1.85 m tall with their feet at 0. Everybody shares the hero's bones (`body.py`), so they share the clips too.
+
+## Building blocks
+
+| For | Use | From |
+| --- | --- | --- |
+| Bodies, and clothes that lie close | `Hull`, `Lump`, `Capsule` blended into one skin | `body.py` |
+| Creases, muscles, knuckles, seams, dents | `carve(...)`, with `groove`, `ridge` and `texture` | `sculpt.py` |
+| Cloth, hide or plate with a thickness | `cloth_shell`, `shell` | `gear.py` |
+| Anything forged or whittled | `loft`: cross-sections along a line. `squared` is a section with its corners taken off | `gear.py` |
+| Anything turned: bosses, pommels, cups | `lathe` | `gear.py` |
+| Ring mail | `mail` | `gear.py` |
+| Fur and hair | `lock` | `gear.py` |
+| Rope, bindings, wrapped grips | `rope`, `tube` | `gear.py`, `kit.py` |
+
+**Say what a color is the color of**: `of("leather", (0.10, 0.06, 0.03))`. The surfaces are skin, cloth, leather, metal, hair, gloss, wood, bark, stone and bone. `src/client/scene/surfaces.ts` gives each its shine and grain. A color that doesn't say is drawn flat, which looks like plastic next to the rest.
+
+**Relief.** `carve` cuts the detail into a dense copy of the shape and bakes it into a small picture that the light one wears. Use it for what is too fine for triangles. A piece can have only one, 1024 pixels square. Whatever in the piece wasn't carved stays flat, and `mail` adds its rings below the carved part of the picture.
+
+## What makes it look finished
+
+- **Nothing is as thin as paper.** Cloth and hide are 4 to 6 mm thick, plate 4 mm, and you can see the edge.
+- **No knife edges.** Forged edges have a bevel, and plate a rolled rim (a tube of 4 mm radius).
+- **Things are held on by something.** Rivets, buckles, straps, bindings. A blade goes into a guard, and a head onto a haft with a wedge in it.
+- **Folds come from somewhere**: from a belt, an elbow, a seam. Folds spread evenly look like corrugated iron.
+- **Faces** need lids, brows, a jaw that opens and eyes that sit in sockets. The bones for them are in `FACE_BONES` in `art/hero.py`, and `src/client/scene/face.ts` moves them. Tusks and teeth come out of gums, not out of a lip.
+- **Hands close** round what they hold. Check the grip from both sides.
+
+## Nothing pokes through
+
+This is what people notice first.
+
+- **Measure, don't guess.** Whatever hangs on an outfit is placed on *that* outfit's surface. `pouches` in `art/hero.py` casts a ray at the finished vest, jerkin or breastplate to find it. The same place in the air for all three was right for none of them.
+- **What goes over must cover what is under.** If plate goes over a leather bracer, make it wider than the bracer, all the way round.
+- **Skirts follow the thighs completely** by 20 cm below the belt (`swing`). At three quarters, a raised knee comes through.
+- **What goes round the trunk follows the trunk.** Left to find the closest skin, the sides of a belt find the hands. Use `trunk`.
+- **Rigid things follow one bone.** Joints get their own cup, which overlaps both neighbors.
+- **Look at it moving**: `run`, `sprint`, `kick`, `kneelUp` and `slash`, for every outfit it can be worn with. Standing still proves nothing.
+
+## Pieces
+
+The hero is many meshes on one skeleton in `hero.glb`, and `dressHero` in `src/client/scene/hero.ts` shows those whose names it is given. A thing for the right hand is drawn once along its own axes with `Held`, placed in the fist, and named for what the game calls it: the piece `hammer` shows when the hero is `holding` a `hammer`. A thing that is also carried has another piece for that: `axe`, and `axe_back`.
+
+## What it may cost
+
+| | Triangles | Packed file |
+| --- | --- | --- |
+| Goblin, wolf, spider, or anything else met in numbers | 16,000 to 21,000 | 0.6 to 0.9 MB |
+| A big one, met alone (the ogre) | 29,000 | 1.0 MB |
+| Someone met face to face and close up (the mage) | 85,000 | 1.8 MB |
+| The hero's body in the heaviest outfit: face, clothes, plate and helm | 74,000 | |
+| A set of armor | 10,000 to 31,000 | |
+| Something held | 800 to 2,600; the shield 4,500 | |
+| Everything the hero can wear or carry, 32 pieces | 183,000 | 4.7 MB |
+
+Every body also gets a `_far` version from `pack-models`, with about a quarter of the triangles or fewer, for when it is some way off. It is made automatically, but look at it. The frame rate on a real phone has not been measured, so treat these as ceilings rather than room to grow into.
+
+## How it moves
+
+- **Start from a recording.** A body posed only by sine waves looks like a robot, however carefully they are tuned. [Mixamo](https://www.mixamo.com) has the most clips and needs an Adobe account. Quaternius' [Universal Animation Library](https://opengameart.org/content/universal-animation-library) is CC0 and needs nothing. `art/mixamo.py` bakes either onto our bones; how is at the top of the file. Keep the originals out of the repo.
+- **Then put the hands where they belong.** A recording doesn't know where the counter is. Pose the body from the clip first, then reach from there to whatever is touched, and let go again when it isn't (`place` in `src/client/scene/Shop.tsx`).
+- **Nothing starts or stops at once, and not all of it together.** The eyes and head lead, the trunk follows, and a hand travels in an arc.
+- **Never the same twice in a row.** Change from one clip to another, or its mirror image, before a loop is noticed.
+- **What belongs together shares a cause.** While the mage talks, his jaw and his nods come from the same made-up syllables.
+- **Four and eight legs** are worked out in code, planting each foot: `wolf.ts` and `spider.ts`.
+
+## Before calling it done
+
+- [ ] It reads at 8 m, by day and by firelight: `npm run look`
+- [ ] All four sides, and close up: `npm run model`
+- [ ] Nothing pokes through, in every outfit, in `run`, `sprint`, `kick` and `kneelUp`
+- [ ] Every color says what it is the color of
+- [ ] Hands close round what they hold
+- [ ] It is within what it may cost, or there is a reason
+- [ ] The `_far` version still has the outline
+- [ ] Models that share a helper you changed are as they were, or better
+- [ ] `npm test`, `npm run build` and `npm run test:e2e`
