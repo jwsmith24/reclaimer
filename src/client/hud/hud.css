@@ -1975,50 +1975,20 @@ button.tool {
   font-size: 13px;
   opacity: 0.8;
 }
-/* What brings you there: a few words, and a notice nailed to a door. */
-.intro.reading {
-  background: #0b0906;
+/* What brings you there: a few words on black, which go before his shop comes up out of it. */
+.intro.story {
+  background: #000;
 }
-.intro.reading .intro-choices {
+.intro.story .intro-card {
+  transition: opacity 0.9s ease;
+}
+.intro.story.told .intro-card {
   opacity: 0;
-  animation: intro-line 1.4s ease-out 3s forwards;
 }
-.intro-notice {
-  position: relative;
-  box-sizing: border-box;
-  width: min(360px, 82vw);
-  margin: 26px auto 0;
-  padding: 26px 26px 18px;
-  color: #33230f;
-  text-shadow: none;
-  background: radial-gradient(ellipse at 40% 30%, #e3cf9f 0%, #cfb67f 70%, #a98c56 100%);
-  box-shadow: 0 6px 22px #000;
-  transform: rotate(-1.4deg);
-  opacity: 0;
-  animation: intro-line 1.6s ease-out 1.6s forwards;
-}
-.intro-notice::before {
-  content: '';
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  width: 11px;
-  height: 11px;
-  margin-left: -5px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #a8a096, #2c2722 70%);
-  box-shadow: 1px 3px 3px rgba(0, 0, 0, 0.5);
-}
-.intro-notice h2 {
-  margin: 6px 0 10px;
-  font-size: 27px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-}
-.intro-notice p {
-  margin: 0 0 9px;
-  font-size: 16px;
-  line-height: 1.4;
+.intro.story .intro-line {
+  font-size: 21px;
+  margin: 0 0 26px;
+  text-wrap: balance;
 }
 /* In the shop he stands behind the counter, and what he says is along the bottom. */
 .intro.talk {

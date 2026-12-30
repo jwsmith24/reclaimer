@@ -12,7 +12,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-You are an adventurer who came to town for work and found a notice on the door of a famous magic shop. The mage inside takes your name (leave it blank to stay the Adventurer), tells you that the Thornwood is the interview and what to bring back from it, and gives you a camp in a bottle. Then he opens his gate, and you step through it and out into an empty clearing. Pull the cork there: the campfire, a tent, a chest, a map table and the crate you send things home in come out of it. You have a worn blade, a borrowed hatchet and an order to fill. Chop wood from the young pines, build a forge, and make an iron axe, which is what it takes to chop an old pine.
+You are an adventurer who came to town for work and heard that a famous mage was hiring. That much goes by in a few lines on black (press anything to go on), and then you are in his shop. He takes your name (leave it blank to stay the Adventurer), tells you that the Thornwood is the interview and what to bring back from it, and gives you a camp in a bottle. Then he opens his gate, and you step through it and out into an empty clearing. Pull the cork there: the campfire, a tent, a chest, a map table and the crate you send things home in come out of it. You have a worn blade, a borrowed hatchet and an order to fill. Chop wood from the young pines, build a forge, and make an iron axe, which is what it takes to chop an old pine.
 
 Heartwood is in the pines that bleed amber, far to the north. Put it in the crate by the gate, which wakes the gate and sends it through, or keep some, since it makes the best axe there is. When all twelve have gone through, he sends you the Restless Hammer.
 

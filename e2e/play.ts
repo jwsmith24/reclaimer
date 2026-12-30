@@ -99,7 +99,7 @@ export class Play {
 
   /** From the door of the shop to the far side of the gate. */
   async takeOn(name = '') {
-    await this.press(this.page.getByRole('button', { name: 'Go in' }));
+    await this.press(this.page.locator('.intro.story'));
     // Not waiting for him to look up
     await this.press(this.page.locator('.intro.talk.ready'));
     await this.page.locator('#player-name').fill(name);

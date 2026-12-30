@@ -74,10 +74,9 @@ test('a new game starts in the mage’s shop and goes through his gate, which an
   await page.goto('/');
   await play.wake();
   await play.press(page.getByRole('button', { name: 'New Game' }));
-  await expect(page.locator('.intro')).toContainText('Help Wanted');
-  await play.press(page.getByRole('button', { name: 'Go in' }));
-  // He looks up by himself, sooner or later.
-  await expect(page.locator('.intro.ready')).toContainText('about the notice', { timeout: 20_000 });
+  await expect(page.locator('.intro.story')).toContainText('he’s hiring');
+  // What brings you there goes by itself, and he looks up by himself, sooner or later.
+  await expect(page.locator('.intro.ready')).toContainText('about the job', { timeout: 30_000 });
   await expect(page.locator('#player-name')).toHaveAttribute('placeholder', 'Adventurer');
   await page.locator('#player-name').fill('Ash');
   await play.press(page.locator('.intro-sign button'));

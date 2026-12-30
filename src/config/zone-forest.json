@@ -1,14 +1,13 @@
 {
   "name": "Thornwood",
   "intro": {
-    "notice": {
-      "before": "Everyone has heard of the magic shop on Lantern Lane. Its swords hum, its boots never get wet, and kings wait their turn like anybody else. You came to town looking for work, and this morning there was a notice on the shop’s door.",
-      "title": "Help Wanted",
-      "lines": ["Adventurer needed, to fetch unusual materials from unusual places.", "Must be handy with an axe. Must not mind weather, wolves, or being somewhere else entirely.", "Paid in enchanted goods. Ask inside."],
-      "answer": "Go in"
-    },
+    "before": [
+      "The best magic items in the kingdom all come from one mage.",
+      "Nobody knows where he gets the materials.",
+      "Today he’s hiring, and you could use the work."
+    ],
     "says": {
-      "hire": "Ah, you’re here about the notice. The last three read it and kept walking. What do I call you?",
+      "hire": "Ah, you’re here about the job. The last three took one look at the gate and left. What do I call you?",
       "job": "{name}. Good. The job’s simple. I open a gate to another world, you go and get what’s on the list, and you come back. It’s the last part people have trouble with.",
       "world": "Not so fast. This is the interview. I’m sending you to the Thornwood, which is one big old forest with wolves in it. And goblins. And an ogre, if he’s still about.",
       "why": "Three redcaps, twelve heartwood from the pines that glow, and eight dark iron from the old mine. I don’t need them for anything. I’d just like to see if you can go and get some things and not die.",
