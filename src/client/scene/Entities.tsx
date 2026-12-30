@@ -770,14 +770,15 @@ const IRON = new THREE.Color('#3d3f44');
 const IRON_RUST = new THREE.Color('#44291d');
 /** Dark iron shows blue in the dark, so it is known from a way off. */
 const DARK_ORE = new THREE.MeshLambertMaterial({ flatShading: true, emissive: '#1d2f66', emissiveIntensity: 0.55 });
-/** By the light of the lava there is no call for it to show so much. */
-const DARK_ORE_LIT = new THREE.MeshLambertMaterial({ flatShading: true, emissive: '#1d2f66', emissiveIntensity: 0.12 });
+/** Ember is still hot in the middle. */
+const EMBER_ORE = new THREE.MeshLambertMaterial({ flatShading: true, emissive: '#a8320a', emissiveIntensity: 0.6 });
+const EMBER = new THREE.Color('#4a2418');
 const DARK_IRON = new THREE.Color('#2b3142');
 const ORE_LUMP = new THREE.DodecahedronGeometry(0.24);
 
 /** Lumps of ore, each dropped straight down onto the rock so that none float. */
-function oreLumps(count: number, turn: number, rocks: THREE.Object3D, dark: boolean, lit: boolean) {
-  const lumps = new THREE.InstancedMesh(ORE_LUMP, !dark ? ORE : lit ? DARK_ORE_LIT : DARK_ORE, count);
+function oreLumps(count: number, turn: number, rocks: THREE.Object3D, kind: NodeEntity['nodeType']) {
+  const lumps = new THREE.InstancedMesh(ORE_LUMP, kind === 'ember' ? EMBER_ORE : kind === 'darkIron' ? DARK_ORE : ORE, count);
   const o = new THREE.Object3D();
   const ray = new THREE.Raycaster();
   const down = new THREE.Vector3(0, -1, 0);
@@ -793,7 +794,7 @@ function oreLumps(count: number, turn: number, rocks: THREE.Object3D, dark: bool
     o.scale.set(1, 1.25, 0.9).multiplyScalar(i % 2 ? 1.125 : 0.875);
     o.updateMatrix();
     lumps.setMatrixAt(i, o.matrix);
-    lumps.setColorAt(i, dark ? DARK_IRON : i % 5 === 3 ? IRON_RUST : IRON);
+    lumps.setColorAt(i, kind === 'ember' ? EMBER : kind === 'darkIron' ? DARK_IRON : i % 5 === 3 ? IRON_RUST : IRON);
   }
   lumps.computeBoundingSphere();
   lumps.castShadow = true;
@@ -807,7 +808,7 @@ function NodeModel({ id }: { id: string }) {
   const depleted = useRef<THREE.Group>(null);
   const rocks = useRef<THREE.Group>(null);
   const { x, z } = node.pos;
-  const vein = node.nodeType === 'richOre' || node.nodeType === 'darkIron';
+  const vein = node.nodeType === 'richOre' || node.nodeType === 'darkIron' || node.nodeType === 'ember';
   const y = h(x, z);
   const rot = nodeTurn(x, z);
   /** The last blow: when, from where, and how much of the ore is left on it. */
@@ -827,7 +828,7 @@ function NodeModel({ id }: { id: string }) {
   useEffect(() => overlay.setPosition(id, x, y, z), [id, x, y, z]);
   useLayoutEffect(() => {
     if (!rocks.current) return;
-    const lumps = oreLumps(vein ? 12 : 9, rot, rocks.current, node.nodeType === 'darkIron', world.zoneAt(node.pos) === 'volcano');
+    const lumps = oreLumps(vein ? 12 : 9, rot, rocks.current, node.nodeType);
     const parent = full.current!;
     parent.add(lumps);
     Object.assign(struck.current, { lumps, whole: lumps.count });

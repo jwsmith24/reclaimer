@@ -21,7 +21,7 @@ import talkMoreClip from './clips/talkMore.json';
 import { useGltf } from './assets';
 import { Bottle } from './Bottle';
 import { geometryOf, OwnModel } from './Forest';
-import { MIDDLE, NOISE, Ring } from './Gate';
+import { MIDDLE, NOISE, Rift } from './Gate';
 
 /** Far from everything else. Inside the group, the counter and the gate are toward +z. */
 const AT: [number, number, number] = [0, 0, 600];
@@ -518,7 +518,7 @@ function Eyes({ shown }: { shown: boolean }) {
 const gateIsOpen = (now: number) => {
   const beat = uiStore.get().opening;
   const t = beat === 'gate' ? beatTime() - OPENING.waves : beat === 'through' ? 60 : -1;
-  return { awake: t > 0, waking: beat === 'gate' ? Math.min(1, beatTime() / OPENING.waves) : 0, through: t > 0 ? now - t * 1000 : -1e9 };
+  return { far: 'thornwood' as const, awake: t > 0, waking: beat === 'gate' ? Math.min(1, beatTime() / OPENING.waves) : 0, through: t > 0 ? now - t * 1000 : -1e9 };
 };
 
 /** What shines by itself is brightest in the middle, so that it looks round. */
@@ -559,7 +559,7 @@ export function Shop({ shown }: { shown: boolean }) {
       <pointLight position={[0.55, 2.5, -0.5]} color="#ffb068" intensity={10} distance={12} decay={1.2} />
       <Mage />
       <group position={[GATE.x, 0, GATE.z]} rotation={[0, Math.PI, 0]}>
-        <Ring read={gateIsOpen} />
+        <Rift read={gateIsOpen} />
       </group>
     </group>
   );

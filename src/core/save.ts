@@ -208,6 +208,7 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       campUp: flags.campUp === true,
       orderFilled: flags.orderFilled === true,
       volcanoOpen: flags.volcanoOpen === true,
+      volcanoSeen: flags.volcanoSeen === true,
     },
     zone: s.zone === 'volcano' ? 'volcano' : 'thornwood',
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),

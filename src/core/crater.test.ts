@@ -122,11 +122,16 @@ describe('the lava', () => {
   });
 });
 
-it('ore from the crater goes in the bag', () => {
-  game.handle({ type: 'debug', entityId: p().id, action: { kind: 'giveTools', metal: 'iron' } });
-  const vein = Object.values(game.state.entities).find((e) => e.type === 'node' && e.nodeType === 'darkIron' && game.world.zoneAt(e.pos) === 'volcano') as NodeEntity;
-  p().pos = game.world.resolve({ x: vein.pos.x + 1, z: vein.pos.z - 1 }, 0.5);
-  game.handle({ type: 'interact', entityId: p().id, targetId: vein.id });
-  run(16);
-  expect(p().bag.some((s) => s?.item === 'darkIron')).toBe(true);
+it('ember takes a dark iron pickaxe', () => {
+  const vein = Object.values(game.state.entities).find((e) => e.type === 'node' && e.nodeType === 'ember') as NodeEntity;
+  const dig = (metal: 'iron' | 'darkIron') => {
+    game.handle({ type: 'debug', entityId: p().id, action: { kind: 'giveTools', metal } });
+    p().pos = game.world.resolve({ x: vein.pos.x + 1, z: vein.pos.z - 1 }, 0.5);
+    game.handle({ type: 'interact', entityId: p().id, targetId: vein.id });
+    run(15);
+  };
+  dig('iron');
+  expect(events).toContainEqual(expect.objectContaining({ type: 'error', message: 'You need a Dark Iron Pickaxe to mine this' }));
+  dig('darkIron');
+  expect(p().bag.some((s) => s?.item === 'ember')).toBe(true);
 });

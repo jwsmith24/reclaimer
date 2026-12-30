@@ -1480,35 +1480,7 @@ def bridge():
     save(b, "bridge", ground=False)
 
 
-def gate():
-    """A ring of old cut stone, half swallowed by the ground, that a person can walk through. Its runes are drawn by the client."""
-    b, rnd = Builder(), random.Random(91)
-    n, r, y0 = 15, 2.12, 1.5
-    for k in range(n):
-        a = (k + 0.5) / n * math.tau
-        if math.sin(a) * r + y0 < -0.5:
-            continue
-        out = rnd.uniform(-0.05, 0.07) + (0.1 if k == 4 else 0)
-        c = G(math.cos(a) * (r + out), y0 + math.sin(a) * (r + out), rnd.uniform(-0.04, 0.04))
-        start = len(b.v)
-        size = (math.tau * r / n * 1.02, rnd.uniform(0.62, 0.74), rnd.uniform(0.56, 0.68))
-        b.block(V((0, 0, 0)), size, STONE, rnd, wear=0.05, moss=0.5 if math.sin(a) > 0.2 else 0.15)
-        turn = Matrix.Rotation(math.pi / 2 - a + rnd.uniform(-0.03, 0.03), 3, "Y")
-        for i in range(start, len(b.v)):
-            b.v[i] = c + turn @ b.v[i]
-            b.n[i] = turn @ b.n[i]
-    # What holds it up, and what has fallen off
-    for s in (-1, 1):
-        for x, y, z, w, h, d in ((2.35, 0.25, 0, 1.0, 0.9, 1.15), (2.75, 0.05, 0.25, 0.7, 0.55, 0.8), (2.3, 0.95, -0.02, 0.62, 0.5, 0.8)):
-            b.block(G(s * x, y, z * s), (w, d, h), STONE, rnd, rnd.uniform(-0.12, 0.12), 0.08, 0.6)
-    for x, z, q in ((-1.75, 1.15, 0.42), (2.1, -1.2, 0.5), (3.3, 0.9, 0.3)):
-        b.block(G(x, 0.08, z), (q * 1.3, q, q * 0.8), STONE, rnd, rnd.uniform(0, 3), 0.1, 0.5)
-    # A worn step to come down on
-    b.block(G(0, -0.09, 0), (2.5, 1.5, 0.24), STONE, rnd, 0.0, 0.05, 0.2)
-    save(b, "gate", ground=False)
-
-
-ALL = (gate, camp_fire, chest, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, hammer, pack, workbench, map_table, mine, digging, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
+ALL = (camp_fire, chest, barrel, crates, sacks, road_wagon, road_wheel, road_camp, tents, lumber_yard, forge, study, leather, hammer, pack, workbench, map_table, mine, digging, mill, spoil, bones, signpost, strongbox, houses, store, bridge)
 # Every one starts from its own seed, so any can be made alone: name them after the script.
 for make in ALL:
     if not sys.argv[1:] or make.__name__ in sys.argv[1:]:

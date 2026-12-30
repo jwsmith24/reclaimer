@@ -1443,8 +1443,14 @@ export class Game {
     for (const c of [...structures, { ...order.parcel, id: 'parcel' }, { ...gate, id: 'gate' }]) this.state.entities[c.id].pos = this.here(c);
   }
 
-  /** There is something to do at the gate once it leads anywhere. */
+  /** Enough heartwood holds the gate open to somewhere farther off. */
   private openGate() {
+    const { flags, sent } = this.state;
+    const { count } = this.cfg.zone.order.lines.find((l) => l.material === 'heartwood')!;
+    if (!flags.volcanoOpen && (sent.heartwood ?? 0) >= count) {
+      flags.volcanoOpen = true;
+      this.emit({ type: 'notice', message: this.cfg.zone.gate.opens, tone: 'good' });
+    }
     (this.entity('gate') as StructureEntity).spent = !this.state.flags.volcanoOpen;
   }
 
@@ -1463,6 +1469,7 @@ export class Game {
     // It would only take you back to where you have just come from.
     this.state.waymark = null;
     this.moveCamp(this.state.zone === 'volcano' ? 'thornwood' : 'volcano');
+    if (this.state.zone === 'volcano') this.state.flags.volcanoSeen = true;
     p.targetId = null;
     const { pos, yaw } = this.atGate();
     this.placePlayer(p, pos, yaw);
@@ -1525,6 +1532,7 @@ export class Game {
     this.clearSites();
     this.emit({ type: 'orderFilled', material });
     this.emit({ type: 'notice', message: this.cfg.zone.order.parcel.coming, tone: 'good' });
+    this.openGate();
   }
 
   private startParcel(p: PlayerEntity, s: StructureEntity) {
@@ -1750,7 +1758,7 @@ export class Game {
   private beginGather(p: PlayerEntity, nc: NodeConfig, what: Pick<Cast, 'targetId' | 'treeIndex'>) {
     if (p.cast) return this.error(p, 'Another action is in progress');
     if (bagSpaceFor(p.bag, nc.material, this.cfg.player.stackSize) <= 0) return this.error(p, 'Bag full');
-    if ((nc.pickTier ?? 1) > pickTier(p, this.cfg)) return this.error(p, 'You need an Iron Pickaxe to mine this');
+    if ((nc.pickTier ?? 1) > pickTier(p, this.cfg)) return this.error(p, `You need ${nc.pickTier === 3 ? 'a Dark Iron Pickaxe' : 'an Iron Pickaxe'} to mine this`);
     if (nc.blows) {
       const key = what.treeIndex !== undefined ? treeKey(what.treeIndex) : what.targetId!;
       // Whatever has been cut stays cut.
@@ -2066,6 +2074,7 @@ export class Game {
         for (const x of SUPPLIES) this.state.stash[x] += 5;
         this.state.stash.heartwood += 20;
         this.state.stash.darkIron += 20;
+        this.state.stash.ember += 20;
         this.emit({ type: 'notice', message: 'Debug: materials added to the stash.', tone: 'info' });
         return;
       case 'killTarget': {

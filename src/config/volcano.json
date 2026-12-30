@@ -32,14 +32,14 @@
     { "type": "rock", "x": -54.2, "z": 70.0 },
     { "type": "richOre", "x": -24.7, "z": 115.0 },
     { "type": "richOre", "x": 28.4, "z": 109.0 },
-    { "type": "darkIron", "x": 42.6, "z": 56.1 },
-    { "type": "darkIron", "x": 5.2, "z": 28.5 },
-    { "type": "darkIron", "x": -27.0, "z": 41.3 },
+    { "type": "ember", "x": 42.6, "z": 56.1 },
+    { "type": "ember", "x": 5.2, "z": 28.5 },
+    { "type": "ember", "x": -27.0, "z": 41.3 },
     { "type": "richOre", "x": -34.6, "z": 81.2 },
-    { "type": "darkIron", "x": 13.5, "z": 98.7 },
-    { "type": "darkIron", "x": 26.3, "z": 84.5 },
-    { "type": "darkIron", "x": 23, "z": 64 },
+    { "type": "ember", "x": 13.5, "z": 98.7 },
+    { "type": "ember", "x": 26.3, "z": 84.5 },
+    { "type": "ember", "x": 23, "z": 64 },
     { "type": "richOre", "x": 15, "z": 52 },
-    { "type": "darkIron", "x": -22, "z": 60 }
+    { "type": "ember", "x": -22, "z": 60 }
   ]
 }

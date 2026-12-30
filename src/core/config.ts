@@ -417,7 +417,7 @@ export interface ZoneConfig {
   respawnPoint: { x: number; z: number };
   /** The way in from the mage's shop, and which way it faces. */
   /** `out` is how far in front of it you find yourself. */
-  gate: { x: number; z: number; yaw: number; out: number; name: string; seconds: number; campFirst: string };
+  gate: { x: number; z: number; yaw: number; out: number; name: string; seconds: number; campFirst: string; opens: string };
   /** What the mage wants from here. `note` comes in the crate with the `gift` for a line, and `thanks` is said when all of it has gone. */
   order: {
     thanks: string;

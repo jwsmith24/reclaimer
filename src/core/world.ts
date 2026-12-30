@@ -159,7 +159,7 @@ export class World {
     for (const n of [...zone.nodes, ...mine.nodes, ...veins.map((n) => ({ ...n, x: n.x + shift.x, z: n.z + shift.z }))]) {
       if (n.type === 'tree') this.circles.push({ x: n.x, z: n.z, r: 0.6 });
       if (n.type === 'rock') this.circles.push({ x: n.x, z: n.z, r: 0.9 });
-      if (n.type === 'richOre' || n.type === 'darkIron') this.circles.push({ x: n.x, z: n.z, r: 1.2 });
+      if (n.type === 'richOre' || n.type === 'darkIron' || n.type === 'ember') this.circles.push({ x: n.x, z: n.z, r: 1.2 });
     }
     this.streams = [];
     for (const { way, pond } of zone.streams) this.streams.push(this.runStream(way, pond));
@@ -181,8 +181,8 @@ export class World {
     block({ x: order.parcel.x, z: order.parcel.z, r: 0.75, of: 'parcel' });
     // Old trees in the forest, and columns of rock on the volcano
     for (const t of town.trees) block(t);
-    // The stones either side of the gate
-    for (const side of [-1.7, 1.7]) block({ x: gate.x + Math.cos(gate.yaw) * side, z: gate.z - Math.sin(gate.yaw) * side, r: 0.6 });
+    // The rift itself. One goes in when it is open, and not by walking into it.
+    block({ x: gate.x, z: gate.z, r: 0.45 });
     this.boxes.push(...town.solid.map((b) => ({ ...moved(b, by), of: b.of })));
   }
 

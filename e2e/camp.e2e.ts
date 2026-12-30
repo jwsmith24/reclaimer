@@ -457,7 +457,7 @@ test('it is hot on the floor of the crater, and there is ore to be had there', a
     const { game } = window.__reclaimer;
     // Time enough, whenever the lava last rose
     game.cfg.zone.volcano.swell.by = 0;
-    game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'giveTools', metal: 'iron' } });
+    game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'giveTools', metal: 'darkIron' } });
     game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'craterFloor' } });
   });
   await expect(page.locator('.zone-label')).toContainText('The Volcano');
@@ -465,9 +465,9 @@ test('it is hot on the floor of the crater, and there is ore to be had there', a
   await page.evaluate(() => {
     const { game } = window.__reclaimer;
     const all = Object.values(game.state.entities);
-    const vein = all.find((e) => e.type === 'node' && e.nodeType === 'darkIron' && e.pos.z < -500 && Math.hypot(e.pos.x - 23, e.pos.z + 936) < 1)!;
+    const vein = all.find((e) => e.type === 'node' && e.nodeType === 'ember' && e.pos.z < -500 && Math.hypot(e.pos.x - 23, e.pos.z + 936) < 1)!;
     game.placePlayer(game.state.entities['player-1'] as Parameters<typeof game.placePlayer>[0], { x: vein.pos.x - 2, z: vein.pos.z }, Math.PI / 2);
     game.handle({ type: 'interact', entityId: 'player-1', targetId: vein.id });
   });
-  await expect.poll(async () => (await play.state()).bag.join(), { timeout: 20_000 }).toContain('darkIron');
+  await expect.poll(async () => (await play.state()).bag.join(), { timeout: 20_000 }).toContain('ember');
 });

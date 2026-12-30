@@ -210,7 +210,7 @@ function Contacts() {
   useEffect(() => {
     const lay = () => {
       const trees = world.trees.map((t) => ({ x: t.x, z: t.z, r: 0.75 * t.scale }));
-      const nodes = world.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: { tree: 0.3, oldTree: 0.75, heartPine: 0.75, herb: 0.2, redcap: 0.2, glowcap: 0.2, rock: 1.1, richOre: 1.5, darkIron: 1.5 }[n.type] }));
+      const nodes = world.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: { tree: 0.3, oldTree: 0.75, heartPine: 0.75, herb: 0.2, redcap: 0.2, glowcap: 0.2, rock: 1.1, richOre: 1.5, darkIron: 1.5, ember: 1.5 }[n.type] }));
       // The volcano's ground doesn't show them.
       if (world.zoneAt(controller.pos) === 'volcano') return;
       return layContacts(['above', 'camp'].flatMap((part) => standing(scene.getObjectByName(part)!, ['work', 'unbuilt'])), [...trees, ...nodes], (x, z) => world.heightAt(x, z));
