@@ -3,5 +3,43 @@
   "title": "The Volcano",
   "shift": { "x": 0, "z": -1000 },
   "ledge": { "minX": -12, "maxX": 12, "minZ": -10, "maxZ": 4 },
-  "crater": { "x": 0, "z": 70 }
+  "apron": { "minX": -8, "maxX": 3, "minZ": 4, "maxZ": 17 },
+  "crater": { "x": 0, "z": 70 },
+  "swell": {
+    "low": 36,
+    "up": 7,
+    "high": 10,
+    "down": 6,
+    "by": 2.75,
+    "warnSeconds": 8,
+    "warnBelow": -24.5,
+    "coming": "The lava is about to rise. Get up the path, or onto the high rock.",
+    "over": "The lava is going down again."
+  },
+  "heat": {
+    "camp": -0.35,
+    "rim": -0.12,
+    "rimAbove": -10.7,
+    "path": [0.004, 0.015],
+    "floor": 0.04,
+    "hurts": 0.12,
+    "lavaHurts": 0.6,
+    "warnAt": 0.75,
+    "warning": "It’s too hot down here. Get back up the path before you burn."
+  },
+  "nodes": [
+    { "type": "rock", "x": -38.6, "z": 28.9 },
+    { "type": "rock", "x": -54.2, "z": 70.0 },
+    { "type": "richOre", "x": -24.7, "z": 115.0 },
+    { "type": "richOre", "x": 28.4, "z": 109.0 },
+    { "type": "ember", "x": 42.6, "z": 56.1 },
+    { "type": "ember", "x": 5.2, "z": 28.5 },
+    { "type": "ember", "x": -27.0, "z": 41.3 },
+    { "type": "richOre", "x": -34.6, "z": 81.2 },
+    { "type": "ember", "x": 13.5, "z": 98.7 },
+    { "type": "ember", "x": 26.3, "z": 84.5 },
+    { "type": "ember", "x": 23, "z": 64 },
+    { "type": "richOre", "x": 15, "z": 52 },
+    { "type": "ember", "x": -22, "z": 60 }
+  ]
 }

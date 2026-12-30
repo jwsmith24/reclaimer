@@ -30,7 +30,8 @@ import type {
 } from './types';
 import { EQUIP_SLOTS, isFood, isGear, isMaterial, isPotion, isStored, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { makeSave, type Save } from './save';
-import { dist, forward, inRect, isFacing, mulberry32, World, yawTo } from './world';
+import { heatAt } from './volcano';
+import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
 
@@ -274,7 +275,7 @@ export class Game {
     else if (below === 'mine') this.enterMine(p);
     else {
       // The hero and the camp are never on different sides of the gate.
-      const there = this.world.zoneAt(hero.pos) === state.zone && this.world.walkable.some((r) => inRect(hero.pos, r));
+      const there = this.world.zoneAt(hero.pos) === state.zone && this.world.canWalk(hero.pos);
       const home = this.home();
       this.placePlayer(p, there ? hero.pos : home.pos, there ? hero.yaw : home.yaw);
       this.emit({ type: 'travelled', entityId: p.id });
@@ -534,6 +535,7 @@ export class Game {
     }
 
     this.exploreAround(p.pos);
+    if (this.updateHeat(p, dt)) return;
 
     const { ridge } = this.cfg.zone;
     if (dist(p.pos, ridge) < 8 && now - this.lastRidgeNoticeAt > 10000) {
@@ -976,6 +978,33 @@ export class Game {
     if (ridge) ridge.status = 'teaser';
   }
 
+  /** The lava rises, and it gets hot down there. Whether it was the end of you. */
+  private updateHeat(p: PlayerEntity, dt: number): boolean {
+    const { heat, swell } = this.cfg.zone.volcano;
+    const { now } = this.state;
+    const there = this.world.zoneAt(p.pos) === 'volcano';
+    const safe = !there || (this.state.flags.campUp && this.world.inTown(p.pos));
+    const y = there ? this.world.heightAt(p.pos.x, p.pos.z) : 0;
+    const was = p.heat;
+    p.heat = Math.min(1, Math.max(0, p.heat + (safe ? heat.camp : heatAt(y, heat)) * dt));
+    if (!there) return false;
+    const { level, risesIn } = this.world.lavaAt(now);
+    if (y < swell.warnBelow) {
+      const before = this.world.lavaAt(now - dt * 1000).risesIn;
+      if (risesIn <= swell.warnSeconds && before > swell.warnSeconds) this.emit({ type: 'notice', message: swell.coming, tone: 'warn' });
+      if (before < risesIn) this.emit({ type: 'notice', message: swell.over, tone: 'good' });
+    }
+    if (p.heat >= heat.warnAt && was < heat.warnAt) this.emit({ type: 'notice', message: heat.warning, tone: 'warn' });
+    const share = y < level ? heat.lavaHurts : p.heat >= 1 ? heat.hurts : 0;
+    if (!share) return false;
+    p.hp -= p.maxHp * share * dt;
+    // Nothing mends while it burns.
+    p.lastCombatAt = now;
+    if (p.hp > 0) return false;
+    this.killPlayer(p);
+    return true;
+  }
+
   private killPlayer(p: PlayerEntity) {
     const now = this.state.now;
     const deathPos = { ...p.pos };
@@ -1010,6 +1039,7 @@ export class Game {
     p.cast = null;
     p.targetId = null;
     p.auras = [];
+    p.heat = 0;
     p.sprinting = false;
     p.deaths++;
     this.state.waymark = null;
@@ -1413,8 +1443,14 @@ export class Game {
     for (const c of [...structures, { ...order.parcel, id: 'parcel' }, { ...gate, id: 'gate' }]) this.state.entities[c.id].pos = this.here(c);
   }
 
-  /** There is something to do at the gate once it leads anywhere. */
+  /** Enough heartwood holds the gate open to somewhere farther off. */
   private openGate() {
+    const { flags, sent } = this.state;
+    const { count } = this.cfg.zone.order.lines.find((l) => l.material === 'heartwood')!;
+    if (!flags.volcanoOpen && (sent.heartwood ?? 0) >= count) {
+      flags.volcanoOpen = true;
+      this.emit({ type: 'notice', message: this.cfg.zone.gate.opens, tone: 'good' });
+    }
     (this.entity('gate') as StructureEntity).spent = !this.state.flags.volcanoOpen;
   }
 
@@ -1433,6 +1469,7 @@ export class Game {
     // It would only take you back to where you have just come from.
     this.state.waymark = null;
     this.moveCamp(this.state.zone === 'volcano' ? 'thornwood' : 'volcano');
+    if (this.state.zone === 'volcano') this.state.flags.volcanoSeen = true;
     p.targetId = null;
     const { pos, yaw } = this.atGate();
     this.placePlayer(p, pos, yaw);
@@ -1495,6 +1532,7 @@ export class Game {
     this.clearSites();
     this.emit({ type: 'orderFilled', material });
     this.emit({ type: 'notice', message: this.cfg.zone.order.parcel.coming, tone: 'good' });
+    this.openGate();
   }
 
   private startParcel(p: PlayerEntity, s: StructureEntity) {
@@ -1720,7 +1758,7 @@ export class Game {
   private beginGather(p: PlayerEntity, nc: NodeConfig, what: Pick<Cast, 'targetId' | 'treeIndex'>) {
     if (p.cast) return this.error(p, 'Another action is in progress');
     if (bagSpaceFor(p.bag, nc.material, this.cfg.player.stackSize) <= 0) return this.error(p, 'Bag full');
-    if ((nc.pickTier ?? 1) > pickTier(p, this.cfg)) return this.error(p, 'You need an Iron Pickaxe to mine this');
+    if ((nc.pickTier ?? 1) > pickTier(p, this.cfg)) return this.error(p, `You need ${nc.pickTier === 3 ? 'a Dark Iron Pickaxe' : 'an Iron Pickaxe'} to mine this`);
     if (nc.blows) {
       const key = what.treeIndex !== undefined ? treeKey(what.treeIndex) : what.targetId!;
       // Whatever has been cut stays cut.
@@ -2036,6 +2074,7 @@ export class Game {
         for (const x of SUPPLIES) this.state.stash[x] += 5;
         this.state.stash.heartwood += 20;
         this.state.stash.darkIron += 20;
+        this.state.stash.ember += 20;
         this.emit({ type: 'notice', message: 'Debug: materials added to the stash.', tone: 'info' });
         return;
       case 'killTarget': {
@@ -2088,6 +2127,13 @@ export class Game {
         if (p.cast) this.cancelCast(p, null);
         // Whatever was chasing you goes home, so you arrive to a fresh fight or a quiet camp.
         this.shakeOffEnemies(p);
+        if (a.to === 'craterFloor') {
+          this.state.flags.volcanoOpen = true;
+          this.openGate();
+          this.moveCamp('volcano');
+          const { shift, crater } = this.cfg.zone.volcano;
+          return this.placePlayer(p, { x: crater.x + shift.x + 20, z: crater.z + shift.z + 1 }, -Math.PI / 2);
+        }
         // Everywhere else there is to go is in the forest, and the camp comes along.
         if (a.to !== 'base') this.moveCamp('thornwood');
         const base = this.here(this.cfg.zone.respawnPoint);

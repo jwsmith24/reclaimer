@@ -201,6 +201,19 @@ button.glow {
 .bar.energy .bar-fill {
   background: linear-gradient(#f5dc6a, var(--energy));
 }
+.bar.heat {
+  height: 14px;
+}
+.bar.heat .bar-text {
+  line-height: 12px;
+  font-size: 10px;
+}
+.bar.heat .bar-fill {
+  background: linear-gradient(#ff9a4a, #c23a12);
+}
+.bar.heat.hot {
+  border-color: #ffb060;
+}
 .bar.cast .bar-fill {
   background: linear-gradient(#f5d26a, #d49a2a);
   transition: none;
@@ -1723,6 +1736,14 @@ button.tool {
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse at 50% 55%, transparent 45%, rgba(10, 11, 13, 0.5) 100%);
+}
+/* As much of it as there is heat */
+.heat-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, transparent 50%, rgba(214, 74, 16, 0.5) 100%);
+  transition: opacity 0.4s linear;
 }
 .combat-flash {
   position: absolute;

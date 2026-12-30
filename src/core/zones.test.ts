@@ -54,6 +54,25 @@ describe('the gate', () => {
     expect(thing('gate').spent).toBe(false);
   });
 
+  it('goes on to the volcano once the mage has his heartwood, in an old save too', () => {
+    does({ kind: 'buildCamp' });
+    game.state.stash.heartwood = 12;
+    p().pos = game.world.resolve({ x: thing('crate').pos.x + 1.5, z: thing('crate').pos.z }, 0.5);
+    game.handle({ type: 'send', entityId: p().id, material: 'heartwood', count: 11 });
+    expect(game.state.flags.volcanoOpen).toBe(false);
+    game.handle({ type: 'send', entityId: p().id, material: 'heartwood', count: 1 });
+    expect(game.state.flags.volcanoOpen).toBe(true);
+    expect(thing('gate').spent).toBe(false);
+    const old = JSON.parse(JSON.stringify(game.save()));
+    delete old.flags.volcanoOpen;
+    const save = readSave({ ...old, version: 11 }, game.cfg);
+    if (typeof save === 'string') throw new Error(save);
+    game = new Game({ clock: () => now, seed: 1 });
+    game.load(save);
+    expect(game.state.flags.volcanoOpen).toBe(true);
+    expect(thing('gate').spent).toBe(false);
+  });
+
   it('will not have you leave your camp behind', () => {
     does({ kind: 'openVolcano' });
     does({ kind: 'buildCamp' });
@@ -150,7 +169,7 @@ describe('the volcano', () => {
   });
 
   it('is nowhere near anything in the forest', () => {
-    for (const e of Object.values(game.state.entities)) expect(game.world.zoneAt(e.pos), e.id).toBe('thornwood');
+    for (const e of Object.values(game.state.entities)) if (e.type !== 'node') expect(game.world.zoneAt(e.pos), e.id).toBe('thornwood');
     expect(game.world.inTown(moved({ x: 0, z: 2 }))).toBe(false);
     expect(game.world.inTown(moved({ x: 0, z: -20 }))).toBe(true);
     const wolf = Object.values(game.state.entities).find((e) => e.type === 'enemy') as EnemyEntity;

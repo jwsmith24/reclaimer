@@ -7,8 +7,8 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'mudwhisker' | 'trout' | 'moonfin';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'mudwhisker', 'trout', 'moonfin'];
+export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'ember' | 'mudwhisker' | 'trout' | 'moonfin';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'ember', 'mudwhisker', 'trout', 'moonfin'];
 
 /** What the player gets better at by doing it. It goes with them wherever they go. */
 export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting', 'alchemy', 'fishing'] as const;
@@ -79,7 +79,7 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' |
 /** `oldTree` is the decor forest (world.trees), and `heartPine` the best of it. Neither appears as a node entity. */
 /** Picked by hand, and no obstacle. */
 export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 'glowcap';
-export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'oldTree' | 'heartPine';
+export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'ember' | 'oldTree' | 'heartPine';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider' | 'woodSpider';
 export type ShopId = 'forge' | 'workbench' | 'flask';
 export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate' | 'parcel' | 'gate';
@@ -155,6 +155,8 @@ export interface PlayerEntity extends BaseEntity {
   made: Wares[];
   auras: Aura[];
   deaths: number;
+  /** How hot it has got, from 0 to 1, which is more than anyone can take. Only the volcano does this. */
+  heat: number;
 }
 
 export type EnemyState = 'idle' | 'chase' | 'attack' | 'flee' | 'reset' | 'dead';
@@ -269,7 +271,7 @@ export interface GameState {
   /** Felled decor trees: index into world.trees -> the timestamp it regrows. */
   felledTrees: Record<number, number>;
   map: MapState;
-  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; waystoneFound: boolean; campUp: boolean; orderFilled: boolean; /** The mage's gate goes on to the volcano. */ volcanoOpen: boolean };
+  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; waystoneFound: boolean; campUp: boolean; orderFilled: boolean; /** The mage's gate goes on to the volcano. */ volcanoOpen: boolean; /** Has been there. */ volcanoSeen: boolean };
   /** Where the camp is, or would be if the bottle were opened. It goes wherever the player does. */
   zone: ZoneId;
   /** What had been built, by id, while the camp is back in its bottle. */
@@ -351,7 +353,7 @@ export type DebugAction =
   /** The fire lit and everything put up. */
   | { kind: 'buildCamp' }
   | { kind: 'giveXp' }
-  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'insideMine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'tomb' | 'spiderRocks' };
+  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'insideMine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'tomb' | 'spiderRocks' | 'craterFloor' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
 export type DebugGearSet = 'wolfhide' | 'iron';

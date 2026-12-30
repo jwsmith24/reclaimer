@@ -888,7 +888,8 @@
     "out": 5.5,
     "name": "The Mage’s Gate",
     "seconds": 1.8,
-    "campFirst": "Put your camp back in its bottle first, at the campfire"
+    "campFirst": "Put your camp back in its bottle first, at the campfire",
+    "opens": "The heartwood holds the gate open wider. It goes on to somewhere hot now."
   },
   "order": {
     "parcel": {
@@ -919,7 +920,7 @@
         "gift": "Restless Hammer",
         "flag": "orderFilled",
         "note": "Good wood. This hammer won’t hold still, so it may as well help.",
-        "brings": "It swings along with you at the forge. Forging takes 1 fewer hit. New recipe: Dark Iron Blade."
+        "brings": "It swings along with you at the forge. Forging takes 1 fewer hit. New recipe: Dark Iron Blade. The gate now goes on to a volcano."
       },
       {
         "material": "darkIron",

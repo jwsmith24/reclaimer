@@ -381,6 +381,17 @@ export function OreIcon() {
   );
 }
 
+export function EmberIcon() {
+  return (
+    <svg className="ore-icon" viewBox="0 0 24 24" aria-label="Ember ore">
+      <polygon points="4,17 3,11 7,5 14,3 20,7 21,14 17,20 9,21" fill="#2a1d1a" stroke="#130b09" strokeWidth="1" />
+      <polygon points="7,5 14,3 20,7 13,9" fill="#46302a" />
+      <path d="M5 13 L9 11 L12 14 L16 11 L20 13 M12 14 L11 19 M9 11 L10 7" fill="none" stroke="#e8641e" strokeWidth="1.7" strokeLinejoin="round" />
+      <polygon points="11,13 13,13 12,15.5" fill="#ffc266" />
+    </svg>
+  );
+}
+
 export function DarkIronIcon() {
   return (
     <svg className="ore-icon" viewBox="0 0 24 24" aria-label="Dark iron">

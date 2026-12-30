@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { canFellOldTrees } from '../../core/interact';
+import { canFellOldTrees, stockOf } from '../../core/interact';
 import { perksOf, pickTier } from '../../core/skills';
 import type { Material, StructureEntity } from '../../core/types';
 import { GIFT } from '../scene/delivery';
@@ -144,6 +144,28 @@ function OrderHint() {
   );
 }
 
+/** The gate goes on to somewhere new. What there is to do about that, until there is ember in hand. */
+function BeyondHint() {
+  const s = useGame((x) => x);
+  const p = localPlayer(s)!;
+  if (!s.flags.volcanoOpen || !s.flags.campUp || stockOf(s, p, 'ember')) return null;
+  const able = pickTier(p, config) >= config.nodes.ember.pickTier!;
+  if (s.zone === 'volcano')
+    return (
+      <div className="tracked">
+        <div className="tracked-name">The Volcano</div>
+        <div className="tracked-step">{able ? 'Mine the ember down in the crater' : 'Ember needs a Dark Iron Pickaxe. The old mine in the Thornwood has dark iron'}</div>
+      </div>
+    );
+  if (s.flags.volcanoSeen && !able) return null;
+  return (
+    <div className="tracked">
+      <div className="tracked-name">Beyond the Gate</div>
+      <div className="tracked-step">Pack up the camp at the fire, then step through the gate</div>
+    </div>
+  );
+}
+
 /** A crate from the mage is waiting. */
 function ParcelHint() {
   const waiting = useGame((s) => s.parcels.length > 0);
@@ -196,6 +218,7 @@ export function QuestTracker() {
       {open && (
         <>
           <ParcelHint />
+          <BeyondHint />
           <OrderHint />
           <CampHint />
           <PackHint />

@@ -28,6 +28,9 @@ const livingTarget = (s: GameState, p: PlayerEntity): EnemyEntity | null => {
 function workAt(s: GameState, p: PlayerEntity): Vec2 | null {
   const c = p.cast;
   if (c?.fishing) return c.fishing.at;
+  // A door, a lid, the gate
+  const opened = c?.kind === 'gather' && c.targetId ? s.entities[c.targetId] : undefined;
+  if (opened?.type === 'structure' && !c!.blows) return opened.pos;
   if (!c?.blows) return null;
   if (c.treeIndex !== undefined) return world.trees[c.treeIndex];
   const made = c.making && config.zone.structures.find((x) => x.id === c.targetId)?.work?.face;

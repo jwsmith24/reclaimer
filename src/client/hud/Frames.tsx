@@ -5,7 +5,7 @@ import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isPotion, isRel
 import { dist, isFacing } from '../../core/world';
 import { bestAxe, bestPick, pickTier, cooldownOf, potionShare } from '../../core/skills';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, totalArmor } from '../../core/interact';
-import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, CampBottleIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, DarkPickaxeIcon, DoorIcon, CampBottleIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, openFlask, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -77,6 +77,12 @@ export function PlayerFrame() {
         </div>
         <Bar value={p.hp} max={p.maxHp} cls="hp" />
         <Bar value={p.energy} max={p.maxEnergy} cls="energy" />
+        {p.heat > 0.02 && (
+          <div className={`bar heat ${p.heat >= config.zone.volcano.heat.warnAt ? 'hot' : ''}`}>
+            <div className="bar-fill" style={{ width: `${p.heat * 100}%` }} />
+            <div className="bar-text">Heat</div>
+          </div>
+        )}
         <div className="weapon-line">{p.equipment.mainHand ? MAT_NAME[p.equipment.mainHand] : 'Unarmed'}</div>
         <div className="auras">
           {p.auras.map((a) => (
@@ -88,6 +94,12 @@ export function PlayerFrame() {
       </div>
     </div>
   );
+}
+
+/** The edges of everything glow as it gets too hot. */
+export function HeatGlow() {
+  const heat = useGame((s) => Math.round((localPlayer(s)?.heat ?? 0) * 25) / 25);
+  return heat > 0.4 ? <div className="heat-glow" style={{ opacity: (heat - 0.4) / 0.6 }} /> : null;
 }
 
 /** Flashes a red vignette around the screen edge the moment something aggroes you. */
@@ -270,6 +282,7 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   silk: <SilkIcon />,
   heartwood: <HeartwoodIcon />,
   darkIron: <DarkIronIcon />,
+  ember: <EmberIcon />,
   arrow: <ArrowIcon />,
   huntersBow: <BowIcon />,
   goblinBow: <BowIcon wood="#6f6a4c" />,
@@ -313,6 +326,7 @@ const MAT_NAME = {
   silk: 'Spider Silk',
   heartwood: 'Heartwood',
   darkIron: 'Dark Iron',
+  ember: 'Ember Ore',
   mudwhisker: 'Mudwhisker',
   trout: 'Trout',
   moonfin: 'Moonfin',
@@ -624,7 +638,7 @@ function worldTip(e: Entity | undefined, tree: number | null): { title: string; 
       const nc = config.nodes[e.nodeType];
       return {
         title: e.name,
-        lines: [e.readyAt ? 'Nothing left here yet' : (nc.pickTier ?? 1) > pickTier(localPlayer()!, config) ? 'Needs an Iron Pickaxe' : `${nc.action} for ${MAT_NAME[nc.material].toLowerCase()}`],
+        lines: [e.readyAt ? 'Nothing left here yet' : (nc.pickTier ?? 1) > pickTier(localPlayer()!, config) ? (nc.pickTier === 3 ? 'Needs a Dark Iron Pickaxe' : 'Needs an Iron Pickaxe') : `${nc.action} for ${MAT_NAME[nc.material].toLowerCase()}`],
       };
     }
     if (e.type === 'bag') return { title: e.name, lines: ['Pick it up to get your items back'] };

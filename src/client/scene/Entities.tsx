@@ -6,8 +6,8 @@ import type { EnemySpecialConfig } from '../../core/config';
 import { footstep, heavyStep, picking } from '../audio/effects';
 import { ARRIVAL, controller } from '../controller';
 import { overlay } from '../overlay';
-import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
-import { clickable, MIST_END, smoothing, useEntityIds, view } from './common';
+import { config, gameStore, onGameEvent, useGame, setUi, uiStore, world } from '../store';
+import { castProgress, clickable, MIST_END, smoothing, useEntityIds, view } from './common';
 import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseZombie, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
@@ -98,7 +98,7 @@ function pickSwing(ability: string, last: Swing | undefined): Swing | undefined 
 }
 
 /** How much of the opening clip each thing gets: a push for the door, a long heave for the tomb's lid. */
-const OPENING: Partial<Record<StructureKind, [number, number]>> = { cryptDoor: [0.05, 0.42], tomb: [0.05, 0.68], strongbox: [0.05, 0.42], mineDoor: [0.05, 0.42] };
+const OPENING: Partial<Record<StructureKind, [number, number]>> = { cryptDoor: [0.05, 0.42], tomb: [0.05, 0.68], strongbox: [0.05, 0.42], mineDoor: [0.05, 0.42], parcel: [0.05, 0.6] };
 function opening(p: PlayerEntity): number | null {
   const s = p.cast?.kind === 'gather' && p.cast.targetId ? get(p.cast.targetId) : undefined;
   const span = s?.type === 'structure' ? OPENING[s.structure] : undefined;
@@ -508,9 +508,6 @@ const FALLS_MS = 1500;
 /** How long a hit's red glow takes to fade. */
 const HIT_GLOW_MS = 220;
 
-const castProgress = (c: { startedAt: number; endsAt: number }) =>
-  Math.min(1, Math.max(0, (Date.now() - c.startedAt) / (c.endsAt - c.startedAt)));
-
 /** How far a creature's limbs and weapons may stick out of its hit box (meters). */
 const REACH = 1.5;
 /** The sun's shadows reach no further than this from the player (meters). */
@@ -770,12 +767,15 @@ const IRON = new THREE.Color('#3d3f44');
 const IRON_RUST = new THREE.Color('#44291d');
 /** Dark iron shows blue in the dark, so it is known from a way off. */
 const DARK_ORE = new THREE.MeshLambertMaterial({ flatShading: true, emissive: '#1d2f66', emissiveIntensity: 0.55 });
+/** Ember is still hot in the middle. */
+const EMBER_ORE = new THREE.MeshLambertMaterial({ flatShading: true, emissive: '#a8320a', emissiveIntensity: 0.6 });
+const EMBER = new THREE.Color('#4a2418');
 const DARK_IRON = new THREE.Color('#2b3142');
 const ORE_LUMP = new THREE.DodecahedronGeometry(0.24);
 
 /** Lumps of ore, each dropped straight down onto the rock so that none float. */
-function oreLumps(count: number, turn: number, rocks: THREE.Object3D, dark: boolean) {
-  const lumps = new THREE.InstancedMesh(ORE_LUMP, dark ? DARK_ORE : ORE, count);
+function oreLumps(count: number, turn: number, rocks: THREE.Object3D, kind: NodeEntity['nodeType']) {
+  const lumps = new THREE.InstancedMesh(ORE_LUMP, kind === 'ember' ? EMBER_ORE : kind === 'darkIron' ? DARK_ORE : ORE, count);
   const o = new THREE.Object3D();
   const ray = new THREE.Raycaster();
   const down = new THREE.Vector3(0, -1, 0);
@@ -791,7 +791,7 @@ function oreLumps(count: number, turn: number, rocks: THREE.Object3D, dark: bool
     o.scale.set(1, 1.25, 0.9).multiplyScalar(i % 2 ? 1.125 : 0.875);
     o.updateMatrix();
     lumps.setMatrixAt(i, o.matrix);
-    lumps.setColorAt(i, dark ? DARK_IRON : i % 5 === 3 ? IRON_RUST : IRON);
+    lumps.setColorAt(i, kind === 'ember' ? EMBER : kind === 'darkIron' ? DARK_IRON : i % 5 === 3 ? IRON_RUST : IRON);
   }
   lumps.computeBoundingSphere();
   lumps.castShadow = true;
@@ -805,7 +805,7 @@ function NodeModel({ id }: { id: string }) {
   const depleted = useRef<THREE.Group>(null);
   const rocks = useRef<THREE.Group>(null);
   const { x, z } = node.pos;
-  const vein = node.nodeType === 'richOre' || node.nodeType === 'darkIron';
+  const vein = node.nodeType === 'richOre' || node.nodeType === 'darkIron' || node.nodeType === 'ember';
   const y = h(x, z);
   const rot = nodeTurn(x, z);
   /** The last blow: when, from where, and how much of the ore is left on it. */
@@ -825,7 +825,7 @@ function NodeModel({ id }: { id: string }) {
   useEffect(() => overlay.setPosition(id, x, y, z), [id, x, y, z]);
   useLayoutEffect(() => {
     if (!rocks.current) return;
-    const lumps = oreLumps(vein ? 12 : 9, rot, rocks.current, node.nodeType === 'darkIron');
+    const lumps = oreLumps(vein ? 12 : 9, rot, rocks.current, node.nodeType);
     const parent = full.current!;
     parent.add(lumps);
     Object.assign(struck.current, { lumps, whole: lumps.count });
@@ -980,6 +980,8 @@ export function Entities() {
   const enemies = useEntityIds('enemy');
   const nodes = useEntityIds('node');
   const bags = useEntityIds('bag');
+  // Nobody can get to those on the volcano before the gate goes there.
+  const gate = useGame((s) => s.flags.volcanoOpen);
   const me = gameStore.get()?.playerId;
   return (
     <group>
@@ -989,7 +991,7 @@ export function Entities() {
       {enemies.map((id) => (
         <EnemyModel key={id} id={id} />
       ))}
-      {nodes.map((id) => (
+      {nodes.filter((id) => gate || world.zoneAt(get(id)!.pos) === 'thornwood').map((id) => (
         <NodeModel key={id} id={id} />
       ))}
       {bags.map((id) => (

@@ -87,6 +87,7 @@ The fire, tent, chest, map table and crate come out of the bottle. The rest is y
 - **The workbench** makes everything out of hide, arrows and bows, and a fishing rod.
 - **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. The mage's Restless Hammer, once you have it, floats beside it. It comes down between your own blows, and saves a hit on everything you forge.
 - **The crate** by the gate goes to the mage. What you send does not come back, but once he has all he asked for of something, a crate comes through the gate in return, with a note. Open it to get what is inside.
+- **The gate** is a rift in the air. It opens to the mage's shop for whatever you send. Once he has his twelve heartwood it also goes on to a volcano: put the camp back in its bottle at the fire, and step through.
 
 You make things with your own hands: three blows of the hammer, or three stirs of the pot, and moving away breaks it off at no cost. Old gear and the crypt's grave goods can be broken down for some of what is in them: iron at the forge, the rest at the workbench. What comes of it goes in the chest. Recipes are in `src/config/shops.json`, and what things break down into is in `items.json`.
 
@@ -160,10 +161,10 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `zone-forest.json` | What the mage says at the start; the gate and the order; the camp, what each piece of it takes, and the bottle; nodes, packs, goblin camps, and area positions; decor and fog settings |
 | `crypt.json` | The Morvane crypt: goblins, rooms, zombies, the tomb and its seal, and where it all stands |
 | `mine.json` | The old mine: rooms, fungus, cocoons, ore, and spiders |
-| `volcano.json` | The second zone: how far it lies from the first, and where its crater is |
+| `volcano.json` | The second zone: how far it lies from the first, its crater, the ore, the heat, and how the lava rises |
 | `jobs.json` | Things to burn: the nests in the mine |
 
-The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, and enemy damage live. It can also put up the whole camp, give practice at every skill, give materials (enough for the whole order), open the mine, open the gate to the volcano, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you iron or dark iron tools, the bow with arrows, or the waystone, and teleport you to a glowing pine, the ogre, the mine and its dark iron, the crypt and its tomb, the goblin camps, or back to camp. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
+The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, and enemy damage live. It can also put up the whole camp, give practice at every skill, give materials (enough for the whole order), open the mine, open the gate to the volcano, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you iron or dark iron tools, the bow with arrows, or the waystone, and teleport you to a glowing pine, the ogre, the mine and its dark iron, the floor of the volcano's crater, the crypt and its tomb, the goblin camps, or back to camp. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
 
 ## Architecture
 
@@ -192,9 +193,11 @@ src/
 
 ### Zones
 
-There are two sides to the mage's gate: the Thornwood and the volcano. Both are in the one world, a long way apart, and `World.zoneAt` tells which is which. So far the volcano is only a ledge for the camp on the rim of the crater, and the gate leads there only once the debug panel says so.
+There are two sides to the mage's gate: the Thornwood and the volcano. Both are in the one world, a long way apart, and `World.zoneAt` tells which is which. The gate goes on to the volcano once the mage has all his heartwood (`Game.openGate`), or when the debug panel says so.
 
 There is one camp. `state.zone` says which side it is on, and the clearing is the same shape on both. Everything in the config is placed as it is in the Thornwood, and shifted by `World.shiftOf(zone)`. In the client, use `inCamp(at)` from `store.ts` rather than reading a camp position straight from the config. Packing up at the campfire puts the camp back in its bottle, and `state.packed` remembers what had been built. The gate won't let you through until you have.
+
+The volcano is a crater with one path winding down inside it, one and three quarter turns from the camp on the rim to the floor. `core/volcano.ts` has its shape: how high the ground is, and what can be walked on (`ontoPath`). Iron is dug near the top and ember further down, which takes a Dark Iron Pickaxe. Nothing is made of ember yet. The deeper you are the hotter it gets, and at full heat you burn. Every minute the lake of lava comes up over the floor, with a warning first. The rock standing on the floor stays dry. How it rises, what the heat does and where the ore is are in `volcano.json`.
 
 ## Scripts
 

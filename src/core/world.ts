@@ -2,7 +2,7 @@
 // the client (movement prediction, rendering). No Three.js imports here.
 import type { Rect, JobConfig, ZoneConfig } from './config';
 import type { Below, Vec2, ZoneId } from './types';
-import { volcanoHeight } from './volcano';
+import { DIGS, lavaAt, ontoPath, onPath, volcanoHeight } from './volcano';
 
 export interface Circle {
   x: number;
@@ -129,9 +129,13 @@ export class World {
     this.zone = zone;
     const { town } = zone;
     this.walkable = [zone.forest, town, town.pass, ...zone.crypt.interior.rooms, ...zone.mine.interior.rooms];
-    const { shift, ledge } = zone.volcano;
+    const { shift, ledge, apron, crater, nodes: veins } = zone.volcano;
     this.rim = [town, ledge];
-    this.walkable.push(...this.rim.map((r) => moved(r, shift)));
+    this.walkable.push(...[...this.rim, apron].map((r) => moved(r, shift)));
+    for (const turn of DIGS) {
+      const at = onPath(turn, 6.6);
+      this.circles.push({ x: crater.x + shift.x + at.x, z: crater.z + shift.z + at.z, r: 4.4 });
+    }
     this.level = [town, town.pass];
 
     // The camp is the same wherever it is put up.
@@ -152,10 +156,10 @@ export class World {
     for (const c of zone.camps) this.circles.push({ ...c.fire, r: 0.8 }, ...c.tents.map((t) => ({ x: t.x, z: t.z, r: 1.3 })), ...(c.totem ? [{ x: c.totem.x, z: c.totem.z, r: 0.85 }] : []));
     for (const j of jobs) this.circles.push({ x: j.x, z: j.z, r: 0.85 });
     // Gatherable trees and rocks block movement; plants do not.
-    for (const n of [...zone.nodes, ...mine.nodes]) {
+    for (const n of [...zone.nodes, ...mine.nodes, ...veins.map((n) => ({ ...n, x: n.x + shift.x, z: n.z + shift.z }))]) {
       if (n.type === 'tree') this.circles.push({ x: n.x, z: n.z, r: 0.6 });
       if (n.type === 'rock') this.circles.push({ x: n.x, z: n.z, r: 0.9 });
-      if (n.type === 'richOre' || n.type === 'darkIron') this.circles.push({ x: n.x, z: n.z, r: 1.2 });
+      if (n.type === 'richOre' || n.type === 'darkIron' || n.type === 'ember') this.circles.push({ x: n.x, z: n.z, r: 1.2 });
     }
     this.streams = [];
     for (const { way, pond } of zone.streams) this.streams.push(this.runStream(way, pond));
@@ -177,8 +181,8 @@ export class World {
     block({ x: order.parcel.x, z: order.parcel.z, r: 0.75, of: 'parcel' });
     // Old trees in the forest, and columns of rock on the volcano
     for (const t of town.trees) block(t);
-    // The stones either side of the gate
-    for (const side of [-1.7, 1.7]) block({ x: gate.x + Math.cos(gate.yaw) * side, z: gate.z - Math.sin(gate.yaw) * side, r: 0.6 });
+    // The rift itself. One goes in when it is open, and not by walking into it.
+    block({ x: gate.x, z: gate.z, r: 0.45 });
     this.boxes.push(...town.solid.map((b) => ({ ...moved(b, by), of: b.of })));
   }
 
@@ -431,6 +435,16 @@ export class World {
     return inRect(p, this.zone.forest);
   }
 
+  /** How high the lava stands in the crater at a time. */
+  lavaAt(now: number) {
+    return lavaAt(now, this.zone.volcano.swell);
+  }
+
+  /** Whether this is somewhere one could be, were nothing standing there. */
+  canWalk(p: Vec2): boolean {
+    return dist(this.clampWalkable(p), p) < 0.01;
+  }
+
   /** Clamp a point onto the walkable area (camp, forest, and the open ground between). */
   clampWalkable(p: Vec2): Vec2 {
     if (this.walkable.some((r) => inRect(p, r))) return p;
@@ -443,6 +457,13 @@ export class World {
         bestD = d;
         best = c;
       }
+    }
+    if (this.zoneAt(p) === 'volcano') {
+      const { shift, crater } = this.zone.volcano;
+      const mid = { x: crater.x + shift.x, z: crater.z + shift.z };
+      const c = ontoPath(p.x - mid.x, p.z - mid.z);
+      const at = { x: c.x + mid.x, z: c.z + mid.z };
+      if (dist(at, p) < bestD) best = at;
     }
     return best;
   }

@@ -297,8 +297,31 @@ export interface VolcanoConfig {
   shift: Vec2;
   /** Open ground between the camp and the edge, measured as if it were in the forest. */
   ledge: Rect;
+  /** From the edge of the ledge onto the top of the path. */
+  apron: Rect;
   /** The middle of the crater, measured the same way. */
   crater: Vec2;
+  /** The lake comes up over the crater's floor and goes down again, over and over. How long each part takes, in seconds. */
+  swell: {
+    low: number; up: number; high: number; down: number;
+    /** How far it comes up, in meters. */
+    by: number;
+    /** Those lower down than this hear about it this many seconds ahead. Heights are from the rim. */
+    warnSeconds: number; warnBelow: number;
+    coming: string; over: string;
+  };
+  /** How fast heat builds up, in parts of all one can take per second. Below 0 it goes again. */
+  heat: {
+    camp: number;
+    /** On the first part of the path, down to `rimAbove` meters from the rim. */
+    rim: number; rimAbove: number;
+    /** Below that, at the top and at the bottom. The floor adds its own. */
+    path: number[]; floor: number;
+    /** Once there is no taking any more, and in the lava itself: how much of your health goes per second. */
+    hurts: number; lavaHurts: number;
+    warnAt: number; warning: string;
+  };
+  nodes: { type: NodeType; x: number; z: number }[];
 }
 
 /** From fishing.json. Times are in seconds, distances in meters, and `[least, most]` where there are two. */
@@ -394,7 +417,7 @@ export interface ZoneConfig {
   respawnPoint: { x: number; z: number };
   /** The way in from the mage's shop, and which way it faces. */
   /** `out` is how far in front of it you find yourself. */
-  gate: { x: number; z: number; yaw: number; out: number; name: string; seconds: number; campFirst: string };
+  gate: { x: number; z: number; yaw: number; out: number; name: string; seconds: number; campFirst: string; opens: string };
   /** What the mage wants from here. `note` comes in the crate with the `gift` for a line, and `thanks` is said when all of it has gone. */
   order: {
     thanks: string;

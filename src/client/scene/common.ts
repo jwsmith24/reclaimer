@@ -108,3 +108,7 @@ export function clickable(id: string, kind: 'target' | 'interact') {
     },
   };
 }
+
+/** How far along a cast is, from 0 to 1. */
+export const castProgress = (c: { startedAt: number; endsAt: number }) =>
+  Math.min(1, Math.max(0, (Date.now() - c.startedAt) / (c.endsAt - c.startedAt)));

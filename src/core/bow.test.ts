@@ -231,7 +231,8 @@ describe('the mine', () => {
     stand(-300, 2);
     advance(241_000);
     expect(spider.state).toBe('idle');
-  });
+    // Four minutes pass in it, which takes most of the usual five seconds.
+  }, 20_000);
 
   it('spiders roam the rocks in the west, weaker than those in the mine, and leave the rest of the forest as it was', () => {
     const { game, advance } = setup();

@@ -82,7 +82,7 @@ onGameEvent((e: GameEvent) => {
     case 'ate':
       return play('heal', { volume: 0.4 });
     case 'itemAdded':
-      return play(e.item === 'ore' || e.item === 'darkIron' || isGear(e.item) ? 'coins' : 'take', { volume: 0.35 });
+      return play(e.item === 'ore' || e.item === 'darkIron' || e.item === 'ember' || isGear(e.item) ? 'coins' : 'take', { volume: 0.35 });
     case 'equipped':
       if (e.slot === 'mainHand' && e.item) return play('draw', { volume: 0.4 });
       return play(e.item && METAL.test(e.item) ? 'wearMetal' : 'wearCloth', { volume: 0.45 });
