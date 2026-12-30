@@ -5,7 +5,6 @@
 Writes public/models/folk/*.glb. They have the hero's skeleton and a face made the same way
 (art/hero.py), so the hero's clips fit them. src/client/scene/folk.ts poses them.
 """
-import copy
 import math
 import random
 import sys
@@ -14,9 +13,9 @@ import bpy  # noqa: F401  (must load before mathutils)
 from mathutils import Vector as V, noise
 
 import hero
-from body import Capsule, Creature, G, Lump
-from hero import BONES, Looks, along, band, head_point, headed, skin_of
-from gear import shell
+from body import Capsule, Creature, G, Lump, moved
+from hero import BONES, Looks, along, band, head_point, headed, lay, skin_of
+from gear import cloth_shell
 from kit import UP, mix, of, out_dir, shade
 from sculpt import carve
 
@@ -132,28 +131,6 @@ def nails(c, bone, s, fingers, tone):
                 P.append(q + d * r * (0.12 + 0.62 * u) * (1 - 0.15 * v * v) + N[-1] * (r * (1.0 - 0.10 * max(0, u) ** 2) + 0.0004 - 0.0012 * (abs(u) == 1 or abs(v) == 1)))
         c.b.add(P, [tone] * 25, N, [(5 * j + i, 5 * j + i + 1, 5 * j + i + 6, 5 * j + i + 5) for j in range(4) for i in range(4)])
         c.tie(bone)
-
-
-def moved(part, k, up):
-    """The same lump, `k` times as big and moved up."""
-    q = copy.copy(part)
-    if isinstance(part, Capsule):
-        q.a, q.b, q.ra, q.rb = part.a * k + UP * up, part.b * k + UP * up, part.ra * k, part.rb * k
-    else:
-        q.c, q.r = part.c * k + UP * up, part.r * k
-    return q
-
-
-def cloth_shell(c, fn, nu, nv, front, back, thick, bone, toward=None):
-    """`shell` with its outer side `toward` a direction, or away from the middle of what it goes round."""
-    P = [[fn(i / nu, j / nv) for i in range(nu + 1)] for j in range(nv + 1)]
-    out = 0
-    for a, b in zip(P, P[1:]):
-        hub = sum(a, V((0, 0, 0))) / len(a)
-        out += sum((a[i + 1] - a[i]).cross(b[i] - a[i]).dot(toward or a[i] - hub) for i in range(nu))
-    if out > 0:
-        return shell(c, fn, nu, nv, front, back, thick, bone)
-    shell(c, lambda u, v: fn(1 - u, v), nu, nv, (lambda u, v, p: front(1 - u, v, p)) if callable(front) else front, back, thick, bone)
 
 
 def follow(p):
@@ -1173,12 +1150,7 @@ def mage():
             # A seam round the armhole, and creases in the arm
             hole = [(s * (0.158 + 0.020 * math.cos(a) * (math.cos(a) > 0) + 0.004), 1.420 + 0.082 * math.cos(a), -0.012 + 0.085 * math.sin(a)) for a in (k / 12 * math.tau for k in range(13))]
             clay.groove(hole, 0.0030, 0.0040, 0.7)
-            for y, deep, lean in ((1.372, 0.0042, 0.020), (1.330, 0.0048, -0.016), (1.290, 0.0046, 0.018), (1.252, 0.0055, -0.014), (1.222, 0.0060, 0.012), (1.192, 0.0062, -0.010), (1.160, 0.0050, 0.012)):
-                t = (1.40 - y) / 0.21
-                x = 0.215 + 0.055 * t
-                for a0, a1 in ((0.2, 2.6), (3.3, 5.7)):
-                    a0, a1 = a0 + 9 * lean, a1 + 9 * lean
-                    clay.groove([(s * (x - 0.07 * math.sin(a)), y + lean * math.cos(a), -0.014 + 0.07 * math.cos(a)) for a in (a0 + (a1 - a0) * k / 6 for k in range(7))], 0.0070, deep)
+            hero.arm_creases(clay, s)
             # Pulled a little at each button
             for y in (1.342, 1.284, 1.226, 1.168, 1.110):
                 clay.groove([on(s * 0.010, y, 0.13), on(s * 0.040, y + 0.008, 0.13), on(s * 0.075, y + 0.020, 0.12)], 0.0050, 0.0016)
@@ -1199,26 +1171,13 @@ def mage():
             leaf = 1 - math.hypot(du / 0.20, dw / 0.17)
             return 0.0030 * max(0, 1 - (net / 0.085) ** 2) + 0.0036 * min(1, max(0, leaf * 2.2))
         clay.texture(woven)
-    P, N, F, uv, red, c.b.relief = carve(clay_parts, 0.0046, 4, 14000, strokes, k=1.3)
-
-    def take(where, back, color, bone, keep=None):
-        """One of the things carved, moved to where it goes."""
-        mine = [i for i, p in enumerate(P) if where(p)]
-        at = {i: k for k, i in enumerate(mine)}
-        p, n, t, r = [back(P[i]) for i in mine], [N[i] for i in mine], [uv[i] for i in mine], [red[i] for i in mine]
-        f = [tuple(at[i] for i in q) for q in F if q[0] in at]
-        if keep:
-            p, n, f, t = hero.cut(p, n, f, keep, t)
-            r = [0] * len(p)
-        c.b.add(p, [color(*q) for q in zip(p, n, r)], n, f, t)
-        c.tie(bone)
-
+    carved = carve(clay_parts, 0.0046, 4, 14000, strokes, k=1.3)
     edge = lambda y: 0.052 + 0.036 * math.sin(math.pi * min(1, max(0, (y - 1.13) / 0.43))) ** 1.3  # how far from the middle the coat stops
     cloth_ = lambda tone: lambda p, n, r: shade(tone, 1 + 0.40 * noise.noise(p * 7) + 0.22 * noise.noise(p * 26))
-    take(lambda p: p.z > 0, lambda p: p, cloth_(coat), None, lambda p: min(p.z - (1.045 if abs(p.x) < 0.2 else 1.080), 1.548 - p.z, abs(p.x) - edge(p.z) if -p.y > 0 else 1))
-    take(lambda p: -MINE < p.z < 0, lambda p: p + UP * MINE, lambda p, n, r: shade(waist, 1 + 0.3 * noise.noise(p * 20)), None, lambda p: min(p.z - 0.965 - 0.25 * abs(abs(p.x) - 0.045), 1.540 - p.z, -p.y))
+    lay(c, carved, lambda p: p.z > 0, lambda p: p, cloth_(coat), None, lambda p: min(p.z - (1.045 if abs(p.x) < 0.2 else 1.080), 1.548 - p.z, abs(p.x) - edge(p.z) if -p.y > 0 else 1))
+    lay(c, carved, lambda p: -MINE < p.z < 0, lambda p: p + UP * MINE, lambda p, n, r: shade(waist, 1 + 0.3 * noise.noise(p * 20)), None, lambda p: min(p.z - 0.965 - 0.25 * abs(abs(p.x) - 0.045), 1.540 - p.z, -p.y))
     for name, s, fingers, k in fists:
-        take(lambda p: -k < p.z < MINE - k and p.x * s > 0, lambda p: (p + UP * k) / 2, lambda p, n, r: mix(shade(who.skin, 0.95 + 0.3 * noise.noise(p * 40)), who.flush, 0.55 * r), name)
+        lay(c, carved, lambda p: -k < p.z < MINE - k and p.x * s > 0, lambda p: (p + UP * k) / 2, lambda p, n, r: mix(shade(who.skin, 0.95 + 0.3 * noise.noise(p * 40)), who.flush, 0.55 * r), name)
         nails(c, name, s, fingers, mix(shade(who.skin, 1.25), who.flush, 0.2))
 
     # Down each edge of the coat and its skirts: velvet between two cords, with leaves worked on it

@@ -45,6 +45,18 @@ def shell(o, fn, nu, nv, front, back, thick, bone, edge=1.5, keep=None, k=1.0):
     o.tie(bone)
 
 
+def cloth_shell(o, fn, nu, nv, front, back, thick, bone, toward=None):
+    """`shell` with its outer side `toward` a direction, or away from the middle of what it goes round."""
+    P = [[fn(i / nu, j / nv) for i in range(nu + 1)] for j in range(nv + 1)]
+    out = 0
+    for a, b in zip(P, P[1:]):
+        hub = sum(a, V((0, 0, 0))) / len(a)
+        out += sum((a[i + 1] - a[i]).cross(b[i] - a[i]).dot(toward or a[i] - hub) for i in range(nu))
+    if out > 0:
+        return shell(o, fn, nu, nv, front, back, thick, bone)
+    shell(o, lambda u, v: fn(1 - u, v), nu, nv, (lambda u, v, p: front(1 - u, v, p)) if callable(front) else front, back, thick, bone)
+
+
 def tatter(o, top, drop, color, bone, rnd, nu=7, nv=4, k=1.0):
     """A torn piece of hide or cloth hanging in folds: `top` is its two upper corners, `drop` where it falls to."""
     a, b = top

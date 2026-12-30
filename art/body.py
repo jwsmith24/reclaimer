@@ -1,10 +1,11 @@
 """Shared parts for building bodies: lumps tied to bones, fused into one skin."""
+import copy
 import math
 
 import bpy
 from mathutils import Vector as V
 
-from kit import Builder
+from kit import UP, Builder
 
 
 def G(x, y, z):
@@ -38,6 +39,16 @@ class Lump:
 
     def points(self):
         return [self.c + V((n.x * self.r.x, n.y * self.r.y, n.z * self.r.z)) for n in SPHERE]
+
+
+def moved(part, k, up):
+    """The same lump, `k` times as big and moved up."""
+    q = copy.copy(part)
+    if isinstance(part, Capsule):
+        q.a, q.b, q.ra, q.rb = part.a * k + UP * up, part.b * k + UP * up, part.ra * k, part.rb * k
+    else:
+        q.c, q.r = part.c * k + UP * up, part.r * k
+    return q
 
 
 def sphere_points(n=90):
