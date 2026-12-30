@@ -101,6 +101,8 @@ export const MudStewIcon = draw(
   </g>,
 );
 export const MoonfinIcon = fish('#8fdcf5', '#eefcff', '#1d4a66');
+export const CinderbackIcon = fish('#3a2420', '#ff8a3a', '#120a08');
+export const SearedFishIcon = fish('#7a3416', '#ffb45e', '#240d06');
 export const GrilledFishIcon = fish('#9a5a2a', '#d99a56', '#2e160a');
 export const SupperIcon = draw(
   <g stroke="#1c2a33" strokeWidth="0.9">
@@ -224,6 +226,23 @@ export const StopperIcon = draw(
 );
 export const HealthPotionIcon = bottle('#c0392b', '#ff9d8c');
 export const EnergyPotionIcon = bottle('#e0b02c', '#fff0a8');
+export const FirePotionIcon = bottle('#e8581c', '#ffd08a');
+export const GlandIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M12 3 Q11 6 8 7.4 Q3 10 3.4 15 Q4 21 11 21.4 Q19.6 21.6 20.6 15.4 Q21.2 9.6 15.8 7.4 Q13.4 6.2 12 3 Z" fill="#5a2418" />
+    <path d="M12 9 Q7.4 11 7.4 15 Q8 18.6 12 18.6 Q16.6 18.4 16.8 14.6 Q16.4 11 12 9 Z" fill="#f2691e" stroke="none" />
+    <path d="M12 12 Q9.8 13.4 10.4 15.4 Q12 17.2 13.8 15.4 Q14.2 13.4 12 12 Z" fill="#ffd98a" stroke="none" />
+    <path d="M5 12 Q7 12 7.6 14 M18.8 11.4 Q17 12 16.8 14 M8 19.6 L9.4 17.8" stroke="#ff9a4a" fill="none" />
+  </g>,
+);
+export const FieryFlaskIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M7.8 2.4 Q12 4 16.2 2.4 Q14.4 4.6 14.2 8.6 Q21.4 12 21.4 17 Q21.2 21.6 12 21.6 Q2.8 21.6 2.6 17 Q2.6 12 9.8 8.6 Q9.6 4.6 7.8 2.4 Z" fill="#b9c4c2" />
+    <path d="M3.8 15 Q8 13 12 15 T20.2 15 Q21.4 20.6 12 20.6 Q2.6 20.6 3.8 15 Z" fill="#c8451a" stroke="none" />
+    <path d="M12 12 Q8.6 16 10 18.6 Q12 20.2 14 18.6 Q15.2 16.6 13.4 15 Q13 13.4 12 12 Z" fill="#ffc45e" stroke="none" />
+    <path d="M9.4 9 Q12 10.4 14.6 9" stroke="#8a5a30" strokeWidth="2" fill="none" />
+  </g>,
+);
 export const BootIcon = draw(
   <g stroke={INK} strokeWidth="0.9">
     <path d="M6.6 2 H14.4 L14 11.6 Q15.4 14 20 14.8 Q22.4 15.8 22 18.6 H6 Q7.2 10 6.6 2 Z" fill="#b07a4a" />

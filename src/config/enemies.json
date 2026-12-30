@@ -258,6 +258,34 @@
         }
       ]
     },
+    "cinderSpider": {
+      "name": "Cinder Spider",
+      "health": 160,
+      "damageMin": 11,
+      "damageMax": 15,
+      "swingIntervalSeconds": 1.7,
+      "speed": 5,
+      "radius": 0.8,
+      "attackRange": 1.5,
+      "aggroRadius": 7.5,
+      "leashDistance": 26,
+      "respawnSeconds": 240,
+      "wanderRadius": 3,
+      "loot": [
+        {
+          "item": "emberGland",
+          "chance": 0.5,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "item": "ember",
+          "chance": 0.5,
+          "min": 1,
+          "max": 1
+        }
+      ]
+    },
     "ogre": {
       "name": "Mine Ogre",
       "health": 800,

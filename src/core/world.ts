@@ -2,7 +2,7 @@
 // the client (movement prediction, rendering). No Three.js imports here.
 import type { Rect, JobConfig, ZoneConfig } from './config';
 import type { Below, Vec2, ZoneId } from './types';
-import { DIGS, lavaAt, ontoPath, onPath, volcanoHeight } from './volcano';
+import { DIGS, LAKE, lavaAt, ontoPath, onPath, volcanoHeight } from './volcano';
 
 export interface Circle {
   x: number;
@@ -255,15 +255,22 @@ export class World {
     return gap;
   }
 
+  /** The same for the lake of lava, at its lowest. */
+  toLava(p: Vec2): number {
+    const { shift, crater } = this.zone.volcano;
+    return Math.hypot(p.x - crater.x - shift.x, p.z - crater.z - shift.z) - LAKE;
+  }
+
   /** Where a float lands that is cast from here, between `near` and `far` out: in the `ripples` if they are in reach, else ahead, else wherever there is water. */
   floatFrom(p: Vec2, yaw: number, [near, far]: number[], ripples: Vec2[]): Vec2 | null {
+    const open = this.zoneAt(p) === 'volcano' ? (at: Vec2) => this.toLava(at) < -1 : (at: Vec2) => this.isOpenWater(at);
     const there = ripples.filter((r) => dist(r, p) <= far + 1).sort((a, b) => dist(a, p) - dist(b, p))[0];
     if (there) return { ...there };
     for (let turn = 0; turn <= Math.PI; turn += Math.PI / 12) {
       for (const side of turn ? [1, -1] : [1]) {
         const f = forward(yaw + turn * side);
-        for (let out = (near + far) / 2; out <= far; out += 0.25) if (this.isOpenWater({ x: p.x + f.x * out, z: p.z + f.z * out })) return { x: p.x + f.x * out, z: p.z + f.z * out };
-        for (let out = (near + far) / 2; out >= near; out -= 0.25) if (this.isOpenWater({ x: p.x + f.x * out, z: p.z + f.z * out })) return { x: p.x + f.x * out, z: p.z + f.z * out };
+        for (let out = (near + far) / 2; out <= far; out += 0.25) if (open({ x: p.x + f.x * out, z: p.z + f.z * out })) return { x: p.x + f.x * out, z: p.z + f.z * out };
+        for (let out = (near + far) / 2; out >= near; out -= 0.25) if (open({ x: p.x + f.x * out, z: p.z + f.z * out })) return { x: p.x + f.x * out, z: p.z + f.z * out };
       }
     }
     return null;

@@ -99,6 +99,8 @@ export interface AbilityConfig {
   slowDuration?: number;
   healPercent?: number;
   energyPercent?: number;
+  /** For so long, this share less heat gets to you, and less of what lava does. */
+  fireproof?: { seconds: number; share: number };
 }
 
 export interface AbilitiesConfig {
@@ -199,6 +201,8 @@ export interface WareConfig {
   level?: number;
   /** Unknown until this holds, and not shown before. */
   when?: When;
+  /** Not shown before you have this. */
+  needs?: UpgradeId;
 }
 
 /** Somewhere to make things. */
@@ -321,6 +325,8 @@ export interface VolcanoConfig {
     hurts: number; lavaHurts: number;
     warnAt: number; warning: string;
   };
+  /** What lives on the path and the floor, measured like the ore. */
+  spiders: { x: number; z: number; yaw: number }[];
   nodes: { type: NodeType; x: number; z: number }[];
 }
 
@@ -340,6 +346,10 @@ export interface FishingConfig {
   ripples: { count: number; moveSeconds: number; radius: number; biteAfter: number[] };
   rare: { item: Material; xp: number; chance: number; inRipples: number };
   catches: { item: Material | RelicId; xp: number; weight: number }[];
+  /** A small chest, for those who know how. `finds` is how many different things are in one. */
+  chest: { chance: number; xp: number; finds: number; holds: { item: ItemId; min: number; max: number; weight: number }[] };
+  /** The lake in the volcano. */
+  lava: { locked: string; catches: { item: Material; xp: number; weight: number }[] };
 }
 
 export interface SkillConfig {
@@ -357,12 +367,16 @@ export interface SkillConfig {
   morePotions?: { levels: number[]; each: number };
   /** Each of these levels takes this many seconds off the wait between potions. */
   soonerAgain?: { levels: number[]; each: number };
-  /** Each of these levels makes it this much less likely that it is a mudwhisker and not a trout. */
-  betterBait?: { levels: number[]; each: number };
+  /** Each of these levels takes this share off the wait for a bite. */
+  quickBite?: { levels: number[]; each: number };
   /** Each of these levels makes it this much likelier that two fish come up at once. */
   doubleCatch?: { levels: number[]; each: number };
   /** Each of these levels adds this much to the chance of the rare fish. */
   rareCatch?: { levels: number[]; each: number };
+  /** From this level on, a small chest comes up now and then. */
+  sunkenThings?: number;
+  /** From this level on, lava can be fished. */
+  lavaLine?: number;
   /** From this level on, making something takes one blow less. */
   quickHands?: number;
   /** From this level on, a heartwood pine gives one more length. */

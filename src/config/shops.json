@@ -201,6 +201,29 @@
           "herb": 1
         },
         "xp": 15
+      },
+      {
+        "output": "fieryFlask",
+        "input": {
+          "emberGland": 1,
+          "ember": 2
+        },
+        "xp": 60,
+        "when": {
+          "flags": [
+            "volcanoSeen"
+          ]
+        }
+      },
+      {
+        "output": "firePotion",
+        "count": 2,
+        "input": {
+          "ember": 1,
+          "herb": 2
+        },
+        "xp": 25,
+        "needs": "fieryFlask"
       }
     ]
   }

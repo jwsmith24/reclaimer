@@ -403,6 +403,8 @@ interface Creature {
   hit: { y: number; size: [number, number, number] };
   /** How many times life size to draw it. */
   scale?: number;
+  /** Charred, with fire showing through the cracks. */
+  burns?: boolean;
   /** How high the loot sparkle floats over the corpse. */
   sparkle: number;
 }
@@ -417,6 +419,7 @@ const CREATURES: Record<EnemyType, Creature> = {
   brute: { pose: poseGoblin, scale: BRUTE, stride: (speed) => goblinStride(speed / BRUTE) * BRUTE, soles: GOBLIN_SOLES, falls: true, settle: 26, hit: { y: 0.95, size: [1.3, 1.95, 1.3] }, sparkle: 1.2 },
   spider: SPIDER,
   woodSpider: SPIDER,
+  cinderSpider: { ...SPIDER, scale: 1.12, burns: true, hit: { y: 0.67, size: [2.1, 1.35, 2.2] } },
   zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, falls: true, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
 };
 
@@ -526,7 +529,7 @@ function EnemyModel({ id }: { id: string }) {
   const { radius, riseSeconds = 0, specials = [] } = config.enemies.types[initial.enemyType];
   const pos = useRef(new THREE.Vector3(initial.pos.x, h(initial.pos.x, initial.pos.z), initial.pos.z));
   const yaw = useRef(initial.yaw);
-  const rig = useRig(`creatures/${kind.model ?? initial.enemyType}.glb`);
+  const rig = useRig(`creatures/${kind.model ?? initial.enemyType}.glb`, kind.burns);
   const shadow = useMemo(contactShadow, []);
   // What the pose needs to remember between frames
   const track = useRef({

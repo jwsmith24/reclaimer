@@ -1,6 +1,6 @@
 // Which sound goes with what. Most follow the core's events; the rest watch for
 // changes in the state (someone noticing you, a bow being drawn, work going on).
-import type { EnemyType, Entity, GameEvent } from '../../core/types';
+import type { EnemyType, Entity, GameEvent, Vec2 } from '../../core/types';
 import { CAST } from '../scene/cast';
 import { GIFT, PARCEL } from '../scene/delivery';
 import { isGear } from '../../core/types';
@@ -13,14 +13,16 @@ const { kick, shoot, heavySwing } = config.abilities.abilities;
 /** From the start of a blow until it lands, as the hero's swings are timed (seconds). */
 const LANDS = 0.15;
 
+/** Lava is slower than water, and sounds it. */
+const thick = (at: Vec2) => (world.toLava(at) < 0 ? 0.5 : 1);
 const entity = (id: string | null): Entity | undefined => (id ? gameStore.get()?.entities[id] : undefined);
 
-const VOICE: Record<EnemyType, number> = { wolf: 0.7, goblin: 0.6, goblinArcher: 0.55, brute: 0.85, zombie: 0.65, spider: 0.6, woodSpider: 0.5, ogre: 1 };
+const VOICE: Record<EnemyType, number> = { wolf: 0.7, goblin: 0.6, goblinArcher: 0.55, brute: 0.85, zombie: 0.65, spider: 0.6, woodSpider: 0.5, cinderSpider: 0.6, ogre: 1 };
 function voice(e: Entity | undefined, says: 'Growl' | 'Bite' | 'Hurt' | 'Die', delay = 0) {
   if (e?.type !== 'enemy') return;
   // A brute has a goblin's voice, from further down.
   const brute = e.enemyType === 'brute';
-  const kind = brute || e.enemyType === 'goblinArcher' ? 'goblin' : e.enemyType === 'woodSpider' ? 'spider' : e.enemyType;
+  const kind = brute || e.enemyType === 'goblinArcher' ? 'goblin' : e.enemyType === 'woodSpider' || e.enemyType === 'cinderSpider' ? 'spider' : e.enemyType;
   play(`${kind}${says}` as EffectId, { at: e.pos, volume: VOICE[e.enemyType], pitch: brute ? 0.72 : e.enemyType === 'goblinArcher' ? 1.12 : 1, delay });
 }
 
@@ -131,11 +133,12 @@ onGameEvent((e: GameEvent) => {
       return play('ward', { volume: 0.6, pitch: 0.7 });
     case 'lineCast':
       play('swing', { volume: 0.35, pitch: 1.35, delay: CAST.lets - 0.15 });
-      return splash(0.3, CAST.lands);
+      return play('plop', { volume: 0.5, pitch: thick(e.at), delay: CAST.lands });
     case 'fishBit':
-      return splash(1);
+      return play('tug', { volume: 0.7, pitch: thick(e.at) });
     case 'reeledIn':
-      return splash(0.8);
+      if (e.item === 'chest') play('chest', { volume: 0.55, pitch: 1.3, delay: 0.6 });
+      return play('landed', { volume: 0.75, pitch: thick(e.at) * (0.95 + Math.random() * 0.1) });
     case 'orderFilled':
       play('ward', { volume: 0.7, pitch: 0.8, delay: PARCEL.leaves / 1000 });
       return play('slam', { volume: 0.45, pitch: 1.2, delay: PARCEL.lands / 1000 });

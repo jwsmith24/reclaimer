@@ -11,5 +11,24 @@
     { "item": "trout", "xp": 10, "weight": 78 },
     { "item": "wood", "xp": 3, "weight": 11 },
     { "item": "burialBuckle", "xp": 8, "weight": 11 }
-  ]
+  ],
+  "chest": {
+    "chance": 0.07,
+    "xp": 25,
+    "finds": 2,
+    "holds": [
+      { "item": "ore", "min": 3, "max": 6, "weight": 25 },
+      { "item": "silk", "min": 2, "max": 3, "weight": 20 },
+      { "item": "arrow", "min": 8, "max": 15, "weight": 20 },
+      { "item": "healthPotion", "min": 1, "max": 2, "weight": 20 },
+      { "item": "darkIron", "min": 1, "max": 2, "weight": 15 }
+    ]
+  },
+  "lava": {
+    "locked": "You need Fishing 10 to fish in lava",
+    "catches": [
+      { "item": "cinderback", "xp": 40, "weight": 80 },
+      { "item": "ember", "xp": 15, "weight": 20 }
+    ]
+  }
 }

@@ -190,7 +190,7 @@ function ShopPanel({ id }: { id: ShopId }) {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
   const shop = config.shops[id];
-  const makes = shop.makes.filter((w) => holds(w.when, s));
+  const makes = shop.makes.filter((w) => holds(w.when, s) && (!w.needs || p.upgrades.includes(w.needs)));
   const { name: skillName } = config.skills.skills[shop.skill];
   const chest = chestInReach(p, id, world);
   const stateOf = (w: WareConfig) => {

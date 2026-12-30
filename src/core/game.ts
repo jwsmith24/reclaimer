@@ -1,7 +1,7 @@
 // The game core: owns all state, validates intents, runs a fixed 10 Hz tick,
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
-import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift, poorCatch, doubleCatch, rareCatch } from './skills';
+import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift, biteWait, findsChests, fishesLava, doubleCatch, rareCatch } from './skills';
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
@@ -28,7 +28,7 @@ import type {
   Vec2,
   ZoneId,
 } from './types';
-import { EQUIP_SLOTS, isFood, isGear, isMaterial, isPotion, isStored, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
+import { EQUIP_SLOTS, isFood, isGear, isMaterial, isPotion, isStored, POTIONS, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { makeSave, type Save } from './save';
 import { heatAt } from './volcano';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
@@ -493,6 +493,7 @@ export class Game {
       this.endMeal(p);
       this.emit({ type: 'notice', message: 'Your meal has worn off.', tone: 'info' });
     }
+    if (p.auras.some((a) => a.id === 'fireproof' && a.expiresAt <= now)) this.emit({ type: 'notice', message: 'Your fire potion has worn off.', tone: 'warn' });
     p.auras = p.auras.filter((a) => a.expiresAt > now);
     // In a fight energy comes back quickly, to keep blows coming. Between fights you take your time, unless you have eaten.
     const engaged = this.isEngaged(p);
@@ -658,7 +659,7 @@ export class Game {
     // The waystone only needs a rest once it has taken you somewhere.
     if (ab.cooldown && id !== 'waystone') p.cooldowns[id] = now + cooldownOf(p, id, this.cfg) * 1000;
     // One potion at a time, whichever it is.
-    if (isPotion(id)) p.cooldowns.healthPotion = p.cooldowns.energyPotion = p.cooldowns[id];
+    if (isPotion(id)) for (const other of POTIONS) p.cooldowns[other] = p.cooldowns[id];
 
     if (ab.castTime <= 0) {
       p.energy -= ab.energyCost;
@@ -683,6 +684,11 @@ export class Game {
       const amount = Math.min(potionShare(p, this.cfg) * p.maxEnergy, p.maxEnergy - p.energy);
       p.energy += amount;
       return this.emit({ type: 'energized', targetId: p.id, amount, ability: ab.name });
+    }
+    if (ab.fireproof) {
+      p.auras = p.auras.filter((a) => a.id !== 'fireproof');
+      p.auras.push({ id: 'fireproof', name: 'Fireproof', magnitude: ab.fireproof.share, expiresAt: this.state.now + ab.fireproof.seconds * 1000 });
+      return this.emit({ type: 'notice', message: 'The heat hardly touches you.', tone: 'good' });
     }
     const t = this.entity(p.targetId);
     if (!t || t.type !== 'enemy') return;
@@ -895,6 +901,8 @@ export class Game {
   private dropLoot(t: EnemyEntity, killer: PlayerEntity) {
     t.loot = [];
     for (const l of this.cfg.enemies.types[t.enemyType].loot ?? []) {
+      // One gland is all the flask has room for.
+      if (l.item === 'emberGland' && killer.upgrades.includes('fieryFlask')) continue;
       if (this.rand() < l.chance) t.loot.push({ item: l.item, count: this.randInt(l.min, l.max) });
     }
     const chance = this.cfg.abilities.abilities.shoot.arrowRecoverChance ?? 0;
@@ -986,7 +994,9 @@ export class Game {
     const safe = !there || (this.state.flags.campUp && this.world.inTown(p.pos));
     const y = there ? this.world.heightAt(p.pos.x, p.pos.z) : 0;
     const was = p.heat;
-    p.heat = Math.min(1, Math.max(0, p.heat + (safe ? heat.camp : heatAt(y, heat)) * dt));
+    const felt = 1 - (p.auras.find((a) => a.id === 'fireproof')?.magnitude ?? 0);
+    const warms = safe ? heat.camp : heatAt(y, heat);
+    p.heat = Math.min(1, Math.max(0, p.heat + (warms > 0 ? warms * felt : warms) * dt));
     if (!there) return false;
     const { level, risesIn } = this.world.lavaAt(now);
     if (y < swell.warnBelow) {
@@ -995,7 +1005,7 @@ export class Game {
       if (before < risesIn) this.emit({ type: 'notice', message: swell.over, tone: 'good' });
     }
     if (p.heat >= heat.warnAt && was < heat.warnAt) this.emit({ type: 'notice', message: heat.warning, tone: 'warn' });
-    const share = y < level ? heat.lavaHurts : p.heat >= 1 ? heat.hurts : 0;
+    const share = y < level ? heat.lavaHurts * felt : p.heat >= 1 ? heat.hurts : 0;
     if (!share) return false;
     p.hp -= p.maxHp * share * dt;
     // Nothing mends while it burns.
@@ -1838,20 +1848,22 @@ export class Game {
     const { fishing: f } = this.cfg;
     if (p.cast) return this.error(p, 'Another action is in progress');
     if (!p.upgrades.includes('fishingRod')) return this.emit({ type: 'notice', message: f.noRod, tone: 'info' });
+    const lava = this.world.zoneAt(p.pos) === 'volcano';
+    if (lava && !fishesLava(p, this.cfg)) return this.error(p, f.lava.locked);
     const { now } = this.state;
-    const ripples = this.world.ripplesAt(now, f.ripples);
+    const ripples = lava ? [] : this.world.ripplesAt(now, f.ripples);
     const at = this.world.floatFrom(p.pos, p.yaw, f.cast, ripples);
-    if (!at) return this.error(p, 'You need more open water');
+    if (!at) return this.error(p, lava ? 'Get closer to the lava' : 'You need more open water');
     const inRipples = ripples.some((r) => dist(r, at) <= f.ripples.radius);
-    const bitesAt = now + this.untilBite(inRipples);
-    p.cast = { kind: 'gather', name: 'Fishing', ability: null, startedAt: now, endsAt: bitesAt + f.biteSeconds * 1000, targetId: null, fishing: { at, ripples: inRipples, bitesAt, bitten: false } };
+    const bitesAt = now + this.untilBite(p, inRipples);
+    p.cast = { kind: 'gather', name: 'Fishing', ability: null, startedAt: now, endsAt: bitesAt + f.biteSeconds * 1000, targetId: null, fishing: { at, ripples: inRipples, lava, bitesAt, bitten: false } };
     this.emit({ type: 'lineCast', at: { ...at } });
   }
 
-  private untilBite(inRipples: boolean) {
+  private untilBite(p: PlayerEntity, inRipples: boolean) {
     const { biteAfter, ripples } = this.cfg.fishing;
     const [least, most] = inRipples ? ripples.biteAfter : biteAfter;
-    return (least + this.rand() * (most - least)) * 1000;
+    return (least + this.rand() * (most - least)) * 1000 * biteWait(p, this.cfg);
   }
 
   private waitForBite(p: PlayerEntity, c: Cast) {
@@ -1868,31 +1880,57 @@ export class Game {
   private waitAgain(p: PlayerEntity, c: Cast, why: string) {
     const f = c.fishing!;
     f.bitten = false;
-    f.bitesAt = this.state.now + this.untilBite(f.ripples);
+    f.bitesAt = this.state.now + this.untilBite(p, f.ripples);
     c.endsAt = f.bitesAt + this.cfg.fishing.biteSeconds * 1000;
     this.error(p, why);
   }
 
   /** While something bites it is always a catch. Before that it only makes the wait longer. */
   private reelIn(p: PlayerEntity, c: Cast) {
-    const { at, bitesAt, ripples } = c.fishing!;
+    const { at, bitesAt, ripples, lava } = c.fishing!;
     if (this.state.now < bitesAt) return this.waitAgain(p, c, 'Too soon. Wait for the float to go under.');
     p.cast = null;
-    const { rare, poor, catches } = this.cfg.fishing;
+    const { rare, poor, chest, lava: fire } = this.cfg.fishing;
+    const catches: { item: ItemId; xp: number; weight: number }[] = lava ? fire.catches : this.cfg.fishing.catches;
+    if (!lava && findsChests(p, this.cfg) && this.rand() < chest.chance) return this.openSunken(p, at);
     let caught: { item: ItemId; xp: number } = rare;
-    if (this.rand() >= (ripples ? rare.inRipples : rare.chance) + rareCatch(p, this.cfg)) {
-      let roll = this.rand() * catches.reduce((n, x) => n + x.weight, 0);
-      caught = catches.find((x) => (roll -= x.weight) < 0) ?? catches[0];
+    if (lava || this.rand() >= (ripples ? rare.inRipples : rare.chance) + rareCatch(p, this.cfg)) {
+      caught = this.pick(catches);
     }
-    if (caught.item === 'trout' && this.rand() < poorCatch(p, this.cfg)) caught = poor;
+    if (caught.item === 'trout' && this.rand() < poor.chance) caught = poor;
     const { item, xp } = caught;
-    const isFish = item === 'trout' || item === 'mudwhisker' || item === 'moonfin';
+    const isFish = item === 'trout' || item === 'mudwhisker' || item === 'moonfin' || item === 'cinderback';
     const count = isFish && this.rand() < doubleCatch(p, this.cfg) ? 2 : 1;
     this.emit({ type: 'reeledIn', at: { ...at }, item });
     const added = stow(p, item, count, this.cfg.player.stackSize);
     if (added) this.emit({ type: 'itemAdded', entityId: p.id, item, count: added });
     if (added < count) this.error(p, 'Bag full');
     this.learn(p, 'fishing', xp);
+  }
+
+  /** One of these, the heavier the likelier. */
+  private pick<T extends { weight: number }>(from: T[]): T {
+    let roll = this.rand() * from.reduce((n, x) => n + x.weight, 0);
+    return from.find((x) => (roll -= x.weight) < 0) ?? from[0];
+  }
+
+  /** A small chest off the bottom. It comes open in your hands. */
+  private openSunken(p: PlayerEntity, at: Vec2) {
+    const { chest } = this.cfg.fishing;
+    this.emit({ type: 'reeledIn', at: { ...at }, item: 'chest' });
+    this.emit({ type: 'notice', message: 'You pulled up a small chest!', tone: 'good' });
+    let left = chest.holds;
+    let full = false;
+    for (let i = 0; i < chest.finds; i++) {
+      const found = this.pick(left);
+      left = left.filter((x) => x !== found);
+      const count = this.randInt(found.min, found.max);
+      const added = stow(p, found.item, count, this.cfg.player.stackSize);
+      if (added) this.emit({ type: 'itemAdded', entityId: p.id, item: found.item, count: added });
+      full ||= added < count;
+    }
+    if (full) this.error(p, 'Bag full');
+    this.learn(p, 'fishing', chest.xp);
   }
 
   // ------------------------------------------------------------------------
@@ -1910,7 +1948,7 @@ export class Game {
   /** What can be made there, if the player knows how. */
   private wareAt(p: PlayerEntity, id: ShopId, output: Wares) {
     const shop = this.shopAt(p, id);
-    const w = shop?.makes.find((x) => x.output === output && holds(x.when, this.state));
+    const w = shop?.makes.find((x) => x.output === output && holds(x.when, this.state) && (!x.needs || p.upgrades.includes(x.needs)));
     if (!shop || !w) return null;
     if (!canWork(p, shop, w, this.cfg)) return void this.error(p, `Requires ${this.cfg.skills.skills[shop.skill].name} ${w.level}`);
     return { shop, w };
@@ -2069,6 +2107,8 @@ export class Game {
         this.state.stash.trout += 4;
         this.state.stash.mudwhisker += 4;
         this.state.stash.moonfin += 2;
+        this.state.stash.cinderback += 2;
+        this.state.stash.emberGland += 1;
         this.fit(p, 'fishingRod');
         this.fit(p, 'thirstyFlask');
         for (const x of SUPPLIES) this.state.stash[x] += 5;
@@ -2128,7 +2168,7 @@ export class Game {
         // Whatever was chasing you goes home, so you arrive to a fresh fight or a quiet camp.
         this.shakeOffEnemies(p);
         if (a.to === 'craterFloor') {
-          this.state.flags.volcanoOpen = true;
+          this.state.flags.volcanoOpen = this.state.flags.volcanoSeen = true;
           this.openGate();
           this.moveCamp('volcano');
           const { shift, crater } = this.cfg.zone.volcano;

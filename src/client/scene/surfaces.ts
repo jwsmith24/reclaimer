@@ -36,6 +36,7 @@ const SURFACES: Surface[] = [
   { rough: 0.95, sky: 0.1, rim: 0.12, blotch: 0.4 }, // bark
   { rough: 0.8, sky: 0.2, rim: 0.12, pebble: 0.5, blotch: 0.4 }, // stone
   { rough: 0.55, sky: 0.25, rim: 0.12, blotch: 0.3 }, // bone
+  { rough: 2, sky: 0, rim: 0, blotch: 0.9 }, // fire, which is its own light: nothing else is rougher than 1
 ];
 
 const floats = (of: (s: Surface) => number) => SURFACES.map((s) => of(s).toFixed(3)).join(', ');
@@ -252,9 +253,10 @@ export function surfaceMaterial(relief: THREE.Texture | null = null): THREE.Mesh
         reflectedLight.indirectSpecular += vLook.w * edge * up * hemisphereLights[0].skyColor * (0.05 + 1.5 * diffuseColor.rgb);
       #endif`,
     );
+    f = swap(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 2.6 * smoothstep(1.2, 1.9, vLook.x);');
     s.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => (relief ? 'surfaces, relief' : 'surfaces');
+  m.customProgramCacheKey = () => `surfaces${relief ? ', relief' : ''}`;
   return m;
 }
 

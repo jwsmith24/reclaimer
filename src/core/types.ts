@@ -7,8 +7,8 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'ember' | 'mudwhisker' | 'trout' | 'moonfin';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'ember', 'mudwhisker', 'trout', 'moonfin'];
+export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'ember' | 'mudwhisker' | 'trout' | 'moonfin' | 'cinderback' | 'emberGland';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'ember', 'mudwhisker', 'trout', 'moonfin', 'cinderback', 'emberGland'];
 
 /** What the player gets better at by doing it. It goes with them wherever they go. */
 export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting', 'alchemy', 'fishing'] as const;
@@ -39,12 +39,13 @@ export type KeyId = 'mineKey';
 export const RELICS = ['burialBuckle', 'burialSword'] as const;
 export type RelicId = (typeof RELICS)[number];
 /** Cooked at the campfire, carried, and eaten for a while of extra strength. */
-export const FOODS = ['roastMeat', 'mudwhiskerStew', 'grilledTrout', 'moonfinSupper'] as const;
+export const FOODS = ['roastMeat', 'mudwhiskerStew', 'grilledTrout', 'moonfinSupper', 'searedCinderback'] as const;
 export type FoodId = (typeof FOODS)[number];
 /** Made at the workbench or in the flask, and used up by an ability. */
-export const SUPPLIES = ['bandage', 'healthPotion', 'energyPotion'] as const;
+export const SUPPLIES = ['bandage', 'healthPotion', 'energyPotion', 'firePotion'] as const;
 export type SupplyId = (typeof SUPPLIES)[number];
-export type PotionId = 'healthPotion' | 'energyPotion';
+export const POTIONS = ['healthPotion', 'energyPotion', 'firePotion'] as const;
+export type PotionId = (typeof POTIONS)[number];
 /** What the camp chest holds. Everything else stays with you. */
 export type Stored = Material | FoodId | SupplyId;
 export const STORED: Stored[] = [...MATERIALS, ...FOODS, ...SUPPLIES];
@@ -56,12 +57,12 @@ export const isGear = (item: ItemId | UpgradeId): item is GearId => (GEAR as rea
 export const isRelic = (item: ItemId | UpgradeId): item is RelicId => (RELICS as readonly string[]).includes(item);
 export const isFood = (item: ItemId | UpgradeId): item is FoodId => (FOODS as readonly string[]).includes(item);
 export const isSupply = (item: ItemId | UpgradeId): item is SupplyId => (SUPPLIES as readonly string[]).includes(item);
-export const isPotion = (x: string): x is PotionId => x === 'healthPotion' || x === 'energyPotion';
+export const isPotion = (x: string): x is PotionId => (POTIONS as readonly string[]).includes(x);
 export const isStored = (item: ItemId | UpgradeId): item is Stored => (STORED as string[]).includes(item);
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
-export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'fishingRod', 'thirstyFlask', 'darkIronStopper', 'sturdyPack'] as const;
+export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'fishingRod', 'thirstyFlask', 'darkIronStopper', 'fieryFlask', 'sturdyPack'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: Wares): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
 /** Anything that can be made. */
@@ -72,7 +73,7 @@ export interface BagSlot {
   count: number;
 }
 
-export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'waystone', 'shoot', 'healthPotion', 'energyPotion'] as const;
+export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'waystone', 'shoot', 'healthPotion', 'energyPotion', 'firePotion'] as const;
 export type AbilityId = (typeof ABILITY_ORDER)[number];
 export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose';
 
@@ -80,15 +81,15 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' |
 /** Picked by hand, and no obstacle. */
 export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 'glowcap';
 export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'ember' | 'oldTree' | 'heartPine';
-export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider' | 'woodSpider';
+export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider' | 'woodSpider' | 'cinderSpider';
 export type ShopId = 'forge' | 'workbench' | 'flask';
 export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate' | 'parcel' | 'gate';
 
 export interface Aura {
-  id: 'slow' | 'fed';
+  id: 'slow' | 'fed' | 'fireproof';
   name: string;
   expiresAt: number;
-  /** How much slower, from 0 to 1. */
+  /** How much slower, or how much less it burns, from 0 to 1. */
   magnitude: number;
   /** What a meal adds while it lasts: most health, energy every second, and faster recovery between fights. */
   meal?: { item: FoodId; health: number; energyPerSecond: number; restMultiplier: number };
@@ -111,7 +112,7 @@ export interface Cast {
   /** Work done a blow at a time: what with, how many this will take, and how many have landed. */
   blows?: { kind: BlowKind; total: number; landed: number };
   /** Fishing: where the float is, when something bites, and whether it has. The bite lasts until `endsAt`. */
-  fishing?: { at: Vec2; ripples: boolean; bitesAt: number; bitten: boolean };
+  fishing?: { at: Vec2; ripples: boolean; /** In the volcano's lake. */ lava: boolean; bitesAt: number; bitten: boolean };
   /** What is being made, at the forge, the workbench or in the flask, whichever `targetId` is. */
   making?: Wares;
   /** Channels tick periodically (bandage). */
@@ -409,7 +410,7 @@ export type GameEvent =
   /** All of one thing on the order has gone. `all` is when that was the last. */
   | { type: 'lineCast'; at: Vec2 }
   | { type: 'fishBit'; at: Vec2 }
-  | { type: 'reeledIn'; at: Vec2; item: ItemId }
+  | { type: 'reeledIn'; at: Vec2; item: ItemId | 'chest' }
   | { type: 'orderFilled'; material: Material }
   | { type: 'parcelOpened'; material: Material; all: boolean }
   | { type: 'howl'; entityId: string }

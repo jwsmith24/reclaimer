@@ -187,6 +187,14 @@
       "energyPerSecond": 4,
       "restMultiplier": 2,
       "seconds": 1800
+    },
+    "searedCinderback": {
+      "name": "Seared Cinderback",
+      "description": "It was mostly cooked when you caught it. Eat it outside combat.",
+      "health": 60,
+      "energyPerSecond": 7,
+      "restMultiplier": 2,
+      "seconds": 1800
     }
   },
   "keys": {
@@ -213,6 +221,10 @@
     "energyPotion": {
       "name": "Energy Potion",
       "description": "Restores {share} of your energy at once, even in combat."
+    },
+    "firePotion": {
+      "name": "Fire Potion",
+      "description": "For 60 seconds you heat up much slower, and lava burns you less."
     }
   },
   "campfireRecipes": [
@@ -246,6 +258,15 @@
       "verb": "Cook",
       "cost": {
         "moonfin": 1,
+        "herb": 1
+      }
+    },
+    {
+      "output": "searedCinderback",
+      "count": 1,
+      "verb": "Sear",
+      "cost": {
+        "cinderback": 1,
         "herb": 1
       }
     }
@@ -283,6 +304,11 @@
       "bagSlots": 0,
       "potionPercent": 0.45,
       "description": "Keeps the good part in the Thirsty Flask. Permanent. You keep it when you die."
+    },
+    "fieryFlask": {
+      "name": "Fire in the Flask",
+      "bagSlots": 0,
+      "description": "An Ember Gland, still burning, in the bottom of the Thirsty Flask. Permanent. You keep it when you die."
     },
     "sturdyPack": {
       "name": "Bottomless Pack",

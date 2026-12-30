@@ -135,3 +135,78 @@ it('ember takes a dark iron pickaxe', () => {
   dig('darkIron');
   expect(p().bag.some((s) => s?.item === 'ember')).toBe(true);
 });
+
+describe('what the crater has for those who come prepared', () => {
+  const shore = () => {
+    p().pos = game.world.resolve({ x: crater.x + shift.x + 18.5, z: crater.z + shift.z + 1 }, 0.4);
+    p().yaw = -Math.PI / 2;
+  };
+  const quiet = () => {
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', hp: 0, respawnAt: null });
+  };
+
+  it('has spiders where they can be walked up to', () => {
+    const them = Object.values(game.state.entities).filter((e) => e.type === 'enemy' && e.enemyType === 'cinderSpider');
+    expect(them).toHaveLength(5);
+    for (const e of them) expect(dist(game.world.resolve(e.pos, 0.8), e.pos)).toBeLessThan(0.05);
+  });
+
+  it('lets the lava be fished at level 10', () => {
+    quiet();
+    game.cfg.fishing.biteAfter = [2, 2];
+    p().upgrades = ['fishingRod'];
+    shore();
+    game.handle({ type: 'interact', entityId: p().id });
+    run(0.1);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'error', message: game.cfg.fishing.lava.locked }));
+    p().xp.fishing = 1000;
+    const caught = new Set<string>();
+    for (let i = 0; i < 25; i++) {
+      now = round * 1000 + i * round;
+      p().heat = 0;
+      p().hp = p().maxHp;
+      game.handle({ type: 'interact', entityId: p().id });
+      expect(p().cast?.fishing).toMatchObject({ lava: true });
+      expect(game.world.toLava(p().cast!.fishing!.at)).toBeLessThan(0);
+      run(1.3);
+      game.handle({ type: 'interact', entityId: p().id });
+      for (const s of p().bag) if (s) caught.add(s.item);
+      p().bag.fill(null);
+    }
+    expect([...caught].sort()).toEqual(['cinderback', 'ember']);
+  });
+
+  it('gives up a gland that lets the flask make fire potions, which keep the heat off', () => {
+    quiet();
+    const { stash } = game.state;
+    const make = (output: 'fieryFlask' | 'firePotion') => {
+      game.handle({ type: 'order', entityId: p().id, shop: 'flask', output });
+      run(12);
+    };
+    game.handle({ type: 'debug', entityId: p().id, action: { kind: 'teleport', to: 'base' } });
+    game.handle({ type: 'debug', entityId: p().id, action: { kind: 'buildCamp' } });
+    p().upgrades = ['thirstyFlask'];
+    p().pos = game.world.resolve({ x: (game.state.entities.stash as { pos: Vec2 }).pos.x + 1.5, z: (game.state.entities.stash as { pos: Vec2 }).pos.z }, 0.4);
+    game.state.flags.volcanoSeen = true;
+    Object.assign(stash, { ember: 5, herb: 5, emberGland: 1 });
+    make('firePotion');
+    expect(p().bag.some((s) => s?.item === 'firePotion')).toBe(false);
+    make('fieryFlask');
+    expect(p().upgrades).toContain('fieryFlask');
+    make('firePotion');
+    expect(p().bag).toContainEqual({ item: 'firePotion', count: 2 });
+
+    const heatOf = (drink: boolean) => {
+      p().pos = inCrater({ x: 20, z: 1 });
+      p().heat = 0;
+      now = round * 2000;
+      if (drink) game.handle({ type: 'cast', entityId: p().id, ability: 'firePotion' });
+      run(8);
+      return p().heat;
+    };
+    const bare = heatOf(false);
+    expect(heatOf(true)).toBeCloseTo(bare * 0.3, 2);
+    run(60);
+    expect(told('Your fire potion has worn off.')).toBe(true);
+  });
+});
