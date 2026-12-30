@@ -218,6 +218,15 @@ The tests in `e2e/` run twice: on a desktop with mouse and keys, and on a phone-
 
 Once per machine, run `npx playwright install chromium`.
 
+While working, run only the tests a change could break, and all of them once before it is merged:
+
+| Command | Runs |
+| --- | --- |
+| `npm run test:e2e -- save` | One file, here `e2e/save.e2e.ts` |
+| `npm run test:e2e -- -g "ember"` | Tests with this in their name |
+| `npm run test:e2e -- --project=desktop` | One of the two screens |
+| `npm run test:e2e` | Everything |
+
 ## Checking art by eye
 
 Four tools save pictures in `shots/`, which Git ignores. The first three play the real game:

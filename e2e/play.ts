@@ -69,12 +69,19 @@ export class Play {
 
   /**
    * Leaves the 3D view blank. Everything else still runs, taps on the world included. Without a graphics card,
-   * drawing is nearly all of the time a test takes.
+   * drawing is nearly all of the time a test takes. Getting ready to draw takes a good part of what is left, so the
+   * shaders are swapped for the shortest there are, and pictures don't go to the graphics card.
    */
   async skipDrawing() {
     await this.page.addInitScript(() => {
       const gl = WebGL2RenderingContext.prototype;
       gl.drawElements = gl.drawArrays = gl.drawElementsInstanced = gl.drawArraysInstanced = () => {};
+      gl.texImage2D = gl.texSubImage2D = gl.compressedTexSubImage2D = gl.generateMipmap = gl.clear = () => {};
+      const { shaderSource } = gl;
+      gl.shaderSource = function (shader, source) {
+        const main = this.getShaderParameter(shader, this.SHADER_TYPE) === this.VERTEX_SHADER ? 'void main() { gl_Position = vec4(0); }' : 'out lowp vec4 color; void main() { color = vec4(0); }';
+        shaderSource.call(this, shader, source.startsWith('#version 300 es') ? `#version 300 es\n${main}` : source);
+      };
     });
   }
 
