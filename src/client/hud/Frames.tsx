@@ -5,7 +5,7 @@ import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isPotion, isRel
 import { dist, inRect, isFacing } from '../../core/world';
 import { bestAxe, bestPick, pickTier, cooldownOf, potionShare } from '../../core/skills';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, totalArmor } from '../../core/interact';
-import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, CampBottleIcon, CauldronIcon, RodIcon, FishIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, CampBottleIcon, CauldronIcon, RodIcon, FishIcon, SkewerIcon, SmallFishIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -278,8 +278,10 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   darkIronPickaxe: <DarkPickaxeIcon />,
   darkIronCauldron: <CauldronIcon />,
   fishingRod: <RodIcon />,
+  smallTrout: <SmallFishIcon />,
   trout: <FishIcon />,
   moonfin: <MoonfinIcon />,
+  fishSkewer: <SkewerIcon />,
   grilledTrout: <GrilledFishIcon />,
   moonfinSupper: <SupperIcon />,
   sturdyPack: <SatchelIcon />,
@@ -305,6 +307,7 @@ const MAT_NAME = {
   silk: 'Spider Silk',
   heartwood: 'Heartwood',
   darkIron: 'Dark Iron',
+  smallTrout: 'Small Trout',
   trout: 'Trout',
   moonfin: 'Moonfin',
   arrow: config.items.ammo.arrow.name,

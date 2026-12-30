@@ -164,6 +164,14 @@
       "restMultiplier": 1.5,
       "seconds": 900
     },
+    "fishSkewer": {
+      "name": "Fish Skewer",
+      "description": "Eat it outside combat.",
+      "health": 15,
+      "energyPerSecond": 2,
+      "restMultiplier": 1.5,
+      "seconds": 900
+    },
     "grilledTrout": {
       "name": "Grilled Trout",
       "description": "Eat it outside combat.",
@@ -214,6 +222,14 @@
       "verb": "Roast",
       "cost": {
         "meat": 1
+      }
+    },
+    {
+      "output": "fishSkewer",
+      "count": 1,
+      "verb": "Grill",
+      "cost": {
+        "smallTrout": 2
       }
     },
     {

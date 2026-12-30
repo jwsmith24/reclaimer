@@ -153,7 +153,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     startedAt: now,
     playerId: player.id,
     entities,
-    stash: { wood: 0, ore: 0, herb: 0, redcap: 0, glowcap: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0, trout: 0, moonfin: 0, roastMeat: 0, grilledTrout: 0, moonfinSupper: 0, bandage: 0, healthPotion: 0, energyPotion: 0 },
+    stash: { wood: 0, ore: 0, herb: 0, redcap: 0, glowcap: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0, smallTrout: 0, trout: 0, moonfin: 0, roastMeat: 0, fishSkewer: 0, grilledTrout: 0, moonfinSupper: 0, bandage: 0, healthPotion: 0, energyPotion: 0 },
     felledTrees: {},
     map: {
       hexes: [

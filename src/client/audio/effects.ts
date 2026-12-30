@@ -131,7 +131,7 @@ onGameEvent((e: GameEvent) => {
     case 'fishBit':
       return splash(1);
     case 'reeledIn':
-      return splash(e.item ? 0.8 : 0.4);
+      return splash(0.8);
     case 'orderFilled':
       play('ward', { volume: 0.7, pitch: 0.8, delay: PARCEL.leaves / 1000 });
       return play('slam', { volume: 0.45, pitch: 1.2, delay: PARCEL.lands / 1000 });

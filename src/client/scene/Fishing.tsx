@@ -70,7 +70,7 @@ function Ripples() {
   ));
 }
 
-const FISH = { trout: '#8d8a5c', moonfin: '#9fe8ff' };
+const FISH = { smallTrout: '#8d8a5c', trout: '#8d8a5c', moonfin: '#9fe8ff' };
 /** Lies along x, nose first. */
 function Fish({ color = FISH.trout }: { color?: string }) {
   return (
@@ -113,8 +113,8 @@ export function Fishing() {
     () =>
       onGameEvent((e) => {
         if (e.type !== 'fishBit' && e.type !== 'reeledIn') return;
-        splash.current = { at: performance.now(), x: e.at.x, y: waterAt(e.at), z: e.at.z, size: e.type === 'fishBit' ? 1 : e.item ? 1.3 : 0.6 };
-        if (e.type === 'reeledIn' && e.item) landed.current = { at: performance.now(), from: new THREE.Vector3(e.at.x, waterAt(e.at), e.at.z), what: e.item };
+        splash.current = { at: performance.now(), x: e.at.x, y: waterAt(e.at), z: e.at.z, size: e.type === 'fishBit' ? 1 : 1.3 };
+        if (e.type === 'reeledIn') landed.current = { at: performance.now(), from: new THREE.Vector3(e.at.x, waterAt(e.at), e.at.z), what: e.item };
       }),
     [],
   );
@@ -175,7 +175,7 @@ export function Fishing() {
       const to = controller.pos;
       g.position.set(l.from.x + (to.x - l.from.x) * k, l.from.y + (world.heightAt(to.x, to.z) + 1 - l.from.y) * k + Math.sin(k * Math.PI) * 1.5, l.from.z + (to.z - l.from.z) * k);
       g.rotation.set(0, controller.yaw + Math.PI / 2, Math.sin(now / 40) * 0.6);
-      g.scale.setScalar(1.3 * (1 - Math.max(0, k - 0.8) * 4));
+      g.scale.setScalar((what === 'smallTrout' ? 0.75 : 1.3) * (1 - Math.max(0, k - 0.8) * 4));
     }
   });
   return (

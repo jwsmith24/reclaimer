@@ -388,12 +388,15 @@ test('a rod is made at the workbench, and a press as the float goes under brings
   await page.evaluate(() => {
     for (const e of Object.values(window.__reclaimer.game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', targetId: null, respawnAt: null });
   });
-  // However slow the machine, there is time to press, and what is hooked stays on.
-  await page.evaluate(() => void Object.assign(window.__reclaimer.game.cfg.fishing, { biteSeconds: 15, slips: 0 }));
+  // However slow the machine, there is time to press.
+  await page.evaluate(() => void (window.__reclaimer.game.cfg.fishing.biteSeconds = 15));
   await play.stand(-69.5, 45);
   const prompt = page.locator(play.touch ? '.use-button' : '.action-prompt');
   const use = () => (play.touch ? play.press(prompt) : page.keyboard.press('e'));
   await expect(prompt).toContainText('Fish');
+  await use();
+  await expect(prompt).toContainText('Wait');
+  // Too soon, and the line stays out
   await use();
   await expect(prompt).toContainText('Wait');
   await expect(prompt).toContainText('Reel in', { timeout: 20_000 });

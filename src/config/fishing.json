@@ -4,7 +4,7 @@
   "noRod": "You need a fishing rod. Make one at the workbench.",
   "biteAfter": [8, 18],
   "biteSeconds": 1.7,
-  "slips": 0.3,
+  "small": { "item": "smallTrout", "xp": 6, "chance": 0.5 },
   "ripples": { "count": 3, "moveSeconds": 240, "radius": 2.4, "biteAfter": [5, 11] },
   "rare": { "item": "moonfin", "xp": 30, "chance": 0.04, "inRipples": 0.14 },
   "catches": [

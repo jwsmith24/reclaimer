@@ -7,8 +7,8 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'trout' | 'moonfin';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'trout', 'moonfin'];
+export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'smallTrout' | 'trout' | 'moonfin';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'smallTrout', 'trout', 'moonfin'];
 
 /** What the player gets better at by doing it. It goes with them wherever they go. */
 export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting', 'alchemy', 'fishing'] as const;
@@ -39,7 +39,7 @@ export type KeyId = 'mineKey';
 export const RELICS = ['burialBuckle', 'burialSword'] as const;
 export type RelicId = (typeof RELICS)[number];
 /** Cooked at the campfire, carried, and eaten for a while of extra strength. */
-export const FOODS = ['roastMeat', 'grilledTrout', 'moonfinSupper'] as const;
+export const FOODS = ['roastMeat', 'fishSkewer', 'grilledTrout', 'moonfinSupper'] as const;
 export type FoodId = (typeof FOODS)[number];
 /** Made at the workbench or the cauldron, and used up by an ability. */
 export const SUPPLIES = ['bandage', 'healthPotion', 'energyPotion'] as const;
@@ -392,8 +392,7 @@ export type GameEvent =
   /** All of one thing on the order has gone. `all` is when that was the last. */
   | { type: 'lineCast'; at: Vec2 }
   | { type: 'fishBit'; at: Vec2 }
-  /** `item` is null when it got away. */
-  | { type: 'reeledIn'; at: Vec2; item: ItemId | null }
+  | { type: 'reeledIn'; at: Vec2; item: ItemId }
   | { type: 'orderFilled'; material: Material }
   | { type: 'parcelOpened'; material: Material; all: boolean }
   | { type: 'howl'; entityId: string }

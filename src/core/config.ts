@@ -297,8 +297,8 @@ export interface FishingConfig {
   biteAfter: number[];
   /** How long there is to pull it in. */
   biteSeconds: number;
-  /** How likely what is hooked is to slip off again, before any skill. */
-  slips: number;
+  /** What some of the trout are instead, and how many of them before any skill. */
+  small: { item: Material; xp: number; chance: number };
   /** Where the fish are thickest. They are somewhere else every `moveSeconds`. */
   ripples: { count: number; moveSeconds: number; radius: number; biteAfter: number[] };
   rare: { item: Material; xp: number; chance: number; inRipples: number };
@@ -320,8 +320,8 @@ export interface SkillConfig {
   morePotions?: { levels: number[]; each: number };
   /** Each of these levels takes this many seconds off the wait between potions. */
   soonerAgain?: { levels: number[]; each: number };
-  /** Each of these levels makes it this much less likely that what is hooked slips off. */
-  firmGrip?: { levels: number[]; each: number };
+  /** Each of these levels makes it this much less likely that a trout is a small one. */
+  biggerFish?: { levels: number[]; each: number };
   /** Each of these levels makes it this much likelier that two fish come up at once. */
   doubleCatch?: { levels: number[]; each: number };
   /** Each of these levels adds this much to the chance of the rare fish. */

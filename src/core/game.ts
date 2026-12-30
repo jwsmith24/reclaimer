@@ -1,7 +1,7 @@
 // The game core: owns all state, validates intents, runs a fixed 10 Hz tick,
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
-import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift, slipChance, doubleCatch, rareCatch } from './skills';
+import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift, smallCatch, doubleCatch, rareCatch } from './skills';
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
@@ -1720,10 +1720,15 @@ export class Game {
     const at = this.world.floatFrom(p.pos, p.yaw, f.cast, ripples);
     if (!at) return this.error(p, 'You need more open water');
     const inRipples = ripples.some((r) => dist(r, at) <= f.ripples.radius);
-    const [least, most] = inRipples ? f.ripples.biteAfter : f.biteAfter;
-    const bitesAt = now + (least + this.rand() * (most - least)) * 1000;
+    const bitesAt = now + this.untilBite(inRipples);
     p.cast = { kind: 'gather', name: 'Fishing', ability: null, startedAt: now, endsAt: bitesAt + f.biteSeconds * 1000, targetId: null, fishing: { at, ripples: inRipples, bitesAt, bitten: false } };
     this.emit({ type: 'lineCast', at: { ...at } });
+  }
+
+  private untilBite(inRipples: boolean) {
+    const { biteAfter, ripples } = this.cfg.fishing;
+    const [least, most] = inRipples ? ripples.biteAfter : biteAfter;
+    return (least + this.rand() * (most - least)) * 1000;
   }
 
   private waitForBite(p: PlayerEntity, c: Cast) {
@@ -1733,29 +1738,32 @@ export class Game {
       f.bitten = true;
       this.emit({ type: 'fishBit', at: { ...f.at } });
     }
-    if (now >= c.endsAt) this.gotAway(p, f.at, 'It got away');
+    if (now >= c.endsAt) this.waitAgain(p, c, 'Missed it. Wait for another bite.');
   }
 
-  private gotAway(p: PlayerEntity, at: Vec2, why: string) {
-    p.cast = null;
-    this.emit({ type: 'reeledIn', at: { ...at }, item: null });
+  /** Nothing is ever lost but time: the line stays out, and there is another bite to wait for. */
+  private waitAgain(p: PlayerEntity, c: Cast, why: string) {
+    const f = c.fishing!;
+    f.bitten = false;
+    f.bitesAt = this.state.now + this.untilBite(f.ripples);
+    c.endsAt = f.bitesAt + this.cfg.fishing.biteSeconds * 1000;
     this.error(p, why);
   }
 
-  /** In time it is a catch, unless it slips off. Before that it scares the fish away. */
+  /** While something bites it is always a catch. Before that it only makes the wait longer. */
   private reelIn(p: PlayerEntity, c: Cast) {
     const { at, bitesAt, ripples } = c.fishing!;
-    if (this.state.now < bitesAt) return this.gotAway(p, at, 'Too soon');
-    if (this.rand() < slipChance(p, this.cfg)) return this.gotAway(p, at, 'It slipped the hook');
+    if (this.state.now < bitesAt) return this.waitAgain(p, c, 'Too soon. Wait for the float to go under.');
     p.cast = null;
-    const { rare, catches } = this.cfg.fishing;
+    const { rare, small, catches } = this.cfg.fishing;
     let caught: { item: ItemId; xp: number } = rare;
     if (this.rand() >= (ripples ? rare.inRipples : rare.chance) + rareCatch(p, this.cfg)) {
       let roll = this.rand() * catches.reduce((n, x) => n + x.weight, 0);
       caught = catches.find((x) => (roll -= x.weight) < 0) ?? catches[0];
     }
+    if (caught.item === 'trout' && this.rand() < smallCatch(p, this.cfg)) caught = small;
     const { item, xp } = caught;
-    const isFish = item === 'trout' || item === 'moonfin';
+    const isFish = item === 'trout' || item === 'smallTrout' || item === 'moonfin';
     const count = isFish && this.rand() < doubleCatch(p, this.cfg) ? 2 : 1;
     this.emit({ type: 'reeledIn', at: { ...at }, item });
     const added = stow(p, item, count, this.cfg.player.stackSize);
@@ -1935,6 +1943,7 @@ export class Game {
         this.state.stash.silk += 8;
         this.state.stash.meat += 4;
         this.state.stash.trout += 4;
+        this.state.stash.smallTrout += 4;
         this.state.stash.moonfin += 2;
         this.fit(p, 'fishingRod');
         for (const x of SUPPLIES) this.state.stash[x] += 5;

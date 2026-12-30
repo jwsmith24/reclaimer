@@ -20,7 +20,7 @@ const PERK_ICON: Record<Exclude<PerkKind, 'recipe'>, ReactNode> = {
   arrows: MAT_ICON.arrow,
   potions: <EnergyPotionIcon />,
   sooner: <HealthPotionIcon />,
-  grip: MAT_ICON.fishingRod,
+  bigger: MAT_ICON.fishingRod,
   double: MAT_ICON.trout,
   rare: MAT_ICON.moonfin,
 };

@@ -68,9 +68,9 @@ export const RodIcon = draw(
     <circle cx="8" cy="18.4" r="2" fill="#6b4a2c" stroke="#23160c" strokeWidth="0.9" />
   </g>,
 );
-const fish = (body: string, belly: string, line: string) =>
+const fish = (body: string, belly: string, line: string, size = 1) =>
   draw(
-    <g stroke={line} strokeWidth="0.9">
+    <g stroke={line} strokeWidth="0.9" transform={`translate(${12 - 12 * size} ${12 - 12 * size}) scale(${size})`}>
       <path d="M6.6 12 L2 7.6 Q3.4 12 2 16.4 Z" fill={body} />
       <path d="M10.4 8 Q13 4.6 15.6 7.4 Z" fill={body} />
       <path d="M5.6 12 Q10 6.2 16 7 Q21 8 22.4 12 Q21 16 16 17 Q10 17.8 5.6 12 Z" fill={body} />
@@ -80,6 +80,15 @@ const fish = (body: string, belly: string, line: string) =>
     </g>,
   );
 export const FishIcon = fish('#8f8c5e', '#dccfa6', '#2a2718');
+export const SmallFishIcon = fish('#8f8c5e', '#dccfa6', '#2a2718', 0.66);
+export const SkewerIcon = draw(
+  <g stroke="#2e160a" strokeWidth="0.9">
+    <path d="M3 21 L21 3" stroke="#c9a56a" strokeWidth="1.6" />
+    {[0, 7].map((d) => (
+      <path key={d} d={`M${4 + d} ${11 - d} Q${9 + d} ${9.5 - d} ${12 + d} ${14.5 - d} L${14.5 + d} ${15 - d} L${11.5 + d} ${18 - d} L${11 + d} ${15.5 - d} Q${5.5 + d} ${15 - d} ${4 + d} ${11 - d} Z`} fill="#a5642f" />
+    ))}
+  </g>,
+);
 export const MoonfinIcon = fish('#8fdcf5', '#eefcff', '#1d4a66');
 export const GrilledFishIcon = fish('#9a5a2a', '#d99a56', '#2e160a');
 export const SupperIcon = draw(
