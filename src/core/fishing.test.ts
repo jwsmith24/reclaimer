@@ -58,15 +58,23 @@ describe('fishing', () => {
     expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['lineCast', 'fishBit', 'reeledIn', 'itemAdded']));
   });
 
-  it('comes to nothing too soon, too late, or on walking off', () => {
-    const { game, p, press, wait, said, now } = setup();
+  it('never loses a fish: too soon or too late, the line stays out for another bite', () => {
+    const { p, press, wait, said, now } = setup();
     press();
     wait(500);
     press();
-    expect(said()).toEqual(['Too soon']);
-    press();
+    expect(said()).toEqual(['Too soon. Wait for the float to go under.']);
+    expect(p().cast!.fishing!.bitesAt).toBeGreaterThan(now() + 1000);
     wait(p().cast!.endsAt - now() + 100);
-    expect(said()).toEqual(['Too soon', 'It got away']);
+    expect(said()[1]).toBe('Missed it. Wait for another bite.');
+    expect(p().cast!.fishing).toMatchObject({ bitten: false });
+    wait(p().cast!.fishing!.bitesAt - now() + 100);
+    press();
+    expect(p().bag.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('is over on walking off', () => {
+    const { game, p, press, wait } = setup();
     press();
     wait(200);
     game.handle({ type: 'move', entityId: p().id, pos: { x: p().pos.x, z: p().pos.z - 0.4 }, yaw: 0 });
@@ -98,9 +106,11 @@ describe('fishing', () => {
     expect(p().cast!.fishing!.bitesAt - game.now).toBeLessThanOrEqual(ripples.biteAfter[1] * 1000);
   });
 
-  it('is mostly trout, with a moonfin and something lost now and then, and more of both fish with skill', () => {
+  it('always brings something in, and with skill the trout are bigger and there are more moonfins', () => {
     const haul = (xp: number) => {
-      const { p, fish } = setup(4);
+      const { game, p, fish } = setup(4);
+      game.cfg.fishing.biteAfter = [1, 1];
+      game.cfg.fishing.ripples.count = 0;
       const all: Partial<Record<ItemId, number>> = {};
       for (let i = 0; i < 300; i++) {
         p().xp.fishing = xp;
@@ -111,10 +121,15 @@ describe('fishing', () => {
       return all;
     };
     const [new_, old] = [haul(0), haul(1000)];
-    expect(Object.keys(new_).sort()).toEqual(['burialBuckle', 'moonfin', 'trout', 'wood']);
-    expect(new_.trout!).toBeGreaterThan(180);
-    expect(new_.moonfin!).toBeLessThan(45);
+    expect(Object.keys(new_).sort()).toEqual(['burialBuckle', 'moonfin', 'mudwhisker', 'trout', 'wood']);
+    const caught = (x: typeof new_) => Object.values(x).reduce((a, n) => a + n, 0);
+    expect(caught(new_)).toBe(300);
+    // About half are small to begin with, and hardly any in the end.
+    const small = (x: typeof new_) => x.mudwhisker! / (x.mudwhisker! + x.trout!);
+    expect(small(new_)).toBeGreaterThan(0.4);
+    expect(small(new_)).toBeLessThan(0.6);
+    expect(small(old)).toBeLessThan(0.12);
+    expect(new_.moonfin!).toBeLessThan(35);
     expect(old.moonfin!).toBeGreaterThan(new_.moonfin! * 1.5);
-    expect(old.trout! + old.moonfin!).toBeGreaterThan((new_.trout! + new_.moonfin!) * 1.2);
   });
 });

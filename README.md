@@ -12,7 +12,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-A new game starts in the back room of the mage's shop. He takes your name (leave it blank to stay the Reclaimer), tells you what he is after and opens the gate, and you step through it and out into what the last crew left of Harrow's Watch: a cold fire, and not much else. You have a worn blade, a borrowed hatchet and an empty crate to fill. Chop three lengths of wood from the young pines on the way out, and light the campfire. Then put up your camp, piece by piece, and make an iron axe, which is what it takes to chop an old pine.
+You are an adventurer who came to town for work and found a notice on the door of a famous magic shop. The mage inside takes your name (leave it blank to stay the Adventurer), tells you about the Thornwood and what he needs from it, and gives you a camp in a bottle. Then he opens his gate, and you step through it and out into an empty clearing. Pull the cork there: the campfire, a tent, a chest, a map table and the crate you send things home in come out of it. You have a worn blade, a borrowed hatchet and an order to fill. Chop wood from the young pines, build a forge, and make an iron axe, which is what it takes to chop an old pine.
 
 Heartwood is in the pines that bleed amber, far to the north. Put it in the crate by the gate, which wakes the gate and sends it through, or keep some, since it makes the best axe there is. When all twelve have gone through, he sends you the Restless Hammer.
 
@@ -70,7 +70,7 @@ What you want to make decides where you go.
 - **Wolves** in the meadow north of camp leave pelts and meat. Five pelts are a jerkin.
 - **Ore** sits in clusters: the eastern rocks, the stony rise, and the creek ford, all in the east, and the spider rocks in the west. There are two rich veins by the mine in the old ore camp, and far more down the mine.
 - **Goblins** hold a clearing by the pond, a camp in the north-west, and the ground in front of the crypt. Clear them out and the ground is yours for ten minutes.
-- **The spider rocks**, past the western grove, are iron with three spiders roaming round it. They leave silk, though less often than the tougher ones in the mine.
+- **The spider rocks**, past the western grove, are an old open digging: a rock face with its way in fallen shut, and iron all round. Five spiders roam it. They leave silk, though less often than the tougher ones in the mine.
 - **A bow** wants silk for the string, so it is the spiders you are after. Any goblin archer might drop a worse one before then.
 - **The ogre** in the old ore camp carries the key to the miners' strongbox. In it are four lumps of dark iron: half of what home wants, or enough for a Dark Iron Pickaxe.
 - **The mine** is shut until the ogre is dead. The dark iron veins, blue in the rock, are the only ones there are, and dark iron makes the best axe and pickaxe. Burn a nest, and the spiders from there stop coming back.
@@ -78,15 +78,14 @@ What you want to make decides where you go.
 
 ### Camp
 
-Each piece has its own ground, marked out with pegs and string. Walk up to it to see what it takes. What is in your bag and your chest both count.
+The fire, tent, chest, map table and crate come out of the bottle. The rest is yours to build. Each piece has its own ground, marked out with pegs and string. Walk up to it to see what it takes. What is in your bag and your chest both count.
 
 - **The stream and the pond** in the north-east have trout in them, and now and then a moonfin. The pond is right by the goblins' clearing.
-- **The campfire** cooks wolf meat and fish. While it burns you mend quickly in camp.
+- **The campfire** cooks wolf meat and fish. You mend quickly in camp.
 - **The chest** holds as many materials as you bring, and keeps them if you fall. What is in it counts wherever you make something.
-- **The tent** is where you wake if you fall. Until it is up, that is at the gate. The map table goes up with it, and shows how much of the Thornwood you have walked. Your own map (M) names places, and marks ore, herbs, mushrooms and wolves, once you have been there.
+- **The tent** is where you wake if you fall. Until the camp is up, that is at the gate. The map table shows how much of the Thornwood you have walked. Your own map (M) names places, and marks ore, herbs, mushrooms and wolves, once you have been there.
 - **The workbench** makes everything out of hide, arrows and bows, and a fishing rod.
-- **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. It is lit from the campfire. The mage's Restless Hammer, once you have it, floats beside it. It comes down between your own blows, and saves a hit on everything you forge.
-- **The cauldron** is built at the campfire. It makes the fire bigger, hangs over it, and brews potions there. A Dark Iron Cauldron, made at the forge, makes every potion stronger.
+- **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. The mage's Restless Hammer, once you have it, floats beside it. It comes down between your own blows, and saves a hit on everything you forge.
 - **The crate** by the gate goes to the mage. What you send does not come back, but once he has all he asked for of something, a crate comes through the gate in return, with a note. Open it to get what is inside.
 
 You make things with your own hands: three blows of the hammer, or three stirs of the pot, and moving away breaks it off at no cost. Old gear and the crypt's grave goods can be broken down for some of what is in them: iron at the forge, the rest at the workbench. What comes of it goes in the chest. Recipes are in `src/config/shops.json`, and what things break down into is in `items.json`.
@@ -104,7 +103,7 @@ Tips:
 
 - Abilities need your target within melee range and roughly in front of you (a 120° cone). With nothing selected, an ability picks the nearest enemy in range. Auto-attack runs whenever you are in range and facing your target.
 - Moving cancels Shoot, Bandage, and work of any kind, but not Heavy Swing. Taking damage breaks work and Bandage.
-- Bandages are made at the workbench, three at a time, out of two herbs and a pelt, and Bandage uses one from your bag. Potions are brewed at the cauldron, two at a time to begin with, out of a herb and two mushrooms: redcaps, which grow at the foot of old pines deep in the Thornwood, make Health Potions, and glowcaps, from the old mine, make Energy Potions. One gives back 30% of your health or energy at once, even in a fight, and then neither can be drunk for 30 seconds. A Dark Iron Cauldron makes that 45%, and Alchemy shortens the wait. The chest takes materials, cooked food, bandages and potions. At the chest, click a stack to send it across, whole, by half or one at a time, or drag it to where you want it. Depositing never takes your gear. What you are wearing can't be broken down: take it off first.
+- Bandages are made at the workbench, three at a time, out of two herbs and a pelt, and Bandage uses one from your bag. Potions are made in the Thirsty Flask, which the mage sends you for three redcaps. It is under what you wear (F), and works anywhere, though away from camp only on what is in your bag. It makes two at a time to begin with, out of a herb and two mushrooms: redcaps, which grow at the foot of old pines deep in the Thornwood, make Health Potions, and glowcaps, from the old mine, make Energy Potions. One gives back 30% of your health or energy at once, even in a fight, and then neither can be drunk for 30 seconds. A Dark Iron Stopper for the flask, from the forge, makes that 45%, and Alchemy shortens the wait. The chest takes materials, cooked food, bandages and potions. At the chest, click a stack to send it across, whole, by half or one at a time, or drag it to where you want it. Depositing never takes your gear. What you are wearing can't be broken down: take it off first.
 - Wolves and goblins can drop herbs, wolf pelts, and wolf meat. Goblin archers can also drop their bow and some arrows, which is the cheap way into archery. The crypt's dead drop grave goods, which are only good for melting down. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the creature respawns.
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
 - Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood. The ones with heartwood glow amber.
@@ -113,8 +112,8 @@ Tips:
 - You start with a Worn Blade (10 damage). Bare hands hit for 4. New gear lands in your bag: click it to equip, and what it replaces goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake in your tent, or at the gate, empty-handed. What you have learned stays with you. The place is marked with a red cross on your map (M) and on the map table, until you have the pack back. It never expires, and picking it up puts your weapon back in your hand.
 - If you can't get back to your pack, two lumps of ore and a length of wood make a Worn Blade at the forge.
-- To fish, make a rod at the workbench, stand at the water and press E (or the button, or tap the water). When the float goes under, press again within two seconds. Too soon and the fish is gone. Fish bite sooner where the water ripples, and there are more moonfins there. The ripples move every few minutes. Now and then what comes up is wood, or something somebody lost. It is all in `src/config/fishing.json`.
-- Trout grills into a meal that is best for energy, and a moonfin with a herb makes the best meal there is.
+- To fish, make a rod at the workbench, stand at the water and press E (or the button, or tap the water). When the float goes under, press again within two seconds. Nothing ever gets away: too soon or too late only means waiting for another bite, with the line still out. Half of what would be trout are mudwhiskers to begin with (`poor`), ugly bottom-feeders that taste of pond, and fewer the better you are at it. Skill also brings more moonfins, but never quicker bites. Fish bite sooner where the water ripples, and there are more moonfins there. The ripples move every few minutes. Now and then what comes up is wood, or something somebody lost. It is all in `src/config/fishing.json`.
+- Two mudwhiskers make a stew, which is a light meal. Trout grills into a meal that is best for energy, and a moonfin with a herb makes the best meal there is.
 - The campfire roasts wolf meat into a meal: click it in your bag, outside a fight, for more health and faster energy for 15 minutes. Between fights you recover slowly, and half as fast again on a full stomach (`restingEnergyRegenPerSecond` and `healthRegenPercentPerSecond` in `player.json`, `restMultiplier` in `items.json`). Eating again starts the time over, except within a minute of the last meal, when it would be wasted. Dying ends it. It uses what is in your bag first, then what is in the chest.
 - Shoot takes 1.2 seconds, and moving spoils it. New arrows go in your quiver, which holds 30, then in your bag. They are used up, though each one that hits has a 20% chance to be found whole on the body. With a bow on your back, your blade hangs at your hip. The bow has a slot of its own, so your blade stays ready: the first blow in reach puts the bow away.
 - Goblin archers keep their distance and shoot at where you are standing. Move while the arrow is in the air and it misses. Up close, Kick stops them drawing.
@@ -139,9 +138,9 @@ To play on somewhere else, copy a save code from the menu in the corner and load
 
 The menu in the top right corner has volumes for music and effects, kept for your next visit. Nothing plays until you begin, because browsers don't allow it before a click or a key press.
 
-- `src/client/audio/music.ts` picks the music: a piece for each of the camp, the forest, the crypt and the mine, one each for fights in the open, in the crypt and in the mine that last more than a few seconds, and one for the ogre. Rain falls outdoors, and the campfire crackles once it is lit.
+- `src/client/audio/music.ts` picks the music: a piece for each of the camp, the forest, the crypt and the mine, one each for fights in the open, in the crypt and in the mine that last more than a few seconds, and one for the ogre. Rain falls outdoors, and the campfire crackles once the camp is up. Browsers only allow sound after a press, so the game starts with one, and the music plays behind the title.
 - `src/client/audio/effects.ts` says which sound goes with what.
-- `art/hand_drum.py` makes the few taps on a hand drum for getting better at something, from recordings. `art/fanfares.py` holds the other short pieces of our own: a horn call for lighting the fire, trumpets for a piece of iron gear, war drums when goblins come at you out of their camp, and full brass when the ogre falls.
+- `art/hand_drum.py` makes the few taps on a hand drum for getting better at something, from recordings. `art/fanfares.py` holds the other short pieces of our own: a horn call for setting up camp, trumpets for a piece of iron gear, war drums when goblins come at you out of their camp, and full brass when the ogre falls.
 - `art/sounds.py` cuts, levels and packs the recordings. All the short effects are in one file, `effects.mp3`.
 
 ## Tuning
@@ -157,8 +156,8 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `fishing.json` | How long fish take to bite, what there is to catch, and where the water ripples |
 | `skills.json` | Experience for each level, and which levels bring what |
 | `nodes.json` | Swings by grade of tool, experience, yields, respawn times, action prompt verbs |
-| `shops.json` | What the forge, the workbench and the cauldron make, and out of what. The skill it takes and teaches, and from which level. `when` keeps a recipe back until something has happened |
-| `zone-forest.json` | What the mage says at the start; the gate and the order; the camp, what each piece of it takes, and its fire; nodes, packs, goblin camps, and area positions; decor and fog settings |
+| `shops.json` | What the forge, the workbench and the flask make, and out of what. The skill it takes and teaches, and from which level. `when` keeps a recipe back until something has happened |
+| `zone-forest.json` | What the mage says at the start; the gate and the order; the camp, what each piece of it takes, and the bottle; nodes, packs, goblin camps, and area positions; decor and fog settings |
 | `crypt.json` | The Morvane crypt: goblins, rooms, zombies, the tomb and its seal, and where it all stands |
 | `mine.json` | The old mine: rooms, fungus, cocoons, ore, and spiders |
 | `jobs.json` | Things to burn: the nests in the mine |

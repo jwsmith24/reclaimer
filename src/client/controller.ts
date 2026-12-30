@@ -3,7 +3,7 @@
 import { autoTarget, radiusOf, treeGap } from '../core/interact';
 import { angleDiff, dist, forward, yawTo } from '../core/world';
 import type { AbilityId, EnemyEntity, GameState, PlayerEntity, Vec2 } from '../core/types';
-import { debugging, config, game, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, world } from './store';
+import { debugging, config, game, gameStore, localPlayer, openFlask, onGameEvent, sendIntent, setUi, uiStore, world } from './store';
 
 const TURN_SPEED = 2.6; // radians per second for arrow-key turning
 const SEND_INTERVAL = 50;
@@ -37,7 +37,7 @@ function workAt(s: GameState, p: PlayerEntity): Vec2 | null {
 /** How far back the camera is as you take over, just in front of the gate. */
 const NEAR_GATE = 4.8;
 /** The seconds at which each part of the arrival comes. `walk` is how long it takes. */
-export const ARRIVAL = { opens: 0.9, steps: 2, walk: 3.4, turn: 3.2, shuts: 4, over: 6 };
+export const ARRIVAL = { opens: 0.9, steps: 2.2, walk: 4, turn: 4.2, shuts: 5, over: 7.4 };
 
 export const controller = {
   ready: false,
@@ -406,6 +406,9 @@ export function installKeyboard() {
         return;
       case 'KeyB':
         setUi({ bagOpen: !ui.bagOpen });
+        return;
+      case 'KeyF':
+        openFlask();
         return;
       case 'KeyH':
         setUi({ helpOpen: !ui.helpOpen });

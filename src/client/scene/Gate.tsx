@@ -8,6 +8,7 @@ import { ARRIVAL, controller } from '../controller';
 import { config, onGameEvent, uiStore, useGame, world } from '../store';
 import { clickable } from './common';
 import { CLEARED, GIFT, PARCEL } from './delivery';
+import { Flask } from './Flask';
 import { OwnModel } from './Forest';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
@@ -25,6 +26,7 @@ let sentAt = -1e9;
 let filledAt = -1e9;
 /** What it was, for its color on the way. */
 let cargo: Material = 'heartwood';
+const CARGO: Partial<Record<Material, [color: string, glow: string]>> = { heartwood: ['#9c5a2a', '#7a3408'], darkIron: ['#39456b', '#2348a8'], redcap: ['#c23a28', '#5a120a'] };
 /** When a crate from the mage was last opened, and what it had been sent in return for. */
 let openedAt = -1e9;
 let gift: Material = 'heartwood';
@@ -225,8 +227,9 @@ export function Gate() {
     log.current.visible = f >= 0 && f < 1;
     if (!log.current.visible) return;
     const look = log.current.material as THREE.MeshLambertMaterial;
-    look.color.set(cargo === 'darkIron' ? '#39456b' : '#9c5a2a');
-    look.emissive.set(cargo === 'darkIron' ? '#2348a8' : '#7a3408');
+    const [color, glow] = CARGO[cargo] ?? CARGO.heartwood!;
+    look.color.set(color);
+    look.emissive.set(glow);
     log.current.position.set(crate.x * (1 - f), crate.y + (MIDDLE - crate.y) * f + Math.sin(f * Math.PI) * 0.9, crate.z * (1 - f));
     log.current.rotation.set(Math.PI / 2, 0, f * 5);
     log.current.scale.setScalar(1 - f * 0.45);
@@ -263,6 +266,7 @@ export function Parcel() {
   const open = useRef<THREE.Group>(null);
   const hammer = useRef<THREE.Group>(null);
   const pack = useRef<THREE.Group>(null);
+  const flask = useRef<THREE.Group>(null);
   const forge = structures.find((s) => s.id === 'forge')!.work!.face;
   useFrame(() => {
     const now = performance.now();
@@ -283,7 +287,7 @@ export function Parcel() {
     // It grows as it comes through, and the empty one sinks away.
     c.scale.setScalar(emptied ? 1 - ease(Math.max(0, (opened - CLEARED + 700) / 700)) : 0.35 + 0.65 * Math.min(1, t * 2.5));
     // What was in it
-    for (const [g, is] of [[hammer.current, gift === 'heartwood'], [pack.current, gift !== 'heartwood']] as const) {
+    for (const [g, is] of [[hammer.current, gift === 'heartwood'], [pack.current, gift === 'darkIron'], [flask.current, gift === 'redcap']] as const) {
       if (!g) continue;
       g.visible = is && opened < GIFT.lands;
       if (!g.visible) continue;
@@ -313,6 +317,9 @@ export function Parcel() {
       </group>
       <group ref={hammer} visible={false}>
         <OwnModel path="outpost/hammer.glb" raycast={() => {}} />
+      </group>
+      <group ref={flask} visible={false}>
+        <Flask scale={2} />
       </group>
       <group ref={pack} visible={false}>
         <OwnModel path="outpost/pack.glb" raycast={() => {}} />

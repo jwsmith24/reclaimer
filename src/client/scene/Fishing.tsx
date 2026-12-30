@@ -70,7 +70,7 @@ function Ripples() {
   ));
 }
 
-const FISH = { trout: '#8d8a5c', moonfin: '#9fe8ff' };
+const FISH = { mudwhisker: '#6b4a34', trout: '#8d8a5c', moonfin: '#9fe8ff' };
 /** Lies along x, nose first. */
 function Fish({ color = FISH.trout }: { color?: string }) {
   return (
@@ -83,6 +83,40 @@ function Fish({ color = FISH.trout }: { color?: string }) {
         <coneGeometry args={[0.07, 0.12, 4]} />
         <meshLambertMaterial color={color} />
       </mesh>
+    </group>
+  );
+}
+
+/** All head, with a wide sulky mouth and whiskers. */
+function Mudwhisker({ color }: { color: string }) {
+  return (
+    <group>
+      <mesh position={[0.09, 0, 0]} scale={[0.11, 0.075, 0.11]} raycast={() => {}}>
+        <sphereGeometry args={[1, 10, 8]} />
+        <meshLambertMaterial color={color} />
+      </mesh>
+      <mesh position={[-0.07, 0, 0]} rotation={[0, 0, Math.PI / 2]} scale={[1, 1, 0.8]} raycast={() => {}}>
+        <coneGeometry args={[0.07, 0.3, 8]} />
+        <meshLambertMaterial color={color} />
+      </mesh>
+      <mesh position={[0.17, -0.025, 0]} scale={[0.04, 0.018, 0.085]} raycast={() => {}}>
+        <sphereGeometry args={[1, 8, 6]} />
+        <meshLambertMaterial color="#c49a78" />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <mesh position={[0.15, 0.055, s * 0.06]} raycast={() => {}}>
+            <sphereGeometry args={[0.018, 6, 5]} />
+            <meshLambertMaterial color="#e8d9a0" />
+          </mesh>
+          {[0.5, 1.1].map((a) => (
+            <mesh key={a} position={[0.19, -0.03, s * 0.12]} rotation={[0.5 * s, 0, a]} raycast={() => {}}>
+              <cylinderGeometry args={[0.004, 0.008, 0.18, 4]} />
+              <meshLambertMaterial color="#3d2a1e" />
+            </mesh>
+          ))}
+        </group>
+      ))}
     </group>
   );
 }
@@ -113,8 +147,8 @@ export function Fishing() {
     () =>
       onGameEvent((e) => {
         if (e.type !== 'fishBit' && e.type !== 'reeledIn') return;
-        splash.current = { at: performance.now(), x: e.at.x, y: waterAt(e.at), z: e.at.z, size: e.type === 'fishBit' ? 1 : e.item ? 1.3 : 0.6 };
-        if (e.type === 'reeledIn' && e.item) landed.current = { at: performance.now(), from: new THREE.Vector3(e.at.x, waterAt(e.at), e.at.z), what: e.item };
+        splash.current = { at: performance.now(), x: e.at.x, y: waterAt(e.at), z: e.at.z, size: e.type === 'fishBit' ? 1 : 1.3 };
+        if (e.type === 'reeledIn') landed.current = { at: performance.now(), from: new THREE.Vector3(e.at.x, waterAt(e.at), e.at.z), what: e.item };
       }),
     [],
   );
@@ -209,7 +243,7 @@ export function Fishing() {
       </group>
       {Object.entries(FISH).map(([what, color]) => (
         <group key={what} visible={false} ref={(g) => void (catches.current[what] = g)}>
-          <Fish color={color} />
+          {what === 'mudwhisker' ? <Mudwhisker color={color} /> : <Fish color={color} />}
         </group>
       ))}
       <group visible={false} ref={(g) => void (catches.current.other = g)}>

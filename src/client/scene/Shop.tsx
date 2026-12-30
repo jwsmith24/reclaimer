@@ -1,16 +1,15 @@
 // The back room of the mage's shop (art/shop.py), where a new game begins, the mage himself (art/folk.py), and what is
 // between his gate and the one at camp. Seen through your own eyes. It is only loaded for a new game.
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { controller } from '../controller';
-import { beatTime, comeOut, OPENING } from '../opening';
+import { beatTime, comeOut, ENTRANCE, OPENING, type Beat } from '../opening';
 import { setUi, uiStore, useUi } from '../store';
-import idleClip from './clips/idle.json';
-import { loadClip, play } from './clips';
 import { smoothing, view } from './common';
 import { useRig, type Rig } from './creatures';
 import { useGltf } from './assets';
+import { Bottle } from './Bottle';
 import { geometryOf, OwnModel } from './Forest';
 import { MIDDLE, NOISE, Ring } from './Gate';
 
@@ -18,7 +17,6 @@ import { MIDDLE, NOISE, Ring } from './Gate';
 const AT: [number, number, number] = [0, 0, 600];
 const GATE = { x: 2.6, z: 3.35 };
 const MAGE = { x: -1.75, z: 2.12 };
-const IDLE = loadClip(idleClip);
 
 const UPPER_ARM = new THREE.Vector3(-0.075, -0.26, -0.01);
 const FOREARM = new THREE.Vector3(-0.055, -0.24, 0.05);
@@ -66,73 +64,234 @@ function reach(r: Rig, side: 'l' | 'r', wrist: THREE.Vector3, dir: THREE.Vector3
 }
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-/** Where his hands are and which way the fingers point: flat on the counter, held out while he explains, and thrown out toward the gate. */
-const HANDS = {
-  leans: { at: v(0.33, 1.105, 0.55), dir: v(-0.25, -0.1, 1) },
-  tells: { at: v(-0.27, 1.3, 0.42), dir: v(-0.35, 0.55, 0.8) },
-  waves: { at: v(-0.66, 1.62, 0.04), dir: v(-1, 0.35, -0.1) },
+
+/** A wrist, and the way the fingers point from it. */
+interface Hand {
+  at: THREE.Vector3;
+  dir: THREE.Vector3;
+}
+const hand = (x: number, y: number, z: number, dx: number, dy: number, dz: number): Hand => ({ at: v(x, y, z), dir: v(dx, dy, dz).normalize() });
+
+/** What he is doing with himself: his hands, how far he leans over the counter, where he looks (down and to his left), and which way he has turned (0 is toward you). */
+interface Bearing {
+  l: Hand;
+  r: Hand;
+  bow: number;
+  down: number;
+  aside: number;
+  tilt: number;
+  turn: number;
+  /** 1 while the quill is moving. */
+  writes: number;
+}
+/** Hands flat on the counter, a little apart. */
+const LEFT = hand(0.24, 1.105, 0.44, -0.4, -0.12, 0.9);
+const RIGHT = hand(-0.24, 1.105, 0.44, 0.4, -0.12, 0.9);
+const WRITING: Bearing = { l: hand(0.27, 1.12, 0.46, -0.45, -0.15, 0.88), r: hand(-0.02, 1.155, 0.43, 0.2, -0.38, 0.9), bow: 0.2, down: 0.42, aside: 0.05, tilt: 0.04, turn: 0, writes: 1 };
+
+/** What changes, and when, in seconds into each part. What isn't named stays as it was, and he eases from each to the next. */
+const ACTS: Record<Beat, [number, Partial<Bearing>][]> = {
+  enter: [
+    [0, WRITING],
+    [ENTRANCE.looks, { writes: 0 }],
+    // Over the top of his spectacles, before he straightens up
+    [ENTRANCE.looks + 0.35, { down: 0.02, aside: 0, tilt: -0.03 }],
+    [ENTRANCE.looks + 0.9, { bow: 0.1, r: hand(-0.14, 1.2, 0.44, 0.1, -0.1, 1) }],
+  ],
+  hire: [
+    [0, { writes: 0, down: 0, aside: 0, bow: 0.07, tilt: 0 }],
+    [0.5, { r: hand(-0.18, 1.24, 0.43, 0.1, 0.25, 0.95), tilt: 0.07 }],
+    [2.2, { r: hand(-0.2, 1.16, 0.44, 0.25, -0.05, 0.95), tilt: 0.02 }],
+    [3.4, { tilt: -0.04, down: 0.05 }],
+  ],
+  job: [
+    // Down goes the quill
+    [0, { r: hand(-0.27, 1.12, 0.42, 0.1, -0.2, 0.95), down: 0.22, aside: -0.2, writes: 0 }],
+    [0.9, { down: 0, aside: 0, r: hand(-0.25, 1.22, 0.4, 0.1, 0.15, 0.95) }],
+    // The shelves behind him
+    [1.6, { r: hand(-0.36, 1.33, 0.36, -0.55, 0.45, 0.7), aside: -0.3, tilt: 0.05, bow: 0.04 }],
+    [3.2, { r: RIGHT, aside: 0, tilt: 0 }],
+    // And on the other hand
+    [4.2, { l: hand(0.25, 1.26, 0.45, 0.2, 0.25, 0.95), tilt: -0.05, down: 0.04 }],
+    [5.8, { l: LEFT, tilt: 0.02 }],
+  ],
+  world: [
+    // As tall as that
+    [0.3, { r: hand(-0.27, 1.3, 0.42, -0.2, 0.35, 0.9), l: LEFT, tilt: 0.04, bow: 0.03 }],
+    [1.6, { r: hand(-0.3, 1.46, 0.38, -0.25, 0.7, 0.65), down: -0.1 }],
+    [3.0, { r: RIGHT, down: 0, tilt: -0.03 }],
+    // Leaning in, since this is the good part
+    [4.4, { bow: 0.17, down: -0.02, l: hand(0.2, 1.17, 0.5, 0.05, 0.1, 1) }],
+    [6.6, { bow: 0.06, l: LEFT, tilt: 0.03 }],
+  ],
+  why: [
+    // Up at the one that hangs from the beams
+    [0.2, { down: -0.3, aside: 0.35, l: hand(0.3, 1.4, 0.38, 0.35, 0.75, 0.6), r: RIGHT, bow: 0, tilt: 0 }],
+    [2.0, { down: 0.1, aside: 0, l: LEFT, tilt: -0.05 }],
+    [3.2, { down: 0, r: hand(-0.24, 1.24, 0.46, 0.1, 0.25, 0.95), bow: 0.06, tilt: 0.02 }],
+    [4.6, { r: RIGHT }],
+    [5.6, { r: hand(-0.22, 1.19, 0.47, 0.1, 0.1, 1), bow: 0.09 }],
+    [7, { r: RIGHT, bow: 0.06 }],
+  ],
+  bottle: [
+    // Under the counter for it, and up it comes in both hands
+    [0, { l: hand(0.2, 0.96, 0.3, -0.3, -0.45, 0.8), r: hand(-0.2, 0.96, 0.3, 0.3, -0.45, 0.8), bow: 0.26, down: 0.4, aside: 0, tilt: 0 }],
+    [0.9, { l: hand(0.165, 1.24, 0.36, -0.15, 0.05, 1), r: hand(-0.165, 1.24, 0.36, 0.15, 0.05, 1), bow: 0.05, down: 0.2 }],
+    [2, { l: hand(0.165, 1.27, 0.45, -0.15, 0.05, 1), r: hand(-0.165, 1.27, 0.45, 0.15, 0.05, 1), bow: 0.1, down: 0, tilt: 0.06 }],
+    [4, { tilt: -0.02 }],
+  ],
+  gate: [
+    // He turns to it, and up goes an arm
+    [0, { l: hand(0.25, 0.98, 0.2, -0.2, -0.75, 0.6), r: hand(-0.27, 1.12, 0.36, 0, 0.1, 1), bow: 0, down: 0, aside: -0.35, tilt: 0 }],
+    [0.25, { turn: -1.15, aside: -0.3 }],
+    [0.8, { r: hand(-0.24, 1.36, 0.44, 0, 0.45, 0.9) }],
+    [OPENING.waves - 0.2, { r: hand(-0.2, 1.52, 0.46, 0, 0.85, 0.5) }],
+    [2.7, { r: hand(-0.27, 1.16, 0.36, -0.1, 0, 1) }],
+    // And back to you: after you
+    [3.3, { turn: -0.5, aside: 0.1, r: hand(-0.45, 1.16, 0.27, -0.85, 0.1, 0.5), bow: 0.05, tilt: 0.05 }],
+    [5.4, { r: hand(-0.3, 1.0, 0.2, -0.1, -0.7, 0.7), tilt: 0 }],
+  ],
+  through: [[0, {}]],
 };
+
+const mix = THREE.MathUtils.lerp;
+const NUMBERS = ['bow', 'down', 'aside', 'tilt', 'turn', 'writes'] as const;
+const copyOf = (b: Bearing): Bearing => ({ ...b, l: { at: b.l.at.clone(), dir: b.l.dir.clone() }, r: { at: b.r.at.clone(), dir: b.r.dir.clone() } });
+function toward(b: Bearing, goal: Bearing, k: number) {
+  for (const n of NUMBERS) b[n] = mix(b[n], goal[n], k);
+  for (const side of ['l', 'r'] as const) {
+    b[side].at.lerp(goal[side].at, k);
+    b[side].dir.lerp(goal[side].dir, k);
+  }
+}
+
+/** Where the quill lies once he has put it down, from where he stands. */
+const PUT_DOWN = { at: v(-0.26, 1.075, 0.58), leans: new THREE.Quaternion().setFromEuler(new THREE.Euler(1.5, 0, 0.9)) };
+const HELD = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 0, 0.42));
+const QUILL = (() => {
+  // A vane on either side of the shaft, bending back a little toward the end. The nib is at the origin.
+  const at: number[] = [];
+  const bend = (y: number) => -0.9 * y * y;
+  const steps = 12;
+  for (let i = 0; i < steps; i++)
+    for (const s of [-1, 1]) {
+      const [a, b] = [i / steps, (i + 1) / steps].map((k) => ({ y: 0.085 + 0.2 * k, w: 0.021 * Math.sin(Math.PI * k ** 0.6) * (s > 0 ? 1 : 0.65) }));
+      at.push(0, a.y, bend(a.y), s * a.w, a.y + 0.012, bend(a.y), s * b.w, b.y + 0.012, bend(b.y), 0, a.y, bend(a.y), s * b.w, b.y + 0.012, bend(b.y), 0, b.y, bend(b.y));
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  g.computeVertexNormals();
+  return g;
+})();
 
 function Mage() {
   const rig = useRig('folk/mage.glb');
-  const now = useRef({ at: v(-0.33, 1.105, 0.55), dir: v(0.25, -0.1, 1), toGate: 0 });
-  useFrame(({ clock }, dt) => {
-    const beat = uiStore.get().opening;
-    const [t, time] = [beatTime(), clock.elapsedTime];
-    const m = now.current;
-    play(rig, IDLE, time / 9, 0.55);
-    // He is not one to look about while he is talking to you.
-    for (const bone of ['spine', 'chest', 'neck', 'head']) rig.fade(bone, 0.85);
-    const bow = beat === 'hire' ? 0.16 : 0.07;
-    rig.turn('spine', bow * 0.5);
-    rig.turn('chest', bow * 0.5);
-    // Up goes the arm, and he watches the gate open before he turns back to you.
-    const waving = beat === 'gate' || beat === 'through';
-    m.toGate += (+(waving && t < 2.4) - m.toGate) * smoothing(dt, 4);
-    const talks = Math.max(0, 1 - Math.max(0, t - 2.5));
-    rig.turn('chest', 0, -0.25 * m.toGate);
-    rig.turn('neck', 0, -0.35 * m.toGate, Math.sin(time * 0.6) * 0.03);
-    rig.turn('head', 0.05 + Math.max(0, Math.sin(time * 5.2)) * 0.06 * talks, -0.55 * m.toGate + Math.sin(time * 0.45) * 0.07, Math.sin(time * 1.3) * 0.05 * talks);
-    reach(rig, 'l', HANDS.leans.at, HANDS.leans.dir, bow);
-    const hand = beat === 'hire' ? null : waving ? HANDS.waves : HANDS.tells;
-    const soon = smoothing(dt, waving ? 7 : 4);
-    if (hand) {
-      to.copy(hand.at);
-      if (!waving) to.add(rest.set(Math.sin(time * 1.9) * 0.05, Math.sin(time * 2.7) * 0.045, 0).multiplyScalar(0.3 + talks));
-      m.at.lerp(to, soon);
-      m.dir.lerp(hand.dir, soon);
-    } else {
-      m.at.copy(HANDS.leans.at).setX(-HANDS.leans.at.x);
-      m.dir.copy(HANDS.leans.dir).setX(-HANDS.leans.dir.x);
-    }
-    reach(rig, 'r', m.at, m.dir, bow);
+  const body = useRef<THREE.Group>(null);
+  const quill = useRef<THREE.Group>(null);
+  const bottle = useRef<THREE.Group>(null);
+  const line = useRef(0);
+  // What he means to do, and that eased twice over, so that he neither starts nor stops with a jerk.
+  const [mind] = useState(() => ({ beat: null as Beat | null, done: 0, goal: copyOf(WRITING), mid: copyOf(WRITING), now: copyOf(WRITING), put: 0 }));
+  useFrame(({ clock }, rawDt) => {
+    const beat = uiStore.get().opening ?? 'through';
+    const [t, time, dt] = [beatTime(), clock.elapsedTime, Math.min(rawDt, 0.1)];
+    const m = mind;
+    if (m.beat !== beat) Object.assign(m, { beat, done: 0 });
+    for (const acts = ACTS[beat]; m.done < acts.length && acts[m.done][0] <= t; m.done++) Object.assign(m.goal, acts[m.done][1]);
+    const k = smoothing(dt, 6.5);
+    toward(m.mid, m.goal, k);
+    toward(m.now, m.mid, k);
+    const b = m.now;
+    if (body.current) body.current.rotation.y = b.turn;
+
+    // He breathes, shifts his weight, and nods along to what he says. Never all at once, and never still.
+    const breath = Math.sin(time * 1.5) * 0.012;
+    const says = beat === 'enter' || beat === 'through' ? 0 : Math.max(0, Math.min(1, t * 2, (6 - t) / 1.5));
+    const nod = says * (Math.max(0, Math.sin(time * 4.1) * Math.sin(time * 1.27)) * 0.07 + Math.sin(time * 2.3) * 0.015);
+    rig.turn('spine', b.bow * 0.5, b.turn * 0.04, Math.sin(time * 0.5) * 0.012);
+    rig.turn('chest', b.bow * 0.5 - breath, b.aside * 0.2, Math.sin(time * 0.5 + 0.6) * 0.012);
+    rig.turn('neck', b.down * 0.4 - b.bow * 0.35, b.aside * 0.3, b.tilt * 0.4);
+    rig.turn('head', b.down * 0.6 - b.bow * 0.35 + nod, b.aside * 0.5 + Math.sin(time * 0.43) * 0.03 * (1 - b.writes), b.tilt * 0.6 + Math.sin(time * 0.9) * 0.02 * says);
+
+    // Along the line in small strokes, and back to start the next one
+    line.current += dt * b.writes;
+    const along = (line.current % 2.6) / 2.6;
+    const across = along < 0.86 ? along / 0.86 : 1 - THREE.MathUtils.smoothstep(along, 0.86, 1);
+    const lifts = along < 0.86 ? 0 : Math.sin(((along - 0.86) / 0.14) * Math.PI) * 0.02;
+    const wrist = still.copy(b.r.at);
+    wrist.x += b.writes * (0.09 - across * 0.16 + Math.sin(time * 17) * 0.003);
+    wrist.y += b.writes * (lifts + Math.sin(time * 23) * 0.0015) + breath * 0.3;
+    wrist.z += b.writes * Math.sin(time * 21) * 0.005;
+    // A hand in the air is never quite still.
+    const free = (1 - b.writes) * THREE.MathUtils.smoothstep(b.r.at.y, 1.12, 1.25) * (beat === 'bottle' ? 0.25 : 1);
+    wrist.add(rest.set(Math.sin(time * 1.3) * 0.012, Math.sin(time * 1.9) * 0.012, Math.sin(time * 0.8) * 0.01).multiplyScalar(free));
+    reach(rig, 'l', b.l.at, b.l.dir, b.bow);
+    reach(rig, 'r', wrist, b.r.dir, b.bow);
     rig.settle(1);
+
+    if (quill.current) {
+      const down = beat !== 'enter' && beat !== 'hire' && (beat !== 'job' || t > 0.75);
+      m.put = mix(m.put, +down, smoothing(dt, 9));
+      // Between finger and thumb
+      quill.current.position.copy(wrist).addScaledVector(b.r.dir, 0.115).add(rest.set(0.012, -0.045, 0)).lerp(PUT_DOWN.at, m.put);
+      quill.current.quaternion.slerpQuaternions(HELD, PUT_DOWN.leans, m.put);
+    }
+    if (bottle.current) {
+      const mine = beat === 'gate' ? THREE.MathUtils.smoothstep(t, 0, 0.55) : 0;
+      bottle.current.visible = (beat === 'bottle' && t > 0.55) || (beat === 'gate' && mine < 1);
+      if (beat === 'bottle') {
+        // Whatever is between his hands, right in front of him
+        held.addVectors(b.l.at, wrist).multiplyScalar(0.5).add(rest.set(0, -0.09, 0.115));
+        bottle.current.position.copy(held);
+        bottle.current.rotation.set(0.06, 0.5 + Math.sin(time * 0.7) * 0.1, Math.sin(time * 0.9) * 0.04);
+      } else bottle.current.position.set(held.x, held.y - mine * 0.45, held.z + mine * 0.75);
+    }
   });
   return (
     <group position={[MAGE.x, 0, MAGE.z]} rotation={[0, Math.PI, 0]}>
-      <primitive object={rig.root} />
+      <group ref={quill}>
+        <mesh geometry={QUILL}>
+          <meshLambertMaterial color="#efe9da" side={THREE.DoubleSide} />
+        </mesh>
+        <mesh position={[0, 0.06, -0.003]} rotation={[-0.09, 0, 0]}>
+          <cylinderGeometry args={[0.0026, 0.0008, 0.12, 5]} />
+          <meshLambertMaterial color="#cfc3a4" />
+        </mesh>
+      </group>
+      <Bottle ref={bottle} visible={false} />
+      <group ref={body}>
+        <primitive object={rig.root} />
+      </group>
     </group>
   );
 }
+const still = new THREE.Vector3();
+const held = new THREE.Vector3();
 
 /** Where you stand and what you look at, for each thing he says: first with a wide picture, then a tall one. */
 const SHOTS = {
-  hire: [v(-1.55, 1.62, 0.25), v(-1.65, 1.36, 2.1), v(-1.7, 1.62, 0.15), v(-1.75, 1.27, 2.1)],
-  job: [v(-1.3, 1.62, 0.0), v(-1.45, 1.36, 2.1), v(-1.5, 1.62, 0.2), v(-1.72, 1.27, 2.1)],
+  enter: [v(1.0, 1.62, -3.3), v(-0.9, 1.35, 2.1), v(0.3, 1.62, -3.4), v(-1.2, 1.2, 2.1)],
+  hire: [v(-1.55, 1.62, 0.12), v(-1.65, 1.36, 2.1), v(-1.7, 1.62, 0.1), v(-1.75, 1.27, 2.1)],
+  job: [v(-1.35, 1.62, -0.02), v(-1.5, 1.36, 2.1), v(-1.55, 1.62, 0.15), v(-1.72, 1.27, 2.1)],
+  world: [v(-1.7, 1.62, 0.1), v(-1.7, 1.37, 2.1), v(-1.72, 1.62, 0.22), v(-1.75, 1.28, 2.1)],
+  why: [v(-1.45, 1.62, -0.05), v(-1.6, 1.4, 2.1), v(-1.6, 1.62, 0.12), v(-1.72, 1.3, 2.1)],
+  bottle: [v(-1.6, 1.62, 0.2), v(-1.68, 1.33, 1.9), v(-1.7, 1.62, 0.2), v(-1.75, 1.2, 1.9)],
   gate: [v(-0.2, 1.66, -2.6), v(0.75, 1.2, 2.6), v(0.2, 1.66, -3.4), v(0.95, 0.95, 2.6)],
 };
 const eye = new THREE.Vector3();
 const sight = new THREE.Vector3();
 
-/** You do the looking. The last of it is a walk straight into the gate. */
+/** You do the looking. It begins with a walk up to the counter, and ends with one straight into the gate. */
 function Eyes({ shown }: { shown: boolean }) {
   const { camera } = useThree();
   const was = useRef<{ at: THREE.Vector3; look: THREE.Vector3 } | null>(null);
+  const goal = useRef({ at: v(0, 0, 0), look: v(0, 0, 0) });
   const from = useRef({ at: v(0, 0, 0), look: v(0, 0, 0), walking: false });
   useFrame((_, dt) => {
     const beat = uiStore.get().opening;
     if (!shown || !beat) return;
-    const tall = (camera as THREE.PerspectiveCamera).aspect < 1;
+    const wide = +((camera as THREE.PerspectiveCamera).aspect >= 1);
+    const shot = (of: keyof typeof SHOTS) => SHOTS[of].slice(wide ? 0 : 2);
     const t = beatTime();
     if (beat === 'through') {
       const f = from.current;
@@ -144,16 +303,24 @@ function Eyes({ shown }: { shown: boolean }) {
       const k = Math.min(1, t / OPENING.walk);
       // Up to the middle of it first, and faster all the time
       const across = THREE.MathUtils.smoothstep(k, 0, 0.75);
-      eye.set(THREE.MathUtils.lerp(f.at.x, GATE.x, across), MIDDLE + 0.12 + Math.abs(Math.sin(t * 7)) * 0.035, THREE.MathUtils.lerp(f.at.z, GATE.z, k * k));
+      eye.set(mix(f.at.x, GATE.x, across), MIDDLE + 0.12 + Math.abs(Math.sin(t * 7)) * 0.035, mix(f.at.z, GATE.z, k * k));
       sight.lerpVectors(f.look, rest.set(GATE.x, MIDDLE, GATE.z + 2), across);
     } else {
-      const [at, look] = SHOTS[beat].slice(tall ? 2 : 0);
-      const m = (was.current ??= { at: at.clone(), look: look.clone() });
-      // Nobody stands perfectly still.
-      const soon = smoothing(dt, 2.2);
-      m.at.lerp(at, soon);
-      m.look.lerp(look, soon);
-      eye.copy(m.at).add(rest.set(Math.sin(performance.now() / 1900) * 0.02, Math.sin(performance.now() / 1300) * 0.012, 0));
+      const walk = beat === 'enter' ? THREE.MathUtils.smootherstep(t, 0.4, ENTRANCE.walk) : 1;
+      const to = beat === 'enter' ? 'hire' : beat;
+      const g = goal.current;
+      g.at.lerpVectors(shot('enter')[0], shot(to)[0], walk);
+      g.look.lerpVectors(shot('enter')[1], shot(to)[1], walk);
+      // First him, with his hand up, and then what it does
+      if (beat === 'gate') g.look.x = mix(wide ? -0.5 : -1.15, g.look.x, THREE.MathUtils.smoothstep(t, OPENING.waves - 0.3, OPENING.waves + 1.2));
+      const m = (was.current ??= { at: g.at.clone(), look: g.look.clone() });
+      // Coming in you are where you are. After that you drift from one place to the next.
+      const soon = beat === 'enter' ? 1 : smoothing(dt, 1.5);
+      m.at.lerp(g.at, soon);
+      m.look.lerp(g.look, soon);
+      // Nobody stands perfectly still, and steps can be felt.
+      const steps = Math.sin(walk * Math.PI) * Math.abs(Math.sin(t * 4.2)) * 0.03 * +(beat === 'enter');
+      eye.copy(m.at).add(rest.set(Math.sin(performance.now() / 1900) * 0.02, Math.sin(performance.now() / 1300) * 0.012 + steps, 0));
       sight.copy(m.look);
     }
     camera.position.copy(eye).add(rest.set(...AT));

@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { arrowsOf, bagCount, stackCap } from '../../core/bag';
-import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, PlayerEntity, StructureEntity, StructureKind, SupplyId, UpgradeId, Wares } from '../../core/types';
+import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, PlayerEntity, StructureKind, SupplyId, UpgradeId, Wares } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isPotion, isRelic, isStored, isSupply, RELICS, SUPPLIES, UPGRADES } from '../../core/types';
 import { dist, inRect, isFacing } from '../../core/world';
 import { bestAxe, bestPick, pickTier, cooldownOf, potionShare } from '../../core/skills';
-import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, stockOf, totalArmor } from '../../core/interact';
-import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, CauldronIcon, RodIcon, FishIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, totalArmor } from '../../core/interact';
+import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, DarkPickaxeIcon, DoorIcon, CampBottleIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
-import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
+import { config, gameStore, localPlayer, openFlask, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { slotProps } from './Slots';
 import { press } from './Touch';
 
@@ -276,10 +276,13 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   darkIronAxe: <AxeIcon haft="#d9772e" head="#4d6296" />,
   ironPickaxe: <PickaxeIcon />,
   darkIronPickaxe: <DarkPickaxeIcon />,
-  darkIronCauldron: <CauldronIcon />,
+  thirstyFlask: <FlaskIcon />,
+  darkIronStopper: <StopperIcon />,
   fishingRod: <RodIcon />,
+  mudwhisker: <MudwhiskerIcon />,
   trout: <FishIcon />,
   moonfin: <MoonfinIcon />,
+  mudwhiskerStew: <MudStewIcon />,
   grilledTrout: <GrilledFishIcon />,
   moonfinSupper: <SupperIcon />,
   sturdyPack: <SatchelIcon />,
@@ -305,6 +308,7 @@ const MAT_NAME = {
   silk: 'Spider Silk',
   heartwood: 'Heartwood',
   darkIron: 'Dark Iron',
+  mudwhisker: 'Mudwhisker',
   trout: 'Trout',
   moonfin: 'Moonfin',
   arrow: config.items.ammo.arrow.name,
@@ -730,7 +734,7 @@ export function Tooltip() {
 
 const STRUCTURE_TIP: Partial<Record<StructureKind, string>> = {
   stash: 'Store materials, food and supplies',
-  campfire: 'Cook food, or brew potions with a cauldron',
+  campfire: 'Cook food',
   shop: 'Make gear',
   map: 'See what you have explored',
   crate: 'Send to the mage',
@@ -763,6 +767,7 @@ function toolsOf(p: PlayerEntity) {
 }
 
 function Tools() {
+  const touch = useUi((u) => u.touch);
   const p = useGame((s) => localPlayer(s)!);
   const { axe, pick } = toolsOf(p);
   return (
@@ -779,6 +784,17 @@ function Tools() {
           </span>
         </div>
       ))}
+      {p.upgrades.includes('thirstyFlask') && (
+        <button className="tool" data-tip={'Thirsty Flask\nFeed it herbs and mushrooms, wherever you are'} onClick={openFlask}>
+          <span className="slot-icon">
+            <FlaskIcon />
+          </span>
+          <span>
+            <span className="equip-label">Brew potions{!touch && ' (F)'}</span>
+            <b>Thirsty Flask</b>
+          </span>
+        </button>
+      )}
     </div>
   );
 }
@@ -799,13 +815,11 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   if (e.type === 'enemy') return { verb: 'Loot', icon: <PurseIcon /> };
   if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };
   if (e.type === 'structure') {
-    if (e.unbuilt) return { verb: 'Build', icon: <HammerIcon /> };
-    if (e.structure === 'campfire' && !s.flags.fireLit) return { verb: 'Light', icon: <FlameIcon />, locked: stockOf(s, p, 'wood') < config.zone.fire.wood };
+    if (e.unbuilt) return e.structure === 'campfire' ? { verb: 'Set up camp', icon: <CampBottleIcon /> } : { verb: 'Build', icon: <HammerIcon /> };
     if (e.structure === 'tomb' && !s.flags.tombUnsealed) return { verb: 'Cut', icon: <TombIcon /> };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
     if (e.structure === 'job') return { verb: config.jobs.find((x) => x.id === e.id)!.verb, icon: <FlameIcon /> };
-    if (e.structure === 'campfire' && !(s.entities.cauldron as StructureEntity).unbuilt) return { verb: 'Use', icon: <CauldronIcon /> };
     return STRUCTURE_ACTION[e.structure] ?? null;
   }
   return null;

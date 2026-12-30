@@ -1,4 +1,4 @@
-// Harrow's Watch and the camps: our own Blender-built models (see art/outpost.py), placed where the zone config puts them.
+// Your camp, and the goblins' and miners': our own Blender-built models (see art/outpost.py), placed where the zone config puts them.
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -9,7 +9,8 @@ import { config, gameStore, localPlayer, useGame, world } from '../store';
 import { controller } from '../controller';
 import { clickable, smoothing } from './common';
 import { Flames } from './Fire';
-import { STIR, toolSwing } from './hero';
+import { toolSwing } from './hero';
+import { CampInABottle, mouth, sinceCork, UNPACK } from './Bottle';
 import { Crate, Gate, hammerOnItsWay, Parcel, Plot } from './Gate';
 import { ForestModel, HeroInView, OwnModel, Windowed } from './Forest';
 
@@ -69,34 +70,30 @@ const Tent = ({ name, x, z, yaw }: { name: 'tent' | 'tent_torn'; x: number; z: n
 // What can be used in camp. Each one is clickable.
 
 function Campfire({ id, x, z }: { id: string; x: number; z: number }) {
-  const lit = useGame((s) => s.flags.fireLit);
-  const big = useGame((s) => !(s.entities.cauldron as StructureEntity).unbuilt);
+  const lit = useGame((s) => s.flags.campUp);
   const light = useRef<THREE.PointLight>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     // Dark rather than gone, since every shader is built for a set number of lights.
-    if (light.current) light.current.intensity = +lit * (big ? 36 : 25) * (1 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.08);
+    if (light.current) light.current.intensity = +lit * 25 * (1 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.08);
   });
   return (
+    <>
+    <Placed name="log_seat" x={x - 2.5} z={z + 1.9} yaw={-0.92} />
+    <Placed name="log_seat" x={x + 2.4} z={z + 2} yaw={0.88} />
     <group position={[x, h(x, z), z]} {...clickable(id, 'interact')}>
-      <group name={big ? 'unbuilt' : id} visible={!big}>
-        <Prop name="campfire" castShadow={false} />
-      </group>
-      {/* What it becomes with a cauldron over it. It is there all along, unseen, so that nothing stops for new shaders. */}
-      <group name={big ? id : 'unbuilt'} visible={big}>
-        <Prop name="campfire_big" castShadow={false} />
-        <Cauldron />
-      </group>
+      <Prop name="campfire" castShadow={false} />
       {/* Unseen: fills the gaps between the tripod legs so the fire is easy to click. */}
       <mesh position={[0, 0.8, 0]} visible={false}>
-        <cylinderGeometry args={big ? [0.8, 1.35, 1.9, 8] : [0.7, 1.1, 1.6, 8]} />
+        <cylinderGeometry args={[0.7, 1.1, 1.6, 8]} />
       </mesh>
       {/* Wide and low, to lick the bottom of the pot. */}
-      <group scale={big ? [1.65, 0.6, 1.65] : [1.15, 0.62, 1.15]} visible={lit}>
+      <group scale={[1.15, 0.62, 1.15]} visible={lit}>
         <Flames />
       </group>
-      <pointLight ref={light} position={[0, big ? 2.4 : 1.5, 0]} color="#ff9a40" distance={16} decay={1.6} />
+      <pointLight ref={light} position={[0, 1.5, 0]} color="#ff9a40" distance={16} decay={1.6} />
     </group>
+    </>
   );
 }
 
@@ -107,6 +104,9 @@ function Stash({ id, x, z, yaw }: StructureConfig) {
     </group>
   );
 }
+
+const UP = new THREE.Vector3(0, 1, 0);
+const along = new THREE.Vector3();
 
 /** Where the lump of iron is that everything gets beaten out on, in the forge's own axes. */
 const ANVIL = new THREE.Vector3(0.7, 0.95, 0.1);
@@ -153,7 +153,7 @@ function RestlessHammer({ yaw = 0, work }: StructureConfig) {
 }
 
 function Forge() {
-  const lit = useGame((s) => s.flags.fireLit);
+  const lit = useGame((s) => s.flags.campUp);
   const helped = useGame((s) => s.flags.orderFilled);
   const light = useRef<THREE.PointLight>(null);
   const coals = useRef<THREE.MeshBasicMaterial>(null);
@@ -185,70 +185,6 @@ function Workbench() {
       <group position={[-2.6, 0, 0.5]} rotation={[0, 0.5, 0]}>
         <Prop name="tan_frame" />
         <Prop name="hide_scraped" position={[0, 1.29, 0]} />
-      </group>
-    </>
-  );
-}
-
-/** Where the paddle stands in the pot, and how far out it leans. */
-/** The end of the paddle goes round in the pot while you brew. The other end stays where the hands are, on the side toward the gate. In between it `leans` on the rim. */
-const PADDLE = { deep: 0.88, round: 0.17, hands: new THREE.Vector3(0, 1.4, -1.2), leans: new THREE.Vector3(0.6, 2.1, 0.45) };
-const UP = new THREE.Vector3(0, 1, 0);
-const along = new THREE.Vector3();
-
-/** Hangs over the bigger fire. */
-function Cauldron() {
-  const lit = useGame((s) => s.flags.fireLit);
-  const dark = useGame((s) => localPlayer(s)!.upgrades.includes('darkIronCauldron'));
-  const paddle = useRef<THREE.Group>(null);
-  const turned = useRef(0);
-  const brew = useRef<THREE.MeshBasicMaterial>(null);
-  const bubbles = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    const cast = localPlayer(gameStore.get()!)!.cast;
-    const stirring = cast?.blows?.kind === 'brew';
-    if (paddle.current) {
-      if (stirring) turned.current = ((Date.now() - cast.startedAt) / 1000 / config.player.swingSeconds) * STIR;
-      const a = turned.current;
-      paddle.current.position.set(Math.sin(a) * PADDLE.round, PADDLE.deep, -Math.cos(a) * PADDLE.round);
-      paddle.current.quaternion.setFromUnitVectors(UP, along.copy(stirring ? PADDLE.hands : PADDLE.leans).sub(paddle.current.position).normalize());
-    }
-    if (brew.current) brew.current.color.setStyle('#1f6340').multiplyScalar(lit ? 0.9 + 0.12 * Math.sin(t * 1.7) + (stirring ? 0.5 : 0) : 0.35);
-    bubbles.current?.children.forEach((b, i) => {
-      // Each swells, breaks, and comes up somewhere else.
-      const at = t * (stirring ? 1.5 : 0.7) + i * 0.37;
-      const [turn, k] = [Math.floor(at), at % 1];
-      const a = (turn * 2.4 + i * 1.9) % (Math.PI * 2);
-      const r = 0.1 + ((turn * 0.37 + i * 0.21) % 1) * 0.24;
-      b.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-      b.scale.setScalar(k < 0.85 ? 0.02 + k * 0.045 : 0.001);
-    });
-  });
-  return (
-    <>
-      <group visible={!dark}>
-        <Prop name="cauldron" />
-      </group>
-      <group visible={dark}>
-        <Prop name="cauldron_dark" />
-      </group>
-      <group position={[0, 1, 0]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.44, 18]} />
-          <meshBasicMaterial ref={brew} />
-        </mesh>
-        <group ref={bubbles} visible={lit}>
-          {Array.from({ length: 6 }, (_, i) => (
-            <mesh key={i}>
-              <sphereGeometry args={[1, 8, 6]} />
-              <meshBasicMaterial color="#4aa873" />
-            </mesh>
-          ))}
-        </group>
-      </group>
-      <group ref={paddle}>
-        <Prop name="paddle" />
       </group>
     </>
   );
@@ -366,24 +302,40 @@ const CampTent = ({ id, x, z, yaw = 0 }: StructureConfig) => (
 
 const USES: Partial<Record<StructureConfig['structure'], (s: StructureConfig) => React.JSX.Element>> = { campfire: Campfire, stash: Stash, shop: Workplace, map: Workplace, tent: CampTent, crate: Crate };
 
-/** Comes up out of the ground when it is built, and is simply there from then on. */
+/** Comes up out of the ground when it is built, or out of the bottle with the rest of the camp, and is simply there from then on. */
 function Raised({ s }: { s: StructureConfig }) {
   const unbuilt = useGame((g) => !!(g.entities[s.id] as StructureEntity).unbuilt);
+  const camped = useGame((g) => g.flags.campUp);
   const group = useRef<THREE.Group>(null);
   const up = useRef(unbuilt ? 0 : 1);
+  const y = h(s.x, s.z);
+  // One after the other, the fire first
+  const wait = (config.zone.structures.filter((x) => x.camp).indexOf(s) / 4) * UNPACK.last;
   useFrame((_, dt) => {
+    const g = group.current;
+    if (!g) return;
     if (unbuilt) up.current = 0;
-    else if (up.current < 1) up.current = Math.min(1, up.current + dt * 1.6);
+    else if (s.camp && sinceCork() < UNPACK.last + UNPACK.flies) up.current = Math.max(0, Math.min(1, (sinceCork() - wait) / UNPACK.flies));
+    else up.current = Math.min(1, up.current + dt * 1.6);
     const t = up.current;
-    group.current?.scale.set(1, t === 1 ? 1 : Math.max(0.01, 1 + 0.12 * Math.sin(t * Math.PI) - (1 - t) ** 3), 1);
+    const swell = t === 1 ? 1 : Math.max(0.001, 1 + 0.12 * Math.sin(t * Math.PI) - (1 - t) ** 3);
+    g.scale.set(s.camp ? swell : 1, swell, s.camp ? swell : 1);
+    g.position.set(s.x, y, s.z);
+    if (s.camp && t < 1) {
+      // Up out of the neck and over, turning, to where it belongs
+      const there = 1 - (1 - t) ** 2;
+      g.position.lerpVectors(mouth, g.position, there);
+      g.position.y += Math.sin(there * Math.PI) * 2.6;
+    }
+    g.rotation.y = s.camp ? (1 - t) ** 2 * 4 : 0;
   });
   const Use = USES[s.structure]!;
-  // It is there all along, unseen, so that nothing stops for new shaders when it goes up.
+  // It is there all along, unseen, so that nothing stops for new shaders when it goes up. The fire's light has to be counted even then, so that is only very small.
   return (
     <>
-      {unbuilt && !s.with && <Plot {...s} />}
-      <group ref={group} name={unbuilt ? 'unbuilt' : s.id} visible={!unbuilt} position={[0, h(s.x, s.z), 0]}>
-        <group position={[0, -h(s.x, s.z), 0]}>
+      {unbuilt && camped && !s.camp && <Plot {...s} />}
+      <group ref={group} name={unbuilt ? 'unbuilt' : s.id} visible={!unbuilt || s.structure === 'campfire'} position={[s.x, y, s.z]}>
+        <group position={[-s.x, -y, -s.z]}>
           <Use {...s} />
         </group>
       </group>
@@ -393,15 +345,12 @@ function Raised({ s }: { s: StructureConfig }) {
 
 /** Everything that is only there to be looked at, or walked round. */
 function Surroundings() {
-  const { town, structures } = config.zone;
-  const fire = structures.find((s) => s.structure === 'campfire')!;
+  const { town } = config.zone;
   return (
     <group>
       {town.trees.map((t) => (
         <ForestModel key={t.x} name="old_pine_b" position={[t.x, h(t.x, t.z) - 0.1, t.z]} rotation={[0, 2, 0]} />
       ))}
-      <Placed name="log_seat" x={fire.x - 2.5} z={fire.z + 1.9} yaw={-0.92} />
-      <Placed name="log_seat" x={fire.x + 2.4} z={fire.z + 2} yaw={0.88} />
     </group>
   );
 }
@@ -413,10 +362,11 @@ export function Town() {
       <Surroundings />
       <Gate />
       <Parcel />
+      <CampInABottle />
       {config.zone.structures.map((s) => {
         const Use = USES[s.structure];
-        if (!Use || s.on) return null;
-        return s.build || s.with ? <Raised key={s.id} s={s} /> : <Use key={s.id} {...s} />;
+        if (!Use) return null;
+        return <Raised key={s.id} s={s} />;
       })}
     </group>
   );

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { debugging, config, sendIntent, useUi } from '../store';
+import { debugging, config, sendIntent, uiStore, useUi } from '../store';
 import { loadProgress, preloadShop } from '../scene/assets';
 import { startSound } from '../audio/music';
 import { describeSave, play, savedWhen, saveStatus, storedSave } from '../save';
 import type { Save } from '../../core/save';
 import { fromCode, type CodeProblem } from '../../core/saveCode';
-import { goThrough, toBeat } from '../opening';
+import { comeIn, goThrough, toBeat } from '../opening';
 import { overlay } from '../overlay';
 import { ActionBar, ActionPrompt, BagPanel, CombatFlash, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
 import { Compass } from './Compass';
@@ -25,7 +25,7 @@ function LoadingOverlay() {
   return (
     <div className={`loading ${done ? 'done' : ''}`}>
       <div className="loading-title">Reclaimer</div>
-      <div className="loading-sub">Approaching the Reach…</div>
+      <div className="loading-sub">Loading…</div>
       <div className="bar loading-bar">
         <div className="bar-fill" style={{ width: `${(total ? loaded / total : 0) * 100}%` }} />
       </div>
@@ -34,43 +34,68 @@ function LoadingOverlay() {
 }
 
 /**
- * What there is before play, once the models have loaded: the mage takes you on in his shop, or you go on from where
- * you left off. Until then no key reaches the game.
+ * What there is before play: the title, and then either on from where you left off, or into the mage's shop, where he
+ * takes you on. Until then no key reaches the game.
  */
 function Intro() {
   const { done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
+  // Browsers only let a page make a sound once it has been pressed, so that comes first, and the music with it.
+  const [pressed, setPressed] = useState(false);
   const [open, setOpen] = useState(true);
   const [leaving, setLeaving] = useState(false);
   const [name, setName] = useState('');
   const [stored] = useState(storedSave);
   const saved = stored && typeof stored === 'object' ? stored : null;
-  const [view, setView] = useState<'return' | 'new' | 'code'>(saved ? 'return' : 'new');
+  const [view, setView] = useState<'title' | 'sure' | 'notice' | 'new' | 'code'>('title');
   const input = useRef<HTMLInputElement>(null);
-  const { title, says, answers, prompt } = config.zone.intro;
+  const { notice, says, answers, prompt } = config.zone.intro;
   const opening = useUi((u) => u.opening);
   const ready = useUi((u) => u.shopReady);
   const talking = view === 'new';
   useEffect(() => {
-    if (leaving) return;
-    if (talking) preloadShop();
-    toBeat(talking && done ? 'hire' : null);
-  }, [talking, done, leaving]);
+    if (pressed) return;
+    const press = (e: Event) => {
+      if (e instanceof KeyboardEvent && ['Escape', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+      startSound();
+      setPressed(true);
+    };
+    window.addEventListener('click', press);
+    window.addEventListener('keydown', press);
+    return () => {
+      window.removeEventListener('click', press);
+      window.removeEventListener('keydown', press);
+    };
+  }, [pressed]);
   useEffect(() => {
-    if (!done || !open || leaving) return;
-    input.current?.focus();
+    if (talking && !leaving) toBeat('enter');
+  }, [talking, leaving]);
+  useEffect(() => {
+    if (talking && ready && !leaving) return comeIn();
+  }, [talking, ready, leaving]);
+  useEffect(() => {
+    if (!open || leaving) return;
+    if (opening === 'hire') input.current?.focus({ preventScroll: true });
     const swallow = (e: KeyboardEvent) => {
       if (e.target === input.current || (e.target as Element | null)?.closest?.('.intro')) return;
-      e.stopImmediatePropagation();
+      // The first press has work to do on its way.
+      if (pressed) e.stopImmediatePropagation();
     };
     window.addEventListener('keydown', swallow, { capture: true });
     return () => window.removeEventListener('keydown', swallow, { capture: true });
-  }, [done, open, leaving, view]);
+  }, [open, leaving, pressed, opening]);
   useEffect(() => {
     if (!leaving) return;
     const t = setTimeout(() => setOpen(false), 600);
     return () => clearTimeout(t);
   }, [leaving]);
   if (!done || !open) return null;
+  if (!pressed)
+    return (
+      <button className="intro intro-start">
+        <span className="intro-name">Reclaimer</span>
+        <span className="intro-press">{uiStore.get().touch ? 'Tap to start' : 'Press any key'}</span>
+      </button>
+    );
   // Another tab may have played on since this one opened.
   const latest = () => {
     const now = storedSave();
@@ -78,16 +103,18 @@ function Intro() {
   };
   const start = (from: Save | null) => {
     if (leaving) return;
-    // Browsers only let a page make a sound once it has been pressed.
-    startSound();
     play(from);
     // Give the keyboard back to the game right away, not after the fade.
     (document.activeElement as HTMLElement | null)?.blur();
     setLeaving(true);
   };
+  // His shop loads while you read.
+  const begin = () => {
+    preloadShop();
+    setView('notice');
+  };
   const sign = (e: FormEvent) => {
     e.preventDefault();
-    startSound();
     toBeat('job');
   };
   const leave = (skip?: boolean) => {
@@ -96,93 +123,108 @@ function Intro() {
     start(null);
     goThrough(skip);
   };
-  const beat = opening === 'job' || opening === 'gate' ? opening : 'hire';
+  const beat = opening === null || opening === 'through' ? 'gate' : opening;
+  const next = { job: () => toBeat('world'), world: () => toBeat('why'), why: () => toBeat('bottle'), bottle: () => toBeat('gate'), gate: () => leave() };
+  const hero = (s: Save) => s.hero.name || config.player.name;
   return (
     <div
-      className={`intro ${leaving ? 'leaving' : ''} ${talking ? 'talk' : ''} ${ready ? 'ready' : ''}`}
+      className={`intro ${leaving ? 'leaving' : ''} ${talking ? 'talk' : view === 'notice' ? 'reading' : 'title'} ${ready ? 'ready' : ''}`}
       onKeyDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
+      // No need to wait for him to look up.
+      onClick={() => talking && ready && beat === 'enter' && toBeat('hire')}
     >
       <div className="intro-card">
-        {talking ? <div className="intro-who">The mage</div> : <div className="intro-title">{title}</div>}
-        {talking && (
-          <p key={beat} className="intro-line">
-            “{says[beat].replace('{name}', name.trim() || config.player.name)}”
-          </p>
-        )}
-        {talking && beat !== 'hire' && (
-          <div key={`${beat} answer`} className="intro-choices">
-            <button className="primary" autoFocus onClick={() => (beat === 'job' ? toBeat('gate') : leave())}>
-              {answers[beat]}
-            </button>
-            <button type="button" className="intro-link" onClick={() => leave(true)}>
-              Skip
-            </button>
-          </div>
-        )}
-        {talking && beat === 'hire' && (
+        {talking && beat !== 'enter' && (
           <>
-            <form className="intro-sign" onSubmit={sign}>
-              <div className="intro-sign-row">
-                <input
-                  aria-label={prompt}
-                  id="player-name"
-                  ref={input}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  maxLength={config.player.nameMaxLength}
-                  placeholder={config.player.name}
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-                <button type="submit" className="primary">
-                  {answers.hire}
+            <div className="intro-who">The mage</div>
+            <p key={beat} className="intro-line">
+              “{says[beat].replace('{name}', name.trim() || config.player.name)}”
+            </p>
+            {beat === 'hire' ? (
+              <form className="intro-sign" onSubmit={sign}>
+                <div className="intro-sign-row">
+                  <input
+                    aria-label={prompt}
+                    id="player-name"
+                    ref={input}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    maxLength={config.player.nameMaxLength}
+                    placeholder={config.player.name}
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                  <button type="submit" className="primary">
+                    {answers.hire}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div key={`${beat} answer`} className={`intro-choices ${beat === 'gate' ? 'waits' : ''}`}>
+                <button className="primary" autoFocus onClick={next[beat]}>
+                  {answers[beat]}
+                </button>
+                <button type="button" className="intro-link" onClick={() => leave(true)}>
+                  Skip
                 </button>
               </div>
-            </form>
-            {saved && (
-              <p className="intro-note">
-                Beginning again erases {saved.hero.name || config.player.name}’s progress.{' '}
-                <button type="button" className="intro-link" onClick={() => setView('return')}>
-                  Go back
-                </button>
-              </p>
             )}
-            {stored === 'newer' && <p className="intro-note">Your save is from a newer version. Reload the page to update. Starting now will replace it.</p>}
+          </>
+        )}
+        {view === 'title' && (
+          <>
+            <div className="intro-name">Reclaimer</div>
+            <div className="intro-menu">
+              {saved && (
+                <button className="primary" autoFocus onClick={() => start(latest())}>
+                  Continue
+                  <small>
+                    {hero(saved)}: {describeSave(saved).toLowerCase()}. Saved {savedWhen(saved)}.
+                  </small>
+                </button>
+              )}
+              <button className={saved ? '' : 'primary'} autoFocus={!saved} onClick={() => (saved ? setView('sure') : begin())}>
+                New Game
+              </button>
+              <button onClick={() => setView('code')}>Load a Save Code</button>
+            </div>
+            {stored === 'newer' && <p className="intro-note">Your save is from a newer version. Reload the page to update. Starting a new game will replace it.</p>}
             {stored === 'outdated' && <p className="intro-note">The game has changed too much to load your old save. You will start a new game.</p>}
             {stored === 'unreadable' && <p className="intro-note">Your old save can’t be read.</p>}
           </>
         )}
-        {view === 'return' && saved && <Return save={saved} onContinue={() => start(latest())} onNew={() => setView('new')} />}
-        {view === 'code' ? (
-          <LoadCode replacing={saved} onLoad={start} onBack={() => setView(saved ? 'return' : 'new')} />
-        ) : (
-          beat === 'hire' && (
-            <p className="intro-note">
-              <button type="button" className="intro-link" onClick={() => setView('code')}>
-                Load a save code
+        {view === 'notice' && (
+          <>
+            <p className="intro-line">{notice.before}</p>
+            <div className="intro-notice">
+              <h2>{notice.title}</h2>
+              {notice.lines.map((l) => (
+                <p key={l}>{l}</p>
+              ))}
+            </div>
+            <div className="intro-choices">
+              <button className="primary" autoFocus onClick={() => setView('new')}>
+                {notice.answer}
               </button>
-            </p>
-          )
+            </div>
+          </>
         )}
-      </div>
-    </div>
-  );
-}
-
-/** For someone who has been here before. */
-function Return({ save, onContinue, onNew }: { save: Save; onContinue: () => void; onNew: () => void }) {
-  return (
-    <div className="intro-return">
-      <p className="intro-line">Welcome back, {save.hero.name || config.player.name}.</p>
-      <p className="intro-note">
-        {describeSave(save)}. Saved {savedWhen(save)}.
-      </p>
-      <div className="intro-choices">
-        <button className="primary" autoFocus onClick={onContinue}>
-          Continue
-        </button>
-        <button onClick={onNew}>New game</button>
+        {view === 'sure' && saved && (
+          <>
+            <div className="intro-title">New Game</div>
+            <p className="intro-note">Starting a new game erases {hero(saved)}’s progress.</p>
+            <div className="intro-choices">
+              <button className="primary" onClick={begin}>
+                Start over
+              </button>
+              <button autoFocus onClick={() => setView('title')}>
+                Go back
+              </button>
+            </div>
+          </>
+        )}
+        {view === 'code' && <LoadCode replacing={saved} onLoad={start} onBack={() => setView('title')} />}
       </div>
     </div>
   );

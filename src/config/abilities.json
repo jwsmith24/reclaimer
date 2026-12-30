@@ -72,7 +72,7 @@
     "healthPotion": {
       "name": "Health Potion",
       "key": "8",
-      "description": "Restores {share} of your health at once, even in combat. Uses 1 health potion, brewed at the cauldron.",
+      "description": "Restores {share} of your health at once, even in combat. Uses 1 health potion, from the Thirsty Flask.",
       "energyCost": 0,
       "uses": "healthPotion",
       "castTime": 0,
@@ -84,7 +84,7 @@
     "energyPotion": {
       "name": "Energy Potion",
       "key": "9",
-      "description": "Restores {share} of your energy at once, even in combat. Uses 1 energy potion, brewed at the cauldron.",
+      "description": "Restores {share} of your energy at once, even in combat. Uses 1 energy potion, from the Thirsty Flask.",
       "energyCost": 0,
       "uses": "energyPotion",
       "castTime": 0,

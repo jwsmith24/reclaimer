@@ -92,7 +92,8 @@ onGameEvent((e: GameEvent) => {
       return play(e.panel === 'stash' ? 'chest' : e.panel === 'loot' ? 'take' : 'page', { volume: 0.4 });
     case 'jobDone':
       return play('slam', { volume: 0.6 });
-    case 'fireLit':
+    case 'campUp':
+      play('ward', { volume: 0.6, pitch: 1.3 });
       return playTune('questDone', { over: true });
     case 'made':
       // Iron is what all the digging was for.
@@ -105,7 +106,7 @@ onGameEvent((e: GameEvent) => {
         if (e.left && gameStore.get()!.flags.orderFilled) play('smith', { volume: 0.22, pitch: 1.3, delay: config.player.swingSeconds / 2 });
         return play('smith', { volume: 0.4 });
       }
-      if (e.kind === 'brew') return play('sew', { volume: 0.35, pitch: 0.55 });
+      if (e.kind === 'brew') return splash(e.left ? 0.35 : 0.8);
       if (e.kind === 'build') return play('hammer', { volume: 0.45 });
       if (e.lucky) play('done', { volume: 0.3, pitch: 1.4 });
       return play(e.kind, { volume: 0.6 * last, pitch: 0.94 + Math.random() * 0.12 });
@@ -119,8 +120,7 @@ onGameEvent((e: GameEvent) => {
     case 'skillUp':
       return playTune('questStart', { volume: 0.6, over: true });
     case 'built':
-      if (e.structureId !== 'map') playTune('questDone', { volume: 0.6, over: true });
-      return;
+      return playTune('questDone', { volume: 0.6, over: true });
     case 'waystone':
       return play('ward', { volume: 0.7, pitch: 0.8 });
     case 'sent':
@@ -131,7 +131,7 @@ onGameEvent((e: GameEvent) => {
     case 'fishBit':
       return splash(1);
     case 'reeledIn':
-      return splash(e.item ? 0.8 : 0.4);
+      return splash(0.8);
     case 'orderFilled':
       play('ward', { volume: 0.7, pitch: 0.8, delay: PARCEL.leaves / 1000 });
       return play('slam', { volume: 0.45, pitch: 1.2, delay: PARCEL.lands / 1000 });

@@ -2,6 +2,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyn
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Below, StructureEntity } from '../../core/types';
+import { sinceCork, UNPACK } from './Bottle';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { beatTime, OPENING } from '../opening';
@@ -189,7 +190,7 @@ function Contacts() {
       return layContacts(standing(scene.getObjectByName('above')!, ['work', 'unbuilt']), [...trees, ...nodes], (x, z) => world.heightAt(x, z));
     };
     // One at a time, so that the last to finish is the latest.
-    const wait = setTimeout(() => void (laying = laying.then(lay)), contacts.version ? RISEN_MS : 0);
+    const wait = setTimeout(() => void (laying = laying.then(lay)), contacts.version ? Math.max(RISEN_MS, (UNPACK.last + UNPACK.flies - sinceCork()) * 1000 + 100) : 0);
     return () => clearTimeout(wait);
   }, [scene, up]);
   return null;

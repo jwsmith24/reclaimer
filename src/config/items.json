@@ -164,6 +164,14 @@
       "restMultiplier": 1.5,
       "seconds": 900
     },
+    "mudwhiskerStew": {
+      "name": "Mudwhisker Stew",
+      "description": "Tastes like the bottom of a pond. Eat it outside combat.",
+      "health": 15,
+      "energyPerSecond": 2,
+      "restMultiplier": 1.5,
+      "seconds": 900
+    },
     "grilledTrout": {
       "name": "Grilled Trout",
       "description": "Eat it outside combat.",
@@ -217,6 +225,14 @@
       }
     },
     {
+      "output": "mudwhiskerStew",
+      "count": 1,
+      "verb": "Stew",
+      "cost": {
+        "mudwhisker": 2
+      }
+    },
+    {
       "output": "grilledTrout",
       "count": 1,
       "verb": "Grill",
@@ -257,11 +273,16 @@
       "bagSlots": 0,
       "description": "Lets you fish in the stream and the pond. Permanent. You keep it when you die."
     },
-    "darkIronCauldron": {
-      "name": "Dark Iron Cauldron",
+    "thirstyFlask": {
+      "name": "Thirsty Flask",
+      "bagSlots": 0,
+      "description": "Feed it herbs and mushrooms, and it makes potions. Permanent. You keep it when you die."
+    },
+    "darkIronStopper": {
+      "name": "Dark Iron Stopper",
       "bagSlots": 0,
       "potionPercent": 0.45,
-      "description": "Permanent. You keep it when you die."
+      "description": "Keeps the good part in the Thirsty Flask. Permanent. You keep it when you die."
     },
     "sturdyPack": {
       "name": "Bottomless Pack",

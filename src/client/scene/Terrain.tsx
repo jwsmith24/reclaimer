@@ -47,7 +47,8 @@ function lay(on: Makeup, share: number, mud: number, stone: number) {
 function groundAt(x: number, z: number, n: number, out: THREE.Color, made: Makeup) {
   const zone = world.zone;
   const inTown = world.inTown({ x, z });
-  const camp = Math.hypot(x - zone.camp.x, z - zone.camp.z) < zone.camp.radius;
+  const { camp: miners, spiderRocks } = zone;
+  const camp = Math.hypot(x - miners.x, z - miners.z) < miners.radius || Math.hypot(x - spiderRocks.x, z - spiderRocks.z) < spiderRocks.r - 1 + Math.sin(x * 0.9) + Math.sin(z * 1.1);
   const f = zone.forest;
   const outside = x < f.minX || x > f.maxX || z > f.maxZ || (z < f.minZ && !inTown);
   const [light, dark] = camp ? CAMP : outside ? OUTSIDE : z < f.minZ ? GRAZED : WOODS;
