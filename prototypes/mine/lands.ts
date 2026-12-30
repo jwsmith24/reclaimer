@@ -17,6 +17,16 @@ export interface Place {
   yaw: number;
 }
 
+/** A way into another land, or out of it again. It faces the way one comes out. */
+export interface Door extends Place {
+  to: () => Land;
+  /** Which of that land's doors it comes out of. */
+  as: number;
+  verb: string;
+  /** Won't open from this side until someone has come out of it. */
+  barred?: boolean;
+}
+
 export interface Kit {
   scene: THREE.Scene;
   stone: THREE.Texture;
@@ -27,9 +37,11 @@ export interface Kit {
 export interface Land {
   name: string;
   about: string;
-  gate: Place;
-  /** The middle of the clearing the camp goes in, the fire. Its open side faces `yaw`. */
-  camp: Place;
+  /** The mage's gate, and the middle of the clearing the camp goes in, the fire. Its open side faces `yaw`. A dungeon has neither. */
+  home: { gate: Place; camp: Place } | null;
+  doors: Door[];
+  /** Something worth coming for, on a stone. */
+  prize?: Place;
   veins: Vein[];
   /** Round things in the way. */
   solid: { x: number; z: number; r: number; /** How high it stands, if the camera can't see through it. */ tall?: number }[];
@@ -48,7 +60,7 @@ export interface Land {
   /** Whether fire comes down on this spot right now. */
   burns?(x: number, z: number, t: number): boolean;
   /** What there is to say about what the lava is up to. */
-  news?(t: number): string | null;
+  news?(t: number, y: number): string | null;
   build(kit: Kit): void;
   frame?(t: number): void;
 }
@@ -109,9 +121,9 @@ function rubble(kit: Kit, land: Land, half: number, count: number, seed: number,
     const y = land.height(x, z);
     if (y < 0.3) continue;
     const slope = Math.abs(land.height(x + 1, z) - y) + Math.abs(land.height(x, z + 1) - y);
-    if (slope > 2.2) continue;
+    if (slope > 2.2 || land.doors.some((d) => Math.hypot(d.x - x, d.z - z) < 6)) continue;
     const s = 0.12 + 0.35 * rand() ** 3 + (slope > 1.2 ? rand() * 0.9 : 0);
-    if (Math.hypot(x - land.camp.x, z - land.camp.z) < 13 && s > 0.2) continue;
+    if (land.home && Math.hypot(x - land.home.camp.x, z - land.home.camp.z) < 13 && s > 0.2) continue;
     kinds[i % 3].add(x, y - s * (0.05 + slope * 0.2), z, [s * (0.8 + rand() * 0.6), s * (0.7 + rand() * 0.5), s], rand() * 6, 0.7 + rand() * 0.7);
   }
   kinds.forEach((k) => k.into(kit.scene, false));
@@ -143,8 +155,8 @@ const TIDES = TIDE.low + TIDE.up + TIDE.high + TIDE.down;
 const field: Land = {
   name: 'Lava field',
   about: 'Open ground under a burning sky. The lava rises and falls: cross to the islands while it’s low.',
-  gate: { x: -8, z: -56, yaw: 0.25 },
-  camp: { x: 4, z: -40, yaw: 0 },
+  home: { gate: { x: -8, z: -56, yaw: 0.25 }, camp: { x: 4, z: -40, yaw: 0 } },
+  doors: [],
   veins: [
     { x: -24, z: -30, ore: 'iron' }, { x: 26, z: -34, ore: 'iron' }, { x: -40, z: -34, ore: 'iron' }, { x: 6, z: 4, ore: 'iron' }, { x: -10, z: 14, ore: 'iron' },
     { x: 18, z: 17, ore: 'darkIron' }, { x: -24, z: 44, ore: 'darkIron' }, { x: 26, z: 48, ore: 'darkIron' },
@@ -276,13 +288,29 @@ const face = (turn: number, ore: Ore): Vein => {
   return { x, z, ore };
 };
 
+/** Set into the wall beside the path, facing across it. */
+function inWall(turn: number): Place {
+  const [x, z] = onPath(turn, 4.9);
+  return { x, z, yaw: Math.atan2(-x, -z) };
+}
+/** How long the lake stays down, comes up over the floor, stays up and goes down again, in seconds. */
+const SWELL = { low: 36, up: 7, high: 10, down: 6 };
+const SWELLS = SWELL.low + SWELL.up + SWELL.high + SWELL.down;
+/** How much of the heat still gets through once one carries the prize. */
+export const WARDED = 0.2;
+/** A rock on the floor that stays dry. */
+const REFUGE = { x: 4, z: 24, r: 2.4, y: 4.3 };
+
 const crater: Land = {
-  name: 'Crater',
-  about: 'One path winds down the inside of the volcano. Better ore the deeper you go, and worse heat.',
-  gate: { x: 11, z: 78, yaw: -2.7 },
-  camp: { x: -10, z: 73, yaw: Math.PI },
+  name: 'Volcano',
+  about: 'Follow the path down. The dwarves’ foundry is halfway, and the best ore is at the very bottom.',
+  home: { gate: { x: 11, z: 78, yaw: -2.7 }, camp: { x: -10, z: 73, yaw: Math.PI } },
+  doors: [
+    { ...inWall(0.89), to: () => foundry, as: 0, verb: 'Enter the foundry' },
+    { ...inWall(1.46), to: () => foundry, as: 1, verb: 'Go into the last hall', barred: true },
+  ],
   veins: [
-    face(0.12, 'iron'), face(0.25, 'iron'), face(0.4, 'iron'), face(0.6, 'iron'), face(0.8, 'darkIron'), face(0.98, 'darkIron'), face(1.12, 'darkIron'), face(1.3, 'darkIron'), face(1.5, 'ember'), face(1.64, 'ember'),
+    face(0.12, 'iron'), face(0.25, 'iron'), face(0.4, 'iron'), face(0.6, 'iron'), face(0.8, 'darkIron'), face(0.98, 'darkIron'), face(1.12, 'darkIron'), face(1.3, 'darkIron'), face(1.58, 'ember'), face(1.67, 'ember'),
     { x: -23, z: 6, ore: 'ember' }, { x: -15, z: 18, ore: 'ember' }, { x: 22, z: 10, ore: 'ember' },
   ],
   solid: [],
@@ -304,31 +332,46 @@ const crater: Land = {
     if (f > SHELF && here - next > 1) y += 0.9 * Math.sin(f * 40 + 3 * noise(x * 0.2, z * 0.2)) * Math.sin(((f - SHELF) / (1 - SHELF)) * Math.PI);
     y += rough;
     y = mix(-3, y, smooth(r + 2 * noise(x * 0.25, z * 0.25), LAKE - 3, LAKE + 1.5));
+    y = Math.max(y, mix(REFUGE.y, -3, smooth(Math.hypot(x - REFUGE.x, z - REFUGE.z), REFUGE.r, REFUGE.r + 9.5)));
     // Broken towers of rock beyond the rim, and open ground for the camp
     const open = smooth(Math.hypot(x, z - 74), 15, 24);
     return y + open * 19 * smooth(r + 6 * clouds(x * 0.1, z * 0.1), 71, 82) * (0.5 + 0.8 * clouds(x * 0.13, z * 0.13)) + (1 - open) * 15 * smooth(r, 90, 95);
   },
-  level: (t) => 0.1 + 0.1 * Math.sin(t * 0.5),
+  level(t) {
+    const s = t % SWELLS;
+    const { low, up, high, down } = SWELL;
+    const k = s < low ? 0 : s < low + up ? smooth(s, low, low + up) : s < low + up + high ? 1 : 1 - smooth(s, low + up + high, low + up + high + down);
+    return 0.1 + 0.08 * Math.sin(t * 0.5) + 2.75 * k;
+  },
+  news(t, y) {
+    if (y > 9) return null;
+    const s = t % SWELLS;
+    const { low, up, high } = SWELL;
+    if (s > low - 8 && s < low) return 'The lake is swelling. Get up the path, or onto the high rock.';
+    if (s >= low && s < low + up + high) return `The floor is under lava. It drains in ${Math.ceil(low + up + high - s)}.`;
+    return null;
+  },
   // Nothing for the first third, and about 40 seconds of it at the bottom
-  heat: (_x, y) => (y > 23 ? -0.12 : mix(0.004, 0.02, smooth(23 - y, 0, 20))),
+  // On the path it is something to watch. On the floor, without the prize, there's time for an ore or two.
+  heat: (_x, y) => (y > 23 ? -0.12 : mix(0.004, 0.015, smooth(23 - y, 0, 17)) + 0.04 * smooth(6 - y, 0, 2.5)),
   build(kit) {
     const smoothRock = rockMaterial(kit.stone, { reach: 8, glow: 0.75 });
     const flat = rockMaterial(kit.stone, { flat: true, reach: 8, glow: 0.75 });
     const g = new THREE.Mesh(ground(crater.height, 98, 0.95), smoothRock);
     g.receiveShadow = true;
     kit.scene.add(g);
-    pool(kit, 24, lavaMaterial({ flow: new THREE.Vector2(0.12, 0.2), crust: 0.75 }));
+    pool(kit, 38, lavaMaterial({ flow: new THREE.Vector2(0.12, 0.2), crust: 0.75 }));
     const many = new Many(column(), flat);
     const rand = random(8);
     // Columns hold up the wall above the path, and stand about the floor
     for (let i = 0; i < 46; i++) {
       const turn = 0.03 + (i / 46) * (TURNS - 0.05);
       const [x, z] = onPath(turn, 5.4 + rand());
-      if (crater.veins.some((v) => Math.hypot(v.x - x, v.z - z) < 4)) continue;
+      if (crater.veins.some((v) => Math.hypot(v.x - x, v.z - z) < 4) || crater.doors.some((d) => Math.hypot(d.x - x, d.z - z) < 7)) continue;
       columns(many, crater, x, z, 1.4 + rand() * 0.9, 3 + rand() * 7, 60 + i, false);
       crater.solid.push({ x, z, r: 1.5 });
     }
-    for (const [x, z, w, h] of [[-8, 25, 2.2, 4], [26, -6, 2.4, 5], [-12, -18.5, 1.6, 4]]) columns(many, crater, x, z, w, h, 200 + x);
+    for (const [x, z, w, h] of [[26, -6, 2.4, 5], [-12, -18.5, 1.6, 4]]) columns(many, crater, x, z, w, h, 200 + x);
     many.into(kit.scene);
     rubble(kit, crater, 76, 1100, 9, flat);
 
@@ -336,6 +379,9 @@ const crater: Land = {
     const falls = lavaMaterial({ flow: new THREE.Vector2(0, 0.8), crust: 0.5, falls: true });
     // From under the edge of the path, so that none of it is in the way
     for (const [a, r] of [[2.5, 26], [1.9, 27.6]]) spill(kit, crater, [Math.sin(a) * r, Math.cos(a) * r], [Math.sin(a + 0.1) * 14, Math.cos(a + 0.1) * 14], 3.4, falls);
+    const cut = rockMaterial(kit.stone, { flat: true, reach: 3.4, glow: 0.35 });
+    for (const d of crater.doors) portal(kit, crater, d, cut);
+
     // Old diggings into the wall, and lamps to find the way by
     for (const turn of [0.33, 0.7, 1.2]) {
       const [x, z] = onPath(turn, 6.6);
@@ -351,6 +397,32 @@ const crater: Land = {
     }
   },
 };
+
+/** What the dwarves put round a way in: two posts and a lintel with their runes on it, and the glow of what is behind. */
+function portal(kit: Kit, land: Land, d: Door, cut: THREE.Material) {
+  const g = new THREE.Group();
+  const stones = new Many(block(), cut);
+  for (const s of [-1, 1]) {
+    for (let c = 0; c < 4; c++) stones.add(s * 2.5, c * 1.3 - 0.4, -0.4, [1.7 - 0.08 * (c % 2), 1.3, 2.6 - 0.08 * (c % 2)], 0, 0.9 + 0.12 * ((c * 7) % 3));
+    stones.add(s * 2.5, -0.45, 0.2, [2.3, 0.9, 3.2], 0, 1.1);
+    land.solid.push({ x: d.x + Math.cos(d.yaw) * s * 2.5, z: d.z - Math.sin(d.yaw) * s * 2.5, r: 1.25 });
+  }
+  stones.add(0, 4.75, -0.4, [7.2, 1.15, 2.9], 0, 1.15);
+  stones.add(0, 5.9, -0.5, [5, 0.9, 2.5], 0, 1);
+  stones.add(0, -0.42, 0.4, [3.4, 0.5, 3.4], 0, 1);
+  stones.into(g);
+  const band = new THREE.Mesh(new THREE.PlaneGeometry(6, 0.42), new THREE.MeshBasicMaterial({ map: runes(), color: new THREE.Color(1.8, 0.62, 0.16) }));
+  band.position.set(0, 5.32, 1.07);
+  const dark = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 5), new THREE.MeshBasicMaterial({ color: 0x050202, fog: false }));
+  dark.position.set(0, 2.4, -0.7);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 6.5), new THREE.MeshBasicMaterial({ ...added, color: 0x7a2c0c, fog: false }));
+  glow.position.set(0, 1.4, -0.6);
+  g.add(band, dark, glow);
+  g.position.set(d.x, land.height(d.x + Math.sin(d.yaw) * 3, d.z + Math.cos(d.yaw) * 3), d.z);
+  g.rotation.y = d.yaw;
+  kit.scene.add(g);
+  land.solid.push({ x: d.x - Math.sin(d.yaw) * 0.6, z: d.z - Math.cos(d.yaw) * 0.6, r: 1.6, tall: 6 });
+}
 
 const post = new THREE.CylinderGeometry(0.05, 0.07, 2.1, 6).translate(0, 1.05, 0);
 const wood = new THREE.MeshLambertMaterial({ color: 0x2a1a10 });
@@ -430,13 +502,17 @@ let bowl: THREE.Object3D | null = null;
 
 const foundry: Land = {
   name: 'Foundry',
-  about: 'The dwarves left their halls standing and their crucible full. It still pours: time your run across.',
-  gate: { x: -9, z: -57, yaw: 0.35 },
-  camp: { x: 5, z: -48, yaw: 0 },
+  about: 'It’s cooler in here. The dwarves’ crucible still pours over the last bridge: time your run across.',
+  home: null,
+  doors: [
+    { x: 0, z: -60.4, yaw: 0, to: () => crater, as: 0, verb: 'Go back out' },
+    { x: 0, z: 64.4, yaw: Math.PI, to: () => crater, as: 1, verb: 'Unbar the back door' },
+  ],
+  prize: { x: 0, z: 55, yaw: Math.PI },
   veins: [
     { x: -14.6, z: -13, ore: 'iron' }, { x: 14.6, z: -13, ore: 'iron' }, { x: 14.6, z: 16.5, ore: 'iron' }, { x: -14.6, z: 16.5, ore: 'iron' },
     { x: 45, z: -7, ore: 'darkIron' }, { x: 45, z: 7, ore: 'darkIron' }, { x: 34, z: 8, ore: 'darkIron' }, { x: -47, z: 13, ore: 'darkIron' }, { x: -47, z: -1, ore: 'darkIron' },
-    { x: -12, z: 62, ore: 'ember' }, { x: 12, z: 62, ore: 'ember' }, { x: 0, z: 63, ore: 'ember' }, { x: -13, z: 47, ore: 'ember' },
+    { x: -12.5, z: 61, ore: 'ember' }, { x: 12.5, z: 61, ore: 'ember' },
   ],
   solid: [],
   haze: [0x1c0d08, 0.0115],
@@ -571,7 +647,13 @@ const foundry: Land = {
     };
     for (const z of [-9, 1, 11.5]) for (const x of [-8.5, 8.5]) pillar(x, z, UP, z === 1 && x > 0 ? 5 : 13);
     for (const x of [-9.5, 9.5]) for (const z of [49, 58]) pillar(x, z, UP, x < 0 && z > 50 ? 6 : 12);
+    for (const x of [-9, 9]) for (const z of [-54, -42]) pillar(x, z, UP, x > 0 && z > -50 ? 4 : 11);
     pillars.into(kit.scene);
+    for (const d of foundry.doors) portal(kit, foundry, d, flat);
+    // The stone the prize lies on
+    stones.add(0, UP - 0.05, 55, [3.4, 0.35, 3.4], 0, 1.1);
+    stones.add(0, UP + 0.25, 55, [1.5, 0.95, 1.5], Math.PI / 4, 1.3);
+    foundry.solid.push({ x: 0, z: 55, r: 1.4 });
     bands.into(kit.scene, false);
 
     // Forges in the side rooms: a hearth of coals, and an anvil too big for a man
@@ -691,4 +773,4 @@ function runes() {
   return t;
 }
 
-export const LANDS: Land[] = [field, crater, foundry];
+export const LANDS: Land[] = [crater, foundry, field];

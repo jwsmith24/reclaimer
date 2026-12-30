@@ -6,7 +6,7 @@ import { Rig } from '../../src/client/scene/creatures';
 import { poseFace } from '../../src/client/scene/face';
 import { dressHero, groundHero, heroStrides, poseHero, type HeroMotion } from '../../src/client/scene/hero';
 import { weathered } from '../../src/client/scene/surfaces';
-import { LANDS, lavaY, onPath, type Kit, type Land, type Ore, type Place } from './lands';
+import { LANDS, lavaY, onPath, WARDED, type Kit, type Land, type Ore, type Place } from './lands';
 import { boulder, lava, lavaMaterial, mergeGeometries, random, rockMaterial, sky, sparks, apart } from './rock';
 import { MODELS } from './models';
 
@@ -99,8 +99,13 @@ interface Node {
 }
 let land: Land;
 let scene: THREE.Scene;
+/** What has been done on this trip: veins emptied and camps put up, land by land, what is carried, and doors opened. */
+const trip = { left: new Map<Land, number[]>(), camped: new Set<Land>(), ward: false, opened: false };
+/** The last place with a camp, to wake up in. */
+let homeLand: Land = LANDS[0];
+let prize: THREE.Object3D | null = null;
 let nodes: Node[] = [];
-let camp: { parts: THREE.Object3D[]; out: number | null; fire: THREE.PointLight; bottle: THREE.Object3D } | null = null;
+let camp: { parts: THREE.Object3D[]; out: number | null; fire: THREE.PointLight; bottle: THREE.Object3D; at: Place } | null = null;
 let sun: THREE.DirectionalLight;
 /** From over the camera's shoulder, or the hero would be a black shape against the fire. */
 let fill: THREE.DirectionalLight;
@@ -142,7 +147,9 @@ function vein(kit: Kit, { x, z, ore }: { x: number; z: number; ore: Ore }, i: nu
   g.rotation.y = rand() * 6;
   kit.scene.add(g);
   land.solid.push({ x, z, r: 1.15 });
-  return { x, z, ore, left: TOUGH[ore], full };
+  const left = trip.left.get(land)?.[i] ?? TOUGH[ore];
+  full.visible = left > 0;
+  return { x, z, ore, left, full };
 }
 
 /** What comes out of the bottle: the model, how far left of the fire, how far behind it, and which way it is turned. */
@@ -175,7 +182,22 @@ const veil = new THREE.ShaderMaterial({
 /** How each land was before anything was built in it. */
 const bare = new Map(LANDS.map((l) => [l, l.solid.length]));
 
-function enter(next: Land) {
+/** Forgets the trip and starts another. */
+function begin(next: Land) {
+  trip.left.clear();
+  trip.camped.clear();
+  Object.assign(trip, { ward: false, opened: false });
+  Object.assign(bag, { iron: 0, darkIron: 0, ember: 0 });
+  Object.assign(me, { health: 1, heat: 0, hitAt: -1e9 });
+  now = 0;
+  nodes = [];
+  homeLand = next.home ? next : LANDS[0];
+  enter(next);
+}
+
+/** Goes to a land, by its gate or one of its doors, as it was left. */
+function enter(next: Land, door = 0) {
+  if (nodes.length) trip.left.set(land, nodes.map((n) => n.left));
   scene?.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || hero.getObjectById(o.id) || (m.material as THREE.Material) === plain) return;
@@ -198,19 +220,41 @@ function enter(next: Land) {
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.05;
   fill = new THREE.DirectionalLight(0xaab4c8, 0.75);
-  scene.add(fill, fill.target);
   near = new THREE.PointLight(0xff6a24, 0, 16, 1.6);
   air = sparks(touch ? 260 : 480, 0.45);
-  scene.add(sun, sun.target, near, air, hero);
+  scene.add(sun, sun.target, fill, fill.target, near, air, hero);
 
   const kit: Kit = { scene, stone, model };
   land.build(kit);
   const rock = rockMaterial(stone, { flat: true });
   nodes = land.veins.map((v, i) => vein(kit, v, i, rock));
+  camp = land.home && pitch(land.home);
+  prize = land.prize && !trip.ward ? ward(land.prize) : null;
 
+  me.mining = null;
+  const d = land.doors[door];
+  if (land.home && !door && !arriving) {
+    const { gate } = land.home;
+    const start = around(gate, 0, 7);
+    arrive(start.x, start.z, gate.yaw);
+  } else {
+    const start = around(d, 0, 3.6);
+    arrive(start.x, start.z, d.yaw);
+  }
+  say(land.about, 7);
+  for (const b of $('lands').children) b.setAttribute('aria-pressed', String(b.textContent === land.name));
+  $('hot').hidden = !land.doors.length;
+  if (location.hash.slice(1) !== slug(land)) history.replaceState(null, '', `#${slug(land)}`);
+  count();
+}
+/** Coming through a door rather than the gate. */
+let arriving = false;
+
+/** The gate, and the camp in its bottle or out of it. */
+function pitch({ gate: at, camp: fireAt }: { gate: Place; camp: Place }) {
   const gate = model('outpost/gate.glb');
-  gate.position.set(land.gate.x, land.height(land.gate.x, land.gate.z), land.gate.z);
-  gate.rotation.y = land.gate.yaw;
+  gate.position.set(at.x, land.height(at.x, at.z), at.z);
+  gate.rotation.y = at.yaw;
   const swirl = new THREE.Mesh(new THREE.CircleGeometry(1.86, 40), veil);
   swirl.position.y = 1.5;
   gate.add(swirl);
@@ -218,20 +262,20 @@ function enter(next: Land) {
   shine.position.set(0, 1.6, 1.2);
   gate.add(shine);
   scene.add(gate);
-  for (const s of [-2.3, 2.3]) land.solid.push({ ...around(land.gate, s, 0), r: 0.9 });
+  for (const s of [-2.3, 2.3]) land.solid.push({ ...around(at, s, 0), r: 0.9 });
 
   const parts = CAMP.map(([name, x, z, yaw]) => {
     const m = model(`outpost/${name}.glb`);
-    const at = around(land.camp, x, z);
-    m.position.set(at.x, land.height(at.x, at.z), at.z);
-    m.rotation.y = land.camp.yaw + yaw;
+    const p = around(fireAt, x, z);
+    m.position.set(p.x, land.height(p.x, p.z), p.z);
+    m.rotation.y = fireAt.yaw + yaw;
     m.scale.setScalar(0.001);
     m.visible = false;
     scene.add(m);
     return m;
   });
   const fire = new THREE.PointLight(0xffa04a, 0, 20, 1.5);
-  fire.position.set(land.camp.x, land.height(land.camp.x, land.camp.z) + 1.3, land.camp.z);
+  fire.position.set(fireAt.x, land.height(fireAt.x, fireAt.z) + 1.3, fireAt.z);
   const coals = new THREE.Mesh(new THREE.CircleGeometry(0.42, 12).rotateX(-Math.PI / 2), lavaMaterial({ crust: 0.1 }));
   coals.position.y = 0.16;
   parts[0].add(coals);
@@ -241,18 +285,54 @@ function enter(next: Land) {
   bottle.position.y -= 1.28;
   bottle.scale.setScalar(1.6);
   scene.add(bottle, fire);
-  camp = { parts, out: null, fire, bottle };
+  packed = -1e9;
+  return { at: fireAt, parts, out: trip.camped.has(land) ? now - 60 : null, fire, bottle };
+}
 
-  Object.assign(bag, { iron: 0, darkIron: 0, ember: 0 });
-  now = 0;
-  Object.assign(me, { health: 1, heat: 0, mining: null, hitAt: -1e9, burned: 0 });
-  const start = around(land.gate, 0, 7);
-  arrive(start.x, start.z, land.gate.yaw);
-  say(land.about, 9);
-  for (const b of $('lands').children) b.setAttribute('aria-pressed', String(b.textContent === land.name));
-  $('hot').hidden = land !== LANDS[1];
-  if (location.hash.slice(1) !== slug(land)) history.replaceState(null, '', `#${slug(land)}`);
-  count();
+/** The only cold thing in here: a shard of ice that never melts. */
+function ward(p: Place) {
+  const g = new THREE.Group();
+  const ice = new THREE.MeshLambertMaterial({ color: 0x9fdcf0, emissive: 0x2a8fb8, emissiveIntensity: 0.9, flatShading: true });
+  for (const [x, y, s, lean] of [[0, 0.42, 1, 0.08], [0.16, 0.22, 0.55, -0.5], [-0.15, 0.2, 0.5, 0.55]]) {
+    const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.2 * s, 0).scale(0.8, 2.2, 0.8), ice);
+    shard.position.set(x, y, 0);
+    shard.rotation.z = lean;
+    g.add(shard);
+  }
+  const light = new THREE.PointLight(0x6cc8f0, 26, 16, 1.6);
+  light.position.y = 0.9;
+  g.add(light);
+  g.position.set(p.x, land.height(p.x, p.z) + 1.25, p.z);
+  scene.add(g);
+  return g;
+}
+
+/** The screen goes dark, `then` happens behind it, and it comes back. */
+let dark = 0;
+function through(then: () => void) {
+  if (dark) return;
+  dark = 1;
+  $('dark').style.opacity = '1';
+  const go = () => {
+    then();
+    dark = 0;
+    $('dark').style.opacity = '0';
+  };
+  if (stepping) go();
+  else setTimeout(go, 380);
+}
+/** Run by a script, a moment at a time. */
+const stepping = import.meta.env.DEV && location.search === '?still';
+
+function wake() {
+  through(() => {
+    if (land !== homeLand) enter(homeLand);
+    const { camp } = homeLand.home!;
+    const at = around(camp, 0, 3.4);
+    Object.assign(me, { health: 1, heat: 0, hitAt: -1e9 });
+    arrive(at.x, at.z, camp.yaw);
+    say('You wake by the fire. In the game, this is where a trip goes wrong.', 6);
+  });
 }
 const slug = (l: Land) => l.name.toLowerCase().replaceAll(' ', '-');
 
@@ -271,7 +351,7 @@ function say(text: string, seconds = 4) {
   sayUntil = performance.now() + seconds * 1000;
 }
 function count() {
-  $('bag').textContent = (Object.keys(bag) as Ore[]).filter((o) => bag[o]).map((o) => `${ORES[o].name} ${bag[o]}`).join('\n');
+  $('bag').textContent = (Object.keys(bag) as Ore[]).filter((o) => bag[o]).map((o) => `${ORES[o].name} ${bag[o]}`).concat(trip.ward ? ['Frost Ward'] : []).join('\n');
 }
 
 // ---------------------------------------------------------------------------
@@ -364,10 +444,34 @@ const close = (x: number, z: number, d = REACH) => Math.hypot(me.x - x, me.z - z
 
 function act(): [string, () => void] | null {
   if (me.mining) return null;
-  if (camp!.out === null && close(land.camp.x, land.camp.z, 9)) return ['Pull the cork', () => ((camp!.out = now), say('Your camp is up. The fire cools and heals you.'))];
+  if (dark) return null;
+  if (camp && camp.out === null && close(camp.at.x, camp.at.z, 9)) return ['Pull the cork', () => ((camp!.out = now), trip.camped.add(land), say('Your camp is up. The fire cools and heals you.'))];
+  if (prize && close(prize.position.x, prize.position.z, 3.6)) {
+    return ['Take the Frost Ward', () => {
+      prize!.removeFromParent();
+      prize = null;
+      trip.ward = true;
+      count();
+      say('The Frost Ward. Now the heat of the deep barely touches you. A boss would guard this.', 8);
+    }];
+  }
+  const door = land.doors.findIndex((d) => close(d.x, d.z, 4));
+  if (door >= 0) {
+    const d = land.doors[door];
+    if (d.barred && !trip.opened) return ['Try the door', () => say('Barred from the inside.')];
+    const back = land.home === null && door === 1;
+    return [back && trip.opened ? 'Out to the deep path' : d.verb, () => {
+      if (back) trip.opened = true;
+      through(() => {
+        arriving = true;
+        enter(d.to(), d.as);
+        arriving = false;
+      });
+    }];
+  }
   const n = nodes.filter((n) => n.left > 0 && close(n.x, n.z)).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
   if (n) return ['Mine', () => Object.assign(me, { mining: n, since: 0, swings: 0 })];
-  if (camp!.out !== null && now - camp!.out > 2.4 && close(land.camp.x, land.camp.z, 5)) return ['Pack up camp', () => (camp!.out = null, packed = now, say('Back in the bottle.'))];
+  if (camp && camp.out !== null && now - camp.out > 2.4 && close(camp.at.x, camp.at.z, 5)) return ['Pack up camp', () => ((camp!.out = null), trip.camped.delete(land), (packed = now), say('Back in the bottle.'))];
   return null;
 }
 let packed = -1e9;
@@ -399,8 +503,9 @@ function move(dt: number) {
 function suffer(dt: number) {
   const inLava = me.y < land.level(now) - 0.05;
   const burning = inLava || land.burns?.(me.x, me.z, now);
-  const atCamp = camp!.out !== null && close(land.camp.x, land.camp.z, 9);
-  me.heat = clamp(me.heat + (atCamp ? -0.35 : land.heat(me.x, me.y, me.z, now)) * dt, 0, 1);
+  const atCamp = !!camp && camp.out !== null && close(camp.at.x, camp.at.z, 9);
+  const warm = land.heat(me.x, me.y, me.z, now);
+  me.heat = clamp(me.heat + (atCamp ? -0.35 : warm > 0 && trip.ward ? warm * WARDED : warm) * dt, 0, 1);
   if (burning || me.heat >= 1) {
     me.health -= dt * (burning ? 0.6 : 0.12);
     if (now - me.hitAt > 0.8) {
@@ -408,12 +513,7 @@ function suffer(dt: number) {
       say(burning ? 'You’re burning! Get out of it!' : 'Too hot. Get back up!', 2);
     }
   } else if (atCamp || now - me.hitAt > 5) me.health = Math.min(1, me.health + dt * (atCamp ? 0.2 : 0.03));
-  if (me.health <= 0) {
-    Object.assign(me, { health: 1, heat: 0, hitAt: -1e9 });
-    const at = around(land.camp, 0, 3.4);
-    arrive(at.x, at.z, land.camp.yaw);
-    say('You wake by the fire. In the game, this is where a trip goes wrong.', 6);
-  }
+  if (me.health <= 0) wake();
 }
 
 function dig(dt: number) {
@@ -485,16 +585,18 @@ function draw(dt: number) {
   }
   near.intensity *= 0.85 + 0.15 * Math.sin(now * 5) * Math.sin(now * 3.1);
 
+  if (prize) prize.rotation.y = now * 0.4;
+  if (!camp) return;
   // Out of the bottle one after the other, and back into it all at once
-  const since = camp!.out === null ? -1 : now - camp!.out;
-  camp!.parts.forEach((m, i) => {
+  const since = camp.out === null ? -1 : now - camp.out;
+  camp.parts.forEach((m, i) => {
     const t = since < 0 ? 1 - clamp((now - packed) / 0.6, 0, 1) : clamp((since - i * 0.22) / 0.7, 0, 1);
     const k = since < 0 ? t * t : 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
     m.visible = t > 0.01 && (since >= 0 || packed > 0);
     m.scale.setScalar(Math.max(0.001, k));
   });
-  camp!.bottle.visible = since < 0;
-  camp!.fire.intensity = since > 0.3 ? 22 * (0.85 + 0.15 * Math.sin(now * 11) * Math.sin(now * 7.3)) : 0;
+  camp.bottle.visible = since < 0;
+  camp.fire.intensity = since > 0.3 ? 22 * (0.85 + 0.15 * Math.sin(now * 11) * Math.sin(now * 7.3)) : 0;
 }
 
 let last = 0;
@@ -504,14 +606,16 @@ let heard: string | null = null;
 /** One moment of the game, and a picture of it. */
 function tick(dt: number, picture = true) {
   now += dt;
-  move(dt);
-  dig(dt);
-  suffer(dt);
+  if (!dark) {
+    move(dt);
+    dig(dt);
+    suffer(dt);
+  }
   lava.time.value = now;
   lava.level.value = land.level(now);
   for (const o of lavaY) o.position.y = land.level(now);
   land.frame?.(now);
-  const news = land.news?.(now) ?? null;
+  const news = land.news?.(now, me.y) ?? null;
   if (news && news !== heard) say(news, 3);
   heard = news;
   const can = act();
@@ -557,14 +661,14 @@ async function start() {
   for (const l of LANDS) {
     const b = document.createElement('button');
     b.textContent = l.name;
-    b.onclick = () => (enter(l), b.blur());
+    b.onclick = () => (begin(l), b.blur());
     $('lands').append(b);
   }
   const wanted = () => LANDS.find((l) => slug(l) === location.hash.slice(1)) ?? LANDS[0];
-  addEventListener('hashchange', () => wanted() !== land && enter(wanted()));
-  enter(wanted());
+  addEventListener('hashchange', () => wanted() !== land && begin(wanted()));
+  begin(wanted());
   $('wait').hidden = true;
-  if (import.meta.env.DEV) Object.assign(window, { mines: { me, cam, keys, act, bag, onPath, nodes: () => nodes, now: () => now, land: () => land, tick, enter, LANDS, camp: () => camp, renderer } });
+  if (import.meta.env.DEV) Object.assign(window, { mines: { me, cam, keys, trip, begin, act, bag, onPath, nodes: () => nodes, now: () => now, land: () => land, tick, enter, LANDS, camp: () => camp, renderer } });
   if (!(import.meta.env.DEV && location.search === '?still')) requestAnimationFrame((ms) => ((last = ms), loop(ms)));
 }
 start().catch((e) => ($('wait').textContent = `It didn’t load: ${e.message}`));

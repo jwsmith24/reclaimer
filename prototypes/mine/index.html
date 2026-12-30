@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <title>Reclaimer mine prototypes</title>
-<meta name="claude:search" content="Three small walkable 3D prototypes of a volcanic mine zone for the game Reclaimer: an open lava field, a descent into a crater, and a ruined dwarven foundry. The player walks a hero around, mines ore and unpacks a camp from a bottle. Dark fantasy look, black rock lit by lava." />
+<meta name="claude:search" content="Walkable 3D prototypes of a volcanic mine zone for the game Reclaimer: a path down inside a volcano with a ruined dwarven foundry halfway as its dungeon, and an open lava field. The player walks a hero around, mines ore and unpacks a camp from a bottle. Dark fantasy look, black rock lit by lava." />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <style>
   :root { color-scheme: dark; --ink: #f0e4d4; --dim: #b9a695; --lava: #ff8a3c; }
@@ -25,6 +25,7 @@
   #keys { position: fixed; left: 12px; bottom: 10px; font-size: 14px; color: var(--dim); text-shadow: 0 1px 3px #000; pointer-events: none; }
   #stick { position: fixed; left: 26px; bottom: 34px; width: 112px; height: 112px; border-radius: 50%; border: 2px solid #f0e4d455; background: #0003; pointer-events: none; }
   #stick i { position: absolute; left: 32px; top: 32px; width: 44px; height: 44px; border-radius: 50%; background: #f0e4d488; }
+  #dark { position: fixed; inset: 0; background: #050302; opacity: 0; transition: opacity 0.35s; pointer-events: none; }
   #wait { position: fixed; inset: 0; display: grid; place-items: center; background: #0b0706; text-align: center; padding: 24px; font-size: 20px; }
   [hidden] { display: none !important; }
   @media (hover: hover) and (pointer: fine) { #stick { display: none; } }
@@ -40,6 +41,7 @@
 <div id="keys">WASD move &middot; Shift sprint &middot; drag to look &middot; wheel zoom &middot; E use</div>
 <div id="stick"><i></i></div>
 <button id="act" hidden></button>
+<div id="dark"></div>
 <div id="wait">Heating up the rock&hellip;</div>
 <script type="module" src="./main.ts"></script>
 </body>
