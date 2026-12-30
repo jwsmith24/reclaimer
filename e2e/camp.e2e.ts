@@ -59,6 +59,8 @@ test('heartwood is chopped in the north, sent to the mage in the crate, and answ
   await expect(play.modal).toContainText('Dark Iron Blade');
   await play.closeModal();
   await play.give([], { darkIron: 8 });
+  // The redcaps have gone already.
+  await page.evaluate(() => void (window.__reclaimer.game.state.sent.redcap = 3));
   await play.use('crate', 'Send');
   await play.say('Send all 8 Dark Iron');
   await play.use('parcel', 'Open');
