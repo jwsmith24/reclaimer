@@ -4,7 +4,7 @@ How to add a model, or improve one, so that it belongs with the rest. The number
 
 ## The look
 
-- **New models are generated on our own machines and finished in Blender.** Hunyuan3D makes the sculpt from a picture, and Blender makes it fit for the game: see [Generated models](#generated-models). The flaming skeleton was the first, and the magma golem the second.
+- **New models are generated on our own machines and finished in Blender.** Hunyuan3D makes the sculpt from a picture, and Blender makes it fit for the game: see [Generated models](#generated-models). The flaming skeleton was the first, and the magma golem the second. The hero's face, clothes, vest, wolfhide and iron armor are generated too.
 - **Older ones are built by a script** in `art/`, and stay that way until there is a reason to replace them. Improve the script that is there before starting over: the shape and character of what players know should survive. All that follows about `kit.py`, `gear.py` and the rest is for these.
 - **Dark fantasy, muted.** Colors are dark and low in saturation, and written as linear RGB. Brass, blood, amber and magic are the only bright things, and there is little of each.
 - **Worn.** Things have been used: dents, nicks, patches, dirt toward the ground, lighter edges where hands and weather have been.
@@ -21,6 +21,10 @@ How to add a model, or improve one, so that it belongs with the rest. The number
 7. **Export** without animations to `public/models/creatures`, with WebP pictures and white vertex colors, which `art/lighten.mjs` needs. Then `npm run pack-models`, which uses Meshopt: the game doesn't read Draco.
 
 A body built nothing like the hero's needs moves of its own: the hero's walk made the golem bounce. `src/client/scene/golem.ts` puts his feet where they should be and bends his legs to reach.
+
+**Pieces for the hero** go in `art/sculpts/`, one file each, already reduced, baked, in place and tied to the bones. `made=[...]` at the end of `art/hero.py` puts them in `hero.glb`. The mage's face and clothes are there too, and `mage()` in `art/folk.py` adds his hands, spectacles, collar, neckcloth and the tail of his hair. Where a sleeve and a coat touch in the sculpt they come out as one: cut them apart before tying them to the bones, or the coat follows the arm. The script still draws the old clothes, vest and plate, but only to fit the other pieces to: they are not exported. What lies on an outfit, like the amulet and the straps, has a piece for each (`strap_vest`, `strap_plate`) and is laid on the sculpted one. The belts over the iron armor and the wolfhide (`belt_plate`, `belt_jerkin`) are drawn by the script too: a sculpted one comes out uneven. So are the wolfhide's tufts and lacing (`fur_jerkin`): sculpted fur is a smooth lump.
+
+**Clothes for the hero** come out best from a picture of them on a plain white mannequin. The metal picture and the color tell the mannequin from the clothes. Move stiff pieces as a whole: a plate has two skins, and pushing single points out sends one through the other.
 
 `Rig` keeps the material of a model that brings its own colors, and `setEmissive` flares its own glow when it is hit. The sculpts and Blender files are too big for the repo, so keep them somewhere safe.
 
@@ -89,13 +93,15 @@ The hero is many meshes on one skeleton in `hero.glb`, and `dressHero` in `src/c
 | Generated, with its own pictures (the flaming skeleton) | 12,000 | 0.7 MB |
 | A big one, generated (the magma golem) | 15,000 | 0.9 MB |
 | A big one, met alone (the ogre) | 29,000 | 1.0 MB |
-| Someone met face to face and close up (the mage) | 85,000 | 1.8 MB |
-| The hero's body in the heaviest outfit: face, clothes, plate and helm | 74,000 | |
+| Someone met face to face and close up (the mage) | 49,000 | 2.5 MB |
+| The hero's body in the heaviest outfit: face, hair, clothes and wolfhide | 66,000 | |
 | A set of armor | 10,000 to 31,000 | |
 | Something held | 800 to 2,600; the shield 4,500 | |
-| Everything the hero can wear or carry, 32 pieces | 183,000 | 4.7 MB |
+| Everything the hero can wear or carry | 146,000 | 6.4 MB |
 
-Every body also gets a `_far` version from `pack-models`, with about a quarter of the triangles or fewer, for when it is some way off. It is made automatically, but look at it. The frame rate on a real phone has not been measured, so treat these as ceilings rather than room to grow into.
+Pictures cost far more on the graphics card than in the file: one of 1024 takes 5.6 MB there and one of 2048 takes 22 MB, whatever it was packed to. Make them 1024, and roughness 512.
+
+Every body also gets a `_far` version from `pack-models`, with about a quarter of the triangles or fewer, for when it is some way off. It is made automatically, but look at it. An iPhone holds 60 frames a second in the thornwood and the volcano with all of this, but without much to spare when it is hot or saving power. What costs a phone most is the number of separate drawings and of things to put in place each frame, more than their triangles, so treat these as ceilings rather than room to grow into.
 
 ## How it moves
 

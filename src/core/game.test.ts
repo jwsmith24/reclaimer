@@ -417,7 +417,7 @@ describe('equipment', () => {
     equip('iron');
     expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor', neck: null, ranged: null });
     equip('wolfhide');
-    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: null, head: 'wolfhideHelmet', chest: 'wolfhideJerkin', neck: null, ranged: null });
+    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: null, head: null, chest: 'wolfhideJerkin', neck: null, ranged: null });
     expect(p().bag).toEqual(bag);
   });
 

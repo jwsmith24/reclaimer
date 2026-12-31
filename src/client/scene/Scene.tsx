@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Below, StructureEntity } from '../../core/types';
@@ -9,10 +9,11 @@ import { beatTime, OPENING } from '../opening';
 import { uiStore, useGame, useUi, world } from '../store';
 import { Sharpness } from '../sharpness';
 import { CryptGrounds, CryptInterior } from './Crypt';
+import { card } from './creatures';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
 import { SMOKE, Volcano, VOLCANO_END } from './Volcano';
-import { FINEST, MIST_END, view } from './common';
+import { FINEST, holdStill, MIST_END, view } from './common';
 import { contacts, layContacts } from './contacts';
 import { Drizzle, standing } from './Forest';
 import { MineDoor, MineInterior } from './Mine';
@@ -104,8 +105,7 @@ function CameraRig() {
 /** Sun with a shadow frustum that follows the player. */
 function Sun({ light: shines }: { light: Mood['sun'] }) {
   const light = useRef<THREE.DirectionalLight>(null);
-  const { gl, scene } = useThree();
-  const frame = useRef(0);
+  const { scene } = useThree();
   useEffect(() => {
     if (light.current) scene.add(light.current.target);
   }, [scene]);
@@ -115,9 +115,6 @@ function Sun({ light: shines }: { light: Mood['sun'] }) {
     const { x, z } = controller.pos;
     l.position.set(x + 30, 60, z - 20);
     l.target.position.set(x, 0, z);
-    // A phone draws the shadows afresh only every other frame. In between they stay on the ground where they were.
-    gl.shadowMap.autoUpdate = !uiStore.get().touch;
-    if (frame.current++ % 2 === 0) gl.shadowMap.needsUpdate = true;
   });
   return (
     <directionalLight
@@ -138,6 +135,16 @@ function Sun({ light: shines }: { light: Mood['sun'] }) {
       shadow-normalBias={0.05}
     />
   );
+}
+
+/** Lets bodies send their bones to the graphics card before the drawing starts. */
+function Card() {
+  const { gl } = useThree();
+  useLayoutEffect(() => {
+    card.send = (t) => gl.initTexture(t);
+    return () => void (card.send = null);
+  }, [gl]);
+  return null;
 }
 
 /** The eye opens up under the gray sky. Below, the dark stays dark. */
@@ -214,7 +221,10 @@ function Contacts() {
       const nodes = world.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: { tree: 0.3, oldTree: 0.75, heartPine: 0.75, herb: 0.2, redcap: 0.2, glowcap: 0.2, rock: 1.1, richOre: 1.5, darkIron: 1.5, ember: 1.5 }[n.type] }));
       // The volcano's ground doesn't show them.
       if (world.zoneAt(controller.pos) === 'volcano') return;
-      return layContacts(['above', 'camp'].flatMap((part) => standing(scene.getObjectByName(part)!, ['work', 'unbuilt'])), [...trees, ...nodes], (x, z) => world.heightAt(x, z));
+      const parts = ['above', 'camp'].map((part) => scene.getObjectByName(part)!);
+      // A game can begin out of sight of them, and then nobody has put anything in its place yet.
+      for (const part of parts) part.updateWorldMatrix(true, true);
+      return layContacts(parts.flatMap((part) => standing(part, ['work', 'unbuilt'])), [...trees, ...nodes], (x, z) => world.heightAt(x, z));
     };
     // One at a time, so that the last to finish is the latest.
     const wait = setTimeout(() => void (laying = laying.then(lay)), contacts.version ? Math.max(RISEN_MS, (UNPACK.last + UNPACK.flies - sinceCork()) * 1000 + 100) : 0);
@@ -247,20 +257,34 @@ function Prepare({ place }: { place: Inside }) {
   return null;
 }
 
+/** A part of the world. While it is out of sight nobody works out where the things in it are. */
+function Place({ name, visible, children }: { name: string; visible: boolean; children: ReactNode }) {
+  const group = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    const g = group.current!;
+    holdStill(g, () => !g.visible);
+  }, []);
+  return (
+    <group ref={group} name={name} visible={visible}>
+      {children}
+    </group>
+  );
+}
+
 /** Places away from the forest load once everything else has, since getting to them takes a while. */
 function Elsewhere({ below }: { below: Inside | null }) {
   const { done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
   // Nobody can get to the volcano before the gate goes there.
   const gate = useGame((s) => s.flags.volcanoOpen);
   return PLACES.map(([place, Rooms]) => (
-    <group key={place} name={place} visible={below === place}>
+    <Place key={place} name={place} visible={below === place}>
       {done && (gate || place !== 'volcano') && (
         <Suspense fallback={null}>
           <Rooms shown={below === place} />
           <Prepare place={place} />
         </Suspense>
       )}
-    </group>
+    </Place>
   ));
 }
 const PLACES = [
@@ -299,12 +323,13 @@ export function Scene() {
       <hemisphereLight color={sky[0]} groundColor={sky[1]} intensity={sky[2]} />
       <Exposure much={exposure} />
       <Sun light={sun} />
+      <Card />
       <Lens />
       <CameraRig />
       <Focus />
       <GoalRing />
       <Suspense fallback={null}>
-        <group name="above" visible={!below}>
+        <Place name="above" visible={!below}>
           <Terrain />
           <Environment />
           <CryptGrounds />
@@ -312,7 +337,7 @@ export function Scene() {
           <group name="work">
             <Work />
           </group>
-        </group>
+        </Place>
         {/* The camp comes along to wherever the gate leads. */}
         <group name="camp" visible={!below || below === 'volcano'}>
           <Town />

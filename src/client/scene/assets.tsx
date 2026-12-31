@@ -67,7 +67,7 @@ export function SceneReady() {
   useEffect(() => {
     let gone = false;
     // What is hidden for now too, or the game stops for a moment the first time it shows.
-    const built = gl.compileAsync(scene, camera).catch(() => {});
+    const built = gl.compileAsync(scene, camera).catch(() => {}).then(() => upload(gl, scene));
     // Should it never answer, play begins all the same, and the first pictures take longer.
     void Promise.race([built, new Promise((late) => setTimeout(late, PATIENCE))]).then(() => {
       if (gone) return;
@@ -79,6 +79,24 @@ export function SceneReady() {
     return () => void (gone = true);
   }, [gl, scene, camera]);
   return ready ? null : <Undrawn />;
+}
+
+/**
+ * Sends the pictures on bodies to the graphics card, one at a time. Otherwise each goes when its creature first comes into
+ * view, and a phone stops for it in the middle of a walk. What the hero has but doesn't wear waits, since it takes up room.
+ */
+async function upload(gl: THREE.WebGLRenderer, scene: THREE.Scene) {
+  const pictures = new Set<THREE.Texture>();
+  scene.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh || !m.visible) return;
+    const { map, normalMap, roughnessMap, metalnessMap, emissiveMap, userData } = m.material as THREE.MeshStandardMaterial;
+    for (const t of [map, normalMap, roughnessMap, metalnessMap, emissiveMap, userData.relief as THREE.Texture | null]) if (t?.image) pictures.add(t);
+  });
+  for (const t of pictures) {
+    gl.initTexture(t);
+    await new Promise((rest) => setTimeout(rest));
+  }
 }
 
 /** Leaves the picture alone while shaders are being built, since drawing with them would stop everything until they are. */

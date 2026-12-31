@@ -328,15 +328,37 @@ def embossed(relief):
     return m
 
 
-def export_parts(out, name, parts, bones=None):
+def sculpted(name):
+    """A piece that was sculpted elsewhere (docs/models.md), and which bones carry each of its points."""
+    old = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), "sculpts", f"{name}.glb"), bone_heuristic="BLENDER")
+    new = [o for o in bpy.data.objects if o not in old]
+    piece = next(o for o in new if o.type == "MESH" and o.vertex_groups)
+    names = [g.name for g in piece.vertex_groups]
+    weights = [{names[g.group]: g.weight for g in v.groups if g.weight > 0} for v in piece.data.vertices]
+    piece.modifiers.clear()
+    piece.vertex_groups.clear()
+    place = piece.matrix_world.copy()
+    piece.parent = None
+    piece.matrix_world = place
+    for o in new:
+        if o != piece:
+            bpy.data.objects.remove(o)
+    return piece, weights
+
+
+def export_parts(out, name, parts, bones=None, made=()):
     """Writes one glb of named meshes: {name: (builder, weights)}.
 
     With `bones`, (name, parent, head, tail) in game axes, the meshes share one skeleton;
-    weights are a {bone: weight} per vertex.
+    weights are a {bone: weight} per vertex. `made` are finished pieces in sculpts/, which bring their own pictures and weights.
     """
     bpy.ops.wm.read_factory_settings(use_empty=True)
     surfaces = any(len(c) > 3 for b, _ in parts.values() for c in b.c)
     objects = [(b.mesh_object(part, surfaces, not bones), weights) for part, (b, weights) in parts.items()]
+    objects += [sculpted(m) for m in made]
+    for o, _ in objects:
+        o.select_set(True)
     if bones:
         attach_skeleton(objects, bones)
     path = f"{out}/{name}.glb"

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { controller } from '../controller';
-import { gameStore, localPlayer, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
+import { localPlayer, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
 import { stickView } from '../touch';
 import { HammerIcon, LockIcon, MapIcon, SatchelIcon, SprintIcon, TargetIcon } from './icons';
-import { promptFor, useFrameNow } from './Frames';
+import { usePrompt } from './Frames';
 
 /**
  * Handlers for a button used in the thick of it. A finger acts as it lands: browsers send no click
@@ -51,8 +51,7 @@ export function Stick() {
 
 /** What E does, as a button under the thumb. */
 export function UseButton() {
-  useFrameNow(true);
-  const prompt = promptFor(gameStore.get()!);
+  const prompt = usePrompt();
   if (!prompt) return null;
   return (
     <button className={`use-button ${prompt.locked ? 'locked' : ''} ${prompt.bite ? 'bite' : ''}`} {...press(() => sendIntent({ type: 'interact' }))}>

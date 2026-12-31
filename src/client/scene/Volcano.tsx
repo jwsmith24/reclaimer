@@ -62,11 +62,40 @@ function spill(turn: number, out: number, material: THREE.Material) {
   return new THREE.Mesh(runs(line, 3.4), material);
 }
 
+/** The ground in squares, so that only those in view are drawn. They share the one set of points. */
+function tiles(whole: THREE.BufferGeometry, material: THREE.Material) {
+  const at = whole.attributes.position;
+  const { array: corners } = whole.index!;
+  const squares = new Map<string, number[]>();
+  for (let i = 0; i < corners.length; i += 3) {
+    const key = `${Math.floor(at.getX(corners[i]) / TILE)} ${Math.floor(at.getZ(corners[i]) / TILE)}`;
+    let square = squares.get(key);
+    if (!square) squares.set(key, (square = []));
+    square.push(corners[i], corners[i + 1], corners[i + 2]);
+  }
+  const land = new THREE.Group();
+  for (const square of squares.values()) {
+    const g = new THREE.BufferGeometry();
+    Object.assign(g.attributes, whole.attributes);
+    g.setIndex(square);
+    const box = new THREE.Box3();
+    const point = new THREE.Vector3();
+    for (const i of square) box.expandByPoint(point.fromBufferAttribute(at, i));
+    g.boundingBox = box;
+    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const mesh = new THREE.Mesh(g, material);
+    mesh.receiveShadow = true;
+    land.add(mesh);
+  }
+  return land;
+}
+/** How wide they are, in meters. */
+const TILE = 41;
+
 function build(stone: THREE.Texture) {
   const all = new THREE.Group();
   const flat = rockMaterial(stone, { flat: true, reach: 6, glow: 0.42 });
-  const land = new THREE.Mesh(ground(h, 122, 1.1, { x: crater.x, z: crater.z - 17 }), rockMaterial(stone, { reach: 6, glow: 0.42 }));
-  land.receiveShadow = true;
+  const land = tiles(ground(h, 122, 1.1, { x: crater.x, z: crater.z - 17 }), rockMaterial(stone, { reach: 6, glow: 0.42 }));
   const lake = new THREE.Mesh(new THREE.CircleGeometry(38, 48).rotateX(-Math.PI / 2), lavaMaterial({ flow: new THREE.Vector2(0.12, 0.2), crust: 0.75 }));
   lake.position.set(crater.x, LAVA, crater.z);
   const falls = lavaMaterial({ flow: new THREE.Vector2(0, 0.8), crust: 0.5, falls: true });

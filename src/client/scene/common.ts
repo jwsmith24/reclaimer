@@ -81,6 +81,17 @@ export function steady(clock: THREE.Clock) {
   };
 }
 
+/**
+ * Leaves where everything in a group is as it was, for as long as `still` says so. The renderer works it out for every
+ * last thing in the world at every frame, moved or not, seen or not, and a phone feels it.
+ */
+export function holdStill(group: THREE.Object3D, still: () => boolean) {
+  const place = THREE.Object3D.prototype.updateMatrixWorld;
+  group.updateMatrixWorld = (force) => {
+    if (!still()) place.call(group, force);
+  };
+}
+
 export const smoothing = (dt: number, rate = 12) => 1 - Math.exp(-dt * rate);
 
 /** When an entity last took a click, so a decor tree behind it in the same click stays quiet. */

@@ -6,6 +6,7 @@ import { world } from '../store';
 import { clickGround } from './common';
 import { contacts, MAP } from './contacts';
 import { trod } from './ground';
+import { SLANTED } from './surfaces';
 import { mulberry32 } from '../../core/world';
 
 const c = (hex: string) => new THREE.Color(hex);
@@ -227,7 +228,7 @@ export function Terrain() {
       const t = l.clone();
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 8;
+      t.anisotropy = SLANTED;
       t.needsUpdate = true;
       return t;
     });

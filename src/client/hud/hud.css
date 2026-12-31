@@ -1018,7 +1018,7 @@ button.glow {
   align-items: center;
   margin: 4px 0;
 }
-.debug-row input {
+.debug-row input[type='number'] {
   width: 70px;
   background: #0a1018;
   color: #fff;
@@ -1038,6 +1038,27 @@ button.glow {
 }
 .debug-stats div {
   margin: 2px 0;
+}
+
+/* The bottom left corner, in the strip that the log (or the stick) leaves free beneath it. */
+.fps {
+  position: absolute;
+  left: 14px;
+  bottom: 2px;
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #000, 0 0 4px #000;
+}
+/* Two short lines, or it would reach the abilities on a phone held upright. */
+.touch .fps {
+  left: var(--left);
+  bottom: var(--bottom);
+  flex-direction: column;
+  gap: 0;
 }
 
 .help-panel {

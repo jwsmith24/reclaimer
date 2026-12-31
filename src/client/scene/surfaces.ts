@@ -3,6 +3,7 @@
 // adds the grain of wood and stone and a wet sheen to the forest's plain material.
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/world';
+import { uiStore } from '../store';
 
 /** The attribute they say it in, as the loader names it. */
 export const SURFACE = '_surface';
@@ -144,6 +145,9 @@ function swap(shader: string, from: string, to: string) {
   return shader.replace(from, to);
 }
 
+/** How sharp a picture stays when it is seen along the surface. Each step costs a phone more than it can show. */
+export const SLANTED = uiStore.get().touch ? 4 : 8;
+
 /** Dirt and shadow gather in the creases, and what stands out is worn paler. */
 const CREASED = /* glsl */ `
       vec3 relief = texture2D(uRelief, vRelief).rgb;
@@ -174,6 +178,7 @@ vec3 leaned(vec3 n, vec2 lean, vec3 at) {
 export function surfaceMaterial(relief: THREE.Texture | null = null): THREE.MeshStandardMaterial {
   grain.value ??= makeGrain();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  m.userData.relief = relief;
   m.onBeforeCompile = (s) => {
     s.uniforms.uGrain = grain;
     s.uniforms.uRelief = { value: relief };
@@ -255,6 +260,35 @@ export function surfaceMaterial(relief: THREE.Texture | null = null): THREE.Mesh
     s.fragmentShader = f;
   };
   m.customProgramCacheKey = () => (relief ? 'surfaces, relief' : 'surfaces');
+  return m;
+}
+
+/**
+ * A copy of the material of a model that comes with pictures of its colors and dents.
+ * A dent smaller than a pixel catches a light in one frame and not in the next, and polished iron by a fire sparkles with
+ * them. So where the surface turns a lot from one pixel to the next, it shines more broadly instead.
+ */
+export function pictured(own: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const m = own.clone();
+  m.onBeforeCompile = (s) => {
+    const lights = swap(
+      THREE.ShaderChunk.lights_physical_fragment,
+      'material.roughness += geometryRoughness;',
+      `vec3 bumps = max(abs(dFdx(normal)), abs(dFdy(normal)));
+      material.roughness = max(material.roughness, 0.4 * metalnessFactor);
+      material.roughness += max(geometryRoughness, min(0.3, 0.7 * max(max(bumps.x, bumps.y), bumps.z)));`,
+    );
+    s.fragmentShader = swap(s.fragmentShader, '#include <lights_physical_fragment>', lights);
+    // Nor may a thin edge flare up as it turns past a light: a glint goes to about twice as bright as the steel round it, and there it levels off.
+    s.fragmentShader = swap(
+      s.fragmentShader,
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+      float glint = max(max(reflectedLight.directSpecular.r, reflectedLight.directSpecular.g), reflectedLight.directSpecular.b);
+      reflectedLight.directSpecular /= 1.0 + max(0.0, glint - 0.12) * 2.2;`,
+    );
+  };
+  m.customProgramCacheKey = () => 'pictured';
   return m;
 }
 

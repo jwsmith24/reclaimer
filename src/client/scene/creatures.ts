@@ -25,20 +25,65 @@ import zombieSwipeClip from './clips/zombieSwipe.json';
 import zombieWalkClip from './clips/zombieWalk.json';
 import { useMemo } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useGltf } from './assets';
 import { forestMaterial } from './Forest';
-import { SURFACE, surfaceMaterial } from './surfaces';
+import { SLANTED, SURFACE, pictured, surfaceMaterial } from './surfaces';
+
+/** Sends a picture to the graphics card at once. Scene.tsx sets it, as only it knows the card. */
+export const card: { send: ((t: THREE.Texture) => void) | null } = { send: null };
+
+/**
+ * The loader gives every piece of a body a skeleton of its own, though they are all alike, and each goes to the graphics
+ * card every frame. They go just before the piece is drawn, too, and a phone's card has to put down the whole picture to
+ * take one in. So the pieces share one, and it goes before anything is drawn.
+ */
+function shareSkeleton(meshes: THREE.SkinnedMesh[]) {
+  const kept: THREE.Skeleton[] = [];
+  const same = (a: THREE.Skeleton, b: THREE.Skeleton) =>
+    a.bones.length === b.bones.length && a.bones.every((bone, i) => bone === b.bones[i] && a.boneInverses[i].equals(b.boneInverses[i]));
+  for (const m of meshes) {
+    if (!m.isSkinnedMesh) continue;
+    const known = kept.find((k) => same(k, m.skeleton));
+    if (known) {
+      m.skeleton = known;
+      continue;
+    }
+    const own = m.skeleton;
+    kept.push(own);
+    // The renderer calls this once a frame, while it is still working out what there is to draw.
+    own.update = () => {
+      if (!own.boneTexture) own.computeBoneTexture();
+      THREE.Skeleton.prototype.update.call(own);
+      card.send?.(own.boneTexture!);
+    };
+  }
+}
 
 export type Angles = [x: number, y: number, z: number];
 
 /** What the lighter pieces have after their names, and how far off a person has to be to be drawn with them (meters). */
 const LIGHT = '_far';
 const LIGHT_FROM = 9.5;
+/** What lies flat against the body, whose own shadow hides that of these. */
+const FLAT = /^(amulet|belt|cord|strap)/;
+
+const joined = new WeakMap<THREE.BufferGeometry, { geometry: THREE.BufferGeometry; full: number }>();
+/** Both versions of a piece in one, the lighter after the full one, so that going from one to the other is only a matter of where to start. */
+function both(full: THREE.BufferGeometry, light: THREE.BufferGeometry) {
+  let b = joined.get(full);
+  if (!b) joined.set(full, (b = { geometry: mergeGeometries([full, light]), full: full.index!.count }));
+  return b;
+}
+
 /** Pieces that are held rather than worn. A body doesn't come to rest on them. */
 const HELD = new Set(['sword', 'shield']);
 /** How brightly the edges of a body catch the sky. Those that say what they are made of have their own (surfaces.ts). */
 const RIM = 0.3;
+
+/** For the shadows of bodies: apart from everything else's, or its shader would be worked out anew at every change between them. */
+const BODY_DEPTH = new THREE.MeshDepthMaterial();
 
 /** A shoulder, on bodies that have them apart from the arm. It turns half as far as the arm, and rises with it, so that the skin doesn't pinch. */
 const CAP = 'cap_';
@@ -50,8 +95,8 @@ const SHRUG = { up: 0.3, inward: 0.1 };
  * +x pitches forward and down (and swings a hanging limb back), +y turns left, +z rolls.
  */
 export class Rig {
-  /** Each piece that has a lighter version for further off (art/lighten.mjs), with both. */
-  private twins: { mesh: THREE.SkinnedMesh; full: THREE.BufferGeometry; light: THREE.BufferGeometry }[] = [];
+  /** Some of its pieces have a lighter version, for further off and for shadows (art/lighten.mjs). */
+  private hasLight = false;
   private isLight = false;
   readonly root: THREE.Object3D;
   readonly meshes: THREE.SkinnedMesh[] = [];
@@ -66,6 +111,8 @@ export class Rig {
   private v = new THREE.Vector3();
   /** It was not drawn last frame, so there is nothing to ease from. */
   private hidden = true;
+  /** Neither it nor its shadow is in view, so nobody needs to know where its bones are. */
+  private resting = false;
 
   constructor(scene: THREE.Object3D) {
     this.root = cloneSkinned(scene);
@@ -92,13 +139,28 @@ export class Rig {
       this.meshes.push(m);
       const own = m.material as THREE.MeshStandardMaterial;
       // One that comes with a picture of its own colors keeps it. Each body gets a copy, since a hit makes it glow.
-      m.material = m.geometry.hasAttribute(SURFACE) ? surfaceMaterial(own.normalMap) : own.map ? own.clone() : forestMaterial(0, false, RIM);
+      // Seen along the surface, as most of a body is, its pictures would blur.
+      for (const t of [own.map, own.normalMap, own.roughnessMap]) if (t) t.anisotropy = SLANTED;
+      m.material = m.geometry.hasAttribute(SURFACE) ? surfaceMaterial(own.normalMap) : own.map ? pictured(own) : forestMaterial(0, false, RIM);
       m.castShadow = true;
       m.receiveShadow = true;
       m.frustumCulled = false;
       // Clicks test a simple shape instead; checking every skinned triangle is slow.
       m.raycast = () => {};
     });
+    shareSkeleton(this.meshes);
+    for (const m of this.meshes) if (m.isSkinnedMesh) m.customDepthMaterial = BODY_DEPTH;
+    // Nothing to draw hangs from most bones, so the renderer needn't look through them. It still puts them in place.
+    const bare = (o: THREE.Object3D): boolean => {
+      const none = o.children.map(bare).every(Boolean) && !(o as THREE.Mesh).isMesh;
+      if (none && (o as THREE.Bone).isBone) o.visible = false;
+      return none;
+    };
+    bare(this.root);
+    const place = this.root.updateMatrixWorld;
+    this.root.updateMatrixWorld = (force) => {
+      if (!this.resting) place.call(this.root, force);
+    };
     for (const [name, { bone }] of this.bones) {
       if (!name.startsWith(CAP)) continue;
       const arm = this.bones.get(`ua_${name.slice(CAP.length)}`)!;
@@ -110,7 +172,21 @@ export class Rig {
       const twin = light.get(mesh.name);
       if (!twin) continue;
       twin.removeFromParent();
-      this.twins.push({ mesh, full: mesh.geometry, light: twin.geometry });
+      this.hasLight = true;
+      const { geometry, full } = both(mesh.geometry, twin.geometry);
+      mesh.geometry = geometry;
+      const draw = (light: boolean) => geometry.setDrawRange(light ? full : 0, light ? Infinity : full);
+      mesh.onBeforeRender = () => draw(this.isLight);
+      // Nobody can tell from the shadow.
+      mesh.onBeforeShadow = () => draw(true);
+    }
+  }
+
+  /** Takes its pictures off the graphics card, once it will not be seen again. Should it be after all, they go back by themselves. */
+  forget() {
+    for (const m of this.meshes) {
+      const { map, normalMap, roughnessMap, metalnessMap } = m.material as THREE.MeshStandardMaterial;
+      for (const t of [map, normalMap, roughnessMap, metalnessMap]) t?.dispose();
     }
   }
 
@@ -119,17 +195,16 @@ export class Rig {
     const far = LIGHT_FROM * (height / 1.9);
     // Neither one nor the other for a stretch, so it doesn't go back and forth
     const isLight = distance > (this.isLight ? far * 0.9 : far);
-    if (isLight === this.isLight) return;
-    this.isLight = isLight;
-    for (const { mesh, full, light } of this.twins) mesh.geometry = isLight ? light : full;
+    this.isLight = isLight && this.hasLight;
   }
 
   /** Whether to draw it, and its shadow. */
   show(body: boolean, shadow: boolean) {
     if (!body) this.hidden = true;
+    this.resting = !body && !shadow;
     for (const m of this.meshes) {
       m.visible = body;
-      m.castShadow = shadow;
+      m.castShadow = shadow && !FLAT.test(m.name);
     }
   }
 

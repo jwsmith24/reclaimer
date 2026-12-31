@@ -32,7 +32,7 @@
     "wolfhideJerkin": {
       "name": "Wolfhide Jerkin",
       "slot": "chest",
-      "armor": 0.15,
+      "armor": 0.2,
       "description": "Light armor made from wolf pelts.",
       "salvage": {
         "pelt": 2
@@ -99,15 +99,6 @@
       "description": "A sturdy iron helmet.",
       "salvage": {
         "ore": 4,
-        "pelt": 1
-      }
-    },
-    "wolfhideHelmet": {
-      "name": "Wolfhide Helmet",
-      "slot": "head",
-      "armor": 0.05,
-      "description": "A warm fur hood, ears and all.",
-      "salvage": {
         "pelt": 1
       }
     },

@@ -31,10 +31,23 @@ test('it never goes coarser than can be made out', () => {
 
 test('coarser is no use when something else is slow, or the screen shows no more frames', () => {
   for (const [cost, hz] of [[() => 50, 60], [() => 5, 30]] as const) {
-    const s = new Sharpness(1.5);
-    run(s, 30, cost, hz);
-    expect(s.ratio).toBe(1.5);
+    const seen = run(new Sharpness(1.5), 300, cost, hz);
+    // It looks again now and then, but ever less.
+    expect(seen.filter((r) => r === 1.5).length / seen.length).toBeGreaterThan(0.95);
   }
+});
+
+test('a slow start doesn’t put it off for good', () => {
+  const s = new Sharpness(1.5);
+  run(s, 6, () => 60);
+  run(s, 30, (r) => 6 + 8 * r * r);
+  expect(s.ratio).toBeLessThan(1.3);
+});
+
+test('it notices when only some of the frames come late', () => {
+  const s = new Sharpness(1.5);
+  for (let i = 0; i < 500; i++) s.frame(s.ratio > 1.3 && i % 3 === 0 ? 33.3 : 16.7);
+  expect(s.ratio).toBeLessThan(1.3);
 });
 
 test('a hitch now and then changes nothing', () => {
