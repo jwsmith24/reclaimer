@@ -187,6 +187,14 @@
       "energyPerSecond": 4,
       "restMultiplier": 2,
       "seconds": 1800
+    },
+    "searedCinderback": {
+      "name": "Seared Cinderback",
+      "description": "It was mostly cooked when you caught it. Eat it outside combat.",
+      "health": 60,
+      "energyPerSecond": 7,
+      "restMultiplier": 2,
+      "seconds": 1800
     }
   },
   "keys": {
@@ -246,6 +254,15 @@
       "verb": "Cook",
       "cost": {
         "moonfin": 1,
+        "herb": 1
+      }
+    },
+    {
+      "output": "searedCinderback",
+      "count": 1,
+      "verb": "Sear",
+      "cost": {
+        "cinderback": 1,
         "herb": 1
       }
     }

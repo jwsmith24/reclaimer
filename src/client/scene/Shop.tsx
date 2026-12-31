@@ -166,7 +166,7 @@ function pointing(nib: THREE.Vector3, dir: THREE.Vector3, roll: number): Hand {
   return { at: nib.clone().sub(PEN.nib.clone().sub(PEN.wrist).applyQuaternion(turned)), dir };
 }
 const PALM_DOWN = -0.95;
-const WRITING: Bearing = { l: hand(0.27, 1.12, 0.46, -0.45, -0.15, 0.88), r: pointing(v(-0.06, 1.096, 0.6), v(0.3, -0.5, 0.8), PALM_DOWN), roll: PALM_DOWN, bow: 0.2, down: 0.42, aside: 0.05, tilt: 0.04, turn: 0, writes: 1 };
+const WRITING: Bearing = { l: hand(0.27, 1.12, 0.46, -0.45, -0.15, 0.88), r: pointing(v(-0.045, 1.096, 0.64), v(0.3, -0.5, 0.8), PALM_DOWN), roll: PALM_DOWN, bow: 0.2, down: 0.42, aside: 0.05, tilt: 0.04, turn: 0, writes: 1 };
 
 /** What changes, and when, in seconds into each part. What isn't named stays as it was, and he eases from each to the next. */
 const ACTS: Record<Beat, [number, Partial<Bearing> & { does?: Cue }][]> = {
@@ -412,12 +412,13 @@ function Mage() {
       const down = beat !== 'enter' && beat !== 'hire' && (beat !== 'job' || t > 0.75);
       m.put = mix(m.put, +down, smoothing(dt, 9));
       // One hand for holding it, and another once he has let go
-      rig.size('pen_r', +(m.put < 0.12));
-      rig.size('hand_r', +(m.put >= 0.12));
-      // It goes wherever the hand has gone.
-      const { bone, world } = rig.joint('hand_r');
+      const [shown, other] = m.put < 0.12 ? ['pen_r', 'hand_r'] : ['hand_r', 'pen_r'];
+      rig.size(shown, 1);
+      rig.size(other, 0);
+      // It goes wherever the hand has gone: the one that is shown, since the other is shrunk to nothing and points nowhere.
+      const { bone, world } = rig.joint(shown);
       quill.current.parent!.updateWorldMatrix(true, false);
-      rig.point('hand_r', PEN.nib, quill.current.position).applyMatrix4(home.copy(quill.current.parent!.matrixWorld).invert()).lerp(PUT_DOWN.at, m.put);
+      rig.point(shown, PEN.nib, quill.current.position).applyMatrix4(home.copy(quill.current.parent!.matrixWorld).invert()).lerp(PUT_DOWN.at, m.put);
       bone.getWorldQuaternion(q).premultiply(about.setFromRotationMatrix(turned.extractRotation(home))).multiply(about.copy(world).invert());
       quill.current.quaternion.copy(q).multiply(IN_HAND).slerp(PUT_DOWN.leans, m.put);
     }

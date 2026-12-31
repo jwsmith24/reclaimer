@@ -130,6 +130,6 @@ export function nearestInteraction(
     if (gap <= range && (!best || gap < best.gap)) best = { kind: 'tree', index, gap };
   });
   const tree = best as Reachable | null;
-  const water = world.below(pos) ? Infinity : world.toWater(pos);
+  const water = world.below(pos) ? Infinity : world.zoneAt(pos) === 'volcano' ? world.toLava(pos) : world.toWater(pos);
   return water <= cfg.fishing.reach && (!tree || water < tree.gap) ? { kind: 'water', gap: water } : tree;
 }

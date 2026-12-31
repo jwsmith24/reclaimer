@@ -135,3 +135,38 @@ it('ember takes a dark iron pickaxe', () => {
   dig('darkIron');
   expect(p().bag.some((s) => s?.item === 'ember')).toBe(true);
 });
+
+describe('the lake of lava', () => {
+  const shore = () => {
+    p().pos = game.world.resolve({ x: crater.x + shift.x + 18.5, z: crater.z + shift.z + 1 }, 0.4);
+    p().yaw = -Math.PI / 2;
+  };
+  const quiet = () => {
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', hp: 0, respawnAt: null });
+  };
+
+  it('can be fished at level 10', () => {
+    quiet();
+    game.cfg.fishing.biteAfter = [2, 2];
+    p().upgrades = ['fishingRod'];
+    shore();
+    game.handle({ type: 'interact', entityId: p().id });
+    run(0.1);
+    expect(events).toContainEqual(expect.objectContaining({ type: 'error', message: game.cfg.fishing.lava.locked }));
+    p().xp.fishing = 1000;
+    const caught = new Set<string>();
+    for (let i = 0; i < 25; i++) {
+      now = round * 1000 + i * round;
+      p().heat = 0;
+      p().hp = p().maxHp;
+      game.handle({ type: 'interact', entityId: p().id });
+      expect(p().cast?.fishing).toMatchObject({ lava: true });
+      expect(game.world.toLava(p().cast!.fishing!.at)).toBeLessThan(0);
+      run(1.3);
+      game.handle({ type: 'interact', entityId: p().id });
+      for (const s of p().bag) if (s) caught.add(s.item);
+      p().bag.fill(null);
+    }
+    expect([...caught].sort()).toEqual(['cinderback', 'ember']);
+  });
+});

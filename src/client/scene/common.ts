@@ -103,7 +103,7 @@ export function clickGround(e: ThreeEvent<MouseEvent>) {
     .map((o) => ({ o, off: dist(o.pos, at) - radiusOf(o, config) }))
     .sort((a, b) => a.off - b.off)[0];
   if (missed && missed.off < 0.8) tapEntity(missed.o);
-  else if (localPlayer()?.upgrades.includes('fishingRod') && world.toWater(at) < 0) controller.goTo({ at, within: 3.5, then: () => sendIntent({ type: 'interact' }) });
+  else if (localPlayer()?.upgrades.includes('fishingRod') && (world.zoneAt(at) === 'volcano' ? world.toLava(at) : world.toWater(at)) < 0) controller.goTo({ at, within: 3.5, then: () => sendIntent({ type: 'interact' }) });
   else controller.goTo({ at });
 }
 

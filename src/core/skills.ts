@@ -49,15 +49,17 @@ export function extraYield(p: PlayerEntity, nc: NodeConfig, cfg: GameConfig): nu
 export const canWork = (p: PlayerEntity, shop: ShopConfig, w: WareConfig, cfg: GameConfig) => levelOf(p, shop.skill, cfg) >= (w.level ?? 1);
 
 /** How likely a swing is to count twice, a tree or rock to give twice as much, and so on. */
-const chance = (p: PlayerEntity, skill: SkillId, of: 'luckySwing' | 'thrift' | 'richFind' | 'betterBait' | 'doubleCatch' | 'rareCatch', cfg: GameConfig) => {
+const chance = (p: PlayerEntity, skill: SkillId, of: 'luckySwing' | 'thrift' | 'richFind' | 'quickBite' | 'doubleCatch' | 'rareCatch', cfg: GameConfig) => {
   const { levels, each } = cfg.skills.skills[skill][of] ?? { levels: [], each: 0 };
   return reached(levels, levelOf(p, skill, cfg)) * each;
 };
 export const luckySwing = (p: PlayerEntity, skill: SkillId, cfg: GameConfig) => chance(p, skill, 'luckySwing', cfg);
 export const thrift = (p: PlayerEntity, skill: SkillId, cfg: GameConfig) => chance(p, skill, 'thrift', cfg);
 export const richFind = (p: PlayerEntity, skill: SkillId, cfg: GameConfig) => chance(p, skill, 'richFind', cfg);
-/** How likely what would have been a trout is to be a mudwhisker. */
-export const poorCatch = (p: PlayerEntity, cfg: GameConfig) => Math.max(0, cfg.fishing.poor.chance - chance(p, 'fishing', 'betterBait', cfg));
+/** How much of the wait for a bite is left, from 0 to 1. */
+export const biteWait = (p: PlayerEntity, cfg: GameConfig) => 1 - chance(p, 'fishing', 'quickBite', cfg);
+export const findsChests = (p: PlayerEntity, cfg: GameConfig) => levelOf(p, 'fishing', cfg) >= (cfg.skills.skills.fishing.sunkenThings ?? Infinity);
+export const fishesLava = (p: PlayerEntity, cfg: GameConfig) => levelOf(p, 'fishing', cfg) >= (cfg.skills.skills.fishing.lavaLine ?? Infinity);
 export const doubleCatch = (p: PlayerEntity, cfg: GameConfig) => chance(p, 'fishing', 'doubleCatch', cfg);
 export const rareCatch = (p: PlayerEntity, cfg: GameConfig) => chance(p, 'fishing', 'rareCatch', cfg);
 export const quickHands = (p: PlayerEntity, skill: SkillId, cfg: GameConfig) => levelOf(p, skill, cfg) >= (cfg.skills.skills[skill].quickHands ?? Infinity);
@@ -81,7 +83,7 @@ export function cooldownOf(p: PlayerEntity, id: AbilityId, cfg: GameConfig): num
   return cooldown - reached(levels, levelOf(p, 'alchemy', cfg)) * each;
 }
 
-export type PerkKind = 'arrows' | 'bait' | 'double' | 'rare' | 'potions' | 'sooner' | 'lucky' | 'yield' | 'clean' | 'windfall' | 'rich' | 'thrift' | 'quick' | 'recipe';
+export type PerkKind = 'arrows' | 'bait' | 'chest' | 'lava' | 'double' | 'rare' | 'potions' | 'sooner' | 'lucky' | 'yield' | 'clean' | 'windfall' | 'rich' | 'thrift' | 'quick' | 'recipe';
 export interface Perk {
   level: number;
   kind: PerkKind;
@@ -110,7 +112,9 @@ export function perksOf(skill: SkillId, cfg: GameConfig): Perk[] {
     ...(s.moreArrows?.levels ?? []).map((level, i) => ({ level, kind: 'arrows' as const, name: 'Full Quiver', text: `+${s.moreArrows!.each * (i + 1)} arrows every time you make them` })),
     ...(s.morePotions?.levels ?? []).map((level, i) => ({ level, kind: 'potions' as const, name: 'Bigger Brew', text: `+${s.morePotions!.each * (i + 1)} potion${s.morePotions!.each * (i + 1) > 1 ? 's' : ''} from every brew` })),
     ...(s.soonerAgain?.levels ?? []).map((level, i) => ({ level, kind: 'sooner' as const, name: 'Iron Stomach', text: `You can drink again ${s.soonerAgain!.each * (i + 1)} seconds sooner` })),
-    ...(s.betterBait?.levels ?? []).map((level, i) => ({ level, kind: 'bait' as const, name: 'Better Bait', text: `${percent(s.betterBait!.each * (i + 1))} fewer mudwhiskers` })),
+    ...(s.quickBite?.levels ?? []).map((level, i) => ({ level, kind: 'bait' as const, name: 'Quick Bite', text: `Fish bite ${percent(s.quickBite!.each * (i + 1))} sooner` })),
+    ...(s.sunkenThings ? [{ level: s.sunkenThings, kind: 'chest' as const, name: 'Sunken Things', text: 'Now and then you pull up a small chest' }] : []),
+    ...(s.lavaLine ? [{ level: s.lavaLine, kind: 'lava' as const, name: 'Lava Line', text: 'You can fish in lava. Something lives in there' }] : []),
     ...(s.doubleCatch?.levels ?? []).map((level, i) => ({ level, kind: 'double' as const, name: 'Two on the Line', text: `${percent(s.doubleCatch!.each * (i + 1))} chance to catch two fish at once` })),
     ...(s.rareCatch?.levels ?? []).map((level, i) => ({ level, kind: 'rare' as const, name: 'Moonlit Water', text: `+${percent(s.rareCatch!.each * (i + 1))} chance to catch a moonfin` })),
     ...(s.quickHands ? [{ level: s.quickHands, kind: 'quick' as const, name: 'Quick Hands', text: 'Making things takes 1 fewer hit' }] : []),

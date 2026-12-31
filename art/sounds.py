@@ -26,6 +26,7 @@ CR = 'x_cr/'
 K = 'x_RPGsounds_Kenney/OGG/'
 IMP = 'x_imp/qubodupImpact/qubodupImpact'
 ST = 'x_steps/'
+WET = 'x_water/'
 MED = 'x_med/'
 CLASH = 'x_cl/sword_clash.'
 SNARL = ['monster-snarls-2_0.ogg', 'monster-snarls_0.ogg', 'monster-snarl-5.ogg', 'monster-snarl-attack.ogg']
@@ -103,6 +104,10 @@ EFFECTS = {
     'ogreBite': each(RSP + 'NPC/giant/giant{}.wav', (1, 4, 5), pitch=0.85),
     'ogreHurt': each(RSP + 'NPC/ogre/ogre{}.wav', (2, 3, 4), pitch=0.85),
     'ogreDie': [c(RSP + 'NPC/giant/giant2.wav', pitch=0.6, slow=1.2, echo=True)],
+    # Fishing: the line going in, a tug at it, and a fish coming out, dripping
+    'plop': each(WET + 'splash_{}.ogg', ('09', '10')),
+    'tug': each(WET + 'splash_{}.ogg', ('03', '12')),
+    'landed': each(WET + 'splash_{}.ogg', ('02', '14', '13')),
 }
 
 # Music is streamed, and goes round with a small gap. Loops are fetched whole, and join without one.

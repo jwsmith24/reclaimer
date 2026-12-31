@@ -33,6 +33,7 @@ None of them asks for credit. They have it anyway, with thanks. All were cut, le
 | [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck |
 | [80 CC0 Creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) | rubberduck |
 | [Monster Snarls](https://opengameart.org/content/monster-snarls) | Darsycho |
+| [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | rubberduck |
 | [Impact](https://opengameart.org/content/impact) | qubodup |
 | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | TinyWorlds |
 | [Tree chop, fall, thud](https://opengameart.org/content/tree-chop-fall-thud) | kheetor |
