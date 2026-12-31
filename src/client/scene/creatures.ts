@@ -533,8 +533,9 @@ export const ZOMBIE_STRIDE = 1.9;
 /** The bottoms of their feet at rest: heel and toe of each. */
 const soles = (x: number, heel: number, toe: number): [string, THREE.Vector3][] =>
   [['ft_l', x], ['ft_r', -x]].flatMap(([bone, x]) => [heel, toe].map((z) => [bone, new THREE.Vector3(x as number, 0, z)] as [string, THREE.Vector3]));
-export const GOBLIN_SOLES = soles(0.13, -0.06, 0.15);
-export const OGRE_SOLES = soles(0.64, -0.17, 0.69);
+export const GOBLIN_SOLES = soles(0.15, -0.07, 0.17);
+export const BRUTE_SOLES = soles(0.19, -0.09, 0.165);
+export const OGRE_SOLES = soles(0.7, -0.38, 0.58);
 
 /** A goblin with a bow: draws it as the hero does his, and otherwise goes about like the rest of them. */
 export function poseArcher(r: Rig, m: Motion, body: THREE.Object3D) {

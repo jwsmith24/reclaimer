@@ -38,6 +38,7 @@ export const ALL_MODELS = [
     ...['tomb', 'tomb_lid'],
   ].map((n) => `crypt/${n}.glb`),
   ...['glowcap', 'glowcap_cut', 'arrow', 'cocoon', 'nest', 'nest_burnt'].map((n) => `mine/${n}.glb`),
+  ...['iron', 'darkIron', 'ember'].map((n) => `ore/${n}.glb`),
   'shop/bottle.glb', 'shop/flask.glb', 'shop/flask_dark.glb',
 ];
 
@@ -82,14 +83,14 @@ export function SceneReady() {
 }
 
 /**
- * Sends the pictures on bodies to the graphics card, one at a time. Otherwise each goes when its creature first comes into
+ * Sends the pictures on bodies and ore to the graphics card, one at a time. Otherwise each goes when its creature first comes into
  * view, and a phone stops for it in the middle of a walk. What the hero has but doesn't wear waits, since it takes up room.
  */
 async function upload(gl: THREE.WebGLRenderer, scene: THREE.Scene) {
   const pictures = new Set<THREE.Texture>();
   scene.traverse((o) => {
     const m = o as THREE.SkinnedMesh;
-    if (!m.isSkinnedMesh || !m.visible) return;
+    if (!m.isMesh || !m.visible || !(m.isSkinnedMesh || (m.material as THREE.MeshLambertMaterial).normalMap)) return;
     const { map, normalMap, roughnessMap, metalnessMap, emissiveMap, userData } = m.material as THREE.MeshStandardMaterial;
     for (const t of [map, normalMap, roughnessMap, metalnessMap, emissiveMap, userData.relief as THREE.Texture | null]) if (t?.image) pictures.add(t);
   });
