@@ -161,7 +161,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `zone-forest.json` | What the mage says at the start; the gate and the order; the camp, what each piece of it takes, and the bottle; nodes, packs, goblin camps, and area positions; decor and fog settings |
 | `crypt.json` | The Morvane crypt: goblins, rooms, zombies, the tomb and its seal, and where it all stands |
 | `mine.json` | The old mine: rooms, fungus, cocoons, ore, and spiders |
-| `volcano.json` | The second zone: how far it lies from the first, its crater, the ore, the heat, and how the lava rises |
+| `volcano.json` | The second zone: how far it lies from the first, its crater, the ore, the heat, how the lava rises, and where the flaming skeletons stand |
 | `jobs.json` | Things to burn: the nests in the mine |
 
 The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, and enemy damage live. It can also put up the whole camp, give practice at every skill, give materials (enough for the whole order), open the mine, open the gate to the volcano, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you iron or dark iron tools, the bow with arrows, or the waystone, and teleport you to a glowing pine, the ogre, the mine and its dark iron, the floor of the volcano's crater, the crypt and its tomb, the goblin camps, or back to camp. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
@@ -197,7 +197,7 @@ There are two sides to the mage's gate: the Thornwood and the volcano. Both are 
 
 There is one camp. `state.zone` says which side it is on, and the clearing is the same shape on both. Everything in the config is placed as it is in the Thornwood, and shifted by `World.shiftOf(zone)`. In the client, use `inCamp(at)` from `store.ts` rather than reading a camp position straight from the config. Packing up at the campfire puts the camp back in its bottle, and `state.packed` remembers what had been built. The gate won't let you through until you have.
 
-The volcano is a crater with one path winding down inside it, one and three quarter turns from the camp on the rim to the floor. `core/volcano.ts` has its shape: how high the ground is, and what can be walked on (`ontoPath`). Iron is dug near the top and ember further down, which takes a Dark Iron Pickaxe. Nothing is made of ember yet. The deeper you are the hotter it gets, and at full heat you burn. Every minute the lake of lava comes up over the floor, with a warning first. The rock standing on the floor stays dry. How it rises, what the heat does and where the ore is are in `volcano.json`.
+The volcano is a crater with one path winding down inside it, one and three quarter turns from the camp on the rim to the floor. `core/volcano.ts` has its shape: how high the ground is, and what can be walked on (`ontoPath`). Iron is dug near the top and ember further down, which takes a Dark Iron Pickaxe. Nothing is made of ember yet. The deeper you are the hotter it gets, and at full heat you burn. Every minute the lake of lava comes up over the floor, with a warning first. The rock standing on the floor stays dry. Three flaming skeletons guard the path. They catch some blows on their shields (`blockChance` in `enemies.json`) and wind up a Molten Cleave that Kick stops, and they drop ember and dark iron. How the lava rises, what the heat does and where the ore and the skeletons are are in `volcano.json`.
 
 ## Scripts
 
@@ -269,6 +269,8 @@ What the ground is made of comes from CC0 textures, softened and evened out to g
 ```bash
 uv run --python 3.13 --with numpy --with pillow art/ground.py <folder>
 ```
+
+The flaming skeleton has no script: it was generated and then finished in Blender, which is how new models are made from now on (`docs/models.md`).
 
 The others write to `public/models/forest`, `outpost`, `crypt`, `mine`, `shop`, `folk` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance, and so do the pieces of everything with a skeleton. The hero and creatures have skeletons, mostly posed in code by `src/client/scene/hero.ts` and `creatures.ts`. `src/client/scene/Town.tsx` places Harrow's Watch and the other camps; `Gate.tsx` the gate, the crate and the ground marked out for building; `Work.tsx` the chips, the falling trees and the amber; `Terrain.tsx` colors the ground and says where it is turf, mud or stone; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`. `contacts.ts` darkens the ground wherever one of our models or a tree touches it, worked out when the game loads and again when something is built, so a new thing in the world gets its own by being there. `Crypt.tsx` places the crypt, and `Mine.tsx` the mine. `Shop.tsx` has the mage, his shop and the way through the gate, which only load for a new game; `src/client/opening.ts` has the order and timing of it.
 

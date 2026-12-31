@@ -258,6 +258,50 @@
         }
       ]
     },
+    "flamingSkeleton": {
+      "name": "Flaming Skeleton",
+      "health": 200,
+      "damageMin": 14,
+      "damageMax": 20,
+      "swingIntervalSeconds": 2.1,
+      "speed": 4.6,
+      "radius": 0.5,
+      "attackRange": 1.8,
+      "blockChance": 0.2,
+      "aggroRadius": 7,
+      "leashDistance": 24,
+      "respawnSeconds": 300,
+      "wanderRadius": 0,
+      "loot": [
+        {
+          "item": "ember",
+          "chance": 0.7,
+          "min": 1,
+          "max": 2
+        },
+        {
+          "item": "darkIron",
+          "chance": 0.35,
+          "min": 1,
+          "max": 1
+        }
+      ],
+      "specials": [
+        {
+          "id": "moltenCleave",
+          "name": "Molten Cleave",
+          "interruptible": true,
+          "staggerSeconds": 2,
+          "intervalSeconds": 11,
+          "firstAfterSeconds": 5,
+          "castSeconds": 1.8,
+          "damageMultiplier": 2.5,
+          "startRange": 2.4,
+          "range": 3.2,
+          "coneDegrees": 110
+        }
+      ]
+    },
     "ogre": {
       "name": "Mine Ogre",
       "health": 800,

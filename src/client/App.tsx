@@ -5,7 +5,7 @@ import { installKeyboard, installMouse } from './controller';
 import { Hud } from './hud/Hud';
 import { installInputKind, installTouch } from './touch';
 import { preloadModels } from './scene/assets';
-import { FINEST, MIST_END } from './scene/common';
+import { FINEST, MIST_END, steady } from './scene/common';
 import { useGame } from './store';
 
 // The models, and the code that draws and moves them, come down side by side.
@@ -28,7 +28,8 @@ export function App() {
           dpr={FINEST}
           camera={{ fov: 60, near: 0.1, far: MIST_END + 2, position: [0, 10, -40] }}
           gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
-          onCreated={({ gl }) => {
+          onCreated={({ gl, clock }) => {
+            steady(clock);
             gl.shadowMap.type = THREE.PCFSoftShadowMap;
           }}
         >

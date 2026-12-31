@@ -74,13 +74,13 @@ export interface BagSlot {
 
 export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'waystone', 'shoot', 'healthPotion', 'energyPotion'] as const;
 export type AbilityId = (typeof ABILITY_ORDER)[number];
-export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose';
+export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose' | 'moltenCleave';
 
 /** `oldTree` is the decor forest (world.trees), and `heartPine` the best of it. Neither appears as a node entity. */
 /** Picked by hand, and no obstacle. */
 export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 'glowcap';
 export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'ember' | 'oldTree' | 'heartPine';
-export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider' | 'woodSpider';
+export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider' | 'woodSpider' | 'flamingSkeleton';
 export type ShopId = 'forge' | 'workbench' | 'flask';
 export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate' | 'parcel' | 'gate';
 
@@ -353,7 +353,7 @@ export type DebugAction =
   /** The fire lit and everything put up. */
   | { kind: 'buildCamp' }
   | { kind: 'giveXp' }
-  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'insideMine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'tomb' | 'spiderRocks' | 'craterFloor' };
+  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'insideMine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'tomb' | 'spiderRocks' | 'craterFloor' | 'skeletons' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
 export type DebugGearSet = 'wolfhide' | 'iron';

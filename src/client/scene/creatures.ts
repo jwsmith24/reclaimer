@@ -4,6 +4,7 @@
 import { loadClip, play, travelled, type Clip } from './clips';
 import armedIdleClip from './clips/armedIdle.json';
 import armedRunClip from './clips/armedRun.json';
+import blockClip from './clips/block.json';
 import bowDrawClip from './clips/bowDraw.json';
 import bowIdleClip from './clips/bowIdle.json';
 import bowShootClip from './clips/bowShoot.json';
@@ -34,6 +35,8 @@ export type Angles = [x: number, y: number, z: number];
 /** What the lighter pieces have after their names, and how far off a person has to be to be drawn with them (meters). */
 const LIGHT = '_far';
 const LIGHT_FROM = 9.5;
+/** Pieces that are held rather than worn. A body doesn't come to rest on them. */
+const HELD = new Set(['sword', 'shield']);
 /** How brightly the edges of a body catch the sky. Those that say what they are made of have their own (surfaces.ts). */
 const RIM = 0.3;
 
@@ -87,7 +90,9 @@ export class Rig {
       if (!m.isMesh) return;
       if (m.name.endsWith(LIGHT)) return void light.set(m.name.slice(0, -LIGHT.length), m);
       this.meshes.push(m);
-      m.material = m.geometry.hasAttribute(SURFACE) ? surfaceMaterial((m.material as THREE.MeshStandardMaterial).normalMap) : forestMaterial(0, false, RIM);
+      const own = m.material as THREE.MeshStandardMaterial;
+      // One that comes with a picture of its own colors keeps it. Each body gets a copy, since a hit makes it glow.
+      m.material = m.geometry.hasAttribute(SURFACE) ? surfaceMaterial(own.normalMap) : own.map ? own.clone() : forestMaterial(0, false, RIM);
       m.castShadow = true;
       m.receiveShadow = true;
       m.frustumCulled = false;
@@ -215,7 +220,7 @@ export class Rig {
   lowestSkin() {
     this.root.updateMatrixWorld(true);
     this.home.copy(this.root.matrixWorld).invert();
-    this.skin ??= this.meshes.flatMap((mesh) => {
+    this.skin ??= this.meshes.filter((mesh) => !HELD.has(mesh.name)).flatMap((mesh) => {
       const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
       const step = Math.max(1, Math.floor(position.count / 300));
       const picked: [THREE.SkinnedMesh, number][] = [];
@@ -283,9 +288,13 @@ export interface Motion {
   speed: number;
   stride: number;
   sinceSwing: number;
+  /** Until the next blow is due, and less than nothing if it is late. Null when none is coming. */
+  untilSwing: number | null;
   /** Blows struck so far, to vary them. */
   swings: number;
   sinceHowl: number;
+  /** Since it caught a blow on its shield. */
+  sinceBlock: number;
   /** Since it first noticed the player. */
   sinceRoar: number;
   /** Since it got up, for those that lie in wait: null while they still do. */
@@ -542,6 +551,73 @@ export function poseGoblin(r: Rig, m: Motion, body: THREE.Object3D) {
   }
   body.rotation.set(0, 0, Math.sin(m.time * 7) * 0.12 * r.ease('reel', m.reeling ? 1 : 0, 8, m.dt));
   body.position.set(0, rise * 0.53 + pulse(m.sinceSwing, 340) * 0.12, through(m.sinceSwing / 560, [[0, 0], [0.28, 0.38], [1, 0]]));
+}
+
+const BLOCK = loadClip(blockClip);
+const BLOCK_MS = 520;
+/** How long before a blow is due it begins to draw back. */
+const DRAWS_BACK_MS = 420;
+export const skeletonStride = (speed: number) => mix(1.5, 3, smooth(speed, 1.6, 4));
+export const SKELETON_SOLES = soles(0.115, -0.1, 0.38);
+
+/** Poses the volcano's burning dead, who are the hero's size and hold a sword and shield as the hero does. */
+export function poseSkeleton(r: Rig, m: Motion, body: THREE.Object3D) {
+  if (m.sinceDeath !== null) {
+    if (m.felled) lieDown(r, FLY_BACK, m.sinceDeath / 2500, 1.05, body, through(m.sinceDeath / 2500, [[0.02, 0], [0.17, 0.9], [0.33, 0]]));
+    else lieDown(r, FALL_BACK, 0.06 + m.sinceDeath / 2200, 1.05, body);
+    return;
+  }
+  const go = smooth(m.speed, 0.05, 0.8);
+  const run = smooth(m.speed, 1.8, 3.6);
+  const fight = r.ease('fight', m.fighting ? 1 : 0, 6, m.dt);
+  let rise = 0;
+  const gaits = [
+    [IDLE, m.time / 9, (1 - go) * (1 - fight)], [GUARD, m.time / 2.4, (1 - go) * fight],
+    [WALK, m.stride, go * (1 - run)], [RUN, m.stride, go * run],
+  ] as const;
+  for (const [clip, t, k] of gaits) if (k > 0.01) rise += k * play(r, clip, t, k);
+  // On watch, it looks slowly from one side to the other.
+  r.turn('head', 0, through(THREE.MathUtils.euclideanModulo(m.time / 9, 1), [[0.1, 0], [0.2, 0.5], [0.42, 0.5], [0.56, -0.5], [0.8, -0.5], [0.92, 0]]) * (1 - fight));
+  // Cuts from either side. The sword is drawn back before the blow is due, so that it only has to come down when it lands.
+  const due = m.untilSwing !== null && m.untilSwing < DRAWS_BACK_MS && m.untilSwing > -250;
+  const back = r.ease('back', due ? 1 - smooth(m.untilSwing!, DRAWS_BACK_MS * 0.35, DRAWS_BACK_MS) : 0, due ? 25 : 7, m.dt);
+  // The core counts a cleave as a blow like any other, but it has a motion of its own.
+  const cleaved = Math.abs(m.sinceSwing - m.sinceSlam) < 150;
+  const t = cleaved ? 1 : m.sinceSwing / 850;
+  const upper = go > 0.5;
+  if (t < 1) {
+    const [from, lands, to] = m.swings % 2 ? BACKHAND : FOREHAND;
+    const k = through(t, [[0, Math.max(back, 0.3)], [0.12, 1], [0.6, 1], [1, 0]]);
+    const at = play(r, SLASH, through(t, [[0, from], [0.2, lands], [1, to]]), k, { over: true, upper });
+    if (!upper) rise = mix(rise, at, k);
+  } else if (back > 0.01) {
+    const [from] = (m.swings + 1) % 2 ? BACKHAND : FOREHAND;
+    const at = play(r, SLASH, from, back, { over: true, upper });
+    if (!upper) rise = mix(rise, at, back);
+  }
+  if (m.sinceBlock < BLOCK_MS && !m.cast && t >= 0.6) {
+    const u = m.sinceBlock / BLOCK_MS;
+    play(r, BLOCK, mix(0.3, 0.75, smooth(u, 0, 0.35)), smooth(u, 0, 0.15) * (1 - smooth(u, 0.55, 1)), { over: true, upper: true });
+  }
+  // The sword goes up over its head and shakes there, comes down with all its weight behind it, and is slow to come up again.
+  // A kick leaves it hanging, and the arm sinks.
+  const slam = m.cast ? 0 : through(m.sinceSlam, [[0, 1], [420, 1], [900, 0]]);
+  const up = Math.max(r.ease('up', m.cast ? smooth(m.cast.progress, 0, 0.7) : 0, m.cast ? 30 : 5, m.dt) * (slam > 0 ? 0 : 1), slam);
+  if (up > 0.01) {
+    const down = slam > 0 ? smooth(m.sinceSlam, 0, 150) : 0;
+    const shake = m.cast && m.cast.progress > 0.6 ? Math.sin(m.time * 45) * 0.02 : 0;
+    r.turn('spine', mix(-0.12, 0.25, down) * up);
+    r.turn('chest', mix(-0.22, 0.35, down) * up + shake);
+    r.turn('head', mix(0.25, -0.4, down) * up);
+    r.aim('ua_r', [mix(-2.7, -0.9, down), 0, 0.12], up);
+    r.aim('fa_r', [mix(-0.7, -0.15, down), 0, 0], up);
+    r.aim('hand_r', [0.25 * down, 0, 0], up);
+  }
+  const dizzy = r.ease('reel', m.reeling ? 1 : 0, 7, m.dt);
+  r.turn('chest', 0.2 * dizzy, 0, Math.sin(m.time * 3.6) * 0.14 * dizzy);
+  r.turn('head', 0.3 * dizzy, Math.sin(m.time * 2.8) * 0.3 * dizzy);
+  body.rotation.set(0, 0, Math.sin(m.time * 5) * 0.07 * dizzy);
+  body.position.set(0, rise, through(t, [[0, 0], [0.3, 0.25], [1, 0]]));
 }
 
 const ZOMBIE_IDLE = loadClip(zombieIdleClip);

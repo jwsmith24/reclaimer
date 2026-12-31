@@ -4,12 +4,27 @@ How to add a model, or improve one, so that it belongs with the rest. The number
 
 ## The look
 
-- **Our own, and built by a script.** Every model comes from a Python script in `art/`. Nothing is modeled by hand or bought in. Improve the script that is there before starting over: the shape and character of what players know should survive.
+- **New models are generated on our own machines and finished in Blender.** Hunyuan3D makes the sculpt from a picture, and Blender makes it fit for the game: see [Generated models](#generated-models). The flaming skeleton was the first.
+- **Older ones are built by a script** in `art/`, and stay that way until there is a reason to replace them. Improve the script that is there before starting over: the shape and character of what players know should survive. All that follows about `kit.py`, `gear.py` and the rest is for these.
 - **Dark fantasy, muted.** Colors are dark and low in saturation, and written as linear RGB. Brass, blood, amber and magic are the only bright things, and there is little of each.
 - **Worn.** Things have been used: dents, nicks, patches, dirt toward the ground, lighter edges where hands and weather have been.
 - **It reads at 8 m first.** That is where the camera is. Get the outline and proportions right, then the big forms, then the detail. Detail on wrong proportions looks worse, not better.
 
+## Generated models
+
+1. **Start from one clear picture**: the whole body, from the front or a little to one side, with nothing cut off and the background removed. If the face matters, make the head from a close-up of its own and put it on the body in Blender.
+2. **Generate the shape and the texture** with Hunyuan3D 2.1, run locally. They come out at 600,000 triangles or more: keep that as the sculpt the detail is baked from.
+3. **Take it apart in Blender.** What is held is a piece of its own. Mend what the picture didn't show: backs, the far hand, whatever was fused together.
+4. **Reduce and bake.** 12,000 triangles was enough for the flaming skeleton, sword and shield included. Everything shares one material and one 1024 set of pictures: color, normals, and glow if it has any.
+5. **Straighten it.** Our clips expect a body that faces ahead with straight legs and hanging arms, as in `BONES` in `art/hero.py`. Undo the pose of the picture before giving it bones.
+6. **Give it our bones**, by the names in `ZOMBIE_BONES` in `art/undead.py`, so that it shares the hero's clips. Armor follows one bone. Shoulder plates go half with the chest and half with the arm. A skirt goes with the thighs. A sword goes with `hand_r` and a shield with `fa_l`.
+7. **Export** without animations to `public/models/creatures`, with WebP pictures and white vertex colors, which `art/lighten.mjs` needs. Then `npm run pack-models`, which uses Meshopt: the game doesn't read Draco.
+
+`Rig` keeps the material of a model that brings its own colors, and `setEmissive` flares its own glow when it is hit. The sculpts and Blender files are too big for the repo, so keep them somewhere safe.
+
 ## The way of working
+
+This is for models built by a script. The commands for packing and looking are the same for all of them.
 
 ```bash
 uv run -q --python 3.13 --with bpy==5.3.1 --with numpy art/hero.py     # build it (some scripts take names: art/folk.py mage)
@@ -69,6 +84,7 @@ The hero is many meshes on one skeleton in `hero.glb`, and `dressHero` in `src/c
 | | Triangles | Packed file |
 | --- | --- | --- |
 | Goblin, wolf, spider, or anything else met in numbers | 16,000 to 21,000 | 0.6 to 0.9 MB |
+| Generated, with its own pictures (the flaming skeleton) | 12,000 | 0.7 MB |
 | A big one, met alone (the ogre) | 29,000 | 1.0 MB |
 | Someone met face to face and close up (the mage) | 85,000 | 1.8 MB |
 | The hero's body in the heaviest outfit: face, clothes, plate and helm | 74,000 | |
@@ -92,7 +108,7 @@ Every body also gets a `_far` version from `pack-models`, with about a quarter o
 - [ ] It reads at 8 m, by day and by firelight: `npm run look`
 - [ ] All four sides, and close up: `npm run model`
 - [ ] Nothing pokes through, in every outfit, in `run`, `sprint`, `kick` and `kneelUp`
-- [ ] Every color says what it is the color of
+- [ ] Every color says what it is the color of, unless it brings its own pictures
 - [ ] Hands close round what they hold
 - [ ] It is within what it may cost, or there is a reason
 - [ ] The `_far` version still has the outline

@@ -59,7 +59,10 @@ describe('the camp', () => {
 
   it('is safe: nothing follows you in, or lies in wait near it', () => {
     const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
-    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && !game.world.below(e.spawn)) expect(e.spawn.z).toBeGreaterThan(20);
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && game.world.zoneAt(e.pos) === 'thornwood' && !game.world.below(e.spawn)) expect(e.spawn.z).toBeGreaterThan(20);
+    // On the volcano they keep to the crater, well out of reach of the camp on its rim.
+    const { shift } = game.cfg.zone.volcano;
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && game.world.zoneAt(e.pos) === 'volcano') expect(dist(e.pos, shift), e.id).toBeGreaterThan(25);
     wolf.spawn = { x: 0, z: 8 };
     wolf.pos = { x: 0, z: 5 };
     p().pos = { x: 0, z: 2 };
