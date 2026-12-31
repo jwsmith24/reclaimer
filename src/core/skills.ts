@@ -1,6 +1,6 @@
 // What the player has learned by doing, and what it is good for.
 import type { GameConfig, NodeConfig, ShopConfig, WareConfig } from './config';
-import { isGear, isPotion, isSupply, isUpgrade, type AbilityId, type GearId, type PlayerEntity, type SkillId, type UpgradeId, type Wares } from './types';
+import { ABILITY_ORDER, isGear, isPotion, isSupply, isUpgrade, type AbilityId, type EquipSlot, type GearId, type PlayerEntity, type SkillId, type UpgradeId, type Wares } from './types';
 
 export const MAX_LEVEL = (cfg: GameConfig) => cfg.skills.xpForLevel.length;
 
@@ -48,8 +48,20 @@ export function extraYield(p: PlayerEntity, nc: NodeConfig, cfg: GameConfig): nu
 /** Whether the player is good enough yet to make something. */
 export const canWork = (p: PlayerEntity, shop: ShopConfig, w: WareConfig, cfg: GameConfig) => levelOf(p, shop.skill, cfg) >= (w.level ?? 1);
 
+/** The skill and level an ability still waits for, or null once it can be used. */
+export function lockedBy(p: PlayerEntity, id: AbilityId, cfg: GameConfig): { skill: SkillId; level: number } | null {
+  const { unlock } = cfg.abilities.abilities[id];
+  return unlock && levelOf(p, unlock.skill, cfg) < unlock.level ? unlock : null;
+}
+
+/** What fighting with the weapon in a slot teaches. Nothing with bare hands. */
+export function weaponSkill(p: PlayerEntity, slot: EquipSlot): SkillId | null {
+  if (!p.equipment[slot]) return null;
+  return slot === 'ranged' ? 'archery' : slot === 'mainHand' ? 'blade' : null;
+}
+
 /** How likely a swing is to count twice, a tree or rock to give twice as much, and so on. */
-const chance = (p: PlayerEntity, skill: SkillId, of: 'luckySwing' | 'thrift' | 'richFind' | 'quickBite' | 'doubleCatch' | 'rareCatch', cfg: GameConfig) => {
+const chance = (p: PlayerEntity, skill: SkillId, of: 'luckySwing' | 'thrift' | 'richFind' | 'quickBite' | 'doubleCatch' | 'rareCatch' | 'harderHits' | 'secondWind' | 'wholeArrows', cfg: GameConfig) => {
   const { levels, each } = cfg.skills.skills[skill][of] ?? { levels: [], each: 0 };
   return reached(levels, levelOf(p, skill, cfg)) * each;
 };
@@ -62,6 +74,12 @@ export const findsChests = (p: PlayerEntity, cfg: GameConfig) => levelOf(p, 'fis
 export const fishesLava = (p: PlayerEntity, cfg: GameConfig) => levelOf(p, 'fishing', cfg) >= (cfg.skills.skills.fishing.lavaLine ?? Infinity);
 export const doubleCatch = (p: PlayerEntity, cfg: GameConfig) => chance(p, 'fishing', 'doubleCatch', cfg);
 export const rareCatch = (p: PlayerEntity, cfg: GameConfig) => chance(p, 'fishing', 'rareCatch', cfg);
+/** What skill multiplies a weapon's damage by. */
+export const harderHits = (p: PlayerEntity, skill: SkillId, cfg: GameConfig) => 1 + chance(p, skill, 'harderHits', cfg);
+/** Energy back for a kill. */
+export const secondWind = (p: PlayerEntity, skill: SkillId, cfg: GameConfig) => chance(p, skill, 'secondWind', cfg);
+/** How likely an arrow that hit is to be found whole. */
+export const wholeArrows = (p: PlayerEntity, cfg: GameConfig) => (cfg.abilities.abilities.shoot.arrowRecoverChance ?? 0) + chance(p, 'archery', 'wholeArrows', cfg);
 export const quickHands = (p: PlayerEntity, skill: SkillId, cfg: GameConfig) => levelOf(p, skill, cfg) >= (cfg.skills.skills[skill].quickHands ?? Infinity);
 
 /** How many of a thing one go at making it gives. */
@@ -83,7 +101,7 @@ export function cooldownOf(p: PlayerEntity, id: AbilityId, cfg: GameConfig): num
   return cooldown - reached(levels, levelOf(p, 'alchemy', cfg)) * each;
 }
 
-export type PerkKind = 'arrows' | 'bait' | 'chest' | 'lava' | 'double' | 'rare' | 'potions' | 'sooner' | 'lucky' | 'yield' | 'clean' | 'windfall' | 'rich' | 'thrift' | 'quick' | 'recipe';
+export type PerkKind = 'arrows' | 'bait' | 'chest' | 'lava' | 'double' | 'rare' | 'potions' | 'sooner' | 'lucky' | 'yield' | 'clean' | 'windfall' | 'rich' | 'thrift' | 'quick' | 'damage' | 'draw' | 'wind' | 'whole' | 'ability' | 'recipe';
 export interface Perk {
   level: number;
   kind: PerkKind;
@@ -91,10 +109,14 @@ export interface Perk {
   text: string;
   /** What can be made from then on, for a recipe. */
   item?: Wares;
+  /** What can be done from then on, for an ability. */
+  ability?: AbilityId;
   when?: WareConfig['when'];
 }
 
 const percent = (n: number) => `${Math.round(n * 100)}%`;
+
+export const SECOND_WIND = 'Second Wind';
 
 const RANKS = ['I', 'II', 'III', 'IV', 'V'];
 
@@ -118,7 +140,14 @@ export function perksOf(skill: SkillId, cfg: GameConfig): Perk[] {
     ...(s.doubleCatch?.levels ?? []).map((level, i) => ({ level, kind: 'double' as const, name: 'Two on the Line', text: `${percent(s.doubleCatch!.each * (i + 1))} chance to catch two fish at once` })),
     ...(s.rareCatch?.levels ?? []).map((level, i) => ({ level, kind: 'rare' as const, name: 'Moonlit Water', text: `+${percent(s.rareCatch!.each * (i + 1))} chance to catch a moonfin` })),
     ...(s.quickHands ? [{ level: s.quickHands, kind: 'quick' as const, name: 'Quick Hands', text: 'Making things takes 1 fewer hit' }] : []),
+    ...(s.harderHits?.levels ?? []).map((level, i) => ({ level, kind: skill === 'archery' ? ('draw' as const) : ('damage' as const), name: skill === 'archery' ? 'Strong Draw' : 'Keen Edge', text: `+${percent(s.harderHits!.each * (i + 1))} damage with ${skill === 'archery' ? 'a bow' : 'swords and axes'}` })),
+    ...(s.secondWind?.levels ?? []).map((level, i) => ({ level, kind: 'wind' as const, name: SECOND_WIND, text: `A kill gives back ${s.secondWind!.each * (i + 1)} energy` })),
+    ...(s.wholeArrows?.levels ?? []).map((level, i) => ({ level, kind: 'whole' as const, name: 'Good as New', text: `+${percent(s.wholeArrows!.each * (i + 1))} chance to find each arrow whole` })),
   ];
+  for (const id of ABILITY_ORDER) {
+    const { name, unlock } = cfg.abilities.abilities[id];
+    if (unlock?.skill === skill) perks.push({ level: unlock.level, kind: 'ability', name, text: 'New ability', ability: id });
+  }
   for (const shop of Object.values(cfg.shops)) {
     if (shop.skill !== skill) continue;
     for (const { output: item, level, when } of shop.makes) {

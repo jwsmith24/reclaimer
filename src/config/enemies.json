@@ -4,6 +4,7 @@
     "wolf": {
       "name": "Grey Wolf",
       "health": 75,
+      "xp": 10,
       "damageMin": 5,
       "damageMax": 8,
       "swingIntervalSeconds": 1.6,
@@ -43,6 +44,7 @@
     "goblinArcher": {
       "name": "Thornwood Archer",
       "health": 42,
+      "xp": 10,
       "damageMin": 4,
       "damageMax": 7,
       "swingIntervalSeconds": 2.2,
@@ -97,6 +99,7 @@
     "goblin": {
       "name": "Thornwood Goblin",
       "health": 60,
+      "xp": 10,
       "damageMin": 4,
       "damageMax": 7,
       "swingIntervalSeconds": 1.8,
@@ -137,6 +140,7 @@
     "brute": {
       "name": "Goblin Brute",
       "health": 100,
+      "xp": 20,
       "damageMin": 6,
       "damageMax": 8,
       "swingIntervalSeconds": 2.4,
@@ -187,6 +191,7 @@
     "zombie": {
       "name": "Restless Morvane",
       "health": 125,
+      "xp": 20,
       "damageMin": 12,
       "damageMax": 17,
       "swingIntervalSeconds": 2.3,
@@ -216,6 +221,7 @@
     "spider": {
       "name": "Mine Spider",
       "health": 120,
+      "xp": 20,
       "damageMin": 9,
       "damageMax": 13,
       "swingIntervalSeconds": 1.7,
@@ -239,6 +245,7 @@
     "woodSpider": {
       "name": "Thornwood Spider",
       "health": 80,
+      "xp": 15,
       "damageMin": 6,
       "damageMax": 9,
       "swingIntervalSeconds": 1.7,
@@ -261,6 +268,7 @@
     "flamingSkeleton": {
       "name": "Flaming Skeleton",
       "health": 200,
+      "xp": 35,
       "damageMin": 14,
       "damageMax": 20,
       "swingIntervalSeconds": 2.1,
@@ -305,6 +313,7 @@
     "magmaGolem": {
       "name": "Magma Golem",
       "health": 1100,
+      "xp": 150,
       "damageMin": 14,
       "damageMax": 19,
       "swingIntervalSeconds": 2.8,
@@ -352,6 +361,7 @@
     "ogre": {
       "name": "Ogre",
       "health": 800,
+      "xp": 80,
       "damageMin": 12,
       "damageMax": 15,
       "swingIntervalSeconds": 2.6,

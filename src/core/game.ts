@@ -1,11 +1,11 @@
 // The game core: owns all state, validates intents, runs a fixed 10 Hz tick,
 // and emits events. It has no Three.js or DOM dependencies so it can move to
 // a server later.
-import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift, biteWait, findsChests, fishesLava, doubleCatch, rareCatch } from './skills';
+import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift, biteWait, findsChests, fishesLava, doubleCatch, rareCatch, harderHits, lockedBy, secondWind, SECOND_WIND, weaponSkill, wholeArrows } from './skills';
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
-import { loadConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig } from './config';
+import { loadConfig, type AbilityConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig } from './config';
 import { createEnemy, createInitialState } from './setup';
-import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, holds, isLootableBy, nearestInteraction, radiusOf, salvageOf, stockOf, chestInReach, totalArmor, treeGap } from './interact';
+import { atHand, autoTarget, canFellOldTrees, hasStrongboxKey, holds, isLootableBy, nearestInteraction, radiusOf, salvageOf, stockOf, chestInReach, totalArmor, treeGap } from './interact';
 import type {
   AbilityId,
   BagEntity,
@@ -81,7 +81,7 @@ export class Game {
   private lastRidgeNoticeAt = 0;
   /** Arrows in the air. */
   private loosed: { landsAt: number; from: EnemyEntity; at: Vec2; damage: number; name: string }[] = [];
-  private shots: { landsAt: number; from: PlayerEntity; to: EnemyEntity; damage: number; ability: string }[] = [];
+  private shots: { landsAt: number; from: PlayerEntity; to: EnemyEntity; damage: number; ability: AbilityId; skill: SkillId | null }[] = [];
 
   constructor(opts: GameOptions = {}) {
     this.cfg = opts.config ?? loadConfig();
@@ -123,7 +123,9 @@ export class Game {
     this.shots = this.shots.filter((s) => now < s.landsAt);
     for (const s of landed) {
       if (s.to.state !== 'dead' && s.to.state !== 'reset') s.to.arrowsIn++;
-      this.damageEnemy(s.from, s.to, s.damage, s.ability, false);
+      const ab = this.cfg.abilities.abilities[s.ability];
+      this.slow(s.to, ab);
+      this.damageEnemy(s.from, s.to, s.damage, ab.name, false, s.skill);
     }
     const down = this.loosed.filter((s) => now >= s.landsAt);
     this.loosed = this.loosed.filter((s) => now < s.landsAt);
@@ -156,6 +158,8 @@ export class Game {
         return this.tabTarget(p);
       case 'cast':
         return this.castAbility(p, intent.ability);
+      case 'swapWeapon':
+        return this.swapWeapon(p);
       case 'interact':
         if (intent.treeIndex !== undefined) return this.chopTree(p, intent.treeIndex);
         return this.interact(p, intent.targetId, !!intent.lootAll);
@@ -335,7 +339,9 @@ export class Game {
 
   private weaponDamage(p: PlayerEntity, slot: EquipSlot = 'mainHand') {
     const w = p.equipment[slot];
-    return w ? (this.cfg.items.gear[w].damage ?? this.cfg.items.unarmedDamage) : this.cfg.items.unarmedDamage;
+    const damage = w ? (this.cfg.items.gear[w].damage ?? this.cfg.items.unarmedDamage) : this.cfg.items.unarmedDamage;
+    const skill = weaponSkill(p, slot);
+    return skill ? damage * harderHits(p, skill, this.cfg) : damage;
   }
 
   // ------------------------------------------------------------------------
@@ -518,11 +524,13 @@ export class Game {
       p.energy = p.maxEnergy;
     }
 
+    // Taken off, or lost with everything else.
+    if (!p.equipment.ranged) p.wielding = 'blade';
     if (p.cast) this.updateCast(p);
 
-    // Auto-attack while in melee range and facing a live hostile target.
+    // Auto-attack while in melee range and facing a live hostile target. Not with the bow out: changing over is up to the player.
     const t = this.entity(p.targetId);
-    const busy = p.cast && (p.cast.kind === 'gather' || p.cast.kind === 'channel' || p.cast.ability === 'shoot');
+    const busy = p.wielding === 'bow' || p.cast?.kind === 'gather' || p.cast?.kind === 'channel';
     if (t && t.type === 'enemy' && t.state !== 'dead' && !busy && now >= p.swingReadyAt) {
       if (
         this.gap(p, t) <= pc.meleeRange &&
@@ -530,7 +538,7 @@ export class Game {
       ) {
         p.swingReadyAt = now + pc.swingIntervalSeconds * 1000;
         const dmg = Math.round(this.variance(this.weaponDamage(p) * pc.autoAttackMultiplier));
-        this.damageEnemy(p, t, dmg, null, true);
+        this.damageEnemy(p, t, dmg, null, true, weaponSkill(p, 'mainHand'));
       }
     }
 
@@ -623,7 +631,9 @@ export class Game {
   private castAbility(p: PlayerEntity, id: AbilityId) {
     const now = this.state.now;
     const ab = this.cfg.abilities.abilities[id];
-    if (!ab || !hasAbility(p.equipment, id, this.cfg)) return;
+    if (!ab || !atHand(p, id, this.cfg)) return;
+    const locked = lockedBy(p, id, this.cfg);
+    if (locked) return this.error(p, `${ab.name} takes ${this.cfg.skills.skills[locked.skill].name} level ${locked.level}`);
     if (p.cast) return this.error(p, 'Another action is in progress');
     if ((!ab.offGcd && now < p.gcdUntil) || (now < (p.cooldowns[id] ?? 0) && !this.wayBack(p, id))) return this.error(p, 'Ability is not ready yet');
     if (ab.needsTarget) {
@@ -691,16 +701,26 @@ export class Game {
       // Spares in the bag top the quiver up as it is used.
       p.quiver -= ab.arrowCost - bagRemove(p.bag, 'arrow', ab.arrowCost);
       const flightMs = Math.round((dist(p.pos, t.pos) / ARROW_SPEED) * 1000);
-      this.shots.push({ landsAt: this.state.now + flightMs, from: p, to: t, damage: dmg, ability: ab.name });
+      this.shots.push({ landsAt: this.state.now + flightMs, from: p, to: t, damage: dmg, ability: id, skill: weaponSkill(p, 'ranged') });
       this.emit({ type: 'shot', sourceId: p.id, targetId: t.id, flightMs });
       return;
     }
-    if (ab.slow && ab.slowDuration && t.state !== 'reset') {
-      t.auras = t.auras.filter((a) => a.id !== 'slow');
-      t.auras.push({ id: 'slow', name: 'Slowed', magnitude: ab.slow, expiresAt: this.state.now + ab.slowDuration * 1000 });
-    }
+    this.slow(t, ab);
     if (ab.interrupts && t.cast?.interruptible) this.interruptEnemy(p, t);
-    if (dmg > 0) this.damageEnemy(p, t, dmg, ab.name, false);
+    if (dmg > 0) this.damageEnemy(p, t, dmg, ab.name, false, weaponSkill(p, 'mainHand'));
+  }
+
+  private slow(t: EnemyEntity, { slow, slowDuration }: AbilityConfig) {
+    if (!slow || !slowDuration || t.state === 'reset' || t.state === 'dead') return;
+    t.auras = t.auras.filter((a) => a.id !== 'slow');
+    t.auras.push({ id: 'slow', name: 'Slowed', magnitude: slow, expiresAt: this.state.now + slowDuration * 1000 });
+  }
+
+  private swapWeapon(p: PlayerEntity) {
+    if (!p.equipment.ranged) return;
+    if (p.cast) return this.error(p, 'You are busy');
+    p.wielding = p.wielding === 'bow' ? 'blade' : 'bow';
+    this.emit({ type: 'swapped', entityId: p.id, to: p.wielding });
   }
 
   private inCamp(p: PlayerEntity) {
@@ -818,7 +838,8 @@ export class Game {
   // ------------------------------------------------------------------------
   // Damage and death
 
-  private damageEnemy(src: PlayerEntity, t: EnemyEntity, amount: number, ability: string | null, auto: boolean) {
+  /** `skill` is what it teaches if it kills. */
+  private damageEnemy(src: PlayerEntity, t: EnemyEntity, amount: number, ability: string | null, auto: boolean, skill: SkillId | null) {
     const now = this.state.now;
     if (t.state === 'dead') return;
     if (t.state === 'reset') {
@@ -839,7 +860,11 @@ export class Game {
     else this.state.stats.abilityDamage += amount;
     this.emit({ type: 'damageDealt', sourceId: src.id, targetId: t.id, amount, ability, auto });
     if (t.state === 'idle') this.aggro(t, src.id);
-    if (t.hp <= 0) return this.killEnemy(t, src);
+    if (t.hp <= 0) {
+      this.killEnemy(t, src);
+      if (skill) this.learnFromKill(src, t, skill);
+      return;
+    }
 
     const ec = this.cfg.enemies.types[t.enemyType];
     if (ec.fleeAtHealthPercent && !t.fledOnce && t.hp / t.maxHp < ec.fleeAtHealthPercent) {
@@ -882,6 +907,16 @@ export class Game {
     if (p.hp <= 0) this.killPlayer(p);
   }
 
+  private learnFromKill(p: PlayerEntity, t: EnemyEntity, skill: SkillId) {
+    // An arrow can land after whoever shot it has died.
+    const amount = p.hp > 0 ? Math.min(secondWind(p, skill, this.cfg), p.maxEnergy - p.energy) : 0;
+    if (amount > 0) {
+      p.energy += amount;
+      this.emit({ type: 'energized', targetId: p.id, amount, ability: SECOND_WIND });
+    }
+    this.learn(p, skill, this.cfg.enemies.types[t.enemyType].xp);
+  }
+
   private killEnemy(t: EnemyEntity, killer: PlayerEntity) {
     const ec = this.cfg.enemies.types[t.enemyType];
     t.hp = 0;
@@ -905,7 +940,7 @@ export class Game {
     for (const l of this.cfg.enemies.types[t.enemyType].loot ?? []) {
       if (this.rand() < l.chance) t.loot.push({ item: l.item, count: this.randInt(l.min, l.max) });
     }
-    const chance = this.cfg.abilities.abilities.shoot.arrowRecoverChance ?? 0;
+    const chance = wholeArrows(killer, this.cfg);
     const whole = Array.from({ length: t.arrowsIn }, () => this.rand()).filter((r) => r < chance).length;
     if (whole) t.loot.push({ item: 'arrow', count: whole });
     t.arrowsIn = 0;
@@ -2127,7 +2162,7 @@ export class Game {
         const t = this.entity(p.targetId);
         if (t && t.type === 'enemy' && t.state !== 'dead') {
           if (t.state === 'reset') t.state = 'chase';
-          this.damageEnemy(p, t, t.hp, 'Debug', false);
+          this.damageEnemy(p, t, t.hp, 'Debug', false, null);
         }
         return;
       }

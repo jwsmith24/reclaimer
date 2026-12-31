@@ -103,7 +103,7 @@ test('skills say how good you are and what comes next', async ({ play, page }) =
   await play.practise(100);
   if (play.touch) await play.press(page.getByRole('button', { name: 'Skills', exact: true }));
   else await page.keyboard.press('k');
-  await expect(play.modal.locator('.skill')).toHaveCount(6);
+  await expect(play.modal.locator('.skill')).toHaveCount(8);
   await expect(play.modal.locator('.skill-level').first()).toHaveText('3');
   await play.press(play.modal.locator('.skill').first());
   await expect(play.modal.locator('.perk.got')).toHaveCount(2);
@@ -112,6 +112,24 @@ test('skills say how good you are and what comes next', async ({ play, page }) =
   // What nobody has shown you isn't given away.
   await expect(play.modal).toContainText('Secret recipe');
   await expect(play.modal).not.toContainText('Dark Iron Blade');
+});
+
+test('swapping weapons changes the abilities, and the heavy ones are locked until level 3', async ({ play, page }) => {
+  await play.start();
+  await page.evaluate(() => void ((window.__reclaimer.game.state.entities['player-1'] as { equipment: { ranged: string } }).equipment.ranged = 'huntersBow'));
+  const lock = page.locator('.ability-lock');
+  const swap = page.locator('.ability.swap');
+  await expect(page.locator('.ability.heavySwing .ability-lock')).toBeVisible();
+  await expect(page.locator('.ability.shoot')).toHaveCount(0);
+  await play.press(swap);
+  await expect(page.locator('.ability.focusedShot .ability-lock')).toBeVisible();
+  await expect(page.locator('.ability.strike')).toHaveCount(0);
+  await play.practise(80);
+  await expect(lock).toHaveCount(0);
+  await expect(page.locator('.ability.focusedShot')).toBeInViewport({ ratio: 1 });
+  if (play.touch) await play.press(swap);
+  else await page.keyboard.press('q');
+  await expect(page.locator('.ability.heavySwing')).toBeVisible();
 });
 
 test('old gear and grave goods are broken down, with two presses, and never what is worn', async ({ play }) => {
@@ -274,7 +292,7 @@ test('the seal is cut by hand, the dead come to see about it, and the lid gives 
   await expect.poll(async () => (await play.state()).bag).toContain('waystone 1');
   await page.evaluate(() => void window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'giveWaystone' } }));
   const z = () => page.evaluate(() => window.__reclaimer.controller.pos.z);
-  const stone = page.locator('.ability.waystone');
+  const stone = page.locator('.waystone-button');
   const from = await z();
   await play.press(stone);
   await expect.poll(z, { timeout: 15_000 }).toBeLessThan(-20);

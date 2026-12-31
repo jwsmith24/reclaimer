@@ -11,7 +11,7 @@ export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' |
 export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'ember', 'mudwhisker', 'trout', 'moonfin', 'cinderback'];
 
 /** What the player gets better at by doing it. It goes with them wherever they go. */
-export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting', 'alchemy', 'fishing'] as const;
+export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting', 'alchemy', 'fishing', 'blade', 'archery'] as const;
 export type SkillId = (typeof SKILLS)[number];
 
 export const GEAR = [
@@ -71,8 +71,10 @@ export interface BagSlot {
   count: number;
 }
 
-export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'bandage', 'kick', 'waystone', 'shoot', 'healthPotion', 'energyPotion'] as const;
+export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'shoot', 'pinningShot', 'focusedShot', 'kick', 'bandage', 'healthPotion', 'energyPotion', 'waystone'] as const;
 export type AbilityId = (typeof ABILITY_ORDER)[number];
+/** What the hero fights with: what is in the main hand, or the bow. It decides which abilities there are. */
+export type Wielded = 'blade' | 'bow';
 export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose' | 'moltenCleave' | 'moltenFist' | 'eruption';
 
 /** `oldTree` is the decor forest (world.trees), and `heartPine` the best of it. Neither appears as a node entity. */
@@ -145,6 +147,8 @@ export interface PlayerEntity extends BaseEntity {
   sprintWanted: boolean;
   bag: (BagSlot | null)[];
   equipment: Record<EquipSlot, GearId | null>;
+  /** Only ever the bow while there is one. */
+  wielding: Wielded;
   /** Arrows in the quiver. Any more than it holds go in the bag. */
   quiver: number;
   upgrades: UpgradeId[];
@@ -303,6 +307,8 @@ export type Intent =
   | { type: 'target'; entityId: string; targetId: string | null }
   | { type: 'tabTarget'; entityId: string }
   | { type: 'cast'; entityId: string; ability: AbilityId }
+  /** From the blade to the bow, or back. */
+  | { type: 'swapWeapon'; entityId: string }
   /**
    * Interact with a target, or the nearest thing in reach. Looting always gathers
    * every corpse nearby; `lootAll` takes everything straight into the bag.
@@ -388,6 +394,7 @@ export type GameEvent =
   | { type: 'missed'; sourceId: string; targetId: string; text: string }
   | { type: 'itemAdded'; entityId: string; item: ItemId; count: number }
   | { type: 'equipped'; entityId: string; slot: EquipSlot; item: GearId | null }
+  | { type: 'swapped'; entityId: string; to: Wielded }
   | { type: 'error'; entityId: string; message: string }
   | { type: 'notice'; message: string; tone?: 'good' | 'info' | 'warn' }
   | { type: 'died'; entityId: string }

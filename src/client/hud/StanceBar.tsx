@@ -10,8 +10,8 @@ export function StanceBar() {
   const walking = useUi((u) => u.walking);
   const fighting = useGame(inCombat);
   const unarmed = useGame((s) => {
-    const { mainHand, offHand } = localPlayer(s)!.equipment;
-    return !mainHand && !offHand;
+    const { equipment, wielding } = localPlayer(s)!;
+    return !equipment.mainHand && !equipment.offHand && wielding !== 'bow';
   });
   const locked = fighting || unarmed;
   const hint = unarmed ? 'Nothing equipped to draw' : fighting ? "Can't sheathe in combat" : `Click to ${drawn ? 'sheathe' : 'draw'}`;

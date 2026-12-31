@@ -9,7 +9,7 @@ import { config, gameStore, localPlayer, onGameEvent, uiStore, world } from '../
 import { fallMs } from '../scene/fall';
 import { play, playTune, splash, tear, type EffectId } from './sound';
 
-const { kick, shoot, heavySwing } = config.abilities.abilities;
+const { kick, shoot, pinningShot, focusedShot, heavySwing } = config.abilities.abilities;
 /** From the start of a blow until it lands, as the hero's swings are timed (seconds). */
 const LANDS = 0.15;
 
@@ -48,7 +48,8 @@ onGameEvent((e: GameEvent) => {
         return;
       }
       const at = to?.pos;
-      if (e.ability === shoot.name) play('arrowHit', { at, volume: 0.7 });
+      if (e.ability === shoot.name || e.ability === pinningShot.name) play('arrowHit', { at, volume: 0.7 });
+      else if (e.ability === focusedShot.name) play('arrowHit', { at, volume: 0.9, pitch: 0.85 });
       else if (e.ability === kick.name) play('kick', { at, volume: 0.8, delay: LANDS });
       else {
         const heavy = e.ability === heavySwing.name;
@@ -66,6 +67,8 @@ onGameEvent((e: GameEvent) => {
       // An arrow that found nobody
       else if (e.targetId === me && entity(e.sourceId)?.type === 'enemy') play('arrowHit', { volume: 0.35, pitch: 0.8 });
       return;
+    case 'swapped':
+      return play(e.to === 'bow' ? 'nock' : 'draw', { volume: 0.5 });
     case 'castStarted':
       return voice(entity(e.entityId), 'Growl');
     case 'interrupted':
@@ -168,7 +171,7 @@ uiStore.subscribe(() => {
   if (ui.mapOpen !== was.mapOpen) play('page', { volume: 0.4 });
   if (ui.drawn !== was.drawn) {
     const p = localPlayer();
-    if (!p || p.cast?.ability === 'shoot') return;
+    if (!p || p.wielding === 'bow') return;
     if (p.equipment.mainHand) play(ui.drawn ? 'draw' : 'sheathe', { volume: 0.5, delay: ui.drawn ? 0.15 : 0.45 });
   }
 });
@@ -204,7 +207,7 @@ function watch() {
   }
   if (p.cast && p.cast.startedAt !== castAt) {
     castAt = p.cast.startedAt;
-    if (p.cast.ability === 'shoot') {
+    if (p.cast.ability === 'shoot' || p.cast.ability === 'focusedShot') {
       const seconds = (p.cast.endsAt - p.cast.startedAt) / 1000;
       play('nock', { volume: 0.4, delay: seconds * 0.4 });
       play('bowDraw', { volume: 0.45, delay: seconds * 0.55 });

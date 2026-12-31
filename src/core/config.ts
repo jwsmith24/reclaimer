@@ -13,7 +13,7 @@ import fishingJson from '../config/fishing.json';
 import cryptJson from '../config/crypt.json';
 import mineJson from '../config/mine.json';
 import volcanoJson from '../config/volcano.json';
-import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, When } from './types';
+import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, When, Wielded } from './types';
 
 export interface GearConfig {
   name: string;
@@ -71,6 +71,10 @@ export interface RecipeConfig {
 
 export interface AbilityConfig {
   name: string;
+  /** Only there while fighting with this. The rest always are. */
+  weapon?: Wielded;
+  /** The skill it takes, if not everyone can do it from the start. */
+  unlock?: { skill: SkillId; level: number };
   key: string;
   description: string;
   energyCost: number;
@@ -80,7 +84,7 @@ export interface AbilityConfig {
   arrowCost?: number;
   /** How likely each arrow that hits is to be found whole on the body. */
   arrowRecoverChance?: number;
-  /** Uses the weapon in this slot instead of the one in the main hand. */
+  /** Uses the weapon in this slot instead of the one in the main hand, and takes one to be there. */
   weaponSlot?: EquipSlot;
   castTime: number;
   /** Moving doesn't break it. */
@@ -131,6 +135,8 @@ export interface EnemySpecialConfig {
 export interface EnemyConfig {
   name: string;
   health: number;
+  /** What killing it teaches of the weapon that does it. */
+  xp: number;
   damageMin: number;
   damageMax: number;
   swingIntervalSeconds: number;
@@ -385,6 +391,12 @@ export interface SkillConfig {
   cleanHeartwood?: number;
   /** Each of these levels makes it this much likelier that a tree or rock gives twice as much. */
   richFind?: { levels: number[]; each: number };
+  /** Each of these levels adds this share to the damage of the weapons it is about. */
+  harderHits?: { levels: number[]; each: number };
+  /** Each of these levels adds this much energy back for a kill with them. */
+  secondWind?: { levels: number[]; each: number };
+  /** Each of these levels makes it this much likelier to find an arrow whole. */
+  wholeArrows?: { levels: number[]; each: number };
 }
 
 export interface SkillsConfig {
