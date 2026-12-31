@@ -21,6 +21,7 @@ import { Shop, ShopReady, Tunnel } from './Shop';
 import { Terrain } from './Terrain';
 import { Town } from './Town';
 import { loadProgress, SceneReady } from './assets';
+import { Fishing } from './Fishing';
 
 /**
  * What each kind of place looks like. `exposure` is how much light the camera lets in; mist is mixed in after that,
@@ -315,6 +316,10 @@ export function Scene() {
         {/* The camp comes along to wherever the gate leads. */}
         <group name="camp" visible={!below || below === 'volcano'}>
           <Town />
+        </group>
+        {/* There is water in the forest, and lava in the volcano. */}
+        <group name="fishing" visible={!below || below === 'volcano'}>
+          <Fishing />
         </group>
         <Contacts />
         <Elsewhere below={below} />
