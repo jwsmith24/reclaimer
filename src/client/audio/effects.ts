@@ -7,7 +7,7 @@ import { isGear } from '../../core/types';
 import { controller } from '../controller';
 import { config, gameStore, localPlayer, onGameEvent, uiStore, world } from '../store';
 import { fallMs } from '../scene/fall';
-import { play, playTune, splash, type EffectId } from './sound';
+import { play, playTune, splash, tear, type EffectId } from './sound';
 
 const { kick, shoot, heavySwing } = config.abilities.abilities;
 /** From the start of a blow until it lands, as the hero's swings are timed (seconds). */
@@ -101,7 +101,7 @@ onGameEvent((e: GameEvent) => {
     case 'campPacked':
       return play('ward', { volume: 0.5, pitch: 0.75 });
     case 'throughGate':
-      return play('ward', { volume: 0.6, pitch: 0.8 });
+      return tear(0.6);
     case 'campUp':
       play('ward', { volume: 0.6, pitch: 1.3 });
       return playTune('questDone', { over: true });
@@ -134,7 +134,7 @@ onGameEvent((e: GameEvent) => {
     case 'waystone':
       return play('ward', { volume: 0.7, pitch: 0.8 });
     case 'sent':
-      return play('ward', { volume: 0.6, pitch: 0.7 });
+      return tear(0.5);
     case 'lineCast':
       play('swing', { volume: 0.35, pitch: 1.35, delay: CAST.lets - 0.15 });
       return play('plop', { volume: 0.5, pitch: thick(e.at), delay: CAST.lands });
@@ -144,7 +144,7 @@ onGameEvent((e: GameEvent) => {
       if (e.item === 'chest') play('chest', { volume: 0.55, pitch: 1.3, delay: 0.6 });
       return play('landed', { volume: 0.75, pitch: thick(e.at) * (0.95 + Math.random() * 0.1) });
     case 'orderFilled':
-      play('ward', { volume: 0.7, pitch: 0.8, delay: PARCEL.leaves / 1000 });
+      tear(0.6, PARCEL.leaves / 1000);
       return play('slam', { volume: 0.45, pitch: 1.2, delay: PARCEL.lands / 1000 });
     case 'parcelOpened':
       playTune('victory', { volume: 0.7, over: true });

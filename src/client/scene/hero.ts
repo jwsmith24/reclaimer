@@ -39,7 +39,7 @@ export type Tool = 'axe' | 'pickaxe' | 'hammer' | 'rod';
 
 const WEAPONS: Partial<Record<GearId, string>> = { wornBlade: 'worn_blade', ironBlade: 'iron_blade', darkIronBlade: 'iron_blade', ironAxe: 'axe', heartwoodAxe: 'axe', darkIronAxe: 'axe' };
 const CHEST: Partial<Record<GearId, string>> = { wolfhideJerkin: 'jerkin', ironArmor: 'plate' };
-const HEAD: Partial<Record<GearId, string>> = { wolfhideHelmet: 'hood', ironHelmet: 'helm' };
+const HEAD: Partial<Record<GearId, string>> = { ironHelmet: 'helm' };
 const OFF_HAND: Partial<Record<GearId, string>> = { ironShield: 'shield' };
 
 /** Swinging a tool of some sort, or picking with bare hands. */
@@ -76,17 +76,22 @@ export function dressHero(rig: Rig, o: Outfit) {
     'face',
     'clothes',
     body,
+    body !== 'vest' && `belt_${body}`,
+    body === 'jerkin' && 'fur_jerkin',
     neck && `amulet_${body}`,
     helmet || 'hair',
     shield && (o.draw > GRAB_SHIELD && !o.holding && !aiming ? shield : `${shield}_back`),
     inHand,
     weapon && inHand !== weapon ? `${weapon}${hip || '_back'}` : null,
     weapon && weapon !== 'axe' ? `scabbard${hip}` : null,
+    // What is carried on the back hangs from a strap that fits what is worn.
+    weapon && weapon !== 'axe' && !hip && `strap_${body}`,
     o.upgrades.includes('wolfhideSatchel') ? 'satchel' : null,
     aiming ? 'bow' : bow && 'bow_back',
     aiming && (o.pulled ? 'bow_drawn' : 'bow_string'),
     // A slung shield would cover the quiver, so then it hangs from the belt.
     o.arrows && (shield ? 'quiver_hip' : 'quiver'),
+    o.arrows && !shield && `cord_${body}`,
   ]);
   for (const m of rig.meshes) m.visible = show.has(m.name);
 }

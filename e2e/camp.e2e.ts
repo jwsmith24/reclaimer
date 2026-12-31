@@ -116,7 +116,7 @@ test('skills say how good you are and what comes next', async ({ play, page }) =
 
 test('old gear and grave goods are broken down, with two presses, and never what is worn', async ({ play }) => {
   await play.start();
-  await play.give([{ item: 'wornBlade', count: 1 }, { item: 'burialBuckle', count: 3 }, { item: 'wolfhideHelmet', count: 1 }, { item: 'ore', count: 5 }]);
+  await play.give([{ item: 'wornBlade', count: 1 }, { item: 'burialBuckle', count: 3 }, { item: 'wolfhideJerkin', count: 1 }, { item: 'ore', count: 5 }]);
   await play.use('forge', 'Craft');
   const rows = play.modal.locator('.salvage-list .stash-row');
   await expect(rows.locator('.stash-name')).toHaveText(['Worn Blade', 'Corroded Buckle ×3']);
@@ -127,7 +127,7 @@ test('old gear and grave goods are broken down, with two presses, and never what
   expect((await play.state()).stash.ore).toBe(0);
   await play.press(button);
   await expect(rows).toHaveCount(1);
-  expect(await play.state()).toMatchObject({ bag: ['wornBlade 1', 'wolfhideHelmet 1', 'ore 5'], mainHand: 'wornBlade', stash: { ore: 3 } });
+  expect(await play.state()).toMatchObject({ bag: ['wornBlade 1', 'wolfhideJerkin 1', 'ore 5'], mainHand: 'wornBlade', stash: { ore: 3 } });
   // What the mage has not sent the hammer for.
   await expect(play.modal).not.toContainText('Dark Iron Blade');
 });

@@ -55,7 +55,7 @@ const ARROW_SPEED = 42;
 
 const DEBUG_GEAR_SETS: Record<DebugGearSet, Omit<PlayerEntity['equipment'], 'neck' | 'ranged'>> = {
   // The best you can wear before the ogre falls.
-  wolfhide: { mainHand: 'ironBlade', offHand: null, head: 'wolfhideHelmet', chest: 'wolfhideJerkin' },
+  wolfhide: { mainHand: 'ironBlade', offHand: null, head: null, chest: 'wolfhideJerkin' },
   iron: { mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor' },
 };
 

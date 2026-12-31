@@ -17,6 +17,7 @@ import { Menu } from './Menu';
 import { StanceBar } from './StanceBar';
 import { MoveButtons, Stick, TouchMenu, UseButton } from './Touch';
 import { HeldStack } from './Slots';
+import { Fps } from './Fps';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
 
 /** Covers the world until the models have downloaded. */
@@ -313,6 +314,7 @@ export function Hud() {
     <div className={`hud ${touch ? 'touch' : ''} ${arriving ? 'arriving' : ''}`} onContextMenu={(e) => touch && e.preventDefault()}>
       {touch && <Stick />}
       <div className="vignette" />
+      <Fps />
       <HeatGlow />
       <CombatFlash />
       <TravelFade />

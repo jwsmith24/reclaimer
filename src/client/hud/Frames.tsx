@@ -5,7 +5,7 @@ import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isPotion, isRel
 import { dist, isFacing } from '../../core/world';
 import { bestAxe, bestPick, pickTier, cooldownOf, fishesLava, potionShare } from '../../core/skills';
 import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, totalArmor } from '../../core/interact';
-import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, DarkPickaxeIcon, DoorIcon, CampBottleIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WolfHoodIcon, WoodIcon } from './icons';
+import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, DarkPickaxeIcon, DoorIcon, CampBottleIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, openFlask, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -219,7 +219,8 @@ export const supplyStat = (x: SupplyId, p: PlayerEntity) => withShare(config.ite
 export function ActionBar() {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
-  const now = useFrameNow(true);
+  // The core ticks often enough for the cooldowns. Every frame would be a good part of a phone's time.
+  const now = Date.now();
   const gcdLeft = Math.max(0, p.gcdUntil - now);
   const gcdTotal = config.abilities.gcd * 1000;
   return (
@@ -309,7 +310,6 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   ironShield: <ShieldIcon />,
   ironHelmet: <HelmetIcon />,
   ironArmor: <PlateIcon />,
-  wolfhideHelmet: <WolfHoodIcon />,
   wolfhideJerkin: <JerkinIcon />,
   wolfhideSatchel: <SatchelIcon />,
   waystone: <WaystoneIcon />,
@@ -850,12 +850,16 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   return null;
 }
 
+/** What E would do now. Asked at every tick of the core. */
+export function usePrompt() {
+  useGame((s) => s.now);
+  return promptFor(gameStore.get()!);
+}
+
 /** A small verb badge beside your character whenever E would do something. */
 export function ActionPrompt() {
   const me = useGame((s) => s.playerId);
-  // Recomputed each frame: reach follows the locally predicted position.
-  useFrameNow(true);
-  const prompt = promptFor(gameStore.get()!);
+  const prompt = usePrompt();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     overlay.register(me, ref.current, 1.5);

@@ -350,6 +350,7 @@ const QUILL = (() => {
 
 function Mage() {
   const rig = useRig('folk/mage.glb');
+  useEffect(() => () => rig.forget(), [rig]);
   const body = useRef<THREE.Group>(null);
   const quill = useRef<THREE.Group>(null);
   const bottle = useRef<THREE.Group>(null);
@@ -391,7 +392,7 @@ function Mage() {
 
     // He looks at whoever he is talking to, and down at the page. No words can be heard, so his mouth only has to keep moving.
     poseFace(rig, { ...CALM, time, dt, busy: b.writes > 0.5 || b.down > 0.2 });
-    rig.turn('jaw', says * open * 0.13);
+    rig.turn('jaw', says * open * 0.085);
     rig.settle(1);
 
     // Along the line in small strokes, and back to start the next one

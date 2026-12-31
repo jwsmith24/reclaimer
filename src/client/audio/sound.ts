@@ -253,6 +253,56 @@ export function splash(volume: number, delay = 0) {
   source.onended = () => g.disconnect();
 }
 
+/** The gate tearing open, `delay` seconds from now: air drawn in through it, over something deep that swells and dies away. */
+export function tear(volume: number, delay = 0) {
+  if (mixer?.ctx.state === 'running') tearInto(mixer.ctx, mixer.effects, mixer.ctx.currentTime + delay, volume);
+}
+
+/** It takes about as long as the rift does to open, and then as long again to settle. Nothing in it rings. */
+export function tearInto(ctx: BaseAudioContext, out: AudioNode, when: number, volume: number) {
+  const [peak, end] = [when + 0.65, when + 2.1];
+  const all = ctx.createGain();
+  all.gain.value = volume;
+  all.connect(out);
+  const swell = (loud: number) => {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(loud, peak);
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    g.connect(all);
+    return g;
+  };
+  // A different noise in each ear, so that it is wide
+  const buffer = ctx.createBuffer(2, Math.ceil(ctx.sampleRate * 2.1), ctx.sampleRate);
+  for (const ear of [0, 1]) {
+    const d = buffer.getChannelData(ear);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const air = ctx.createBufferSource();
+  air.buffer = buffer;
+  const band = ctx.createBiquadFilter();
+  band.type = 'bandpass';
+  band.Q.value = 0.9;
+  band.frequency.setValueAtTime(160, when);
+  band.frequency.exponentialRampToValueAtTime(850, peak);
+  band.frequency.exponentialRampToValueAtTime(220, end);
+  air.connect(band).connect(swell(1.5));
+  air.start(when);
+  // Two notes too close together to tell apart, which makes them throb
+  const deep = swell(0.09);
+  for (const hz of [82, 85.5]) {
+    const o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(hz * 0.6, when);
+    o.frequency.exponentialRampToValueAtTime(hz, peak);
+    o.frequency.exponentialRampToValueAtTime(hz * 0.75, end);
+    o.connect(deep);
+    o.start(when);
+    o.stop(end);
+  }
+  air.onended = () => all.disconnect();
+}
+
 /** Wind going past faster and faster, from one moment to another, in seconds. Gives back a way to cut it short. */
 export function rush(from: number, until: number) {
   if (!mixer || mixer.ctx.state !== 'running') return () => {};

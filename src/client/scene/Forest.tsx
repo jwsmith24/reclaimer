@@ -1,6 +1,6 @@
 // Thornwood itself: our own Blender-built trees, rocks and undergrowth (see art/forest.py),
 // drawn instanced, plus the weather over it.
-import { createContext, useContext, useLayoutEffect, useMemo, useRef } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/world';
@@ -110,16 +110,19 @@ export function forestMaterial(sway = 0, windowed = false, rim = 0, range = 0, w
   return m;
 }
 
+/** For the shadows of what is drawn many at once: with one for everything, its shader too would be worked out anew at every change. */
+const MANY_DEPTH = new THREE.MeshDepthMaterial();
+
 const alike = new Map<string, THREE.Material>();
 
-/** The one material that everything drawn this way shares. Its twin has the glow of something under the pointer. */
-function sharedMaterial(sway: number, windowed: boolean, lit = false): THREE.Material {
-  const key = `${sway} ${windowed} ${lit}`;
+/** The one material that everything drawn this way shares, but for models drawn `many` at once, or the renderer would work out its shader anew at every change between them. Its twin has the glow of something under the pointer. */
+function sharedMaterial(sway: number, windowed: boolean, lit = false, many = false): THREE.Material {
+  const key = `${sway} ${windowed} ${lit} ${many}`;
   let m = alike.get(key);
   if (!m) {
     const made = forestMaterial(sway, windowed, 0, 0, true);
     if (lit) made.emissive.set('#ffe9a0').multiplyScalar(0.1);
-    made.userData = { lit, twin: () => sharedMaterial(sway, windowed, !lit) };
+    made.userData = { lit, twin: () => sharedMaterial(sway, windowed, !lit, many) };
     alike.set(key, (m = made));
   }
   return m;
@@ -186,7 +189,8 @@ export function Repeated({ path, spots }: { path: string; spots: Spot[] }) {
   const lots = useMemo(() => {
     const o = new THREE.Object3D();
     return groups(spots, ({ position: [x, , z] }) => `${Math.floor(x / LOT)} ${Math.floor(z / LOT)}`).map(([, lot]) => {
-      const mesh = new THREE.InstancedMesh(geometryOf(gltf), sharedMaterial(0, false), lot.length);
+      const mesh = new THREE.InstancedMesh(geometryOf(gltf), sharedMaterial(0, false, false, true), lot.length);
+      mesh.customDepthMaterial = MANY_DEPTH;
       lot.forEach(({ position, rotation, scale }, i) => {
         o.position.set(...position);
         o.rotation.set(...rotation);
@@ -210,19 +214,72 @@ export const ForestModel = ({ name, ...props }: OwnModelProps) => <OwnModel path
 const PINES = ['old_pine_a', 'old_pine_b', 'old_pine_c', 'dead_pine'];
 /** Which pine each tree is: mostly living, about one in seven a dead snag. */
 const PINE_MIX = [0, 1, 2, 0, 1, 2, 3];
-/** Full detail this close to the player; a few hundred triangles beyond. */
-const NEAR = 36;
+/** Full detail this close to the player; a few hundred triangles beyond. A phone's screen is too small to show it from as far. */
+const NEAR = uiStore.get().touch ? 24 : 36;
+/** Pines cast shadows this close, whichever way they are drawn. */
+export const SHADED = 36;
+/** A phone draws the shadows of the light ones: at that size nobody can tell, and it's a tenth of the work. */
+const LIGHT_SHADOWS = uiStore.get().touch;
 const GHOST_MAX = 32;
 const PINE_SWAY = 0.0006;
 /** How far the camera can turn (radians) or move (meters) before the trees in view are picked again. */
 const TURNED = 0.07;
 const MOVED = 2;
 
+/** Tells when the camera or the hero has moved enough that what is in view has to be picked again. */
+class Look {
+  private x = 1e9;
+  private z = 1e9;
+  private eye = new THREE.Vector3();
+  private facing = new THREE.Quaternion();
+  private lens = 0;
+
+  constructor(private readonly turned = TURNED) {}
+
+  moved(camera: THREE.Camera, x: number, z: number, anyway = false) {
+    const lens = camera.projectionMatrix.elements[0];
+    const still = Math.hypot(x - this.x, z - this.z) < MOVED && this.eye.distanceTo(camera.position) < MOVED && this.facing.angleTo(camera.quaternion) < this.turned;
+    if (still && lens === this.lens && !anyway) return false;
+    Object.assign(this, { x, z, lens });
+    this.eye.copy(camera.position);
+    this.facing.copy(camera.quaternion);
+    return true;
+  }
+
+  /** How far something this far from the hero can come into view before the next time. The camera trails up to 30 m behind. */
+  slack(distance: number) {
+    return MOVED + (distance + 32) * this.turned;
+  }
+}
+
+/** Passes on the first so many of the places that a model is drawn in. */
+function send(m: THREE.InstancedMesh, count: number) {
+  if (!count) return;
+  m.instanceMatrix.clearUpdateRanges();
+  m.instanceMatrix.addUpdateRange(0, count * 16);
+  m.instanceMatrix.needsUpdate = true;
+}
+
+/** The ball around a model. */
+function ballOf(g: THREE.BufferGeometry) {
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  return g.boundingSphere!;
+}
+
 /** How each old pine looks where it stands, for when it comes down. Set once they are planted. */
 export const oldPines = {
   geometry: (_tree: number): THREE.BufferGeometry => new THREE.BufferGeometry(),
   matrix: (_tree: number): THREE.Matrix4 => new THREE.Matrix4(),
 };
+
+/** Something that is never seen, only its shadow. How many of it there are is in `userData.casts`. */
+function onlyShadow(m: THREE.InstancedMesh) {
+  m.castShadow = true;
+  m.userData.casts = 0;
+  m.onBeforeShadow = () => void (m.count = m.userData.casts);
+  m.onAfterShadow = () => void (m.count = 0);
+  return m;
+}
 
 /**
  * Every tree is one instance of its pine's near, far, or see-through ghost mesh. The
@@ -262,14 +319,16 @@ export function Forest() {
       mesh.count = 0;
       mesh.frustumCulled = false;
       mesh.castShadow = shadow;
+      mesh.customDepthMaterial = MANY_DEPTH;
       mesh.receiveShadow = shadow;
       mesh.raycast = () => {};
       return mesh;
     };
     const n = world.trees.length;
     const pines = PINES.map((_, v) => ({
-      near: instanced(geometryOf(near[v]), solid, n, true),
+      near: Object.assign(instanced(geometryOf(near[v]), solid, n, true), { castShadow: !LIGHT_SHADOWS }),
       far: instanced(geometryOf(far[v]), distant, n, false),
+      shadow: LIGHT_SHADOWS ? onlyShadow(instanced(geometryOf(far[v]), distant, n, false)) : null,
       ghost: instanced(geometryOf(near[v]), ghostly, GHOST_MAX, false),
     }));
     const stumps = instanced(geometryOf(cut), forestMaterial(0, false, 0, 0, true), config.zone.decor.treeCount, true);
@@ -279,12 +338,10 @@ export function Forest() {
     hit.computeBoundingSphere();
     hit.visible = false;
     const group = new THREE.Group();
-    group.add(hit, stumps, ...pines.flatMap((p) => [p.near, p.far, p.ghost]));
+    group.add(hit, stumps, ...pines.flatMap((p) => [p.near, p.far, p.ghost, ...(p.shadow ? [p.shadow] : [])]));
     // The ball around each tree
     const balls = matrices.map((m, i) => {
-      const g = pines[variant[i]].near.geometry;
-      if (!g.boundingSphere) g.computeBoundingSphere();
-      return g.boundingSphere!.clone().applyMatrix4(m);
+      return ballOf(pines[variant[i]].near.geometry).clone().applyMatrix4(m);
     });
     oldPines.geometry = (i) => pines[variant[i]].near.geometry;
     oldPines.matrix = (i) => matrices[i];
@@ -315,7 +372,8 @@ export function Forest() {
     onPointerOut: () => setUi({ hoverTree: null }),
   };
 
-  const shown = useRef({ x: 1e9, z: 1e9, key: '', eye: new THREE.Vector3(), facing: new THREE.Quaternion() });
+  const look = useMemo(() => new Look(), []);
+  const shown = useRef('');
   useFrame(({ camera }, dt) => {
     wind.value += dt;
     const { x: px, z: pz } = controller.pos;
@@ -335,34 +393,28 @@ export function Forest() {
         if (d < 2 * t.scale + 0.3) ghosts.add(i);
       });
     }
-    const last = shown.current;
-    const key = `${[...ghosts].join()}|${Object.keys(felled).join()}|${camera.projectionMatrix.elements[0]}`;
-    const moved = Math.hypot(px - last.x, pz - last.z) >= MOVED || last.eye.distanceTo(camera.position) >= MOVED;
-    if (key === last.key && !moved && last.facing.angleTo(camera.quaternion) < TURNED) return;
-    Object.assign(last, { x: px, z: pz, key });
-    last.eye.copy(camera.position);
-    last.facing.copy(camera.quaternion);
+    const key = `${[...ghosts].join()}|${Object.keys(felled).join()}`;
+    if (!look.moved(camera, px, pz, key !== shown.current)) return;
+    shown.current = key;
 
     const { pines, stumps, matrices, variant, balls } = built;
     const all = [stumps, ...pines.flatMap((p) => [p.near, p.far, p.ghost])];
     for (const m of all) m.count = 0;
+    for (const p of pines) if (p.shadow) p.shadow.userData.casts = 0;
     world.trees.forEach((t, i) => {
       const d = Math.hypot(t.x - px, t.z - pz);
       // The camera trails up to 30 m behind the player and can see past it by that much.
       if (d > MIST_END + 32) return;
       const { center: c, radius: r } = balls[i];
-      const slack = MOVED + (d + 32) * TURNED;
-      if (!view.sees(c.x, c.y, c.z, r + slack) && !(d < NEAR && view.seesShadow(c.x, c.y, c.z, r + slack))) return;
+      const slack = look.slack(d);
+      if (!view.sees(c.x, c.y, c.z, r + slack) && !(d < SHADED && view.seesShadow(c.x, c.y, c.z, r + slack))) return;
       const p = pines[variant[i]];
       const m = felled[i] ? stumps : ghosts.has(i) ? p.ghost : d < NEAR ? p.near : p.far;
       m.setMatrixAt(m.count++, matrices[i]);
+      if (p.shadow && d < SHADED && m !== stumps && m !== p.ghost) p.shadow.setMatrixAt(p.shadow.userData.casts++, matrices[i]);
     });
-    for (const m of all) {
-      if (!m.count) continue;
-      m.instanceMatrix.clearUpdateRanges();
-      m.instanceMatrix.addUpdateRange(0, m.count * 16);
-      m.instanceMatrix.needsUpdate = true;
-    }
+    for (const m of all) send(m, m.count);
+    for (const { shadow } of pines) if (shadow) send(shadow, shadow.userData.casts);
   });
   return <primitive object={built.group} {...handlers} />;
 }
@@ -370,10 +422,10 @@ export function Forest() {
 // --------------------------------------------------------------------------
 // Undergrowth: nothing here blocks movement or takes clicks
 
-/** How far off plants are drawn, in meters, and how wide the square patches are that they are drawn in. */
-const FAR = { range: 60, patch: 25 };
+/** How far off plants are drawn, in meters, and how wide the square patches are that are drawn or left out as one. A phone's screen is too small for the furthest. */
+const FAR = { range: uiStore.get().touch ? 38 : 60, patch: 9 };
 /** Small things, only seen from close by, and closer still on a phone. */
-const CLOSE = uiStore.get().touch ? { range: 15, patch: 10 } : { range: 24, patch: 12 };
+const CLOSE = uiStore.get().touch ? { range: 15, patch: 5 } : { range: 24, patch: 6 };
 
 const UNDERGROWTH = [
   { name: 'grass', count: 9000, min: 0.7, max: 1.5, clear: 0.9, sway: 0.09, ...FAR },
@@ -409,7 +461,7 @@ function kept(x: number, z: number) {
 
 function Scatter({ name, count, min, max, clear, sway, range, patch, seed }: (typeof UNDERGROWTH)[number] & { seed: number }) {
   const gltf = useGltf(model(name));
-  const patches = useMemo(() => {
+  const { mesh, lots } = useMemo(() => {
     const rand = mulberry32(seed);
     const { forest, nodes } = config.zone;
     const q = new THREE.Quaternion();
@@ -450,22 +502,45 @@ function Scatter({ name, count, min, max, clear, sway, range, patch, seed }: (ty
       if (name === 'deadwood' && world.inTown({ x, z })) continue;
       if (rand() < kept(x, z) * (name === 'bramble' || name === 'deadwood' ? 0.25 : 0.7)) plant(x, z, s, turn);
     }
-    const geometry = geometryOf(gltf);
-    const material = forestMaterial(sway, false, 0, range);
-    return [...cells.values()].map((c) => {
-      const mesh = new THREE.InstancedMesh(geometry, material, c.plants.length);
-      c.plants.forEach((m, i) => mesh.setMatrixAt(i, m));
-      mesh.computeBoundingSphere();
-      mesh.receiveShadow = true;
-      mesh.raycast = () => {};
-      return { mesh, x: c.x, z: c.z };
+    const all = new THREE.InstancedMesh(geometryOf(gltf), forestMaterial(sway, false, 0, range), [...cells.values()].reduce((sum, c) => sum + c.plants.length, 0));
+    all.count = 0;
+    all.frustumCulled = false;
+    all.receiveShadow = true;
+    all.raycast = () => {};
+    const { center, radius } = ballOf(all.geometry);
+    const reach = (center.length() + radius) * max;
+    const lots = [...cells.values()].map(({ x, z, plants }) => {
+      const at = new Float32Array(plants.length * 16);
+      plants.forEach((m, i) => m.toArray(at, i * 16));
+      const heights = plants.map((m) => m.elements[13]);
+      const low = Math.min(...heights);
+      const high = Math.max(...heights);
+      return { x, y: (low + high) / 2, z, radius: Math.hypot(patch * 0.71, (high - low) / 2) + reach, at };
     });
+    return { mesh: all, lots };
   }, [gltf, count, min, max, clear, sway, range, patch, seed]);
-  useFrame(() => {
+  useEffect(() => () => void mesh.dispose(), [mesh]);
+  // All that is near and in view goes into the one drawing. A drawing for each patch took a phone longer than the plants did.
+  const look = useMemo(() => new Look(TURNED / 3), []);
+  const listed = useRef('');
+  useFrame(({ camera }) => {
     const { x, z } = controller.pos;
-    for (const p of patches) p.mesh.visible = Math.hypot(p.x - x, p.z - z) < range + patch * 0.71;
+    if (!look.moved(camera, x, z)) return;
+    const near = lots.filter((l) => {
+      const d = Math.hypot(l.x - x, l.z - z);
+      return d < range + patch * 0.71 + MOVED && view.sees(l.x, l.y, l.z, l.radius + look.slack(d));
+    });
+    const key = near.map((l) => `${l.x} ${l.z}`).join();
+    if (key === listed.current) return;
+    listed.current = key;
+    mesh.count = 0;
+    for (const { at } of near) {
+      (mesh.instanceMatrix.array as Float32Array).set(at, mesh.count * 16);
+      mesh.count += at.length / 16;
+    }
+    send(mesh, mesh.count);
   });
-  return patches.map((p, i) => <primitive key={i} object={p.mesh} />);
+  return <primitive object={mesh} />;
 }
 
 export function Undergrowth() {

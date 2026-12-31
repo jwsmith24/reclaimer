@@ -7,12 +7,12 @@ import { footstep, heavyStep, picking } from '../audio/effects';
 import { ARRIVAL, controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, useGame, setUi, uiStore, world } from '../store';
-import { castProgress, clickable, MIST_END, sinceFrame, smoothing, useEntityIds, view } from './common';
+import { castProgress, clickable, holdStill, MIST_END, sinceFrame, smoothing, useEntityIds, view } from './common';
 import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseSkeleton, poseZombie, SKELETON_SOLES, skeletonStride, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
 import { GOLEM_FALLS_MS, GOLEM_SOLES, GOLEM_STRIDE, golemGlow, poseGolem } from './golem';
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
-import { ForestModel, light } from './Forest';
+import { ForestModel, light, SHADED } from './Forest';
 import { Glowcaps } from './Mine';
 import { nodeTurn } from './Work';
 import { FlaskAtWork } from './Flask';
@@ -533,6 +533,7 @@ function EnemyModel({ id }: { id: string }) {
   const initial = get(id) as EnemyEntity;
   const thread = useRef<THREE.Mesh>(null);
   const hitBox = useRef<THREE.Mesh>(null);
+  const parts = useRef(new Map<string, THREE.Object3D | undefined>());
   const kind = CREATURES[initial.enemyType];
   // Some of the crypt's dead never lay down.
   const stands = /[13]$/.test(id);
@@ -595,7 +596,7 @@ function EnemyModel({ id }: { id: string }) {
     overlay.setPosition(id, pos.current.x, pos.current.y, pos.current.z);
     // Lost in the mist: nothing to draw or pose. The camera trails up to 30 m behind the player.
     g.visible = Math.hypot(pos.current.x - controller.pos.x, pos.current.z - controller.pos.z) < MIST_END + 5;
-    if (!g.visible) return;
+    if (!g.visible) return rig.show(false, false);
 
     const a = animOf(id);
     const now = performance.now() - sinceFrame();
@@ -709,7 +710,12 @@ function EnemyModel({ id }: { id: string }) {
     else if (hover && !dead) setEmissive(g, '#ffe9c8', 0.045 + m.burns);
     else setEmissive(g, '#000000', m.burns);
 
-    const sparkle = g.getObjectByName('sparkle');
+    // Looking for one by name goes through every bone, so that is only done once.
+    const named = (name: string) => {
+      if (!parts.current.has(name)) parts.current.set(name, g.getObjectByName(name));
+      return parts.current.get(name);
+    };
+    const sparkle = named('sparkle');
     if (sparkle) {
       const s = gameStore.get();
       sparkle.visible = dead && (!kind.falls || now - m.diedAt! > (kind.fallsMs ?? FALLS_MS)) && e.loot.length > 0 && e.lootOwnerId === s?.playerId;
@@ -725,7 +731,7 @@ function EnemyModel({ id }: { id: string }) {
       const c = dead ? null : e.cast;
       const t = c ? castProgress(c) : 0;
       const show = (name: string, visible: boolean, opacity: number, size = 1) => {
-        const m = g.getObjectByName(name) as THREE.Mesh | undefined;
+        const m = named(name) as THREE.Mesh | undefined;
         if (!m) return;
         m.visible = visible;
         m.scale.set(size, size, 1);
@@ -854,6 +860,12 @@ function NodeModel({ id }: { id: string }) {
     };
   }, [node.nodeType, vein, rot]);
   const lit = useRef(false);
+  const shaded = useRef(true);
+  // It only moves when it is struck. How many times it has been put in place since: frames won't do, as none are drawn while loading.
+  const settled = useRef(0);
+  useLayoutEffect(() => {
+    if (group.current) holdStill(group.current, () => settled.current++ > 3);
+  }, []);
   useFrame(() => {
     const n = get(id);
     if (!n || n.type !== 'node') return;
@@ -863,9 +875,16 @@ function NodeModel({ id }: { id: string }) {
     const since = (performance.now() - k.at) / 1000;
     const jolt = since < 0.6 ? Math.exp(-since * 7) * Math.cos(since * 38) * (node.nodeType === 'tree' ? 0.05 : 0.03) : 0;
     group.current?.rotation.set(k.dz * jolt, 0, -k.dx * jolt);
+    if (jolt) settled.current = 0;
     if (!ready && k.lumps) k.lumps.count = k.whole;
     if (full.current) full.current.visible = ready;
     if (depleted.current) depleted.current.visible = !ready;
+    // Young pines are many, and most of their shadows fall where nobody is looking.
+    const shades = Math.hypot(x - controller.pos.x, z - controller.pos.z) < SHADED && view.seesShadow(x, y + 2, z, 4);
+    if (shades !== shaded.current && full.current && node.nodeType === 'tree') {
+      shaded.current = shades;
+      full.current.traverse((o) => void (o.castShadow = shades));
+    }
     const glows = uiStore.get().hoverId === id && ready;
     if (group.current && glows !== lit.current) light(group.current, (lit.current = glows));
   });

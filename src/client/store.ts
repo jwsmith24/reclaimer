@@ -60,8 +60,9 @@ export function inCamp<T extends Vec2>(at: T): T {
   return { ...at, x: at.x + by.x, z: at.z + by.z };
 }
 
+const asked = new URLSearchParams(location.search);
 /** The debug panel is only there for those who ask for it, with ?debug on the end of the address. */
-export const debugging = new URLSearchParams(location.search).has('debug');
+export const debugging = asked.has('debug');
 export const sendDebug = (action: DebugAction) => sendIntent({ type: 'debug', action });
 
 export function useGame<T>(select: (s: GameState) => T): T {
@@ -82,6 +83,8 @@ export interface UiState {
   mapOpen: boolean;
   skillsOpen: boolean;
   debugOpen: boolean;
+  /** The frame counter: on from the start with ?fps on the end of the address, or switched on in the debug panel. */
+  fpsShown: boolean;
   helpOpen: boolean;
   /** Played with fingers rather than a mouse. */
   touch: boolean;
@@ -111,6 +114,7 @@ export const uiStore = createStore<UiState>({
   mapOpen: false,
   skillsOpen: false,
   debugOpen: false,
+  fpsShown: asked.has('fps'),
   helpOpen: !touchFirst,
   touch: touchFirst,
   opening: null,

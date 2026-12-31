@@ -785,6 +785,7 @@ function MouseReadout() {
 
 export function DebugPanel() {
   const open = useUi((u) => u.debugOpen);
+  const fps = useUi((u) => u.fpsShown);
   const tuning = useGame((s) => s.tuning);
   const stats = useGame((s) => s.stats);
   const startedAt = useGame((s) => s.startedAt);
@@ -802,6 +803,10 @@ export function DebugPanel() {
       </button>
       {open && (
         <>
+          <label className="debug-row">
+            <span>Frame counter</span>
+            <input type="checkbox" checked={fps} onChange={(e) => setUi({ fpsShown: e.target.checked })} />
+          </label>
           {DEBUG_FIELDS.map((f) => (
             <label key={f.key} className="debug-row">
               <span>{f.label}</span>

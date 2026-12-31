@@ -138,13 +138,6 @@
         "xp": 15
       },
       {
-        "output": "wolfhideHelmet",
-        "input": {
-          "pelt": 3
-        },
-        "xp": 25
-      },
-      {
         "output": "wolfhideJerkin",
         "input": {
           "pelt": 5

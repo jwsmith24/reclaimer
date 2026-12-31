@@ -24,7 +24,6 @@ export const GEAR = [
   'ironShield',
   'ironHelmet',
   'ironArmor',
-  'wolfhideHelmet',
   'wolfhideJerkin',
   'waystone',
   'huntersBow',

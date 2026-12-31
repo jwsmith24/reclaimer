@@ -12,10 +12,11 @@ from dataclasses import dataclass
 import bpy  # noqa: F401  (must load before mathutils)
 from mathutils import Vector as V, noise
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 from body import Capsule, Creature, G, Lump, fuse, moved
 from gear import cloth_shell, lathe, lock, loft, mail, squared
-from kit import UP, Builder, export_parts, mix, of, out_dir, shade, stave
+from kit import UP, Builder, export_parts, mix, of, out_dir, shade, stave, sculpted
 from sculpt import carve
 
 BONES = [
@@ -48,6 +49,14 @@ for side, s in (("l", 1), ("r", -1)):
         (f"brow_{side}", "head", low(s * 0.0300, 1.7560, 0.000), low(s * 0.0300, 1.7560, 0.080)),
     ]
 FACIAL = {b[0] for b in FACE_BONES}
+# The hero's own, for the head in sculpts/hero_face.glb: already where it belongs, so nothing lowers it.
+HERO_FACE = [("jaw", "head", (0, 1.675, 0.0), (0, 1.620, 0.075))]
+for side, s in (("l", 1), ("r", -1)):
+    HERO_FACE += [
+        (f"eye_{side}", "head", (s * 0.0337, 1.7225, 0.064), (s * 0.0337, 1.7225, 0.079)),
+        (f"lid_{side}", "head", (s * 0.0337, 1.7225, 0.064), (s * 0.0337, 1.7275, 0.079)),
+        (f"brow_{side}", "head", (s * 0.0330, 1.7375, 0.000), (s * 0.0330, 1.7375, 0.080)),
+    ]
 
 # Linear RGB
 SKIN, FLUSH, STUBBLE = (0.330, 0.195, 0.130), (0.300, 0.120, 0.080), (0.130, 0.090, 0.068)
@@ -318,21 +327,90 @@ def belt(c, y, o, width, color, tilt=0.0):
     band(c, pts, [G(math.sin(a), 0, math.cos(a)) for a in A], width, color, trunk(c), UP)
 
 
-def baldric(c, o, width, color):
-    """A strap over the right shoulder to the left hip and up the back."""
-    A = [k / 40 * math.tau for k in range(41)]
-    pts, nrm = [], []
-    for a in A:
-        y = 1.29 - 0.245 * math.sin(a)
-        x = 0.150 * math.sin(a) + (0.03 * max(0, -math.sin(a)) ** 4)
-        front = math.cos(a)
-        z = 0.3
-        while z > 0 and min(q.distance(G(x, y, math.copysign(z, front))) for q in TORSO) > o:
-            z -= 0.003
-        z = z * min(1, abs(front) * 6)
-        pts.append(G(x, y, math.copysign(z, front)))
-        nrm.append(G(math.sin(a) * 0.3 if a else 0, 0.8 * max(0, -math.sin(a)) ** 3, math.copysign(min(1, abs(front) * 3), front)))
-    band(c, pts, [n.normalized() for n in nrm], width, color, trunk(c))
+def worn_over(over):
+    """The points, faces and weights of what is worn on the body, as it is in the game."""
+    o, weights = sculpted(f"hero_{over}")
+    v, f = [o.matrix_world @ q.co for q in o.data.vertices], [tuple(q.vertices) for q in o.data.polygons]
+    bpy.data.objects.remove(o)
+    return v, f, weights
+
+
+def girdle(over, y, width, color):
+    """A belt lying on what is worn, one width all the way round, with its buckle in front and its end tucked through a loop."""
+    c = piece(f"belt_{over}")
+    v, f, weights = worn_over(over)
+    body = [sum(x for b, x in w.items() if b in ("hips", "spine", "chest", "th_l", "th_r")) > 0.6 for w in weights]
+    tree, n, middle = BVHTree.FromPolygons(v, [q for q in f if all(body[i] for i in q)]), 64, G(0, y, 0)
+    ways = [G(math.sin(k / n * math.tau), 0, math.cos(k / n * math.tau)) for k in range(n)]
+    far = []
+    for d in ways:
+        hits = [tree.ray_cast(middle + UP * s * width * 0.5 + d * 0.5, -d, 0.45)[0] for s in (-1, 0, 1)]
+        far.append(max(((h - middle).dot(d) for h in hits if h), default=0.0))
+    pts = [d * r for d, r in zip(ways, far)]
+    for _ in range(100):  # pulled tight, it crosses the hollows
+        pts = [max(pts[k], (pts[k - 1] + pts[(k + 1) % n]) / 2, key=lambda q: q.dot(ways[k])) for k in range(n)]
+    for _ in range(3):
+        pts = [(pts[k - 1] + pts[k] * 2 + pts[(k + 1) % n]) / 4 for k in range(n)]
+    held = trunk(c)
+
+    def at(a, out):
+        """Where the belt runs at an angle, in steps of the ring: 0 is in front, + is to his left."""
+        k = math.floor(a)
+        return middle + pts[k % n].lerp(pts[(k + 1) % n], a - k) + ways[k % n].lerp(ways[(k + 1) % n], a - k).normalized() * out
+    band(c, [at(k, 0.006) for k in range(n + 1)], [ways[k % n] for k in range(n + 1)], width, color, held, UP)
+    # its end, over the belt on his left
+    end = [k * 0.5 for k in range(12)]
+    band(c, [at(a, 0.012) for a in end], [ways[round(a)] for a in end], width * 0.86, shade(color, 1.12), held, UP)
+    # the loop that keeps it, and the buckle: a square frame with its pin
+    for a in (3.4,):
+        out, side = ways[round(a)], UP.cross(ways[round(a)]).normalized()
+        p = at(a, 0.0185)
+        band(c, [p + UP * width * s for s in (-0.60, -0.55, 0, 0.55, 0.60)], [out] * 5, 0.012, shade(color, 0.8), held, side)
+    out, side, p = G(0, 0, 1), UP.cross(G(0, 0, 1)).normalized(), at(0, 0.017)
+    w, h, r = 0.029, width * 0.68, 0.008
+    frame = []
+    for sx, sy, turn in ((1, 1, 0), (-1, 1, 1), (-1, -1, 2), (1, -1, 3)):
+        for t in (0, 0.5, 1):
+            a = (turn + t) * math.pi / 2
+            frame.append(p + side * (sx * (w - r) + r * math.cos(a)) + UP * (sy * (h - r) + r * math.sin(a)))
+    c.b.tube(frame + frame[:2], [0.0048] * 14, 6, BRASS)
+    c.b.tube([p - side * w, p + out * 0.005, p + side * (w + 0.004)], [0.0034, 0.0036, 0.0026], 6, BRASS)
+    c.tie(held)
+
+
+def baldric(name, over, width, color):
+    """A strap over the right shoulder to the left hip and up the back, lying on what is worn."""
+    c = piece(f"{name}_{over}")
+    v, f, weights = worn_over(over)
+    girt = PIECES.get(f"belt_{over}")
+    if girt:  # it goes over the belt too
+        v, f, weights = v + girt.b.v, list(f) + [tuple(i + len(v) for i in q) for q in girt.b.f], list(weights) + girt.weights
+    body = [sum(x for b, x in w.items() if b in ("hips", "spine", "chest", "th_l", "th_r")) > 0.6 for w in weights]  # not an arm that hangs beside it
+    tree, near = BVHTree.FromPolygons(v, [q for q in f if all(body[i] for i in q)]), KDTree(len(v))
+    for i, q in enumerate(v):
+        near.insert(q, i)
+    near.balance()
+    n, middle, down, ahead = 96, G(0.005, 1.29, 0), G(0.170, -0.205, 0).normalized(), G(0, 0, 1)
+    ways = [ahead * math.cos(k / n * math.tau) + down * math.sin(k / n * math.tau) for k in range(n)]
+    axis = ahead.cross(down).normalized()
+    far = []
+    for d in ways:
+        hits = [tree.ray_cast(middle + axis * s * width * 0.5 + d * 0.5, -d, 0.45)[0] for s in (-1, 0, 1)]
+        far.append(max(((h - middle).dot(d) for h in hits if h), default=0.0))
+    pts = [d * r for d, r in zip(ways, far)]
+    for _ in range(200):  # pulled tight, it crosses the hollows
+        pts = [max(pts[k], (pts[k - 1] + pts[(k + 1) % n]) / 2, key=lambda q: q.dot(ways[k])) for k in range(n)]
+    pts = [middle + q + d * 0.009 for q, d in zip(pts, ways)]
+
+    def held(p):
+        w = {}
+        for _, i, _ in near.find_n(p, 8):
+            for b, x in weights[i].items():
+                if b in ("hips", "spine", "chest"):
+                    w[b] = w.get(b, 0) + x
+        s = sum(w.values())
+        return {b: x / s for b, x in w.items()} if s else {"chest": 1.0}
+    band(c, pts + pts[:1], ways + ways[:1], width, color, held, axis)
 
 
 def buckle(c, p, n, size, color, bone=None):
@@ -374,7 +452,7 @@ def coat(p, n):
     return shade(c, 0.95 + 0.6 * noise.noise(p * 26))
 
 
-def fur(c, P, N, W, count, length, rnd, flow=(0, -1, 0), lift=0.14, color=coat):
+def fur(c, P, N, W, count, length, rnd, flow=(0, -1, 0), lift=0.14, color=coat, thick=0.062):
     """Locks lying along `flow`, tied like the skin they grow from."""
     for i in rnd.sample(range(len(P)), min(count, len(P))):
         p, n = P[i], N[i]
@@ -383,7 +461,7 @@ def fur(c, P, N, W, count, length, rnd, flow=(0, -1, 0), lift=0.14, color=coat):
         if d.length < 0.15:
             continue
         L, q = length * rnd.uniform(0.75, 1.3), shade(color(p, n), rnd.uniform(0.6, 1.35))
-        lock(c, p - n * 0.006, n, (d.normalized() + n * lift).normalized(), L, 0.0036 + 0.062 * length, shade(q, 0.50), shade(mix(q, PALE, 0.22), 1.35), lambda _, k=W[i]: k, rnd, 3 if length > 0.1 else 2)
+        lock(c, p - n * 0.006, n, (d.normalized() + n * lift).normalized(), L, 0.0036 * thick / 0.062 + thick * length, shade(q, 0.50), shade(mix(q, PALE, 0.22), 1.35), lambda _, k=W[i]: k, rnd, 3 if length > 0.1 else 2)
 
 
 # --------------------------------------------------------------------------
@@ -1056,18 +1134,41 @@ def combed(c, head, rnd, line, tint, band, counts=(150, 130)):
 
 
 def hair():
-    """Combed back to a leather tie. Hidden under any headgear."""
-    c = piece("hair")
-
-    def line(p):
-        """The hairline dips a little in the middle and draws back at the temples."""
-        x, y, z = life(p)
-        return 0.083 - max(0, 1.803 - y) * 1.35 - 0.004 * math.exp(-((abs(x) - 0.040) / 0.018) ** 2) - z
-    combed(c, face_tree(PIECES["face"], HERO), random.Random(3), line, lambda p: HAIR, LEATHER)
-    for s in (-1, 1):  # what has come loose at the temples
-        for k in range(2):
-            q = G(*headed((s * (0.069 + 0.003 * k), 1.788 - 0.014 * k, 0.034 - 0.014 * k)))
-            c.b.tube([q, q + G(s * 0.007, -0.018, 0.005), q + G(s * 0.009, -0.042, 0.003), q + G(s * 0.005, -0.064 - 0.012 * k, -0.004), q + G(s * 0.001, -0.080 - 0.016 * k, -0.013)], [0.0016, 0.0026, 0.0026, 0.0018, 0.0004], 5, shade(HAIR, 1.3))
+    """The tail his hair is tied back in. The rest of it is part of his head. Hidden under any headgear."""
+    c, rnd = piece("hair"), random.Random(3)
+    tie = G(0, 1.752, -0.121)  # 3 cm above where `main` lowers it to
+    c.b.tube([tie + G(0, 0.004, 0.024), tie + G(0, 0.003, 0.008), tie + G(0, -0.002, -0.010), tie + G(0, -0.004, -0.016), tie + G(0, -0.004, -0.017)], [0.013, 0.0155, 0.015, 0.012, 0.001], 12, LEATHER)
+    for k in range(26):  # gathered at the tie, fuller below it and thin at the end
+        a, r = k * 2.4, math.sqrt((k + 0.5) / 26)
+        o = lambda w: G(math.cos(a) * r * w, 0, math.sin(a) * r * w)
+        end, bend = rnd.uniform(0.110, 0.175), rnd.uniform(-0.006, 0.006)
+        path = [tie + o(0.009) + G(0, 0, -0.006), tie + o(0.014) + G(0, -0.010, -0.024), tie + o(0.019) + G(bend, -0.040, -0.034), tie + o(0.018) + G(bend * 2, -end * 0.62, -0.032), tie + o(0.012) + G(bend, -end * 0.86, -0.027), tie + o(0.010) + G(-bend, -end, -0.024)]
+        c.b.tube(path, [0.0045, 0.0062, 0.0070, 0.0062, 0.0038, 0.0005], 6, shade(HAIR, rnd.uniform(0.8, 1.6)))
+    # Loose locks over the top and sides, so it does not end in one smooth line. Each runs back to the tie.
+    head, _ = sculpted("hero_face")
+    tree = BVHTree.FromPolygons([head.matrix_world @ v.co for v in head.data.vertices], [tuple(p.vertices) for p in head.data.polygons])
+    bpy.data.objects.remove(head)
+    for k in range(430):
+        turn = rnd.uniform(-1.32, 1.32)
+        first = 0.074 - 0.050 * min(1, abs(turn) / 0.95) ** 1.5
+        start = first - (0 if k % 3 == 0 else rnd.uniform(0, 0.09))
+        end, lift, wide, drift = max(-0.108, start - rnd.uniform(0.07, 0.15)), rnd.uniform(0.0008, 0.0042), rnd.uniform(0.0012, 0.0030), rnd.uniform(-0.05, 0.05)
+        pts, nrm = [], []
+        for i in range(9):
+            t = i / 8
+            z, a = start + (end - start) * t, turn + drift * t
+            hit, n, *_ = tree.ray_cast(G(0, 1.722, z), G(math.sin(a), math.cos(a), 0))
+            if hit is None:
+                break
+            out = G(math.sin(a), math.cos(a), 0)
+            side = G(math.cos(a), -math.sin(a), 0) * wide * math.sin(math.pi * (0.06 + 0.92 * t)) ** 0.6
+            mid = hit + out * (0.0004 + lift * math.sin(math.pi * t) ** 0.8) + G(0, 0.030, 0)
+            n = n if n.dot(out) > 0 else -n
+            pts += [mid - side, mid + out * wide * 0.35, mid + side]
+            nrm += [(n - side.normalized() * 0.5).normalized(), n, (n + side.normalized() * 0.5).normalized()]
+        rows = len(pts) // 3
+        if rows > 3:
+            c.b.add(pts, [shade(HAIR, rnd.uniform(0.75, 1.9))] * len(pts), nrm, [(3 * i + j, 3 * i + j + 1, 3 * i + j + 4, 3 * i + j + 3) for i in range(rows - 1) for j in (0, 1)])
     c.tie("head")
 
 
@@ -1308,29 +1409,6 @@ def vest():
     pouches(c, start, 1.045, swing(1.075, 0.775, 0.75))
 
 
-def jerkin():
-    """Wolfhide: the whole animal, more or less, over the shoulders."""
-    c = piece("jerkin")
-    rnd = random.Random(5)
-    parts = torso_parts(0.024) + [Lump(f"ua_{k}", (s * 0.212, 1.448, -0.01), (0.088, 0.078, 0.088)) for k, s in (("l", 1), ("r", -1))]
-    keep = lambda p: min(p.z - 1.02, neckline(p, 1.38, 0.40))
-    P, N, W = skin_of(c, parts, 0.012, 3, 2600, coat, lambda p, n: 0.010 * noise.noise(p * 14), keep)
-    fur(c, P, N, W, 1000, 0.082, rnd)
-    top = [i for i in range(len(P)) if P[i].z > 1.42]
-    fur(c, [P[i] for i in top], [N[i] for i in top], [W[i] for i in top], 560, 0.120, rnd, lambda p: G(p.x * 4, -0.75, -p.y * 2 - 0.25), 0.12)
-    start = len(c.b.v)
-    skirt(c, 1.075, 0.27, 0.026, 0.060, lambda u, v: shade(mix(FLANK, BACK, 0.8 * (1 - v)), 0.75), 7, 1.0, 0.7, 0.30, rnd)
-    belt(c, 1.075, 0.036, 0.054, LEATHER)
-    buckle(c, ring(1.075, 0, 0.040), G(0, 0, 1), 0.052, BRASS, "hips")
-    pouches(c, start, 1.045, swing(1.075, 0.805, 0.75))
-    for k in range(4):  # laced across the chest
-        y = 1.16 + k * 0.055
-        a, b = ring(y, 0.20, 0.036), ring(y + 0.035, -0.20, 0.036)
-        m = ring(y + 0.018, 0, 0.044)
-        c.b.tube([a, m, b], [0.0045] * 3, 5, OLD_LEATHER)
-    c.tie()
-
-
 def capped(c, at, way, r, color, bone, wide):
     """A cup over an elbow or a knee, facing `way`: ridged across the middle, with a rolled edge and a rosette on the outside of the joint."""
     way = way.normalized()
@@ -1523,34 +1601,56 @@ def plate():
 # --------------------------------------------------------------------------
 # Headgear
 
-def hood():
-    """A wolf's scalp, ears and all, with the ruff left on."""
-    c = piece("hood")
-    rnd = random.Random(8)
-    parts = [Lump("head", headed((0, 1.765, -0.016)), (0.111, 0.124, 0.130)), Lump("head", headed((0, 1.69, -0.022)), (0.102, 0.105, 0.108)), Lump("head", headed((0, 1.822, 0.055)), (0.066, 0.034, 0.060))]
-    keep = lambda p: min(p.z - 1.60, max(0.030 + p.y, p.z - 1.812))
-    P, N, W = skin_of(c, parts, 0.0115, 3, 1500, coat, keep=keep, bone="head")
-    flow = lambda p: G(p.x * 3, -0.5, -0.8)
-    fur(c, P, N, W, 620, 0.066, rnd, flow, 0.10)
-    edge = [i for i in range(len(P)) if 0.0 < -P[i].y < 0.055 and P[i].z < 1.84 or P[i].z < 1.63]
-    fur(c, [P[i] for i in edge], [N[i] for i in edge], [W[i] for i in edge], 200, 0.060, rnd, lambda p: G(p.x * 2, -0.9, 0.2), 0.22, lambda p, n: shade(PALE, 0.55 + 0.4 * noise.noise(p * 20)))
-    # The mantle: lies on the shoulders, tied to the chest
-    s0 = len(c.b.v)
-    cape = lambda u, v: G(math.sin((0.5 - u) * 5.7 + math.pi) * (0.098 + 0.135 * v ** 0.8), 1.640 - 0.135 * v ** 1.5 - 0.02 * v * math.cos((0.5 - u) * 11), math.cos((0.5 - u) * 5.7 + math.pi) * (0.100 + 0.052 * v) - 0.018)
-    c.b.sheet(cape, 48, 12, lambda u, v: mix(BACK, FLANK, 0.3 + 0.7 * v), 0.6)
-    c.tie(lambda p: {"head": max(0.0, min(1.0, (p.z - 1.60) * 25)), "chest": 1 - max(0.0, min(1.0, (p.z - 1.60) * 25))})
-    P2, N2, W2 = c.b.v[s0:], c.b.n[s0:], c.weights[s0:]
-    fur(c, list(P2), list(N2), list(W2), 560, 0.105, rnd, lambda p: G(p.x * 3, -0.9, -p.y * 2), 0.12)
-    for s in (-1, 1):
-        root, tip = G(s * 0.070, 1.850, -0.006), G(s * 0.104, 1.972, -0.010)
+def pelt(p, n):
+    """The color of the sculpted wolfhide, for the locks that grow from it."""
+    return shade(mix((0.095, 0.086, 0.075), (0.225, 0.208, 0.184), min(1, max(0, 0.45 + 1.3 * noise.noise(p * 11)))), 0.95 + 0.6 * noise.noise(p * 26))
 
-        def cup(u, v):
-            """An ear, open to the front: u round it from one edge to the other, v from root to tip."""
-            a, wide = (u - 0.5) * 4.0, (1 - v ** 1.7) * (1 + 0.35 * math.sin(math.pi * v)) + 0.02
-            return root.lerp(tip, v) + G(0.031 * math.sin(a) * wide, -0.012 * math.cos(a) * (1 - v), -0.026 * math.cos(a) * wide + 0.010)
-        cloth_shell(c, cup, 12, 8, lambda u, v, p: shade(mix(FLANK, BACK, 0.3 + 0.7 * v), 0.9 + 0.5 * noise.noise(p * 40)), of("skin", (0.095, 0.058, 0.050)), 0.0045, "head", G(0, 0, -1))
-        for k in range(6):  # tufts inside
-            lock(c, cup(0.5 + (k - 2.5) * 0.12, 0.10) + G(0, 0, 0.004), G(0, 0.1, 1), G(s * (k - 2.5) * 0.10, 1, 0.15).normalized(), 0.060, 0.0062, shade(FLANK, 0.8), PALE, "head", rnd)
+
+def tufts():
+    """What stands out from the sculpted wolfhide: locks of fur on the shoulders and along the hems, and the cord that laces it."""
+    c, rnd = piece("fur_jerkin"), random.Random(8)
+    v, f, weights = worn_over("jerkin")
+    tree, n = BVHTree.FromPolygons(v, f), [G(0, 0, 0) for _ in v]
+    for q in f:
+        k = (v[q[1]] - v[q[0]]).cross(v[q[2]] - v[q[0]])
+        for i in q:
+            n[i] = n[i] + k
+    spots = {"mantle": [], "chest": [], "skirt": []}
+    for i, p in enumerate(v):
+        n[i] = n[i].normalized()
+        out = (p - G(0, min(p.z, 1.46), 0)).normalized()
+        if n[i].dot(out) < 0.25 or (p.y < 0 and abs(p.x) < 0.045 and p.z < 1.48):
+            continue
+        hit = tree.ray_cast(p + n[i] * 0.004, n[i], 0.05)[0]
+        if hit:  # under a fold
+            continue
+        where = "mantle" if p.z > 1.42 else "chest" if p.z > 1.275 else "skirt" if p.z < 1.035 else None
+        if where == "chest" and abs(p.x) > 0.150:  # it would only stick out into the armhole
+            continue
+        if where:
+            spots[where].append(i)
+    for where, count, length, flow in (
+        ("mantle", 620, 0.080, lambda p: G(p.x * 3, -0.9, -p.y * 2)), ("chest", 170, 0.058, lambda p: G(0, -1, 0)), ("skirt", 300, 0.062, lambda p: G(p.x * 0.4, -1, -p.y * 0.4))):
+        s = spots[where]
+        fur(c, [v[i] for i in s], [n[i] for i in s], [weights[i] for i in s], count, length, rnd, flow, 0.05, pelt, 0.036)
+
+    near = KDTree(len(v))
+    for i, p in enumerate(v):
+        near.insert(p, i)
+    near.balance()
+
+    def on(x, y):
+        hit = tree.ray_cast(G(x, y, 1), G(0, 0, -1))[0]
+        return G(x, y, (-hit.y if hit else 0.12) + 0.004)
+    cord, rows = shade(OLD_LEATHER, 2.6), [1.125 + 0.044 * k for k in range(8)]
+    for a, b in zip(rows, rows[1:]):
+        for s in (-1, 1):
+            path = [on(s * 0.024 * (1 - 2 * t), a + (b - a) * t) + G(0, 0, 0.003 * (1 + s) * math.sin(t * math.pi)) for t in (k / 6 for k in range(7))]
+            c.b.tube(path, [0.0030] * 7, 5, cord)
+    for y in rows:
+        for s in (-1, 1):
+            c.b.tube([on(s * 0.024, y) + G(math.cos(k / 8 * math.tau) * 0.006, math.sin(k / 8 * math.tau) * 0.006, 0) for k in range(9)], [0.0018] * 9, 4, BRASS)
+    c.tie(lambda p: weights[near.find(p)[1]])
 
 
 def helm():
@@ -1558,24 +1658,24 @@ def helm():
     c = piece("helm")
     cz = -0.014
     A = [k / 24 * math.tau for k in range(25)]
-    dome = lambda u, v: G(math.sin(-u * math.tau) * 0.108 * math.sin(v * math.pi / 2), 1.800 + 0.128 * math.cos(v * math.pi / 2) ** 0.92, cz + math.cos(-u * math.tau) * 0.126 * math.sin(v * math.pi / 2))
+    dome = lambda u, v: G(math.sin(-u * math.tau) * 0.099 * math.sin(v * math.pi / 2), 1.800 + 0.117 * math.cos(v * math.pi / 2) ** 0.92, cz + math.cos(-u * math.tau) * 0.119 * math.sin(v * math.pi / 2))
     c.b.sheet(dome, 24, 8, STEEL, 0.55)
-    rim = lambda y, o: [G(math.sin(a) * (0.108 + o), y, cz + math.cos(a) * (0.126 + o)) for a in A]
+    rim = lambda y, o: [G(math.sin(a) * (0.099 + o), y, cz + math.cos(a) * (0.119 + o)) for a in A]
     out = [G(math.sin(a), 0, math.cos(a)) for a in A]
     band(c, rim(1.800, 0.004), out, 0.034, shade(STEEL, 0.75), "head", UP)
     for turn in (0, math.pi / 2):  # straps over the crown
-        arc = [G(math.sin(t) * 0.111 * math.sin(turn), 1.800 + 0.131 * math.cos(t), cz + math.sin(t) * 0.129 * math.cos(turn)) for t in [(-0.5 + k / 14) * math.pi for k in range(15)]]
+        arc = [G(math.sin(t) * 0.102 * math.sin(turn), 1.800 + 0.120 * math.cos(t), cz + math.sin(t) * 0.122 * math.cos(turn)) for t in [(-0.5 + k / 14) * math.pi for k in range(15)]]
         nr = [(p - G(0, 1.79, cz)).normalized() for p in arc]
         band(c, arc, nr, 0.026, shade(STEEL, 0.75), "head")
     for k in range(12):
         a = k / 12 * math.tau
-        c.lump((math.sin(a) * 0.115, 1.800, cz + math.cos(a) * 0.133), (0.0055, 0.0055, 0.0055), BRASS, "head", 4, 6)
-    cloth_shell(c, lambda u, v: G((u - 0.5) * (0.034 - 0.014 * v + 0.010 * max(0, v - 0.75) * 4), 1.815 - 0.092 * v, 0.120 + 0.022 * v + 0.006 * (1 - abs(u - 0.5) * 2)), 4, 6, STEEL, DARK_STEEL, 0.005, "head", G(0, 0, 1))
+        c.lump((math.sin(a) * 0.106, 1.800, cz + math.cos(a) * 0.126), (0.0055, 0.0055, 0.0055), BRASS, "head", 4, 6)
+    cloth_shell(c, lambda u, v: G((u - 0.5) * (0.034 - 0.014 * v + 0.010 * max(0, v - 0.75) * 4), 1.815 - 0.092 * v, 0.113 + 0.017 * v + 0.006 * (1 - abs(u - 0.5) * 2)), 4, 6, STEEL, DARK_STEEL, 0.005, "head", G(0, 0, 1))
     for s in (-1, 1):
         def cheek(u, v, s=s):
             """Hangs from the rim over the ear, and is cut away in front for the mouth."""
             a = s * (0.74 + 0.20 * v + (0.60 - 0.18 * v * v) * u)
-            return G(math.sin(a) * (0.116 - 0.008 * v), 1.795 - (0.122 - 0.035 * abs(u - 0.35)) * v, cz + math.cos(a) * (0.133 - 0.014 * v))
+            return G(math.sin(a) * (0.106 - 0.012 * v), 1.795 - (0.122 - 0.035 * abs(u - 0.35)) * v, cz + math.cos(a) * (0.125 - 0.012 * v))
         cloth_shell(c, cheek, 7, 7, lambda u, v, p: shade(STEEL, (0.95 + 0.5 * noise.noise(p * 20)) * (1.3 if v > 0.95 or u in (0, 1) else 1)), DARK_STEEL, 0.004, "head", G(s, 0, 0.3))
         for u in (0.2, 0.8):
             q = cheek(u, 0.16)
@@ -1583,9 +1683,9 @@ def helm():
     c.tie("head")
 
     def curtain(u, v):
-        a = (0.5 - u) * 4.3 + math.pi
+        a = (0.5 - u) * 3.5 + math.pi
         fold = 0.0045 * math.sin(a * 11) * v
-        return G(math.sin(a) * (0.106 + 0.050 * v * v + fold), 1.790 - 0.235 * v, cz + math.cos(a) * (0.118 + 0.012 * v + fold))
+        return G(math.sin(a) * (0.098 + 0.056 * v * v + fold), 1.790 - 0.235 * v, cz + math.cos(a) * (0.113 + 0.017 * v + fold))
     mail(c, curtain, 44, 12, RINGS, lambda p: {"head": 1 - (t := max(0.0, min(0.7, (1.68 - p.z) * 7))), "chest": t})
 
 
@@ -1823,9 +1923,7 @@ def scabbard(place, name):
     for y in (0.235, 0.590):
         iron(y - 0.015, y + 0.015, 0.0052, OLD_LEATHER)
         iron(y - 0.004, y + 0.004, 0.0068, LEATHER)
-    if h.bone == "chest":
-        baldric(h.c, 0.046, 0.036, LEATHER)
-    else:
+    if h.bone != "chest":
         for y in (0.15, 0.24):
             h.rod([(0, y), (0.05, y - 0.02), (0.075, y - 0.035)], [0.012, 0.012, 0.012], LEATHER, 6)
         h.done()
@@ -1907,10 +2005,8 @@ def satchel():
 def amulet(over):
     """The Morvane Amulet on its chain, lying on top of whatever is worn on the chest."""
     c = piece(f"amulet_{over}")
-    under = Builder()
-    for p in ("clothes", over):
-        under.add(PIECES[p].b.v, PIECES[p].b.c, PIECES[p].b.n, PIECES[p].b.f)
-    tree = BVHTree.FromPolygons(under.v, under.f)
+    v, f, _ = worn_over(over)
+    tree = BVHTree.FromPolygons(v, f)
 
     def on(x, y, off=0.006):
         hit = tree.ray_cast(G(x, y, 1), G(0, 0, -1))[0]
@@ -2034,13 +2130,11 @@ def quiver(name, bone, at, along, edge):
             for s in (1, -1):
                 h.c.b.add(pts, tone, [out * s] * 10, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2)[::s] for i in range(4)])
     h.done()
-    if bone == "chest":
-        baldric(h.c, 0.050, 0.026, OLD_LEATHER)
 
 
 def main():
     noise.seed_set(1)
-    for make in (face, hair, clothes, vest, jerkin, plate, hood, helm):
+    for make in (hair, clothes, vest, plate, helm):
         make()
     for make, name in ((worn_blade, "worn_blade"), (iron_blade, "iron_blade"), (axe, "axe")):
         make(FIST, name)
@@ -2057,15 +2151,22 @@ def main():
     bow()
     quiver("quiver", "chest", (0.105, 1.135, -0.262), (-0.32, 0.95, 0.03), (1, 0, 0))
     quiver("quiver_hip", "hips", (-0.205, 0.79, -0.02), (0.10, 0.90, -0.38), (1, 0, 0))
+    girdle("plate", 1.072, 0.046, LEATHER)
+    girdle("jerkin", 1.072, 0.050, LEATHER)
     for worn in ("vest", "jerkin", "plate"):
         amulet(worn)
+        baldric("strap", worn, 0.036, LEATHER)
+        baldric("cord", worn, 0.026, OLD_LEATHER)
+    tufts()
     for c in PIECES.values():  # the neck is drawn long, so the head comes down onto the shoulders
         for k, w in enumerate(c.weights):
             c.b.v[k] = c.b.v[k] - UP * 0.030 * (w.get("head", 0) + sum(x for bone, x in w.items() if bone in FACIAL) + 0.6 * w.get("neck", 0))
     for name, c in PIECES.items():
         assert len(c.weights) == len(c.b.v), name
         c.b.occlude(ground=False, reach=0.22, floor=0.5)
-    export_parts(out_dir(""), "hero", {k: (c.b, c.weights) for k, c in PIECES.items()}, BONES + FACE_BONES)
+    # The clothes, vest and plate drawn here are only what the other pieces are fitted to: the ones he wears are sculpted.
+    worn = {k: (c.b, c.weights) for k, c in PIECES.items() if k not in ("clothes", "vest", "plate")}
+    export_parts(out_dir(""), "hero", worn, BONES + HERO_FACE, made=["hero_face", "hero_clothes", "hero_vest", "hero_jerkin", "hero_plate"])
 
 
 if __name__ == "__main__":

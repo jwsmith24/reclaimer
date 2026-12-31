@@ -4,7 +4,7 @@
 import type { Saying } from '../core/config';
 import { controller } from './controller';
 import { setUi, uiStore } from './store';
-import { play, rush } from './audio/sound';
+import { play, rush, tear } from './audio/sound';
 
 /** You come in while he is busy writing, he says one thing after another, and then there is the way through. */
 export type Beat = 'enter' | Saying | 'through';
@@ -26,7 +26,7 @@ export function toBeat(opening: Beat | null) {
   if (uiStore.get().opening === opening) return;
   since = performance.now();
   setUi({ opening });
-  if (opening === 'gate') play('ward', { volume: 0.7, pitch: 0.8, delay: OPENING.waves });
+  if (opening === 'gate') tear(0.7, OPENING.waves);
   if (opening === 'bottle') play('take', { volume: 0.4, delay: 0.8 });
   if (opening === 'through') hush = rush(OPENING.stars, OPENING.over);
 }

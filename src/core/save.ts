@@ -7,12 +7,12 @@ import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isGear, isRelic, isStored, STORED, S
 import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares, ZoneId } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 /**
  * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
  * learn and nobody had ordered anything, and there is no making this game of that. In 7, Crafting was
  * Leatherworking, the tomb held an amulet, and home only wanted heartwood.
- * In 8, the Dark Iron Blade was the Broad Blade. Up to 11 there was only the forest.
+ * In 8, the Dark Iron Blade was the Broad Blade. Up to 11 there was only the forest. Up to 12 there was a Wolfhide Helmet.
  */
 const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
   7: (old) => {
@@ -33,6 +33,13 @@ const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, u
     return { ...next, sent: { ...next.sent, redcap: 3 }, hero: { ...next.hero, upgrades: [...arr(next.hero.upgrades), 'thirstyFlask'] } };
   },
   11: (old) => ({ ...old, zone: 'thornwood' }),
+  // Whoever has one, worn, in the bag or in a lost pack, gets back the pelts it was made of. The helmets themselves are left out below.
+  12: (old) => {
+    const [hero, stash] = [obj(old.hero), obj(old.stash)];
+    const held = [...arr(hero.bag), ...arr(old.packs).flatMap((p) => arr(obj(p).items))].filter((x) => obj(x).item === 'wolfhideHelmet').length;
+    const helmets = held + (obj(hero.equipment).head === 'wolfhideHelmet' ? 1 : 0);
+    return { ...old, stash: { ...stash, pelt: int(stash.pelt) + helmets * 3 } };
+  },
   9: (old) => {
     // Burning the goblins' totem used to end them for good.
     const dead = Object.entries((old.dead ?? {}) as Record<string, unknown>).filter(([id]) => !id.startsWith('clearing-') || !arr(old.jobs).includes('goblin-totem'));

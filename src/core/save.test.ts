@@ -191,6 +191,17 @@ describe('reading a save', () => {
     expect(readSave({ ...old, built: ['forge'], hero: now.hero }, cfg)).toMatchObject({ sent: { redcap: 0 }, hero: { upgrades: [] } });
   });
 
+  it('gives back the pelts of every Wolfhide Helmet', () => {
+    const now = at(START).game.save();
+    const helmet = { item: 'wolfhideHelmet', count: 1 };
+    const pack = (n: number, items: object[]) => ({ id: `bag-${n}`, pos: { x: 0, z: 0 }, items, droppedAt: 0 });
+    const old = { ...now, version: 12, stash: { pelt: 2 }, packs: [pack(1, [helmet, { item: 'ore', count: 2 }]), pack(2, [helmet])], hero: { ...now.hero, bag: [helmet, { item: 'wood', count: 4 }], equipment: { head: 'wolfhideHelmet', chest: 'wolfhideJerkin' }, made: ['wolfhideHelmet', 'wolfhideJerkin'] } };
+    const save = readSave(old, cfg) as Save;
+    expect(save).toMatchObject({ version: SAVE_VERSION, stash: { pelt: 14 }, hero: { equipment: { head: null, chest: 'wolfhideJerkin' }, made: ['wolfhideJerkin'] } });
+    expect(save.hero.bag.slice(0, 2)).toEqual([null, { item: 'wood', count: 4 }]);
+    expect(save.packs.map((p) => p.items)).toEqual([[{ item: 'ore', count: 2 }]]);
+  });
+
   it('makes do with a broken one', () => {
     const save = readSave(
       {

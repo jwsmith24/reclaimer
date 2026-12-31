@@ -503,16 +503,6 @@ export function HelmetIcon() {
   );
 }
 
-/** A fur hood with wolf ears. */
-export function WolfHoodIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M4 2 L9 6 L15 6 L20 2 L20 12 Q20 21 12 22 Q4 21 4 12 Z" fill="#8a8d92" stroke="#4a4038" strokeWidth="1" />
-      <path d="M8 12 Q12 8 16 12 L15 18 Q12 20 9 18 Z" fill="#2c2620" />
-    </svg>
-  );
-}
-
 /** A bent belt buckle, green and brown with age. */
 export function BuckleIcon() {
   return (
