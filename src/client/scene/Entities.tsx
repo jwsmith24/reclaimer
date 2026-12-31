@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { EnemyEntity, EnemyType, Entity, NodeEntity, PlayerEntity, StructureKind } from '../../core/types';
@@ -14,6 +14,8 @@ import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
 import { ForestModel, light, SHADED } from './Forest';
 import { Glowcaps } from './Mine';
+import { useGltf } from './assets';
+import { heapOf, loosePieces, oreIn, oreLook, spentOf, type OreKind } from './ore';
 import { nodeTurn } from './Work';
 import { FlaskAtWork } from './Flask';
 import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, ROD_END, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
@@ -786,55 +788,55 @@ function EnemyModel({ id }: { id: string }) {
 // --------------------------------------------------------------------------
 // Gathering nodes
 
-/** Iron ore: near-black and heavy, darker than the plain rock it sits in, with rust where the rain gets at it. No shine: it turned whole faces white. */
-const ORE = new THREE.MeshLambertMaterial({ flatShading: true });
-const IRON = new THREE.Color('#3d3f44');
-const IRON_RUST = new THREE.Color('#44291d');
-/** Dark iron shows blue in the dark, so it is known from a way off. */
-const DARK_ORE = new THREE.MeshLambertMaterial({ flatShading: true, emissive: '#1d2f66', emissiveIntensity: 0.55 });
-/** Ember is still hot in the middle. */
-const EMBER_ORE = new THREE.MeshLambertMaterial({ flatShading: true, emissive: '#a8320a', emissiveIntensity: 0.6 });
-const EMBER = new THREE.Color('#4a2418');
-const DARK_IRON = new THREE.Color('#2b3142');
-const ORE_LUMP = new THREE.DodecahedronGeometry(0.24);
-
-/** Lumps of ore, each dropped straight down onto the rock so that none float. */
-function oreLumps(count: number, turn: number, rocks: THREE.Object3D, kind: NodeEntity['nodeType']) {
-  const lumps = new THREE.InstancedMesh(ORE_LUMP, kind === 'ember' ? EMBER_ORE : kind === 'darkIron' ? DARK_ORE : ORE, count);
-  const o = new THREE.Object3D();
-  const ray = new THREE.Raycaster();
-  const down = new THREE.Vector3(0, -1, 0);
-  const parent = rocks.parent!;
-  parent.updateWorldMatrix(true, true);
-  for (let i = 0; i < count; i++) {
-    const out = 0.3 + (i % 3) * 0.32;
-    o.position.set(Math.sin(i * 2.4 + turn) * out, 10, Math.cos(i * 2.4 + turn) * out);
-    ray.set(parent.localToWorld(o.position.clone()), down);
-    const [hit] = ray.intersectObject(rocks, true);
-    o.position.y = hit ? parent.worldToLocal(hit.point.clone()).y + 0.06 : 0.25;
-    o.rotation.set(i, i * 0.5, 0.4);
-    o.scale.set(1, 1.25, 0.9).multiplyScalar(i % 2 ? 1.125 : 0.875);
-    o.updateMatrix();
-    lumps.setMatrixAt(i, o.matrix);
-    lumps.setColorAt(i, kind === 'ember' ? EMBER : kind === 'darkIron' ? DARK_IRON : i % 5 === 3 ? IRON_RUST : IRON);
-  }
-  lumps.computeBoundingSphere();
-  lumps.castShadow = true;
-  return lumps;
+/** A heap of ore. `mined` is what `NodeModel` needs in order to take pieces off it. */
+function OreModel({ kind, rot, scale, full, depleted, mined }: { kind: OreKind; rot: number; scale: number; full: RefObject<THREE.Group | null>; depleted: RefObject<THREE.Group | null>; mined: RefObject<Mined | null> }) {
+  const gltf = useGltf(`ore/${kind}.glb`);
+  const heap = useRef<THREE.Mesh>(null);
+  const pieces = useMemo(() => loosePieces(gltf, kind), [gltf, kind]);
+  useLayoutEffect(() => {
+    let was = 1;
+    mined.current = (left) => {
+      if (left === was) return;
+      was = left;
+      pieces.count = Math.ceil(pieces.instanceMatrix.count * left);
+      // The heap itself goes down with it.
+      full.current?.scale.setY(0.7 + 0.3 * left);
+      // What is hot cools as it goes, but never quite while there is any left.
+      const lit = !!(pieces.material as THREE.Material).userData.lit;
+      if (kind === 'ember') pieces.material = heap.current!.material = oreLook(gltf, kind, 0.4 + 0.6 * left, lit);
+    };
+    return () => {
+      mined.current = null;
+      pieces.dispose();
+    };
+  }, [gltf, kind, pieces, mined, full]);
+  return (
+    <group rotation={[0, rot, 0]} scale={scale}>
+      <group ref={full}>
+        <mesh ref={heap} geometry={heapOf(gltf)} material={oreLook(gltf, kind, 1)} castShadow receiveShadow />
+        <primitive object={pieces} />
+      </group>
+      <group ref={depleted}>
+        <mesh geometry={spentOf(gltf)} material={oreLook(gltf, kind, 0)} castShadow receiveShadow />
+      </group>
+    </group>
+  );
 }
+/** Shows a heap with so much of its ore left (0 to 1). */
+type Mined = (left: number) => void;
 
 function NodeModel({ id }: { id: string }) {
   const node = get(id) as NodeEntity;
   const group = useRef<THREE.Group>(null);
   const full = useRef<THREE.Group>(null);
   const depleted = useRef<THREE.Group>(null);
-  const rocks = useRef<THREE.Group>(null);
+  const mined = useRef<Mined>(null);
   const { x, z } = node.pos;
-  const vein = node.nodeType === 'richOre' || node.nodeType === 'darkIron' || node.nodeType === 'ember';
+  const ore = oreIn(node.nodeType);
   const y = h(x, z);
   const rot = nodeTurn(x, z);
-  /** The last blow: when, from where, and how much of the ore is left on it. */
-  const struck = useRef({ at: -1e9, dx: 0, dz: 0, lumps: null as THREE.InstancedMesh | null, whole: 0 });
+  /** The last blow: when, and from where. */
+  const struck = useRef({ at: -1e9, dx: 0, dz: 0 });
   useEffect(
     () =>
       onGameEvent((e) => {
@@ -843,22 +845,11 @@ function NodeModel({ id }: { id: string }) {
         const far = Math.hypot(x - controller.pos.x, z - controller.pos.z) || 1;
         Object.assign(k, { at: performance.now(), dx: (x - controller.pos.x) / far, dz: (z - controller.pos.z) / far });
         const done = gameStore.get()?.struck[id] ?? 1;
-        if (k.lumps) k.lumps.count = Math.ceil((k.whole * e.left) / (e.left + done));
+        mined.current?.(e.left / (e.left + done));
       }),
     [id, x, z],
   );
   useEffect(() => overlay.setPosition(id, x, y, z), [id, x, y, z]);
-  useLayoutEffect(() => {
-    if (!rocks.current) return;
-    const lumps = oreLumps(vein ? 12 : 9, rot, rocks.current, node.nodeType);
-    const parent = full.current!;
-    parent.add(lumps);
-    Object.assign(struck.current, { lumps, whole: lumps.count });
-    return () => {
-      parent.remove(lumps);
-      lumps.dispose();
-    };
-  }, [node.nodeType, vein, rot]);
   const lit = useRef(false);
   const shaded = useRef(true);
   // It only moves when it is struck. How many times it has been put in place since: frames won't do, as none are drawn while loading.
@@ -876,7 +867,7 @@ function NodeModel({ id }: { id: string }) {
     const jolt = since < 0.6 ? Math.exp(-since * 7) * Math.cos(since * 38) * (node.nodeType === 'tree' ? 0.05 : 0.03) : 0;
     group.current?.rotation.set(k.dz * jolt, 0, -k.dx * jolt);
     if (jolt) settled.current = 0;
-    if (!ready && k.lumps) k.lumps.count = k.whole;
+    if (!ready) mined.current?.(1);
     if (full.current) full.current.visible = ready;
     if (depleted.current) depleted.current.visible = !ready;
     // Young pines are many, and most of their shadows fall where nobody is looking.
@@ -901,18 +892,15 @@ function NodeModel({ id }: { id: string }) {
           </group>
         </>
       )}
-      {(node.nodeType === 'rock' || vein) && (
-        <>
-          <group ref={full} scale={(vein ? 1.4 : 1) * (0.85 + 0.3 * Math.abs(rot / (Math.PI * 2)))}>
-            <group ref={rocks}>
-              <ForestModel name="rock_a" rotation={[0, rot, 0]} />
-              <ForestModel name="rock_b" position={[0.7, 0, -0.8]} rotation={[0, rot + 1, 0]} />
-            </group>
-          </group>
-          <group ref={depleted}>
-            <ForestModel name="rock_c" scale={0.7} rotation={[0, rot, 0]} />
-          </group>
-        </>
+      {ore && (
+        <OreModel
+          kind={ore}
+          rot={rot}
+          scale={(node.nodeType === 'rock' ? 1.05 : 1.45) * (0.85 + 0.3 * Math.abs(rot / (Math.PI * 2)))}
+          full={full}
+          depleted={depleted}
+          mined={mined}
+        />
       )}
       {node.nodeType === 'herb' && (
         <>
