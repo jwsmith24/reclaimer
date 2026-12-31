@@ -167,6 +167,29 @@ export const HeavySwingIcon = draw(
     <path d="M10.8 18 L7.6 17.4 L8.8 19.6 L4 20.4 L9 21.4 L10.8 23 L12.6 21.4 L18.6 21.6 L14 19.6 L16.6 16.8 L12.8 18 Z" fill="#e8b04a" />
   </g>,
 );
+/** An arrow through a boot. */
+export const PinningShotIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M7 6 H14 V14 L20 16.6 Q21.6 18 21 20.6 H7 Z" fill="#8a5f3a" />
+    <path d="M6.4 20.4 H21.4 V22.4 H6.4 Z" fill="#4a3019" />
+    <path d="M6.4 5 H14.6 V8 H6.4 Z" fill="#c79b70" />
+    <path d="M22 2 L10.6 15.4" stroke={INK} strokeWidth="3" />
+    <path d="M22 2 L10.6 15.4" stroke="#c9a36a" strokeWidth="1.6" />
+    <path d="M8.4 18 L9 13.4 L12.6 16.4 Z" fill="#eef1f4" />
+    <path d="M19.4 2 L22.6 1.4 L22.2 4.6 L19.4 6.2 L18 5 Z" fill="#eef1f4" />
+  </g>,
+);
+/** An arrow, dead center. */
+export const FocusedShotIcon = draw(
+  <g>
+    <circle cx="14.6" cy="9.4" r="7.6" fill="#e8dcc0" stroke={INK} strokeWidth="0.9" />
+    <circle cx="14.6" cy="9.4" r="4.9" fill="#b3372b" />
+    <circle cx="14.6" cy="9.4" r="2.2" fill="#e8b04a" />
+    <path d="M3 21 L14.2 9.8" stroke={INK} strokeWidth="3" />
+    <path d="M3 21 L14.2 9.8" stroke="#c9a36a" strokeWidth="1.6" />
+    <path d="M2 18.4 L4.6 15.8 L5.4 18.6 L8.2 19.4 L5.6 22 L2.8 21.2 Z" fill="#eef1f4" stroke={INK} strokeWidth="0.8" />
+  </g>,
+);
 /** A roll of linen. */
 export const BandageIcon = draw(
   <g stroke="#3b3022" strokeWidth="0.9">

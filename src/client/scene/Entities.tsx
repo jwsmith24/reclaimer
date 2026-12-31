@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { EnemyEntity, EnemyType, Entity, NodeEntity, PlayerEntity, StructureKind } from '../../core/types';
+import type { EnemyEntity, EnemyType, Entity, NodeEntity, PlayerEntity, StructureKind, Wielded } from '../../core/types';
 import type { EnemySpecialConfig } from '../../core/config';
 import { footstep, heavyStep, picking } from '../audio/effects';
 import { ARRIVAL, controller } from '../controller';
@@ -85,9 +85,9 @@ function laboring(p: PlayerEntity): Labor | null {
 }
 
 /** The blow each ability strikes, by its name in the combat events. Anything else is a plain slash. */
-const { strike, hamstring, heavySwing, kick, shoot } = config.abilities.abilities;
+const { strike, hamstring, heavySwing, kick, shoot, pinningShot, focusedShot } = config.abilities.abilities;
 /** What the damage an arrow does goes by, whoever shot it. */
-const ARROWS = new Set([shoot.name, ...Object.values(config.enemies.types).flatMap((t) => (t.specials ?? []).filter((s) => s.arrowSpeed).map((s) => s.name))]);
+const ARROWS = new Set([shoot.name, pinningShot.name, focusedShot.name, ...Object.values(config.enemies.types).flatMap((t) => (t.specials ?? []).filter((s) => s.arrowSpeed).map((s) => s.name))]);
 const SWINGS_OF: Record<string, Swing[] | undefined> = {
   [strike.name]: ['combo', 'lunge', 'spin'],
   [hamstring.name]: ['low'],
@@ -153,7 +153,7 @@ function PlayerModel({ id }: { id: string }) {
   const arrow = useArrow();
   const flask = useRef<THREE.Group>(null);
   const glow = useRef<THREE.Mesh>(null);
-  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, kneltAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'], beat: 0, lit: false });
+  const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, kneltAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, wielding: 'blade' as Wielded, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'], beat: 0, lit: false });
 
   useFrame((_, dt) => {
     const g = group.current;
@@ -233,11 +233,14 @@ function PlayerModel({ id }: { id: string }) {
     const target = p.targetId ? get(p.targetId) : undefined;
     const facingFoe = target?.type === 'enemy' && target.state !== 'dead' && Math.hypot(target.pos.x - x, target.pos.z - z) < 12;
     const windingUp = p.cast?.ability === 'heavySwing';
-    const shooting = p.cast?.ability === 'shoot';
+    const shooting = p.cast?.ability === 'shoot' || p.cast?.ability === 'focusedShot';
     const inCombat = Object.values(gameStore.get()!.entities).some(
       (e) => e.type === 'enemy' && e.targetId === id && e.state !== 'dead' && e.state !== 'reset',
     );
-    if (inCombat || windingUp || shooting || now - a.swingAt < 100 || now - a.hitAt < 100 || (facingFoe && !m.facing)) {
+    // Changing over brings out the new one, though not for good.
+    const swapped = p.wielding !== m.wielding;
+    m.wielding = p.wielding;
+    if (swapped || inCombat || windingUp || shooting || now - a.swingAt < 100 || now - a.hitAt < 100 || (facingFoe && !m.facing)) {
       m.fightAt = now;
       m.drawn = true;
       m.byHand = false;
@@ -252,11 +255,12 @@ function PlayerModel({ id }: { id: string }) {
     controller.sheathePressed = false;
     m.facing = facingFoe;
     if (uiStore.get().drawn !== m.drawn) setUi({ drawn: m.drawn });
-    // Shooting brings out the bow, and the first blow struck by hand puts the blade back in it.
-    const blow = now - a.swingAt < 100 || windingUp;
-    const onlyBow = m.byHand && m.drawn && !p.equipment.mainHand && !!p.equipment.ranged;
-    if (shooting || now - a.shotAt < 100 || (onlyBow && !blow)) m.useBow = true;
-    else if (blow || !p.equipment.ranged || (!m.drawn && m.bow === 0)) m.useBow = false;
+    m.useBow = p.wielding === 'bow' && !!p.equipment.ranged;
+    // A kick leaves the bow where it is.
+    const blow = !m.useBow && (now - a.swingAt < 100 || windingUp);
+    const shot = shooting || now - a.shotAt < 100;
+    // The blade goes away before the bow comes out, unless there is no time for it.
+    const sheathing = m.useBow && m.bow === 0 && m.draw > 0 && !shot;
     if (shooting && p.cast!.startedAt !== m.castAt) {
       m.castAt = p.cast!.startedAt;
       m.fetching = m.bow < 0.8;
@@ -265,11 +269,14 @@ function PlayerModel({ id }: { id: string }) {
     const bowOut = m.useBow && m.drawn;
     if (blow) m.bow = 0;
     else if (shooting) m.bow = m.fetching ? Math.max(m.bow, Math.min(1, drawing / FETCH)) : 1;
+    else if (now - a.shotAt < 100) m.bow = 1;
+    else if (sheathing) m.bow = 0;
     else if (bowOut) m.bow = Math.min(1, m.bow + (dt * 1000) / BOW_OUT_MS);
     else m.bow = Math.max(0, m.bow - (dt * 1000) / BOW_AWAY_MS);
     const aim = !shooting ? null : m.fetching ? Math.max(0, (drawing - FETCH) / (1 - FETCH)) : 0.08 + 0.92 * drawing;
     // A blow can't wait for the draw to finish.
-    if (m.useBow || m.bow > 0) m.draw = 0;
+    if (sheathing) m.draw = Math.max(0, m.draw - (dt * 1000) / DRAW_IN_FIGHT_MS);
+    else if (m.useBow || m.bow > 0) m.draw = 0;
     else if (blow) m.draw = 1;
     else if (m.drawn) m.draw = Math.min(1, m.draw + (dt * 1000) / (inCombat ? DRAW_IN_FIGHT_MS : DRAW_MS));
     else m.draw = Math.max(0, m.draw - (dt * 1000) / SHEATHE_MS);

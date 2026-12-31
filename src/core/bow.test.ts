@@ -39,6 +39,7 @@ function setup() {
     const wolf = enemy('pack-a-wolf-0');
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && e !== wolf) e.state = 'dead';
     p.equipment.ranged = 'huntersBow';
+    p.wielding = 'bow';
     stand(wolf.pos.x, wolf.pos.z - gap);
     return wolf;
   };
@@ -210,6 +211,7 @@ describe('the mine', () => {
     const { game, advance, p, stand, enemy } = inside();
     const spider = enemy('spider-0');
     p.equipment.ranged = 'huntersBow';
+    p.wielding = 'bow';
     p.bag[0] = { item: 'arrow', count: 5 };
     stand(spider.pos.x + 2.5, spider.pos.z - 10, 0);
     game.handle({ type: 'cast', entityId: p.id, ability: 'shoot' });
@@ -261,6 +263,7 @@ describe('the mine', () => {
     const { game, p, stand, enemy } = inside();
     const far = enemy('spider-3');
     p.equipment.ranged = 'huntersBow';
+    p.wielding = 'bow';
     p.bag[0] = { item: 'arrow', count: 5 };
     const from = { x: -308, z: 27 };
     stand(from.x, from.z, yawTo(from, far.pos));

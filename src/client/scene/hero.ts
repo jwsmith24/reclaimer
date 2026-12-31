@@ -685,6 +685,14 @@ function poseBow(r: Rig, m: HeroMotion, float: number): number {
   const loosed = m.sinceShot < LOOSED_MS ? 1 - smooth(m.sinceShot, LOOSED_MS * 0.55, LOOSED_MS) : 0;
   if (loosed > 0) act(BOW.shoot, mix(...LOOSED, m.sinceShot / LOOSED_MS), loosed);
   if (m.aim !== null) act(BOW.draw, m.aim, drawn);
+  // Kick is the one blow there is with the bow out, and takes the whole body.
+  const { kick } = SWINGS;
+  if (m.swing === 'kick' && m.sinceSwing < kick.ms) {
+    const s = m.sinceSwing;
+    const at = s < kick.landsMs ? mix(kick.from, kick.lands, s / kick.landsMs) : mix(kick.lands, kick.to, (s - kick.landsMs) / (kick.ms - kick.landsMs));
+    const k = smooth(s, -20, 60) * (1 - smooth(s, kick.ms * 0.72, kick.ms));
+    rise = mix(rise, play(r, kick.clip, at, k, { over: true }), k);
+  }
   // Turn at the waist to face the target.
   const face = clamp(m.bearing, -1.1, 1.1) * (m.aim === null ? loosed : smooth(m.aim, 0.45, 0.85));
   r.turn('hips', 0, face * 0.3);

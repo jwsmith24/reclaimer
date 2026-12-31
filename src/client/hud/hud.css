@@ -363,6 +363,20 @@ button.glow {
   background: rgba(0, 0, 0, 0.3);
 }
 
+.ability.bad-skill .ability-icon,
+.ability.bad-skill .ability-cost,
+.ability.bad-skill .ability-count {
+  filter: grayscale(1);
+  opacity: 0.35;
+}
+.ability-lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+}
+
 /* ---------------------------------------------------------------- bag */
 
 .bag-panel {
@@ -1183,6 +1197,18 @@ button.glow {
   }
 }
 /* A full action bar is wider, so it needs the room sooner. */
+@media (max-width: 1400px) {
+  :root:has(.ability.swap) .stance-bar,
+  :root:has(.ability:nth-child(7)) .stance-bar {
+    bottom: 98px;
+  }
+}
+@media (max-width: 1250px) {
+  :root:has(.ability.swap) .combat-log,
+  :root:has(.ability:nth-child(7)) .combat-log {
+    bottom: 98px;
+  }
+}
 @media (max-width: 1520px) {
   :root:has(.ability:nth-child(8)) .stance-bar {
     bottom: 98px;
@@ -1432,7 +1458,7 @@ button.tool {
 /* The skills side by side, and the chosen one's perks below */
 .skills {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
 }
 .skill {
@@ -2288,8 +2314,54 @@ button.tool {
   margin: 0 0 12px;
   font: 16px/1.5 Georgia, serif;
 }
-.ability.waystone {
+.waystone-button {
   border-color: #4fc6e6;
+}
+.quest-toggle + .waystone-button {
+  margin-left: 6px;
+  text-shadow: none;
+}
+.waystone-button.waiting {
+  opacity: 0.65;
+}
+.waystone-button.proc {
+  animation: proc 0.5s ease-in-out infinite alternate;
+}
+.ability.swap {
+  background: radial-gradient(#3d4a55, #14191e);
+}
+/* It changes the rest of the bar, so it stands apart from it. A phone has no room to spare in the row. */
+.hud:not(.touch) .ability.swap {
+  margin-right: 17px;
+}
+.hud:not(.touch) .ability.swap::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  right: -14px;
+  width: 1px;
+  background: var(--panel-edge);
+}
+.swap-other {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 4px;
+}
+.swap-other .sword-icon {
+  width: 18px;
+  height: 18px;
+}
+/* What a shot costs is there to see as well as the arrows left. */
+.ability-cost + .ability-count {
+  top: 2px;
+  bottom: auto;
 }
 
 /* ----------------------------------------------------------- quests */

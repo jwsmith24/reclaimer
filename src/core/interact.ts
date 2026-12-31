@@ -36,11 +36,24 @@ export function canFellOldTrees(p: PlayerEntity, cfg: GameConfig): boolean {
   return axeTier(p, cfg) >= (cfg.nodes.oldTree.axeTier ?? 1);
 }
 
-/** True when an ability is yours to use: either everyone has it, or you are wearing the gear that grants it. */
+/** True when what you wear lets you use an ability: most need nothing, some a bow, and some the very thing that grants them. It may still take more skill: see `lockedBy`. */
 export function hasAbility(equipment: PlayerEntity['equipment'], id: AbilityId, cfg: GameConfig): boolean {
+  const { weaponSlot } = cfg.abilities.abilities[id];
+  if (weaponSlot) return !!equipment[weaponSlot];
   if (!Object.values(cfg.items.gear).some((g) => g.grants === id)) return true;
   return Object.values(equipment).some((g) => g && cfg.items.gear[g].grants === id);
 }
+
+/** True when an ability is there to use right now: what you wear lets you, and it goes with the weapon that is out. */
+export function atHand(p: PlayerEntity, id: AbilityId, cfg: GameConfig): boolean {
+  const { weapon } = cfg.abilities.abilities[id];
+  return hasAbility(p.equipment, id, cfg) && (!weapon || weapon === p.wielding);
+}
+
+/** True when the bow is out and an enemy that is after you is close enough for a blade. */
+export const crowded = (entities: Record<string, Entity>, p: PlayerEntity, cfg: GameConfig): boolean =>
+  p.wielding === 'bow' &&
+  Object.values(entities).some((e) => e.type === 'enemy' && e.targetId === p.id && (e.state === 'chase' || e.state === 'attack') && dist(e.pos, p.pos) - radiusOf(e, cfg) - radiusOf(p, cfg) <= cfg.player.meleeRange);
 
 /** What one of an item breaks down into, and where that is done: iron at the forge, and the rest at the workbench. */
 export function salvageOf(item: ItemId, cfg: GameConfig): { at: ShopId; into: Partial<Record<Material, number>> } | undefined {

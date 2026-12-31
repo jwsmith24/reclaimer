@@ -35,10 +35,12 @@ All of the opening can be skipped. If you have played before in this browser, yo
 | Left click | Select a target, loot nearby corpses, or interact with a node, bag, or building |
 | Drag in the bag | Move a stack, swap two, or put one on more of the same. The right button takes half. Onto the equipment puts gear on |
 | Shift-click / Shift+E | Take everything from your corpses within 10 m, no window |
-| 1–5 | Strike, Hamstring, Heavy Swing, Bandage, Kick (interrupt) |
-| 6 | Waystone: go to camp from anywhere, and use it again at camp to go back (while wearing it) |
-| 7 | Shoot an arrow, up to 22 m (once you have a bow and arrows) |
-| 8, 9 | Health Potion, Energy Potion, while you have some |
+| Q | Swap between your blade and your bow, and the abilities on 1–3 with them |
+| 1–3 with the blade | Strike, Hamstring, Heavy Swing (from Blade level 3) |
+| 1–3 with the bow | Shoot, Pinning Shot (slows), Focused Shot (from Archery level 3), all up to 22 m |
+| 4, 5 | Kick (interrupt), Bandage |
+| 6, 7 | Health Potion, Energy Potion, while you have some |
+| T | Waystone: go to camp from anywhere, and use it again at camp to go back (while wearing it) |
 | E | Interact with the nearest thing |
 | Esc | Clear target, cancel cast, close panels |
 | M | Hex map |
@@ -93,17 +95,18 @@ You make things with your own hands: three blows of the hammer, or three stirs o
 
 ### Skills
 
-There are four, and you get better at each by doing it, up to level 10: woodcutting, mining, smithing and crafting. There is none for fighting, where what you wear and what you do are all that counts.
+There are eight, and you get better at each by doing it, up to level 10: woodcutting, mining, smithing, crafting, alchemy, fishing, blade and archery.
 
 - **Tools say what you can cut, and skill says how well.** Every tree and rock takes a number of swings, fewer with a better tool. Skill never makes it fewer, or the best tools would end in a single swing. It brings luck and bigger hauls instead. What has been cut stays cut if you are called away.
+- **Blade and Archery come from kills.** Whatever lands the killing blow gets all the experience (`xp` in `enemies.json`): Blade for what is in your main hand, axes included, and Archery for a bow. Bare hands teach nothing. Level 3 brings Heavy Swing and Focused Shot (`unlock` in `abilities.json`). Other levels bring damage with that weapon, energy back for a kill with a blade, and a better chance to find arrows whole.
 - Harder work teaches more, and so does making something for the first time.
 - Every level unlocks something: a recipe, more from every tree and rock, a chance for a swing to count twice, a chance for a tree or rock to give double, a chance to use up no materials, bigger batches of arrows and potions, and so on. They are listed in `src/config/skills.json`.
 - When you gain experience, a small box shows how much, and how far off the next level is. The skills panel (K) shows everything each skill unlocks, with what you have and what comes next. Recipes you still have to find in the world stay secret there.
 
 Tips:
 
-- Abilities need your target within melee range and roughly in front of you (a 120° cone). With nothing selected, an ability picks the nearest enemy in range. Auto-attack runs whenever you are in range and facing your target.
-- Moving cancels Shoot, Bandage, and work of any kind, but not Heavy Swing. Taking damage breaks work and Bandage.
+- Abilities need your target within melee range and roughly in front of you (a 120° cone). With nothing selected, an ability picks the nearest enemy in range. Auto-attack runs whenever your blade is out and you are in range and facing your target.
+- Moving cancels Shoot, Focused Shot, Bandage, and work of any kind, but not Heavy Swing. Taking damage breaks work and Bandage.
 - Bandages are made at the workbench, three at a time, out of two herbs and a pelt, and Bandage uses one from your bag. Potions are made in the Thirsty Flask, which the mage sends you for three redcaps. It is under what you wear (F), and works anywhere, though away from camp only on what is in your bag. It makes two at a time to begin with, out of a herb and two mushrooms: redcaps, which grow at the foot of old pines deep in the Thornwood, make Health Potions, and glowcaps, from the old mine, make Energy Potions. One gives back 30% of your health or energy at once, even in a fight, and then neither can be drunk for 30 seconds. A Dark Iron Stopper for the flask, from the forge, makes that 45%, and Alchemy shortens the wait. The chest takes materials, cooked food, bandages and potions. At the chest, click a stack to send it across, whole, by half or one at a time, or drag it to where you want it. Depositing never takes your gear. What you are wearing can't be broken down: take it off first.
 - Wolves and goblins can drop herbs, wolf pelts, and wolf meat. Goblin archers can also drop their bow and some arrows, which is the cheap way into archery. The crypt's dead drop grave goods, which are only good for melting down. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the creature respawns.
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
@@ -116,7 +119,7 @@ Tips:
 - To fish, make a rod at the workbench, stand at the water and press E (or the button, or tap the water). When the float goes under, press again within two seconds. Nothing ever gets away: too soon or too late only means waiting for another bite, with the line still out. Half of what would be trout are mudwhiskers (`poor`), ugly bottom-feeders that taste of pond. Skill brings quicker bites, two fish at once, more moonfins, from level 5 a small `chest` now and then, and at level 10 the `lava` in the volcano's crater can be fished, for cinderbacks. Fish bite sooner where the water ripples, and there are more moonfins there. The ripples move every few minutes. Now and then what comes up is wood, or something somebody lost. It is all in `src/config/fishing.json`.
 - Two mudwhiskers make a stew, which is a light meal. Trout grills into a meal that is best for energy, and a moonfin with a herb makes the best meal there is.
 - The campfire roasts wolf meat into a meal: click it in your bag, outside a fight, for more health and faster energy for 15 minutes. Between fights you recover slowly, and half as fast again on a full stomach (`restingEnergyRegenPerSecond` and `healthRegenPercentPerSecond` in `player.json`, `restMultiplier` in `items.json`). Eating again starts the time over, except within a minute of the last meal, when it would be wasted. Dying ends it. It uses what is in your bag first, then what is in the chest.
-- Shoot takes 1.2 seconds, and moving spoils it. New arrows go in your quiver, which holds 30, then in your bag. They are used up, though each one that hits has a 20% chance to be found whole on the body. With a bow on your back, your blade hangs at your hip. The bow has a slot of its own, so your blade stays ready: the first blow in reach puts the bow away.
+- Shoot takes 1.2 seconds, and moving spoils it. New arrows go in your quiver, which holds 30, then in your bag. They are used up, though each one that hits has a 20% chance to be found whole on the body, and more with Archery. With a bow on your back, your blade hangs at your hip. The bow has a slot of its own, but which one is out is up to you: nothing swings by itself while it is the bow, and the swap button pulses when an enemy gets close.
 - Goblin archers keep their distance and shoot at where you are standing. Move while the arrow is in the air and it misses. Up close, Kick stops them drawing.
 - Mine spiders hang from the roof until you walk under them. Each usually leaves one or two silk.
 - An enemy that gives up the chase can't be hurt until it is back at its post. Then it can be fought again, at full health.

@@ -4,6 +4,7 @@
   "abilities": {
     "strike": {
       "name": "Strike",
+      "weapon": "blade",
       "key": "1",
       "description": "A strong weapon attack.",
       "energyCost": 40,
@@ -14,6 +15,7 @@
     },
     "hamstring": {
       "name": "Hamstring",
+      "weapon": "blade",
       "key": "2",
       "description": "Slows the target's movement by 50% for 8 seconds.",
       "energyCost": 15,
@@ -26,6 +28,11 @@
     },
     "heavySwing": {
       "name": "Heavy Swing",
+      "weapon": "blade",
+      "unlock": {
+        "skill": "blade",
+        "level": 3
+      },
       "key": "3",
       "description": "A slow, heavy attack for about 2.5x Strike damage. You can move while you wind up.",
       "energyCost": 60,
@@ -37,7 +44,7 @@
     },
     "bandage": {
       "name": "Bandage",
-      "key": "4",
+      "key": "5",
       "description": "Heals 40% of your health over 6 seconds. Uses 1 bandage, made at the workbench. Moving or taking damage stops it.",
       "energyCost": 0,
       "uses": "bandage",
@@ -48,7 +55,7 @@
     },
     "kick": {
       "name": "Kick",
-      "key": "5",
+      "key": "4",
       "description": "Stops an enemy cast that has a gold bar.",
       "energyCost": 10,
       "castTime": 0,
@@ -61,7 +68,7 @@
     },
     "waystone": {
       "name": "Waystone",
-      "key": "6",
+      "key": "T",
       "description": "Takes you to camp from anywhere, even underground. Use it again at camp to go back to where you were. Moving or taking damage stops it.",
       "energyCost": 0,
       "castTime": 3,
@@ -71,7 +78,7 @@
     },
     "healthPotion": {
       "name": "Health Potion",
-      "key": "8",
+      "key": "6",
       "description": "Restores {share} of your health at once, even in combat. Uses 1 health potion, from the Thirsty Flask.",
       "energyCost": 0,
       "uses": "healthPotion",
@@ -83,7 +90,7 @@
     },
     "energyPotion": {
       "name": "Energy Potion",
-      "key": "9",
+      "key": "7",
       "description": "Restores {share} of your energy at once, even in combat. Uses 1 energy potion, from the Thirsty Flask.",
       "energyCost": 0,
       "uses": "energyPotion",
@@ -95,7 +102,8 @@
     },
     "shoot": {
       "name": "Shoot",
-      "key": "7",
+      "weapon": "bow",
+      "key": "1",
       "description": "Shoots an arrow up to 22 m. Moving cancels it. You can loot some arrows back.",
       "energyCost": 15,
       "arrowCost": 1,
@@ -105,6 +113,38 @@
       "weaponMultiplier": 2.4,
       "range": 22,
       "needsTarget": true
+    },
+    "focusedShot": {
+      "name": "Focused Shot",
+      "weapon": "bow",
+      "unlock": {
+        "skill": "archery",
+        "level": 3
+      },
+      "key": "3",
+      "description": "A slow, careful shot for 2.5x Shoot damage, up to 22 m. Moving cancels it.",
+      "energyCost": 50,
+      "arrowCost": 1,
+      "castTime": 2.5,
+      "weaponSlot": "ranged",
+      "weaponMultiplier": 6,
+      "range": 22,
+      "needsTarget": true
+    },
+    "pinningShot": {
+      "name": "Pinning Shot",
+      "weapon": "bow",
+      "key": "2",
+      "description": "A quick shot that slows the target's movement by 50% for 6 seconds. You can move while you shoot it.",
+      "energyCost": 20,
+      "arrowCost": 1,
+      "castTime": 0,
+      "weaponSlot": "ranged",
+      "weaponMultiplier": 0.5,
+      "range": 22,
+      "needsTarget": true,
+      "slow": 0.5,
+      "slowDuration": 6
     }
   }
 }

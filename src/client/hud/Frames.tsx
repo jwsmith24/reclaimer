@@ -3,9 +3,9 @@ import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, PlayerEntity, StructureKind, SupplyId, UpgradeId, Wares } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isPotion, isRelic, isStored, isSupply, RELICS, SUPPLIES, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
-import { bestAxe, bestPick, pickTier, cooldownOf, fishesLava, potionShare } from '../../core/skills';
-import { autoTarget, canFellOldTrees, hasAbility, hasStrongboxKey, nearestInteraction, salvageOf, totalArmor } from '../../core/interact';
-import { WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, DarkPickaxeIcon, DoorIcon, CampBottleIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WoodIcon } from './icons';
+import { bestAxe, bestPick, pickTier, cooldownOf, fishesLava, lockedBy, potionShare } from '../../core/skills';
+import { autoTarget, canFellOldTrees, atHand, crowded, hasStrongboxKey, nearestInteraction, salvageOf, totalArmor } from '../../core/interact';
+import { FocusedShotIcon, PinningShotIcon, WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, DarkPickaxeIcon, DoorIcon, CampBottleIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, openFlask, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -83,7 +83,7 @@ export function PlayerFrame() {
             <div className="bar-text">Heat</div>
           </div>
         )}
-        <div className="weapon-line">{p.equipment.mainHand ? MAT_NAME[p.equipment.mainHand] : 'Unarmed'}</div>
+        <div className="weapon-line">{weaponOut(p) ? MAT_NAME[weaponOut(p)!] : 'Unarmed'}</div>
         <div className="auras">
           {p.auras.map((a) => (
             <span key={a.id} className={`aura ${a.id}`} data-tip={a.meal && `${a.name}\n${mealStat(a.meal)}`}>
@@ -196,6 +196,7 @@ function abilityTarget(s: GameState, id: AbilityId): EnemyEntity | null {
 function abilityProblem(s: GameState, id: AbilityId): string | null {
   const p = localPlayer(s)!;
   const ab = config.abilities.abilities[id];
+  if (lockedBy(p, id, config)) return 'skill';
   if (p.energy < ab.energyCost) return 'energy';
   if (ab.uses && !bagCount(p.bag, ab.uses)) return 'supply';
   if (ab.arrowCost && arrowsOf(p) < ab.arrowCost) return 'arrow';
@@ -205,7 +206,7 @@ function abilityProblem(s: GameState, id: AbilityId): string | null {
     if (!t) return 'target';
     const r = config.enemies.types[t.enemyType].radius + config.player.radius;
     if (dist(controller.pos, t.pos) - r > range) return 'range';
-    if (id === 'shoot' && !world.clearShot(controller.pos, t.pos)) return 'range';
+    if (ab.arrowCost && !world.clearShot(controller.pos, t.pos)) return 'range';
     // A finger on the button turns the hero to face it.
     if (!uiStore.get().touch && !isFacing(controller.pos, controller.yaw, t.pos, config.abilities.facingConeDegrees)) return 'facing';
   }
@@ -216,50 +217,102 @@ function abilityProblem(s: GameState, id: AbilityId): string | null {
 const withShare = (text: string, p: PlayerEntity) => text.replace('{share}', `${Math.round(potionShare(p, config) * 100)}%`);
 export const supplyStat = (x: SupplyId, p: PlayerEntity) => withShare(config.items.supplies[x].description, p);
 
+const weaponOut = (p: PlayerEntity) => p.equipment[p.wielding === 'bow' ? 'ranged' : 'mainHand'];
+
+/** Changes between the blade and the bow, and the abilities with them. Shows what is out, and small beside it what isn't. */
+function SwapButton() {
+  const s = useGame((x) => x);
+  const p = localPlayer(s)!;
+  const icon = (g: GearId | null) => (g ? MAT_ICON[g] : <StrikeIcon />);
+  const [out, other] = p.wielding === 'bow' ? [p.equipment.ranged, p.equipment.mainHand] : [p.equipment.mainHand, p.equipment.ranged];
+  const name = (g: GearId | null) => (g ? MAT_NAME[g] : 'Bare hands');
+  return (
+    <button
+      className={`ability swap ${crowded(s.entities, p, config) ? 'proc' : ''}`}
+      aria-label="Swap weapon"
+      {...press(() => sendIntent({ type: 'swapWeapon' }))}
+      data-tip={`Swap weapon\nOut now: ${name(out)}\nPress for: ${name(other)}`}
+    >
+      <span className="ability-icon">{icon(out)}</span>
+      <span className="swap-other">{icon(other)}</span>
+      <span className="ability-key">Q</span>
+    </button>
+  );
+}
+
 export function ActionBar() {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
-  // The core ticks often enough for the cooldowns. Every frame would be a good part of a phone's time.
-  const now = Date.now();
-  const gcdLeft = Math.max(0, p.gcdUntil - now);
-  const gcdTotal = config.abilities.gcd * 1000;
   return (
     <div className="action-bar">
-      {/* Potions only take up room while there are some to drink. */}
-      {ABILITY_ORDER.filter((id) => hasAbility(p.equipment, id, config) && (!isPotion(id) || bagCount(p.bag, id) > 0)).map((id) => {
-        const ab = config.abilities.abilities[id];
-        const problem = abilityProblem(s, id);
-        // Whichever is longer: the global cooldown or the ability's own.
-        const back = id === 'waystone' && !!s.waymark && world.inCamp(p.pos);
-        const cdLeft = back ? 0 : Math.max(0, (p.cooldowns[id] ?? 0) - now);
-        const gcd = ab.offGcd ? 0 : gcdLeft;
-        const sweep = cdLeft > gcd ? (cdLeft / (cooldownOf(p, id, config) * 1000)) * 360 : (gcd / gcdTotal) * 360;
-        // Light the button up while there is a cast to stop.
-        const t = abilityTarget(s, id);
-        const ready = !!ab.interrupts && !cdLeft && !!t?.cast?.interruptible;
-        return (
-          <button
-            key={id}
-            className={`ability ${id} ${problem ? `bad-${problem}` : ''} ${ready || back ? 'proc' : ''}`}
-            {...press(() => controller.cast(id))}
-            data-tip={`${ab.name}\n${withShare(ab.description, p)}${ab.energyCost ? `\n${ab.energyCost} energy` : ''}${ab.cooldown ? `\nCooldown: ${duration(cooldownOf(p, id, config))}` : ''}`}
-          >
-            <span className="ability-icon">{ICONS[id]}</span>
-            <span className="ability-key">{ab.key}</span>
-            {ab.energyCost > 0 && <span className="ability-cost">{ab.energyCost}</span>}
-            {ab.uses && <span className="ability-count">{bagCount(p.bag, ab.uses)}</span>}
-            {ab.arrowCost && <span className="ability-count">{arrowsOf(p)}</span>}
-            {sweep > 0 && <span className="cooldown" style={{ background: `conic-gradient(rgba(0,0,0,0.65) ${sweep}deg, transparent 0)` }} />}
-            {cdLeft > 0 && <span className="cooldown-text">{shortTime(cdLeft)}</span>}
-            <span className="ability-name">{back ? 'Go back' : ab.name}</span>
-          </button>
-        );
-      })}
+      {p.equipment.ranged && <SwapButton />}
+      {/* Potions only take up room while there are some to drink. The waystone is no use in a fight, and has a place of its own. */}
+      {ABILITY_ORDER.filter((id) => id !== 'waystone' && atHand(p, id, config) && (!isPotion(id) || bagCount(p.bag, id) > 0)).map((id) => (
+        <AbilityButton key={id} id={id} />
+      ))}
     </div>
   );
 }
 
-const ICONS: Record<AbilityId, ReactNode> = { strike: <StrikeIcon />, hamstring: <HamstringIcon />, heavySwing: <HeavySwingIcon />, bandage: <BandageIcon />, kick: <BootIcon />, waystone: <WaystoneIcon />, shoot: <BowIcon />, healthPotion: <HealthPotionIcon />, energyPotion: <EnergyPotionIcon /> };
+function AbilityButton({ id }: { id: AbilityId }) {
+  const s = useGame((x) => x);
+  const p = localPlayer(s)!;
+  // The core ticks often enough for the cooldowns. Every frame would be a good part of a phone's time.
+  const now = Date.now();
+  const ab = config.abilities.abilities[id];
+  const problem = abilityProblem(s, id);
+  const locked = lockedBy(p, id, config);
+  // Whichever is longer: the global cooldown or the ability's own.
+  const cdLeft = Math.max(0, (p.cooldowns[id] ?? 0) - now);
+  const gcd = ab.offGcd ? 0 : Math.max(0, p.gcdUntil - now);
+  const sweep = cdLeft > gcd ? (cdLeft / (cooldownOf(p, id, config) * 1000)) * 360 : (gcd / (config.abilities.gcd * 1000)) * 360;
+  // Light the button up while there is a cast to stop.
+  const ready = !!ab.interrupts && !cdLeft && !!abilityTarget(s, id)?.cast?.interruptible;
+  return (
+    <button
+      className={`ability ${id} ${problem ? `bad-${problem}` : ''} ${ready ? 'proc' : ''}`}
+      {...press(() => controller.cast(id))}
+      data-tip={`${ab.name}\n${withShare(ab.description, p)}${ab.energyCost ? `\n${ab.energyCost} energy` : ''}${ab.cooldown ? `\nCooldown: ${duration(cooldownOf(p, id, config))}` : ''}${locked ? `\nUnlocks at ${config.skills.skills[locked.skill].name} level ${locked.level}` : ''}`}
+    >
+      <span className="ability-icon">{ABILITY_ICON[id]}</span>
+      <span className="ability-key">{ab.key}</span>
+      {ab.energyCost > 0 && <span className="ability-cost">{ab.energyCost}</span>}
+      {ab.uses && <span className="ability-count">{bagCount(p.bag, ab.uses)}</span>}
+      {ab.arrowCost && <span className="ability-count">{arrowsOf(p)}</span>}
+      {locked && (
+        <span className="ability-lock">
+          <LockIcon />
+        </span>
+      )}
+      {sweep > 0 && !locked && <span className="cooldown" style={{ background: `conic-gradient(rgba(0,0,0,0.65) ${sweep}deg, transparent 0)` }} />}
+      {cdLeft > 0 && <span className="cooldown-text">{shortTime(cdLeft)}</span>}
+      <span className="ability-name">{ab.name}</span>
+    </button>
+  );
+}
+
+/** The waystone, for whoever is wearing it. It glows at camp while it would take you back out. */
+export function WaystoneButton() {
+  const s = useGame((x) => x);
+  const touch = useUi((u) => u.touch);
+  const p = localPlayer(s)!;
+  if (!atHand(p, 'waystone', config)) return null;
+  const ab = config.abilities.abilities.waystone;
+  const back = !!s.waymark && world.inCamp(p.pos);
+  const left = back ? 0 : Math.max(0, (p.cooldowns.waystone ?? 0) - Date.now());
+  return (
+    <button
+      className={`waystone-button ${back ? 'proc' : ''} ${left ? 'waiting' : ''}`}
+      aria-label="Waystone"
+      {...press(() => controller.cast('waystone'))}
+      data-tip={`${ab.name}\n${ab.description}\nCooldown: ${duration(ab.cooldown ?? 0)}`}
+    >
+      {touch ? left ? <small>{shortTime(left)}</small> : <WaystoneIcon /> : `${back ? 'Go back' : 'Waystone'} (${ab.key})${left ? ` ${shortTime(left)}` : ''}`}
+    </button>
+  );
+}
+
+export const ABILITY_ICON: Record<AbilityId, ReactNode> = { strike: <StrikeIcon />, hamstring: <HamstringIcon />, heavySwing: <HeavySwingIcon />, bandage: <BandageIcon />, kick: <BootIcon />, waystone: <WaystoneIcon />, shoot: <BowIcon />, pinningShot: <PinningShotIcon />, focusedShot: <FocusedShotIcon />, healthPotion: <HealthPotionIcon />, energyPotion: <EnergyPotionIcon /> };
 
 // --------------------------------------------------------------------------
 

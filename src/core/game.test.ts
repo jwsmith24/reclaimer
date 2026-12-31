@@ -862,6 +862,7 @@ describe('moving while casting', () => {
     s.p().maxHp = 10_000;
     s.p().hp = 9_000;
     s.p().bag[0] = { item: 'bandage', count: 1 };
+    s.p().xp.blade = 80;
     s.teleport(wolf.pos.x, wolf.pos.z - 2.5, 0);
     s.game.handle({ type: 'target', entityId: s.p().id, targetId: wolf.id });
     s.game.handle({ type: 'cast', entityId: s.p().id, ability });

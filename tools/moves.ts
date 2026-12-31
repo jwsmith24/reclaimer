@@ -27,8 +27,12 @@ const MOVES: Record<string, Move> = {
   draw: { press: 'z', every: 90 },
   strike: { press: '1', enemy: true },
   heavySwing: { press: '3', enemy: true, every: 110 },
-  kick: { press: '5', enemy: true },
-  shoot: { press: '7', enemy: true, every: 130 },
+  kick: { press: '4', enemy: true },
+  shoot: { press: '1', enemy: true, every: 130 },
+  focusedShot: { press: '3', enemy: true, every: 240 },
+  pinningShot: { press: '2', enemy: true },
+  swap: { press: 'q', every: 120 },
+  bowKick: { press: '4', enemy: true },
 };
 const FROM: Record<string, number> = { side: Math.PI / 2, front: Math.PI, back: 0 };
 
@@ -50,11 +54,15 @@ for (const name of positionals) {
   await studio({}, async (s) => {
     await s.page.setViewportSize({ width: 320, height: 320 });
     if (values.gear) await s.debug({ kind: 'equipSet', set: values.gear as DebugGearSet });
-    if (name === 'shoot') await s.debug({ kind: 'giveBow' });
+    const bow = ['shoot', 'focusedShot', 'pinningShot', 'swap', 'bowKick'].includes(name);
+    // Some moves take skill.
+    await s.debug({ kind: 'giveXp' });
+    if (bow) await s.debug({ kind: 'giveBow' });
+    if (bow && name !== 'swap') await s.page.keyboard.press('q');
     const at = { x: 0, z: 14 };
     await s.stand({ ...at, camYaw: FROM[values.from], pitch: 0.1, dist: 4 });
     await s.holdCamera();
-    if (move.enemy) await s.dummy({ x: at.x, z: at.z + (name === 'shoot' ? 12 : 2.5) });
+    if (move.enemy) await s.dummy({ x: at.x, z: at.z + (bow && name !== 'bowKick' ? 12 : 2.5) });
     await s.page.waitForTimeout(1500);
     await s.freeze();
     for (const key of move.hold ?? []) {

@@ -1,8 +1,9 @@
 // Local player controller: WoW-style keyboard and mouse input, client-side
 // movement prediction, and the orbit camera. The core validates every move.
-import { autoTarget, radiusOf, treeGap } from '../core/interact';
+import { atHand, autoTarget, radiusOf, treeGap } from '../core/interact';
 import { angleDiff, dist, forward, yawTo } from '../core/world';
 import type { AbilityId, EnemyEntity, GameState, PlayerEntity, Vec2 } from '../core/types';
+import { ABILITY_ORDER } from '../core/types';
 import { debugging, config, game, gameStore, inCamp, localPlayer, openFlask, onGameEvent, sendIntent, setUi, uiStore, world } from './store';
 
 const TURN_SPEED = 2.6; // radians per second for arrow-key turning
@@ -350,17 +351,12 @@ onGameEvent((e) => {
 // --------------------------------------------------------------------------
 // Keyboard
 
-const ABILITY_KEYS: Record<string, AbilityId> = {
-  Digit1: 'strike',
-  Digit2: 'hamstring',
-  Digit3: 'heavySwing',
-  Digit4: 'bandage',
-  Digit5: 'kick',
-  Digit6: 'waystone',
-  Digit7: 'shoot',
-  Digit8: 'healthPotion',
-  Digit9: 'energyPotion',
-};
+/** The ability on a key. Some share one, and which it is depends on the weapon that is out. */
+function abilityOn(code: string): AbilityId | undefined {
+  const p = localPlayer();
+  const key = /^(?:Digit|Key)(.)$/.exec(code)?.[1];
+  return p && key ? ABILITY_ORDER.find((id) => config.abilities.abilities[id].key === key && atHand(p, id, config)) : undefined;
+}
 
 const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
@@ -400,6 +396,9 @@ export function installKeyboard() {
         sendIntent({ type: 'cancel' });
         sendIntent({ type: 'target', targetId: null });
         return;
+      case 'KeyQ':
+        sendIntent({ type: 'swapWeapon' });
+        return;
       case 'KeyZ':
         controller.sheathePressed = true;
         return;
@@ -425,7 +424,7 @@ export function installKeyboard() {
         if (debugging) setUi({ debugOpen: !ui.debugOpen });
         return;
     }
-    const ability = ABILITY_KEYS[e.code];
+    const ability = abilityOn(e.code);
     if (ability) controller.cast(ability);
   };
   const up = (e: KeyboardEvent) => {

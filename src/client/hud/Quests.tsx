@@ -5,7 +5,7 @@ import type { Material, StructureEntity } from '../../core/types';
 import { GIFT } from '../scene/delivery';
 import { config, gameStore, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
 import { useLostPacks, whereabouts } from '../chart';
-import { MAT_ICON, MAT_NAME, partsOf } from './Frames';
+import { MAT_ICON, MAT_NAME, partsOf, WaystoneButton } from './Frames';
 import { perkShown, SKILL_ICON } from './Skills';
 
 const BANNER_MS = 3800;
@@ -213,6 +213,7 @@ export function QuestTracker() {
       <button className="quest-toggle" onClick={() => setUi({ skillsOpen: !uiStore.get().skillsOpen, panel: null, mapOpen: false })}>
         Skills (K)
       </button>
+      {!touch && <WaystoneButton />}
       {touch && <TrackerButton open={open} toggle={() => setOpened(!opened)} />}
       <BottleHint />
       {open && (

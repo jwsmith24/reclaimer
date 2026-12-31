@@ -4,12 +4,12 @@ import { levelFor, MAX_LEVEL, perksOf, type Perk, type PerkKind } from '../../co
 import { holds } from '../../core/interact';
 import { SKILLS, type GameState, type SkillId } from '../../core/types';
 import { config, gameStore, localPlayer, onGameEvent, setUi, useGame, useUi } from '../store';
-import { MAT_ICON } from './Frames';
-import { CloverIcon, EnergyPotionIcon, HammerIcon, HealthPotionIcon, HeartwoodIcon, LockIcon, PeltIcon, PickaxeIcon, PurseIcon, SatchelIcon, SprintIcon } from './icons';
+import { ABILITY_ICON, MAT_ICON } from './Frames';
+import { CloverIcon, EnergyPotionIcon, HammerIcon, HealthPotionIcon, HeartwoodIcon, LockIcon, PeltIcon, PickaxeIcon, PurseIcon, SatchelIcon, SprintIcon, StrikeIcon } from './icons';
 import { Modal } from './Panels';
 
-export const SKILL_ICON: Record<SkillId, ReactNode> = { woodcutting: MAT_ICON.ironAxe, mining: <PickaxeIcon />, smithing: <HammerIcon />, crafting: <PeltIcon />, alchemy: <HealthPotionIcon />, fishing: MAT_ICON.fishingRod };
-const PERK_ICON: Record<Exclude<PerkKind, 'recipe'>, ReactNode> = {
+export const SKILL_ICON: Record<SkillId, ReactNode> = { woodcutting: MAT_ICON.ironAxe, mining: <PickaxeIcon />, smithing: <HammerIcon />, crafting: <PeltIcon />, alchemy: <HealthPotionIcon />, fishing: MAT_ICON.fishingRod, blade: MAT_ICON.ironBlade, archery: MAT_ICON.huntersBow };
+const PERK_ICON: Record<Exclude<PerkKind, 'recipe' | 'ability'>, ReactNode> = {
   lucky: <CloverIcon />,
   yield: <SatchelIcon />,
   clean: <HeartwoodIcon />,
@@ -25,12 +25,16 @@ const PERK_ICON: Record<Exclude<PerkKind, 'recipe'>, ReactNode> = {
   chest: <PurseIcon />,
   lava: MAT_ICON.cinderback,
   rare: MAT_ICON.moonfin,
+  damage: <StrikeIcon />,
+  draw: MAT_ICON.huntersBow,
+  wind: <EnergyPotionIcon />,
+  whole: MAT_ICON.arrow,
 };
 
 /** What a perk is to the player: a recipe the mage has not sent the hammer for doesn't say what it is. */
 export function perkShown(p: Perk, s: GameState) {
   if (!holds(p.when, s)) return { icon: <LockIcon />, name: 'Secret recipe', text: 'Send the mage all the heartwood to unlock it' };
-  return { icon: p.kind === 'recipe' ? MAT_ICON[p.item!] : PERK_ICON[p.kind], name: p.name, text: p.text };
+  return { icon: p.kind === 'recipe' ? MAT_ICON[p.item!] : p.kind === 'ability' ? ABILITY_ICON[p.ability!] : PERK_ICON[p.kind], name: p.name, text: p.text };
 }
 
 /** How far a skill is toward its next level. */
