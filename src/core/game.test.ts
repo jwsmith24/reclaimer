@@ -473,7 +473,7 @@ describe('equipment', () => {
   });
 });
 
-describe('the Mine Ogre', () => {
+describe('the Ogre', () => {
   it('telegraphs Crushing Blow and reveals the ridge when killed', () => {
     const { game, advance, p, teleport } = setup();
     const ogre = game.state.entities['ogre'] as EnemyEntity;

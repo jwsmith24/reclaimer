@@ -350,7 +350,7 @@
       ]
     },
     "ogre": {
-      "name": "Mine Ogre",
+      "name": "Ogre",
       "health": 800,
       "damageMin": 12,
       "damageMax": 15,
