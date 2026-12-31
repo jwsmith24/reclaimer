@@ -302,6 +302,53 @@
         }
       ]
     },
+    "magmaGolem": {
+      "name": "Magma Golem",
+      "health": 1100,
+      "damageMin": 14,
+      "damageMax": 19,
+      "swingIntervalSeconds": 2.8,
+      "speed": 3.4,
+      "radius": 1.2,
+      "attackRange": 1.9,
+      "aggroRadius": 8,
+      "leashDistance": 48,
+      "respawnSeconds": 1800,
+      "wanderRadius": 0,
+      "drawsHeat": -0.02,
+      "loot": [
+        { "item": "ember", "chance": 1, "min": 5, "max": 8 },
+        { "item": "darkIron", "chance": 1, "min": 3, "max": 5 }
+      ],
+      "specialGapSeconds": 2.5,
+      "specials": [
+        {
+          "id": "moltenFist",
+          "name": "Molten Fist",
+          "interruptible": false,
+          "intervalSeconds": 12,
+          "firstAfterSeconds": 6,
+          "castSeconds": 2.3,
+          "damageMultiplier": 3,
+          "startRange": 3,
+          "range": 3.4,
+          "coneDegrees": 110
+        },
+        {
+          "id": "eruption",
+          "name": "Eruption",
+          "interruptible": true,
+          "staggerSeconds": 2.5,
+          "intervalSeconds": 19,
+          "firstAfterSeconds": 13,
+          "castSeconds": 2.6,
+          "damageMultiplier": 6,
+          "startRange": 3,
+          "range": 8,
+          "coneDegrees": 360
+        }
+      ]
+    },
     "ogre": {
       "name": "Mine Ogre",
       "health": 800,

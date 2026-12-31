@@ -2,7 +2,7 @@
 // the client (movement prediction, rendering). No Three.js imports here.
 import type { Rect, JobConfig, ZoneConfig } from './config';
 import type { Below, Vec2, ZoneId } from './types';
-import { DIGS, LAKE, lavaAt, ontoPath, onPath, volcanoHeight } from './volcano';
+import { alongPath, DIGS, LAKE, lavaAt, ontoPath, onPath, volcanoHeight } from './volcano';
 
 export interface Circle {
   x: number;
@@ -259,6 +259,15 @@ export class World {
   toLava(p: Vec2): number {
     const { shift, crater } = this.zone.volcano;
     return Math.hypot(p.x - crater.x - shift.x, p.z - crater.z - shift.z) - LAKE;
+  }
+
+  /** Where to make for on the way to somewhere: straight there, except in the crater, where the path winds. */
+  wayTo(from: Vec2, to: Vec2): Vec2 {
+    if (this.zoneAt(from) !== 'volcano' || this.zoneAt(to) !== 'volcano') return to;
+    const { shift, crater } = this.zone.volcano;
+    const [x, z] = [crater.x + shift.x, crater.z + shift.z];
+    const next = alongPath({ x: from.x - x, z: from.z - z }, { x: to.x - x, z: to.z - z });
+    return { x: next.x + x, z: next.z + z };
   }
 
   /** Where a float lands that is cast from here, between `near` and `far` out: in the `ripples` if they are in reach, else ahead, else wherever there is water. */

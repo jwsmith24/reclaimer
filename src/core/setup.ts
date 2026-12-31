@@ -121,7 +121,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   place('gate', 'gate', zone.gate).spent = true;
   for (const j of cfg.jobs) place(j.id, 'job', j);
 
-  const { shift, nodes: veins, skeletons } = zone.volcano;
+  const { shift, nodes: veins, skeletons, golem } = zone.volcano;
   // In this order for good: a node goes by its number.
   [...zone.nodes, ...mine.interior.nodes, ...veins.map((n) => ({ ...n, x: n.x + shift.x, z: n.z + shift.z }))].forEach((n, i) => {
     const node: NodeEntity = {
@@ -149,6 +149,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   mine.interior.spiders.forEach((s, i) => add(createEnemy(cfg, `spider-${i}`, 'spider', { x: s.x, z: s.z }, s.yaw, null)));
 
   skeletons.forEach((s, i) => add(createEnemy(cfg, `flaming-skeleton-${i}`, 'flamingSkeleton', { x: s.x + shift.x, z: s.z + shift.z }, s.yaw, null)));
+  add(createEnemy(cfg, 'magma-golem', 'magmaGolem', { x: golem.x + shift.x, z: golem.z + shift.z }, golem.yaw, null));
 
   const cellSize = zone.fog.cellSize;
   const cols = Math.ceil((zone.forest.maxX - zone.forest.minX) / cellSize);
