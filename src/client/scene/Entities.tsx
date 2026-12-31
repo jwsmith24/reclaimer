@@ -8,7 +8,7 @@ import { ARRIVAL, controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, useGame, setUi, uiStore, world } from '../store';
 import { castProgress, clickable, holdStill, MIST_END, sinceFrame, smoothing, useEntityIds, view } from './common';
-import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseSkeleton, poseZombie, SKELETON_SOLES, skeletonStride, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
+import { BRUTE_SOLES, GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseSkeleton, poseZombie, SKELETON_SOLES, skeletonStride, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
 import { GOLEM_FALLS_MS, GOLEM_SOLES, GOLEM_STRIDE, golemGlow, poseGolem } from './golem';
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
@@ -426,7 +426,7 @@ const CREATURES: Record<EnemyType, Creature> = {
   ogre: { pose: poseOgre, stride: () => OGRE_STRIDE, soles: OGRE_SOLES, falls: true, heavy: true, settle: 22, hit: { y: 2.05, size: [3, 4.1, 2.2] }, sparkle: 2.4 },
   goblin: { pose: poseGoblin, stride: goblinStride, soles: GOBLIN_SOLES, falls: true, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
   goblinArcher: { pose: poseArcher, stride: goblinStride, soles: GOBLIN_SOLES, falls: true, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
-  brute: { pose: poseGoblin, scale: BRUTE, stride: (speed) => goblinStride(speed / BRUTE) * BRUTE, soles: GOBLIN_SOLES, falls: true, settle: 26, hit: { y: 0.95, size: [1.3, 1.95, 1.3] }, sparkle: 1.2 },
+  brute: { pose: poseGoblin, scale: BRUTE, stride: (speed) => goblinStride(speed / BRUTE) * BRUTE, soles: BRUTE_SOLES, falls: true, settle: 26, hit: { y: 0.95, size: [1.3, 1.95, 1.3] }, sparkle: 1.2 },
   spider: SPIDER,
   woodSpider: SPIDER,
   zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, falls: true, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },

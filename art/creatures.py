@@ -17,7 +17,7 @@ import bpy  # noqa: F401  (must load before mathutils)
 from mathutils import Vector as V, noise
 
 from body import Capsule, Creature, G, Lump, fuse
-from gear import ear, lock, shell
+from gear import lock, shell
 from kit import UP, mix, of, out_dir, shade
 from sculpt import carve
 
