@@ -120,7 +120,7 @@ Tips:
 - Goblin archers keep their distance and shoot at where you are standing. Move while the arrow is in the air and it misses. Up close, Kick stops them drawing.
 - Mine spiders hang from the roof until you walk under them. Each usually leaves one or two silk.
 - An enemy that gives up the chase can't be hurt until it is back at its post. Then it can be fought again, at full health.
-- The Mine Ogre winds up Crushing Blow every 12 seconds. Watch its cast bar and the red area in front of it, then step out or around. Kick can't stop it.
+- The Ogre winds up Crushing Blow every 12 seconds. Watch its cast bar and the red area in front of it, then step out or around. Kick can't stop it.
 - Earthshatter is the ogre's bigger attack. It hits everything within 9 meters, on every side. When the ogre glows gold and a gold circle fills the ground around it, Kick (5) it, which also leaves it reeling, or run out of the circle before it is full. Kick has an 8 second cooldown and ignores the global one.
 
 ## Saving
