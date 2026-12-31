@@ -158,6 +158,8 @@ export interface EnemyConfig {
   specials?: EnemySpecialConfig[];
   /** Chance to catch a blow from in front on its shield. Never while it winds up or reels. */
   blockChance?: number;
+  /** While it is after you, it draws in the heat around you, which goes at this much per second instead of building up. */
+  drawsHeat?: number;
   /** Minimum breather between the end of one special and the start of the next. */
   specialGapSeconds?: number;
 }
@@ -326,6 +328,8 @@ export interface VolcanoConfig {
   nodes: { type: NodeType; x: number; z: number }[];
   /** The burning dead who stand guard on the path, measured the same way as the crater. */
   skeletons: { x: number; z: number; yaw: number }[];
+  /** The master of the place, down on the floor by the high rock. */
+  golem: { x: number; z: number; yaw: number; wakes: string; dies: string };
 }
 
 /** From fishing.json. Times are in seconds, distances in meters, and `[least, most]` where there are two. */

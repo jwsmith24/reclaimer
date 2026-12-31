@@ -1,6 +1,6 @@
 // Music and ambience. Each place has a piece, which goes round for as long
 // as you are there. A fight that lasts takes over, with a
-// piece for the open, the crypt and the mine, and one for the ogre alone.
+// piece for the open, the crypt and the mine, and one for the ogre and the golem.
 import type { EnemyEntity } from '../../core/types';
 import { controller } from '../controller';
 import { config, gameStore, inCamp, localPlayer, uiStore, world } from '../store';
@@ -36,7 +36,7 @@ function wanted(now: number): Piece {
   if (foes.length) {
     fightSince ??= now;
     fightSeen = now;
-    withOgre = foes.some((e) => e.enemyType === 'ogre');
+    withOgre = foes.some((e) => e.enemyType === 'ogre' || e.enemyType === 'magmaGolem');
   } else if (now - fightSeen > FIGHT_LINGERS) {
     fightSince = null;
     withOgre = false;

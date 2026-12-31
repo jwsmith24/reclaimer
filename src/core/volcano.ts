@@ -111,6 +111,23 @@ export function ontoPath(x: number, z: number): { x: number; z: number } {
   return best;
 }
 
+/** How many turns down the path this is. The floor goes on where the path ends. */
+function turnsDown(x: number, z: number): number {
+  const a = (Math.atan2(-x, -z) / (Math.PI * 2) + 1) % 1;
+  return a + Math.min(2, Math.max(0, Math.round((RIM - Math.hypot(x, z)) / PITCH - SHELF * 0.5 - a)));
+}
+
+/** Where to make for next, to get from one place on the path or the floor to another without walking into the wall. */
+export function alongPath(from: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number } {
+  const at = turnsDown(from.x, from.z);
+  const left = turnsDown(to.x, to.z) - at;
+  if (Math.abs(left) < 0.05) return to;
+  const next = onPath(at + Math.sign(left) * 0.04);
+  // Down on the floor, there is the lake to keep out of.
+  const k = Math.max(1, (SHORE + 1.5) / Math.hypot(next.x, next.z));
+  return { x: next.x * k, z: next.z * k };
+}
+
 type Swell = VolcanoConfig['swell'];
 /** How high the lava stands at a time, in milliseconds, and how many seconds it is until it next begins to rise. */
 export function lavaAt(now: number, { low, up, high, down, by }: Swell): { level: number; risesIn: number } {

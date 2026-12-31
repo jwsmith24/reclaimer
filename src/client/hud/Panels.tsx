@@ -764,6 +764,7 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
       ['Inside mine', { kind: 'teleport', to: 'insideMine' }],
       ['Dark iron', { kind: 'teleport', to: 'veins' }],
       ['Flaming skeletons', { kind: 'teleport', to: 'skeletons' }],
+      ['Magma golem', { kind: 'teleport', to: 'golem' }],
       ['Crater floor', { kind: 'teleport', to: 'craterFloor' }],
     ],
   ],

@@ -9,6 +9,7 @@ import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, useGame, setUi, uiStore, world } from '../store';
 import { castProgress, clickable, MIST_END, sinceFrame, smoothing, useEntityIds, view } from './common';
 import { GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseSkeleton, poseZombie, SKELETON_SOLES, skeletonStride, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
+import { GOLEM_FALLS_MS, GOLEM_SOLES, GOLEM_STRIDE, golemGlow, poseGolem } from './golem';
 import { Trail } from './trail';
 import { poseWolf, wolfStride } from './wolf';
 import { ForestModel, light } from './Forest';
@@ -399,6 +400,12 @@ interface Creature {
   soles: [string, THREE.Vector3][] | null;
   /** Its deaths are clips, which end with it on the ground beside where it stood. */
   falls?: boolean;
+  /** How long it takes to come to rest when it dies, if longer than most (ms). */
+  fallsMs?: number;
+  /** The ground shakes as it walks. */
+  heavy?: boolean;
+  /** How brightly its own fire burns, where 1 is as it was made. */
+  glow?: (m: Motion) => number;
   /** How tightly its bones follow the pose: high for quick feet, low for weight. */
   settle: number;
   stride: (speed: number) => number;
@@ -414,7 +421,7 @@ const BRUTE = 1.5;
 const SPIDER: Creature = { model: 'spider', pose: poseSpider, stride: spiderStride, soles: null, settle: 70, hit: { y: 0.6, size: [1.9, 1.2, 2] }, sparkle: 1.1 };
 const CREATURES: Record<EnemyType, Creature> = {
   wolf: { pose: poseWolf, stride: wolfStride, soles: null, settle: 140, hit: { y: 0.75, size: [0.7, 1.3, 2.2] }, sparkle: 1.1 },
-  ogre: { pose: poseOgre, stride: () => OGRE_STRIDE, soles: OGRE_SOLES, falls: true, settle: 22, hit: { y: 2.05, size: [3, 4.1, 2.2] }, sparkle: 2.4 },
+  ogre: { pose: poseOgre, stride: () => OGRE_STRIDE, soles: OGRE_SOLES, falls: true, heavy: true, settle: 22, hit: { y: 2.05, size: [3, 4.1, 2.2] }, sparkle: 2.4 },
   goblin: { pose: poseGoblin, stride: goblinStride, soles: GOBLIN_SOLES, falls: true, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
   goblinArcher: { pose: poseArcher, stride: goblinStride, soles: GOBLIN_SOLES, falls: true, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
   brute: { pose: poseGoblin, scale: BRUTE, stride: (speed) => goblinStride(speed / BRUTE) * BRUTE, soles: GOBLIN_SOLES, falls: true, settle: 26, hit: { y: 0.95, size: [1.3, 1.95, 1.3] }, sparkle: 1.2 },
@@ -422,7 +429,10 @@ const CREATURES: Record<EnemyType, Creature> = {
   woodSpider: SPIDER,
   zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, falls: true, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
   flamingSkeleton: { pose: poseSkeleton, stride: skeletonStride, soles: SKELETON_SOLES, falls: true, settle: 30, hit: { y: 1, size: [0.9, 2, 0.9] }, sparkle: 0.9 },
+  magmaGolem: { pose: poseGolem, stride: () => GOLEM_STRIDE, soles: GOLEM_SOLES, falls: true, fallsMs: GOLEM_FALLS_MS, heavy: true, glow: golemGlow, settle: 22, hit: { y: 2.05, size: [2.8, 4.1, 2] }, sparkle: 2 },
 };
+/** Blows struck with both fists at once. */
+const BOTH_FISTS = new Set<string | null>(['earthshatter', 'eruption']);
 
 const TELEGRAPH_LIFT = 0.1;
 
@@ -521,7 +531,6 @@ function EnemyModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
   const initial = get(id) as EnemyEntity;
-  const isOgre = initial.enemyType === 'ogre';
   const thread = useRef<THREE.Mesh>(null);
   const hitBox = useRef<THREE.Mesh>(null);
   const kind = CREATURES[initial.enemyType];
@@ -552,6 +561,8 @@ function EnemyModel({ id }: { id: string }) {
     cast: null as string | null,
     slamAt: -1e9,
     slam: null as string | null,
+    /** What its own fire adds to its glow, or takes from it. */
+    burns: 0,
   });
   useFrame((_, dt) => {
     const g = group.current;
@@ -593,7 +604,7 @@ function EnemyModel({ id }: { id: string }) {
     if (dt > 0) m.speed += (step / dt - m.speed) * smoothing(dt, 8);
     const steps = Math.floor(m.stride * 2);
     m.stride += step / kind.stride(m.speed);
-    if (isOgre && !dead && Math.floor(m.stride * 2) > steps) heavyStep(e.pos);
+    if (kind.heavy && !dead && Math.floor(m.stride * 2) > steps) heavyStep(e.pos);
     if (a.swingAt > m.swingAt) {
       m.swingAt = a.swingAt;
       m.swings++;
@@ -630,34 +641,32 @@ function EnemyModel({ id }: { id: string }) {
     rig.show(drawn || shaded, shaded);
     rig.detail(view.distance(x, middle, z), kind.hit.size[1]);
     if (inner.current && (drawn || shaded)) {
-      const spun = kind.pose(
-        rig,
-        {
-          time: now / 1000 + m.offset,
-          dt,
-          turning: m.turning,
-          speed: m.speed,
-          stride: m.stride,
-          sinceSwing: now - a.swingAt,
-          untilSwing,
-          swings: m.swings,
-          sinceHowl: now - a.howlAt,
-          sinceBlock: now - a.blockAt,
-          sinceRoar: now - m.noticedAt,
-          sinceRise,
-          riseTime: riseSeconds * 1000,
-          sinceDeath: m.diedAt === null ? null : now - m.diedAt,
-          felled: m.felled,
-          fighting: e.state === 'chase' || e.state === 'attack',
-          fleeing: e.state === 'flee',
-          reeling,
-          stands,
-          cast: e.cast ? { both: e.cast.ability === 'earthshatter', progress: castProgress(e.cast) } : null,
-          sinceSlam: now - m.slamAt,
-          bothSlammed: m.slam === 'earthshatter',
-        },
-        inner.current,
-      );
+      const motion: Motion = {
+        time: now / 1000 + m.offset,
+        dt,
+        turning: m.turning,
+        speed: m.speed,
+        stride: m.stride,
+        sinceSwing: now - a.swingAt,
+        untilSwing,
+        swings: m.swings,
+        sinceHowl: now - a.howlAt,
+        sinceBlock: now - a.blockAt,
+        sinceRoar: now - m.noticedAt,
+        sinceRise,
+        riseTime: riseSeconds * 1000,
+        sinceDeath: m.diedAt === null ? null : now - m.diedAt,
+        felled: m.felled,
+        fighting: e.state === 'chase' || e.state === 'attack',
+        fleeing: e.state === 'flee',
+        reeling,
+        stands,
+        cast: e.cast ? { both: BOTH_FISTS.has(e.cast.ability), progress: castProgress(e.cast) } : null,
+        sinceSlam: now - m.slamAt,
+        bothSlammed: BOTH_FISTS.has(m.slam),
+      };
+      const spun = kind.pose(rig, motion, inner.current);
+      if (kind.glow) m.burns = (kind.glow(motion) - 1) / 4;
       rig.settle(smoothing(dt, dead ? 20 : kind.settle));
       if (thread.current) {
         thread.current.visible = typeof spun === 'number';
@@ -695,15 +704,15 @@ function EnemyModel({ id }: { id: string }) {
     const hover = uiStore.get().hoverId === id && !targeted;
     const sting = 1 - (now - a.hitAt) / HIT_GLOW_MS;
     const kicked = !dead && e.cast?.interruptible;
-    if (kicked) setEmissive(g, '#ffb020', (0.04 + 0.17 * castProgress(e.cast!) + 0.05 * Math.sin(now / 70)) * (isOgre ? 1 : 0.4));
-    else if (sting > 0 && !dead) setEmissive(g, '#c01408', 0.16 * sting);
-    else if (hover && !dead) setEmissive(g, '#ffe9c8', 0.045);
-    else setEmissive(g, '#000000', 0);
+    if (kicked) setEmissive(g, '#ffb020', (0.04 + 0.17 * castProgress(e.cast!) + 0.05 * Math.sin(now / 70)) * (kind.heavy ? 1 : 0.4) + m.burns);
+    else if (sting > 0 && !dead) setEmissive(g, '#c01408', 0.16 * sting + m.burns);
+    else if (hover && !dead) setEmissive(g, '#ffe9c8', 0.045 + m.burns);
+    else setEmissive(g, '#000000', m.burns);
 
     const sparkle = g.getObjectByName('sparkle');
     if (sparkle) {
       const s = gameStore.get();
-      sparkle.visible = dead && (!kind.falls || now - m.diedAt! > FALLS_MS) && e.loot.length > 0 && e.lootOwnerId === s?.playerId;
+      sparkle.visible = dead && (!kind.falls || now - m.diedAt! > (kind.fallsMs ?? FALLS_MS)) && e.loot.length > 0 && e.lootOwnerId === s?.playerId;
       if (sparkle.visible) {
         sparkle.rotation.y = now / 400;
         // Over the body, which may have been thrown some way.

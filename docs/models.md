@@ -4,7 +4,7 @@ How to add a model, or improve one, so that it belongs with the rest. The number
 
 ## The look
 
-- **New models are generated on our own machines and finished in Blender.** Hunyuan3D makes the sculpt from a picture, and Blender makes it fit for the game: see [Generated models](#generated-models). The flaming skeleton was the first.
+- **New models are generated on our own machines and finished in Blender.** Hunyuan3D makes the sculpt from a picture, and Blender makes it fit for the game: see [Generated models](#generated-models). The flaming skeleton was the first, and the magma golem the second.
 - **Older ones are built by a script** in `art/`, and stay that way until there is a reason to replace them. Improve the script that is there before starting over: the shape and character of what players know should survive. All that follows about `kit.py`, `gear.py` and the rest is for these.
 - **Dark fantasy, muted.** Colors are dark and low in saturation, and written as linear RGB. Brass, blood, amber and magic are the only bright things, and there is little of each.
 - **Worn.** Things have been used: dents, nicks, patches, dirt toward the ground, lighter edges where hands and weather have been.
@@ -19,6 +19,8 @@ How to add a model, or improve one, so that it belongs with the rest. The number
 5. **Straighten it.** Our clips expect a body that faces ahead with straight legs and hanging arms, as in `BONES` in `art/hero.py`. Undo the pose of the picture before giving it bones.
 6. **Give it our bones**, by the names in `ZOMBIE_BONES` in `art/undead.py`, so that it shares the hero's clips. Armor follows one bone. Shoulder plates go half with the chest and half with the arm. A skirt goes with the thighs. A sword goes with `hand_r` and a shield with `fa_l`.
 7. **Export** without animations to `public/models/creatures`, with WebP pictures and white vertex colors, which `art/lighten.mjs` needs. Then `npm run pack-models`, which uses Meshopt: the game doesn't read Draco.
+
+A body built nothing like the hero's needs moves of its own: the hero's walk made the golem bounce. `src/client/scene/golem.ts` puts his feet where they should be and bends his legs to reach.
 
 `Rig` keeps the material of a model that brings its own colors, and `setEmissive` flares its own glow when it is hit. The sculpts and Blender files are too big for the repo, so keep them somewhere safe.
 
@@ -85,6 +87,7 @@ The hero is many meshes on one skeleton in `hero.glb`, and `dressHero` in `src/c
 | --- | --- | --- |
 | Goblin, wolf, spider, or anything else met in numbers | 16,000 to 21,000 | 0.6 to 0.9 MB |
 | Generated, with its own pictures (the flaming skeleton) | 12,000 | 0.7 MB |
+| A big one, generated (the magma golem) | 15,000 | 0.9 MB |
 | A big one, met alone (the ogre) | 29,000 | 1.0 MB |
 | Someone met face to face and close up (the mage) | 85,000 | 1.8 MB |
 | The hero's body in the heaviest outfit: face, clothes, plate and helm | 74,000 | |

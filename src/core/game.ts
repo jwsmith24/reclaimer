@@ -896,6 +896,7 @@ export class Game {
     this.dropLoot(t, killer);
     if (killer.targetId === t.id) killer.targetId = null;
     if (t.enemyType === 'ogre') this.onOgreDefeated();
+    if (t.enemyType === 'magmaGolem') this.emit({ type: 'notice', message: this.cfg.zone.volcano.golem.dies, tone: 'good' });
   }
 
   /** Rolls each loot entry, and each arrow in the body, independently and leaves the drops on the corpse for the killer. */
@@ -993,7 +994,7 @@ export class Game {
     const safe = !there || (this.state.flags.campUp && this.world.inTown(p.pos));
     const y = there ? this.world.heightAt(p.pos.x, p.pos.z) : 0;
     const was = p.heat;
-    p.heat = Math.min(1, Math.max(0, p.heat + (safe ? heat.camp : heatAt(y, heat)) * dt));
+    p.heat = Math.min(1, Math.max(0, p.heat + (safe ? heat.camp : (there && this.drawnOff(p)) || heatAt(y, heat)) * dt));
     if (!there) return false;
     const { level, risesIn } = this.world.lavaAt(now);
     if (y < swell.warnBelow) {
@@ -1010,6 +1011,14 @@ export class Game {
     if (p.hp > 0) return false;
     this.killPlayer(p);
     return true;
+  }
+
+  /** How fast the heat goes from around somebody, if whatever they are fighting is drawing it in. */
+  private drawnOff(p: PlayerEntity): number | undefined {
+    for (const e of Object.values(this.state.entities)) {
+      const draws = e.type === 'enemy' && e.targetId === p.id && this.cfg.enemies.types[e.enemyType].drawsHeat;
+      if (draws) return draws;
+    }
   }
 
   private killPlayer(p: PlayerEntity) {
@@ -1105,6 +1114,7 @@ export class Game {
     e.staggeredUntil = 0;
     for (const s of ec.specials ?? []) e.nextSpecialAt[s.id] = now + s.firstAfterSeconds * 1000;
     if (ec.riseSeconds) e.staggeredUntil = now + ec.riseSeconds * 1000;
+    if (e.enemyType === 'magmaGolem') this.emit({ type: 'notice', message: this.cfg.zone.volcano.golem.wakes, tone: 'warn' });
     if (!ec.packAggro) return;
     for (const o of Object.values(this.state.entities)) {
       if (o.type === 'enemy' && o.packId === e.packId && o.state === 'idle') this.aggro(o, targetId);
@@ -1280,7 +1290,7 @@ export class Game {
     const d = dist(e.pos, to);
     if (d <= stopDist + ARRIVED) return false;
     const step = Math.min(speed * dt, d - stopDist);
-    const yaw = yawTo(e.pos, to);
+    const yaw = yawTo(e.pos, through ? to : this.world.wayTo(e.pos, to));
     const f = forward(yaw);
     if (through) {
       e.pos = { x: e.pos.x + f.x * step, z: e.pos.z + f.z * step };
@@ -2169,6 +2179,18 @@ export class Game {
           this.moveCamp('volcano');
           const { shift, crater } = this.cfg.zone.volcano;
           return this.placePlayer(p, { x: crater.x + shift.x + 20, z: crater.z + shift.z + 1 }, -Math.PI / 2);
+        }
+        if (a.to === 'golem') {
+          this.state.flags.volcanoOpen = true;
+          this.openGate();
+          this.moveCamp('volcano');
+          const { shift, golem } = this.cfg.zone.volcano;
+          // On the side of him the path comes down, just outside his notice
+          const post = { x: golem.x + shift.x, z: golem.z + shift.z };
+          const f = forward(golem.yaw);
+          const out = this.cfg.enemies.types.magmaGolem.aggroRadius + 4;
+          const at = this.world.resolve({ x: post.x + f.x * out, z: post.z + f.z * out }, cfg.player.radius);
+          return this.placePlayer(p, at, yawTo(at, post));
         }
         if (a.to === 'skeletons') {
           this.state.flags.volcanoOpen = true;

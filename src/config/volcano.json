@@ -46,5 +46,10 @@
     { "x": -0.0, "z": 116.7, "yaw": -1.62 },
     { "x": -4.8, "z": 32.4, "yaw": 1.66 },
     { "x": -9.5, "z": 99.1, "yaw": -1.91 }
-  ]
+  ],
+  "golem": {
+    "x": 5.1, "z": 50.1, "yaw": 0.85,
+    "wakes": "The golem draws the heat into itself. The lava still rises.",
+    "dies": "The golem is dead, and the heat is coming back."
+  }
 }
