@@ -3,7 +3,7 @@
 // overlay projects registered HTML elements onto the canvas.
 import * as THREE from 'three';
 import { config, gameStore, onGameEvent } from './store';
-import { isFood, isGear, isMaterial, isRelic, isSupply } from '../core/types';
+import { isAmmo, isFood, isGear, isMaterial, isRelic, isSupply } from '../core/types';
 
 interface Anchor {
   el: HTMLElement;
@@ -89,7 +89,7 @@ export const overlay = {
   },
 };
 
-const LABEL: Record<string, string> = { wood: 'Wood', ore: 'Iron Ore', herb: 'Herb', redcap: 'Redcap', glowcap: 'Glowcap', pelt: 'Wolf Pelt', meat: 'Wolf Meat', silk: 'Spider Silk', silkRope: 'Silk Rope', heartwood: 'Heartwood', darkIron: 'Dark Iron', ember: 'Ember Ore', mudwhisker: 'Mudwhisker', trout: 'Trout', moonfin: 'Moonfin', cinderback: 'Cinderback', ironIngot: 'Iron Ingot', darkIronIngot: 'Dark Iron Ingot', woodenHandle: 'Wooden Handle', heartwoodHandle: 'Heartwood Handle' };
+const LABEL: Record<string, string> = { wood: 'Wood', ore: 'Iron Ore', herb: 'Herb', redcap: 'Redcap', glowcap: 'Glowcap', pelt: 'Wolf Pelt', meat: 'Wolf Meat', silk: 'Spider Silk', silkRope: 'Silk Rope', blastingPowder: 'Blasting Powder', heartwood: 'Heartwood', darkIron: 'Dark Iron', ember: 'Ember Ore', mudwhisker: 'Mudwhisker', trout: 'Trout', moonfin: 'Moonfin', cinderback: 'Cinderback', ironIngot: 'Iron Ingot', darkIronIngot: 'Dark Iron Ingot', woodenHandle: 'Wooden Handle', heartwoodHandle: 'Heartwood Handle' };
 
 /**
  * Health regenerates in fractions, so a killing blow or a heal to full can be worth a fraction too.
@@ -127,7 +127,7 @@ onGameEvent((e) => {
       overlay.spawn(e.targetId, 'Interrupted!', 'fct-interrupt big', 3.6);
       return;
     case 'itemAdded':
-      overlay.spawn(e.entityId, e.item === 'arrow' ? `+${e.count} Arrows` : isSupply(e.item) ? `+${e.count} ${config.items.supplies[e.item].name}` : isMaterial(e.item) ? `+${e.count} ${LABEL[e.item] ?? e.item}` : `+ ${isGear(e.item) ? config.items.gear[e.item].name : (isFood(e.item) ? config.items.food[e.item] : isRelic(e.item) ? config.items.relics[e.item] : config.items.keys[e.item]).name}`, 'fct-loot', 2.5);
+      overlay.spawn(e.entityId, isAmmo(e.item) ? `+${e.count} ${config.items.ammo[e.item].name}` : isSupply(e.item) ? `+${e.count} ${config.items.supplies[e.item].name}` : isMaterial(e.item) ? `+${e.count} ${LABEL[e.item] ?? e.item}` : `+ ${isGear(e.item) ? config.items.gear[e.item].name : (isFood(e.item) ? config.items.food[e.item] : isRelic(e.item) ? config.items.relics[e.item] : config.items.keys[e.item]).name}`, 'fct-loot', 2.5);
       return;
     case 'salvaged':
       Object.entries(e.into).forEach(([m, n], i) => overlay.spawn(s.playerId, `+${n} ${LABEL[m] ?? m}`, 'fct-loot', 2.5 - i * 0.25));

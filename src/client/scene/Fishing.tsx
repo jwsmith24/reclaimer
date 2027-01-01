@@ -13,7 +13,7 @@ export const rodTip = new THREE.Vector3();
 /** How long a catch takes from the water to your hand, in milliseconds. */
 const LANDED_MS = 650;
 
-const waterAt = (p: Vec2) => world.zoneAt(p) === 'volcano' ? world.lavaAt(Date.now()).level : world.toStream(p)?.level ?? world.heightAt(p.x, p.z);
+const waterAt = (p: Vec2) => world.zoneAt(p) === 'foundry' ? world.lavaAt(Date.now()).level : world.toStream(p)?.level ?? world.heightAt(p.x, p.z);
 
 const RINGS = 3;
 /** Rings that spread and fade, over and over. */
@@ -194,7 +194,7 @@ export function Fishing() {
     const since = (now - s.at) / 1000;
     if (drops.current) {
       drops.current.visible = since < 0.7;
-      drop.color.set(world.zoneAt(s) === 'volcano' ? '#ff7a24' : '#dff4f2');
+      drop.color.set(world.zoneAt(s) === 'foundry' ? '#ff7a24' : '#dff4f2');
       if (drops.current.visible)
         drops.current.children.forEach((d, i) => {
           const a = i * 2.4;

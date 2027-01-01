@@ -101,10 +101,10 @@ function GoalHint() {
 /** The gate goes on to somewhere new. What there is to do about that, until there is ember in hand. */
 function beyond(s: GameState): [name: string, step: string] | null {
   const p = localPlayer(s)!;
-  if (!s.flags.volcanoOpen || stockOf(s, p, 'ember')) return null;
+  if (!s.flags.foundryOpen || stockOf(s, p, 'ember')) return null;
   const able = pickTier(p, config) >= config.nodes.ember.pickTier!;
-  if (world.zoneAt(p.pos) === 'volcano') return ['The Volcano', able ? 'Mine the ember down in the crater' : 'Ember needs a Dark Iron Pickaxe. The old mine in the Thornwood has dark iron'];
-  return s.flags.volcanoSeen && !able ? null : ['Beyond the Gate', 'The gate in the shop goes to the volcano now'];
+  if (world.zoneAt(p.pos) === 'foundry') return ['The Foundry', able ? 'Mine the ember down on the floor' : 'Ember needs a Dark Iron Pickaxe. The old mine in the Thornwood has dark iron'];
+  return s.flags.foundrySeen && !able ? null : ['The Foundry', 'Go through the doors behind the ogre, or the gate in the shop'];
 }
 
 function BeyondHint() {

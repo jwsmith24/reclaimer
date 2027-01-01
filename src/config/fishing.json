@@ -25,7 +25,7 @@
     ]
   },
   "lava": {
-    "locked": "You need Fishing 10 to fish in lava",
+    "locked": "You need Fishing 10 to fish in molten iron",
     "catches": [
       { "item": "cinderback", "xp": 40, "weight": 80 },
       { "item": "ember", "xp": 15, "weight": 20 }

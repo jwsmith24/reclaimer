@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, PlayerEntity, StructureKind, SupplyId, UpgradeId, Wares } from '../../core/types';
-import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isPotion, isRelic, isStored, isSupply, RELICS, SUPPLIES, UPGRADES } from '../../core/types';
+import { ABILITY_ORDER, FOODS, GEAR, isAmmo, isFood, isGear, isMaterial, isPotion, isRelic, isStored, isSupply, RELICS, SUPPLIES, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
 import { bestAxe, bestPick, pickTier, cooldownOf, fishesLava, lockedBy, potionShare } from '../../core/skills';
 import { autoTarget, canFellOldTrees, atHand, crowded, hasStrongboxKey, nearestInteraction, salvageOf, totalArmor } from '../../core/interact';
 import { HandleIcon, IngotIcon, LensIcon, LanternFrameIcon,
-  HookIcon, KegIcon, RopeIcon, LanternIcon, FocusedShotIcon, PinningShotIcon, WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, DarkPickaxeIcon, DoorIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, WoodIcon } from './icons';
+  HookIcon, ChargeIcon, PowderIcon, RopeIcon, LanternIcon, FocusedShotIcon, PinningShotIcon, WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, DarkPickaxeIcon, DoorIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, openFlask, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -79,7 +79,7 @@ export function PlayerFrame() {
         <Bar value={p.hp} max={p.maxHp} cls="hp" />
         <Bar value={p.energy} max={p.maxEnergy} cls="energy" />
         {p.heat > 0.02 && (
-          <div className={`bar heat ${p.heat >= config.zone.volcano.heat.warnAt ? 'hot' : ''}`}>
+          <div className={`bar heat ${p.heat >= config.zone.foundry.heat.warnAt ? 'hot' : ''}`}>
             <div className="bar-fill" style={{ width: `${p.heat * 100}%` }} />
             <div className="bar-text">Heat</div>
           </div>
@@ -241,18 +241,18 @@ function SwapButton() {
   );
 }
 
-/** A keg of blasting powder, for as long as there are any. */
-function KegButton() {
-  const kegs = useGame((s) => localPlayer(s)!.kegs);
-  const { fuseSeconds } = config.zone.powder;
-  if (!kegs) return null;
+/** For as long as there are any to set down. */
+function ChargeButton() {
+  const count = useGame((s) => bagCount(localPlayer(s)!.bag, 'powderCharge'));
+  const { name, description } = config.items.ammo.powderCharge;
+  if (!count) return null;
   return (
-    <button className="ability keg" aria-label="Blasting powder" {...press(() => sendIntent({ type: 'setKeg' }))} data-tip={`Blasting Powder\nSets down a keg and lights it. It goes off after ${fuseSeconds} seconds, and hurts everybody near it, you included.`}>
+    <button className="ability charge" aria-label={name} {...press(() => sendIntent({ type: 'setCharge' }))} data-tip={`${name}\n${description}`}>
       <span className="ability-icon">
-        <KegIcon />
+        <ChargeIcon />
       </span>
       <span className="ability-key">R</span>
-      <span className="ability-count">{kegs}</span>
+      <span className="ability-count">{count}</span>
       <span className="ability-name">Powder</span>
     </button>
   );
@@ -268,7 +268,7 @@ export function ActionBar() {
       {ABILITY_ORDER.filter((id) => id !== 'waystone' && atHand(p, id, config) && (!isPotion(id) || bagCount(p.bag, id) > 0)).map((id) => (
         <AbilityButton key={id} id={id} />
       ))}
-      <KegButton />
+      <ChargeButton />
     </div>
   );
 }
@@ -397,6 +397,8 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   lantern: <LanternIcon />,
   silkRope: <RopeIcon />,
   grapplingHook: <HookIcon />,
+  blastingPowder: <PowderIcon />,
+  powderCharge: <ChargeIcon />,
 };
 const MAT_NAME = {
   wood: 'Wood',
@@ -408,6 +410,7 @@ const MAT_NAME = {
   meat: 'Wolf Meat',
   silk: 'Spider Silk',
   silkRope: 'Silk Rope',
+  blastingPowder: 'Blasting Powder',
   heartwood: 'Heartwood',
   darkIron: 'Dark Iron',
   ember: 'Ember Ore',
@@ -419,7 +422,7 @@ const MAT_NAME = {
   darkIronIngot: 'Dark Iron Ingot',
   woodenHandle: 'Wooden Handle',
   heartwoodHandle: 'Heartwood Handle',
-  arrow: config.items.ammo.arrow.name,
+  ...Object.fromEntries(Object.entries(config.items.ammo).map(([k, v]) => [k, v.name])),
   ...Object.fromEntries(SUPPLIES.map((x) => [x, config.items.supplies[x].name])),
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
   ...Object.fromEntries(UPGRADES.map((u) => [u, config.items.upgrades[u].name])),
@@ -463,15 +466,15 @@ export function BagPanel() {
               <div
                 key={i}
                 {...slotProps(i, s)}
-                className={`bag-slot ${gear || s?.item === 'arrow' || (s && (isSupply(s.item) || isFood(s.item))) ? 'gear' : ''}`}
+                className={`bag-slot ${gear || (s && isAmmo(s.item)) || (s && (isSupply(s.item) || isFood(s.item))) ? 'gear' : ''}`}
                 aria-label={s ? MAT_NAME[s.item] : 'Empty'}
-                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${partsTip(s.item)}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\nDrag to move it${s.count > 1 ? ', with the right button for half' : ''}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : isSupply(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${supplyStat(s.item, localPlayer(gameStore.get()!)!)}\nClick to use, or press ${config.abilities.abilities[s.item].key}` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}${partsTip(s.item)}` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
+                data-tip={s ? (gear ? gearTip(s.item as GearId, `Click to equip${partsTip(s.item)}`) : isMaterial(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\nDrag to move it${s.count > 1 ? ', with the right button for half' : ''}` : s.item === 'arrow' ? `${MAT_NAME.arrow} ×${s.count}\n${config.items.ammo.arrow.description}\nClick to put them in your quiver` : s.item === 'powderCharge' ? `${MAT_NAME.powderCharge} ×${s.count}\n${config.items.ammo.powderCharge.description}` : isSupply(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${supplyStat(s.item, localPlayer(gameStore.get()!)!)}\nClick to use, or press ${config.abilities.abilities[s.item].key}` : isFood(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.food[s.item].description}\n${foodStat(s.item)}\nClick to eat` : isRelic(s.item) ? `${MAT_NAME[s.item]} ×${s.count}\n${config.items.relics[s.item].description}${partsTip(s.item)}` : `${MAT_NAME[s.item]}\n${config.items.keys[s.item as KeyId].description}`) : undefined}
                 onClick={gear || s?.item === 'arrow' ? () => sendIntent({ type: 'equip', bagIndex: i }) : s && isSupply(s.item) ? () => controller.cast(s.item as SupplyId) : s && isFood(s.item) ? () => sendIntent({ type: 'eat', bagIndex: i }) : undefined}
               >
                 {s && (
                   <>
                     <span className="slot-icon">{MAT_ICON[s.item]}</span>
-                    {(isStored(s.item) || isRelic(s.item) || s.item === 'arrow') && <span className="slot-count">{s.count}</span>}
+                    {(isStored(s.item) || isRelic(s.item) || isAmmo(s.item)) && <span className="slot-count">{s.count}</span>}
                   </>
                 )}
               </div>
@@ -691,7 +694,6 @@ export function Messages() {
 }
 
 const LAIR_NAME = 'The Goblin Lair';
-const CRYPT_NAME = config.zone.crypt.name.replace(/^the/, 'The');
 const MINE_NAME = config.zone.mine.name.replace(/^the/, 'The').replace(' old mine', ' Old Mine');
 
 export function ZoneLabel() {
@@ -701,11 +703,10 @@ export function ZoneLabel() {
     const below = world.below(p.pos);
     if (below) return below === 'lair' ? LAIR_NAME : MINE_NAME;
     if (world.inShop(p.pos)) return z.shop.name;
-    if (world.zoneAt(p.pos) === 'volcano') return z.volcano.title;
+    if (world.zoneAt(p.pos) === 'foundry') return z.foundry.title;
     if (world.inTown(p.pos)) return z.town.name;
     const c = z.camp;
     if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < c.radius) return `${z.name}: The Old Ore Camp`;
-    if (dist(p.pos, z.crypt.door) < 13) return `${z.name}: ${CRYPT_NAME}`;
     return z.name;
   });
   const safe = useGame((s) => world.inTown(localPlayer(s)!.pos));
@@ -859,6 +860,8 @@ const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   stash: { verb: 'Stash', icon: <ChestIcon /> },
   campfire: { verb: 'Cook', icon: <FlameIcon /> },
   lairDoor: { verb: 'Enter', icon: <DoorIcon /> },
+  foundryDoor: { verb: 'Enter', icon: <DoorIcon /> },
+  foundryExit: { verb: 'Leave', icon: <DoorIcon /> },
   lairExit: { verb: 'Leave', icon: <DoorIcon /> },
   mineDoor: { verb: 'Enter', icon: <PickaxeIcon /> },
   mineExit: { verb: 'Leave', icon: <DoorIcon /> },
@@ -918,7 +921,7 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   const near = nearestInteraction(s, world, config, p.id, controller.pos);
   if (!near) return null;
   if (near.kind === 'tree') return { verb: 'Chop', icon: toolsOf(p).axe.icon, locked: !canFellOldTrees(p, config) };
-  if (near.kind === 'water') return { verb: 'Fish', icon: <RodIcon />, locked: !p.upgrades.includes('fishingRod') || (world.zoneAt(controller.pos) === 'volcano' && !fishesLava(p, config)) };
+  if (near.kind === 'water') return { verb: 'Fish', icon: <RodIcon />, locked: !p.upgrades.includes('fishingRod') || (world.zoneAt(controller.pos) === 'foundry' && !fishesLava(p, config)) };
   const e = near.entity;
   if (e.type === 'node') {
     const { action, skill } = config.nodes[e.nodeType];
@@ -930,8 +933,8 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
     if (e.unbuilt) return { verb: 'Build', icon: <HammerIcon /> };
     if (e.id === 'smelter') return { verb: 'Smelt', icon: <FlameIcon /> };
     if (e.structure === 'chasm') return { verb: 'Cross', icon: <HookIcon />, locked: !p.upgrades.includes('grapplingHook') };
-    if (e.structure === 'rockfall') return { verb: 'Blast', icon: <KegIcon />, locked: !p.kegs };
-    if (e.structure === 'powder') return { verb: 'Take', icon: <KegIcon /> };
+    if (e.structure === 'rockfall') return { verb: 'Blast', icon: <ChargeIcon />, locked: !bagCount(p.bag, 'powderCharge') };
+    if (e.structure === 'powder') return { verb: 'Take', icon: <PowderIcon /> };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'job') return { verb: config.jobs.find((x) => x.id === e.id)!.verb, icon: <FlameIcon /> };
     return STRUCTURE_ACTION[e.structure] ?? null;

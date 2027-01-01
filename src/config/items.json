@@ -207,6 +207,10 @@
     "arrow": {
       "name": "Arrows",
       "description": "Each shot uses one."
+    },
+    "powderCharge": {
+      "name": "Powder Charge",
+      "description": "Press R to set one down and light it. It goes off after 3 seconds, and doesn’t care who is standing there."
     }
   },
   "supplies": {

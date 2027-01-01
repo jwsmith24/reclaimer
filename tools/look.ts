@@ -1,6 +1,6 @@
 // Pictures of places in the game, to check models and scenery by eye.
 //   npm run look                          every view
-//   npm run look -- crypt hero            only these
+//   npm run look -- forge hero            only these
 //   npm run look -- --at 12,30,1.57       anywhere: x,z and which way to face
 // --gear wolfhide|iron, --hud, --phone, --bare (before anything is built), --lantern
 import { parseArgs } from 'node:util';
@@ -9,7 +9,8 @@ import zone from '../src/config/zone-forest.json' with { type: 'json' };
 import { OUT, studio, type View } from './studio.ts';
 
 /** Add a view here for each new place. */
-const VIEWS: Record<string, View> = {
+/** `when` waits for a moment in a round: how long one is and how far into it, in seconds. `fight` has the Foreman at his work. */
+const VIEWS: Record<string, View & { when?: [number, number]; fight?: boolean }> = {
   hero: { x: 0, z: -20, camYaw: Math.PI + 0.5, pitch: 0.15, dist: 4 },
   arrival: { x: zone.gate.x + 2.2, z: zone.gate.z + 2.6, yaw: Math.PI + 0.7, dist: 7, pitch: 0.2 },
   heartwood: { x: 0, z: 0, dist: 8, pitch: 0.1 },
@@ -18,6 +19,9 @@ const VIEWS: Record<string, View> = {
   hearth: { x: 2.8, z: 597.2, yaw: Math.PI / 2, pitch: 0.3, dist: 5 },
   camp: { x: 0.6, z: -15, yaw: Math.PI, pitch: 0.35, dist: 11 },
   forge: { x: 6.2, z: -22.9, yaw: Math.PI / 2, pitch: 0.3, dist: 6 },
+  forgeClose: { x: 7.4, z: -21.6, yaw: 2.2, pitch: 0.3, dist: 2.6 },
+  latheClose: { x: -7.4, z: -22, yaw: -1.57, pitch: 0.35, dist: 2.6 },
+  cookpot: { x: 0.8, z: -18.6, yaw: Math.PI + 0.3, pitch: 0.35, dist: 2.6 },
   smelter: { x: 6.4, z: -16.2, yaw: Math.PI / 2, pitch: 0.3, dist: 5 },
   machines: { x: -6.2, z: -22.2, yaw: -Math.PI / 2, pitch: 0.35, dist: 6 },
   map: { x: -3.6, z: -29.2, yaw: Math.PI, pitch: 0.45, dist: 4 },
@@ -28,7 +32,16 @@ const VIEWS: Record<string, View> = {
   beck: { x: -69, z: 82, yaw: -1.1, dist: 7, pitch: 0.2 },
   forest: { x: 0, z: 14, dist: 9 },
   ogre: { x: zone.ogre.x, z: zone.ogre.z - 9, pitch: 0.3, dist: 9 },
-  crypt: { x: 55, z: 66, yaw: Math.PI / 2, dist: 9 },
+  foundry: { x: 2, z: -996, pitch: 0.2, dist: 9 },
+  pit: { x: 0, z: -986, pitch: 0.5, dist: 7 },
+  foundryDoor: { x: 4, z: -1026, yaw: Math.PI, pitch: 0.25, dist: 8 },
+  foundryFloor: { x: 20, z: -929, yaw: -Math.PI / 2, pitch: 0.15, dist: 9 },
+  line: { x: -11.8, z: -884.1, yaw: 1.4, pitch: 0.35, dist: 10 },
+  press: { x: 9, z: -885, yaw: 1.7, pitch: 0.3, dist: 9, when: [4.2, 2.2] },
+  furnace: { x: 38, z: -908, yaw: 2.83, pitch: 0.35, dist: 10, when: [7, 6.1] },
+  foreman: { x: 15.5, z: -945, yaw: -2.47, pitch: 0.4, dist: 12, when: [14, 5.5], fight: true },
+  casting: { x: -19, z: -938.5, yaw: 2.3, pitch: 0.45, dist: 12, when: [7, 6.1], fight: true },
+  behindOgre: { x: -302.5, z: 72.5, yaw: 0.25, pitch: 0.2, dist: 5 },
   lair: { x: 300, z: 13, pitch: 0.35, dist: 11 },
   altar: { x: 300, z: 37, pitch: 0.35, dist: 10 },
   chasm: { x: -301, z: 46, pitch: 0.4, dist: 10 },
@@ -52,6 +65,11 @@ if (values.at) {
 
 await studio(values, async (s) => {
   if (values.gear) await s.debug({ kind: 'equipSet', set: values.gear as DebugGearSet });
+  // Nobody is there to draw until the way is open.
+  if (chosen.some(([, v]) => v.z < -500)) {
+    await s.debug({ kind: 'openFoundry' });
+    await s.page.waitForTimeout(3000);
+  }
   if (values.lantern) await s.debug({ kind: 'giveLantern' });
   // Wherever the first of them happens to grow
   const pine = await s.page.evaluate(() => (window.__reclaimer.game as unknown as { world: { trees: { x: number; z: number; heart?: boolean }[] } }).world.trees.find((t) => t.heart)!);
@@ -60,6 +78,14 @@ await studio(values, async (s) => {
     await s.stand(view);
     // For the camera to arrive and what is new here to load.
     await s.page.waitForTimeout(1500);
+    if (view.fight)
+      await s.page.evaluate(() => {
+        const { game } = window.__reclaimer;
+        game.cfg.enemies.damageMultiplier = 0;
+        game.cfg.enemies.types.magmaGolem.speed = 0;
+        Object.assign(game.state.entities['magma-golem'], { state: 'chase', targetId: 'player-1' });
+      });
+    if (view.when) await s.page.waitForFunction(([every, at]) => Math.abs(((Date.now() / 1000) % every) - at) < 0.12, view.when, { polling: 30 });
     await s.shoot(name);
     console.log(`${OUT}/${name}.png`);
   }

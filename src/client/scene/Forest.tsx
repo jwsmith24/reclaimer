@@ -128,6 +128,41 @@ function sharedMaterial(sway: number, windowed: boolean, lit = false, many = fal
   return m;
 }
 
+/** How brightly what is hot in a machine glows. */
+export type Glow = { value: number };
+const ALWAYS: Glow = { value: 1 };
+
+/** For a sculpted model, which brings its own pictures: colors, relief, and what glows by itself. */
+function sculptedMaterial(own: THREE.MeshStandardMaterial, windowed: boolean, glow: Glow, lit = false): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ map: own.map, normalMap: own.normalMap, emissiveMap: own.emissiveMap, emissive: own.emissiveMap ? '#ffffff' : '#000000' });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uGlow = glow;
+    s.uniforms.uHero = hero.at;
+    s.uniforms.uGround = hero.ground;
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uHero;\nuniform float uGround;\nuniform float uGlow;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${windowed ? WINDOW : ''}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uGlow;${lit ? '\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.55, 0.5, 0.35);' : ''}`);
+  };
+  m.customProgramCacheKey = () => `sculpted-${windowed}-${lit}`;
+  return m;
+}
+
+/** One of the artificer's machines. They were sculpted, so they bring their own pictures. */
+export function MachineModel({ name, glow = ALWAYS, ...props }: { name: string; glow?: Glow } & ThreeElements['mesh']) {
+  const gltf = useGltf(`machines/${name}.glb`);
+  const windowed = useContext(Windowed);
+  const [geometry, material] = useMemo(() => {
+    let mesh!: THREE.Mesh;
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse((o) => void ((o as THREE.Mesh).isMesh && (mesh = o as THREE.Mesh)));
+    const pair = [false, true].map((lit) => sculptedMaterial(mesh.material as THREE.MeshStandardMaterial, windowed, glow, lit));
+    pair.forEach((m, i) => (m.userData = { lit: !!i, twin: () => pair[1 - i] }));
+    return [mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), pair[0]];
+  }, [gltf, windowed, glow]);
+  return <mesh geometry={geometry} material={material} castShadow receiveShadow {...props} />;
+}
+
 /** Every one of our own models in a group, but for what is in groups by these names: those move. */
 export function standing(group: THREE.Object3D, moving: string[]): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
@@ -454,11 +489,9 @@ const UNDERGROWTH = [
 
 /** True where the ground should stay bare: the ore camp, around ore and around what is worth finding. */
 function trodden(x: number, z: number) {
-  const { camp, camps, nodes, crypt } = config.zone;
+  const { camp, camps, nodes } = config.zone;
   if ((world.toStream({ x, z })?.gap ?? 9) < 2) return true;
   if (camps.some((o) => o.clearings.some((c, i) => Math.hypot(x - c.x, z - c.z) < (i ? 2 : 8)))) return true;
-  // Brush grows over the back of the crypt, but not up through its floor.
-  if ((Math.hypot(x - crypt.building.x, z - crypt.building.z) < 5 && x < crypt.building.x + 1.5) || Math.hypot(x - crypt.door.x + 5, z - crypt.door.z) < 4.5) return true;
   if (z < 30 && trod(x, z) > 0.2) return true;
   if (Math.hypot(x - camp.x, z - camp.z) < camp.radius - 1) return true;
   return nodes.some((n) => (n.type === 'rock' || n.type === 'richOre') && Math.hypot(n.x - x, n.z - z) < 3.4);

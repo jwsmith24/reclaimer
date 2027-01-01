@@ -6,13 +6,12 @@ import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { localPlayer, uiStore, useGame, useUi, world } from '../store';
 import { Sharpness } from '../sharpness';
-import { LitKegs } from './Kegs';
-import { CryptGrounds } from './Crypt';
+import { LitCharges } from './Powder';
 import { LairInterior } from './Lair';
 import { card } from './creatures';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
-import { SMOKE, Volcano, VOLCANO_END } from './Volcano';
+import { SMOKE, Foundry, FOUNDRY_END } from './Foundry';
 import { FINEST, holdStill, MIST_END, view } from './common';
 import { contacts, layContacts } from './contacts';
 import { Drizzle, HeroInView, standing } from './Forest';
@@ -45,8 +44,8 @@ const MOODS: Record<Inside, Mood> = {
   mine: dark(0.55),
   lair: { ...dark(0.4), thick: [17, 40] },
   shop: dark(1.3),
-  // A smoky night. What light there is from above is cold, against the fire below.
-  volcano: { mist: SMOKE, thick: [30, VOLCANO_END], sky: ['#9a8f94', '#6a3322', 1.9], exposure: 1.15, sun: ['#e6c8b4', 1.7] },
+  // All the light there is comes from below, and some of it back off the vault.
+  foundry: { mist: SMOKE, thick: [30, FOUNDRY_END], sky: ['#8a7264', '#8a4424', 1.7], exposure: 1.15, sun: ['#ffb98a', 0.9] },
 };
 /** The mine or the lair for anybody without the lantern. */
 const PITCH_DARK: Mood = { mist: '#010203', thick: [13, 18], sky: ['#8fa3b8', '#101010', 0.05], exposure: 1 };
@@ -59,12 +58,12 @@ const BELOW_CAM_DIST = 13;
 /** And closer still in the shop, which is hardly wider than that. */
 const SHOP_CAM_DIST = 7.5;
 
-/** Anywhere but the forest: a place with a roof over it, or the volcano. */
-type Inside = Roofed | 'volcano';
+/** Anywhere but the forest: a place with a roof over it, or the foundry. */
+type Inside = Roofed | 'foundry';
 
 /** Which of them the player is in, if any. */
 function useInside() {
-  const look = (): Inside | null => world.inside(controller.pos) ?? (world.zoneAt(controller.pos) === 'volcano' ? 'volcano' : null);
+  const look = (): Inside | null => world.inside(controller.pos) ?? (world.zoneAt(controller.pos) === 'foundry' ? 'foundry' : null);
   const [inside, setInside] = useState(look);
   useFrame(() => {
     const now = look();
@@ -100,7 +99,7 @@ function CameraRig() {
     let dist = Math.min(inside === 'shop' ? SHOP_CAM_DIST : inside ? BELOW_CAM_DIST : Infinity, controller.camDist);
     const cam = place.current;
     // Lava can stand higher than the ground under it.
-    const lava = world.zoneAt(controller.pos) === 'volcano' ? world.lavaAt(Date.now()).level + 0.4 : -Infinity;
+    const lava = world.zoneAt(controller.pos) === 'foundry' ? world.lavaAt(Date.now()).level + 0.4 : -Infinity;
     const floor = () => Math.max(lava, world.heightAt(cam.x, cam.z)) + 0.6;
     // Pull the camera in if terrain would block it.
     for (let i = 0; i < 6; i++) {
@@ -255,8 +254,8 @@ function OverlaySync() {
 /** Darkens the ground under everything that stands on it, once it is all in place. */
 function Contacts() {
   const { scene } = useThree();
-  // A game can begin anywhere, and the volcano's ground doesn't show them.
-  const due = useGame((s) => world.zoneAt(localPlayer(s)!.pos) !== 'volcano');
+  // A game can begin anywhere, and the foundry's ground doesn't show them.
+  const due = useGame((s) => world.zoneAt(localPlayer(s)!.pos) !== 'foundry');
   useEffect(() => {
     if (!due || contacts.version) return;
     const wait = setTimeout(() => {
@@ -273,7 +272,7 @@ function Contacts() {
 }
 
 /** The scene's groups, by name, for `Prepare`. */
-const PARTS = ['sun', 'above', 'gate', 'rain', 'lair', 'mine', 'volcano', 'shop', 'entities'];
+const PARTS = ['sun', 'above', 'gate', 'rain', 'lair', 'mine', 'foundry', 'shop', 'entities'];
 
 /**
  * Compiles what a place indoors needs, lit as it will be there. Shaders depend on how many
@@ -285,7 +284,7 @@ function Prepare({ place }: { place: Inside }) {
     const named = (n: string) => scene.getObjectByName(n)!;
     const parts = PARTS.map(named);
     const was = parts.map((o) => o.visible);
-    const shows = place === 'volcano' ? ['sun', 'gate', 'volcano', 'entities'] : [place, 'entities'];
+    const shows = place === 'foundry' ? ['sun', 'gate', 'foundry', 'entities'] : [place, 'entities'];
     for (const o of parts) o.visible = shows.includes(o.name);
     for (const o of shows.map(named)) {
       // Its lights are counted with the rest of the scene's; compile() would count them twice.
@@ -313,11 +312,11 @@ function Place({ name, visible, children }: { name: string; visible: boolean; ch
 /** Places away from the forest load once everything else has, since getting to them takes a while. */
 function Elsewhere({ below }: { below: Inside | null }) {
   const { done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
-  // Nobody can get to the volcano before the gate goes there.
-  const gate = useGame((s) => s.flags.volcanoOpen);
+  // Nobody can get to the foundry before the gate goes there.
+  const gate = useGame((s) => s.flags.foundryOpen);
   return PLACES.map(([place, Rooms]) => (
     <Place key={place} name={place} visible={below === place}>
-      {done && (gate || place !== 'volcano') && (
+      {done && (gate || place !== 'foundry') && (
         <Suspense fallback={null}>
           <Rooms shown={below === place} />
           <Prepare place={place} />
@@ -329,7 +328,7 @@ function Elsewhere({ below }: { below: Inside | null }) {
 const PLACES = [
   ['lair', LairInterior],
   ['mine', MineInterior],
-  ['volcano', Volcano],
+  ['foundry', Foundry],
 ] as const;
 
 export function Scene() {
@@ -356,14 +355,13 @@ export function Scene() {
         <Place name="above" visible={!below}>
           <Terrain />
           <Environment />
-          <CryptGrounds />
           <MineDoor />
           <group name="work">
             <Work />
           </group>
         </Place>
         <HeroInView />
-        <group name="gate" visible={!below || below === 'volcano'}>
+        <group name="gate" visible={!below || below === 'foundry'}>
           <GateOutside />
         </group>
         <Place name="shop" visible={below === 'shop'}>
@@ -373,15 +371,15 @@ export function Scene() {
         <group name="camp" visible={!below}>
           <Camp />
         </group>
-        {/* There is water in the forest, and lava in the volcano. */}
-        <group name="fishing" visible={!below || below === 'volcano'}>
+        {/* There is water in the forest, and lava in the foundry. */}
+        <group name="fishing" visible={!below || below === 'foundry'}>
           <Fishing />
         </group>
         <Contacts />
         <Elsewhere below={below} />
         <group name="entities" visible={!(below === 'shop' && opening)}>
           <Entities />
-          <LitKegs />
+          <LitCharges />
         </group>
         <SceneReady />
       </Suspense>

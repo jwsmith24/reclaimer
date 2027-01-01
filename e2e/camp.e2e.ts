@@ -306,13 +306,13 @@ test('the map is filled in by walking, and lies on the table in the camp too', a
   await play.start();
   await page.keyboard.press('m');
   await expect(play.modal).toContainText('Gray areas');
-  await expect(play.modal.locator('.area-label', { hasText: 'Morvane crypt' })).toHaveCount(0);
+  await expect(play.modal.locator('.area-label', { hasText: 'stony rise' })).toHaveCount(0);
   await play.closeModal();
   await page.evaluate(() => void window.__reclaimer.game.state.map.explored.fill(1));
   await play.use('map', 'Map');
   await expect(play.modal).toContainText('100% of the Thornwood explored');
   await play.say('Open the map');
-  await expect(play.modal.locator('.area-label', { hasText: 'Morvane crypt' })).toHaveCount(1);
+  await expect(play.modal.locator('.area-label', { hasText: 'stony rise' })).toHaveCount(1);
   await expect(play.modal.locator('.map-key')).toContainText('Wolves');
 });
 
@@ -433,19 +433,19 @@ test('a rod is made at the Auto-lathe, and a press as the float goes under bring
   await expect(prompt).toContainText('Fish');
 });
 
-test('once it goes to the volcano the gate asks where to, and comes back to the shop from either', async ({ play, page }) => {
+test('once it goes to the foundry the gate asks where to, and comes back to the shop from either', async ({ play, page }) => {
   await play.start();
   const place = page.locator('.zone-label');
-  await page.evaluate(() => window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'openVolcano' } }));
+  await page.evaluate(() => window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'openFoundry' } }));
   await play.use('shop-gate', 'Go through');
   await expect(play.modal).toContainText('The Thornwood');
-  await play.say('Go to The Volcano');
+  await play.say('Go to The Foundry');
   await expect(play.modal).toHaveCount(0);
-  await expect(place).toContainText('The Volcano', { timeout: 15_000 });
+  await expect(place).toContainText('The Foundry', { timeout: 15_000 });
   // It is still there after coming back to the game.
   await play.comeBack();
-  await expect(place).toContainText('The Volcano');
-  await play.use('volcano-gate', 'Go through');
+  await expect(place).toContainText('The Foundry');
+  await play.use('foundry-gate', 'Go through');
   await expect(place).toContainText('The Artificer’s Shop', { timeout: 15_000 });
   await play.use('shop-gate', 'Go through');
   await play.say('Go to The Thornwood');
@@ -457,11 +457,11 @@ test('it is hot on the floor of the crater, and there is ore to be had there', a
   await page.evaluate(() => {
     const { game } = window.__reclaimer;
     // Time enough, whenever the lava last rose
-    game.cfg.zone.volcano.swell.by = 0;
+    game.cfg.zone.foundry.swell.by = 0;
     game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'giveTools', metal: 'darkIron' } });
     game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'craterFloor' } });
   });
-  await expect(page.locator('.zone-label')).toContainText('The Volcano');
+  await expect(page.locator('.zone-label')).toContainText('The Foundry');
   await expect(page.locator('.bar.heat')).toBeVisible();
   await page.evaluate(() => {
     const { game } = window.__reclaimer;
@@ -471,4 +471,33 @@ test('it is hot on the floor of the crater, and there is ore to be had there', a
     game.handle({ type: 'interact', entityId: 'player-1', targetId: vein.id });
   });
   await expect.poll(async () => (await play.state()).bag.join(), { timeout: 20_000 }).toContain('ember');
+});
+
+test('a belt in the foundry carries you along, and you can walk back off it', async ({ play, page }) => {
+  const turn = () =>
+    page.evaluate(() => {
+      const { game, controller } = window.__reclaimer;
+      const { crater, shift } = game.cfg.zone.foundry;
+      const p = game.state.entities['player-1'];
+      const round = (at: { x: number; z: number }) => Math.atan2(-(at.x - crater.x - shift.x), -(at.z - crater.z - shift.z)) / (Math.PI * 2) + 1;
+      return { shown: round(controller.pos) % 1, held: round(p.pos) % 1 };
+    });
+  await play.start();
+  await page.evaluate(() => {
+    const { game } = window.__reclaimer;
+    game.cfg.enemies.damageMultiplier = 0;
+    game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'openFoundry' } });
+    const p = game.state.entities['player-1'];
+    // At the top of the belt, looking back up the ramp
+    if (p.type === 'player') game.placePlayer(p, { x: -8, z: -884 }, -1.75);
+  });
+  await expect.poll(async () => (await turn()).shown).toBeGreaterThan(0.49);
+  const from = await turn();
+  await expect.poll(async () => (await turn()).held).toBeGreaterThan(from.held + 0.01);
+  // What is drawn and what the game goes by stay together.
+  const now = await turn();
+  expect(Math.abs(now.shown - now.held)).toBeLessThan(0.005);
+  await page.keyboard.down('w');
+  await expect.poll(async () => (await turn()).held).toBeLessThan(0.465);
+  await page.keyboard.up('w');
 });

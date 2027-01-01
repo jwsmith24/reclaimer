@@ -15,7 +15,7 @@ from mathutils import Vector as V, noise
 from kit import MOSS, UP, Builder, boulder, compact, mix, of, out_dir, shade
 
 OUT = out_dir("crypt")
-CFG = json.load(open("src/config/crypt.json"))
+CFG = {}
 # The goblins live in the rooms now.
 CFG["interior"] = json.load(open("src/config/lair.json"))["interior"]
 

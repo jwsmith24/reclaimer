@@ -30,6 +30,8 @@ A body built nothing like the hero's needs moves of its own: the hero's walk mad
 
 **New bodies for old bones.** To give something a new body without touching its moves, keep the joints where they were and bend the sculpture to them: one turn and one stretch for each bone, blended by the same weights that will move it. The goblins were painted far too tall, and this gave them their short legs. Look for pieces that are separate in the sculpture, such as the brute's shoulder guards, and tie each to one bone.
 
+**The camp's machines** are in `public/models/machines`. `art/machines.py` does all of it by itself, from the folder the sculpts are in: it reduces them, bakes the detail, lightens the colors, which are painted for a shine the game doesn't have, and picks out what glows. `MachineModel` in `Forest.tsx` draws them, and its `glow` is how hot they are.
+
 **Ore** is in `public/models/ore`, a file for each kind, with three meshes by name: `ore` (the whole heap), `lump` (a loose piece, which `src/client/scene/ore.ts` lays all over it and takes off as it is mined) and `spent` (broken off low, with bare stone showing). They share one set of pictures: color at 1024, normals and glow at 512. The right-hand fifth of it is kept free for the loose pieces and the bare stone. The foot goes 0.3 m into the ground, for slopes.
 
 **Clothes for the hero** come out best from a picture of them on a plain white mannequin. The metal picture and the color tell the mannequin from the clothes. Move stiff pieces as a whole: a plate has two skins, and pushing single points out sends one through the other.
@@ -102,7 +104,8 @@ The hero is many meshes on one skeleton in `hero.glb`, and `dressHero` in `src/c
 | Generated, with its own pictures (the flaming skeleton) | 12,000 | 0.7 MB |
 | Met alone, generated (the wraith) | 9,500 | 0.7 MB |
 | Carried, generated (the lantern) | 1,400 | 0.15 MB |
-| A big one, generated (the magma golem) | 15,000 | 0.9 MB |
+| A machine at camp, generated | 6,500 to 8,000 | 0.4 to 0.5 MB |
+| A big one, generated (the Foreman, `magmaGolem`) | 15,000 | 0.9 MB |
 | A big one, met alone (the ogre) | 18,000 | 0.8 MB |
 | Someone met face to face and close up (the mage) | 49,000 | 2.5 MB |
 | The hero's body in the heaviest outfit: face, hair, clothes and wolfhide | 66,000 | |
@@ -112,7 +115,7 @@ The hero is many meshes on one skeleton in `hero.glb`, and `dressHero` in `src/c
 
 Pictures cost far more on the graphics card than in the file: one of 1024 takes 5.6 MB there and one of 2048 takes 22 MB, whatever it was packed to. Make them 1024, and roughness 512.
 
-Every body also gets a `_far` version from `pack-models`, with about a quarter of the triangles or fewer, for when it is some way off. It is made automatically, but look at it. An iPhone holds 60 frames a second in the thornwood and the volcano with all of this, but without much to spare when it is hot or saving power. What costs a phone most is the number of separate drawings and of things to put in place each frame, more than their triangles, so treat these as ceilings rather than room to grow into.
+Every body also gets a `_far` version from `pack-models`, with about a quarter of the triangles or fewer, for when it is some way off. It is made automatically, but look at it. An iPhone holds 60 frames a second in the thornwood and the foundry with all of this, but without much to spare when it is hot or saving power. What costs a phone most is the number of separate drawings and of things to put in place each frame, more than their triangles, so treat these as ceilings rather than room to grow into.
 
 ## How it moves
 

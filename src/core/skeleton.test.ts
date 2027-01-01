@@ -81,12 +81,26 @@ describe('the flaming skeletons', () => {
     expect(it0().staggeredUntil).toBeGreaterThan(now);
   });
 
-  it('can be beaten in iron with nothing but your sword, though not without a scratch', () => {
-    face();
-    run(60, () => {
-      if (it0().state !== 'dead') p().yaw = yawTo(p().pos, it0().pos);
-    });
-    const fell = events.find((e) => e.type === 'died');
-    expect(fell && 'entityId' in fell && fell.entityId).toBe(it0().id);
+  // One fight is down to luck, so it takes several.
+  it('can be beaten in iron with nothing but your sword more often than not, though not without a scratch', () => {
+    const won = Array.from({ length: 15 }, (_, seed) => {
+      now = 1e9;
+      game = new Game({ clock: () => now, seed: seed + 1 });
+      events = [];
+      game.handle({ type: 'debug', entityId: p().id, action: { kind: 'equipSet', set: 'iron' } });
+      game.handle({ type: 'debug', entityId: p().id, action: { kind: 'teleport', to: 'skeletons' } });
+      face();
+      let least = p().maxHp;
+      for (let i = 0; i < 60 && !events.some((e) => e.type === 'died'); i++)
+        run(1, () => {
+          if (it0().state !== 'dead') p().yaw = yawTo(p().pos, it0().pos);
+          least = Math.min(least, p().hp);
+        });
+      const fell = events.find((e) => e.type === 'died');
+      const beaten = !!fell && 'entityId' in fell && fell.entityId === it0().id;
+      if (beaten) expect(least).toBeLessThan(p().maxHp);
+      return beaten;
+    }).filter(Boolean).length;
+    expect(won).toBeGreaterThan(7);
   });
 });

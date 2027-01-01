@@ -244,13 +244,22 @@ export const HookIcon = draw(
     <path d="M12 12 V20.6 M12 20.6 Q4.6 20 4.4 12.8 L7 15 M12 20.6 Q19.4 20 19.6 12.8 L17 15" stroke="#5d74a8" strokeWidth="2.2" />
   </g>,
 );
-/** With its fuse burning. */
-export const KegIcon = draw(
+/** A turned wooden case, corded shut, with its fuse burning. */
+export const ChargeIcon = draw(
   <g stroke={INK} strokeWidth="0.9">
-    <path d="M6.5 8.5 H17.5 Q19.6 15 17.5 21.5 H6.5 Q4.400 15 6.5 8.5 Z" fill="#8a5a30" />
-    <path d="M5.6 12 H18.4 M5.6 18 H18.4" stroke="#3a3c42" strokeWidth="1.8" />
-    <path d="M12 8.5 Q12 4.8 15.6 4.600" stroke="#cbb890" strokeWidth="1.4" fill="none" />
-    <circle cx="17" cy="4" r="1.9" fill="#ffb040" stroke="none" />
+    <path d="M5.4 12.4 L13.2 7.6 L18.4 16 L10.6 20.800 Z" fill="#9a6a3a" />
+    <path d="M13.2 7.6 Q17.600 7.400 19.200 10 Q20.400 13 18.4 16 Z" fill="#6e4826" />
+    <path d="M7.800 10.900 L13 19.300 M10.800 9.100 L16 17.500" stroke="#cbb890" strokeWidth="1.500" />
+    <path d="M17.600 10.800 Q19 7 16.400 5.200" stroke="#cbb890" strokeWidth="1.300" fill="none" />
+    <circle cx="16" cy="4.200" r="1.900" fill="#ffb040" stroke="none" />
+  </g>,
+);
+/** A sack of it, open at the top. */
+export const PowderIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M7.400 8 Q3.200 13 4.400 18.400 Q5 21.400 12 21.400 Q19 21.400 19.600 18.400 Q20.800 13 16.600 8 Z" fill="#a08a62" />
+    <path d="M6.600 7.400 Q12 3.400 17.400 7.400 Q12 10.600 6.600 7.400 Z" fill="#1c1c20" />
+    <path d="M7.400 9.600 Q12 12.200 16.600 9.600" stroke="#6b4a2c" strokeWidth="1.500" fill="none" />
   </g>,
 );
 export const FlaskIcon = draw(

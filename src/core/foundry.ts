@@ -1,6 +1,6 @@
-// The shape of the volcano: a crater with one path winding down the inside of it, and level ground for the camp on its rim.
+// The shape of the foundry: a crater with one path winding down the inside of it, and level ground for the camp on its rim.
 // Everything here is measured from where the camp is, as it is in the forest, with the rim at zero.
-import type { Rect, VolcanoConfig } from './config';
+import type { Rect, FoundryConfig } from './config';
 
 const TURNS = 1.75;
 /** How much nearer the middle each turn of the path is than the last. */
@@ -55,7 +55,7 @@ export function onPath(turn: number, aside = 0) {
 const outside = (x: number, z: number, r: Rect) => Math.hypot(Math.max(r.minX - x, 0, x - r.maxX), Math.max(r.minZ - z, 0, z - r.maxZ));
 
 /** How high the ground is. `level` is what has to lie flat, and `crater` where the middle of it all is. */
-export function volcanoHeight(x: number, z: number, level: Rect[], crater: { x: number; z: number }): number {
+export function foundryHeight(x: number, z: number, level: Rect[], crater: { x: number; z: number }): number {
   let off = Infinity;
   for (const l of level) off = Math.min(off, outside(x, z, l));
   if (off === 0) return 0;
@@ -112,7 +112,7 @@ export function ontoPath(x: number, z: number): { x: number; z: number } {
 }
 
 /** How many turns down the path this is. The floor goes on where the path ends. */
-function turnsDown(x: number, z: number): number {
+export function turnsDown(x: number, z: number): number {
   const a = (Math.atan2(-x, -z) / (Math.PI * 2) + 1) % 1;
   return a + Math.min(2, Math.max(0, Math.round((RIM - Math.hypot(x, z)) / PITCH - SHELF * 0.5 - a)));
 }
@@ -128,7 +128,7 @@ export function alongPath(from: { x: number; z: number }, to: { x: number; z: nu
   return { x: next.x * k, z: next.z * k };
 }
 
-type Swell = VolcanoConfig['swell'];
+type Swell = FoundryConfig['swell'];
 /** How high the lava stands at a time, in milliseconds, and how many seconds it is until it next begins to rise. */
 export function lavaAt(now: number, { low, up, high, down, by }: Swell): { level: number; risesIn: number } {
   const s = (now / 1000) % (low + up + high + down);
@@ -137,7 +137,7 @@ export function lavaAt(now: number, { low, up, high, down, by }: Swell): { level
 }
 
 /** How fast it gets hotter at this height, in parts of all one can take per second. */
-export function heatAt(y: number, h: VolcanoConfig['heat']): number {
+export function heatAt(y: number, h: FoundryConfig['heat']): number {
   if (y > h.rimAbove) return h.rim;
   const t = clamp01((h.rimAbove - y) / (h.rimAbove + TOP - 6));
   return mix(h.path[0], h.path[1], t) + h.floor * smooth(6 - TOP - y, 0, 2.5);

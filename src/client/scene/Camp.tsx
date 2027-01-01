@@ -9,7 +9,7 @@ import { config, gameStore, localPlayer, useGame, world } from '../store';
 import { useGltf } from './assets';
 import { clickable, smoothing } from './common';
 import { Flames } from './Fire';
-import { geometryOf } from './Forest';
+import { geometryOf, type Glow, MachineModel } from './Forest';
 import { toolSwing } from './hero';
 import { Placed, Prop, SeeThrough, Tent } from './Town';
 
@@ -26,13 +26,13 @@ function Campfire({ id, x, z }: StructureConfig) {
       <Placed name="log_seat" x={x - 2.5} z={z + 1.9} yaw={-0.92} />
       <Placed name="log_seat" x={x + 2.4} z={z + 2} yaw={0.88} />
       <group position={[x, h(x, z), z]} {...clickable(id, 'interact')}>
-        <Prop name="campfire" castShadow={false} />
-        {/* Unseen: fills the gaps between the tripod legs so the fire is easy to click. */}
+        <MachineModel name="cookpot" rotation={[0, 0.5, 0]} />
+        {/* Unseen: fills the gaps between its legs so it is easy to click. */}
         <mesh position={[0, 0.8, 0]} visible={false}>
           <cylinderGeometry args={[0.7, 1.1, 1.6, 8]} />
         </mesh>
         {/* Wide and low, to lick the bottom of the pot. */}
-        <group scale={[1.15, 0.62, 1.15]}>
+        <group scale={[0.8, 0.3, 0.8]}>
           <Flames />
         </group>
         <pointLight ref={light} position={[0, 1.5, 0]} color="#ff9a40" distance={16} decay={1.6} />
@@ -58,7 +58,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const along = new THREE.Vector3();
 
 /** Where the lump of iron is that everything gets beaten out on, in the forge's own axes. */
-const ANVIL = new THREE.Vector3(0.7, 0.95, 0.1);
+const ANVIL = new THREE.Vector3(0, 1.0, 0.1);
 /** From the end of the haft to its middle, and on to the head, in meters. */
 const HAFT = { end: 0.42, head: 0.27 };
 
@@ -100,64 +100,39 @@ function RestlessHammer({ yaw = 0, work }: StructureConfig) {
   );
 }
 
+const forgeGlow: Glow = { value: 1 };
+const smelterGlow: Glow = { value: 1 };
+
+/** An anvil with a fire in it, on a stump, and the hammer that goes with it. */
 function Forge() {
   const light = useRef<THREE.PointLight>(null);
-  const coals = useRef<THREE.MeshBasicMaterial>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     // Dark rather than gone until it is built, since every shader is made for a set number of lights.
     const lit = +!(gameStore.get()!.entities.forge as StructureEntity).unbuilt;
-    if (coals.current) coals.current.opacity = 0.85 + 0.1 * Math.sin(t * 2.1) * Math.sin(t * 0.9);
-    if (light.current) light.current.intensity = lit * (10 + Math.sin(t * 9) * 2.5);
+    forgeGlow.value = 1.5 + 0.35 * Math.sin(t * 2.1) * Math.sin(t * 5.3);
+    if (light.current) light.current.intensity = lit * (4.5 + Math.sin(t * 9) * 1);
   });
   return (
     <>
-      <Prop name="forge" />
-      <Prop name="lump_anvil" />
+      <MachineModel name="autoforge" glow={forgeGlow} />
       <RestlessHammer {...config.zone.structures.find((s) => s.id === 'forge')!} />
-      {/* Embers between the coals in the hearth */}
-      <mesh position={[-1.2, 0.525, -1.15]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.55, 14]} />
-        <meshBasicMaterial ref={coals} color="#ff5a1c" transparent />
-      </mesh>
-      <pointLight ref={light} position={[-1.2, 1.2, -0.8]} color="#ff7a30" distance={10} decay={1.6} />
+      <pointLight ref={light} position={[0, 0.75, 1.1]} color="#ff7a30" distance={8} decay={1.6} />
     </>
   );
 }
 
-/** Round and banded, with a hopper for ore and a mouth that glows while it works. */
+/** Its mouth glows brighter while there is something in it. */
 function Smelter() {
-  const mouth = useRef<THREE.MeshBasicMaterial>(null);
   useFrame(({ clock }) => {
     const { queue } = gameStore.get()!.smelter;
-    const hot = INGOTS.some((i) => queue[i]) ? 0.85 + 0.15 * Math.sin(clock.elapsedTime * 7) : 0.25;
-    mouth.current?.color.set('#ff7a2a').multiplyScalar(hot);
+    smelterGlow.value = INGOTS.some((i) => queue[i]) ? 1.9 + 0.4 * Math.sin(clock.elapsedTime * 7) : 0.45;
   });
-  const iron = <meshLambertMaterial color="#2b2d31" />;
-  const brass = <meshLambertMaterial color="#7a5f2c" />;
-  return (
-    <group>
-      <mesh position={[0, 0.95, 0]} castShadow><sphereGeometry args={[0.8, 20, 14]} />{iron}</mesh>
-      <mesh position={[0, 0.95, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.81, 0.045, 6, 28]} />{brass}</mesh>
-      <mesh position={[0, 1.95, 0]} rotation={[0, Math.PI / 4, 0]} castShadow><cylinderGeometry args={[0.55, 0.25, 0.5, 4]} />{iron}</mesh>
-      <mesh position={[0, 0.9, 0.79]}><torusGeometry args={[0.28, 0.06, 6, 20]} />{brass}</mesh>
-      <mesh position={[0, 0.9, 0.82]}><circleGeometry args={[0.27, 18]} /><meshBasicMaterial ref={mouth} /></mesh>
-      {[-1, 1].flatMap((a) => [-1, 1].map((b) => (
-        <mesh key={`${a} ${b}`} position={[a * 0.6, 0.3, b * 0.6]} castShadow><boxGeometry args={[0.16, 0.6, 0.16]} /><meshLambertMaterial color="#4a3320" /></mesh>
-      )))}
-    </group>
-  );
+  return <MachineModel name="smelter" glow={smelterGlow} />;
 }
 
-/** A hide laced into its frame. */
-const Stitcher = () => (
-  <>
-    <Prop name="tan_frame" />
-    <Prop name="hide_scraped" position={[0, 1.29, 0]} />
-  </>
-);
-
-const Lathe = () => <Prop name="workbench" />;
+const Stitcher = () => <MachineModel name="stitcher" />;
+const Lathe = () => <MachineModel name="lathe" />;
 
 /** Bright enough to read as gold by lamplight. */
 const GOLD = new THREE.MeshLambertMaterial({ color: '#f0b440', emissive: '#c07a14', emissiveIntensity: 0.6 });
@@ -277,10 +252,10 @@ function MapTable() {
 
 /** Each with the box to test for clicks. */
 const WORKPLACES: Record<string, { what: () => React.JSX.Element; size: [number, number, number] }> = {
-  smelter: { what: Smelter, size: [1.9, 2.3, 1.9] },
-  forge: { what: Forge, size: [6.6, 2.9, 5.4] },
-  stitcher: { what: Stitcher, size: [2.2, 2, 1] },
-  lathe: { what: Lathe, size: [3.2, 1.2, 2] },
+  smelter: { what: Smelter, size: [2.1, 2.2, 1.8] },
+  forge: { what: Forge, size: [1.6, 1.6, 1.5] },
+  stitcher: { what: Stitcher, size: [1.6, 1.6, 1.2] },
+  lathe: { what: Lathe, size: [2.3, 1.6, 1] },
   map: { what: MapTable, size: [2.6, 1.6, 2.2] },
 };
 

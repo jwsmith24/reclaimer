@@ -7,8 +7,8 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'ember' | 'mudwhisker' | 'trout' | 'moonfin' | 'cinderback' | 'ironIngot' | 'darkIronIngot' | 'woodenHandle' | 'heartwoodHandle' | 'silkRope';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'ember', 'mudwhisker', 'trout', 'moonfin', 'cinderback', 'ironIngot', 'darkIronIngot', 'woodenHandle', 'heartwoodHandle', 'silkRope'];
+export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'ember' | 'mudwhisker' | 'trout' | 'moonfin' | 'cinderback' | 'ironIngot' | 'darkIronIngot' | 'woodenHandle' | 'heartwoodHandle' | 'silkRope' | 'blastingPowder';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'ember', 'mudwhisker', 'trout', 'moonfin', 'cinderback', 'ironIngot', 'darkIronIngot', 'woodenHandle', 'heartwoodHandle', 'silkRope', 'blastingPowder'];
 /** What the Smelter makes, in the order it gets to them. */
 export const INGOTS = ['ironIngot', 'darkIronIngot'] as const;
 export type IngotId = (typeof INGOTS)[number];
@@ -52,14 +52,16 @@ export type PotionId = 'healthPotion' | 'energyPotion';
 /** What the camp chest holds. Everything else stays with you. */
 export type Stored = Material | FoodId | SupplyId;
 export const STORED: Stored[] = [...MATERIALS, ...FOODS, ...SUPPLIES];
-/** Shot from a bow. They stay in the bag: the stash does not take them. */
-export type AmmoId = 'arrow';
+/** Shot from a bow, or set down and lit. They stay in the bag: the stash does not take them. */
+export const AMMO = ['arrow', 'powderCharge'] as const;
+export type AmmoId = (typeof AMMO)[number];
 /** Anything a bag slot can hold. Only materials, relics, food, supplies and arrows stack. */
 export type ItemId = Material | GearId | RelicId | FoodId | SupplyId | KeyId | AmmoId;
 export const isGear = (item: ItemId | UpgradeId): item is GearId => (GEAR as readonly string[]).includes(item);
 export const isRelic = (item: ItemId | UpgradeId): item is RelicId => (RELICS as readonly string[]).includes(item);
 export const isFood = (item: ItemId | UpgradeId): item is FoodId => (FOODS as readonly string[]).includes(item);
 export const isSupply = (item: ItemId | UpgradeId): item is SupplyId => (SUPPLIES as readonly string[]).includes(item);
+export const isAmmo = (item: ItemId | UpgradeId): item is AmmoId => (AMMO as readonly string[]).includes(item);
 export const isPotion = (x: string): x is PotionId => x === 'healthPotion' || x === 'energyPotion';
 export const isStored = (item: ItemId | UpgradeId): item is Stored => (STORED as string[]).includes(item);
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
@@ -88,7 +90,7 @@ export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 
 export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'ember' | 'oldTree' | 'heartPine';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'goblinChief' | 'shaman' | 'spider' | 'woodSpider' | 'flamingSkeleton' | 'magmaGolem';
 export type ShopId = 'smelter' | 'forge' | 'stitcher' | 'lathe' | 'flask';
-export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'tent' | 'lairDoor' | 'lairExit' | 'chasm' | 'rockfall' | 'strongbox' | 'powder' | 'mineDoor' | 'mineExit' | 'job' | 'mage' | 'gate';
+export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'tent' | 'lairDoor' | 'lairExit' | 'chasm' | 'rockfall' | 'foundryDoor' | 'foundryExit' | 'strongbox' | 'powder' | 'mineDoor' | 'mineExit' | 'job' | 'mage' | 'gate';
 
 export interface Aura {
   id: 'slow' | 'fed';
@@ -117,7 +119,7 @@ export interface Cast {
   /** Work done a blow at a time: what with, how many this will take, and how many have landed. */
   blows?: { kind: BlowKind; total: number; landed: number };
   /** Fishing: where the float is, when something bites, and whether it has. The bite lasts until `endsAt`. */
-  fishing?: { at: Vec2; ripples: boolean; /** In the volcano's lake. */ lava: boolean; bitesAt: number; bitten: boolean };
+  fishing?: { at: Vec2; ripples: boolean; /** In the foundry's lake. */ lava: boolean; bitesAt: number; bitten: boolean };
   /** What is being made, at a machine in the camp or in the flask, whichever `targetId` is. */
   making?: Wares;
   /** Going through the mage's gate: where to. */
@@ -158,8 +160,6 @@ export interface PlayerEntity extends BaseEntity {
   wielding: Wielded;
   /** Arrows in the quiver. Any more than it holds go in the bag. */
   quiver: number;
-  /** Of blasting powder. There are only so many. */
-  kegs: number;
   upgrades: UpgradeId[];
   /** How much has been learned of each skill. */
   xp: Record<SkillId, number>;
@@ -167,7 +167,7 @@ export interface PlayerEntity extends BaseEntity {
   made: Wares[];
   auras: Aura[];
   deaths: number;
-  /** How hot it has got, from 0 to 1, which is more than anyone can take. Only the volcano does this. */
+  /** How hot it has got, from 0 to 1, which is more than anyone can take. Only the foundry does this. */
   heat: number;
 }
 
@@ -236,7 +236,7 @@ export interface StructureEntity extends BaseEntity {
 export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | StructureEntity;
 
 /** What the mage's gate leads to. The old mine and the goblins' lair are part of the forest. */
-export type ZoneId = 'thornwood' | 'volcano';
+export type ZoneId = 'thornwood' | 'foundry';
 
 /** The places with a roof over them: two under the ground, and the mage's shop, which is home. */
 export type Inside = 'lair' | 'mine' | 'shop';
@@ -262,8 +262,8 @@ export interface MapState {
   explored: number[];
 }
 
-/** A keg of the miners' blasting powder that somebody has lit. */
-export interface LitKeg {
+/** A charge of the miners' blasting powder that somebody has lit. */
+export interface LitCharge {
   id: string;
   pos: Vec2;
   litAt: number;
@@ -289,9 +289,9 @@ export interface GameState {
   /** Felled decor trees: index into world.trees -> the timestamp it regrows. */
   felledTrees: Record<number, number>;
   map: MapState;
-  flags: { ogreDefeated: boolean; strongboxOpened: boolean; /** The mage's gate goes on to the volcano. */ volcanoOpen: boolean; /** Has been there. */ volcanoSeen: boolean; /** The raiders' blasting powder has been taken. */ powderTaken: boolean; /** The side tunnel in the mine has been blown open. */ tunnelOpen: boolean; /** What the goblins have given away so far. */ scoutNote: boolean; drawing: boolean };
-  /** Kegs with their fuses burning, and when each goes off. */
-  lit: LitKeg[];
+  flags: { ogreDefeated: boolean; strongboxOpened: boolean; /** The mage's gate goes on to the foundry. */ foundryOpen: boolean; /** Has been there. */ foundrySeen: boolean; /** The raiders' blasting powder has been taken. */ powderTaken: boolean; /** The side tunnel in the mine has been blown open. */ tunnelOpen: boolean; /** What the goblins have given away so far. */ scoutNote: boolean; drawing: boolean; /** Has seen what the goblins keep against their own door, and what they leave at the edge of the chasm. */ barred: boolean; edge: boolean };
+  /** Charges with their fuses burning, and when each goes off. */
+  lit: LitCharge[];
   /** Ingots still to be made, ingots waiting to be collected, and when the next is done. It goes on while you are out. */
   smelter: { queue: Record<IngotId, number>; ready: Record<IngotId, number>; nextAt: number };
   /** What the Auto-forge can make goes by this, from 1 up. */
@@ -320,8 +320,8 @@ export type Intent =
   | { type: 'cast'; entityId: string; ability: AbilityId }
   /** From the blade to the bow, or back. */
   | { type: 'swapWeapon'; entityId: string }
-  /** Sets down a keg of blasting powder and lights it. */
-  | { type: 'setKeg'; entityId: string }
+  /** Sets down a powder charge and lights it. */
+  | { type: 'setCharge'; entityId: string }
   /**
    * Interact with a target, or the nearest thing in reach. Looting always gathers
    * every corpse nearby; `lootAll` takes everything straight into the bag.
@@ -374,8 +374,8 @@ export type DebugAction =
   | { kind: 'givePowder' }
   /** As if the ogre were dead. */
   | { kind: 'openMine' }
-  /** The gate goes on to the volcano. */
-  | { kind: 'openVolcano' }
+  /** The gate goes on to the foundry. */
+  | { kind: 'openFoundry' }
   /** Everything in the shop mended and built. */
   | { kind: 'buildShop' }
   | { kind: 'giveXp' }
@@ -436,6 +436,8 @@ export type GameEvent =
   | { type: 'howl'; entityId: string }
   | { type: 'fuse'; at: Vec2; /** Whose doing it was. */ entityId: string }
   | { type: 'blast'; at: Vec2; radius: number }
+  /** A press comes down or a furnace goes off, near enough to hear. */
+  | { type: 'machine'; what: 'press' | 'furnace'; at: Vec2 }
   /** An arrow leaves the bow. It lands, and does its damage, `flightMs` later. */
   | { type: 'shot'; sourceId: string; targetId: string; flightMs: number; /** Where it comes down, if it was aimed at a spot. */ at?: Vec2 }
   /** The player went into the mine or the lair, or came out again. */

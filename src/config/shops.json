@@ -233,6 +233,14 @@
         "xp": 15
       },
       {
+        "output": "powderCharge",
+        "input": {
+          "blastingPowder": 1,
+          "wood": 2
+        },
+        "xp": 10
+      },
+      {
         "output": "arrow",
         "count": 20,
         "input": {

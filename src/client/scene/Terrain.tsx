@@ -17,7 +17,6 @@ const OUTSIDE = [c('#3a412e'), c('#454a36')] as const;
 const GRAZED = [c('#5a5a3b'), c('#4d4a34')] as const;
 const WOODS = [c('#56603d'), c('#4a4a34')] as const;
 const TROD = [c('#6b5c47'), c('#524838')] as const;
-const YARD = c('#5d5240');
 const FIRESIDE = c('#5f5140');
 const SOOT = c('#1b1815');
 const BANK = c('#463f2e');
@@ -68,15 +67,7 @@ function groundAt(x: number, z: number, n: number, out: THREE.Color, made: Makeu
       lay(made, share, 0.92, 0.08);
     }
   }
-  // Trampled bare by goblins, in front of the crypt.
-  const { door } = zone.crypt;
-  const yard = Math.hypot(x - door.x + 4, z - door.z);
-  if (yard < 9) {
-    const share = 0.8 * Math.min(1, (9 - yard) / 4);
-    out.lerp(YARD, share);
-    lay(made, share, 0.75, 0.25);
-  }
-  // And round their fires.
+  // Trampled bare by goblins round their fires.
   for (const { fire, crater } of zone.camps) {
     const gone = crater ? Math.hypot(x - crater.x, z - crater.z) / crater.r : 9;
     if (gone < 1.5) {

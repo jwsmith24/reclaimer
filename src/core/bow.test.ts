@@ -241,8 +241,6 @@ describe('the mine', () => {
     const { spiderRocks } = zone;
     const iron = zone.nodes.filter((n) => n.type === 'rock' && dist(n, spiderRocks) < spiderRocks.r);
     expect(iron.length).toBe(7);
-    // Well away from the goblins at the crypt
-    for (const g of zone.crypt.goblins) expect(dist(g, spiderRocks)).toBeGreaterThan(spiderRocks.r + 18);
     for (const s of spiderRocks.spiders) expect(dist(game.world.resolve(s, 0.8), s)).toBeLessThan(0.01);
     expect(game.world.trees.filter((t) => dist(t, spiderRocks) < spiderRocks.r)).toEqual([]);
     const spider = game.state.entities['wood-spider-0'] as EnemyEntity;

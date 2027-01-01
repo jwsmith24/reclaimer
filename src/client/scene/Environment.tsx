@@ -3,7 +3,7 @@ import { mulberry32 } from '../../core/world';
 import { config, world } from '../store';
 import { Forest, OwnModel, Repeated, Undergrowth, type Spot } from './Forest';
 import { Streams } from './Stream';
-import { PowderStack } from './Kegs';
+import { PowderStack } from './Powder';
 import { GoblinCamps, MineCamp, OldPines } from './Town';
 
 const h = (x: number, z: number) => world.heightAt(x, z);

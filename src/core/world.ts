@@ -2,7 +2,7 @@
 // the client (movement prediction, rendering). No Three.js imports here.
 import type { Rect, JobConfig, ZoneConfig } from './config';
 import type { Inside, Vec2, ZoneId } from './types';
-import { alongPath, DIGS, LAKE, lavaAt, ontoPath, onPath, volcanoHeight } from './volcano';
+import { alongPath, DIGS, LAKE, lavaAt, ontoPath, onPath, foundryHeight } from './foundry';
 
 export interface Circle {
   x: number;
@@ -124,14 +124,14 @@ export class World {
   missing = new Set<string>();
   /** Ground that lies level, whatever the hills do. */
   private readonly level: Rect[];
-  /** The same for the volcano, measured from its own clearing. */
+  /** The same for the foundry, measured from its own clearing. */
   private readonly rim: Rect[];
 
   constructor(zone: ZoneConfig, jobs: JobConfig[] = []) {
     this.zone = zone;
     const { town } = zone;
     this.walkable = [zone.forest, town, town.pass, zone.shop.room, ...zone.lair.interior.rooms, ...zone.mine.interior.rooms];
-    const { shift, ledge, apron, crater, nodes: veins } = zone.volcano;
+    const { shift, ledge, apron, crater, nodes: veins } = zone.foundry;
     this.rim = [town, ledge];
     this.walkable.push(...[...this.rim, apron].map((r) => moved(r, shift)));
     for (const turn of DIGS) {
@@ -140,7 +140,7 @@ export class World {
     }
     this.level = [town, town.pass];
 
-    // The gate opens on the same clearing in the forest and on the volcano: old trees in the one, and columns of rock in the other.
+    // The gate opens on the same clearing in the forest and in the foundry: old trees in the one, and columns of rock in the other.
     for (const by of [NOWHERE, shift]) for (const t of [...town.trees, { ...zone.gate, r: RIFT }]) this.circles.push({ x: t.x + by.x, z: t.z + by.z, r: t.r });
     this.boxes.push(...zone.shop.solid, ...town.solid);
     this.circles.push({ x: zone.shop.gate.x, z: zone.shop.gate.z, r: RIFT });
@@ -151,8 +151,9 @@ export class World {
       if (s.structure === 'map') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
     }
     const { interior } = zone.lair;
-    this.boxes.push(...zone.crypt.bank, { ...zone.mine.interior.rockfall.solid, of: 'rockfall' });
+    this.boxes.push({ ...zone.mine.interior.rockfall.solid, of: 'rockfall' }, zone.mine.interior.foundryDoor.solid);
     this.circles.push({ x: zone.strongbox.x, z: zone.strongbox.z, r: 0.8 });
+    for (const b of interior.barricade) this.circles.push({ x: b.x, z: b.z, r: 0.55 });
     for (const p of interior.pillars) this.circles.push({ x: p.x, z: p.z, r: 0.6 });
     // The foot of a slide is shallow enough to walk on.
     for (const p of interior.rubble) this.circles.push({ x: p.x, z: p.z, r: p.look === 'slide' ? p.r * 0.7 : p.r });
@@ -247,14 +248,14 @@ export class World {
 
   /** The same for the lake of lava, at its lowest. */
   toLava(p: Vec2): number {
-    const { shift, crater } = this.zone.volcano;
+    const { shift, crater } = this.zone.foundry;
     return Math.hypot(p.x - crater.x - shift.x, p.z - crater.z - shift.z) - LAKE;
   }
 
   /** Where to make for on the way to somewhere: straight there, except in the crater, where the path winds. */
   wayTo(from: Vec2, to: Vec2): Vec2 {
-    if (this.zoneAt(from) !== 'volcano' || this.zoneAt(to) !== 'volcano') return to;
-    const { shift, crater } = this.zone.volcano;
+    if (this.zoneAt(from) !== 'foundry' || this.zoneAt(to) !== 'foundry') return to;
+    const { shift, crater } = this.zone.foundry;
     const [x, z] = [crater.x + shift.x, crater.z + shift.z];
     const next = alongPath({ x: from.x - x, z: from.z - z }, { x: to.x - x, z: to.z - z });
     return { x: next.x + x, z: next.z + z };
@@ -262,7 +263,7 @@ export class World {
 
   /** Where a float lands that is cast from here, between `near` and `far` out: in the `ripples` if they are in reach, else ahead, else wherever there is water. */
   floatFrom(p: Vec2, yaw: number, [near, far]: number[], ripples: Vec2[]): Vec2 | null {
-    const open = this.zoneAt(p) === 'volcano' ? (at: Vec2) => this.toLava(at) < -1 : (at: Vec2) => this.isOpenWater(at);
+    const open = this.zoneAt(p) === 'foundry' ? (at: Vec2) => this.toLava(at) < -1 : (at: Vec2) => this.isOpenWater(at);
     const there = ripples.filter((r) => dist(r, p) <= far + 1).sort((a, b) => dist(a, p) - dist(b, p))[0];
     if (there) return { ...there };
     for (let turn = 0; turn <= Math.PI; turn += Math.PI / 12) {
@@ -299,8 +300,8 @@ export class World {
       ...this.zone.areas.filter((a) => a.clear !== false).map((a) => ({ x: a.x, z: a.z, r: 3 })),
       { x: this.zone.ridge.x, z: this.zone.ridge.z, r: 8 },
     ];
-    const { camps, crypt, town } = this.zone;
-    const cleared = [spiderRocks, ...crypt.clearings, ...camps.flatMap((c) => c.clearings)];
+    const { camps, town } = this.zone;
+    const cleared = [spiderRocks, ...camps.flatMap((c) => c.clearings)];
     const spots: Vec2[] = [];
     let attempts = 0;
     let placed = 0;
@@ -364,20 +365,12 @@ export class World {
   heightAt(x: number, z: number): number {
     if (this.inside({ x, z })) return 0;
     if (z < FAR_SOUTH) {
-      const { shift, crater } = this.zone.volcano;
-      return volcanoHeight(x - shift.x, z - shift.z, this.rim, crater);
+      const { shift, crater } = this.zone.foundry;
+      return foundryHeight(x - shift.x, z - shift.z, this.rim, crater);
     }
-    // Level ground at the crypt's door, and a hillside that has slid down over the rest of it.
-    const b = this.zone.crypt.building;
-    const d = Math.hypot(x - b.x, z - b.z);
     const hills = this.hillsAt(x, z) + this.craterAt(x, z);
-    if (d > 24) {
-      const s = this.toStream({ x, z });
-      return s ? Math.min(hills, s.level - BED + (hills - s.level + BED) * smoothstep(0.7, VALLEY, s.gap)) : hills;
-    }
-    const floor = this.hillsAt(b.x - 6, b.z);
-    const slide = 8.5 * smoothstep(b.x - 4.2, b.x + 4.5, x + 0.8 * Math.sin(z * 0.9)) * (1 - smoothstep(6, 19, Math.abs(z - b.z)));
-    return hills + (floor - hills) * (1 - smoothstep(6.5, 14, d)) + slide;
+    const s = this.toStream({ x, z });
+    return s ? Math.min(hills, s.level - BED + (hills - s.level + BED) * smoothstep(0.7, VALLEY, s.gap)) : hills;
   }
 
   /** A dish with a low rim. */
@@ -412,10 +405,10 @@ export class World {
   inTown(p: Vec2): boolean {
     const inside = this.inside(p);
     if (inside) return inside === 'shop';
-    return this.zoneAt(p) === 'volcano' ? this.inClearing(p) : p.z < this.zone.forest.minZ;
+    return this.zoneAt(p) === 'foundry' ? this.inClearing(p) : p.z < this.zone.forest.minZ;
   }
 
-  /** Whether this is in the clearing round the gate, in the forest or on the volcano. */
+  /** Whether this is in the clearing round the gate, in the forest or in the foundry. */
   inClearing(p: Vec2): boolean {
     const by = this.shiftAt(p);
     return inRect({ x: p.x - by.x, z: p.z - by.z }, this.zone.town);
@@ -428,12 +421,12 @@ export class World {
 
   /** Which of the places the mage's gate goes to this is in. The shop counts with the forest. */
   zoneAt(p: Vec2): ZoneId {
-    return p.z < FAR_SOUTH ? 'volcano' : 'thornwood';
+    return p.z < FAR_SOUTH ? 'foundry' : 'thornwood';
   }
 
   /** How far the clearing there is from where the config has it. */
   shiftOf(zone: ZoneId): Vec2 {
-    return zone === 'volcano' ? this.zone.volcano.shift : NOWHERE;
+    return zone === 'foundry' ? this.zone.foundry.shift : NOWHERE;
   }
 
   shiftAt = (p: Vec2) => this.shiftOf(this.zoneAt(p));
@@ -471,7 +464,7 @@ export class World {
 
   /** How high the lava stands in the crater at a time. */
   lavaAt(now: number) {
-    return lavaAt(now, this.zone.volcano.swell);
+    return lavaAt(now, this.zone.foundry.swell);
   }
 
   /** Whether this is somewhere one could be, were nothing standing there. */
@@ -492,8 +485,8 @@ export class World {
         best = c;
       }
     }
-    if (this.zoneAt(p) === 'volcano') {
-      const { shift, crater } = this.zone.volcano;
+    if (this.zoneAt(p) === 'foundry') {
+      const { shift, crater } = this.zone.foundry;
       const mid = { x: crater.x + shift.x, z: crater.z + shift.z };
       const c = ontoPath(p.x - mid.x, p.z - mid.z);
       const at = { x: c.x + mid.x, z: c.z + mid.z };
@@ -559,13 +552,13 @@ export class World {
 
   /** Name of the closest named area, to say where something is. */
   nearestAreaName(p: Vec2): string {
-    const { crypt, lair, mine, volcano, areas } = this.zone;
+    const { lair, mine, foundry, areas } = this.zone;
     const below = this.below(p);
     if (this.inShop(p)) return this.zone.shop.name;
     if (below) return below === 'lair' ? lair.name : `the tunnels of ${mine.name}`;
-    if (this.zoneAt(p) === 'volcano') return volcano.name;
+    if (this.zoneAt(p) === 'foundry') return foundry.name;
     let best = areas[0];
-    for (const a of [...areas, { ...crypt.door, name: crypt.name }]) if (dist(a, p) < dist(best, p)) best = a;
+    for (const a of areas) if (dist(a, p) < dist(best, p)) best = a;
     if (this.inTown(p)) return this.zone.town.name;
     return best.name;
   }

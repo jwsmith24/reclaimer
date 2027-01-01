@@ -1043,8 +1043,8 @@ export function Entities() {
   const enemies = useEntityIds('enemy');
   const nodes = useEntityIds('node');
   const bags = useEntityIds('bag');
-  // Nobody can get to those on the volcano before the gate goes there.
-  const gate = useGame((s) => s.flags.volcanoOpen);
+  // Nobody can get to those in the foundry before the gate goes there.
+  const gate = useGame((s) => s.flags.foundryOpen);
   const me = gameStore.get()?.playerId;
   return (
     <group>

@@ -58,20 +58,6 @@ describe('directions', () => {
 
 });
 
-describe('the crypt in the woods', () => {
-  it('is only a ruin, with two goblins outside it, and the brute is with the raiders', () => {
-    const { game, advance, teleport, enemy } = setup();
-    const { crypt } = game.cfg.zone;
-    expect(crypt.goblins.map((g) => g.type ?? 'goblin')).toEqual(['goblin', 'goblin']);
-    expect(Object.values(game.state.entities).filter((e) => e.type === 'structure' && Math.hypot(e.pos.x - crypt.door.x, e.pos.z - crypt.door.z) < 10)).toEqual([]);
-    const g = enemy('raiders-archer');
-    teleport(g.pos.x + 6, g.pos.z + 4);
-    advance(200);
-    for (const id of ['raiders-0', 'raiders-1', 'raiders-archer', 'raiders-brute']) expect(enemy(id).targetId, id).not.toBeNull();
-    expect(enemy('goblin-0').targetId).toBeNull();
-  });
-});
-
 describe('the goblins’ lair', () => {
   it('leaves every door and spawn standing on open ground', () => {
     const { game } = setup();
@@ -217,8 +203,56 @@ describe('the chasm', () => {
   });
 });
 
+describe('what the goblins think of the ogre', () => {
+  const told = (events: GameEvent[], what: string) => events.filter((e) => e.type === 'notice' && e.message === what).length;
+
+  it('shows in their lair and at the edge of the chasm, and is said once', () => {
+    const { game, advance, p, teleport } = setup();
+    const { clues, mine, lair } = game.cfg.zone;
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') e.state = 'dead';
+    const { near } = mine.interior.chasm;
+    teleport(near.x, near.z - 2);
+    advance(200);
+    // There is nothing to be seen down there without a light.
+    expect(told(game.drainEvents(), clues.edge)).toBe(0);
+    p().upgrades.push('lantern');
+    advance(200);
+    expect(told(game.drainEvents(), clues.edge)).toBe(1);
+    advance(500);
+    for (const again of [0, 1]) {
+      teleport(lair.door.x + 2, lair.door.z - 0.6);
+      game.handle({ type: 'interact', entityId: p().id, targetId: 'lair-door' });
+      advance(2000);
+      expect(game.world.below(p().pos)).toBe('lair');
+      const events = game.drainEvents();
+      expect(told(events, clues.barred)).toBe(again ? 0 : 1);
+      expect(told(events, clues.edge)).toBe(0);
+    }
+  });
+});
+
+describe('the doors behind the ogre', () => {
+  it('open once he is dead, onto the foundry, and back again', () => {
+    const { game, advance, p, teleport, use } = setup();
+    const { foundryDoor } = game.cfg.zone.mine.interior;
+    teleport(foundryDoor.x, foundryDoor.z - 1.2);
+    use('foundry-door');
+    expect(errors(game.drainEvents())).toEqual([foundryDoor.lockedMessage]);
+    game.handle({ type: 'debug', entityId: p().id, action: { kind: 'openMine' } });
+    (game.state.entities.ogre as EnemyEntity).state = 'dead';
+    use('foundry-door');
+    advance(foundryDoor.openSeconds * 1000 + 100);
+    expect(game.world.zoneAt(p().pos)).toBe('foundry');
+    expect(game.world.inTown(p().pos)).toBe(true);
+    expect(game.state.flags.foundrySeen).toBe(true);
+    use('foundry-exit');
+    expect(game.world.below(p().pos)).toBe('mine');
+    expect(Math.hypot(p().pos.x - foundryDoor.x, p().pos.z - foundryDoor.z)).toBeLessThan(2.6);
+  });
+});
+
 describe('the side tunnel', () => {
-  it('is behind a rockfall until a keg goes off beside it, and stays open', () => {
+  it('is behind a rockfall until a charge goes off beside it, and stays open', () => {
     const { game, advance, p, teleport, use } = setup();
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') e.state = 'dead';
     const { rockfall } = game.cfg.zone.mine.interior;
@@ -227,7 +261,7 @@ describe('the side tunnel', () => {
     expect(blocked()).toBe(true);
     use('rockfall');
     expect(errors(game.drainEvents())).toEqual([rockfall.lockedMessage]);
-    p().kegs = 1;
+    p().bag[9] = { item: 'powderCharge', count: 1 };
     use('rockfall');
     teleport(-304, 21.5);
     advance(3200);

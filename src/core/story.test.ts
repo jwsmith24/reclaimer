@@ -127,15 +127,15 @@ describe('a save from when there were errands', () => {
     load({ orderFilled: true }, { bag: [{ item: 'spectralChain', count: 1 }], upgrades: ['thirstyFlask', 'sturdyPack', 'lantern'] });
     expect(p().upgrades).toEqual(['thirstyFlask', 'sturdyPack', 'lantern']);
     expect(p().bag[0]).toEqual({ item: 'waystone', count: 1 });
-    expect(game.state.flags.volcanoOpen).toBe(true);
+    expect(game.state.flags.foundryOpen).toBe(true);
   });
 
   it('gives the pack to whoever has emptied the strongbox, and opens the way on for whoever has killed the ogre', () => {
     load({ ogreDefeated: true, strongboxOpened: true });
     expect(p().upgrades).toEqual(['sturdyPack']);
     expect(p().bag).toHaveLength(game.cfg.player.bagSlots + 3);
-    expect(game.state.flags.volcanoOpen).toBe(true);
-    load({ ogreDefeated: false, volcanoOpen: false });
-    expect(game.state.flags.volcanoOpen).toBe(false);
+    expect(game.state.flags.foundryOpen).toBe(true);
+    load({ ogreDefeated: false, foundryOpen: false });
+    expect(game.state.flags.foundryOpen).toBe(false);
   });
 });

@@ -81,6 +81,8 @@ onGameEvent((e: GameEvent) => {
       return play('nock', { at: e.at, volume: 0.9, pitch: 0.7 });
     case 'blast':
       return play('slam', { at: e.at, volume: 1, pitch: 0.7 });
+    case 'machine':
+      return e.what === 'press' ? play('slam', { at: e.at, volume: 0.9, pitch: 0.55 }) : play('swing', { at: e.at, volume: 1, pitch: 0.35 });
     case 'howl': {
       const who = entity(e.entityId);
       if (who?.type === 'enemy' && who.enemyType === 'wolf') play('wolfHowl', { at: who.pos, volume: 0.9 });
@@ -213,7 +215,7 @@ gameStore.subscribe(watch);
 // Called by the hero's and the creatures' animation, on the frame a foot or a tool comes down
 
 export function footstep(how: 'walk' | 'run' | 'sprint') {
-  const ground = world.below(controller.pos) || world.zoneAt(controller.pos) === 'volcano' ? 'stepStone' : world.inTown(controller.pos) ? 'stepDirt' : 'stepGrass';
+  const ground = world.below(controller.pos) || world.zoneAt(controller.pos) === 'foundry' ? 'stepStone' : world.inTown(controller.pos) ? 'stepDirt' : 'stepGrass';
   play(ground, { volume: how === 'walk' ? 0.16 : how === 'run' ? 0.24 : 0.32 });
 }
 

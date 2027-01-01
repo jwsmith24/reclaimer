@@ -251,6 +251,14 @@
         "yaw": -1.57
       }
     ],
+    "foundryDoor": {
+      "x": -301,
+      "z": 78.4,
+      "name": "Foundry Doors",
+      "openSeconds": 2,
+      "lockedMessage": "Not with him standing there",
+      "solid": { "minX": -305.4, "maxX": -296.6, "minZ": 79.2, "maxZ": 91 }
+    },
     "chasm": {
       "minX": -313,
       "maxX": -289,

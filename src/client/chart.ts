@@ -14,7 +14,7 @@ const f = zone.forest;
 export const isExplored = (map: Chart, x: number, z: number) => map.explored[Math.floor((z - f.minZ) / map.cellSize) * map.cols + Math.floor((x - f.minX) / map.cellSize)] === 1;
 
 /** Every place that has a name. */
-export const PLACES: { name: string; x: number; z: number }[] = [...zone.areas, { x: zone.crypt.door.x, z: zone.crypt.door.z, name: zone.crypt.name }];
+export const PLACES: { name: string; x: number; z: number }[] = zone.areas;
 
 /** What is worth going back for, or worth keeping away from. */
 export const FINDS = [
@@ -35,7 +35,7 @@ export function useLostPacks(): BagEntity[] {
 }
 
 /** Said of something lying there: "by the old mine". */
-export const whereabouts = (pos: Vec2) => `${world.below(pos) || world.zoneAt(pos) === 'volcano' ? 'in' : 'by'} ${world.nearestAreaName(pos)}`;
+export const whereabouts = (pos: Vec2) => `${world.below(pos) || world.zoneAt(pos) === 'foundry' ? 'in' : 'by'} ${world.nearestAreaName(pos)}`;
 
 /** Where the story goes next. */
 export interface Goal {

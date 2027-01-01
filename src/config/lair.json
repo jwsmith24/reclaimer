@@ -7,6 +7,12 @@
     "openSeconds": 1.2
   },
   "interior": {
+    "barricade": [
+      { "look": "crate", "x": 303, "z": 10.2, "yaw": 0.3 },
+      { "look": "barrel", "x": 304.3, "z": 10, "yaw": 0 },
+      { "look": "crate_open", "x": 296.9, "z": 10.4, "yaw": -0.5 },
+      { "look": "crate", "x": 295.5, "z": 10.1, "yaw": 1.2 }
+    ],
     "rooms": [
       {
         "minX": 298.4,

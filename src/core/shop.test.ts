@@ -87,8 +87,8 @@ describe('the shop', () => {
   it('is not all that is safe: so is the open ground before the woods, though it heals nobody', () => {
     const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && game.world.zoneAt(e.pos) === 'thornwood' && !game.world.below(e.spawn)) expect(e.spawn.z).toBeGreaterThan(20);
-    const { shift } = game.cfg.zone.volcano;
-    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && game.world.zoneAt(e.pos) === 'volcano') expect(dist(e.pos, shift), e.id).toBeGreaterThan(25);
+    const { shift } = game.cfg.zone.foundry;
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && game.world.zoneAt(e.pos) === 'foundry') expect(dist(e.pos, shift), e.id).toBeGreaterThan(25);
     wolf.spawn = { x: 0, z: 8 };
     wolf.pos = { x: 0, z: 5 };
     p().pos = { x: 0, z: 2 };
@@ -126,7 +126,7 @@ describe('an old save', () => {
     expect(game.world.inCamp(p().pos)).toBe(true);
     expect(game.state.stash.ore).toBe(7);
     expect(thing('forge').unbuilt).toBe(false);
-    load(old({ built: ['forge'], zone: 'volcano' }, { pos: { x: 0.6, z: -1024.6 } }));
+    load(old({ built: ['forge'], zone: 'foundry' }, { pos: { x: 0.6, z: -1024.6 } }));
     expect(game.world.inCamp(p().pos)).toBe(true);
   });
 
@@ -137,7 +137,7 @@ describe('an old save', () => {
 
   it('gives what was still in a crate from the mage', () => {
     load(old({ parcels: ['heartwood', 'darkIron', 'redcap'] }));
-    expect(game.state.flags.volcanoOpen).toBe(true);
+    expect(game.state.flags.foundryOpen).toBe(true);
     expect(p().upgrades).toEqual(expect.arrayContaining(['sturdyPack', 'thirstyFlask']));
     expect(p().bag).toHaveLength(game.cfg.player.bagSlots + 3);
   });

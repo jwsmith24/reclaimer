@@ -46,8 +46,8 @@ function wanted(now: number): Piece {
   // The lair has the piece that was written for the tombs it is in.
   const below = under === 'lair' ? 'crypt' : under;
   if (fightSince !== null && fightSeen - fightSince > FIGHT_LASTS) return below ? `${below}Battle` : 'battle';
-  // The volcano has no music of its own yet.
-  return below ?? (world.inTown(controller.pos) ? 'town' : world.zoneAt(controller.pos) === 'volcano' ? 'mine' : 'forest');
+  // The foundry has no music of its own yet.
+  return below ?? (world.inTown(controller.pos) ? 'town' : world.zoneAt(controller.pos) === 'foundry' ? 'mine' : 'forest');
 }
 
 function stop(p: Playing, seconds: number) {
@@ -99,7 +99,7 @@ export function startSound() {
   setInterval(() => {
     if (!localPlayer() || document.hidden) return;
     const t = ctx.currentTime;
-    rain.gain.gain.setTargetAtTime(world.inside(controller.pos) || world.zoneAt(controller.pos) === 'volcano' ? 0 : RAIN_VOLUME, t, 0.5);
+    rain.gain.gain.setTargetAtTime(world.inside(controller.pos) || world.zoneAt(controller.pos) === 'foundry' ? 0 : RAIN_VOLUME, t, 0.5);
     const from = heardFrom(hearth);
     fire.gain.gain.setTargetAtTime(world.inCamp(controller.pos) ? from.volume * 0.8 : 0, t, 0.2);
     fire.pan.pan.setTargetAtTime(from.side, t, 0.2);

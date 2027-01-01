@@ -24,7 +24,7 @@ describe('the camp', () => {
   it('stands in the clearing in the Thornwood, and nowhere else', () => {
     const { world, cfg } = game;
     for (const s of cfg.zone.structures) expect(world.inCamp(s), s.id).toBe(true);
-    const { shift } = cfg.zone.volcano;
+    const { shift } = cfg.zone.foundry;
     expect(world.inCamp({ x: camp().x + shift.x, z: camp().z + shift.z })).toBe(false);
     expect(world.inCamp(cfg.zone.shop.wake)).toBe(false);
     expect(world.inCamp({ x: 0, z: 30 })).toBe(false);

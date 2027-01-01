@@ -29,14 +29,15 @@ export const ALL_MODELS = [
   ...['silverleaf', 'silverleaf_cut', 'redcap', 'redcap_cut', 'young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
   ...['grass', 'fern', 'bramble', 'deadwood', 'pebbles', 'litter'].map((n) => `forest/${n}.glb`),
   ...[
-    ...['log_seat', 'chest', 'barrel', 'crate', 'sacks'],
-    ...['campfire', 'forge', 'lump_anvil', 'hammer', 'pack', 'workbench', 'tan_frame', 'hide_scraped', 'map_table'],
+    ...['log_seat', 'chest', 'barrel', 'crate', 'crate_open', 'sacks'],
+    ...['hammer', 'pack', 'map_table'],
     ...['road_camp', 'tent', 'tent_torn', 'totem', 'mine', 'digging', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
   ...[
-    ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
+    ...['crypt', 'rock_mossy_a', 'rock_mossy_b', 'totem', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
     ...['tomb', 'tomb_lid'],
   ].map((n) => `crypt/${n}.glb`),
+  ...['cookpot', 'stitcher', 'lathe', 'smelter', 'autoforge'].map((n) => `machines/${n}.glb`),
   ...['glowcap', 'glowcap_cut', 'arrow', 'cocoon', 'nest', 'nest_burnt'].map((n) => `mine/${n}.glb`),
   ...['iron', 'darkIron', 'ember'].map((n) => `ore/${n}.glb`),
   'folk/mage.glb',

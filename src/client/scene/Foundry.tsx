@@ -1,24 +1,28 @@
-// The far side of the mage's gate: a ledge on the rim of a crater, and a path winding down to the lake of lava at the bottom.
-// How the ground lies, and what can be walked on, is in core/volcano.ts.
+// The ancient foundry, under the mine: a ledge inside its doors, and a ramp winding down round the casting pit to the pool at the
+// bottom, which has never gone cold. In the code the metal is still lava.
+// How the ground lies, and what can be walked on, is in core/foundry.ts.
 import { useEffect, useMemo } from 'react';
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { DIGS, LAKE, LAVA, onPath } from '../../core/volcano';
+import { DIGS, LAKE, LAVA, onPath } from '../../core/foundry';
 import { mulberry32 } from '../../core/world';
 import { config, uiStore, world } from '../store';
 import { modelUrl } from './assets';
-import { clickGround } from './common';
+import { clickable, clickGround } from './common';
+import { Flames } from './Fire';
 import { OwnModel } from './Forest';
-import { boulder, column, ground, lava, lavaMaterial, Many, plume, rockMaterial, runs, sky, sparks } from './rock';
+import { Machines } from './Machines';
+import { beam, boulder, column, gear, ground, ladle, lava, lavaMaterial, link, Many, pier, plume, rockMaterial, runs, sparks, vault } from './rock';
+import { SeeThrough } from './Town';
 
 const { town } = config.zone;
-const { shift, crater } = config.zone.volcano;
+const { shift, crater, door } = config.zone.foundry;
 /** Everything is placed as if the camp were the one in the forest, and moved here all together. */
 const h = (x: number, z: number) => world.heightAt(x + shift.x, z + shift.z);
 /** The color of the smoke that far things are lost in. */
 export const SMOKE = '#1c0e0b';
-/** How far there is to see here, in meters. The far wall of the crater is a good way off. */
-export const VOLCANO_END = 230;
+/** How far there is to see here, in meters. The far wall of the pit is a good way off. */
+export const FOUNDRY_END = 230;
 
 /** A cluster of basalt columns, tallest in the middle. */
 function cluster(many: Many, x: number, z: number, wide: number, tall: number, seed: number) {
@@ -104,7 +108,7 @@ function build(stone: THREE.Texture) {
   // Only the ground is there to be tapped on.
   for (const o of [lake, smoke]) o.raycast = () => {};
   land.position.set(shift.x, 0, shift.z);
-  all.add(smoke, lake, spill(2.5, 26, falls), spill(1.9, 27.6, falls), sky(0.8, new THREE.Color(SMOKE)), sparks(uiStore.get().touch ? 200 : 380, 0.45));
+  all.add(smoke, lake, spill(2.5, 26, falls), spill(1.9, 27.6, falls), vault(new THREE.Color(SMOKE)), sparks(uiStore.get().touch ? 200 : 380, 0.45));
 
   const many = new Many(column(), flat);
   const rand = mulberry32(8);
@@ -119,9 +123,56 @@ function build(stone: THREE.Texture) {
   many.into(all);
   rubble(flat, all);
   lamps(all);
+  const wheels = works(all, flat, falls);
   all.position.set(shift.x, 0, shift.z);
-  return { all, land, lake, smoke };
+  return { all, land, lake, smoke, wheels };
 }
+
+/** How high the ladles hang, over the pool, and how far each has tipped: x, y, z, across, tip. */
+const LADLES = [[-5, -13, -4, 7.5, 0], [7.5, -8, 5, 9, 0], [-7, -17, 9, 6, 0.55]] as const;
+/** Where the beams cross the pit, above the ramp. */
+const BEAMS = 11;
+
+/** What makes it a foundry: piers up into the dark, beams across the pit with ladles on chains, and wheels that still turn. */
+function works(into: THREE.Object3D, stone: THREE.Material, falls: THREE.Material) {
+  const piers = new Many(pier(), stone);
+  const beams = new Many(beam(), stone);
+  const links = new Many(link(), stone);
+  const pots = new Many(ladle(), stone);
+  const hot = new Many(new THREE.CircleGeometry(0.45, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.1, 0.62, 0.09) }));
+  const round = 14;
+  for (let i = 0; i < round; i++) {
+    const a = ((i + 0.5) / round) * Math.PI * 2;
+    const [x, z] = [crater.x - Math.sin(a) * 65.5, crater.z - Math.cos(a) * 65.5];
+    // Not in front of the doors
+    if (z < 24 && Math.abs(x) < 24) continue;
+    piers.add(x, h(x, z) - 2, z, [5.2, 46, 5.2], a, 0.9 + 0.2 * Math.sin(i * 7));
+  }
+  for (const z of [-4, 5, 9]) beams.add(crater.x, BEAMS, crater.z + z, [138, 1.6, 1.3]);
+  for (const x of [-34, 0, 34]) beams.add(crater.x + x, BEAMS - 1.3, crater.z + 2.500, [1.1, 1, 112]);
+  for (const [dx, y, dz, wide, tip] of LADLES) {
+    const [x, z] = [crater.x + dx, crater.z + dz];
+    pots.add(x, y, z, [wide, wide * 0.9, wide], 0, 1, tip);
+    hot.add(x, y - wide * (tip ? 0.1 : 0.06), z, [wide * 0.98, 1, wide * (tip ? 0.8 : 0.98)], 0, 1, tip * 0.4);
+    for (const side of [-1, 1]) for (let up = y + 0.3, i = 0; up < BEAMS; up += 0.62, i++) links.add(x + side * wide * 0.52, up, z, [1, 1, 1], i % 2 ? Math.PI / 2 : 0);
+    if (!tip) continue;
+    // It has been pouring for as long as anybody has been gone.
+    const lip = z + wide * 0.46;
+    into.add(new THREE.Mesh(runs(Array.from({ length: 10 }, (_, i) => new THREE.Vector3(x, mix(y - 1.2, LAVA, i / 9), lip + 1.6 * Math.sqrt(i / 9))), 1.5), falls));
+  }
+  for (const many of [piers, beams, links, pots, hot]) many.into(into, false);
+  const teeth = gear(22);
+  return ([[-58, 1, 62, 15], [-57, 13, 76.5, 11], [58, -2, 88, 17]] as const).map(([x, y, z, wide], i) => {
+    const wheel = new THREE.Mesh(teeth, stone);
+    wheel.scale.set(wide, wide, wide * 1.3);
+    wheel.position.set(x, y, z);
+    wheel.rotation.set(0, Math.atan2(crater.x - x, crater.z - z), 0, 'YXZ');
+    wheel.userData.turns = (i % 2 ? -1 : 1) * (1.6 / wide);
+    into.add(wheel);
+    return wheel;
+  });
+}
+const mix = THREE.MathUtils.lerp;
 
 /** Lamps on posts along the drop, to find the way by. They light nothing: the rock would need a lamp for each. */
 function lamps(into: THREE.Object3D) {
@@ -164,7 +215,7 @@ function FarSight({ shown }: { shown: boolean }) {
     if (!shown) return;
     const p = camera as THREE.PerspectiveCamera;
     const was = p.far;
-    p.far = VOLCANO_END;
+    p.far = FOUNDRY_END;
     p.updateProjectionMatrix();
     return () => {
       p.far = was;
@@ -174,7 +225,7 @@ function FarSight({ shown }: { shown: boolean }) {
   return null;
 }
 
-export function Volcano({ shown }: { shown: boolean }) {
+export function Foundry({ shown }: { shown: boolean }) {
   const picture = useLoader(THREE.TextureLoader, modelUrl('forest/stone.webp'));
   const place = useMemo(() => {
     const stone = picture.clone();
@@ -195,19 +246,68 @@ export function Volcano({ shown }: { shown: boolean }) {
   useFrame(({ clock }) => {
     if (!shown) return;
     lava.time.value = clock.elapsedTime;
+    for (const wheel of place.wheels) wheel.rotation.z = clock.elapsedTime * wheel.userData.turns;
     lava.level.value = place.lake.position.y = place.smoke.position.y = world.lavaAt(Date.now()).level;
   });
   return (
     <>
       <FarSight shown={shown} />
+      <Machines shown={shown} />
       <primitive object={place.all} />
       <primitive object={place.land} onClick={clickGround} />
-      {DIGS.map((turn) => {
-        const p = onPath(turn, 6.6);
-        const [x, z] = [crater.x + p.x, crater.z + p.z];
+      {[...DIGS, 2.075].map((turn) => {
+        const p = onPath(turn, turn > 1.75 ? 7 : 5.6);
         const mouth = onPath(turn);
-        return <OwnModel key={turn} path="outpost/mine.glb" position={[x + shift.x, h(crater.x + mouth.x, crater.z + mouth.z) - 0.1, z + shift.z]} rotation={[0, Math.atan2(-p.x, -p.z), 0]} />;
+        return (
+          <group key={turn} position={[crater.x + p.x + shift.x, h(crater.x + mouth.x, crater.z + mouth.z) - 0.1, crater.z + p.z + shift.z]} rotation={[0, Math.atan2(-p.x, -p.z), 0]}>
+            <Furnace />
+          </group>
+        );
       })}
+      <Doors x={door.x + shift.x} z={door.z + shift.z - 0.6} yaw={0} id="foundry-exit" />
     </>
   );
 }
+
+const EMBERS = new THREE.Color(1.5, 0.36, 0.05);
+
+/** The mouth of one of the old furnaces, in the wall beside the ramp. */
+const Furnace = () => (
+  <>
+    <OwnModel path="crypt/arch_wide.glb" scale={1.15} />
+    <mesh position={[0, 1.5, -0.25]}>
+      <planeGeometry args={[3.9, 3]} />
+      <meshBasicMaterial color="#090504" fog={false} />
+    </mesh>
+    <mesh position={[0, 0.45, -0.2]}>
+      <planeGeometry args={[3.2, 0.5]} />
+      <meshBasicMaterial color={EMBERS} fog={false} />
+    </mesh>
+    {[-1.2, -0.6, 0, 0.6, 1.2].map((x) => (
+      <mesh key={x} position={[x, 0.9, -0.05]}>
+        <cylinderGeometry args={[0.05, 0.05, 1.8, 6]} />
+        <meshLambertMaterial color="#1b1a1d" />
+      </mesh>
+    ))}
+  </>
+);
+
+/** How far behind its front the middle of the building is. */
+const FRONT = 4.5;
+
+/** The stone front with the heavy doors in it, the same from either side. `z` is where the front stands, and it looks along `yaw`. */
+export const Doors = ({ x, z, yaw, id }: { x: number; z: number; yaw: number; id: string }) => (
+  <group {...clickable(id, 'interact')}>
+    <SeeThrough size={[8, 5.4, 10]} position={[x - Math.sin(yaw) * FRONT, -0.12, z - Math.cos(yaw) * FRONT]} rotation={[0, yaw, 0]}>
+      <OwnModel path="crypt/crypt.glb" />
+    </SeeThrough>
+    {[-2.9, 2.9].map((side) => (
+      <group key={side} position={[x + Math.cos(yaw) * side + Math.sin(yaw) * 3, -0.05, z - Math.sin(yaw) * side + Math.cos(yaw) * 3]}>
+        <OwnModel path="crypt/brazier.glb" />
+        <group position={[0, 0.95, 0]} scale={0.5}>
+          <Flames />
+        </group>
+      </group>
+    ))}
+  </group>
+);

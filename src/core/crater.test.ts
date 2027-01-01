@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Game } from './game';
 import type { GameEvent, NodeEntity, PlayerEntity, Vec2 } from './types';
-import { onPath, REFUGE } from './volcano';
+import { onPath, REFUGE } from './foundry';
 import { dist } from './world';
 
 let game: Game;
@@ -15,7 +15,7 @@ const run = (seconds: number) => {
   }
   events.push(...game.drainEvents());
 };
-const { shift, crater, swell, nodes } = new Game().cfg.zone.volcano;
+const { shift, crater, swell, nodes } = new Game().cfg.zone.foundry;
 const inCrater = (at: Vec2) => ({ x: at.x + crater.x + shift.x, z: at.z + crater.z + shift.z });
 const round = (swell.low + swell.up + swell.high + swell.down) * 1000;
 const told = (text: string) => events.some((e) => e.type === 'notice' && e.message === text);
@@ -83,7 +83,7 @@ describe('the lava', () => {
     expect(p().hp).toBe(p().maxHp);
     expect(p().heat).toBeGreaterThan(0.4);
     run(6);
-    expect(told(game.cfg.zone.volcano.heat.warning)).toBe(true);
+    expect(told(game.cfg.zone.foundry.heat.warning)).toBe(true);
     expect(p().hp).toBeLessThan(p().maxHp);
   });
 

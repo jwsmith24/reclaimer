@@ -189,7 +189,7 @@
       ]
     },
     "goblinChief": {
-      "name": "Skarn Keyholder",
+      "name": "Skarn",
       "health": 340,
       "xp": 50,
       "damageMin": 16,
@@ -401,7 +401,7 @@
       ]
     },
     "magmaGolem": {
-      "name": "Magma Golem",
+      "name": "The Foreman",
       "health": 1100,
       "xp": 150,
       "damageMin": 14,

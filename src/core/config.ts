@@ -10,10 +10,9 @@ import zoneJson from '../config/zone-forest.json';
 import jobsJson from '../config/jobs.json';
 import itemsJson from '../config/items.json';
 import fishingJson from '../config/fishing.json';
-import cryptJson from '../config/crypt.json';
 import lairJson from '../config/lair.json';
 import mineJson from '../config/mine.json';
-import volcanoJson from '../config/volcano.json';
+import foundryJson from '../config/foundry.json';
 import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, Wielded } from './types';
 import type { Stage } from './story';
 
@@ -241,19 +240,6 @@ export interface Rect {
   maxZ: number;
 }
 
-/** An old crypt in the woods. */
-export interface CryptConfig {
-  name: string;
-  building: { x: number; z: number };
-  /** The hillside that has taken most of it. Nothing walks here. */
-  bank: Rect[];
-  /** It doesn't open. The goblins have been in and out of what is under it by another way for years. */
-  door: { x: number; z: number; name: string };
-  /** Decor trees are left out here, without disturbing the rest of the forest. */
-  clearings: { x: number; z: number; r: number }[];
-  goblins: { id: string; pack: string; /** A plain goblin otherwise. */ type?: EnemyType; x: number; z: number; yaw: number }[];
-}
-
 /** Old tombs that the goblins live in, off the side of the mine. */
 export interface LairConfig {
   name: string;
@@ -271,7 +257,9 @@ export interface LairConfig {
     rubble: { look: 'slide' | 'drums' | 'coffin'; x: number; z: number; r: number }[];
     /** Pairs of braziers, `side` meters either way from the middle. */
     braziers: { x: number; z: number; side: number }[];
-    goblins: CryptConfig['goblins'];
+    goblins: { id: string; pack: string; /** A plain goblin otherwise. */ type?: EnemyType; x: number; z: number; yaw: number }[];
+    /** What they have dragged up against the way in. */
+    barricade: { look: string; x: number; z: number; yaw: number }[];
     shaman: { id: string; pack: string; x: number; z: number; yaw: number };
   };
 }
@@ -311,16 +299,20 @@ export interface MineConfig {
     spiders: { x: number; z: number; yaw: number; nest?: string }[];
     /** Between the upper mine and the lower. It is crossed from `near` to `far` and back, with a grappling hook. */
     chasm: Rect & { near: Vec2; far: Vec2; name: string; crossSeconds: number; lockedMessage: string };
-    /** In the mouth of a side tunnel, until a keg goes off beside it. */
+    /** Behind the ogre. */
+    foundryDoor: { x: number; z: number; name: string; openSeconds: number; lockedMessage: string; solid: Rect };
+    /** In the mouth of a side tunnel, until a charge goes off beside it. */
     rockfall: { x: number; z: number; name: string; solid: Rect; lockedMessage: string; opened: string };
   };
 }
 
-/** The volcano, on the far side of the mage's gate. It lies far off the forest's own map. */
-export interface VolcanoConfig {
+/** The ancient foundry, under the mine: behind the ogre, and on the far side of the mage's gate. It lies far off the forest's own map. What is called lava here is molten metal to anybody who plays. */
+export interface FoundryConfig {
   /** In the middle of a sentence, and on its own. */
   name: string;
   title: string;
+  /** The inside of the doors behind the ogre, measured from the clearing. */
+  door: { x: number; z: number; name: string };
   /** From anywhere in the clearing in the forest to the same place in the one here. The camp looks the same in both. */
   shift: Vec2;
   /** Open ground between the camp and the edge, measured as if it were in the forest. */
@@ -354,6 +346,22 @@ export interface VolcanoConfig {
   skeletons: { x: number; z: number; yaw: number }[];
   /** The master of the place, down on the floor by the high rock. */
   golem: { x: number; z: number; yaw: number; wakes: string; dies: string };
+  /** What still runs. Places are in turns down the ramp, and the floor goes on from the end of it. `foreman` ones only run while he fights. */
+  machines: {
+    /** In meters a second. */
+    beltSpeed: number;
+    /** The belt goes from its first place to its second, where the press is. */
+    lines: { belt: [number, number]; press: [number, number]; foreman?: boolean }[];
+    /** In seconds: a round, the fall, and how long it lies there. It takes `hurts` of your health, `crushes` of a skeleton's and `foremanShare` of his. */
+    press: { every: number; falls: number; lies: number; hurts: number; crushes: number; foremanShare: number; staggerSeconds: number };
+    furnaces: { at: number; foreman?: boolean }[];
+    /** Takes `hurts` of your health and adds `heat`. A skeleton lying dead in it gets up once, with `relights` of its health. */
+    furnace: { every: number; warns: number; lasts: number; wide: number; hurts: number; heat: number; relights: number };
+    /** `hurts` is how much of your health a full one takes a second. */
+    channels: { at: number[]; wide: number; every: number; warns: number; lasts: number; hardLasts: number; hurts: number };
+    /** Each is said once, on first coming near. */
+    says: Record<'line' | 'furnace' | 'channels' | 'relit', string>;
+  };
 }
 
 /** From fishing.json. Times are in seconds, distances in meters, and `[least, most]` where there are two. */
@@ -374,7 +382,7 @@ export interface FishingConfig {
   catches: { item: Material | RelicId; xp: number; weight: number }[];
   /** A small chest, for those who know how. `finds` is how many different things are in one. */
   chest: { chance: number; xp: number; finds: number; holds: { item: ItemId; min: number; max: number; weight: number }[] };
-  /** The lake in the volcano. */
+  /** The lake in the foundry. */
   lava: { locked: string; catches: { item: Material; xp: number; weight: number }[] };
 }
 
@@ -468,7 +476,7 @@ export interface ZoneConfig {
     solid: (Rect & { of?: string })[];
   };
   /** Where his gate comes out in the clearing, which way it faces, and how far `out` in front of it you find yourself. */
-  gate: { x: number; z: number; yaw: number; out: number; name: string; /** Said when it goes on to the volcano. */ opens: string; seconds: number; };
+  gate: { x: number; z: number; yaw: number; out: number; name: string; /** Said when it goes on to the foundry. */ opens: string; seconds: number; };
   structures: StructureConfig[];
   nodes: { type: NodeType; x: number; z: number }[];
   /** Ore out in the open, and what has moved in round it. Trees are left out here without disturbing the rest of the forest. */
@@ -482,16 +490,14 @@ export interface ZoneConfig {
   /** What the raiders took from the miners without knowing what it was. A blast does `damage` to anything hostile, `hurts` to you, and to the ogre a share of all its health. */
   powder: { x: number; z: number; name: string; count: number; fuseSeconds: number; radius: number; damage: number; hurts: number; ogreShare: number; /** How much of `damage` one of the raiders' own does. */ raidersShare: number; staggerSeconds: number; /** Into a fight with the raiders, when they try one themselves. */ throwAfterSeconds: number; /** Said on taking it. */ found: string };
   /** What is found out from the goblins, and said then. */
-  clues: Record<'scoutNote' | 'drawing', string>;
+  clues: Record<'scoutNote' | 'drawing' | 'barred' | 'edge', string>;
   camps: CampConfig[];
-  /** From crypt.json. */
-  crypt: CryptConfig;
   /** From lair.json. */
   lair: LairConfig;
   /** From mine.json. */
   mine: MineConfig;
-  /** From volcano.json. */
-  volcano: VolcanoConfig;
+  /** From foundry.json. */
+  foundry: FoundryConfig;
   ridge: { x: number; z: number; message: string };
   /** The way each stream runs, from high in the hills down to its pond or out of sight. They are shallow enough to wade. */
   streams: { way: [number, number][]; pond?: { x: number; z: number; r: number } }[];
@@ -555,7 +561,7 @@ export function loadConfig(): GameConfig {
     nodes: clone(nodesJson) as Record<NodeType, NodeConfig>,
     shops: clone(shopsJson) as Record<ShopId, ShopConfig>,
     skills: clone(skillsJson) as SkillsConfig,
-    zone: clone({ ...zoneJson, crypt: cryptJson, lair: lairJson, mine: mineJson, volcano: volcanoJson }) as unknown as ZoneConfig,
+    zone: clone({ ...zoneJson, lair: lairJson, mine: mineJson, foundry: foundryJson }) as unknown as ZoneConfig,
     jobs: clone(jobsJson) as JobConfig[],
   };
 }

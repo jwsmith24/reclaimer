@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
 import type { BagSlot, DebugAction, DebugKey, Material, IngotId, PlayerEntity, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
-import { INGOTS, isFood, isGear, isMaterial, isStored, isSupply, isStory, isUpgrade, STORED } from '../../core/types';
+import { isAmmo, INGOTS, isFood, isGear, isMaterial, isStored, isSupply, isStory, isUpgrade, STORED } from '../../core/types';
 import { canWork, madeAtOnce } from '../../core/skills';
 import { hasEnough, salvageOf, chestInReach, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
@@ -184,7 +184,7 @@ function StashPanel() {
   );
 }
 
-const statOf = (g: Wares, p: PlayerEntity) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? supplyStat(g, p) : g === 'lanternFrame' ? 'It wants the artificer’s lens' : g === 'silkRope' ? 'For a grappling hook' : g === 'woodenHandle' ? 'For blades, axes and pickaxes' : g === 'heartwoodHandle' ? 'For the best blades and axes' : null);
+const statOf = (g: Wares, p: PlayerEntity) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? supplyStat(g, p) : g === 'lanternFrame' ? 'It wants the artificer’s lens' : isAmmo(g) && g !== 'arrow' ? config.items.ammo[g].description : g === 'silkRope' ? 'For a grappling hook' : g === 'woodenHandle' ? 'For blades, axes and pickaxes' : g === 'heartwoodHandle' ? 'For the best blades and axes' : null);
 
 /** What can be made here, one thing at a time, and what can be broken down. */
 function ShopPanel({ id }: { id: ShopId }) {
@@ -511,10 +511,10 @@ function SitePanel({ id }: { id: string }) {
 
 /** Where the gate goes, once there is more than one place. */
 function GatePanel() {
-  const { name, volcano } = config.zone;
+  const { name, foundry } = config.zone;
   const places = [
     { to: 'thornwood', name: `The ${name}`, says: 'Wood, herbs, ore, and everything that lives among them.' },
-    { to: 'volcano', name: volcano.title, says: 'Ember, down in the crater. Stay out of the heat.' },
+    { to: 'foundry', name: foundry.title, says: 'It still burns, a long way down. There is ember on the floor of it.' },
   ] as const;
   return (
     <Modal title={config.zone.gate.name} onClose={close}>
@@ -597,7 +597,7 @@ export function HexMap() {
   const open = useUi((u) => u.mapOpen);
   const map = useGame((s) => s.map);
   const p = useGame((s) => localPlayer(s)!);
-  // There is no map of the volcano yet.
+  // There is no map of the foundry yet.
   const packs = useLostPacks().filter((b) => world.zoneAt(b.pos) === 'thornwood');
   const away = world.zoneAt(p.pos) !== 'thornwood';
   // Drawn again whenever the player changes, which is often enough for this.
@@ -774,7 +774,7 @@ export function HexMap() {
           )}
         </div>
       <p className="hint">
-        {away ? `You are on the far side of the mage’s gate, at ${zone.volcano.name}.` : 'Gray areas are unexplored.'}
+        {away ? `You are on the far side of the mage’s gate, at ${zone.foundry.name}.` : 'Gray areas are unexplored.'}
       </p>
     </Modal>
   );
@@ -808,11 +808,11 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
     [
       ['Build everything in the camp', { kind: 'buildShop' }],
       ['Open the mine', { kind: 'openMine' }],
-      ['Open the gate to the volcano', { kind: 'openVolcano' }],
+      ['Open the gate to the foundry', { kind: 'openFoundry' }],
       ['Give the lens', { kind: 'giveLens' }],
       ['Give the lantern', { kind: 'giveLantern' }],
       ['Give the grappling hook', { kind: 'giveHook' }],
-      ['Give blasting powder', { kind: 'givePowder' }],
+      ['Give powder charges', { kind: 'givePowder' }],
       ['Kill target', { kind: 'killTarget' }],
       ['Full heal, reset cooldowns', { kind: 'fullHeal' }],
     ],
@@ -834,8 +834,8 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
       ['Inside mine', { kind: 'teleport', to: 'insideMine' }],
       ['Dark iron', { kind: 'teleport', to: 'veins' }],
       ['Flaming skeletons', { kind: 'teleport', to: 'skeletons' }],
-      ['Magma golem', { kind: 'teleport', to: 'golem' }],
-      ['Crater floor', { kind: 'teleport', to: 'craterFloor' }],
+      ['The Foreman', { kind: 'teleport', to: 'golem' }],
+      ['Foundry floor', { kind: 'teleport', to: 'craterFloor' }],
     ],
   ],
 ];
@@ -967,7 +967,7 @@ export function HelpPanel() {
             ['1 – 5', 'Abilities'],
             ['6 / 7', 'Drink a potion, once you have some'],
             ['Q', 'Swap blade and bow'],
-            ['R', 'Light a powder keg, once you have some'],
+            ['R', 'Set down a powder charge, once you have made one'],
             ['T', 'Waystone, once you have it'],
             ['E / Shift+E', 'Use nearest / loot all'],
             ['Esc', 'Cancel or close'],

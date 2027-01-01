@@ -7,6 +7,7 @@ import { config, gameStore, useGame, world } from '../store';
 import { useGltf } from './assets';
 import { clickable } from './common';
 import { geometryOf, OwnModel } from './Forest';
+import { Doors } from './Foundry';
 import { Jobs } from './Jobs';
 import { BareFloor, CarriedLight, Rooms } from './Rooms';
 import { hasLantern } from './light';
@@ -135,6 +136,26 @@ function Rockfall() {
   );
 }
 
+/** What the goblins leave for whatever is over there. Nobody has stayed to see it taken. */
+const GIFTS = [
+  ['outpost/crate_open', -304.3, 48.9, 0.3, 0.8], ['outpost/bones', -302.9, 48.3, 1.9, 0.6], ['outpost/sacks', -297.1, 48.9, 2.2, 0.8], ['outpost/bones', -297.9, 47.9, 4.4, 0.5],
+  ['outpost/barrel', -305.6, 48.6, 0, 0.7], ['crypt/totem', -303.5, 49.6, 0, 0.9], ['crypt/totem', -298, 49.6, 0, 0.75],
+] as const;
+
+const Gifts = () =>
+  GIFTS.map(([name, x, z, yaw, scale], i) => <OwnModel key={i} path={`${name}.glb`} position={[x, 0, z]} rotation={[0, yaw, 0]} scale={scale} />);
+
+/** The foundry's doors, in the rock behind the ogre. They are warm, and it gets out under them. */
+function WayDown() {
+  const { x, solid } = interior.foundryDoor;
+  return (
+    <group>
+      <Doors x={x} z={solid.minZ} yaw={Math.PI} id="foundry-door" />
+      <pointLight position={[x, 1.1, solid.minZ - 1.6]} color="#ff7a30" intensity={14} distance={9} decay={1.5} />
+    </group>
+  );
+}
+
 export function MineInterior() {
   const { entry } = interior;
   return (
@@ -146,6 +167,8 @@ export function MineInterior() {
       <LairDoor />
       <ChasmPosts />
       <Rockfall />
+      <Gifts />
+      <WayDown />
       <CarriedLight />
     </group>
   );

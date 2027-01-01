@@ -1,5 +1,6 @@
 // Local player controller: WoW-style keyboard and mouse input, client-side
 // movement prediction, and the orbit camera. The core validates every move.
+import { beltAt, shiftOf } from '../core/machines';
 import { atHand, autoTarget, radiusOf, treeGap } from '../core/interact';
 import { angleDiff, dist, forward, yawTo } from '../core/world';
 import type { AbilityId, EnemyEntity, GameState, PlayerEntity, Vec2 } from '../core/types';
@@ -53,6 +54,8 @@ export const controller = {
   camPitch: 0.42,
   camDist: 11,
   moving: false,
+  /** Whether a belt is taking you along. */
+  carried: false,
   keys: new Set<string>(),
   lmb: false,
   rmb: false,
@@ -296,6 +299,16 @@ export const controller = {
       this.sprintingNow = sprinting && this.moving;
       if (this.moving) this.walkPhase += dt * (sprinting ? 16 : 10);
     }
+    // The belts in the foundry take along whoever stands on them.
+    this.carried = false;
+    if (world.zoneAt(this.pos) === 'foundry') {
+      const { shift, crater, machines } = config.zone.foundry;
+      const belt = beltAt({ x: this.pos.x - crater.x - shift.x, z: this.pos.z - crater.z - shift.z }, machines, shiftOf(s));
+      if (belt) {
+        this.carried = true;
+        this.pos = world.resolve({ x: this.pos.x + belt.x * dt, z: this.pos.z + belt.z * dt }, config.player.radius);
+      }
+    }
     // The camera swings back behind the character while running forward.
     if (course !== null || (foe && facing !== null)) {
       // With a thumbstick it follows less the more you come toward it, or running back would spin it.
@@ -319,8 +332,8 @@ export const controller = {
     const sprintChanged = sprint !== this.lastSentSprint;
     const changed = Math.hypot(ls.x - this.pos.x, ls.z - this.pos.z) > 0.01 || Math.abs(ls.yaw - this.yaw) > 0.01;
     if (!changed && !sprintChanged) return;
-    // Throttle while moving, but always send the final resting position and sprint changes.
-    if (!sprintChanged && this.moving && now - this.lastSentAt < SEND_INTERVAL) return;
+    // Throttle while moving, but send the final resting position at once, or it would interrupt whatever is begun there, and sprint changes.
+    if (!sprintChanged && (this.moving || this.carried) && now - this.lastSentAt < SEND_INTERVAL) return;
     this.lastSentAt = now;
     this.lastSent = { x: this.pos.x, z: this.pos.z, yaw: this.yaw };
     this.lastSentSprint = sprint;
@@ -354,7 +367,7 @@ const seen = new Set<string>();
 // A new game sees to its own first time (opening.ts).
 onGameEvent((e) => {
   if (e.type !== 'throughGate' || e.entityId !== gameStore.get()?.playerId) return;
-  const fresh = e.to === 'volcano' && !seen.has(e.to);
+  const fresh = e.to === 'foundry' && !seen.has(e.to);
   seen.add(e.to);
   if (fresh) controller.arrive();
   else closeUp();
@@ -417,7 +430,7 @@ export function installKeyboard() {
         sendIntent({ type: 'target', targetId: null });
         return;
       case 'KeyR':
-        sendIntent({ type: 'setKeg' });
+        sendIntent({ type: 'setCharge' });
         return;
       case 'KeyQ':
         sendIntent({ type: 'swapWeapon' });

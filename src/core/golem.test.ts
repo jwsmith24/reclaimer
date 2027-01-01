@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Game } from './game';
 import type { AbilityId, EnemyEntity, GameEvent, PlayerEntity, Vec2 } from './types';
-import { LAVA, onPath, REFUGE } from './volcano';
+import { LAVA, onPath, REFUGE } from './foundry';
 import { dist, forward, yawTo } from './world';
 
 let game: Game;
@@ -9,7 +9,7 @@ let events: GameEvent[];
 let now: number;
 const p = () => game.state.entities[game.state.playerId] as PlayerEntity;
 const golem = () => game.state.entities['magma-golem'] as EnemyEntity;
-const { shift, crater, swell, nodes, golem: post } = new Game().cfg.zone.volcano;
+const { shift, crater, swell, nodes, golem: post } = new Game().cfg.zone.foundry;
 const inCrater = (at: Vec2) => ({ x: at.x + crater.x + shift.x, z: at.z + crater.z + shift.z });
 const round = (swell.low + swell.up + swell.high + swell.down) * 1000;
 const told = (text: string) => events.filter((e) => e.type === 'notice' && e.message === text).length;
@@ -30,7 +30,7 @@ const face = (gap = 3) => {
   game.handle({ type: 'target', entityId: p().id, targetId: golem().id });
 };
 /** The lava stays where it is. */
-const calm = () => void (game.cfg.zone.volcano.swell.by = 0);
+const calm = () => void (game.cfg.zone.foundry.swell.by = 0);
 const cast = (ability: AbilityId) => game.handle({ type: 'cast', entityId: p().id, ability });
 
 beforeEach(() => {

@@ -1,0 +1,73 @@
+{
+  "name": "the foundry",
+  "title": "The Foundry",
+  "door": { "x": 4, "z": -33.2, "name": "Foundry Doors" },
+  "shift": { "x": 0, "z": -1000 },
+  "ledge": { "minX": -12, "maxX": 12, "minZ": -10, "maxZ": 4 },
+  "apron": { "minX": -8, "maxX": 3, "minZ": 4, "maxZ": 17 },
+  "crater": { "x": 0, "z": 70 },
+  "swell": {
+    "low": 36,
+    "up": 7,
+    "high": 10,
+    "down": 6,
+    "by": 2.75,
+    "warnSeconds": 8,
+    "warnBelow": -24.5,
+    "coming": "The metal is about to rise. Get up the ramp, or onto the high rock.",
+    "over": "The metal is going down again."
+  },
+  "heat": {
+    "camp": -0.35,
+    "rim": -0.12,
+    "rimAbove": -10.7,
+    "path": [0.004, 0.015],
+    "floor": 0.04,
+    "hurts": 0.12,
+    "lavaHurts": 0.6,
+    "warnAt": 0.75,
+    "warning": "It’s too hot down here. Get back up the ramp before you burn."
+  },
+  "nodes": [
+    { "type": "rock", "x": -38.6, "z": 28.9 },
+    { "type": "rock", "x": -54.2, "z": 70.0 },
+    { "type": "richOre", "x": -24.7, "z": 115.0 },
+    { "type": "richOre", "x": 28.4, "z": 109.0 },
+    { "type": "ember", "x": 42.6, "z": 56.1 },
+    { "type": "ember", "x": 5.2, "z": 28.5 },
+    { "type": "ember", "x": -27.0, "z": 41.3 },
+    { "type": "richOre", "x": -34.6, "z": 81.2 },
+    { "type": "ember", "x": 13.5, "z": 98.7 },
+    { "type": "ember", "x": 26.3, "z": 84.5 },
+    { "type": "ember", "x": 23, "z": 64 },
+    { "type": "richOre", "x": -22.5, "z": 72.8 },
+    { "type": "ember", "x": -22, "z": 60 }
+  ],
+  "skeletons": [
+    { "x": 32.5, "z": 100.5, "yaw": -0.75 },
+    { "x": -27.6, "z": 47.1, "yaw": 2.45 },
+    { "x": -9.5, "z": 99.1, "yaw": -1.91 }
+  ],
+  "golem": {
+    "x": 5.1, "z": 50.1, "yaw": 0.85,
+    "wakes": "The Foreman has the floor running again, and draws the heat in to do it. Mind what he pours.",
+    "dies": "The Foreman is dead, and the floor stops. The heat is coming back."
+  },
+  "machines": {
+    "beltSpeed": 2.4,
+    "lines": [
+      { "belt": [0.47, 0.555], "press": [0.555, 0.572] },
+      { "belt": [1.905, 1.868], "press": [1.868, 1.845], "foreman": true }
+    ],
+    "press": { "every": 4.2, "falls": 0.35, "lies": 0.7, "hurts": 0.45, "crushes": 0.7, "foremanShare": 0.09, "staggerSeconds": 3 },
+    "furnaces": [{ "at": 0.7 }, { "at": 1.2 }, { "at": 2.075, "foreman": true }],
+    "furnace": { "every": 7, "warns": 1.6, "lasts": 1.2, "wide": 4.6, "hurts": 0.3, "heat": 0.2, "relights": 0.5 },
+    "channels": { "at": [1.815, 1.925, 2.12, 2.2], "wide": 2.2, "every": 14, "warns": 1.8, "lasts": 3.6, "hardLasts": 5.2, "hurts": 0.45 },
+    "says": {
+      "line": "The belt is still running, and it runs into a press.",
+      "furnace": "The furnaces still blast across the ramp. The mouth glows first.",
+      "channels": "Metal still pours down the channels in the floor. They take turns.",
+      "relit": "The heat has got the skeleton up again."
+    }
+  }
+}

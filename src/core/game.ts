@@ -3,7 +3,7 @@
 // a server later.
 import { blowsFor, canWork, extraYield, levelOf, luckySwing, madeAtOnce, pickTier, quickHands, cooldownOf, potionShare, richFind, thrift, biteWait, findsChests, fishesLava, doubleCatch, rareCatch, harderHits, lockedBy, secondWind, SECOND_WIND, weaponSkill, wholeArrows } from './skills';
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
-import { loadConfig, type AbilityConfig, type EnemySpecialConfig, type GameConfig, type NodeConfig } from './config';
+import { loadConfig, type AbilityConfig, type EnemySpecialConfig, type FoundryConfig, type GameConfig, type NodeConfig } from './config';
 import { createInitialState, GATES } from './setup';
 import { atHand, autoTarget, canFellOldTrees, hasEnough, hasLens, hasStrongboxKey, isLootableBy, nearestInteraction, radiusOf, salvageOf, stockOf, chestInReach, totalArmor, treeGap } from './interact';
 import type {
@@ -31,7 +31,8 @@ import type {
 } from './types';
 import { EQUIP_SLOTS, INGOTS, type IngotId, isFood, isGear, isMaterial, isPotion, isStored, isStory, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { makeSave, type Save } from './save';
-import { heatAt } from './volcano';
+import { heatAt } from './foundry';
+import { beltAt, channelAt, channelUnder, furnaceAt, furnaceBy, middleOf, pressAt, pressOver, roundAt, shiftOf, turnAt } from './machines';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
@@ -45,6 +46,7 @@ export interface GameOptions {
 
 /** Close enough: a last step rounds to a hair's breadth short. */
 const ARRIVED = 0.01;
+const PRESS = 'Press';
 /** An arrow hits whoever is this close to where it was aimed (meters). */
 const ARROW_WIDE = 0.9;
 /** How long after a press of Tab the next one starts over from the nearest enemy. */
@@ -135,6 +137,8 @@ export class Game {
     for (const e of Object.values(this.state.entities)) {
       if (e.type === 'player') this.updatePlayer(e, dt);
     }
+    const me = this.players[0];
+    if (me && !this.state.flags.edge && me.upgrades.includes('lantern') && dist(me.pos, this.cfg.zone.mine.interior.chasm.near) < 5) this.notice('edge');
     const landed = this.shots.filter((s) => now >= s.landsAt);
     this.shots = this.shots.filter((s) => now < s.landsAt);
     for (const s of landed) {
@@ -158,6 +162,7 @@ export class Game {
     for (const [i, readyAt] of Object.entries(this.state.felledTrees)) {
       if (now >= readyAt) delete this.state.felledTrees[Number(i)];
     }
+    this.runFoundry(dt);
     this.runSmelter(now);
     const p = this.player(this.state.playerId)!;
     // Until there is a Distiller, this is what mushrooms bring out of the camp.
@@ -178,8 +183,8 @@ export class Game {
         return this.tabTarget(p);
       case 'cast':
         return this.castAbility(p, intent.ability);
-      case 'setKeg':
-        return this.setKeg(p);
+      case 'setCharge':
+        return this.setCharge(p);
       case 'swapWeapon':
         return this.swapWeapon(p);
       case 'interact':
@@ -287,7 +292,6 @@ export class Game {
       bag: hero.bag,
       equipment: { ...hero.equipment },
       quiver: hero.quiver,
-      kegs: hero.kegs,
       upgrades: [...hero.upgrades],
       xp: { ...hero.xp },
       made: [...hero.made],
@@ -968,7 +972,7 @@ export class Game {
     this.readNote(t);
     if (killer.targetId === t.id) killer.targetId = null;
     if (t.enemyType === 'ogre') this.onOgreDefeated();
-    if (t.enemyType === 'magmaGolem') this.emit({ type: 'notice', message: this.cfg.zone.volcano.golem.dies, tone: 'good' });
+    if (t.enemyType === 'magmaGolem') this.emit({ type: 'notice', message: this.cfg.zone.foundry.golem.dies, tone: 'good' });
   }
 
   /** Rolls each loot entry, and each arrow in the body, independently and leaves the drops on the corpse for the killer. */
@@ -1064,16 +1068,16 @@ export class Game {
   private openRidge() {
     this.state.flags.ogreDefeated = true;
     // The mage can reach further once nothing that size is in the way.
-    this.state.flags.volcanoOpen = true;
+    this.state.flags.foundryOpen = true;
     const ridge = this.state.map.hexes.find((h) => h.id === 'ridge');
     if (ridge) ridge.status = 'teaser';
   }
 
   /** The lava rises, and it gets hot down there. Whether it was the end of you. */
   private updateHeat(p: PlayerEntity, dt: number): boolean {
-    const { heat, swell } = this.cfg.zone.volcano;
+    const { heat, swell } = this.cfg.zone.foundry;
     const { now } = this.state;
-    const there = this.world.zoneAt(p.pos) === 'volcano';
+    const there = this.world.zoneAt(p.pos) === 'foundry';
     const safe = !there || this.world.inTown(p.pos);
     const y = there ? this.world.heightAt(p.pos.x, p.pos.z) : 0;
     const was = p.heat;
@@ -1094,6 +1098,114 @@ export class Game {
     if (p.hp > 0) return false;
     this.killPlayer(p);
     return true;
+  }
+
+  /** When each machine last got each of them, by the round it was on. */
+  private caught = new Map<string, number>();
+  private told = new Set<string>();
+  /** Skeletons the heat has got up again since they last came back by themselves. */
+  private relit = new Set<string>();
+
+  private tellOnce(what: keyof FoundryConfig['machines']['says']) {
+    if (this.told.has(what)) return;
+    this.told.add(what);
+    this.emit({ type: 'notice', message: this.cfg.zone.foundry.machines.says[what], tone: 'warn' });
+  }
+
+  /** The belts, the presses, the furnaces and the channels, for whoever is among them. */
+  private runFoundry(dt: number) {
+    const p = this.players[0];
+    if (!p || this.world.zoneAt(p.pos) !== 'foundry') return;
+    const { machines: m, crater, shift: to } = this.cfg.zone.foundry;
+    const mid = { x: crater.x + to.x, z: crater.z + to.z };
+    const { now } = this.state;
+    const shift = shiftOf(this.state);
+    const from = (pos: Vec2) => ({ x: pos.x - mid.x, z: pos.z - mid.z });
+    const firstOf = (key: string, every: number) => {
+      const round = Math.floor(now / 1000 / every);
+      if (this.caught.get(key) === round) return false;
+      this.caught.set(key, round);
+      return true;
+    };
+    const down = pressAt(now, m.press) === 1;
+    const { blasting } = furnaceAt(now, m.furnace);
+
+    const heard = (span: readonly [number, number]) => {
+      const at = middleOf(span);
+      const pos = { x: at.x + mid.x, z: at.z + mid.z };
+      return dist(pos, p.pos) < 32 && pos;
+    };
+    m.lines.forEach((l, i) => {
+      const at = down && (!l.foreman || shift.on) && heard(l.press);
+      if (at && firstOf(`press ${i}`, m.press.every)) this.emit({ type: 'machine', what: 'press', at });
+    });
+    m.furnaces.forEach((f, i) => {
+      const at = blasting && (!f.foreman || shift.on) && heard([f.at, f.at]);
+      if (at && firstOf(`furnace ${i}`, m.furnace.every)) this.emit({ type: 'machine', what: 'furnace', at });
+    });
+
+    for (const e of this.foes) {
+      if (e.enemyType !== 'flamingSkeleton' && e.enemyType !== 'magmaGolem') continue;
+      const turn = turnAt(from(e.pos));
+      if (turn === null) continue;
+      if (e.state === 'dead') {
+        // One that has been robbed has nothing left to burn.
+        if (e.enemyType !== 'flamingSkeleton' || !e.loot.length || !blasting || furnaceBy(turn, m, shift) < 0 || this.relit.has(e.id)) continue;
+        Object.assign(e, { state: 'idle', hp: Math.round(e.maxHp * m.furnace.relights), loot: [], lootOwnerId: null, respawnAt: null });
+        this.aggro(e, p.id);
+        // It only works the once.
+        this.relit.add(e.id);
+        this.tellOnce('relit');
+        continue;
+      }
+      if (e.state !== 'chase' && e.state !== 'attack') continue;
+      this.carry(e, beltAt(from(e.pos), m, shift), dt);
+      const press = down ? pressOver(turn, m, shift) : -1;
+      if (press < 0 || !firstOf(`press ${press} ${e.id}`, m.press.every)) continue;
+      const foreman = e.enemyType === 'magmaGolem';
+      e.cast = null;
+      this.damageEnemy(p, e, Math.round(e.maxHp * (foreman ? m.press.foremanShare : m.press.crushes)), PRESS, false, null);
+      if ((e.state as EnemyEntity['state']) === 'dead') continue;
+      e.staggeredUntil = now + m.press.staggerSeconds * 1000;
+      this.delaySpecials(e, e.staggeredUntil);
+    }
+
+    const turn = turnAt(from(p.pos));
+    if (turn === null || p.hp <= 0 || this.world.inTown(p.pos)) return;
+    const near = (at: number, by: number) => Math.abs(turn - at) * roundAt(at) < by;
+    if (m.lines.some((l) => !l.foreman && near(l.belt[0], 7))) this.tellOnce('line');
+    if (m.furnaces.some((f) => !f.foreman && near(f.at, 11))) this.tellOnce('furnace');
+    if (m.channels.at.some((c) => near(c, 7))) this.tellOnce('channels');
+    this.carry(p, beltAt(from(p.pos), m, shift), dt);
+    const press = down ? pressOver(turn, m, shift) : -1;
+    if (press >= 0 && firstOf(`press ${press} ${p.id}`, m.press.every) && this.burn(p, m.press.hurts, PRESS)) return;
+    const furnace = blasting ? furnaceBy(turn, m, shift) : -1;
+    if (furnace >= 0 && firstOf(`furnace ${furnace} ${p.id}`, m.furnace.every)) {
+      p.heat = Math.min(1, p.heat + m.furnace.heat);
+      if (this.burn(p, m.furnace.hurts, 'Furnace')) return;
+    }
+    const channel = channelUnder(turn, m);
+    if (channel >= 0 && channelAt(now, channel, m.channels, shift.hard) === 1) {
+      p.hp -= p.maxHp * m.channels.hurts * this.cfg.enemies.damageMultiplier * dt;
+      p.lastCombatAt = now;
+      if (p.hp <= 0) this.killPlayer(p);
+    }
+  }
+
+  /** Armor is no help against what a foundry does. Whether it was the end of you. */
+  private burn(p: PlayerEntity, share: number, what: string): boolean {
+    const amount = Math.round(p.maxHp * share * this.cfg.enemies.damageMultiplier);
+    p.hp -= amount;
+    p.lastCombatAt = this.state.now;
+    this.emit({ type: 'damageDealt', sourceId: p.id, targetId: p.id, amount, ability: what, auto: false });
+    if (p.cast) this.cancelCast(p, 'Interrupted');
+    if (p.hp > 0) return false;
+    this.killPlayer(p);
+    return true;
+  }
+
+  private carry(e: PlayerEntity | EnemyEntity, belt: Vec2 | null, dt: number) {
+    if (belt) e.pos = this.world.resolve({ x: e.pos.x + belt.x * dt, z: e.pos.z + belt.z * dt }, this.radiusOf(e));
   }
 
   /** How fast the heat goes from around somebody, if whatever they are fighting is drawing it in. */
@@ -1192,7 +1304,7 @@ export class Game {
     e.staggeredUntil = 0;
     for (const s of ec.specials ?? []) e.nextSpecialAt[s.id] = now + s.firstAfterSeconds * 1000;
     if (ec.riseSeconds) e.staggeredUntil = now + ec.riseSeconds * 1000;
-    if (e.enemyType === 'magmaGolem') this.emit({ type: 'notice', message: this.cfg.zone.volcano.golem.wakes, tone: 'warn' });
+    if (e.enemyType === 'magmaGolem') this.emit({ type: 'notice', message: this.cfg.zone.foundry.golem.wakes, tone: 'warn' });
     if (e.packId === 'raiders' && !this.throwAt) this.throwAt = now + this.cfg.zone.powder.throwAfterSeconds * 1000;
     if (!ec.packAggro) return;
     for (const o of Object.values(this.state.entities)) {
@@ -1225,6 +1337,7 @@ export class Game {
         e.yaw = e.spawnYaw;
         e.fledOnce = false;
         e.respawnAt = null;
+        this.relit.delete(e.id);
         e.nextWanderAt = now + 3000;
         e.loot = [];
         e.lootOwnerId = null;
@@ -1440,8 +1553,9 @@ export class Game {
       const { structure } = t;
       if (t.unbuilt) return this.emit({ type: 'openPanel', entityId: p.id, panel: 'site', structureId: t.id });
       if (structure === 'lairDoor' || structure === 'lairExit') return this.useLair(p, t);
+      if (structure === 'foundryDoor' || structure === 'foundryExit') return this.useFoundry(p, t);
       if (structure === 'chasm') return this.cross(p, t);
-      if (structure === 'rockfall') return p.kegs && !t.spent ? this.setKeg(p) : this.error(p, this.cfg.zone.mine.interior.rockfall.lockedMessage);
+      if (structure === 'rockfall') return bagCount(p.bag, 'powderCharge') && !t.spent ? this.setCharge(p) : this.error(p, this.cfg.zone.mine.interior.rockfall.lockedMessage);
       if (structure === 'mineDoor' || structure === 'mineExit') return this.useMine(p, t);
       if (structure === 'strongbox') return this.tryStrongbox(p, t);
       if (structure === 'powder') return this.takePowder(p, t);
@@ -1454,6 +1568,7 @@ export class Game {
 
   private finishOpening(p: PlayerEntity, s: StructureEntity, to?: Far) {
     if (s.structure === 'lairDoor') this.enterLair(p);
+    else if (s.structure === 'foundryDoor') this.enterFoundry(p);
     else if (s.structure === 'chasm') this.land(p, s);
     else if (s.structure === 'mineDoor') this.enterMine(p);
     else if (s.structure === 'strongbox') this.openStrongbox(p, s);
@@ -1467,14 +1582,14 @@ export class Game {
   /** From outside there is one way through it, and from the shop as many as the mage can hold open. */
   private useGate(p: PlayerEntity, s: StructureEntity) {
     if (s.id !== GATES.shop) return this.step(p, s, 'shop');
-    if (this.state.flags.volcanoOpen) return this.emit({ type: 'openPanel', entityId: p.id, panel: 'gate', structureId: s.id });
+    if (this.state.flags.foundryOpen) return this.emit({ type: 'openPanel', entityId: p.id, panel: 'gate', structureId: s.id });
     this.step(p, s, 'thornwood');
   }
 
   private travel(p: PlayerEntity, to: ZoneId) {
     const s = this.entity(GATES.shop);
     if (s?.type !== 'structure' || this.gap(p, s) > this.cfg.player.interactRange) return this.error(p, 'Too far away');
-    if (to === 'volcano' && !this.state.flags.volcanoOpen) return;
+    if (to === 'foundry' && !this.state.flags.foundryOpen) return;
     this.step(p, s, to);
   }
 
@@ -1489,7 +1604,7 @@ export class Game {
     const from = this.world.inShop(p.pos) ? 'shop' : this.world.zoneAt(p.pos);
     // It would only take you back to where you have just come from.
     this.state.waymark = null;
-    if (to === 'volcano') this.state.flags.volcanoSeen = true;
+    if (to === 'foundry') this.state.flags.foundrySeen = true;
     p.targetId = null;
     const { pos, yaw } = this.atGate(to);
     this.placePlayer(p, pos, yaw);
@@ -1622,31 +1737,32 @@ export class Game {
   // ------------------------------------------------------------------------
   // Blasting powder
 
-  /** When the raiders will try out a keg of their own, in the fight that is going on. */
+  /** When the raiders will try out a sack of their own, in the fight that is going on. */
   private throwAt = 0;
 
   private takePowder(p: PlayerEntity, s: StructureEntity) {
     if (this.isEngaged(p)) return this.error(p, "You can't do that in combat");
     const { count, found } = this.cfg.zone.powder;
     if (s.spent) return this.error(p, 'There is none left');
+    if (bagSpaceFor(p.bag, 'blastingPowder', this.cfg.player.stackSize) < count) return this.error(p, 'Bag full');
     s.spent = true;
     this.state.flags.powderTaken = true;
-    p.kegs += count;
+    this.hand(p, 'blastingPowder', count);
     this.emit({ type: 'notice', message: found, tone: 'good' });
   }
 
-  private setKeg(p: PlayerEntity) {
-    if (!p.kegs) return this.error(p, 'You have no blasting powder');
+  private setCharge(p: PlayerEntity) {
+    if (!bagCount(p.bag, 'powderCharge')) return this.error(p, 'You have no powder charges');
     if (this.world.inTown(p.pos)) return this.error(p, 'Not in here');
     if (p.cast) return this.error(p, 'You are busy');
-    p.kegs--;
+    bagRemove(p.bag, 'powderCharge', 1);
     const f = forward(p.yaw);
     this.light(this.world.resolve({ x: p.pos.x + f.x, z: p.pos.z + f.z }, 0.35), p.id);
   }
 
   private light(pos: Vec2, entityId: string, weak = false) {
     const { now, tick } = this.state;
-    this.state.lit.push({ id: `keg-${tick}-${this.state.lit.length}`, pos, litAt: now, at: now + this.cfg.zone.powder.fuseSeconds * 1000, ...(weak && { weak }) });
+    this.state.lit.push({ id: `charge-${tick}-${this.state.lit.length}`, pos, litAt: now, at: now + this.cfg.zone.powder.fuseSeconds * 1000, ...(weak && { weak }) });
     this.emit({ type: 'fuse', at: pos, entityId });
   }
 
@@ -1762,6 +1878,42 @@ export class Game {
     if (p.cast) this.cancelCast(p, null);
     this.placePlayer(p, this.cfg.zone.lair.interior.entry, 0);
     this.emit({ type: 'travelled', entityId: p.id });
+    this.notice('barred');
+  }
+
+  /** What there is to be seen about the goblins and the ogre, said once. Nobody needs telling when he is dead. */
+  private notice(what: 'barred' | 'edge') {
+    const { flags } = this.state;
+    if (flags[what] || flags.ogreDefeated) return;
+    flags[what] = true;
+    this.emit({ type: 'notice', message: this.cfg.zone.clues[what], tone: 'info' });
+  }
+
+  // ------------------------------------------------------------------------
+  // The doors behind the ogre
+
+  private useFoundry(p: PlayerEntity, s: StructureEntity) {
+    const { foundryDoor } = this.cfg.zone.mine.interior;
+    if (s.structure === 'foundryExit') {
+      this.shakeOffEnemies(p);
+      this.placePlayer(p, { x: foundryDoor.x, z: foundryDoor.z - 1.5 }, Math.PI);
+      this.emit({ type: 'travelled', entityId: p.id });
+      return;
+    }
+    if (!this.state.flags.ogreDefeated) return this.error(p, foundryDoor.lockedMessage);
+    if (this.isEngaged(p)) return this.error(p, "You can't do that in combat");
+    if (p.cast) return this.error(p, 'Another action is in progress');
+    const { now } = this.state;
+    p.cast = { kind: 'gather', name: 'Heaving the doors open', ability: null, startedAt: now, endsAt: now + foundryDoor.openSeconds * 1000, targetId: s.id };
+  }
+
+  private enterFoundry(p: PlayerEntity) {
+    const { door, shift } = this.cfg.zone.foundry;
+    Object.assign(this.state.flags, { foundryOpen: true, foundrySeen: true });
+    this.state.waymark = null;
+    p.targetId = null;
+    this.placePlayer(p, { x: door.x + shift.x, z: door.z + shift.z + 1.8 }, 0);
+    this.emit({ type: 'travelled', entityId: p.id });
   }
 
   private startGather(p: PlayerEntity, node: NodeEntity) {
@@ -1853,7 +2005,7 @@ export class Game {
     const { fishing: f } = this.cfg;
     if (p.cast) return this.error(p, 'Another action is in progress');
     if (!p.upgrades.includes('fishingRod')) return this.emit({ type: 'notice', message: f.noRod, tone: 'info' });
-    const lava = this.world.zoneAt(p.pos) === 'volcano';
+    const lava = this.world.zoneAt(p.pos) === 'foundry';
     if (lava && !fishesLava(p, this.cfg)) return this.error(p, f.lava.locked);
     const { now } = this.state;
     const ripples = lava ? [] : this.world.ripplesAt(now, f.ripples);
@@ -2208,15 +2360,15 @@ export class Game {
         this.fit(p, a.metal === 'iron' ? 'ironPickaxe' : 'darkIronPickaxe');
         return;
       case 'givePowder':
-        p.kegs = cfg.zone.powder.count;
+        stow(p, 'powderCharge', cfg.zone.powder.count, cfg.player.stackSize);
         return;
       case 'openMine':
         this.openRidge();
         this.emit({ type: 'notice', message: 'Debug: the ogre is as good as dead.', tone: 'info' });
         return;
-      case 'openVolcano':
-        this.state.flags.volcanoOpen = true;
-        this.emit({ type: 'notice', message: 'Debug: the gate goes to the volcano.', tone: 'info' });
+      case 'openFoundry':
+        this.state.flags.foundryOpen = true;
+        this.emit({ type: 'notice', message: 'Debug: the gate goes to the foundry.', tone: 'info' });
         return;
       case 'buildShop':
         if (!p.made.includes('wolfhideJerkin')) p.made.push('wolfhideJerkin');
@@ -2235,13 +2387,13 @@ export class Game {
         // Whatever was chasing you goes home, so you arrive to a fresh fight or a quiet camp.
         this.shakeOffEnemies(p);
         if (a.to === 'craterFloor') {
-          this.state.flags.volcanoOpen = true;
-          const { shift, crater } = this.cfg.zone.volcano;
+          this.state.flags.foundryOpen = true;
+          const { shift, crater } = this.cfg.zone.foundry;
           return this.placePlayer(p, { x: crater.x + shift.x + 20, z: crater.z + shift.z + 1 }, -Math.PI / 2);
         }
         if (a.to === 'golem') {
-          this.state.flags.volcanoOpen = true;
-          const { shift, golem } = this.cfg.zone.volcano;
+          this.state.flags.foundryOpen = true;
+          const { shift, golem } = this.cfg.zone.foundry;
           // On the side of him the path comes down, just outside his notice
           const post = { x: golem.x + shift.x, z: golem.z + shift.z };
           const f = forward(golem.yaw);
@@ -2250,8 +2402,8 @@ export class Game {
           return this.placePlayer(p, at, yawTo(at, post));
         }
         if (a.to === 'skeletons') {
-          this.state.flags.volcanoOpen = true;
-          const { shift, skeletons } = this.cfg.zone.volcano;
+          this.state.flags.foundryOpen = true;
+          const { shift, skeletons } = this.cfg.zone.foundry;
           // Up the path from the first of them, just outside its notice
           const post = { x: skeletons[0].x + shift.x, z: skeletons[0].z + shift.z };
           const f = forward(skeletons[0].yaw);

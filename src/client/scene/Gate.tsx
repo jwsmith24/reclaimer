@@ -37,7 +37,7 @@ export const NOISE = `
   float clouds(vec2 p) { return noise(p) * 0.55 + noise(p * 2.1 + 7.0) * 0.3 + noise(p * 4.3 + 19.0) * 0.15; }`;
 
 /** What there is to be seen on the far side. */
-const FARS: Far[] = ['shop', 'volcano', 'thornwood'];
+const FARS: Far[] = ['shop', 'foundry', 'thornwood'];
 
 const VEIL = {
   vertexShader: `
@@ -241,14 +241,14 @@ const doing = (end: Far): Doing => (now) => {
     return { far: last.from, awake: t > ARRIVAL.opens * 1000 && t < ARRIVAL.shuts * 1000, waking: t < ARRIVAL.shuts * 1000 ? Math.min(1, t / (ARRIVAL.opens * 1000)) : 0, through: came + ARRIVAL.steps * 1000 };
   }
   return {
-    far: going || (here && now - last.at < STAYS_OPEN * 1000 ? last.from : end !== 'shop' ? 'shop' : panel?.kind === 'gate' ? 'volcano' : 'thornwood'),
+    far: going || (here && now - last.at < STAYS_OPEN * 1000 ? last.from : end !== 'shop' ? 'shop' : panel?.kind === 'gate' ? 'foundry' : 'thornwood'),
     // He holds his end open. It is the way out.
     awake: !!going || end === 'shop' || (here && now - last.at < STAYS_OPEN * 1000),
     waking: 0,
     through: here ? last.at : -1e9,
   };
 };
-const DOING: Record<Far, Doing> = { shop: doing('shop'), thornwood: doing('thornwood'), volcano: doing('volcano') };
+const DOING: Record<Far, Doing> = { shop: doing('shop'), thornwood: doing('thornwood'), foundry: doing('foundry') };
 
 /** One end of it. */
 export function Gate({ end }: { end: Far }) {
@@ -276,6 +276,6 @@ export function Gate({ end }: { end: Far }) {
 
 /** The one in the clearing, on whichever side of it you are. There is only ever the one, since every light costs something. */
 export function GateOutside() {
-  const volcano = useGame((s) => world.zoneAt(localPlayer(s)!.pos) === 'volcano');
-  return <Gate key={+volcano} end={volcano ? 'volcano' : 'thornwood'} />;
+  const foundry = useGame((s) => world.zoneAt(localPlayer(s)!.pos) === 'foundry');
+  return <Gate key={+foundry} end={foundry ? 'foundry' : 'thornwood'} />;
 }

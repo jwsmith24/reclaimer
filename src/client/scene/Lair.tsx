@@ -1,19 +1,22 @@
 // The goblins' lair: old tombs off the side of the mine (the rooms in art/crypt.py).
 // Where everything stands is in lair.json.
 import { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import { controller } from '../controller';
 import { config, gameStore } from '../store';
 import { clickable, smoothing } from './common';
-import { Prop } from './Crypt';
 import { Flames } from './Fire';
-import { ForestModel } from './Forest';
+import { ForestModel, OwnModel } from './Forest';
 import { hasLantern } from './light';
 import { BareFloor, CarriedLight, Rooms } from './Rooms';
 import { SeeThrough } from './Town';
 
 const { interior } = config.zone.lair;
+
+const Prop = ({ name, ...props }: { name: string; scale?: number } & Omit<ThreeElements['mesh'], 'scale'>) => (
+  <OwnModel path={`crypt/${name}.glb`} {...props} />
+);
 
 /** A pair of braziers, sharing one light so there are never too many. Goblins see well enough without, so they are left cold, and catch from the lantern as it comes by. */
 function Braziers({ x, z, side }: { x: number; z: number; side: number }) {
@@ -161,6 +164,10 @@ export function LairInterior() {
     <group>
       <Rooms path="crypt/interior.glb" x={entry.x} />
       <BareFloor x={entry.x} z={28} size={[40, 60]} />
+      {/* It was against the door, until somebody had to go out. */}
+      {interior.barricade.map(({ look, x, z, yaw }) => (
+        <OwnModel key={x} path={`outpost/${look}.glb`} position={[x, 0, z]} rotation={[0, yaw, 0]} />
+      ))}
       {[
         { name: 'arch_wide', z: rooms[1].minZ },
         { name: 'arch', z: rooms[1].maxZ },

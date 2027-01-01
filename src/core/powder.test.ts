@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { bagCount } from './bag';
 import { Game } from './game';
 import { readSave, type Save } from './save';
 import type { EnemyEntity, GameEvent, PlayerEntity } from './types';
@@ -22,33 +23,49 @@ function setup() {
     at(powder.x - 1.5, powder.z);
     game.handle({ type: 'interact', entityId: p().id, targetId: 'powder' });
   };
-  const set = () => game.handle({ type: 'setKeg', entityId: p().id });
-  return { game, p, advance, enemy, camp, at, powder, take, set };
+  const set = () => game.handle({ type: 'setCharge', entityId: p().id });
+  const held = (item: 'blastingPowder' | 'powderCharge') => bagCount(p().bag, item);
+  const give = (count: number) => void (p().bag[9] = { item: 'powderCharge', count });
+  return { game, p, advance, enemy, camp, at, powder, take, set, held, give };
 }
 const errors = (events: GameEvent[]) => events.flatMap((e) => (e.type === 'error' ? [e.message] : []));
 
 describe('blasting powder', () => {
   it('is by the raiders’ tents, where it can be walked up to, and there is only so much', () => {
-    const { game, p, powder, take } = setup();
+    const { game, powder, take, held } = setup();
     expect(game.world.resolve({ x: powder.x - 1.5, z: powder.z }, 0.5)).toEqual({ x: powder.x - 1.5, z: powder.z });
     take();
-    expect(p().kegs).toBe(powder.count);
+    expect(held('blastingPowder')).toBe(powder.count);
     take();
-    expect(p().kegs).toBe(powder.count);
+    expect(held('blastingPowder')).toBe(powder.count);
     const again = new Game({ clock: () => 2_000_000 });
     again.load(readSave(JSON.parse(JSON.stringify(game.save())), game.cfg) as Save);
-    expect((again.state.entities['player-1'] as PlayerEntity).kegs).toBe(powder.count);
+    expect(bagCount((again.state.entities['player-1'] as PlayerEntity).bag, 'blastingPowder')).toBe(powder.count);
     expect(again.state.entities.powder).toMatchObject({ spent: true });
   });
 
+  it('is nothing to set light to until the Auto-lathe has turned a case for it', () => {
+    const { game, p, advance, at, take, set, held } = setup();
+    take();
+    at(0, 30);
+    set();
+    expect(errors(game.drainEvents())).toContain('You have no powder charges');
+    game.state.stash.wood = 10;
+    p().pos = { ...game.cfg.zone.structures.find((s) => s.id === 'lathe')!.work!.stand };
+    game.handle({ type: 'order', entityId: p().id, shop: 'lathe', output: 'powderCharge' });
+    advance(8000);
+    expect([held('blastingPowder'), held('powderCharge')]).toEqual([2, 1]);
+    expect(game.state.stash.wood).toBe(8);
+  });
+
   it('goes off after its fuse, and hurts whoever is near, you too', () => {
-    const { game, p, advance, enemy, camp, at, powder, set } = setup();
+    const { game, p, advance, enemy, camp, at, powder, set, held, give } = setup();
     const wolf = enemy('pack-a-wolf-0');
     for (const e of camp('pack-a').slice(1)) e.state = 'dead';
     at(0, 30);
     set();
-    expect(errors(game.drainEvents())).toContain('You have no blasting powder');
-    p().kegs = 2;
+    expect(errors(game.drainEvents())).toContain('You have no powder charges');
+    give(2);
     set();
     Object.assign(wolf, { hp: 999, maxHp: 999 });
     const hp = p().hp;
@@ -67,23 +84,23 @@ describe('blasting powder', () => {
     at(0, 30 - powder.radius - 3);
     advance(powder.fuseSeconds * 1000 + 200);
     expect(p().hp).toBe(p().maxHp);
-    expect(p().kegs).toBe(0);
+    expect(held('powderCharge')).toBe(0);
   });
 
   it('can’t be lit in the camp or the shop', () => {
-    const { game, p, at, set } = setup();
-    p().kegs = 1;
+    const { game, at, set, held, give } = setup();
+    give(1);
     at(0, -20);
     set();
-    expect(p().kegs).toBe(1);
+    expect(held('powderCharge')).toBe(1);
     expect(game.state.lit).toEqual([]);
   });
 
   it('staggers the ogre, stops what he was doing, and takes a good part of his health', () => {
-    const { game, p, advance, enemy, at, powder, set } = setup();
+    const { game, advance, enemy, at, powder, set, give } = setup();
     const ogre = enemy('ogre');
     game.cfg.enemies.damageMultiplier = 0;
-    p().kegs = 1;
+    give(1);
     at(ogre.pos.x, ogre.pos.z - 3.5);
     set();
     advance(powder.fuseSeconds * 1000 + 100);
@@ -93,7 +110,7 @@ describe('blasting powder', () => {
   });
 
   it('is tried out by the raiders once in every fight, at your feet', () => {
-    const { game, p, advance, at, camp, powder } = setup();
+    const { game, advance, at, camp, powder, held } = setup();
     game.cfg.enemies.damageMultiplier = 0;
     const [first] = camp('raiders');
     const fuses = () => game.drainEvents().filter((e) => e.type === 'fuse').length;
@@ -104,7 +121,7 @@ describe('blasting powder', () => {
     expect(fuses()).toBe(1);
     advance(12_000);
     expect(fuses()).toBe(0);
-    expect(p().kegs).toBe(0);
+    expect(held('powderCharge')).toBe(0);
   });
 });
 
@@ -117,5 +134,16 @@ describe('a save from when the goblins had the lens', () => {
     expect(lenses(old(true))).toBe(1);
     expect(lenses(old(false))).toBe(0);
     expect(lenses(old(true, { upgrades: ['lantern'] }))).toBe(0);
+  });
+});
+
+describe('a save from when there were kegs, and a volcano', () => {
+  it('has powder and wood for as many, and the way to the foundry as open as it was', () => {
+    const { game } = setup();
+    const now = game.save();
+    const { foundryOpen: _, foundrySeen: __, ...flags } = now.flags;
+    const save = readSave({ ...now, version: 19, flags: { ...flags, volcanoOpen: true, volcanoSeen: false }, hero: { ...now.hero, kegs: 2 } }, game.cfg) as Save;
+    expect(save.stash).toMatchObject({ blastingPowder: 2, wood: now.stash.wood + 4 });
+    expect(save.flags).toMatchObject({ foundryOpen: true, foundrySeen: false });
   });
 });

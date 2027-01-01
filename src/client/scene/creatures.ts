@@ -626,7 +626,7 @@ const DRAWS_BACK_MS = 420;
 export const skeletonStride = (speed: number) => mix(1.5, 3, smooth(speed, 1.6, 4));
 export const SKELETON_SOLES = soles(0.115, -0.1, 0.38);
 
-/** Poses the volcano's burning dead, who are the hero's size and hold a sword and shield as the hero does. */
+/** Poses the foundry's burning dead, who are the hero's size and hold a sword and shield as the hero does. */
 export function poseSkeleton(r: Rig, m: Motion, body: THREE.Object3D) {
   if (m.sinceDeath !== null) {
     if (m.felled) lieDown(r, FLY_BACK, m.sinceDeath / 2500, 1.05, body, through(m.sinceDeath / 2500, [[0.02, 0], [0.17, 0.9], [0.33, 0]]));

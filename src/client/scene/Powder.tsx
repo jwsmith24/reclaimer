@@ -1,4 +1,4 @@
-// The miners' blasting powder: what the raiders have stacked up, kegs with their fuses burning, and what comes of it.
+// The miners' blasting powder: what the raiders have stacked up, charges with their fuses burning, and what comes of it.
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -14,29 +14,51 @@ const SPARE = Array.from({ length: SLOTS }, (_, i) => i);
 /** How long the fire of it lasts, and the mark on the ground (ms). */
 const FIRE_MS = 700;
 const SCORCH_MS = 20_000;
-const KEG = 0.62;
 
 const high = (x: number, z: number) => world.heightAt(x, z);
 
-/** Three of them, by the raiders' tents, until you take them. */
+/** Sacks of it, by the raiders' tents, until you take them. */
 export function PowderStack() {
   const taken = useGame((s) => s.flags.powderTaken);
   const { x, z } = powder;
   if (taken) return null;
   return (
     <group position={[x, high(x, z), z]} {...clickable('powder', 'interact')}>
-      {[[-0.35, 0], [0.38, 0.1], [0.02, 0.55]].map(([dx, dz]) => (
-        <group key={dx} position={[dx, 0, dz]} rotation={[0, dx * 7, 0]} scale={KEG}>
-          <Prop name="barrel" />
-        </group>
+      <Prop name="sacks" />
+      {/* Some of it has got out */}
+      {[[-0.5, -0.5, 0.34], [-0.15, -0.72, 0.2], [-0.85, -0.3, 0.14]].map(([dx, dz, r]) => (
+        <mesh key={dx} position={[dx, 0.02, dz]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[r, 9]} />
+          <meshLambertMaterial color="#131316" />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** A turned case with a cord round each end, lying as it was put down. */
+function Case() {
+  return (
+    <group position={[0, 0.17, 0]} rotation={[0, 0.5, Math.PI / 2]}>
+      <mesh castShadow>
+        <cylinderGeometry args={[0.15, 0.15, 0.52, 9]} />
+        <meshLambertMaterial color="#7b5229" />
+      </mesh>
+      {[-0.16, 0.16].map((y) => (
+        <mesh key={y} position={[0, y, 0]}>
+          <cylinderGeometry args={[0.168, 0.168, 0.06, 9]} />
+          <meshLambertMaterial color="#b9a47c" />
+        </mesh>
       ))}
     </group>
   );
 }
 
 /** The ring shows how far it will reach, and fills as the fuse burns down. The one light is always there, since every shader is built for a set number of them. */
-export function LitKegs() {
-  const kegs = useRef<(THREE.Group | null)[]>([]);
+export function LitCharges() {
+  const charges = useRef<(THREE.Group | null)[]>([]);
+  const cases = useRef<(THREE.Group | null)[]>([]);
+  const sacks = useRef<(THREE.Group | null)[]>([]);
   const fills = useRef<(THREE.Mesh | null)[]>([]);
   const light = useRef<THREE.PointLight>(null);
   const fire = useRef<THREE.Mesh>(null);
@@ -47,10 +69,12 @@ export function LitKegs() {
     const lit = gameStore.get()?.lit ?? [];
     const now = Date.now();
     SPARE.forEach((i) => {
-      const [g, k] = [kegs.current[i], lit[i]];
+      const [g, k] = [charges.current[i], lit[i]];
       if (!g) return;
       g.visible = !!k;
       if (!k) return;
+      if (cases.current[i]) cases.current[i].visible = !k.weak;
+      if (sacks.current[i]) sacks.current[i].visible = !!k.weak;
       g.position.set(k.pos.x, high(k.pos.x, k.pos.z), k.pos.z);
       fills.current[i]?.scale.setScalar(Math.min(1, Math.max(0.01, (now - k.litAt) / (k.at - k.litAt))));
     });
@@ -77,11 +101,15 @@ export function LitKegs() {
   return (
     <>
       {SPARE.map((i) => (
-        <group key={i} visible={false} ref={(g) => void (kegs.current[i] = g)}>
-          <group scale={KEG}>
-            <Prop name="barrel" />
+        <group key={i} visible={false} ref={(g) => void (charges.current[i] = g)}>
+          <group ref={(g) => void (cases.current[i] = g)}>
+            <Case />
           </group>
-          <group position={[0, 0.58, 0]} scale={0.22}>
+          {/* The raiders just light the sack. */}
+          <group ref={(g) => void (sacks.current[i] = g)} scale={0.6}>
+            <Prop name="sacks" />
+          </group>
+          <group position={[0.1, 0.34, 0.2]} scale={0.2}>
             <Flames />
           </group>
           {[0.18, 0.3].map((opacity, k) => (

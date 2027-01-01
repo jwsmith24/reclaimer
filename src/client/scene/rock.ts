@@ -1,9 +1,9 @@
-// How the volcano's stone and lava look, and the shapes both come in.
+// How the foundry's stone and molten metal look, and the shapes both come in.
 import * as THREE from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { mulberry32 as random } from '../../core/world';
-import { clouds, LAVA, noise } from '../../core/volcano';
+import { clouds, LAVA, noise } from '../../core/foundry';
 
 const { lerp: mix, smoothstep: smooth } = THREE.MathUtils;
 
@@ -108,7 +108,50 @@ export function lavaMaterial({ flow = new THREE.Vector2(0.25, 0.1), crust = 1, f
   });
 }
 
-/** Smoke going up out of the crater, lit by what is at the bottom of it. Stands on its origin. */
+/** Fire blown along a pipe that is open at both ends. `uv.y` runs the way it blows. */
+export function blastMaterial(core: boolean) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    forceSinglePass: true,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uTime: lava.time },
+    vertexShader: 'varying vec2 vAt; varying float vFace; void main() { vAt = uv; vec4 at = modelViewMatrix * vec4(position, 1.0); vFace = abs(dot(normalize(normalMatrix * normal), normalize(-at.xyz))); gl_Position = projectionMatrix * at; }',
+    fragmentShader: /* glsl */ `
+      varying vec2 vAt;
+      varying float vFace;
+      uniform float uTime;
+      ${NOISE}
+      void main() {
+        float round = abs(vAt.x * 2.0 - 1.0) * 5.0;
+        float lick = clouds(vec2(round, vAt.y * 3.0 - uTime * 4.5)) * 0.65 + clouds(vec2(round * 2.0 + 7.0, vAt.y * 7.0 - uTime * 8.0)) * 0.35;
+        float a = smoothstep(vAt.y * 0.62 + 0.08, vAt.y * 0.62 + 0.4, lick + ${core ? '0.24' : '0.14'}) * smoothstep(0.0, 0.6, vFace);
+        gl_FragColor = vec4(mix(vec3(0.9, 0.13, 0.01), vec3(1.1, 0.42, 0.07), lick * ${core ? '1.1' : '0.6'}) * a * ${core ? '0.6' : '0.55'}, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+/** Ground that is about to be a bad place to stand: a glow, strongest in the middle. `uv` is from 0 to 1. */
+export function warnMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uHeat: { value: 0 } },
+    vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 vAt; uniform float uHeat;
+      void main() {
+        vec2 e = smoothstep(0.0, 0.22, vAt) * smoothstep(0.0, 0.22, 1.0 - vAt);
+        gl_FragColor = vec4(vec3(1.0, 0.16, 0.03) * (0.35 + 0.65 * e.x * e.y) * smoothstep(0.0, 0.04, min(min(vAt.x, 1.0 - vAt.x), min(vAt.y, 1.0 - vAt.y))) * uHeat, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+/** Heat going up out of the pool, lit by what is at the bottom of it. Stands on its origin. */
 export function plume(wide: number, tall: number) {
   const m = new THREE.ShaderMaterial({
     transparent: true,
@@ -149,28 +192,30 @@ export function plume(wide: number, tall: number) {
   return out;
 }
 
-/** A smoky night lit from under by the fires. `fire` is how strong that is. */
-export function sky(fire: number, low: THREE.Color) {
+/** The rock overhead, lit from under by what is in the pool. It is too far up to come any nearer as one walks. */
+export function vault(low: THREE.Color) {
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    uniforms: { uTime: lava.time, uFire: { value: fire }, uLow: { value: low } },
+    uniforms: { uTime: lava.time, uLow: { value: low } },
     vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }',
     fragmentShader: /* glsl */ `
       varying vec3 vWay;
       uniform float uTime;
-      uniform float uFire;
       uniform vec3 uLow;
       ${NOISE}
       void main() {
         vec3 d = normalize(vWay);
-        vec2 p = d.xz / (abs(d.y) + 0.22);
-        float smoke = clouds(p * 1.3 + vec2(uTime * 0.012, uTime * 0.006) + clouds(p * 0.7) * 1.2);
+        vec2 p = d.xz / (abs(d.y) + 0.3);
         float up = max(0.0, d.y);
-        vec3 color = mix(vec3(0.030, 0.022, 0.024), vec3(0.085, 0.052, 0.045), smoke);
-        color += vec3(0.34, 0.062, 0.012) * uFire * smoothstep(0.45, 0.85, smoke) * exp(-up * 2.6);
-        color = mix(uLow, color, smoothstep(0.0, 0.3, up));
-        gl_FragColor = vec4(color, 1.0);
+        // Broken faces, each turned its own way to the light
+        vec2 q = p * 5.0 + 2.0 * vec2(clouds(p * 2.0), clouds(p.yx * 2.0 + 5.0));
+        float face = hash(floor(q)) * 0.5 + clouds(p * 7.0) * 0.5;
+        float crack = smoothstep(0.02, 0.14, abs(noise(p * 3.1 + 11.0) - 0.5));
+        vec3 color = vec3(0.030, 0.021, 0.019) * (0.45 + face) * (0.35 + 0.65 * crack);
+        float flicker = 0.85 + 0.15 * clouds(vec2(uTime * 0.35, 3.0));
+        color += vec3(0.16, 0.042, 0.012) * face * crack * flicker * exp(-up * 1.9);
+        gl_FragColor = vec4(mix(uLow, color, smoothstep(0.02, 0.3, up)), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -341,3 +386,35 @@ export function runs(line: THREE.Vector3[], wide: number) {
   return g;
 }
 const clamp01 = (v: number) => THREE.MathUtils.clamp(v, 0, 1);
+
+const IRON: [number, number, number] = [0.05, 0.048, 0.052];
+/** Cut stone, one course on another. */
+export function pier() {
+  const parts = [[1.3, 0, 0.05], [1, 0.05, 0.86], [1.15, 0.86, 0.9], [1.35, 0.9, 1]];
+  const g = mergeGeometries(parts.map(([w, from, to]) => apart(new THREE.BoxGeometry(w, to - from, w, 1, 6, 1).translate(0, (from + to) / 2, 0))))!;
+  return paint(g, (p, n) => {
+    const k = (n.y > 0.9 ? 1.2 : 1) * (0.75 + 0.5 * noise(Math.floor(p.y * 26) * 3.7, Math.floor((p.x + p.z) * 2.5 + Math.floor(p.y * 26) * 0.5)));
+    return [BASALT[0] * 1.5 * k, BASALT[1] * 1.35 * k, BASALT[2] * 1.2 * k];
+  });
+}
+export const beam = () => tint(apart(new THREE.BoxGeometry(1, 1, 1, 8, 1, 1)), IRON);
+export const link = () => tint(apart(new THREE.TorusGeometry(0.3, 0.085, 5, 9).scale(0.72, 1.25, 1)), IRON);
+/** A ladle as big as a house, 1 across and open at the top, hanging from its rim. */
+export function ladle() {
+  const side = [[0, -1], [0.36, -0.98], [0.44, -0.9], [0.5, 0], [0.55, 0], [0.55, 0.07], [0.45, 0.07], [0.45, -0.12], [0, -0.12]].map(([x, y]) => new THREE.Vector2(x, y));
+  return tint(apart(new THREE.LatheGeometry(side, 18)), IRON);
+}
+/** A wheel 1 across, flat against +z, with teeth. */
+export function gear(teeth: number) {
+  const edge = Array.from({ length: teeth * 4 }, (_, i) => {
+    const a = (i / (teeth * 4)) * Math.PI * 2;
+    const r = i % 4 < 2 ? 0.5 : 0.43;
+    return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r);
+  });
+  const shape = new THREE.Shape(edge);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    shape.holes.push(new THREE.Path().absarc(Math.cos(a) * 0.25, Math.sin(a) * 0.25, 0.088, 0, Math.PI * 2, true));
+  }
+  return tint(apart(new THREE.ExtrudeGeometry(shape, { depth: 0.07, bevelEnabled: false, curveSegments: 5 })), [0.075, 0.056, 0.044]);
+}

@@ -17,7 +17,7 @@ const run = (seconds = 0.1) => {
   events.push(...game.drainEvents());
 };
 const does = (action: object) => game.handle({ type: 'debug', entityId: p().id, action } as never);
-const { shift } = new Game().cfg.zone.volcano;
+const { shift } = new Game().cfg.zone.foundry;
 const moved = (at: Vec2) => ({ x: at.x + shift.x, z: at.z + shift.z });
 
 beforeEach(() => {
@@ -27,8 +27,8 @@ beforeEach(() => {
 });
 
 /** Through the gate that is here, to where it is asked to go if there is a choice. */
-const through = (to?: 'thornwood' | 'volcano') => {
-  const here = game.world.inShop(p().pos) ? 'shop-gate' : game.world.zoneAt(p().pos) === 'volcano' ? 'volcano-gate' : 'gate';
+const through = (to?: 'thornwood' | 'foundry') => {
+  const here = game.world.inShop(p().pos) ? 'shop-gate' : game.world.zoneAt(p().pos) === 'foundry' ? 'foundry-gate' : 'gate';
   const { pos } = thing(here);
   const side = here === 'shop-gate' ? -1 : 1;
   p().pos = game.world.resolve({ x: pos.x + (side > 0 ? 1 : 0), z: pos.z + 1.8 * side }, 0.5);
@@ -51,17 +51,17 @@ describe('the gate', () => {
     expect(events).toContainEqual({ type: 'throughGate', entityId: p().id, from: 'thornwood', to: 'shop' });
   });
 
-  it('asks where to once it goes to the volcano too', () => {
-    game.handle({ type: 'travel', entityId: p().id, to: 'volcano' });
-    through('volcano');
+  it('asks where to once it goes to the foundry too', () => {
+    game.handle({ type: 'travel', entityId: p().id, to: 'foundry' });
+    through('foundry');
     expect(where()).toBe('thornwood');
     through();
     expect(opened()).toBe(0);
-    does({ kind: 'openVolcano' });
-    through('volcano');
+    does({ kind: 'openFoundry' });
+    through('foundry');
     expect(opened()).toBe(1);
-    expect(where()).toBe('volcano');
-    expect(game.state.flags.volcanoSeen).toBe(true);
+    expect(where()).toBe('foundry');
+    expect(game.state.flags.foundrySeen).toBe(true);
     through();
     expect(where()).toBe('shop');
     through('thornwood');
@@ -69,9 +69,9 @@ describe('the gate', () => {
   });
 
   it('can only be told where to go from beside it', () => {
-    does({ kind: 'openVolcano' });
+    does({ kind: 'openFoundry' });
     p().pos = { x: 0, z: 40 };
-    game.handle({ type: 'travel', entityId: p().id, to: 'volcano' });
+    game.handle({ type: 'travel', entityId: p().id, to: 'foundry' });
     run(2);
     expect(where()).toBe('thornwood');
   });
@@ -86,31 +86,31 @@ describe('the gate', () => {
     expect(where()).toBe('shop');
   });
 
-  it('goes on to the volcano once the ogre is dead, in an old save too', () => {
-    expect(game.state.flags.volcanoOpen).toBe(false);
+  it('goes on to the foundry once the ogre is dead, in an old save too', () => {
+    expect(game.state.flags.foundryOpen).toBe(false);
     const inside = game as unknown as { killEnemy(e: object, p: PlayerEntity): void };
     inside.killEnemy(game.state.entities.ogre, p());
-    expect(game.state.flags.volcanoOpen).toBe(true);
+    expect(game.state.flags.foundryOpen).toBe(true);
     const old = JSON.parse(JSON.stringify(game.save()));
-    delete old.flags.volcanoOpen;
+    delete old.flags.foundryOpen;
     const save = readSave({ ...old, version: 11 }, game.cfg);
     if (typeof save === 'string') throw new Error(save);
     game = new Game({ clock: () => now, seed: 1 });
     game.load(save);
-    expect(game.state.flags.volcanoOpen).toBe(true);
+    expect(game.state.flags.foundryOpen).toBe(true);
   });
 });
 
-describe('the volcano', () => {
+describe('the foundry', () => {
   it('is level in front of the gate, and falls away in front of it', () => {
     const { world, cfg } = game;
     for (const at of [{ x: 0, z: -20 }, cfg.zone.gate]) expect(world.heightAt(at.x + shift.x, at.z + shift.z)).toBe(0);
-    const { crater } = cfg.zone.volcano;
+    const { crater } = cfg.zone.foundry;
     expect(world.heightAt(crater.x + shift.x, crater.z + shift.z)).toBeLessThan(-30);
   });
 
   it('is nowhere near anything in the forest', () => {
-    for (const e of Object.values(game.state.entities)) if (e.type !== 'node') expect(game.world.zoneAt(e.pos), e.id).toBe(e.id === 'volcano-gate' || (e.type === 'enemy' && ['flamingSkeleton', 'magmaGolem'].includes(e.enemyType)) ? 'volcano' : 'thornwood');
+    for (const e of Object.values(game.state.entities)) if (e.type !== 'node') expect(game.world.zoneAt(e.pos), e.id).toBe(e.id === 'foundry-gate' || e.id === 'foundry-exit' || (e.type === 'enemy' && ['flamingSkeleton', 'magmaGolem'].includes(e.enemyType)) ? 'foundry' : 'thornwood');
     expect(game.world.inTown(moved({ x: 0, z: 2 }))).toBe(false);
     expect(game.world.inTown(moved({ x: 0, z: -20 }))).toBe(true);
     const wolf = Object.values(game.state.entities).find((e) => e.type === 'enemy') as EnemyEntity;
@@ -120,20 +120,20 @@ describe('the volcano', () => {
 
 describe('saving', () => {
   it('keeps you on the far side of the gate', () => {
-    does({ kind: 'openVolcano' });
-    through('volcano');
+    does({ kind: 'openFoundry' });
+    through('foundry');
     const at = { ...p().pos };
     const save = readSave(JSON.parse(JSON.stringify(game.save())), game.cfg);
     if (typeof save === 'string') throw new Error(save);
     game = new Game({ clock: () => now, seed: 1 });
     game.load(save);
-    expect(game.state.flags).toMatchObject({ volcanoOpen: true, volcanoSeen: true });
+    expect(game.state.flags).toMatchObject({ foundryOpen: true, foundrySeen: true });
     expect(dist(p().pos, at)).toBeLessThan(0.1);
   });
 
-  it('reads one from before there was a volcano', () => {
+  it('reads one from before there was a way to the foundry', () => {
     does({ kind: 'buildShop' });
     const old = JSON.parse(JSON.stringify(game.save()));
-    expect(readSave({ ...old, version: 11 }, game.cfg)).toMatchObject({ version: SAVE_VERSION, flags: { volcanoOpen: false }, built: ['smelter', 'forge'] });
+    expect(readSave({ ...old, version: 11 }, game.cfg)).toMatchObject({ version: SAVE_VERSION, flags: { foundryOpen: false }, built: ['smelter', 'forge'] });
   });
 });

@@ -1,11 +1,12 @@
 // What each place costs to draw: how many separate drawings a frame takes, how many triangles, and how long the page works on it.
 //   npm run cost            as a phone, with the processor slowed to about a phone's
 //   npm run cost -- --desktop
+//   npm run cost -- camp floor   only these
 import { chromium, devices } from '@playwright/test';
 import { createServer } from 'vite';
 import { Play } from '../e2e/play.ts';
 
-const SPOTS = { shop: [0, 599, 0], camp: [0.6, -15, Math.PI], forest: [0, 30, 0], scouts: [-52, 53, -0.75], raiders: [50, 84, 0.7], minecamp: [-52, 112, 0], mine: [-300, 17, 0], chasm: [-301, 46, 0], lair: [300, 13, 0], altar: [300, 37, 0] } as Record<string, [number, number, number]>;
+const SPOTS = { shop: [0, 599, 0], camp: [0.6, -15, Math.PI], forest: [0, 30, 0], scouts: [-52, 53, -0.75], raiders: [50, 84, 0.7], minecamp: [-52, 112, 0], mine: [-300, 17, 0], chasm: [-301, 46, 0], lair: [300, 13, 0], altar: [300, 37, 0], foundry: [0, -986, 0], floor: [20, -929, -Math.PI / 2] } as Record<string, [number, number, number]>;
 const desktop = process.argv.includes('--desktop');
 const server = await createServer({ server: { port: 5200 }, logLevel: 'error' });
 await server.listen();
@@ -47,10 +48,12 @@ try {
     game.cfg.enemies.damageMultiplier = 0;
     for (const t of Object.values(game.cfg.enemies.types)) t.aggroRadius = 0;
     game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'giveLantern' } });
+    game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'openFoundry' } });
   });
   if (!desktop) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 });
   console.log('place        draws  triangles  ms a frame  worst  frames/s');
-  for (const [name, [x, z, yaw]] of Object.entries(SPOTS)) {
+  const asked = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+  for (const [name, [x, z, yaw]] of Object.entries(SPOTS).filter(([n]) => !asked.length || asked.includes(n))) {
     await page.evaluate(({ x, z, yaw }) => {
       const { game, controller } = window.__reclaimer;
       const p = game.state.entities['player-1'];

@@ -8,7 +8,7 @@
     ],
     "says": {
       "hire": "Ah, you’re here about the job. The last three took one look at the gate and remembered they had mothers. What do I call you?",
-      "job": "{name}. I’ll try to hold on to that. I make things that shouldn’t work, and they do. But there was a foundry once that made them better, and nobody has lit it since before there were maps.",
+      "job": "{name}. I’ll try to hold on to that. I make things that shouldn’t work, and they do. But there was a foundry once that made them better, and nobody has found it since before there were maps.",
       "world": "Find it, and find out how it was done. My gate goes to the Thornwood, which is as near as I can get you. The trees are older than their names, and the wolves are always hungry.",
       "why": "Down through the old mine, and a long way on from there. It’s as dark as the inside of a boot. I had a lens that would have seen to that, until some goblins took it off me.",
       "jar": "You’ll be living out there, so take this. It’s a camp. It’s in a jar. Open it in the clearing, and stand back. It’s full of my machines. Feed them what you find, and they’ll make you what you need.",
@@ -54,10 +54,10 @@
         "frame": "It wants a lantern down there, and a lantern wants a frame. Ask the Auto-forge. It likes iron, and there’s iron in the rocks to the west, under the spiders.",
         "lens": "Goblins like shiny things, and the biggest goblin gets the shiniest. Find out who that is, and you’ll find my lens.",
         "lantern": "You have the lens? Don’t give it to me, I’d only drop it. Put it in the Auto-forge with the frame, and stand back.",
-        "beyond": "You’ve gone further than the last three put together. They got as far as the door.",
+        "beyond": "So it’s been under the goblins the whole time, and still warm! Go and see how they did it. Mind the floor. I’m told it pours.",
         "lair": "Look at it float. I’ll be unbearable about this for weeks. It should get you down the mine. Mind the goblins, they never needed one.",
         "hook": "Dark iron! It’s older than the goblins, and it holds on to things. I’d put some of it on the end of a rope. Spiders make the best rope, if you ask the Stitcher nicely.",
-        "chasm": "That’s a hook I’d trust with your life. What’s on the other side? The goblins drew something large."
+        "chasm": "That’s a hook I’d trust with your life. The goblins won’t go near that edge, and they aren’t afraid of spiders. I’d find out why slowly."
       }
     },
     "gate": {
@@ -138,7 +138,7 @@
       "id": "forge",
       "structure": "shop",
       "x": 9.4,
-      "z": -23.6,
+      "z": -22.9,
       "yaw": -1.5708,
       "name": "Auto-forge",
       "build": {
@@ -150,7 +150,7 @@
       },
       "work": {
         "stand": {
-          "x": 8.3,
+          "x": 8.2,
           "z": -22.9
         },
         "face": {
@@ -168,7 +168,7 @@
       "name": "Auto-lathe",
       "work": {
         "stand": {
-          "x": -8.7,
+          "x": -8.45,
           "z": -23.4
         },
         "face": {
@@ -180,18 +180,18 @@
     {
       "id": "stitcher",
       "structure": "shop",
-      "x": -8.9,
-      "z": -20.8,
-      "yaw": 2.07,
+      "x": -9.35,
+      "z": -20.4,
+      "yaw": 1.5708,
       "name": "Stitcher",
       "work": {
         "stand": {
-          "x": -7.7,
-          "z": -21.4
+          "x": -8.3,
+          "z": -20.4
         },
         "face": {
-          "x": -8.9,
-          "z": -20.8
+          "x": -9.35,
+          "z": -20.4
         }
       }
     },
@@ -864,29 +864,22 @@
         "of": "smelter"
       },
       {
-        "minX": -9.3,
-        "maxX": -8.5,
-        "minZ": -21.5,
-        "maxZ": -20.1
+        "minX": -9.95,
+        "maxX": -8.8,
+        "minZ": -21.15,
+        "maxZ": -19.65
       },
       {
-        "minX": -10.3,
-        "maxX": -9.35,
-        "minZ": -25,
-        "maxZ": -21.8
+        "minX": -9.9,
+        "maxX": -8.95,
+        "minZ": -24.55,
+        "maxZ": -22.25
       },
       {
-        "minX": 9.75,
-        "maxX": 11.4,
-        "minZ": -25.65,
-        "maxZ": -23.95,
-        "of": "forge"
-      },
-      {
-        "minX": 9.0,
-        "maxX": 9.6,
-        "minZ": -23.2,
-        "maxZ": -22.6,
+        "minX": 8.7,
+        "maxX": 10.1,
+        "minZ": -23.6,
+        "maxZ": -22.2,
         "of": "forge"
       }
     ]
@@ -1190,7 +1183,7 @@
     "yaw": 0.7,
     "out": 5.5,
     "name": "The Artificer’s Gate",
-    "opens": "With the ogre gone, the artificer’s gate reaches further. It goes to the volcano now.",
+    "opens": "There are doors in the rock behind the ogre, and they’re warm. It’s the foundry. The artificer’s gate has found it too.",
     "seconds": 1.8
   },
   "powder": {
@@ -1206,10 +1199,12 @@
     "raidersShare": 0.15,
     "staggerSeconds": 4,
     "throwAfterSeconds": 4,
-    "found": "Three kegs of the miners’ blasting powder. Press R to set one down and light it, and then be somewhere else."
+    "found": "Three sacks of the miners’ blasting powder. The Auto-lathe can turn a case for it, which makes it a great deal safer to carry. A little safer."
   },
   "clues": {
-    "scoutNote": "The goblin had a map. Everything shiny goes to the big one at the old mine, by the look of it.",
-    "drawing": "A goblin drew this. An ogre stands on the far side of a pit, and goblins kneel at an altar built round something dark."
+    "scoutNote": "The goblin had a map. Everything shiny goes to the big one at the old mine, by the look of it. What’s under the mine has been scribbled out, hard enough to tear the paper.",
+    "drawing": "A goblin drew this. An ogre stands on the far side of a pit, far too big, with small bones all round it. The goblins are hiding behind an altar built round something dark.",
+    "barred": "Everything heavy in here has been dragged up against the way in. None of it is to keep you out. The marks are too old.",
+    "edge": "Gifts, left right at the edge: meat, a boot, somebody’s best knife. The footprints that come here walk. The ones that go back run."
   }
 }

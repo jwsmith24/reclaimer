@@ -3,11 +3,11 @@
 // old saves too. Whatever is read back is checked, since it may be old or edited.
 import { stackCap } from './bag';
 import type { GameConfig } from './config';
-import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, INGOTS, isGear, isRelic, isStored, STORED, SKILLS, UPGRADES } from './types';
+import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, INGOTS, isAmmo, isGear, isRelic, isStored, STORED, SKILLS, UPGRADES } from './types';
 import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 /**
  * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
  * learn and nobody had ordered anything, and there is no making this game of that. In 7, Crafting was
@@ -90,6 +90,16 @@ const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, u
     const lens = { item: 'lens', count: 1 };
     return { ...old, hero: { ...hero, bag: free < 0 ? [...bag, lens] : bag.map((x, i) => (i === free ? lens : x)) } };
   },
+  // The foundry was a volcano, and the raiders had their powder in kegs already.
+  19: (old) => {
+    const [flags, hero, stash] = [obj(old.flags), obj(old.hero), obj(old.stash)];
+    const kegs = int(hero.kegs, 9);
+    return {
+      ...old,
+      flags: { ...flags, foundryOpen: flags.volcanoOpen, foundrySeen: flags.volcanoSeen },
+      stash: { ...stash, blastingPowder: int(stash.blastingPowder) + kegs, wood: int(stash.wood) + kegs * 2 },
+    };
+  },
   9: (old) => {
     // Burning the goblins' totem used to end them for good.
     const dead = Object.entries((old.dead ?? {}) as Record<string, unknown>).filter(([id]) => !id.startsWith('clearing-') || !arr(old.jobs).includes('goblin-totem'));
@@ -109,7 +119,6 @@ export interface Save {
     bag: (BagSlot | null)[];
     equipment: Record<EquipSlot, GearId | null>;
     quiver: number;
-    kegs: number;
     upgrades: UpgradeId[];
     xp: Record<SkillId, number>;
     made: Wares[];
@@ -155,7 +164,6 @@ export function makeSave(state: GameState): Save {
       bag: p.bag,
       equipment: p.equipment,
       quiver: p.quiver,
-      kegs: p.kegs,
       upgrades: p.upgrades,
       xp: p.xp,
       made: p.made,
@@ -211,7 +219,7 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
   }
 
   const isItem = (v: unknown): v is ItemId =>
-    typeof v === 'string' && (isStored(v as ItemId) || isGear(v as ItemId) || isRelic(v as ItemId) || v === 'arrow' || Object.hasOwn(cfg.items.keys, v));
+    typeof v === 'string' && (isStored(v as ItemId) || isGear(v as ItemId) || isRelic(v as ItemId) || isAmmo(v as ItemId) || Object.hasOwn(cfg.items.keys, v));
   const slot = (v: unknown): BagSlot | null => {
     const { item, count } = obj(v);
     return isItem(item) && int(count) > 0 ? { item, count: Math.min(int(count), stackCap(item, cfg.player.stackSize)) } : null;
@@ -248,7 +256,6 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
         }),
       ) as Save['hero']['equipment'],
       quiver: int(h.quiver, stackCap('arrow', cfg.player.stackSize)),
-      kegs: int(h.kegs, cfg.zone.powder.count),
       upgrades,
       xp: Object.fromEntries(SKILLS.map((k) => [k, int(obj(h.xp)[k])])) as Save['hero']['xp'],
       made: Object.values(cfg.shops).flatMap((x) => x.makes.map((w) => w.output)).filter((w) => arr(h.made).includes(w)),
@@ -260,12 +267,14 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
     flags: {
       ogreDefeated: flags.ogreDefeated === true,
       strongboxOpened: flags.strongboxOpened === true,
-      volcanoOpen: flags.volcanoOpen === true,
-      volcanoSeen: flags.volcanoSeen === true,
+      foundryOpen: flags.foundryOpen === true,
+      foundrySeen: flags.foundrySeen === true,
       powderTaken: flags.powderTaken === true,
       tunnelOpen: flags.tunnelOpen === true,
       scoutNote: flags.scoutNote === true,
       drawing: flags.drawing === true,
+      barred: flags.barred === true,
+      edge: flags.edge === true,
     },
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
     built: cfg.zone.structures.filter((x) => x.build && arr(s.built).includes(x.id)).map((x) => x.id),
