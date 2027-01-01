@@ -1,7 +1,7 @@
 {
   "reach": 2.5,
   "cast": [2.5, 6],
-  "noRod": "You need a fishing rod. Make one at the workbench.",
+  "noRod": "You need a fishing rod. Make one at the Auto-lathe.",
   "biteAfter": [8, 18],
   "biteSeconds": 1.7,
   "poor": { "item": "mudwhisker", "xp": 6, "chance": 0.5 },

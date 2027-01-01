@@ -61,7 +61,7 @@ describe('the lens', () => {
     withLens();
     p().bag[1] = { item: 'lanternFrame', count: 1 };
     at(-1.7, 600.4);
-    game.state.quests = { bench: 'done', lens: 'active' };
+    game.state.quests = { lens: 'active' };
     game.handle({ type: 'quest', entityId: p().id, quest: 'lens' });
     expect(p().upgrades).toContain('lantern');
     expect(p().bag.some((s) => s?.item === 'lens')).toBe(false);

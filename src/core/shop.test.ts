@@ -18,7 +18,6 @@ const run = (seconds = 0.1) => {
   events.push(...game.drainEvents());
 };
 const does = (action: object) => game.handle({ type: 'debug', entityId: p().id, action } as never);
-const die = () => (game as unknown as { killPlayer(x: PlayerEntity): void }).killPlayer(p());
 const load = (raw: unknown) => {
   const save = readSave(JSON.parse(JSON.stringify(raw)), game.cfg);
   if (typeof save === 'string') throw new Error(save);
@@ -53,20 +52,21 @@ function reachable(g: Game, start: Vec2, maxZ: number) {
 
 describe('the shop', () => {
   it('is where a new game begins, with next to nothing', () => {
-    expect(game.world.isHome(p().pos)).toBe(true);
+    expect(game.world.inShop(p().pos)).toBe(true);
     expect(game.world.resolve(p().pos, game.cfg.player.radius)).toEqual(p().pos);
     expect(p().bag.every((s) => !s)).toBe(true);
     expect(p().equipment.mainHand).toBe('wornBlade');
-    for (const id of ['campfire', 'stash', 'map', 'mage']) expect(thing(id).unbuilt, id).toBeFalsy();
-    for (const id of ['forge', 'workbench']) expect(thing(id).unbuilt, id).toBe(true);
+    for (const id of ['campfire', 'stash', 'map', 'mage', 'stitcher', 'lathe']) expect(thing(id).unbuilt, id).toBeFalsy();
+    expect(thing('forge').unbuilt).toBe(true);
   });
 
   it.each(['bare', 'built'])('has everything where it can be used from, when it is %s', (state) => {
     if (state === 'built') does({ kind: 'buildShop' });
     const spots = reachable(game, p().pos, 700);
-    for (const id of [...game.cfg.zone.structures.map((s) => s.id), 'mage', 'shop-gate']) {
+    const outside = reachable(game, game.cfg.zone.town.wake, 0);
+    for (const id of [...game.cfg.zone.structures.filter((s) => s.structure !== 'tent').map((s) => s.id), 'gate', 'mage', 'shop-gate']) {
       // And it is what one gets there, not whatever is beside it.
-      const mine = spots.filter((at) => {
+      const mine = [...spots, ...outside].filter((at) => {
         const near = nearestInteraction(game.state, game.world, game.cfg, p().id, at);
         return near?.kind === 'entity' && near.entity.id === id;
       });
@@ -77,16 +77,13 @@ describe('the shop', () => {
     expect(spots.every((at) => dist(at, mage) > 1.3)).toBe(true);
   });
 
-  it('mends whoever is in it, and is where you wake', () => {
+  it('mends whoever is in it', () => {
     p().hp = 5;
     run();
     expect(p().hp).toBe(p().maxHp);
-    p().pos = { x: 0, z: 40 };
-    die();
-    expect(p().pos).toEqual({ x: game.cfg.zone.shop.wake.x, z: game.cfg.zone.shop.wake.z });
   });
 
-  it('only heals inside: the clearing is safe, and no more than that', () => {
+  it('is not all that is safe: so is the open ground before the woods, though it heals nobody', () => {
     const wolf = game.state.entities['pack-a-wolf-0'] as EnemyEntity;
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && game.world.zoneAt(e.pos) === 'thornwood' && !game.world.below(e.spawn)) expect(e.spawn.z).toBeGreaterThan(20);
     const { shift } = game.cfg.zone.volcano;
@@ -122,15 +119,14 @@ describe('an old save', () => {
     return { ...rest, version: 13, zone: 'thornwood', parcels: [], flags: { ...flags, campUp: true }, hero: { ...now, ...hero }, ...more };
   };
 
-  it('has what was built and kept at camp in the shop, and you with it', () => {
+  it('has what was built and kept at camp still there, and you with it', () => {
     game.state.stash.ore = 7;
     load(old({ built: ['forge', 'workbench'] }, { pos: { x: 0.6, z: -24.6 } }));
-    expect(game.world.isHome(p().pos)).toBe(true);
+    expect(game.world.inCamp(p().pos)).toBe(true);
     expect(game.state.stash.ore).toBe(7);
-    for (const id of ['forge', 'workbench']) expect(thing(id).unbuilt, id).toBe(false);
+    expect(thing('forge').unbuilt).toBe(false);
     load(old({ built: ['forge'], zone: 'volcano' }, { pos: { x: 0.6, z: -1024.6 } }));
-    expect(game.world.isHome(p().pos)).toBe(true);
-    expect(thing('workbench').unbuilt).toBe(true);
+    expect(game.world.inCamp(p().pos)).toBe(true);
   });
 
   it('leaves you where you were in the woods', () => {
@@ -147,6 +143,6 @@ describe('an old save', () => {
 
   it('can be from before camps came out of a bottle', () => {
     load({ ...old({ built: [] }), version: 10, flags: { fireLit: true } });
-    expect(game.world.isHome(p().pos)).toBe(true);
+    expect(game.world.inShop(p().pos)).toBe(true);
   });
 });

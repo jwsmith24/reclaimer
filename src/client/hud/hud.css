@@ -2369,13 +2369,6 @@ button.tool {
   margin-left: 6px;
   text-shadow: none;
 }
-.waystone-button + .camp-button,
-.quest-toggle + .camp-button {
-  margin-left: 6px;
-}
-.camp-button {
-  border-color: #a8845a;
-}
 .waystone-button.waiting {
   opacity: 0.65;
 }
@@ -3011,16 +3004,3 @@ input[type='range']:disabled {
   }
 }
 
-/* Putting the camp back in its bottle, at the foot of the campfire's panel */
-.pack-up {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-}
-.pack-up button {
-  flex: none;
-}

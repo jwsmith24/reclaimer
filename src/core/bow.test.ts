@@ -29,9 +29,9 @@ function setup() {
   const enemy = (id: string) => game.state.entities[id] as EnemyEntity;
   /** Makes some arrows. */
   const fletch = () => {
-    const { pos } = game.state.entities.workbench;
+    const { pos } = game.state.entities.lathe;
     stand(pos.x + 1.6, pos.z);
-    game.handle({ type: 'order', entityId: p.id, shop: 'workbench', output: 'arrow' });
+    game.handle({ type: 'order', entityId: p.id, shop: 'lathe', output: 'arrow' });
     advance(2500);
   };
   /** Stands a wolf up in the open, well within bowshot. */

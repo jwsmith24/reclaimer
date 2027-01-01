@@ -1,4 +1,4 @@
-// The clearing the gate opens on, and the goblins' and miners' camps: our own Blender-built models (see art/outpost.py), placed where the zone config puts them.
+// The edge of the clearing the gate opens on, and the goblins' and miners' camps: our own Blender-built models (see art/outpost.py), placed where the zone config puts them.
 import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -12,12 +12,12 @@ const h = (x: number, z: number) => world.heightAt(x, z);
 const model = (name: string) => `outpost/${name}.glb`;
 
 /** One of these models at a spot relative to its parent. */
-const Prop = ({ name, ...props }: { name: string; scale?: number } & Omit<ThreeElements['mesh'], 'scale'>) => (
+export const Prop = ({ name, ...props }: { name: string; scale?: number } & Omit<ThreeElements['mesh'], 'scale'>) => (
   <OwnModel path={model(name)} {...props} />
 );
 
 /** One of these models standing on the ground at world x, z. */
-const Placed = ({ x, z, yaw = 0, sink = 0, ...props }: { name: string; x: number; z: number; yaw?: number; sink?: number; scale?: number }) => (
+export const Placed = ({ x, z, yaw = 0, sink = 0, ...props }: { name: string; x: number; z: number; yaw?: number; sink?: number; scale?: number }) => (
   <Prop position={[x, h(x, z) - sink, z]} rotation={[0, yaw, 0]} {...props} />
 );
 
@@ -54,7 +54,7 @@ export function SeeThrough({ size: [w, height, d], children, ...props }: { size:
 }
 
 /** A tent, which can be seen through when it's in the way. */
-const Tent = ({ name, x, z, yaw }: { name: 'tent' | 'tent_torn'; x: number; z: number; yaw: number }) => (
+export const Tent = ({ name, x, z, yaw }: { name: 'tent' | 'tent_torn'; x: number; z: number; yaw: number }) => (
   <SeeThrough size={[3.4, 2.4, 4.6]} position={[x, h(x, z), z]} rotation={[0, yaw, 0]}>
     <Prop name={name} />
   </SeeThrough>

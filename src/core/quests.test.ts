@@ -15,7 +15,7 @@ const says = (quest: QuestId) => {
 };
 const told = (events: GameEvent[]) => events.filter((e) => e.type === 'questStarted' || e.type === 'questDone');
 const build = (id: string) => void ((game.state.entities[id] as StructureEntity).unbuilt = false);
-const has = (...items: ('tent' | 'lens' | 'lanternFrame' | 'spectralChain')[]) => items.forEach((item, i) => (p().bag[i] = { item, count: 1 }));
+const has = (...items: ('lens' | 'lanternFrame' | 'spectralChain')[]) => items.forEach((item, i) => (p().bag[i] = { item, count: 1 }));
 
 beforeEach(() => {
   now = 1_000_000;
@@ -26,21 +26,10 @@ beforeEach(() => {
 
 describe('what the mage wants done', () => {
   it('goes one thing after another, and each begins and ends with telling him', () => {
-    expect(game.state.quests).toEqual({ bench: 'active' });
-    expect(talk()).toBeNull();
-    build('workbench');
-    expect(talk()).toBeNull();
-    p().made.push('wolfhideJerkin');
-    expect(talk()).toBeNull();
-    has('tent');
-    expect(talk()).toEqual({ quest: 'bench', what: 'handIn' });
-    expect(told(says('bench'))).toEqual([{ type: 'questDone', quest: 'bench' }]);
-    expect(p().bag.filter(Boolean)).toEqual([]);
-    expect(p().upgrades).toEqual(['vase']);
-
+    expect(game.state.quests).toEqual({});
     expect(talk()).toEqual({ quest: 'lens', what: 'offer' });
     expect(told(says('lens'))).toEqual([{ type: 'questStarted', quest: 'lens' }]);
-    expect(game.state.quests).toEqual({ bench: 'done', lens: 'active' });
+    expect(game.state.quests).toEqual({ lens: 'active' });
     // His lens is no use without something to put it in.
     has('lens');
     expect(talk()).toBeNull();
@@ -57,17 +46,14 @@ describe('what the mage wants done', () => {
   });
 
   it('can not be hurried, skipped, or done from across the room', () => {
-    for (const q of QUESTS) expect(told(says(q)), q).toEqual([]);
-    build('workbench');
-    p().made.push('wolfhideJerkin');
-    has('tent');
+    expect(told(says('crypt'))).toEqual([]);
     p().pos = { x: 0, z: 40 };
-    expect(told(says('bench'))).toEqual([]);
-    expect(game.state.quests).toEqual({ bench: 'active' });
+    expect(told(says('lens'))).toEqual([]);
+    expect(game.state.quests).toEqual({});
   });
 
   it('can have been done before he asks', () => {
-    game.state.quests = { bench: 'done' };
+    game.state.quests = {};
     expect(hasFound(p(), game.cfg, 'lens')).toBe(false);
     has('lens');
     expect(hasFound(p(), game.cfg, 'lens')).toBe(true);
@@ -86,7 +72,7 @@ describe('what the mage wants done', () => {
       return p().bag.filter((s) => s?.item === 'lanternFrame').length;
     };
     expect(forge()).toBe(0);
-    game.state.quests = { bench: 'done', lens: 'active' };
+    game.state.quests = { lens: 'active' };
     expect(forge()).toBe(1);
     expect(forge()).toBe(1);
     expect(game.state.stash.ore).toBe(16);
@@ -104,7 +90,7 @@ describe('what the mage wants done', () => {
     };
     expect(mine()).toBe(false);
     expect(game.drainEvents()).toContainEqual(expect.objectContaining({ type: 'error', message: 'You have nothing to break rock with yet' }));
-    game.state.quests = { bench: 'done', lens: 'active' };
+    game.state.quests = { lens: 'active' };
     expect(mine()).toBe(true);
   });
 
@@ -114,7 +100,7 @@ describe('what the mage wants done', () => {
     expect(fillable(game.state, p(), game.cfg)).toEqual([]);
     give();
     expect(game.state.sent.redcap ?? 0).toBe(0);
-    game.state.quests = { bench: 'done', lens: 'active' };
+    game.state.quests = { lens: 'active' };
     expect(fillable(game.state, p(), game.cfg)).toEqual([{ material: 'redcap', count: 3 }]);
     give();
     expect(game.state.sent.redcap).toBe(3);
@@ -129,12 +115,12 @@ describe('what the mage wants done', () => {
       g.load(save);
       return g.state.quests;
     };
-    game.state.quests = { bench: 'done', lens: 'active' };
-    expect(load()).toEqual({ bench: 'done', lens: 'active' });
+    game.state.quests = { lens: 'active' };
+    expect(load()).toEqual({ lens: 'active' });
     const old = { version: 14, quests: undefined };
-    expect(load(old)).toEqual({ bench: 'active' });
-    expect(load({ ...old, built: ['workbench'] }, { made: ['wolfhideJerkin'] })).toEqual({ bench: 'active' });
-    expect(load({ ...old, built: ['workbench', 'forge'] })).toEqual({ bench: 'done', lens: 'active' });
-    expect(load(old, { upgrades: ['lantern'] })).toEqual({ bench: 'done', lens: 'done', crypt: 'active' });
+    expect(load(old)).toEqual({});
+    expect(load({ ...old, built: ['workbench'] }, { made: ['wolfhideJerkin'] })).toEqual({});
+    expect(load({ ...old, built: ['workbench', 'forge'] })).toEqual({ lens: 'active' });
+    expect(load(old, { upgrades: ['lantern'] })).toEqual({ lens: 'done', crypt: 'active' });
   });
 });

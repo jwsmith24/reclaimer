@@ -99,7 +99,7 @@ export function startSound() {
     const t = ctx.currentTime;
     rain.gain.gain.setTargetAtTime(world.inside(controller.pos) || world.zoneAt(controller.pos) === 'volcano' ? 0 : RAIN_VOLUME, t, 0.5);
     const from = heardFrom(hearth);
-    fire.gain.gain.setTargetAtTime(world.isHome(controller.pos) ? from.volume * 0.8 : 0, t, 0.2);
+    fire.gain.gain.setTargetAtTime(world.inCamp(controller.pos) ? from.volume * 0.8 : 0, t, 0.2);
     fire.pan.pan.setTargetAtTime(from.side, t, 0.2);
     conduct(performance.now());
   }, TICK);

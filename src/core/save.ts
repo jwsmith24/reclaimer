@@ -8,7 +8,7 @@ import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isGear, isRelic, isStored, STORED, S
 import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 /**
  * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
  * learn and nobody had ordered anything, and there is no making this game of that. In 7, Crafting was
@@ -62,6 +62,11 @@ const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, u
     const quests = lit ? { bench: 'done', lens: 'done', crypt: stone ? 'done' : 'active' } : busy ? { bench: 'done', lens: 'active' } : { bench: 'active' };
     return { ...old, quests };
   },
+  // The camp could be put up anywhere, and the forge, fire and chest were in the shop. Now they are all in the clearing.
+  15: (old) => {
+    const hero = obj(old.hero);
+    return { ...old, hero: vec(hero.pos).z > 400 && arr(old.built).length ? { ...hero, pos: { x: 0.6, z: -24.6 } } : hero };
+  },
   9: (old) => {
     // Burning the goblins' totem used to end them for good.
     const dead = Object.entries((old.dead ?? {}) as Record<string, unknown>).filter(([id]) => !id.startsWith('clearing-') || !arr(old.jobs).includes('goblin-totem'));
@@ -91,15 +96,14 @@ export interface Save {
   };
   stash: GameState['stash'];
   flags: GameState['flags'];
-  /** Which side of the mage's gate the camp is on, or its bottle. */
+  /** Which side of the mage's gate the camp is on. */
   jobs: string[];
-  /** Parts of the camp that have been built, by id, whether it is up or in its bottle. */
+  /** Parts of the camp that have been built, by id. */
   built: string[];
   /** How much of each thing on the order has been sent. */
   sent: GameState['sent'];
   quests: GameState['quests'];
   waymark: GameState['waymark'];
-  camp: GameState['camp'];
   /** Packs dropped on dying. */
   packs: { id: string; pos: Vec2; items: BagSlot[]; droppedAt: number }[];
   /** Enemies lying dead: when each comes back, if it does, and what is still on it. */
@@ -142,7 +146,6 @@ export function makeSave(state: GameState): Save {
     sent: state.sent,
     quests: state.quests,
     waymark: state.waymark,
-    camp: state.camp,
     packs: all
       .filter((e): e is BagEntity => e.type === 'bag')
       .map((b) => ({ id: b.id, pos: b.pos, items: b.items, droppedAt: b.droppedAt })),
@@ -193,8 +196,7 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
 
   const h = obj(s.hero);
   const equipment = obj(h.equipment);
-  // Everybody past the first trip has the vase, whether or not there was one then.
-  const upgrades = UPGRADES.filter((u) => arr(h.upgrades).includes(u) || (u === 'vase' && obj(s.quests).bench === 'done'));
+  const upgrades = UPGRADES.filter((u) => arr(h.upgrades).includes(u));
   const room = cfg.player.bagSlots + upgrades.reduce((n, u) => n + cfg.items.upgrades[u].bagSlots, 0);
   const bag = arr(h.bag, 100).map(slot);
   // If bags have since become smaller, what was in them is still there.
@@ -242,7 +244,6 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
     sent: Object.fromEntries(cfg.zone.order.lines.map((l) => [l.material, int(obj(s.sent)[l.material], l.count)])),
     quests: Object.fromEntries(QUESTS.flatMap((q) => (['active', 'done'].includes(obj(s.quests)[q] as string) ? [[q, obj(s.quests)[q]]] : []))),
     waymark: obj(s.waymark).pos ? { pos: vec(obj(s.waymark).pos), yaw: num(obj(s.waymark).yaw, 0, -100, 100) } : null,
-    camp: obj(s.camp).pos ? { pos: vec(obj(s.camp).pos), yaw: num(obj(s.camp).yaw, 0, -100, 100), wake: vec(obj(s.camp).wake) } : null,
     packs: arr(s.packs, 100).flatMap((v) => {
       const b = obj(v);
       const items = slots(b.items);

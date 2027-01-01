@@ -138,9 +138,6 @@ onGameEvent((e: GameEvent) => {
       return playTune('questStart', { volume: 0.6, over: true });
     case 'built':
       return playTune('questDone', { volume: 0.6, over: true });
-    case 'camp':
-      play('take', { volume: 0.6, pitch: e.up ? 0.8 : 1.2 });
-      return play('slam', { volume: 0.35, pitch: e.up ? 1.2 : 1.7, delay: 0.35 });
     case 'waystone':
       return play('ward', { volume: 0.7, pitch: 0.8 });
     case 'sent':

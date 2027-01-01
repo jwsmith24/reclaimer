@@ -108,7 +108,7 @@ describe('combat', () => {
     const enemies = Object.values(game.state.entities).filter((e): e is EnemyEntity => e.type === 'enemy');
     const { types } = game.cfg.enemies;
     for (let a = 0; a < 16; a++) {
-      teleport(0, 599);
+      teleport(0.6, -24.6);
       for (const e of enemies) {
         const angle = (a / 16) * Math.PI * 2;
         const far = types[e.enemyType].leashDistance + 1;
@@ -246,9 +246,9 @@ describe('making and breaking down', () => {
   });
 
   it('puts on what there is an empty place for, and takes nothing when there is no room', () => {
-    const { game, p, make } = at('workbench');
+    const { game, p, make } = at('stitcher');
     game.state.stash.pelt = 50;
-    const order = () => make('workbench', 'wolfhideJerkin');
+    const order = () => make('stitcher', 'wolfhideJerkin');
     order();
     expect(p().equipment.chest).toBe('wolfhideJerkin');
     p().bag = p().bag.map(() => ({ item: 'herb', count: 1 }));
@@ -257,10 +257,10 @@ describe('making and breaking down', () => {
     expect(game.state.stash.pelt).toBe(46);
   });
 
-  it('breaks old gear and grave goods down into the chest, iron at the forge and the rest at the workbench', () => {
+  it('breaks old gear and grave goods down into the chest, iron at the forge and hide at the Stitcher', () => {
     const { game, p, teleport } = at('forge');
     const { gear, relics } = game.cfg.items;
-    const salvage = (shop: 'forge' | 'workbench', bagIndex: number, item: ItemId) => game.handle({ type: 'salvage', entityId: p().id, shop, bagIndex, item });
+    const salvage = (shop: 'forge' | 'stitcher', bagIndex: number, item: ItemId) => game.handle({ type: 'salvage', entityId: p().id, shop, bagIndex, item });
     p().bag = [{ item: 'ironShield', count: 1 }, { item: 'burialSword', count: 3 }, { item: 'wolfhideJerkin', count: 1 }, { item: 'ore', count: 10 }, null, null];
     salvage('forge', 0, 'wornBlade'); // a stale click
     salvage('forge', 2, 'wolfhideJerkin');
@@ -270,9 +270,9 @@ describe('making and breaking down', () => {
     salvage('forge', 1, 'burialSword');
     expect(game.state.stash.ore).toBe(gear.ironShield.salvage!.ore! + 3 * relics.burialSword.salvage.ore!);
     expect(game.state.stash.wood).toBe(gear.ironShield.salvage!.wood);
-    const { pos } = game.state.entities.workbench;
+    const { pos } = game.state.entities.stitcher;
     teleport(pos.x + 1.6, pos.z);
-    salvage('workbench', 2, 'wolfhideJerkin');
+    salvage('stitcher', 2, 'wolfhideJerkin');
     expect(game.state.stash.pelt).toBe(gear.wolfhideJerkin.salvage!.pelt);
     expect(p().bag.filter(Boolean)).toEqual([{ item: 'ore', count: 10 }]);
     expect(p().equipment.mainHand).toBe('wornBlade');
@@ -382,7 +382,7 @@ describe('debug teleports', () => {
     advance(1000);
     expect(ogre().targetId).toBe(p().id);
     go('base');
-    expect(game.world.isHome(p().pos)).toBe(true);
+    expect(game.world.inCamp(p().pos)).toBe(true);
     advance(5000);
     expect(ogre().targetId).toBe(null);
     expect(ogre().hp).toBe(ogre().maxHp);
@@ -397,7 +397,7 @@ describe('debug shortcuts', () => {
     expect(game.state.flags.ogreDefeated).toBe(true);
     debug({ kind: 'giveTools', metal: 'iron' });
     debug({ kind: 'giveTools', metal: 'darkIron' });
-    expect(p()).toMatchObject({ equipment: { mainHand: 'darkIronAxe' }, upgrades: ['vase', 'ironPickaxe', 'darkIronPickaxe'] });
+    expect(p()).toMatchObject({ equipment: { mainHand: 'darkIronAxe' }, upgrades: ['ironPickaxe', 'darkIronPickaxe'] });
     debug({ kind: 'teleport', to: 'veins' });
     expect(Object.values(game.state.entities).some((e) => e.type === 'node' && e.nodeType === 'darkIron' && Math.hypot(e.pos.x - p().pos.x, e.pos.z - p().pos.z) < 6)).toBe(true);
     debug({ kind: 'teleport', to: 'wraith' });
@@ -659,9 +659,9 @@ describe('bandages', () => {
     p().bag[1] = { item: 'pelt', count: 1 };
     cast();
     expect(errors(game.drainEvents())).toEqual(['You have none left. Make some at the shop']);
-    const { pos } = game.state.entities.workbench;
+    const { pos } = game.state.entities.stitcher;
     teleport(pos.x + 1.6, pos.z);
-    make('workbench', 'bandage');
+    make('stitcher', 'bandage');
     expect(p().bag.filter(Boolean)).toEqual([{ item: 'bandage', count: 3 }]);
     // Out of camp, where nothing else heals
     teleport(0, 25);
@@ -704,7 +704,7 @@ describe('potions', () => {
   it('restore a share of health or energy at once, in a fight too, one at a time', () => {
     const { game, p, teleport, make } = setup();
     p().upgrades = ['thirstyFlask'];
-    teleport(0, 599);
+    teleport(0.6, -24.6);
     Object.assign(game.state.stash, { herb: 2, redcap: 2, glowcap: 2 });
     make('flask', 'healthPotion');
     make('flask', 'energyPotion');
@@ -735,7 +735,7 @@ describe('the Thirsty Flask', () => {
   it('works anywhere, but only on what is in the bag once the chest is out of reach', () => {
     const { game, p, teleport, make } = setup();
     Object.assign(game.state.stash, { herb: 1, redcap: 2 });
-    teleport(0, 599);
+    teleport(0.6, -24.6);
     make('flask', 'healthPotion');
     expect(errors(game.drainEvents())).toContain('You need the Thirsty Flask');
     p().upgrades = ['thirstyFlask'];
@@ -755,7 +755,7 @@ describe('alchemy', () => {
   it('is learned by brewing, and brings more potions, a shorter wait, and nothing wasted', () => {
     const { game, p, teleport, make } = setup();
     p().upgrades = ['thirstyFlask'];
-    teleport(0, 599);
+    teleport(0.6, -24.6);
     Object.assign(game.state.stash, { herb: 9, redcap: 9 });
     make('flask', 'healthPotion');
     expect(p().xp).toMatchObject({ alchemy: 30, crafting: 0 });
@@ -776,7 +776,7 @@ describe('alchemy', () => {
     p().xp.smithing = 150;
     game.state.stash.darkIron = 4;
     make('forge', 'darkIronStopper');
-    expect(p().upgrades).toEqual(['vase', 'darkIronStopper']);
+    expect(p().upgrades).toEqual(['darkIronStopper']);
     teleport(0, 25);
     p().hp = 50;
     p().bag[0] = { item: 'healthPotion', count: 1 };
@@ -1040,9 +1040,9 @@ describe('Wolfhide Satchel', () => {
     game.state.stash.pelt = 20;
     game.cfg.skills.skills.crafting.thrift!.each = 0;
     p().bag[0] = { item: 'wood', count: 3 };
-    const { workbench } = game.state.entities;
-    teleport(workbench.pos.x + 1.6, workbench.pos.z);
-    const order = () => make('workbench', 'wolfhideSatchel');
+    const { stitcher } = game.state.entities;
+    teleport(stitcher.pos.x + 1.6, stitcher.pos.z);
+    const order = () => make('stitcher', 'wolfhideSatchel');
     order();
     order();
     expect(game.state.stash.pelt).toBe(14);

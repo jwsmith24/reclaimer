@@ -193,10 +193,6 @@
       "name": "Strongbox Key",
       "description": "Opens the strongbox at the old ore camp."
     },
-    "tent": {
-      "name": "Tent",
-      "description": "Two hides and some sticks, and you made it. Take it to the mage. You keep it when you die."
-    },
     "lens": {
       "name": "The Mage’s Lens",
       "description": "The goblins had it. He will want it back: take it to his gate. You keep it when you die."
@@ -312,11 +308,6 @@
       "name": "Bottomless Pack",
       "bagSlots": 3,
       "description": "Bigger inside than out. Permanent. You keep it when you die."
-    },
-    "vase": {
-      "name": "Camp in a Vase",
-      "bagSlots": 0,
-      "description": "Your tent, a fire and your chest. It smells of flowers. You keep it when you die."
     },
     "lantern": {
       "name": "Everburning Lantern",

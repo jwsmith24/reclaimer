@@ -85,7 +85,7 @@ export class Play {
     });
   }
 
-  /** Begins a new game in the mage's shop, with everything in it built unless it is about how that comes about. */
+  /** Begins a new game in the mage's shop, with everything in the camp built unless it is about how that comes about. */
   async start(name = '', from: 'built' | 'cold' = 'built') {
     await this.page.goto('/');
     await this.wake();
@@ -115,7 +115,7 @@ export class Play {
     await expect(this.page.locator('.intro')).toHaveCount(0);
   }
 
-  /** Picks something in the open forge or workbench and makes it. */
+  /** Picks something in the open machine and makes it. */
   async make(name: string) {
     await this.press(this.modal.locator('.ware', { hasText: name }));
     await this.press(this.modal.getByRole('button', { name: new RegExp(`^(Make|Brew) ${name}`) }));
@@ -143,7 +143,7 @@ export class Play {
   }
 
   /** Stands the hero in front of something, given its kind or its id, with nothing alive to interrupt, then uses it as a player would. */
-  async use(kind: StructureKind | NodeType | 'forge' | 'workbench' | 'nest-hall' | 'bag-1' | 'shop-gate' | 'volcano-gate', verb: string) {
+  async use(kind: StructureKind | NodeType | 'forge' | 'stitcher' | 'lathe' | 'nest-hall' | 'bag-1' | 'shop-gate' | 'volcano-gate', verb: string) {
     const to = await this.page.evaluate((kind) => {
       const { game } = window.__reclaimer;
       const all = Object.values(game.state.entities);
@@ -151,7 +151,7 @@ export class Play {
       const at = all.find((e) => e.id === kind || (e.type === 'structure' && e.structure === kind) || (e.type === 'node' && e.nodeType === kind))!;
       const { pos } = at;
       const { shop, structures } = game.cfg.zone;
-      // In the shop, things are used from in front of them.
+      // In the shop and the camp, things are used from in front of them.
       const yaw = at.id === 'mage' ? shop.mage.yaw : at.id === 'shop-gate' ? shop.gate.yaw : structures.find((s) => s.id === at.id)?.yaw;
       const to = yaw === undefined ? 0 : yaw;
       const off = yaw === undefined ? 2 : 1.4;

@@ -148,7 +148,7 @@ describe('the waystone', () => {
     const { tomb } = g.game.cfg.zone.crypt.interior;
     g.teleport(tomb.x, tomb.z - 3);
   };
-  const atHome = (g: ReturnType<typeof setup>) => g.game.world.isHome(g.p().pos);
+  const atHome = (g: ReturnType<typeof setup>) => g.game.world.inCamp(g.p().pos);
 
   it('is what the mage gives for the chain, and goes round your neck', () => {
     const g = setup();
@@ -197,7 +197,7 @@ describe('the waystone', () => {
     g.cast();
     expect(errors(g.game.drainEvents())).toContain("You can't do that in combat");
     zombie.state = 'dead';
-    g.teleport(0, 599);
+    g.teleport(0.6, -24.6);
     g.cast();
     expect(errors(g.game.drainEvents())).toContain('You are already home');
   });
@@ -219,7 +219,7 @@ describe('the waystone', () => {
     wear(g);
     g.game.handle({ type: 'unequip', entityId: g.p().id, slot: 'neck' });
     const i = g.p().bag.findIndex((s) => s?.item === 'waystone');
-    for (const shop of ['forge', 'workbench'] as const) {
+    for (const shop of ['forge', 'stitcher', 'lathe'] as const) {
       const { pos } = g.game.state.entities[shop];
       g.teleport(pos.x, pos.z + 2);
       g.game.handle({ type: 'salvage', entityId: g.p().id, shop, bagIndex: i, item: 'waystone' });

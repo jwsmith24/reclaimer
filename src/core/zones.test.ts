@@ -28,7 +28,7 @@ beforeEach(() => {
 
 /** Through the gate that is here, to where it is asked to go if there is a choice. */
 const through = (to?: 'thornwood' | 'volcano') => {
-  const here = game.world.isHome(p().pos) ? 'shop-gate' : game.world.zoneAt(p().pos) === 'volcano' ? 'volcano-gate' : 'gate';
+  const here = game.world.inShop(p().pos) ? 'shop-gate' : game.world.zoneAt(p().pos) === 'volcano' ? 'volcano-gate' : 'gate';
   const { pos } = thing(here);
   const side = here === 'shop-gate' ? -1 : 1;
   p().pos = game.world.resolve({ x: pos.x + (side > 0 ? 1 : 0), z: pos.z + 1.8 * side }, 0.5);
@@ -36,7 +36,7 @@ const through = (to?: 'thornwood' | 'volcano') => {
   if (to) game.handle({ type: 'travel', entityId: p().id, to });
   run(2);
 };
-const where = () => (game.world.isHome(p().pos) ? 'shop' : game.world.zoneAt(p().pos));
+const where = () => (game.world.inShop(p().pos) ? 'shop' : game.world.zoneAt(p().pos));
 const opened = () => events.filter((e) => e.type === 'openPanel').length;
 
 describe('the gate', () => {
@@ -137,6 +137,6 @@ describe('saving', () => {
   it('reads one from before there was a volcano', () => {
     does({ kind: 'buildShop' });
     const old = JSON.parse(JSON.stringify(game.save()));
-    expect(readSave({ ...old, version: 11 }, game.cfg)).toMatchObject({ version: SAVE_VERSION, flags: { volcanoOpen: false }, built: ['forge', 'workbench'] });
+    expect(readSave({ ...old, version: 11 }, game.cfg)).toMatchObject({ version: SAVE_VERSION, flags: { volcanoOpen: false }, built: ['forge'] });
   });
 });

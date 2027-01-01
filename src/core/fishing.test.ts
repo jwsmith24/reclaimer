@@ -41,7 +41,7 @@ describe('fishing', () => {
     p().upgrades = [];
     press();
     expect(p().cast).toBeNull();
-    expect(said()).toEqual(['You need a fishing rod. Make one at the workbench.']);
+    expect(said()).toEqual(['You need a fishing rod. Make one at the Auto-lathe.']);
   });
 
   it('lands the float on open water in front of you, and a press in time brings in a catch', () => {

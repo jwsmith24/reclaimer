@@ -5,7 +5,7 @@ import { perksOf, pickTier } from '../../core/skills';
 import type { Material, StructureEntity } from '../../core/types';
 import { config, gameStore, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { goalOf, useLostPacks, wayTo, whereabouts } from '../chart';
-import { MAT_ICON, MAT_NAME, CampButton, WaystoneButton } from './Frames';
+import { MAT_ICON, MAT_NAME, WaystoneButton } from './Frames';
 import { perkShown, SKILL_ICON } from './Skills';
 
 const BANNER_MS = 3800;
@@ -45,11 +45,6 @@ export function QuestBanner() {
           const { title, starts } = config.quests[e.quest];
           return add({ key: `start ${e.quest}`, heading: 'New quest', name: title, step: starts });
         }
-        if (e.type === 'built' && e.structureId === 'workbench') {
-          const s = gameStore.get()!;
-          const more = s.quests.bench === 'active' && !isMet(s, localPlayer(s)!, config, 'bench') ? 'Now make a Wolfhide Jerkin at it' : undefined;
-          return add({ key: 'built workbench', heading: 'Repaired', name: structures.find((x) => x.id === 'workbench')!.name, step: more });
-        }
         if (e.type === 'built') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
       }),
     [],
@@ -58,11 +53,10 @@ export function QuestBanner() {
   const first = useUi((u) => u.firstTrip);
   useEffect(() => {
     if (!first) return;
-    const { title } = config.quests.bench;
-    setWaiting((w) => [...w, { key: 'bench', heading: 'First things first', name: title, icon: MAT_ICON.pelt, step: 'Go through the gate, and follow the ◆ on your compass' }]);
+    setWaiting((w) => [...w, { key: 'first', heading: 'First things first', name: 'Ask about the wraith', step: 'Talk to the mage again before you go' }]);
   }, [first]);
   // Done, all but telling him. Not while he is being told, and not about what was so before the page was opened.
-  const ready = useGame((s) => QUESTS.find((q) => s.quests[q] === 'active' && isMet(s, localPlayer(s)!, config, q)) ?? '');
+  const ready = useGame((s) => QUESTS.find((q) => s.quests[q] === 'active' && isMet(localPlayer(s)!, config, q)) ?? '');
   const before = useRef(ready);
   useEffect(() => {
     if (ready === before.current) return;
@@ -210,7 +204,6 @@ export function QuestTracker() {
         Skills (K)
       </button>
       {!touch && <WaystoneButton />}
-      {!touch && <CampButton />}
       {touch && <TrackerButton open={open} toggle={() => setOpened(!opened)} />}
       <GoalHint />
       {open && (

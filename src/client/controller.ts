@@ -182,7 +182,7 @@ export const controller = {
   /** The end of the gate that is where you are. */
   gate() {
     const { shop, gate } = config.zone;
-    if (world.isHome(this.pos)) return shop.gate;
+    if (world.inShop(this.pos)) return shop.gate;
     const by = world.shiftAt(this.pos);
     return { ...gate, x: gate.x + by.x, z: gate.z + by.z };
   },

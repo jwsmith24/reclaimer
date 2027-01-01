@@ -1,7 +1,7 @@
 // The map of the Reach. Walking lifts the haze from it, and marks what is there: the names of places, and what is to be
 // had at them. Shared by the map (M) and the one on the table in the shop.
 import { useMemo } from 'react';
-import type { BagEntity, GameState, ItemId, Material, Vec2, Wares } from '../core/types';
+import type { BagEntity, GameState, ItemId, Material, Vec2 } from '../core/types';
 import { stockOf } from '../core/interact';
 import { nextTalk, underWay } from '../core/quests';
 import { direction, dist } from '../core/world';
@@ -58,21 +58,7 @@ export function goalOf(s: GameState): Goal | null {
   const { title } = config.quests[q];
   const costOf = (id: string) => zone.structures.find((x) => x.id === id)!.build!.cost;
   const lacks = (needs: Partial<Record<Material, number>>, where: Partial<Record<Material, string>>) =>
-    (Object.entries(needs) as [Material, number][]).flatMap(([m, n]) => (stockOf(s, p, m) < n ? [`${m === 'pelt' ? 'Pelts' : m === 'ore' ? 'Ore' : 'Wood'} ${stockOf(s, p, m)}/${n}, ${where[m]}`] : [])).join('. ');
-  if (q === 'bench') {
-    const bench = s.entities.workbench;
-    const broken = bench.type === 'structure' && !!bench.unbuilt;
-    const costs = (item: Wares) => config.shops.workbench.makes.find((w) => w.output === item)!.input;
-    const dressed = p.made.includes('wolfhideJerkin') || !!p.equipment.chest;
-    const needs: Partial<Record<Material, number>> = {};
-    for (const cost of [broken && costOf('workbench'), !dressed && costs('wolfhideJerkin'), !p.bag.some((x) => x?.item === 'tent') && costs('tent')])
-      if (cost) for (const [m, n] of Object.entries(cost) as [Material, number][]) needs[m] = (needs[m] ?? 0) + n;
-    const short = lacks(needs, { wood: 'from young pines', pelt: 'from wolves' });
-    // There are pines all the way to the wolves, so those are what to point at.
-    if (stockOf(s, p, 'pelt') < (needs.pelt ?? 0)) return { at: WOLVES, title, step: short, near: 14 };
-    if (short) return { at: bench.pos, title, step: short, near: Infinity };
-    return { at: bench.pos, title, step: broken ? 'Repair the workbench' : dressed ? 'Make a Tent at the workbench' : 'Make a Wolfhide Jerkin at the workbench', near: 4 };
-  }
+    (Object.entries(needs) as [Material, number][]).flatMap(([m, n]) => (stockOf(s, p, m) < n ? [`${m === 'ore' ? 'Ore' : 'Wood'} ${stockOf(s, p, m)}/${n}, ${where[m]}`] : [])).join('. ');
   if (q === 'lens') {
     // The ore is on the way to being able to face the goblins, so that comes first. Whoever goes to them first is not stopped.
     const has = (item: ItemId) => p.bag.some((x) => x?.item === item);
@@ -85,7 +71,7 @@ export function goalOf(s: GameState): Goal | null {
       const short = lacks(needs, { ore: 'from the spider rocks', wood: 'from young pines' });
       if (stockOf(s, p, 'ore') < needs.ore!) return { at: zone.spiderRocks, title, step: short, near: 14 };
       if (short) return { at: forge.pos, title, step: short, near: Infinity };
-      return { at: forge.pos, title, step: build ? 'Build the forge beside the hearth' : 'Make a Lantern Frame at the forge', near: 4 };
+      return { at: forge.pos, title, step: build ? 'Build the forge in your camp' : 'Make a Lantern Frame at the forge', near: 4 };
     }
     return { at: zone.camps[0], title, step: 'Kill everyone in the goblins’ camp to get the lens back', near: 16 };
   }
@@ -93,12 +79,9 @@ export function goalOf(s: GameState): Goal | null {
   return { at: zone.crypt.door, title, step: w?.type === 'enemy' && w.state === 'dead' ? 'Take the chain the wraith wore' : 'Flash the lantern (R) at the wraith, then strike', near: 8 };
 }
 
-/** The nearest of them to the gate. */
-const WOLVES: Vec2 = FINDS.find((x) => x.kind === 'wolf')!.at[0];
-
 /** What to make for to get there: the place itself, or the gate, if it is on the far side of that. */
 function headFor(g: Goal, from: Vec2): { at: Vec2; gate: boolean; near: number } {
-  const [home, other] = [world.isHome(from), world.isHome(g.at)];
+  const [home, other] = [world.inShop(from), world.inShop(g.at)];
   if (home === other && world.zoneAt(from) === world.zoneAt(g.at)) return { at: g.at, gate: false, near: g.near };
   const { shop, gate } = zone;
   const by = world.shiftAt(from);
@@ -115,7 +98,7 @@ export function bearingTo(g: Goal, from: Vec2): Vec2 | null {
 export function wayTo(g: Goal, from: Vec2): string {
   const { at, gate, near } = headFor(g, from);
   if (world.below(from) || (!gate && dist(at, from) <= near)) return '';
-  if (gate && world.isHome(from)) return 'Through the gate';
+  if (gate && world.inShop(from)) return 'Through the gate';
   const way = `${direction(from, at)}, ${Math.max(10, Math.round(dist(at, from) / 10) * 10)} m`;
   return gate ? `Gate: ${way}` : way;
 }

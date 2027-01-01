@@ -120,10 +120,8 @@ export class World {
   readonly boxes: Box[] = [];
   readonly trees: DecorTree[] = [];
   readonly streams: Stream[];
-  /** Things in the shop that are not built yet, by id. */
+  /** Things in the camp that are not built yet, by id. */
   missing = new Set<string>();
-  /** What stands about in the camp, wherever that is. */
-  camp: Circle[] = [];
   /** Ground that lies level, whatever the hills do. */
   private readonly level: Rect[];
   /** The same for the volcano, measured from its own clearing. */
@@ -144,10 +142,12 @@ export class World {
 
     // The gate opens on the same clearing in the forest and on the volcano: old trees in the one, and columns of rock in the other.
     for (const by of [NOWHERE, shift]) for (const t of [...town.trees, { ...zone.gate, r: RIFT }]) this.circles.push({ x: t.x + by.x, z: t.z + by.z, r: t.r });
-    this.boxes.push(...zone.shop.solid);
+    this.boxes.push(...zone.shop.solid, ...town.solid);
     this.circles.push({ x: zone.shop.gate.x, z: zone.shop.gate.z, r: RIFT });
     for (const s of zone.structures) {
       if (s.structure === 'stash') this.circles.push({ x: s.x, z: s.z, r: 0.75 });
+      if (s.structure === 'campfire') this.circles.push({ x: s.x, z: s.z, r: 0.9 });
+      if (s.structure === 'tent') this.circles.push({ x: s.x, z: s.z, r: 1.4 });
       if (s.structure === 'map') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
     }
     const { bank, interior } = zone.crypt;
@@ -411,6 +411,11 @@ export class World {
     return inRect({ x: p.x - by.x, z: p.z - by.z }, this.zone.town);
   }
 
+  /** Whether this is in your camp, in the forest's clearing. */
+  inCamp(p: Vec2): boolean {
+    return !this.inside(p) && this.zoneAt(p) === 'thornwood' && this.inClearing(p);
+  }
+
   /** Which of the places the mage's gate goes to this is in. The shop counts with the forest. */
   zoneAt(p: Vec2): ZoneId {
     return p.z < FAR_SOUTH ? 'volcano' : 'thornwood';
@@ -435,7 +440,7 @@ export class World {
   }
 
   /** Whether this is in the mage's shop. */
-  isHome(p: Vec2): boolean {
+  inShop(p: Vec2): boolean {
     return this.inside(p) === 'shop';
   }
 
@@ -495,7 +500,7 @@ export class World {
     let x = p.x;
     let z = p.z;
     for (let iter = 0; iter < 3; iter++) {
-      for (const list of [this.circles, this.camp, extra]) {
+      for (const list of [this.circles, extra]) {
         for (const c of list) {
           if (c.of && this.missing.has(c.of)) continue;
           const dx = x - c.x;
@@ -546,7 +551,7 @@ export class World {
   nearestAreaName(p: Vec2): string {
     const { crypt, mine, volcano, areas } = this.zone;
     const below = this.below(p);
-    if (this.isHome(p)) return this.zone.shop.name;
+    if (this.inShop(p)) return this.zone.shop.name;
     if (below) return below === 'crypt' ? `the tombs under ${crypt.name}` : `the tunnels of ${mine.name}`;
     if (this.zoneAt(p) === 'volcano') return volcano.name;
     let best = areas[0];

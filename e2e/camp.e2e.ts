@@ -5,35 +5,15 @@ test('the hero is called Adventurer unless given a name', async ({ play, page })
   await expect(page.locator('.player-name')).toHaveText('Adventurer');
 });
 
-test('the first trip is for wood and pelts, to mend the workbench and make a jerkin at it', async ({ play, page }) => {
+test('the first thing to do is to ask about the wraith, and then to build a forge and make a frame at it', async ({ play, page }) => {
   await play.start('', 'cold');
   await expect(page.locator('.zone-label')).toContainText('The Mage’s Shop');
   const tracker = page.locator('.quest-tracker');
-  await expect(page.locator('.quest-banner')).toContainText('Wood and Wolf Pelts');
-  await expect(tracker).toContainText('Through the gate', { timeout: 10_000 });
-  // The one thing to do is to mend the workbench, and make something to wear at it.
-  await expect(tracker).toContainText('Wood 0/12');
-  await expect(tracker).toContainText('Pelts 0/5');
+  await expect(page.locator('.quest-banner')).toContainText('Ask about the wraith');
   await expect(tracker).not.toContainText('Heartwood');
-  await expect(tracker).not.toContainText('Lens');
-  await play.give([{ item: 'pelt', count: 5 }], { wood: 12 });
-  await expect(tracker).toContainText('Repair the workbench');
-  await play.use('workbench', 'Repair');
-  await play.say('Repair');
-  await expect(tracker).toContainText('Make a Wolfhide Jerkin', { timeout: 10_000 });
-  await play.use('workbench', 'Craft');
-  await play.make('Wolfhide Jerkin');
-  await expect(tracker).toContainText('Make a Tent', { timeout: 20_000 });
-  await play.use('workbench', 'Craft');
-  await play.make('Tent');
-  // Everything begins and ends with telling him.
   const talk = page.locator('.dialogue');
-  await expect(tracker).toContainText('Talk to the mage', { timeout: 20_000 });
-  await expect(page.locator('.quest-banner')).toContainText('Ready to hand in', { timeout: 20_000 });
   await play.use('mage', 'Talk');
-  await play.answer('Here’s the tent');
-  await expect(talk).toContainText('Camp in a Vase');
-  await play.answer('You put it in a vase?', 'So I go and take it?', 'What do you need?', 'And the light?', 'How many goblins?', 'I’ll see to it');
+  await play.answer('So I go and take it?', 'What do you need?', 'And the light?', 'How many goblins?', 'I’ll see to it');
   await expect(talk).toHaveCount(0);
   await expect(page.locator('.quest-banner')).toContainText('You got an Old Pickaxe', { timeout: 15_000 });
   await expect(tracker).toContainText('Ore 0/12');
@@ -109,7 +89,7 @@ test('a new game starts in the mage’s shop, and the first time through his gat
   await page.locator('#player-name').fill('Ash');
   await play.press(page.locator('.intro-sign button'));
   await expect(page.locator('.intro')).toContainText('“Ash. I’ll try');
-  for (const name of ['When do I start?', 'What do I have to do?', 'Where do I start?', 'Wood and pelts. With what?', 'Take the axe', 'I’ll be back']) await play.press(page.getByRole('button', { name }));
+  for (const name of ['When do I start?', 'What do I have to do?', 'Where do I start?', 'A camp. In a jar.', 'Take the axe', 'I’ll be back']) await play.press(page.getByRole('button', { name }));
   await expect(page.locator('.intro')).toHaveCount(0);
   const place = page.locator('.zone-label');
   await expect(place).toContainText('The Mage’s Shop');
@@ -117,7 +97,7 @@ test('a new game starts in the mage’s shop, and the first time through his gat
   const hud = page.locator('.hud');
   await expect(hud).toHaveClass(/arriving/, { timeout: 15_000 });
   await expect(hud).not.toHaveClass(/arriving/, { timeout: 20_000 });
-  await expect(place).toContainText('The Clearing');
+  await expect(place).toContainText('Your Camp');
   const off = () => page.evaluate(() => { const { game, controller } = window.__reclaimer; const p = game.state.entities['player-1']; return Math.hypot(p.pos.x - controller.pos.x, p.pos.z - controller.pos.z); });
   expect(await off()).toBeLessThan(0.1);
   await page.evaluate(() => window.__reclaimer.controller.arrive());
@@ -184,7 +164,7 @@ test('old gear and grave goods are broken down, with two presses, and never what
   await expect(play.modal).not.toContainText('Dark Iron Blade');
 });
 
-test('things are made by hand at the forge and the workbench', async ({ play, page }) => {
+test('things are made by hand at the forge and the Stitcher', async ({ play, page }) => {
   await play.start();
   // Practice brings a chance to use no materials, which is no good for counting them.
   await page.evaluate(() => void (window.__reclaimer.game.cfg.skills.skills.crafting.thrift!.each = 0));
@@ -194,7 +174,7 @@ test('things are made by hand at the forge and the workbench', async ({ play, pa
   await play.closeModal();
   await play.practise(200);
   await play.give([{ item: 'pelt', count: 2 }], { pelt: 1, ore: 10 });
-  await play.use('workbench', 'Craft');
+  await play.use('stitcher', 'Craft');
   await play.press(play.modal.locator('.ware', { hasText: 'Wolfhide Jerkin' }));
   const jerkin = play.modal.getByRole('button', { name: 'Make Wolfhide Jerkin' });
   await expect(jerkin).toBeDisabled();
@@ -212,13 +192,13 @@ test('things are made by hand at the forge and the workbench', async ({ play, pa
   await expect(blade).toContainText('✓');
 });
 
-test('a bow is made at the workbench', async ({ play, page }) => {
+test('a bow is made at the Auto-lathe', async ({ play, page }) => {
   await play.start();
   // At this level it may use no materials at all.
   await page.evaluate(() => void (window.__reclaimer.game.cfg.skills.skills.crafting.thrift!.each = 0));
   await play.practise(200);
   await play.give([], { wood: 9, silk: 9 });
-  await play.use('workbench', 'Craft');
+  await play.use('lathe', 'Craft');
   await play.make('Hunter\'s Bow');
   await expect.poll(() => play.state()).toMatchObject({ stash: { wood: 5, silk: 5 } });
 });
@@ -308,7 +288,7 @@ test('news shows one piece at a time, in order', async ({ play, page }) => {
   expect(await page.evaluate(() => (window as unknown as { most: number }).most)).toBe(1);
 });
 
-test('the mage gives a waystone for the chain, and it goes to the shop and back', async ({ play, page }) => {
+test('the mage gives a waystone for the chain, and it goes to the camp and back', async ({ play, page }) => {
   await play.start();
   const debug = (action: object) => page.evaluate((action) => window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action }), action);
   await debug({ kind: 'giveChain' });
@@ -322,13 +302,13 @@ test('the mage gives a waystone for the chain, and it goes to the shop and back'
   const stone = page.locator('.waystone-button');
   const from = await z();
   await play.press(stone);
-  await expect.poll(z, { timeout: 15_000 }).toBeGreaterThan(590);
+  await expect.poll(z, { timeout: 15_000 }).toBeLessThan(-20);
   await expect(stone).toHaveClass(/proc/);
   await play.press(stone);
   await expect.poll(z, { timeout: 15_000 }).toBeCloseTo(from, 0);
 });
 
-test('the map is filled in by walking, and lies on the table in the shop too', async ({ play, page }) => {
+test('the map is filled in by walking, and lies on the table in the camp too', async ({ play, page }) => {
   await play.start();
   await page.keyboard.press('m');
   await expect(play.modal).toContainText('Gray areas');
@@ -391,14 +371,14 @@ test('cooked food goes in the chest and comes back out', async ({ play }) => {
   await expect.poll(async () => (await play.state()).bag).toEqual(['roastMeat 2']);
 });
 
-test('bandages are made at the workbench and used from the bag, and a potion from the bar', async ({ play, page }) => {
+test('bandages are made at the Stitcher and used from the bag, and a potion from the bar', async ({ play, page }) => {
   await play.start();
   await play.give([], { herb: 2, pelt: 1 });
-  await play.use('workbench', 'Craft');
+  await play.use('stitcher', 'Craft');
   await play.make('Bandages');
   await expect.poll(async () => (await play.state()).bag).toEqual(['bandage 3']);
   await expect(page.locator('.ability.bandage .ability-count')).toHaveText('3');
-  // Out of the shop, where nothing else heals
+  // Away from the camp, where nothing else heals
   await play.stand(0, 25);
   const hurt = () => page.evaluate(() => void ((window.__reclaimer.game.state.entities['player-1'] as { hp: number }).hp = 60));
   await expect(page.locator('.ability.healthPotion')).toHaveCount(0);
@@ -434,10 +414,10 @@ test('glowcaps are picked in the mine and go into an energy potion', async ({ pl
   await expect.poll(async () => (await play.state()).bag.join()).toMatch(/energyPotion 2/);
 });
 
-test('a rod is made at the workbench, and a press as the float goes under brings in a catch', async ({ play, page }) => {
+test('a rod is made at the Auto-lathe, and a press as the float goes under brings in a catch', async ({ play, page }) => {
   await play.start();
   await play.give([], { wood: 5, ore: 1 });
-  await play.use('workbench', 'Craft');
+  await play.use('lathe', 'Craft');
   await play.make('Fishing Rod');
   await expect.poll(() => page.evaluate(() => (window.__reclaimer.game.state.entities['player-1'] as { upgrades: string[] }).upgrades)).toContain('fishingRod');
   await page.evaluate(() => {
@@ -477,7 +457,7 @@ test('once it goes to the volcano the gate asks where to, and comes back to the 
   await expect(place).toContainText('The Mage’s Shop', { timeout: 15_000 });
   await play.use('shop-gate', 'Go through');
   await play.say('Go to The Thornwood');
-  await expect(place).toContainText('The Clearing', { timeout: 15_000 });
+  await expect(place).toContainText('Your Camp', { timeout: 15_000 });
 });
 
 test('it is hot on the floor of the crater, and there is ore to be had there', async ({ play, page }) => {
@@ -499,33 +479,4 @@ test('it is hot on the floor of the crater, and there is ore to be had there', a
     game.handle({ type: 'interact', entityId: 'player-1', targetId: vein.id });
   });
   await expect.poll(async () => (await play.state()).bag.join(), { timeout: 20_000 }).toContain('ember');
-});
-
-test('the camp comes out of its vase in the woods, with a fire and your chest, and goes back in', async ({ play, page }) => {
-  await play.start();
-  await page.evaluate(() => {
-    const { game } = window.__reclaimer;
-    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') e.state = 'dead';
-  });
-  const button = page.locator('.camp-button');
-  // There is no use for it indoors.
-  await expect(button).toHaveCount(0);
-  await play.stand(0, 30);
-  await expect(button).toBeVisible();
-  const camp = () => page.evaluate(() => window.__reclaimer.game.state.camp);
-  await play.press(button);
-  await expect.poll(camp, { timeout: 10_000 }).not.toBeNull();
-  await expect(button).toHaveAttribute('aria-label', 'Pack up the camp');
-  await play.give([], { ore: 3 });
-  const at = await page.evaluate(() => window.__reclaimer.game.state.entities['camp-chest'].pos);
-  await play.stand(at.x + 1.2, at.z);
-  const prompt = page.locator(play.touch ? '.use-button' : '.action-prompt', { hasText: 'Stash' });
-  await expect(prompt).toBeVisible();
-  if (play.touch) await play.press(prompt);
-  else await page.keyboard.press('e');
-  await expect(play.modal).toContainText('Your bag');
-  await play.closeModal();
-  if (play.touch) await play.press(button);
-  else await page.keyboard.press('c');
-  await expect.poll(camp, { timeout: 10_000 }).toBeNull();
 });

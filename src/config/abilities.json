@@ -45,7 +45,7 @@
     "bandage": {
       "name": "Bandage",
       "key": "5",
-      "description": "Heals 40% of your health over 6 seconds. Uses 1 bandage, made at the workbench. Moving or taking damage stops it.",
+      "description": "Heals 40% of your health over 6 seconds. Uses 1 bandage, made at the Stitcher. Moving or taking damage stops it.",
       "energyCost": 0,
       "uses": "bandage",
       "castTime": 6,
@@ -76,16 +76,6 @@
       "offGcd": true,
       "cooldown": 12,
       "flashRadius": 9,
-      "needsTarget": false
-    },
-    "camp": {
-      "name": "Camp in a Vase",
-      "key": "C",
-      "upgrade": "vase",
-      "description": "Tips out your camp, anywhere outdoors with room for it and nothing hostile close by. Cook there, reach your chest, and wake there if you die. Use it at the camp to pack it up. Moving or taking damage stops it.",
-      "energyCost": 0,
-      "castTime": 1.5,
-      "channel": true,
       "needsTarget": false
     },
     "waystone": {

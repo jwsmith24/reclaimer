@@ -76,7 +76,7 @@ export function play(from: Save | null) {
 
 /** How far a save has come, in a few words. */
 export function describeSave(s: Save): string {
-  const done = [s.built.includes('forge') ? 'Forge built' : s.built.includes('workbench') ? 'Workbench repaired' : 'Just taken on', Object.values(s.sent).some((n) => n) && `${Object.values(s.sent).reduce((a, n) => a + n, 0)} of ${config.zone.order.lines.reduce((a, l) => a + l.count, 0)} brought to the mage`, s.hero.upgrades.includes('lantern') && 'lantern', s.flags.ogreDefeated && 'ogre defeated'].filter((x) => x !== false);
+  const done = [s.built.includes('forge') ? 'Forge built' : 'Just taken on', Object.values(s.sent).some((n) => n) && `${Object.values(s.sent).reduce((a, n) => a + n, 0)} of ${config.zone.order.lines.reduce((a, l) => a + l.count, 0)} brought to the mage`, s.hero.upgrades.includes('lantern') && 'lantern', s.flags.ogreDefeated && 'ogre defeated'].filter((x) => x !== false);
   return done.join(', ');
 }
 

@@ -136,7 +136,7 @@ function Intro() {
     takeOver();
   };
   const beat = opening === null || opening === 'through' ? 'gate' : opening;
-  const next = { job: () => toBeat('world'), world: () => toBeat('why'), why: () => toBeat('bench'), bench: () => toBeat('axe'), axe: () => toBeat('gate'), gate: () => leave() };
+  const next = { job: () => toBeat('world'), world: () => toBeat('why'), why: () => toBeat('jar'), jar: () => toBeat('axe'), axe: () => toBeat('gate'), gate: () => leave() };
   const hero = (s: Save) => s.hero.name || config.player.name;
   return (
     <div

@@ -40,24 +40,26 @@ beforeEach(() => {
   for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') delete game.state.entities[e.id];
   events = [];
   // He has given out his pickaxe, and his list.
-  Object.assign(game.state.quests, { bench: 'done', lens: 'active' });
+  Object.assign(game.state.quests, { lens: 'active' });
 });
 
-describe('building in the shop', () => {
+describe('building in the camp', () => {
   const build = (id: string) => {
     p().pos = { ...game.cfg.zone.structures.find((s) => s.id === id)!.work!.stand };
     game.handle({ type: 'build', entityId: p().id, structureId: id });
   };
 
   it('leaves room to walk where nothing has been built yet', () => {
-    const { x, z } = thing('forge').pos;
+    // Where its hearth is to be
+    const [hearth] = game.cfg.zone.town.solid.filter((b) => b.of === 'forge');
+    const { x, z } = { x: (hearth.minX + hearth.maxX) / 2, z: (hearth.minZ + hearth.maxZ) / 2 };
     expect(game.world.resolve({ x, z }, 0.4)).toEqual({ x, z });
     debug('buildShop');
     expect(game.world.resolve({ x, z }, 0.4)).not.toEqual({ x, z });
   });
 
   it('takes materials and a while, and nothing if it is broken off', () => {
-    p().pos = { x: 2.65, z: 598.55 };
+    p().pos = { x: 7.6, z: -22.9 };
     game.handle({ type: 'interact', entityId: p().id, targetId: 'forge' });
     build('forge');
     run();
@@ -219,7 +221,7 @@ describe('making things', () => {
     make('ironAxe');
     expect(p().bag).toContainEqual({ item: 'ironAxe', count: 1 });
     expect(game.state.stash).toMatchObject({ ore: 90, wood: 90 });
-    const arrows = game.cfg.shops.workbench.makes.find((w) => w.output === 'arrow')!;
+    const arrows = game.cfg.shops.lathe.makes.find((w) => w.output === 'arrow')!;
     expect(madeAtOnce(p(), 'crafting', arrows, game.cfg)).toBe(arrows.count);
     p().xp.crafting = 1000;
     expect(madeAtOnce(p(), 'crafting', arrows, game.cfg)).toBe(arrows.count! + 15);

@@ -587,25 +587,7 @@ export function LensIcon() {
   );
 }
 
-export function TentIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M12 5 L21.5 20 H2.5 Z" fill="#a8845a" />
-      <path d="M12 5 L15.5 20 H8.5 Z" fill="#3a2a1c" />
-      <path d="M12 5 L10.6 2.8 M12 5 L13.4 2.8" stroke="#6f4f30" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
 
-export function VaseIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M9 3 H15 L14 7 C18.5 9.5 19 15 15.5 21 H8.5 C5 15 5.5 9.5 10 7 Z" fill="#4f7f86" />
-      <path d="M6.9 12 C10 14 14 14 17.1 12" fill="none" stroke="#e2d6b8" strokeWidth="1.6" />
-      <path d="M8.6 3 H15.4" stroke="#8fb6ba" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 /** The same lantern before there is anything in it. */
 export function LanternFrameIcon() {

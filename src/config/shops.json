@@ -116,10 +116,10 @@
       }
     ]
   },
-  "workbench": {
-    "name": "Workbench",
+  "stitcher": {
+    "name": "Stitcher",
     "skill": "crafting",
-    "verb": "Making",
+    "verb": "Stitching",
     "makes": [
       {
         "output": "bandage",
@@ -131,29 +131,11 @@
         "xp": 8
       },
       {
-        "output": "fishingRod",
-        "input": {
-          "wood": 5,
-          "ore": 1
-        },
-        "xp": 15
-      },
-      {
         "output": "wolfhideJerkin",
         "input": {
           "pelt": 4
         },
         "xp": 35
-      },
-      { "output": "tent", "input": { "wood": 4, "pelt": 1 }, "xp": 20, "when": { "quest": "bench" } },
-      {
-        "output": "arrow",
-        "count": 20,
-        "input": {
-          "wood": 2,
-          "ore": 1
-        },
-        "xp": 8
       },
       {
         "output": "wolfhideSatchel",
@@ -162,6 +144,30 @@
           "pelt": 6
         },
         "xp": 50
+      }
+    ]
+  },
+  "lathe": {
+    "name": "Auto-lathe",
+    "skill": "crafting",
+    "verb": "Turning",
+    "makes": [
+      {
+        "output": "fishingRod",
+        "input": {
+          "wood": 5,
+          "ore": 1
+        },
+        "xp": 15
+      },
+      {
+        "output": "arrow",
+        "count": 20,
+        "input": {
+          "wood": 2,
+          "ore": 1
+        },
+        "xp": 8
       },
       {
         "output": "huntersBow",

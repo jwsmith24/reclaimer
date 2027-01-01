@@ -132,14 +132,14 @@ describe('saving', () => {
     expect(later.state.entities['bag-2']).toBeDefined();
   });
 
-  it('starts again at the way in when saved underground, and in the shop when saved nowhere', () => {
+  it('starts again at the way in when saved underground, and in the camp when saved nowhere', () => {
     const { game } = at(START);
     const { interior } = cfg.zone.crypt;
     const save = game.save();
     save.hero.pos = { x: interior.tomb.x, z: interior.tomb.z };
     expect(hero(reopen(save, START).game).pos).toEqual({ x: interior.entry.x, z: interior.entry.z });
     save.hero.pos = { x: 0, z: 9999 };
-    expect(hero(reopen(save, START).game).pos).toEqual({ x: cfg.zone.shop.wake.x, z: cfg.zone.shop.wake.z });
+    expect(hero(reopen(save, START).game).pos).toEqual({ x: cfg.zone.town.wake.x, z: cfg.zone.town.wake.z });
   });
 
   it('does not leave you waiting when another clock was ahead', () => {
@@ -185,8 +185,8 @@ describe('reading a save', () => {
   it('turns a cauldron into the flask, and keeps the forge', () => {
     const now = at(START).game.save();
     const old = { ...now, version: 10, flags: { fireLit: true }, built: ['forge', 'cauldron'], sent: { heartwood: 3 }, hero: { ...now.hero, upgrades: ['darkIronCauldron'], made: ['darkIronCauldron'] } };
-    expect(readSave(old, cfg)).toMatchObject({ built: ['forge'], sent: { redcap: 3, heartwood: 3 }, hero: { upgrades: ['thirstyFlask', 'darkIronStopper', 'vase'], made: ['darkIronStopper'] } });
-    expect(readSave({ ...old, built: ['forge'], hero: now.hero }, cfg)).toMatchObject({ sent: { redcap: 0 }, hero: { upgrades: ['vase'] } });
+    expect(readSave(old, cfg)).toMatchObject({ built: ['forge'], sent: { redcap: 3, heartwood: 3 }, hero: { upgrades: ['thirstyFlask', 'darkIronStopper'], made: ['darkIronStopper'] } });
+    expect(readSave({ ...old, built: ['forge'], hero: now.hero }, cfg)).toMatchObject({ sent: { redcap: 0 }, hero: { upgrades: [] } });
   });
 
   it('gives back the pelts of every Wolfhide Helmet', () => {

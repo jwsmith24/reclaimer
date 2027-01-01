@@ -370,7 +370,7 @@ export function Scene() {
           <Shop shown={below === 'shop'} />
           <Prepare place="shop" />
         </Place>
-        <group name="camp" visible={!below || below === 'volcano'}>
+        <group name="camp" visible={!below}>
           <Camp />
         </group>
         {/* There is water in the forest, and lava in the volcano. */}

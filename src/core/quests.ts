@@ -5,20 +5,15 @@ import { stockOf } from './interact';
 import { bestPick } from './skills';
 import type { GameState, ItemId, Material, PlayerEntity, QuestId } from './types';
 
-/** In this order: each is offered once the one before it is done. A new game begins with the first under way. */
-export const QUESTS: QuestId[] = ['bench', 'lens', 'crypt'];
+/** In this order: each is offered once the one before it is done. */
+export const QUESTS: QuestId[] = ['lens', 'crypt'];
 
 const carries = (p: PlayerEntity, item: ItemId) => p.bag.some((s) => s?.item === item);
-const stands = (s: GameState, id: string) => {
-  const e = s.entities[id];
-  return e?.type === 'structure' && !e.unbuilt;
-};
 
 /** Whether what a quest asks for has been done, whoever asked. */
-export function isMet(s: GameState, p: PlayerEntity, cfg: GameConfig, q: QuestId): boolean {
+export function isMet(p: PlayerEntity, cfg: GameConfig, q: QuestId): boolean {
   const { takes } = cfg.quests[q];
-  if (takes && !takes.every((item) => carries(p, item))) return false;
-  return q !== 'bench' || (stands(s, 'workbench') && (p.made.includes('wolfhideJerkin') || !!p.equipment.chest));
+  return !takes || takes.every((item) => carries(p, item));
 }
 
 /** Whether what he is about to ask for has been found already. */
@@ -26,7 +21,7 @@ export const hasFound = (p: PlayerEntity, cfg: GameConfig, q: QuestId) => !!cfg.
 
 /** What there is to talk to the mage about: something done, or else something new. */
 export function nextTalk(s: GameState, p: PlayerEntity, cfg: GameConfig): { quest: QuestId; what: 'handIn' | 'offer' } | null {
-  const ready = QUESTS.find((q) => s.quests[q] === 'active' && isMet(s, p, cfg, q));
+  const ready = QUESTS.find((q) => s.quests[q] === 'active' && isMet(p, cfg, q));
   if (ready) return { quest: ready, what: 'handIn' };
   const fresh = QUESTS.find((q, i) => !s.quests[q] && (!i || s.quests[QUESTS[i - 1]] === 'done'));
   return fresh ? { quest: fresh, what: 'offer' } : null;

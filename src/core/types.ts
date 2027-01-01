@@ -33,16 +33,16 @@ export type GearId = (typeof GEAR)[number];
 export const EQUIP_SLOTS = ['mainHand', 'offHand', 'ranged', 'head', 'chest', 'neck'] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 /** Things that open other things, or that somebody is waiting for. They can't be stashed, or worn. */
-export type KeyId = 'mineKey' | 'tent' | 'lens' | 'lanternFrame' | 'spectralChain';
+export type KeyId = 'mineKey' | 'lens' | 'lanternFrame' | 'spectralChain';
 /** What the story hangs on. Dying doesn't part you from it. */
-export const isStory = (item: ItemId | UpgradeId) => item === 'tent' || item === 'lens' || item === 'lanternFrame' || item === 'spectralChain';
+export const isStory = (item: ItemId | UpgradeId) => item === 'lens' || item === 'lanternFrame' || item === 'spectralChain';
 /** Things buried with the dead. No use as they are: they are carried to camp and broken down. */
 export const RELICS = ['burialBuckle', 'burialSword'] as const;
 export type RelicId = (typeof RELICS)[number];
 /** Cooked at the campfire, carried, and eaten for a while of extra strength. */
 export const FOODS = ['roastMeat', 'mudwhiskerStew', 'grilledTrout', 'moonfinSupper', 'searedCinderback'] as const;
 export type FoodId = (typeof FOODS)[number];
-/** Made at the workbench or in the flask, and used up by an ability. */
+/** Made at the Stitcher or in the flask, and used up by an ability. */
 export const SUPPLIES = ['bandage', 'healthPotion', 'energyPotion'] as const;
 export type SupplyId = (typeof SUPPLIES)[number];
 export type PotionId = 'healthPotion' | 'energyPotion';
@@ -62,7 +62,7 @@ export const isStored = (item: ItemId | UpgradeId): item is Stored => (STORED as
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
-export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'fishingRod', 'thirstyFlask', 'darkIronStopper', 'sturdyPack', 'lantern', 'vase'] as const;
+export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'fishingRod', 'thirstyFlask', 'darkIronStopper', 'sturdyPack', 'lantern'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: Wares): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
 /** Anything that can be made. */
@@ -73,7 +73,7 @@ export interface BagSlot {
   count: number;
 }
 
-export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'shoot', 'pinningShot', 'focusedShot', 'kick', 'bandage', 'healthPotion', 'energyPotion', 'flash', 'waystone', 'camp'] as const;
+export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'shoot', 'pinningShot', 'focusedShot', 'kick', 'bandage', 'healthPotion', 'energyPotion', 'flash', 'waystone'] as const;
 export type AbilityId = (typeof ABILITY_ORDER)[number];
 /** What the hero fights with: what is in the main hand, or the bow. It decides which abilities there are. */
 export type Wielded = 'blade' | 'bow';
@@ -84,8 +84,8 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' |
 export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 'glowcap';
 export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'ember' | 'oldTree' | 'heartPine';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider' | 'woodSpider' | 'flamingSkeleton' | 'magmaGolem' | 'wraith';
-export type ShopId = 'forge' | 'workbench' | 'flask';
-export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'mage' | 'gate';
+export type ShopId = 'forge' | 'stitcher' | 'lathe' | 'flask';
+export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'tent' | 'cryptDoor' | 'cryptExit' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'mage' | 'gate';
 
 export interface Aura {
   id: 'slow' | 'fed';
@@ -115,7 +115,7 @@ export interface Cast {
   blows?: { kind: BlowKind; total: number; landed: number };
   /** Fishing: where the float is, when something bites, and whether it has. The bite lasts until `endsAt`. */
   fishing?: { at: Vec2; ripples: boolean; /** In the volcano's lake. */ lava: boolean; bitesAt: number; bitten: boolean };
-  /** What is being made, at the forge, the workbench or in the flask, whichever `targetId` is. */
+  /** What is being made, at a machine in the camp or in the flask, whichever `targetId` is. */
   making?: Wares;
   /** Going through the mage's gate: where to. */
   to?: Far;
@@ -242,7 +242,7 @@ export interface When {
 }
 
 /** What the mage wants done. See quests.ts. */
-export type QuestId = 'bench' | 'lens' | 'crypt';
+export type QuestId = 'lens' | 'crypt';
 
 /** What the mage's gate leads to. The crypt and the old mine are part of the forest. */
 export type ZoneId = 'thornwood' | 'volcano';
@@ -295,8 +295,6 @@ export interface GameState {
   sent: Partial<Record<Material, number>>;
   /** Where the waystone took you from, until it takes you back. */
   waymark: { pos: Vec2; yaw: number } | null;
-  /** Where the camp is, while it is out of its vase, and where whoever put it up was standing. */
-  camp: { pos: Vec2; yaw: number; wake: Vec2 } | null;
   /** Blows already landed on what is still standing, by a node's id or `treeKey`. */
   struck: Record<string, number>;
   /** Ids of the jobs that are done, in jobs.json. */
@@ -338,9 +336,9 @@ export type Intent =
   /** Puts some of a stack somewhere else: on more of the same, in an empty slot, or in place of what is there. */
   | { type: 'moveStack'; entityId: string; from: StackPlace; to: StackPlace; count: number }
   | { type: 'withdraw'; entityId: string; item: Stored; count: number }
-  /** Make something at the forge or the workbench, of the bag and the stash together. */
+  /** Make something at a machine in the camp, of the bag and the stash together. */
   | { type: 'order'; entityId: string; shop: ShopId; output: Wares }
-  /** Builds or mends something in the shop, of the bag and the stash together. */
+  /** Builds something in the camp, of the bag and the stash together. */
   | { type: 'build'; entityId: string; structureId: string }
   /** Takes on what the mage is asking, or tells him that it is done. */
   | { type: 'quest'; entityId: string; quest: QuestId }
@@ -361,7 +359,6 @@ export type DebugAction =
   /** A Hunter's Bow and a full quiver. */
   | { kind: 'giveBow' }
   | { kind: 'giveWaystone' }
-  | { kind: 'giveVase' }
   | { kind: 'giveLens' }
   | { kind: 'giveChain' }
   | { kind: 'giveLantern' }
@@ -435,8 +432,6 @@ export type GameEvent =
   /** The lantern flared, and this is how far it reached. */
   | { type: 'flashed'; entityId: string; radius: number }
   /** Taken on, or told to the mage and done with. */
-  /** Out of its vase, or back in. */
-  | { type: 'camp'; up: boolean }
   | { type: 'questStarted'; quest: QuestId }
   | { type: 'questDone'; quest: QuestId }
   /** The player went into the crypt or the mine, or came out again. */

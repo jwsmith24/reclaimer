@@ -1,19 +1,10 @@
 {
-  "bench": {
-    "title": "Wood and Wolf Pelts",
-    "reminds": "Wood from any young pine, and pelts from the wolves. Mend the bench, then make yourself something to wear at it, and something to sleep in. I’ll be here. I’m always here.",
-    "handIn": { "says": "It stands. It even stands straight, which is more than it did before. And nobody could call that a shirt. Is that the tent? Give it here. Mind the flowers.", "answer": "Here’s the tent" },
-    "thanks": { "says": "There. That’s how it goes: you make the thing, and if it’s a good thing, I make it a better one. Tip it out wherever you like. It all goes back in, if you’re firm with it.", "answer": "You put it in a vase?" },
-    "brings": "Camp in a Vase (C). Tip it out anywhere outdoors: a fire to cook on, your chest, and somewhere to wake if you die.",
-    "takes": ["tent"],
-    "gives": { "upgrade": "vase" }
-  },
   "lens": {
     "title": "The Wraith’s Chain",
     "offer": [
-      { "says": "It was nearest. Now then, the wraith. It’s in the Morvane crypt, in the north-west of the Thornwood, and it wears a chain that weighs nothing and never breaks. For a grappling hook, you couldn’t ask for better.", "answer": "So I go and take it?" },
+      { "says": "Now then, the wraith. It’s in the Morvane crypt, in the north-west of the Thornwood, and it wears a chain that weighs nothing and never breaks. For a grappling hook, you couldn’t ask for better.", "answer": "So I go and take it?" },
       { "says": "You’d be very brave, and very dead. It’s pitch dark down there, and steel goes straight through a wraith until there’s the right light on it. So you make a lantern, and I make it burn.", "answer": "What do you need?" },
-      { "says": "A frame, so you’ll want a forge. I’ve chalked out room for one by the hearth. There’s ore in the rocks to the west, and spiders lying about on top of it. Take this pickaxe. It’s as old as the axe, and they don’t speak.", "answer": "And the light?", "shows": "pickaxe" },
+      { "says": "A frame, so you’ll want a forge. There’s room for one in your camp. There’s ore in the rocks to the west, and spiders lying about on top of it. Take this pickaxe. It’s as old as the axe, and they don’t speak.", "answer": "And the light?", "shows": "pickaxe" },
       { "says": "That takes my lens. I tried fetching my own materials, once. Goblins chased me all the way back to the gate, and I dropped it. They’re camped in the north-east.", "answer": "How many goblins?" },
       { "says": "More than you’ll manage with that blade. So once the forge is lit, make a better one, or something to stand behind, and eat before you go. And if you pass anything on my list, bring that too.", "answer": "I’ll see to it", "has": "I have your lens already" }
     ],

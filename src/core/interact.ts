@@ -22,7 +22,7 @@ export function isLootableBy(e: Entity, playerId: string): e is EnemyEntity {
 }
 
 function isInteractable(e: Entity, playerId: string) {
-  return (e.type === 'node' && !e.readyAt) || e.type === 'bag' || (e.type === 'structure' && !e.spent) || isLootableBy(e, playerId);
+  return (e.type === 'node' && !e.readyAt) || e.type === 'bag' || (e.type === 'structure' && !e.spent && e.structure !== 'tent') || isLootableBy(e, playerId);
 }
 
 /** Edge-to-edge distance from a player at `pos` to a decor tree. */
@@ -55,17 +55,17 @@ export const crowded = (entities: Record<string, Entity>, p: PlayerEntity, cfg: 
   p.wielding === 'bow' &&
   Object.values(entities).some((e) => e.type === 'enemy' && e.targetId === p.id && (e.state === 'chase' || e.state === 'attack') && dist(e.pos, p.pos) - radiusOf(e, cfg) - radiusOf(p, cfg) <= cfg.player.meleeRange);
 
-/** What one of an item breaks down into, and where that is done: iron at the forge, and the rest at the workbench. */
+/** What one of an item breaks down into, and where that is done: iron at the forge, wood at the Auto-lathe, and hide at the Stitcher. */
 export function salvageOf(item: ItemId, cfg: GameConfig): { at: ShopId; into: Partial<Record<Material, number>> } | undefined {
   const into = isGear(item) ? cfg.items.gear[item].salvage : isRelic(item) ? cfg.items.relics[item].salvage : undefined;
-  return into && { at: into.ore || into.darkIron ? 'forge' : 'workbench', into };
+  return into && { at: into.ore || into.darkIron ? 'forge' : into.wood ? 'lathe' : 'stitcher', into };
 }
 
 /** How much of a material there is to craft with: the bag and, unless it is out of reach, the chest. */
 export const stockOf = (state: Pick<GameState, 'stash'>, p: PlayerEntity, m: Material, chest = true) => (chest ? state.stash[m] : 0) + bagCount(p.bag, m);
 
 /** Whether what is made there can use what is in the chest. The flask goes everywhere with you, and the chest doesn't. */
-export const chestInReach = (p: PlayerEntity, at: ShopId, world: World) => at !== 'flask' || world.isHome(p.pos);
+export const chestInReach = (p: PlayerEntity, at: ShopId, world: World) => at !== 'flask' || world.inCamp(p.pos);
 
 /** Whether something that depends on what has happened so far holds. */
 export const holds = (when: When | undefined, s: Pick<GameState, 'flags' | 'quests'>): boolean => (!when?.quest || s.quests[when.quest] === 'active') && (when?.flags ?? []).every((f) => s.flags[f]) && !(when?.unless ?? []).some((f) => s.flags[f]);

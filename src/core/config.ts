@@ -204,7 +204,7 @@ export interface NodeConfig {
   pickTier?: number;
 }
 
-/** Something the player can make at the forge or the workbench. */
+/** Something the player can make at a machine in the camp, or in the flask. */
 export interface WareConfig {
   output: Wares;
   /** How many come of it, if more than one. */
@@ -416,10 +416,10 @@ export interface StructureConfig {
   /** Where to stand to make something here, and what to turn to: the anvil, or the bench. */
   work?: { stand: Vec2; face: Vec2 };
   /** Not there until the player puts it up. */
-  build?: { /** It is there, but broken, and this mends it. */ repair?: boolean; does: string; cost: Partial<Record<Material, number>> };
+  build?: { does: string; cost: Partial<Record<Material, number>> };
 }
 
-export type Saying = 'hire' | 'job' | 'world' | 'why' | 'bench' | 'axe' | 'gate';
+export type Saying = 'hire' | 'job' | 'world' | 'why' | 'jar' | 'axe' | 'gate';
 
 export interface ZoneConfig {
   name: string;
@@ -427,14 +427,18 @@ export interface ZoneConfig {
   /** How a new game begins: a few lines on black, `before` you meet him, and then what the mage says, one thing after another, with your answer to each on the button. `{name}` is the one you gave. */
   intro: { before: string[]; says: Record<Saying, string>; answers: Record<Saying, string>; prompt: string };
   forest: Rect;
-  /** The clearing the mage's gate opens on. Nothing comes in here that means any harm. */
+  /** The clearing the mage's gate opens on, and your camp in it, which is home: you heal, wake and make things there. Nothing comes in here that means any harm. */
   town: Rect & {
     name: string;
     /** The open ground between it and the forest. */
     pass: Rect;
     trees: { x: number; z: number; r: number }[];
+    /** Where you wake, by the fire. */
+    wake: Vec2 & { yaw: number };
+    /** What can't be walked through, `of` the thing it belongs to. */
+    solid: (Rect & { of?: string })[];
   };
-  /** The mage's shop, which is home: you heal, wake and make things there. `solid` is what can't be walked through, `of` the thing it belongs to. */
+  /** The mage's shop, where a new game begins. `solid` is what can't be walked through, `of` the thing it belongs to. */
   shop: {
     name: string;
     room: Rect;

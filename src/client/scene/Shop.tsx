@@ -1,4 +1,4 @@
-// The back room of the mage's shop (art/shop.py), which is home, the mage himself (art/folk.py), and what is between his
+// The back room of the mage's shop (art/shop.py), the mage himself (art/folk.py), and what is between his
 // gate and wherever it goes. A new game begins in here, seen through your own eyes.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -22,7 +22,7 @@ import talkClip from './clips/talk.json';
 import talkMoreClip from './clips/talkMore.json';
 import { Cutaway, CutRound, Shining } from './Cutaway';
 import { Furniture, Lent } from './Furniture';
-import { CounterVase } from './Vase';
+import { CounterVase, Jar } from './Vase';
 import { Gate, NOISE } from './Gate';
 import { BareFloor } from './Rooms';
 
@@ -215,8 +215,8 @@ const ACTS: Record<Beat | Mood, [number, Partial<Bearing> & { does?: Cue }][]> =
     [6.0, { l: null, r: RIGHT, bow: 0.09 }],
     [8.0, { does: 'stands', l: LEFT, bow: 0.05 }],
   ],
-  bench: [
-    // Over there, and he would rather not look at it
+  jar: [
+    // Over there, through the gate
     [0, { does: 'stands', l: LEFT, r: RIGHT, bow: 0.04, down: 0.1, aside: 0, tilt: 0 }],
     [0.5, { l: hand(0.42, 1.3, 0.34, 0.72, 0.15, 0.6), aside: 0.34, down: 0.02, tilt: 0.05 }],
     [2.6, { does: 'talks', l: null, r: null, aside: 0, down: 0, tilt: -0.03 }],
@@ -512,7 +512,7 @@ const SHOTS = {
   job: [v(-1.35, 1.62, -0.02), v(-1.5, 1.36, 2.1), v(-1.55, 1.62, 0.15), v(-1.72, 1.27, 2.1)],
   world: [v(-1.7, 1.62, 0.1), v(-1.7, 1.37, 2.1), v(-1.72, 1.62, 0.22), v(-1.75, 1.28, 2.1)],
   why: [v(-1.45, 1.62, -0.05), v(-1.6, 1.4, 2.1), v(-1.6, 1.62, 0.12), v(-1.72, 1.3, 2.1)],
-  bench: [v(-1.35, 1.62, 0.0), v(-1.7, 1.35, 2.1), v(-1.6, 1.62, 0.15), v(-1.74, 1.26, 2.1)],
+  jar: [v(-1.35, 1.62, 0.0), v(-1.7, 1.35, 2.1), v(-1.6, 1.62, 0.15), v(-1.74, 1.26, 2.1)],
   axe: [v(-1.35, 1.66, -0.05), v(-1.6, 1.28, 2.1), v(-1.6, 1.66, 0.1), v(-1.72, 1.2, 2.1)],
   gate: [v(-0.2, 1.66, -2.6), v(0.75, 1.2, 2.6), v(0.2, 1.66, -3.4), v(0.95, 0.95, 2.6)],
 };
@@ -587,16 +587,16 @@ function Wants() {
   );
 }
 
-/** The axe and the pickaxe he lends you. They hang beside him, as the lantern does, until you take them. */
+/** The jar with your camp in it, and the axe and the pickaxe he lends you. They hang beside him, as the lantern does, until you take them. */
 function Lending() {
-  const both = useRef<Record<'axe' | 'pickaxe', THREE.Group | null>>({ axe: null, pickaxe: null });
+  const both = useRef<Record<'jar' | 'axe' | 'pickaxe', THREE.Group | null>>({ jar: null, axe: null, pickaxe: null });
   const out = useRef(0);
   useFrame(({ clock }, dt) => {
     const { opening, shows } = uiStore.get();
-    const held = opening === 'axe' && beatTime() > 0.9 ? 'axe' : shows;
+    const held = (opening === 'axe' || opening === 'jar') && beatTime() > 0.9 ? opening : shows;
     out.current = held ? Math.min(1, out.current + dt * 2.2) : 0;
     const up = THREE.MathUtils.smoothstep(out.current, 0, 1);
-    for (const tool of ['axe', 'pickaxe'] as const) {
+    for (const tool of ['jar', 'axe', 'pickaxe'] as const) {
       const g = both.current[tool]!;
       g.visible = held === tool;
       g.position.y = 1.2 + up * 0.26 + Math.sin(clock.elapsedTime * 1.9) * 0.015;
@@ -606,9 +606,9 @@ function Lending() {
   });
   return (
     <>
-      {(['axe', 'pickaxe'] as const).map((tool) => (
+      {(['jar', 'axe', 'pickaxe'] as const).map((tool) => (
         <group key={tool} ref={(g) => void (both.current[tool] = g)} position={[-2.2, 1.2, 1.45]} visible={false}>
-          <Lent tool={tool} long={0.5} />
+          {tool === 'jar' ? <Jar position={[0, -0.16, 0]} scale={1.3} /> : <Lent tool={tool} long={0.5} />}
         </group>
       ))}
     </>
@@ -634,7 +634,7 @@ export function Shop({ shown }: { shown: boolean }) {
         <Mage shown={shown} />
         <Wants />
         <Lending />
-        <CounterVase at={[-2.16, 1.09, 1.4]} toYou={() => ({ x: controller.pos.x - AT[0], z: controller.pos.z - AT[2] })} />
+        <CounterVase position={[-2.16, 1.09, 1.4]} />
       </group>
       <BareFloor x={AT[0]} z={AT[2]} size={[11.2, 9]} />
       <Furniture />

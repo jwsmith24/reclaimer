@@ -184,7 +184,7 @@ function StashPanel() {
   );
 }
 
-const statOf = (g: Wares, p: PlayerEntity) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? supplyStat(g, p) : g === 'tent' ? 'For the mage to do something with' : g === 'lanternFrame' ? 'For the mage to put his lens in' : null);
+const statOf = (g: Wares, p: PlayerEntity) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? supplyStat(g, p) : g === 'lanternFrame' ? 'For the mage to put his lens in' : null);
 
 /** What can be made here, one thing at a time, and what can be broken down. */
 function ShopPanel({ id }: { id: ShopId }) {
@@ -403,12 +403,12 @@ function CampfirePanel() {
   );
 }
 
-/** Something in the shop to be built or mended. */
+/** Something in the camp to be built. */
 function SitePanel({ id }: { id: string }) {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
   const { name, build } = config.zone.structures.find((x) => x.id === id)!;
-  const { cost, does, repair } = build!;
+  const { cost, does } = build!;
   const short = Object.entries(cost).some(([m, n]) => stockOf(s, p, m as Material) < n);
   return (
     <Modal title={name} onClose={close}>
@@ -424,7 +424,7 @@ function SitePanel({ id }: { id: string }) {
           close();
         }}
       >
-        {repair ? 'Repair' : 'Build'}
+        Build
       </button>
     </Modal>
   );
@@ -771,10 +771,9 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
   [
     'Do',
     [
-      ['Build everything in the shop', { kind: 'buildShop' }],
+      ['Build everything in the camp', { kind: 'buildShop' }],
       ['Open the mine', { kind: 'openMine' }],
       ['Open the gate to the volcano', { kind: 'openVolcano' }],
-      ['Give the vase', { kind: 'giveVase' }],
       ['Give the lens', { kind: 'giveLens' }],
       ['Give the chain', { kind: 'giveChain' }],
       ['Give the lantern', { kind: 'giveLantern' }],
