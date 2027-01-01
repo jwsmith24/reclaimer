@@ -1,0 +1,44 @@
+{
+  "bench": {
+    "title": "Wood and Wolf Pelts",
+    "reminds": "Wood from any young pine, and pelts from the wolves. Mend the bench, then make yourself something to wear at it, and something to sleep in. I’ll be here. I’m always here.",
+    "handIn": { "says": "It stands. It even stands straight, which is more than it did before. And nobody could call that a shirt. Is that the tent? Give it here. Mind the flowers.", "answer": "Here’s the tent" },
+    "thanks": { "says": "There. That’s how it goes: you make the thing, and if it’s a good thing, I make it a better one. Tip it out wherever you like. It all goes back in, if you’re firm with it.", "answer": "You put it in a vase?" },
+    "brings": "Camp in a Vase (C). Tip it out anywhere outdoors: a fire to cook on, your chest, and somewhere to wake if you die.",
+    "takes": ["tent"],
+    "gives": { "upgrade": "vase" }
+  },
+  "lens": {
+    "title": "The Wraith’s Chain",
+    "offer": [
+      { "says": "It was nearest. Now then, the wraith. It’s in the Morvane crypt, in the north-west of the Thornwood, and it wears a chain that weighs nothing and never breaks. For a grappling hook, you couldn’t ask for better.", "answer": "So I go and take it?" },
+      { "says": "You’d be very brave, and very dead. It’s pitch dark down there, and steel goes straight through a wraith until there’s the right light on it. So you make a lantern, and I make it burn.", "answer": "What do you need?" },
+      { "says": "A frame, so you’ll want a forge. I’ve chalked out room for one by the hearth. There’s ore in the rocks to the west, and spiders lying about on top of it. Take this pickaxe. It’s as old as the axe, and they don’t speak.", "answer": "And the light?", "shows": "pickaxe" },
+      { "says": "That takes my lens. I tried fetching my own materials, once. Goblins chased me all the way back to the gate, and I dropped it. They’re camped in the north-east.", "answer": "How many goblins?" },
+      { "says": "More than you’ll manage with that blade. So once the forge is lit, make a better one, or something to stand behind, and eat before you go. And if you pass anything on my list, bring that too.", "answer": "I’ll see to it", "has": "I have your lens already" }
+    ],
+    "starts": "You got an Old Pickaxe. Forge a Lantern Frame, and get the mage’s lens back from the goblins.",
+    "reminds": "A frame from the forge, and my lens from the goblins in the north-east. The ore is in the rocks to the west. Do it in whatever order you like, as long as you’re alive at the end.",
+    "found": "You found a glass lens in a brass ring. It belongs to the mage.",
+    "handIn": { "says": "You made this? It’s level. I’ve never owned anything level. Now the lens. Gently. By the edges.", "answer": "Here’s the frame, and your lens" },
+    "thanks": { "says": "Hold it still. There. You made it, and I only woke it up. It won’t go out now, whatever you do to it.", "answer": "What does it do?" },
+    "brings": "Everburning Lantern. It lights up dark places, and Lantern Flash (R) makes the dead reel.",
+    "takes": ["lens", "lanternFrame"],
+    "gives": { "upgrade": "lantern" }
+  },
+  "crypt": {
+    "title": "Into the Crypt",
+    "offer": [
+      { "says": "Then you’re ready. Flash it at the wraith, and for five seconds it’s as solid as you are. So bring something that makes five seconds count.", "answer": "And if that’s not enough?" },
+      { "says": "Then run, and see what beat you, and come back here and make something better. That’s what all this is for. It’s the chain I want. It’ll be wearing it.", "answer": "I’ll get the chain", "has": "You mean this chain?" }
+    ],
+    "starts": "Flash the lantern (R) at the wraith, then strike while it is solid.",
+    "reminds": "Flash the lantern, then hit it while it’s solid. If five seconds isn’t enough, make a better blade. If you don’t last five seconds, make better armor.",
+    "found": "The chain is cold, and it weighs nothing. The mage will want to see it.",
+    "handIn": { "says": "You’re carrying something cold. No, don’t tell me. Show me.", "answer": "Here’s the chain" },
+    "thanks": { "says": "Look at that. Not a scratch on it. Leave it with me while I work out the hook. And take this waystone, so you needn’t walk home next time.", "answer": "Thank you" },
+    "brings": "Waystone. Use it (T) to get back to the shop from anywhere, and again to return to where you were.",
+    "takes": ["spectralChain"],
+    "gives": { "gear": "waystone" }
+  }
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from './game';
 import { readSave } from './save';
-import type { EnemyEntity, GameEvent, PlayerEntity, StructureEntity } from './types';
+import type { EnemyEntity, GameEvent, PlayerEntity } from './types';
 import { direction, heading, yawTo } from './world';
 
 function setup() {
@@ -9,8 +9,8 @@ function setup() {
   const game = new Game({ clock: () => t, seed: 1 });
   // With the camp up and standing by the fire, as most of what is tested here comes later
   const id = game.state.playerId;
-  game.handle({ type: 'debug', entityId: id, action: { kind: 'buildCamp' } });
-  Object.assign(game.state.entities[id], { pos: { ...game.cfg.zone.respawnPoint }, yaw: 0 });
+  game.handle({ type: 'debug', entityId: id, action: { kind: 'buildShop' } });
+  Object.assign(game.state.entities[id], { pos: { x: 0.3, z: -24.6 }, yaw: 0 });
   game.drainEvents();
   const advance = (ms: number) => {
     const end = t + ms;
@@ -27,16 +27,15 @@ function setup() {
   const use = (targetId: string) => game.handle({ type: 'interact', entityId: p().id, targetId });
   const enemy = (id: string) => game.state.entities[id] as EnemyEntity;
   const clearCrypt = () => {
-    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && e.enemyType === 'zombie') e.state = 'dead';
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && (e.enemyType === 'zombie' || e.enemyType === 'wraith')) e.state = 'dead';
   };
-  /** Opens the tomb with nothing in the way. */
+  /** Brings the mage what he gives it for. */
   const takeWaystone = () => {
     clearCrypt();
-    const { tomb } = game.cfg.zone.crypt.interior;
-    teleport(tomb.x, tomb.z - 3);
-    game.state.flags.tombUnsealed = true;
-    use('crypt-tomb');
-    advance(3200);
+    p().bag[0] = { item: 'spectralChain', count: 1 };
+    game.handle({ type: 'debug', entityId: p().id, action: { kind: 'giveChain' } });
+    teleport(-1.7, 600.4);
+    game.handle({ type: 'quest', entityId: p().id, quest: 'crypt' });
   };
   const cast = () => game.handle({ type: 'cast', entityId: p().id, ability: 'waystone' });
   /** Moves the clock without playing out the time between. */
@@ -69,13 +68,14 @@ describe('the way to the crypt', () => {
     }
   });
 
-  it('one goblin at the door brings the others, but not the scout', () => {
-    const { advance, teleport, enemy } = setup();
-    const g = enemy('goblin-1');
-    teleport(g.pos.x - 7, g.pos.z + 5);
+  it('has few to get past, since it is the dark that should turn you back, and the brute is with the raiders', () => {
+    const { game, advance, teleport, enemy } = setup();
+    expect(game.cfg.zone.crypt.goblins.map((g) => g.type ?? 'goblin')).toEqual(['goblin', 'goblin']);
+    const g = enemy('raiders-archer');
+    teleport(g.pos.x + 6, g.pos.z + 4);
     advance(200);
-    for (const id of ['goblin-0', 'goblin-1', 'goblin-2', 'goblin-brute']) expect(enemy(id).targetId).not.toBeNull();
-    expect(enemy('goblin-scout').targetId).toBeNull();
+    for (const id of ['raiders-0', 'raiders-1', 'raiders-archer', 'raiders-brute']) expect(enemy(id).targetId, id).not.toBeNull();
+    expect(enemy('goblin-0').targetId).toBeNull();
   });
 
   it('the door will not open mid-fight, and leads down and back up', () => {
@@ -85,7 +85,7 @@ describe('the way to the crypt', () => {
     advance(200);
     use('crypt-door');
     expect(errors(game.drainEvents())).toContain("You can't do that in combat");
-    for (const id of ['goblin-0', 'goblin-1', 'goblin-2', 'goblin-brute']) {
+    for (const id of ['goblin-0']) {
       enemy(id).state = 'dead';
       enemy(id).targetId = null;
     }
@@ -140,35 +140,29 @@ describe('inside the crypt', () => {
     expect(z.targetId).toBeNull();
   });
 
-  it('the tomb gives up its waystone once', () => {
-    const { game, p, use, advance, takeWaystone } = setup();
-    const have = () => p().bag.filter((s) => s?.item === 'waystone').length;
-    takeWaystone();
-    expect(have()).toBe(1);
-    expect(game.state.flags.waystoneFound).toBe(true);
-    use('crypt-tomb');
-    advance(3500);
-    expect(have()).toBe(1);
-  });
-
-  it('keeps the waystone in the tomb while your bag is full', () => {
-    const { game, p, takeWaystone } = setup();
-    p().bag = p().bag.map(() => ({ item: 'ore', count: 10 }));
-    takeWaystone();
-    expect(errors(game.drainEvents())).toContain('Bag full');
-    expect((game.state.entities['crypt-tomb'] as StructureEntity).spent).toBeFalsy();
-    expect(game.state.flags.waystoneFound).toBe(false);
-  });
 });
 
 describe('the waystone', () => {
   const wear = (g: ReturnType<typeof setup>) => {
     g.takeWaystone();
-    g.game.handle({ type: 'equip', entityId: g.p().id, bagIndex: g.p().bag.findIndex((s) => s?.item === 'waystone') });
+    const { tomb } = g.game.cfg.zone.crypt.interior;
+    g.teleport(tomb.x, tomb.z - 3);
   };
-  const inCamp = (g: ReturnType<typeof setup>) => g.game.cfg.zone.town.maxZ > g.p().pos.z && Math.abs(g.p().pos.x) < 20;
+  const atHome = (g: ReturnType<typeof setup>) => g.game.world.isHome(g.p().pos);
 
-  it('takes you to camp from under the ground, and back to where you were', () => {
+  it('is what the mage gives for the chain, and goes round your neck', () => {
+    const g = setup();
+    g.takeWaystone();
+    expect(g.p().equipment.neck).toBe('waystone');
+    expect(g.p().bag.every((s) => !s)).toBe(true);
+    expect(g.game.drainEvents()).toContainEqual({ type: 'questDone', quest: 'crypt' });
+    // Nobody needs two.
+    g.game.state.quests.crypt = 'active';
+    g.takeWaystone();
+    expect(g.p().bag.every((s) => !s)).toBe(true);
+  });
+
+  it('takes you home from under the ground, and back to where you were', () => {
     const g = setup();
     wear(g);
     const from = { ...g.p().pos };
@@ -176,7 +170,7 @@ describe('the waystone', () => {
     g.advance(1000);
     expect(g.p().pos).toEqual(from);
     g.advance(2500);
-    expect(inCamp(g)).toBe(true);
+    expect(atHome(g)).toBe(true);
     // It goes back however lately it brought you.
     g.cast();
     g.advance(3500);
@@ -188,23 +182,24 @@ describe('the waystone', () => {
     g.advance(100);
     g.cast();
     g.advance(3500);
-    expect(inCamp(g)).toBe(true);
+    expect(atHome(g)).toBe(true);
   });
 
-  it('is only for whoever wears it, out of a fight, and away from camp', () => {
+  it('is only for whoever wears it, out of a fight, and away from home', () => {
     const g = setup();
-    g.takeWaystone();
+    wear(g);
+    g.p().equipment.neck = null;
     g.cast();
     expect(g.p().cast).toBeNull();
-    wear(g);
+    g.p().equipment.neck = 'waystone';
     const zombie = Object.values(g.game.state.entities).find((e): e is EnemyEntity => e.type === 'enemy' && e.enemyType === 'zombie')!;
     Object.assign(zombie, { state: 'chase', targetId: g.p().id });
     g.cast();
     expect(errors(g.game.drainEvents())).toContain("You can't do that in combat");
     zombie.state = 'dead';
-    g.teleport(0, -20);
+    g.teleport(0, 599);
     g.cast();
-    expect(errors(g.game.drainEvents())).toContain('You are already at camp');
+    expect(errors(g.game.drainEvents())).toContain('You are already home');
   });
 
   it('remembers the way back in a save, and forgets it when you die', () => {
@@ -224,7 +219,6 @@ describe('the waystone', () => {
     wear(g);
     g.game.handle({ type: 'unequip', entityId: g.p().id, slot: 'neck' });
     const i = g.p().bag.findIndex((s) => s?.item === 'waystone');
-    g.game.state.flags.campUp = true;
     for (const shop of ['forge', 'workbench'] as const) {
       const { pos } = g.game.state.entities[shop];
       g.teleport(pos.x, pos.z + 2);
@@ -260,72 +254,11 @@ describe('grave goods', () => {
     p().bag[1] = { item: 'burialSword', count: 1 };
     const { forge } = game.state.entities;
     teleport(forge.pos.x - 2, forge.pos.z);
-    game.state.flags.campUp = true;
     const { ore } = game.state.stash;
     send({ type: 'salvage', shop: 'forge', bagIndex: 0, item: 'burialBuckle' });
     send({ type: 'salvage', shop: 'forge', bagIndex: 1, item: 'burialSword' });
     const { relics } = game.cfg.items;
     expect(game.state.stash.ore - ore).toBe(3 * relics.burialBuckle.salvage.ore! + relics.burialSword.salvage.ore!);
     expect(p().bag.every((x) => !x)).toBe(true);
-  });
-});
-
-describe('the seal on the tomb', () => {
-  const begin = () => {
-    const s = setup();
-    s.clearCrypt();
-    const { seal, tomb } = s.game.cfg.zone.crypt.interior;
-    s.teleport(tomb.x, tomb.z - 3);
-    const late = () => Object.values(s.game.state.entities).filter((e): e is EnemyEntity => e.type === 'enemy' && e.packId === 'seal');
-    /** Works on, killing whatever comes. */
-    const cut = (seconds: number) => {
-      for (let i = 0; i < seconds; i++) {
-        for (const z of late()) Object.assign(z, { state: 'dead', targetId: null, respawnAt: null });
-        if (!s.p().cast && !s.game.state.flags.tombUnsealed) s.use('crypt-tomb');
-        s.advance(1000);
-      }
-    };
-    return { ...s, seal, tomb, late, cut };
-  };
-
-  it('is cut by hand while the dead come to see about it, and then the lid can be pushed', () => {
-    const { game, p, seal, late, cut, use, advance } = begin();
-    cut(seal.seconds + 2);
-    expect(late()).toHaveLength(seal.waves.length);
-    expect(game.state.flags).toMatchObject({ tombUnsealed: true, waystoneFound: false });
-    expect(game.state.seal).toBeNull();
-    for (const z of late()) Object.assign(z, { state: 'dead', targetId: null });
-    use('crypt-tomb');
-    advance(3200);
-    expect(p().bag).toContainEqual({ item: 'waystone', count: 1 });
-  });
-
-  it('stays as far cut as it was when a blow puts a stop to the work', () => {
-    const { game, p, seal, late, use, advance } = begin();
-    use('crypt-tomb');
-    advance(seal.waves[0].at * 1000 + 300);
-    const [z] = late();
-    expect(z.targetId).toBe(p().id);
-    // They get to you before it is done.
-    advance(9000);
-    expect(p().hp).toBeLessThan(p().maxHp);
-    expect(p().cast).toBeNull();
-    const { done } = game.state.seal!;
-    expect(done).toBeGreaterThan(seal.waves[0].at);
-    expect(done).toBeLessThan(seal.seconds);
-    Object.assign(z, { state: 'dead', targetId: null });
-    for (const other of late()) Object.assign(other, { state: 'dead', targetId: null });
-    use('crypt-tomb');
-    expect(p().cast!.endsAt - p().cast!.startedAt).toBeCloseTo((seal.seconds - done) * 1000, 0);
-  });
-
-  it('is to begin again once you have left', () => {
-    const { game, teleport, advance, cut } = begin();
-    cut(3);
-    expect(game.state.seal!.done).toBeGreaterThan(2);
-    teleport(0, -26);
-    advance(200);
-    expect(game.state.seal).toBeNull();
-    expect(game.state.flags.tombUnsealed).toBe(false);
   });
 });

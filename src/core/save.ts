@@ -3,23 +3,23 @@
 // old saves too. Whatever is read back is checked, since it may be old or edited.
 import { stackCap } from './bag';
 import type { GameConfig } from './config';
+import { QUESTS } from './quests';
 import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isGear, isRelic, isStored, STORED, SKILLS, UPGRADES } from './types';
-import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, Material, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares, ZoneId } from './types';
+import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 15;
 /**
  * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
  * learn and nobody had ordered anything, and there is no making this game of that. In 7, Crafting was
- * Leatherworking, the tomb held an amulet, and home only wanted heartwood.
+ * Leatherworking, the crypt held an amulet, and home only wanted heartwood.
  * In 8, the Dark Iron Blade was the Broad Blade. Up to 11 there was only the forest. Up to 12 there was a Wolfhide Helmet.
  */
 const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
   7: (old) => {
     const hero = old.hero as Record<string, unknown>;
     const xp = (hero.xp ?? {}) as Record<string, unknown>;
-    const flags = old.flags as Record<string, unknown> | undefined;
-    const now = { ...old, hero: { ...hero, xp: { ...xp, crafting: xp.leatherworking } }, flags: { ...flags, waystoneFound: flags?.amuletFound }, sent: { heartwood: old.sent } };
+    const now = { ...old, hero: { ...hero, xp: { ...xp, crafting: xp.leatherworking } }, sent: { heartwood: old.sent } };
     // Wherever the amulet is, worn, in the bag or in a lost pack
     return JSON.parse(JSON.stringify(now).replaceAll('"morvaneAmulet"', '"waystone"'));
   },
@@ -39,6 +39,28 @@ const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, u
     const held = [...arr(hero.bag), ...arr(old.packs).flatMap((p) => arr(obj(p).items))].filter((x) => obj(x).item === 'wolfhideHelmet').length;
     const helmets = held + (obj(hero.equipment).head === 'wolfhideHelmet' ? 1 : 0);
     return { ...old, stash: { ...stash, pelt: int(stash.pelt) + helmets * 3 } };
+  },
+  // There used to be a camp, on whichever side of the gate you were, and the mage sent what he owed in crates. Now the shop is home.
+  13: (old) => {
+    const [hero, flags] = [obj(old.hero), obj(old.flags)];
+    const owed = arr(old.parcels);
+    const upgrades = [...arr(hero.upgrades), ...(owed.includes('redcap') ? ['thirstyFlask'] : []), ...(owed.includes('darkIron') ? ['sturdyPack'] : [])];
+    const { x, z } = vec(hero.pos);
+    // Anybody in the clearing was at camp.
+    const camped = Math.abs(x) <= 14 && ((z >= -34 && z <= -9) || (z >= -1034 && z <= -1009));
+    return { ...old, flags: { ...flags, orderFilled: flags.orderFilled === true || owed.includes('heartwood') }, hero: { ...hero, upgrades, pos: camped ? { x: 0.3, z: 599.1 } : hero.pos } };
+  },
+  // The mage used to ask for things in passing, and you handed them over without a word. Whoever had the lantern or the forge is past those.
+  14: (old) => {
+    const hero = obj(old.hero);
+    const has = (id: string) => arr(old.built).includes(id);
+    const lit = arr(hero.upgrades).includes('lantern');
+    const [worn, carried] = [obj(hero.equipment).neck, arr(hero.bag)];
+    const stone = worn === 'waystone' || carried.some((x) => obj(x).item === 'waystone');
+    // He had asked for everything on his list from the first day.
+    const busy = lit || has('forge') || Object.values(obj(old.sent)).some((n) => int(n) > 0) || carried.some((x) => obj(x).item === 'lens');
+    const quests = lit ? { bench: 'done', lens: 'done', crypt: stone ? 'done' : 'active' } : busy ? { bench: 'done', lens: 'active' } : { bench: 'active' };
+    return { ...old, quests };
   },
   9: (old) => {
     // Burning the goblins' totem used to end them for good.
@@ -70,14 +92,14 @@ export interface Save {
   stash: GameState['stash'];
   flags: GameState['flags'];
   /** Which side of the mage's gate the camp is on, or its bottle. */
-  zone: ZoneId;
   jobs: string[];
   /** Parts of the camp that have been built, by id, whether it is up or in its bottle. */
   built: string[];
   /** How much of each thing on the order has been sent. */
   sent: GameState['sent'];
-  parcels: Material[];
+  quests: GameState['quests'];
   waymark: GameState['waymark'];
+  camp: GameState['camp'];
   /** Packs dropped on dying. */
   packs: { id: string; pos: Vec2; items: BagSlot[]; droppedAt: number }[];
   /** Enemies lying dead: when each comes back, if it does, and what is still on it. */
@@ -116,11 +138,11 @@ export function makeSave(state: GameState): Save {
     stash: state.stash,
     flags: state.flags,
     jobs: state.jobs,
-    zone: state.zone,
-    built: [...all.flatMap((e) => (e.type === 'structure' && e.unbuilt === false ? [e.id] : [])), ...state.packed],
+    built: all.flatMap((e) => (e.type === 'structure' && e.unbuilt === false ? [e.id] : [])),
     sent: state.sent,
-    parcels: state.parcels,
+    quests: state.quests,
     waymark: state.waymark,
+    camp: state.camp,
     packs: all
       .filter((e): e is BagEntity => e.type === 'bag')
       .map((b) => ({ id: b.id, pos: b.pos, items: b.items, droppedAt: b.droppedAt })),
@@ -171,7 +193,8 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
 
   const h = obj(s.hero);
   const equipment = obj(h.equipment);
-  const upgrades = UPGRADES.filter((u) => arr(h.upgrades).includes(u));
+  // Everybody past the first trip has the vase, whether or not there was one then.
+  const upgrades = UPGRADES.filter((u) => arr(h.upgrades).includes(u) || (u === 'vase' && obj(s.quests).bench === 'done'));
   const room = cfg.player.bagSlots + upgrades.reduce((n, u) => n + cfg.items.upgrades[u].bagSlots, 0);
   const bag = arr(h.bag, 100).map(slot);
   // If bags have since become smaller, what was in them is still there.
@@ -210,19 +233,16 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
     flags: {
       ogreDefeated: flags.ogreDefeated === true,
       strongboxOpened: flags.strongboxOpened === true,
-      tombUnsealed: flags.tombUnsealed === true || flags.waystoneFound === true,
-      waystoneFound: flags.waystoneFound === true,
-      campUp: flags.campUp === true,
       orderFilled: flags.orderFilled === true,
       volcanoOpen: flags.volcanoOpen === true,
       volcanoSeen: flags.volcanoSeen === true,
     },
-    zone: s.zone === 'volcano' ? 'volcano' : 'thornwood',
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
     built: cfg.zone.structures.filter((x) => x.build && arr(s.built).includes(x.id)).map((x) => x.id),
     sent: Object.fromEntries(cfg.zone.order.lines.map((l) => [l.material, int(obj(s.sent)[l.material], l.count)])),
-    parcels: cfg.zone.order.lines.map((l) => l.material).filter((m) => arr(s.parcels).includes(m)),
+    quests: Object.fromEntries(QUESTS.flatMap((q) => (['active', 'done'].includes(obj(s.quests)[q] as string) ? [[q, obj(s.quests)[q]]] : []))),
     waymark: obj(s.waymark).pos ? { pos: vec(obj(s.waymark).pos), yaw: num(obj(s.waymark).yaw, 0, -100, 100) } : null,
+    camp: obj(s.camp).pos ? { pos: vec(obj(s.camp).pos), yaw: num(obj(s.camp).yaw, 0, -100, 100), wake: vec(obj(s.camp).wake) } : null,
     packs: arr(s.packs, 100).flatMap((v) => {
       const b = obj(v);
       const items = slots(b.items);

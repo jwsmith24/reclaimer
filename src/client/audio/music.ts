@@ -3,7 +3,7 @@
 // piece for the open, the crypt and the mine, and one for the ogre and the golem.
 import type { EnemyEntity } from '../../core/types';
 import { controller } from '../controller';
-import { config, gameStore, inCamp, localPlayer, uiStore, world } from '../store';
+import { config, gameStore, localPlayer, uiStore, world } from '../store';
 import { audioUrl, getMixer, heardFrom, playLoop, startAudio } from './sound';
 
 type Piece = 'town' | 'forest' | 'crypt' | 'mine' | 'battle' | 'cryptBattle' | 'mineBattle' | 'ogre';
@@ -93,13 +93,13 @@ export function startSound() {
   const { ctx } = getMixer()!;
   const rain = playLoop('rain', RAIN_SECONDS)!;
   const fire = playLoop('fire', FIRE_SECONDS)!;
-  const campfire = config.zone.structures.find((s) => s.structure === 'campfire')!;
+  const hearth = config.zone.structures.find((s) => s.structure === 'campfire')!;
   setInterval(() => {
     if (!localPlayer() || document.hidden) return;
     const t = ctx.currentTime;
-    rain.gain.gain.setTargetAtTime(uiStore.get().opening || world.below(controller.pos) || world.zoneAt(controller.pos) === 'volcano' ? 0 : RAIN_VOLUME, t, 0.5);
-    const from = heardFrom(inCamp(campfire));
-    fire.gain.gain.setTargetAtTime(gameStore.get()?.flags.campUp ? from.volume * 1.1 : 0, t, 0.2);
+    rain.gain.gain.setTargetAtTime(world.inside(controller.pos) || world.zoneAt(controller.pos) === 'volcano' ? 0 : RAIN_VOLUME, t, 0.5);
+    const from = heardFrom(hearth);
+    fire.gain.gain.setTargetAtTime(world.isHome(controller.pos) ? from.volume * 0.8 : 0, t, 0.2);
     fire.pan.pan.setTargetAtTime(from.side, t, 0.2);
     conduct(performance.now());
   }, TICK);

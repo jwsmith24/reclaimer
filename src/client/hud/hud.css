@@ -630,6 +630,11 @@ button.glow {
   font-weight: bold;
   color: var(--gold-bright);
 }
+.quest-banner-name svg {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+}
 .quest-banner-note {
   margin-top: 6px;
   font: italic 17px Georgia, 'Times New Roman', serif;
@@ -2169,6 +2174,28 @@ button.tool {
   opacity: 0;
   visibility: hidden;
 }
+/* Talking to the mage in the middle of a game, it all comes quicker. */
+.dialogue.intro {
+  animation-duration: 0.35s;
+}
+.dialogue.intro.talk .intro-line {
+  animation: intro-line 0.5s ease-out 0.15s forwards;
+}
+.dialogue.intro.talk .intro-who {
+  animation: none;
+  opacity: 1;
+}
+.dialogue.intro.talk .intro-choices {
+  animation: intro-line 0.4s ease-out 0.45s forwards;
+}
+.dialogue-gift {
+  margin: 12px 0 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--gold-bright);
+  opacity: 0;
+  animation: intro-line 0.6s ease-out 0.35s forwards;
+}
 .intro-note {
   margin: 12px auto 0;
   max-width: 440px;
@@ -2277,6 +2304,27 @@ button.tool {
   height: 7px;
   background: #8d8264;
 }
+.compass-goal {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  font-size: 19px;
+  line-height: 22px;
+  padding: 0 4px;
+  color: #ffd45e;
+  /* Over whatever letter it has come to lie on. */
+  background: radial-gradient(closest-side, rgba(12, 10, 8, 0.95) 70%, transparent);
+}
+.compass-goal.aside {
+  opacity: 0.65;
+}
+.goal .tracked-name {
+  color: #ffd45e;
+}
+.goal-way {
+  color: #ffe9b0;
+  font-weight: bold;
+}
 .compass-needle {
   position: absolute;
   bottom: 0;
@@ -2320,6 +2368,13 @@ button.tool {
 .quest-toggle + .waystone-button {
   margin-left: 6px;
   text-shadow: none;
+}
+.waystone-button + .camp-button,
+.quest-toggle + .camp-button {
+  margin-left: 6px;
+}
+.camp-button {
+  border-color: #a8845a;
 }
 .waystone-button.waiting {
   opacity: 0.65;

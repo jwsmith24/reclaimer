@@ -1,16 +1,10 @@
-// Where people walk in and out of camp. The ground is bare there, and little grows.
+// Where people walk from the gate to the woods. The ground is bare there, and little grows.
 import { config } from '../store';
 
 const { zone } = config;
 /** Ways through it, each from one place to the next, and how wide it is on either side. */
 const WAYS: { half: number; way: [x: number, z: number][] }[] = [
-  // Out into the forest, and round to everything from the fire
-  { half: 1.9, way: [[0, -20], [0, -10], [-0.4, 6], [-1.8, 14], [-1.4, 28]] },
-  { half: 1.4, way: [[1, -21], [8, -23.4]] },
-  { half: 1.4, way: [[-1, -21], [-8, -23.4]] },
-  { half: 1.2, way: [[0, -22], [1.4, -29.6]] },
-  { half: 1.1, way: [[0, -24], [-3.6, -29.6]] },
-  { half: 1.3, way: [[-1, -21], [-7.6, -29.2]] },
+  { half: 1.7, way: [[-7.6, -29.2], [-4.4, -24.6], [-1, -18], [0, -10], [-0.4, 6], [-1.8, 14], [-1.4, 28]] },
 ];
 
 /** How bare it is trodden, from 0 to 1. */
@@ -28,10 +22,9 @@ export function trod(x: number, z: number): number {
       most = Math.max(most, Math.min(1, (wide + 0.9 - Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t)) / 1.8));
     }
   }
-  // Round the fire, where everybody ends up
-  for (const s of zone.structures) {
-    const r = s.structure === 'campfire' ? 5 : s.structure === 'shop' ? 3.8 : s.structure === 'map' ? 2.6 : 1.8;
-    most = Math.max(most, Math.min(1, (r - Math.hypot(x - s.x, z - s.z)) / 2.2));
-  }
+  // In front of the gate, where everybody comes out
+  const { gate } = zone;
+  const [gx, gz] = [gate.x + Math.sin(gate.yaw) * 2.5, gate.z + Math.cos(gate.yaw) * 2.5];
+  most = Math.max(most, Math.min(1, (4.6 - Math.hypot(x - gx, z - gz)) / 2.2));
   return most;
 }

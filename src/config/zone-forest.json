@@ -10,11 +10,20 @@
       "hire": "Ah, you’re here about the job. The last three took one look at the gate and remembered they had mothers. What do I call you?",
       "job": "{name}. I’ll try to hold on to that. The work is simple. I open a gate to somewhere that isn’t here, you bring me back a piece of it, and you wipe your boots.",
       "world": "When you’ve passed the interview. It’s called the Thornwood. The trees were old before there was anyone to name them, the wolves are always hungry, and an ogre has moved into the mine.",
-      "why": "Three redcaps, twelve heartwood from the pines that glow as if they’d swallowed a sunset, and eight dark iron from under the ogre. I’ve no use for any of it. I only want to see if you can fetch a thing and not die of it.",
-      "bottle": "That’s all. Here, have a camp. There’s a fire in there, and a tent, and a chest that sticks in the damp. Pull the cork once you’re through, and stand well back. It’s been in there a while.",
-      "gate": "There it is. Mind the step, it’s further than it looks. I’d come with you, but somebody has to hold the gate open, and you don’t know how. Whatever you find, leave it in the crate."
+      "why": "There’s a volcano, and a golem in the volcano, and a core in the golem. I want the core. To reach it you’ll need a grappling hook, and the perfect chain for one is in a crypt not far from here. A wraith is wearing it.",
+      "bench": "One small thing first. My workbench gave way this morning, and nothing gets made here until it’s mended. So start with wood, from any young pine. And wolf pelts, for a coat and a tent. I’m not sending anyone to a wraith in a shirt.",
+      "axe": "You’ll want this. It’s an old axe, and the old pines only laugh at it, but it does for young ones. Try to bring back both halves.",
+      "gate": "There it is. Mind the step, it’s further than it looks. I’d come with you, but somebody has to hold it open, and you don’t know how. Bring me whatever you find. There’s a fire here, and a chest for your things."
     },
-    "answers": { "hire": "That’s me", "job": "When do I start?", "world": "What do I have to do?", "why": "Is that all?", "bottle": "Take the bottle", "gate": "Step through" },
+    "answers": {
+      "hire": "That’s me",
+      "job": "When do I start?",
+      "world": "What do I have to do?",
+      "why": "Where do I start?",
+      "bench": "Wood and pelts. With what?",
+      "axe": "Take the axe",
+      "gate": "I’ll be back"
+    },
     "prompt": "Your name"
   },
   "forest": {
@@ -23,105 +32,45 @@
     "minZ": 0,
     "maxZ": 150
   },
-  "respawnPoint": {
-    "x": 0.6,
-    "z": -24.6
+  "shop": {
+    "name": "The Mage’s Shop",
+    "room": { "minX": -5.1, "maxX": 5.1, "minZ": 596.1, "maxZ": 604.1 },
+    "wake": { "x": 0.3, "z": 599.1, "yaw": 0 },
+    "mage": { "x": -1.75, "z": 602.12, "yaw": 3.1416, "name": "The Mage" },
+    "gate": { "x": 2.6, "z": 603.35, "yaw": 3.1416, "out": 1.9 },
+    "solid": [
+      { "minX": -5.6, "maxX": -0.55, "minZ": 601.0, "maxZ": 604.6 },
+      { "minX": 4.7, "maxX": 5.6, "minZ": 595.6, "maxZ": 597.6 },
+      { "minX": 2.0, "maxX": 4.5, "minZ": 595.6, "maxZ": 596.0 },
+      { "minX": 4.1, "maxX": 5.6, "minZ": 598.05, "maxZ": 599.75, "of": "forge" },
+      { "minX": 3.35, "maxX": 3.95, "minZ": 598.25, "maxZ": 598.85, "of": "forge" },
+      { "minX": -5.85, "maxX": -4.9, "minZ": 595.9, "maxZ": 599.1 }
+    ]
   },
   "structures": [
-    {
-      "id": "campfire",
-      "structure": "campfire",
-      "x": 0,
-      "z": -20.5,
-      "name": "Campfire",
-      "camp": true
-    },
-    {
-      "id": "stash",
-      "structure": "stash",
-      "x": 1.6,
-      "z": -30.8,
-      "yaw": -0.1,
-      "name": "Camp Chest",
-      "camp": true
-    },
+    { "id": "campfire", "structure": "campfire", "x": 4.95, "z": 596.7, "name": "Hearth", "yaw": -1.5708 },
+    { "id": "stash", "structure": "stash", "x": 1.2, "z": 596.15, "name": "Your Chest", "yaw": 0 },
     {
       "id": "forge",
       "structure": "shop",
-      "x": 9.4,
-      "z": -23.6,
-      "yaw": -1.5708,
+      "x": 4.6,
+      "z": 598.9,
       "name": "Forge",
-      "build": {
-        "does": "Makes iron tools, weapons and armor. You need an Iron Axe to chop old pines.",
-        "cost": {
-          "ore": 8,
-          "wood": 6
-        }
-      },
-      "work": {
-        "stand": {
-          "x": 8.3,
-          "z": -22.9
-        },
-        "face": {
-          "x": 9.3,
-          "z": -22.9
-        }
-      }
+      "yaw": -1.5708,
+      "build": { "does": "Makes iron tools, weapons and armor. You need an Iron Axe to chop old pines.", "cost": {"ore": 8, "wood": 6} },
+      "work": { "stand": {"x": 2.65, "z": 598.55}, "face": {"x": 3.65, "z": 598.55} }
     },
     {
       "id": "workbench",
       "structure": "shop",
-      "x": -9.4,
-      "z": -23.4,
-      "yaw": 1.5708,
+      "x": -4.95,
+      "z": 597.5,
       "name": "Workbench",
-      "build": {
-        "does": "Makes wolfhide gear, bags, bows and arrows.",
-        "cost": {
-          "wood": 8,
-          "ore": 2
-        }
-      },
-      "work": {
-        "stand": {
-          "x": -8.7,
-          "z": -23.4
-        },
-        "face": {
-          "x": -9.8,
-          "z": -23.4
-        }
-      }
+      "yaw": 1.5708,
+      "build": { "does": "Makes wolfhide gear, bags, bows and arrows.", "repair": true, "cost": {"wood": 8} },
+      "work": { "stand": {"x": -4.25, "z": 597.5}, "face": {"x": -5.35, "z": 597.5} }
     },
-    {
-      "id": "map",
-      "structure": "map",
-      "x": -3.8,
-      "z": -31.2,
-      "yaw": 0.12,
-      "name": "Map Table",
-      "camp": true
-    },
-    {
-      "id": "tent",
-      "structure": "tent",
-      "x": 5.6,
-      "z": -30.6,
-      "yaw": -0.5,
-      "name": "Tent",
-      "camp": true
-    },
-    {
-      "id": "crate",
-      "structure": "crate",
-      "x": -10.9,
-      "z": -27.6,
-      "yaw": 0.9,
-      "name": "Crate for the Mage",
-      "camp": true
-    }
+    { "id": "map", "structure": "map", "x": -1.6, "z": 596.5, "name": "Map Table", "yaw": 0 }
   ],
   "nodes": [
     {
@@ -604,57 +553,13 @@
     "revealRadius": 16
   },
   "town": {
-    "name": "Your Camp",
+    "name": "The Clearing",
     "minX": -14,
     "maxX": 14,
     "minZ": -34,
     "maxZ": -9,
-    "pass": {
-      "minX": -7,
-      "maxX": 7,
-      "minZ": -10,
-      "maxZ": 1
-    },
-    "trees": [
-      {
-        "x": -12.6,
-        "z": -32.4,
-        "r": 0.6
-      },
-      {
-        "x": 12.4,
-        "z": -32.6,
-        "r": 0.6
-      },
-      {
-        "x": -12.8,
-        "z": -10.6,
-        "r": 0.6
-      }
-    ],
-    "solid": [
-      {
-        "minX": -10.3,
-        "maxX": -9.35,
-        "minZ": -25,
-        "maxZ": -21.8,
-        "of": "workbench"
-      },
-      {
-        "minX": 9.75,
-        "maxX": 11.4,
-        "minZ": -25.65,
-        "maxZ": -23.95,
-        "of": "forge"
-      },
-      {
-        "minX": 9.0,
-        "maxX": 9.6,
-        "minZ": -23.2,
-        "maxZ": -22.6,
-        "of": "forge"
-      }
-    ]
+    "pass": { "minX": -7, "maxX": 7, "minZ": -10, "maxZ": 1 },
+    "trees": [{"x": -12.6, "z": -32.4, "r": 0.6}, {"x": 12.4, "z": -32.6, "r": 0.6}, {"x": -12.8, "z": -10.6, "r": 0.6}]
   },
   "camps": [
     {
@@ -762,6 +667,13 @@
         }
       ],
       "goblins": [
+        {
+          "id": "raiders-brute",
+          "type": "brute",
+          "x": 56.8,
+          "z": 89.4,
+          "yaw": 3.3
+        },
         {
           "id": "raiders-0",
           "x": 54.2,
@@ -875,30 +787,18 @@
       }
     }
   ],
-  "bottle": {
-    "name": "Camp in a Bottle",
-    "seconds": 1.2,
-    "up": "Your camp is up. You heal by the fire, and wake here when you die.",
-    "down": "Your camp is back in its bottle, with everything in it."
-  },
   "gate": {
     "x": -8.4,
     "z": -30.2,
     "yaw": 0.7,
     "out": 5.5,
     "name": "The Mage’s Gate",
-    "seconds": 1.8,
-    "campFirst": "Put your camp back in its bottle first, at the campfire",
-    "opens": "The heartwood holds the gate open wider. It goes on to somewhere hot now."
+    "seconds": 1.8
   },
   "order": {
-    "parcel": {
-      "x": -6.2,
-      "z": -27.4,
-      "yaw": 0.35,
-      "name": "Crate from the Mage",
-      "seconds": 1.6,
-      "coming": "A crate is coming through the gate. Open it."
+    "asks": {
+      "idle": "Anything for me? I’ll take it a piece at a time, if I must.",
+      "ready": "Your pack’s heavier than it was. Is that for me?"
     },
     "thanks": "That’s everything, and you’re alive. The job’s yours. No new orders yet, so have a look around.",
     "lines": [
@@ -920,7 +820,7 @@
         "gift": "Restless Hammer",
         "flag": "orderFilled",
         "note": "Good wood. This hammer won’t hold still, so it may as well help.",
-        "brings": "It swings along with you at the forge. Forging takes 1 fewer hit. New recipe: Dark Iron Blade. The gate now goes on to a volcano."
+        "brings": "It swings along with you at the forge. Forging takes 1 fewer hit. New recipe: Dark Iron Blade. The gate now goes to a volcano too."
       },
       {
         "material": "darkIron",

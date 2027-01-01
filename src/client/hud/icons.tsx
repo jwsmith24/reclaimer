@@ -228,8 +228,6 @@ const bottle = (fill: string, light: string) =>
       <rect x="9.9" y="2" width="4.2" height="4.4" rx="0.8" fill="#9a6b42" />
     </g>,
   );
-/** The one with your camp in it. */
-export const CampBottleIcon = bottle('#6f9a4a', '#ffd27a');
 /** Its throat open, and always thirsty. */
 export const FlaskIcon = draw(
   <g stroke={INK} strokeWidth="0.9">
@@ -330,14 +328,6 @@ export const DoorIcon = draw(
     <path d="M10 5 V22 M14 5 V22" stroke="#432a15" fill="none" />
     <path d="M6 10.6 H11 M6 17.6 H11" stroke="#9aa1a8" strokeWidth="1.6" />
     <circle cx="15.8" cy="14.4" r="1.1" fill="#c79a45" />
-  </g>,
-);
-export const TombIcon = draw(
-  <g stroke={INK} strokeWidth="0.9">
-    <path d="M8.4 1.6 H15.6 L19.4 7.6 L16.4 22.4 H7.6 L4.6 7.6 Z" fill="#85847d" />
-    <path d="M9.4 3.6 H14.6 L17.2 8 L14.9 20.4 H9.1 L6.8 8 Z" fill="#a09f96" />
-    <path d="M12 6 V16.4 M9.2 9.4 H14.8" stroke="#4f4e49" strokeWidth="1.9" />
-    <path d="M7.4 11.6 L9.4 13.6 L8.6 15.6" stroke="#5d6b48" fill="none" />
   </g>,
 );
 const pickaxe = (head: string) =>
@@ -585,3 +575,77 @@ export const CloverIcon = draw(
     <path d="M12 12 C9 13 7.4 18 10 17.6 C12 17.4 12.4 15 12 12 Z" fill="#4f8434" />
   </g>,
 );
+
+export function LensIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <circle cx="12" cy="12" r="7.5" fill="#c9a45a" opacity="0.45" />
+      <circle cx="12" cy="12" r="7.5" fill="none" stroke="#a9834a" strokeWidth="2.6" />
+      <path d="M8.5 11 A4.5 4.5 0 0 1 12 7.8" fill="none" stroke="#fff2cf" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M19 9.5 L22 8.6 M19 14.5 L22 15.4" stroke="#a9834a" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function TentIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M12 5 L21.5 20 H2.5 Z" fill="#a8845a" />
+      <path d="M12 5 L15.5 20 H8.5 Z" fill="#3a2a1c" />
+      <path d="M12 5 L10.6 2.8 M12 5 L13.4 2.8" stroke="#6f4f30" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function VaseIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M9 3 H15 L14 7 C18.5 9.5 19 15 15.5 21 H8.5 C5 15 5.5 9.5 10 7 Z" fill="#4f7f86" />
+      <path d="M6.9 12 C10 14 14 14 17.1 12" fill="none" stroke="#e2d6b8" strokeWidth="1.6" />
+      <path d="M8.6 3 H15.4" stroke="#8fb6ba" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** The same lantern before there is anything in it. */
+export function LanternFrameIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M8.5 6 A3.5 3.5 0 0 1 15.5 6" fill="none" stroke="#8d8577" strokeWidth="1.7" />
+      <path d="M8 7.5 H16 M7 19.5 H17 M8.5 7.5 L7.8 19 M15.5 7.5 L16.2 19 M12 7.5 V19" fill="none" stroke="#9aa0a6" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function LanternIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M8.5 6 A3.5 3.5 0 0 1 15.5 6" fill="none" stroke="#8d8577" strokeWidth="1.7" />
+      <path d="M7 6.5 H17 L16 9 H8 Z M6.5 19 H17.5 V21.5 H6.5 Z" fill="#6f675b" />
+      <rect x="8" y="9" width="8" height="10" fill="#ffb845" opacity="0.5" />
+      <path d="M12 10.5 C14.6 13.4 14.2 17 12 17 C9.8 17 9.4 13.4 12 10.5" fill="#ffe9a8" />
+      <path d="M8 9 V19 M16 9 V19" stroke="#6f675b" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+export function FlashIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M12 1.5 V5 M12 19 V22.5 M1.5 12 H5 M19 12 H22.5 M4.6 4.6 L7 7 M17 17 L19.4 19.4 M19.4 4.6 L17 7 M7 17 L4.6 19.4" stroke="#ffc65c" strokeWidth="1.9" strokeLinecap="round" />
+      <circle cx="12" cy="12" r="4.6" fill="#fff0bf" stroke="#ffb845" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+export function ChainIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <g fill="none" stroke="#9fd0e6" strokeWidth="2.1">
+        <rect x="2.6" y="4" width="8.4" height="5" rx="2.5" transform="rotate(45 6.8 6.5)" />
+        <rect x="7.8" y="9.3" width="8.4" height="5" rx="2.5" transform="rotate(45 12 11.8)" />
+        <rect x="13" y="14.6" width="8.4" height="5" rx="2.5" transform="rotate(45 17.2 17.1)" />
+      </g>
+    </svg>
+  );
+}

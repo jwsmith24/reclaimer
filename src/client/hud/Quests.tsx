@@ -1,11 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { canFellOldTrees, stockOf } from '../../core/interact';
+import { fillable, isMet, listOpen, QUESTS } from '../../core/quests';
 import { perksOf, pickTier } from '../../core/skills';
 import type { Material, StructureEntity } from '../../core/types';
-import { GIFT } from '../scene/delivery';
-import { config, gameStore, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
-import { useLostPacks, whereabouts } from '../chart';
-import { MAT_ICON, MAT_NAME, partsOf, WaystoneButton } from './Frames';
+import { config, gameStore, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi, world } from '../store';
+import { goalOf, useLostPacks, wayTo, whereabouts } from '../chart';
+import { MAT_ICON, MAT_NAME, CampButton, WaystoneButton } from './Frames';
 import { perkShown, SKILL_ICON } from './Skills';
 
 const BANNER_MS = 3800;
@@ -13,7 +13,7 @@ interface Banner {
   key: string;
   heading: string;
   name: string;
-  /** What the mage wrote to go with it. */
+  /** What the mage says to go with it. */
   note?: string;
   step?: string;
   icon?: ReactNode;
@@ -34,22 +34,43 @@ export function QuestBanner() {
     () =>
       onGameEvent((e) => {
         const add = (b: Banner) => setWaiting((w) => [...w, b]);
-        const { order, structures } = config.zone;
+        const { structures } = config.zone;
         if (e.type === 'skillUp') {
           const { name } = config.skills.skills[e.skill];
           const s = gameStore.get()!;
           const brings = perksOf(e.skill, config).filter((x) => x.level === e.level);
           return add({ key: `${e.skill} ${e.level}`, heading: 'Level up!', name: `${name} ${e.level}`, icon: SKILL_ICON[e.skill], brings: brings.map((x) => perkShown(x, s)) });
         }
-        if (e.type === 'parcelOpened') {
-          const { gift, note, brings } = order.lines.find((l) => l.material === e.material)!;
-          // The gift itself is to be seen first.
-          return void setTimeout(add, GIFT.goes, { key: `order ${e.material}`, heading: e.all ? 'You got the job' : 'From the mage', name: gift, note, step: brings });
+        if (e.type === 'questStarted') {
+          const { title, starts } = config.quests[e.quest];
+          return add({ key: `start ${e.quest}`, heading: 'New quest', name: title, step: starts });
+        }
+        if (e.type === 'built' && e.structureId === 'workbench') {
+          const s = gameStore.get()!;
+          const more = s.quests.bench === 'active' && !isMet(s, localPlayer(s)!, config, 'bench') ? 'Now make a Wolfhide Jerkin at it' : undefined;
+          return add({ key: 'built workbench', heading: 'Repaired', name: structures.find((x) => x.id === 'workbench')!.name, step: more });
         }
         if (e.type === 'built') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
       }),
     [],
   );
+  // He has said it all already, unless nobody let him.
+  const first = useUi((u) => u.firstTrip);
+  useEffect(() => {
+    if (!first) return;
+    const { title } = config.quests.bench;
+    setWaiting((w) => [...w, { key: 'bench', heading: 'First things first', name: title, icon: MAT_ICON.pelt, step: 'Go through the gate, and follow the ◆ on your compass' }]);
+  }, [first]);
+  // Done, all but telling him. Not while he is being told, and not about what was so before the page was opened.
+  const ready = useGame((s) => QUESTS.find((q) => s.quests[q] === 'active' && isMet(s, localPlayer(s)!, config, q)) ?? '');
+  const before = useRef(ready);
+  useEffect(() => {
+    if (ready === before.current) return;
+    before.current = ready;
+    if (!ready || uiStore.get().panel?.kind === 'talk') return;
+    const { title, found } = config.quests[ready];
+    setWaiting((w) => [...w, { key: `ready ${ready}`, heading: 'Ready to hand in', name: title, step: `${found ? `${found} ` : ''}Talk to the mage in his shop` }]);
+  }, [ready]);
   // Cut short by opening something, it has still been seen, and doesn't come back.
   useEffect(() => {
     if (busy) setWaiting((w) => w.filter((b) => !b.shown));
@@ -83,33 +104,21 @@ export function QuestBanner() {
   );
 }
 
-/** What there is to do before anything else. After that it is up to the player. */
-function BottleHint() {
-  const up = useGame((s) => s.flags.campUp);
-  const open = useGame((s) => s.flags.volcanoOpen);
-  if (up) return null;
+/** Where the story goes next, and which way that is. */
+function GoalHint() {
+  // Put together as text, so that it is only drawn again when what it says changes.
+  const said = useGame((s) => {
+    const g = goalOf(s);
+    const from = localPlayer(s)!.pos;
+    return g && JSON.stringify([g.title, g.step, wayTo(g, from)]);
+  });
+  if (!said) return null;
+  const [title, step, way] = JSON.parse(said) as string[];
   return (
-    <div className="tracked">
-      <div className="tracked-name">Set Up Your Camp</div>
-      <div className="tracked-step">Open the mage’s bottle in this clearing{open && ', or take it through his gate'}</div>
-    </div>
-  );
-}
-
-/** The parts of the camp still to be put up, each with what it takes. */
-function CampHint() {
-  const up = useGame((s) => s.flags.campUp);
-  const left = useGame((s) => config.zone.structures.filter((x) => x.build && (s.entities[x.id] as StructureEntity).unbuilt).map((x) => x.id).join());
-  if (!up || !left) return null;
-  const sites = config.zone.structures.filter((x) => left.split(',').includes(x.id));
-  return (
-    <div className="tracked">
-      <div className="tracked-name">Add to Your Camp</div>
-      {sites.map((x) => (
-        <div key={x.id} className="tracked-step">
-          {x.name}: {partsOf(x.build!.cost)}
-        </div>
-      ))}
+    <div className="tracked goal">
+      <div className="tracked-name">◆ {title}</div>
+      {way && <div className="goal-way">{way}</div>}
+      <div className="tracked-step">{step}</div>
     </div>
   );
 }
@@ -118,7 +127,7 @@ function CampHint() {
 function OrderHint() {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
-  if (!s.flags.campUp) return null;
+  if (!listOpen(s)) return null;
   const forge = !(s.entities.forge as StructureEntity).unbuilt;
   const makeFirst = (tool: string) => (forge ? `Make ${tool} at the forge` : 'Build a forge');
   const steps: Partial<Record<Material, string>> = {
@@ -127,6 +136,7 @@ function OrderHint() {
     darkIron: !s.flags.ogreDefeated ? 'Kill the ogre to open the mine' : pickTier(p, config) < config.nodes.darkIron.pickTier! ? makeFirst('an Iron Pickaxe') : 'Mine it deep in the old mine',
   };
   const left = config.zone.order.lines.filter((l) => (s.sent[l.material] ?? 0) < l.count);
+  const full = new Set(fillable(s, p, config).map((f) => f.material));
   if (!left.length) return null;
   return (
     <div className="tracked">
@@ -137,7 +147,7 @@ function OrderHint() {
           <span className="tracked-count">
             {s.sent[l.material] ?? 0}/{l.count}
           </span>
-          <div className="dim">{steps[l.material]}</div>
+          <div className="dim">{full.has(l.material) ? 'Take it to the mage' : steps[l.material]}</div>
         </div>
       ))}
     </div>
@@ -148,9 +158,9 @@ function OrderHint() {
 function BeyondHint() {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
-  if (!s.flags.volcanoOpen || !s.flags.campUp || stockOf(s, p, 'ember')) return null;
+  if (!s.flags.volcanoOpen || stockOf(s, p, 'ember')) return null;
   const able = pickTier(p, config) >= config.nodes.ember.pickTier!;
-  if (s.zone === 'volcano')
+  if (world.zoneAt(p.pos) === 'volcano')
     return (
       <div className="tracked">
         <div className="tracked-name">The Volcano</div>
@@ -161,33 +171,19 @@ function BeyondHint() {
   return (
     <div className="tracked">
       <div className="tracked-name">Beyond the Gate</div>
-      <div className="tracked-step">Pack up the camp at the fire, then step through the gate</div>
-    </div>
-  );
-}
-
-/** A crate from the mage is waiting. */
-function ParcelHint() {
-  const waiting = useGame((s) => s.parcels.length > 0);
-  if (!waiting) return null;
-  return (
-    <div className="tracked">
-      <div className="tracked-name">{config.zone.order.parcel.name}</div>
-      <div className="tracked-step">Open it by the gate</div>
+      <div className="tracked-step">The gate in the shop goes to the volcano now</div>
     </div>
   );
 }
 
 /** All of it in one small button, for a phone: what has been sent, and a red cross for a lost pack. */
 function TrackerButton({ open, toggle }: { open: boolean; toggle: () => void }) {
-  const up = useGame((s) => s.flags.campUp);
+  const up = useGame(listOpen);
   const sent = useGame((s) => s.sent);
-  const building = useGame((s) => config.zone.structures.some((x) => x.build && (s.entities[x.id] as StructureEntity).unbuilt));
   const lost = useLostPacks().length > 0;
-  const parcel = useGame((s) => s.parcels.length > 0);
   const left = config.zone.order.lines.filter((l) => (sent[l.material] ?? 0) < l.count);
-  // Until the camp is up there is only the one thing to do, which is always spelled out.
-  if (!lost && (!up || (!left.length && !building && !parcel))) return null;
+  // Until the first trip is done with there is only the one thing to do, which is always spelled out.
+  if (!lost && (!up || !left.length)) return null;
   return (
     <button className="tracker-button" aria-expanded={open} aria-label="To do" onClick={toggle}>
       {up &&
@@ -214,14 +210,13 @@ export function QuestTracker() {
         Skills (K)
       </button>
       {!touch && <WaystoneButton />}
+      {!touch && <CampButton />}
       {touch && <TrackerButton open={open} toggle={() => setOpened(!opened)} />}
-      <BottleHint />
+      <GoalHint />
       {open && (
         <>
-          <ParcelHint />
           <BeyondHint />
           <OrderHint />
-          <CampHint />
           <PackHint />
         </>
       )}

@@ -1,9 +1,9 @@
-"""Builds the back room of the mage's shop, where a new game begins. Run from the repo root:
+"""Builds the back room of the mage's shop, which is home. Run from the repo root:
 
     uv run --python 3.13 --with bpy==5.3.1 --with numpy art/shop.py
 
-Writes public/models/shop/*.glb: the room, and apart from it what shines by itself, and the bottle he gives you. The gate in the room is the one at
-camp (art/outpost.py), and src/client/scene/Shop.tsx puts it there. Points are in the room's own axes: the counter and
+Writes public/models/shop/*.glb: the room, and apart from it what shines by itself, the forge that is built in it, and what a flask has
+besides glass. src/client/scene/Shop.tsx puts the rest of the furniture in it (art/outpost.py), and the gate. Points are in the room's own axes: the counter and
 the gate are toward +front. Same rules as the rest: meters, vertex colors, seeded.
 """
 import math
@@ -174,49 +174,128 @@ def room():
         glow.log(G(x, y - 0.11, zz), G(x, y + 0.11, zz), 0.070, 0.070, (1.35, 0.72, 0.24), 9, 0, 2, (1.5, 0.9, 0.35))
     ship(b, G(3.4, 3.35, 0.2))
 
-    # Against the wall across from the counter: a rack of tools for the job
+    # Against the back wall: a rack of tools for the job
     for y in (0.7, 1.6):
-        b.box(G(X - 0.12, y, -3.4), G(X - 0.12, y, -0.6), 0.08, 0.10, WOOD, 5)
-    for k in range(6):
-        zz = -3.2 + k * 0.46
-        b.log(G(X - 0.36, 0.05, zz), G(X - 0.17, 1.72, zz), 0.022, 0.019, SAWN, 6, 0.05, 2)
+        b.box(G(2.15, y, Z0 + 0.12), G(4.35, y, Z0 + 0.12), 0.10, 0.08, WOOD, 5)
+    for k in range(5):
+        x = 2.4 + k * 0.43
+        b.log(G(x, 0.05, Z0 + 0.36), G(x, 1.72, Z0 + 0.17), 0.022, 0.019, SAWN, 6, 0.05, 2)
         if k % 2:
-            b.box(G(X - 0.18, 1.66, zz - 0.26), G(X - 0.18, 1.66, zz + 0.26), 0.04, 0.05, IRON, 4)
+            b.box(G(x - 0.26, 1.66, Z0 + 0.18), G(x + 0.26, 1.66, Z0 + 0.18), 0.05, 0.04, IRON, 4)
         else:
-            b.box(G(X - 0.18, 1.62, zz), G(X - 0.18, 1.62, zz + 0.20), 0.03, 0.17, IRON, 2, 0, 1.25)
+            b.box(G(x, 1.62, Z0 + 0.18), G(x + 0.20, 1.62, Z0 + 0.18), 0.17, 0.03, IRON, 2, 0, 1.25)
+    hearth(b, rnd)
     b.occlude(floor=0.40, reach=1.7)
     b.export(OUT, "room")
     glow.export(OUT, "glow")
 
 
-def bottle():
-    """A camp in a bottle, the size of a big apple. The glass is drawn by the game (src/client/scene/Bottle.tsx), which also lights the fire. Its foot is at the origin."""
-    b, rnd = Builder(), random.Random(3)
-    turf, cloth = (0.060, 0.090, 0.030), of("cloth", (0.300, 0.255, 0.180))
-    ball(b, G(0, 0.062, 0), 0.098, turf, rnd, 0.24, 0.25, 6, 18)
-    ball(b, G(0, 0.050, 0), 0.090, (0.075, 0.055, 0.038), rnd, 0.42, 0.15, 6, 16)
-    # The tent, open at the front, and the fire laid before it
-    x0, z0 = -0.030, -0.018
+def courses(b, rnd, at, w, d, y0, y1, color, taper=0.0):
+    """Stones laid in rows, each row breaking the joints of the last. `at` takes how far along, how high and how far out."""
+    row, y = 0, y0
+    while y < y1 - 0.05:
+        h = min(rnd.uniform(0.17, 0.23), y1 - y)
+        k = (y - y0) / max(0.01, y1 - y0)
+        half, deep = w / 2 * (1 - taper * k), d * (1 - taper * k)
+        x = -half
+        first = True
+        while x < half - 0.02:
+            long = rnd.uniform(0.24, 0.40) * (0.55 if first and row % 2 else 1)
+            long = long if half - x - long > 0.12 else half - x
+            c = at(x + long / 2, y + h / 2, deep / 2)
+            e = at(x + long / 2 + 1, y + h / 2, deep / 2) - c
+            b.block(c, (long * 0.97, deep, h * 0.96), shade(color(y), rnd.uniform(0.75, 1.2)), rnd, math.atan2(e.y, e.x) + rnd.uniform(-0.03, 0.03), 0.05)
+            x += long
+            first = False
+        y += h
+        row += 1
+
+
+def hearth(b, rnd):
+    """A fireplace with a pot over it, in the corner by the tools. The fire is the game's."""
+    zc, soot = -3.3, (0.016, 0.014, 0.013)
+    at = lambda w, y, out: G(X - 0.03 - out, y, zc + w)
+    smoked = lambda y: mix(STONE, soot, 0.45 * max(0, 1 - y / 1.4))
     for s in (-1, 1):
-        q = [G(x0 + s * 0.042, 0.080, z0 + 0.036), G(x0 + s * 0.042, 0.080, z0 - 0.044), G(x0, 0.146, z0 - 0.040), G(x0, 0.146, z0 + 0.040)]
-        n = (q[1] - q[0]).cross(q[2] - q[0]) * -s
-        b.add(q, [cloth, cloth, shade(cloth, 1.2), shade(cloth, 1.2)], [n] * 4, [(0, 1, 2, 3)])
-    b.add([G(x0 - 0.042, 0.080, z0 - 0.043), G(x0 + 0.042, 0.080, z0 - 0.043), G(x0, 0.146, z0 - 0.040)], [shade(cloth, 0.6)] * 3, [G(0, 0, -1)] * 3, [(0, 1, 2)])
+        courses(b, rnd, lambda w, y, out, s=s: at(s * 0.68 + w, y, out), 0.34, 0.80, 0, 1.24, smoked)
+    courses(b, rnd, at, 1.04, 0.14, 0, 1.3, lambda y: mix(STONE, soot, 0.8))
+    b.box(at(-0.95, 1.33, 0.44), at(0.95, 1.33, 0.44), 0.94, 0.20, shade(WOOD, 0.8), 8, 0.014)
+    courses(b, rnd, at, 1.60, 0.72, 1.43, H - 0.05, lambda y: STONE, 0.28)
+    # What it stands on, and out into the room so that no spark gets to the boards
+    for k in range(4):
+        b.block(at(-0.66 + k * 0.44, 0.02, 0.62), (1.10, 0.43, 0.09), shade(STONE, rnd.uniform(0.7, 1)), rnd, rnd.uniform(-0.03, 0.03), 0.04)
+    # Three logs burning down, in their ash
+    ball(b, at(0, 0.06, 0.42), 0.34, (0.060, 0.056, 0.052), rnd, 0.16, 0.2, 5, 12)
+    for a, y in ((0.3, 0.13), (2.2, 0.14), (1.25, 0.23)):
+        dx, dz = math.cos(a) * 0.30, math.sin(a) * 0.22
+        b.log(at(-dx, y, 0.42 - dz), at(dx, y + 0.03, 0.42 + dz), 0.062, 0.055, soot, 7, 0.25, 3, (0.30, 0.075, 0.014))
+    # The pot, on a hook from an iron arm
+    b.tube([at(0.46, 0.15, 0.40), at(0.46, 1.10, 0.40), at(0.40, 1.15, 0.40), at(-0.05, 1.15, 0.42)], [0.016] * 4, 6, IRON)
+    b.tube([at(0, 1.16, 0.42), at(0, 0.95, 0.42)], [0.008, 0.008], 5, IRON)
+    b.tube([at(math.cos(a) * 0.19, 0.74 + math.sin(a) * 0.22, 0.42) for a in [q / 10 * math.pi for q in range(11)]], [0.008] * 11, 5, IRON)
+    b.tube([at(0, y, 0.42) for y in (0.44, 0.47, 0.56, 0.68, 0.74, 0.76)], [0.06, 0.14, 0.20, 0.205, 0.175, 0.195], 14, IRON)
+    b.log(at(0, 0.70, 0.42), at(0, 0.72, 0.42), 0.172, 0.172, (0.105, 0.060, 0.028), 14, 0, 1)
+    b.log(at(0.05, 0.72, 0.44), at(0.16, 1.02, 0.52), 0.011, 0.015, SAWN, 6, 0, 1)
+    # On the mantel: a mug, a candle end, and a row of pans nobody has washed
+    b.log(at(-0.66, 1.43, 0.82), at(-0.66, 1.56, 0.82), 0.05, 0.055, BRASS, 10, 0, 1)
+    jar(b, Builder(), random.Random(4), at(0.60, 1.43, 0.82))
+    jar(b, Builder(), random.Random(9), at(0.42, 1.43, 0.83), 0.8)
+    # And wood for it, up against the side
+    for k, (w, y) in enumerate(((1.02, 0.08), (1.20, 0.08), (1.11, 0.23))):
+        b.log(at(w, y, 0.10), at(w + rnd.uniform(-0.02, 0.02), y, 0.66), 0.082, 0.078, shade(WOOD, 0.8), 8, 0.2, 2)
+
+
+def forge():
+    """What is built of ore and wood: a hearth of stone as high as the hip, with a hood over it, and an anvil on a stump before it. The wall is behind it, and the front is toward +front."""
+    b, rnd = Builder(), random.Random(21)
+    soot, steel = (0.018, 0.016, 0.015), of("metal", (0.150, 0.145, 0.140))
+    at = lambda w, y, out: G(w, y, -0.97 + out)
+    courses(b, rnd, at, 1.50, 0.98, 0, 0.74, lambda y: STONE)
+    # A rim of stones round the coals
     for s in (-1, 1):
-        b.tube([G(x0 + s * 0.048, 0.076, z0 + 0.038), G(x0 - s * 0.006, 0.154, z0 + 0.041)], [0.0020, 0.0016], 5, WOOD)
-    for k in range(5):
-        a = k * 1.26
-        b.tube([G(0.040 + math.cos(a) * 0.016, 0.082, 0.032 + math.sin(a) * 0.016), G(0.040, 0.092, 0.032)], [0.0035, 0.0030], 5, WOOD)
-    # A chest, and two pines
-    b.box(G(0.012, 0.090, -0.042), G(0.038, 0.090, -0.036), 0.016, 0.016, SAWN, 1)
-    for x, z, h in ((0.056, -0.024, 0.070), (-0.068, 0.030, 0.052)):
-        b.tube([G(x, 0.075, z), G(x, 0.090, z)], [0.004, 0.003], 5, WOOD)
         for k in range(3):
-            b.tube([G(x, 0.084 + k * h * 0.26, z), G(x, 0.084 + k * h * 0.26 + h * 0.42, z)], [0.020 - 0.005 * k, 0.001], 8, (0.030, 0.062, 0.030))
-    b.log(G(0, 0.232, 0), G(0, 0.282, 0), 0.026, 0.031, CUT, 12, 0.06, 2)
-    for k in range(2):
-        b.tube([G(math.cos(a) * 0.037, 0.224 + k * 0.007, math.sin(a) * 0.037) for a in [q / 16 * math.tau for q in range(17)]], [0.0042] * 17, 5, ROPE)
-    b.export(OUT, "bottle")
+            b.block(at(s * 0.66, 0.80, 0.17 + k * 0.32), (0.18, 0.31, 0.16), shade(mix(STONE, soot, 0.35), rnd.uniform(0.8, 1.15)), rnd, rnd.uniform(-0.05, 0.05), 0.06)
+    for k in range(4):
+        b.block(at(-0.49 + k * 0.325, 0.78, 0.90), (0.31, 0.16, 0.12), shade(mix(STONE, soot, 0.3), rnd.uniform(0.8, 1.15)), rnd, rnd.uniform(-0.05, 0.05), 0.06)
+    b.block(at(0, 0.76, 0.48), (1.20, 0.72, 0.08), soot, rnd, 0, 0.05)
+    for _ in range(60):
+        a, r = rnd.uniform(0, math.tau), math.sqrt(rnd.random())
+        hot = max(0, 0.75 - r) * rnd.random()
+        ball(b, at(math.cos(a) * r * 0.50, 0.825 + 0.05 * (1 - r), 0.46 + math.sin(a) * r * 0.30), rnd.uniform(0.035, 0.06), mix(soot, (0.42, 0.085, 0.012), hot), rnd, 0.8, 0.5, 3, 5)
+    # The hood, of sheet iron gone brown, on two posts and up into a flue
+    rust = of("metal", (0.120, 0.078, 0.054))
+    def hood(u, v):
+        t = u * 3
+        half, deep = 0.80 - 0.50 * v, 0.92 - 0.50 * v
+        w, out = (-half, deep * t) if t < 1 else (-half + 2 * half * (t - 1), deep) if t < 2 else (half, deep * (3 - t))
+        return at(w, 1.72 + 0.86 * v, out)
+    b.sheet(hood, 24, 5, lambda u, v: shade(mix(rust, soot, 0.5 * (1 - v)), 0.85 + 0.3 * abs(math.sin(u * 19))), 0.3)
+    b.tube([at(w, 1.72, out) for w, out in ((-0.80, 0.02), (-0.80, 0.92), (0.80, 0.92), (0.80, 0.02))], [0.022] * 4, 5, IRON)
+    b.box(at(0, 2.55, 0.21), at(0, 4.45, 0.21), 0.56, 0.38, rust, 6, 0.004)
+    for s in (-1, 1):
+        b.tube([at(s * 0.72, 0.85, 0.88), at(s * 0.74, 1.73, 0.90)], [0.018, 0.018], 6, IRON)
+    # Tongs and a poker on the rail
+    for w, long in ((-0.34, 0.50), (-0.18, 0.44), (0.30, 0.56)):
+        b.tube([at(w, 1.73, 0.945), at(w, 1.73 - long, 0.95)], [0.011, 0.009], 5, IRON)
+        b.tube([at(w + 0.03, 1.73, 0.945), at(w + 0.012, 1.73 - long, 0.96)], [0.010, 0.008], 5, IRON)
+    # Bellows at its side
+    b.box(at(0.88, 0.62, 0.26), at(0.88, 0.62, 0.84), 0.20, 0.035, WOOD, 3, 0.01)
+    b.box(at(0.88, 0.80, 0.24), at(0.88, 0.92, 0.84), 0.20, 0.035, WOOD, 3, 0.01)
+    for k in range(3):
+        b.box(at(0.88, 0.66 + k * 0.05, 0.28), at(0.88, 0.68 + k * 0.07, 0.82), 0.17 + 0.03 * (k == 1), 0.045, of("leather", (0.075, 0.042, 0.026)), 3, 0.01)
+    b.tube([at(0.88, 0.70, 0.26), at(0.80, 0.78, 0.20), at(0.55, 0.82, 0.30)], [0.03, 0.026, 0.02], 7, IRON)
+    b.box(at(0.88, 0.0, 0.55), at(0.88, 0.61, 0.55), 0.10, 0.12, WOOD, 3, 0.01)
+    # The anvil, on a stump with a hoop round it. Its horn points the way the smith's left hand does.
+    ax, az = -0.35, 0.95
+    b.log(G(ax, 0, az), G(ax, 0.56, az), 0.29, 0.26, shade(WOOD, 0.9), 12, 0.12, 4)
+    b.tube([G(ax + math.cos(q / 14 * math.tau) * 0.282, 0.44, az + math.sin(q / 14 * math.tau) * 0.282) for q in range(15)], [0.016] * 15, 5, IRON)
+    b.box(G(ax - 0.17, 0.60, az), G(ax + 0.17, 0.60, az), 0.26, 0.08, IRON, 2, 0.004)
+    b.box(G(ax, 0.63, az), G(ax, 0.80, az), 0.20, 0.13, IRON, 2, 0.004)
+    b.box(G(ax - 0.20, 0.865, az), G(ax + 0.24, 0.865, az), 0.17, 0.15, mix(IRON, steel, 0.4), 3, 0.004)
+    b.box(G(ax - 0.19, 0.943, az), G(ax + 0.23, 0.943, az), 0.15, 0.014, steel, 2)
+    b.tube([G(ax - 0.19, 0.875, az), G(ax - 0.30, 0.895, az), G(ax - 0.42, 0.925, az)], [0.066, 0.046, 0.008], 9, mix(IRON, steel, 0.4))
+    b.occlude(floor=0.40, reach=1.0)
+    b.export(OUT, "forge")
 
 
 def flask():
@@ -276,6 +355,6 @@ def ship(b, at):
 noise.seed_set(1)
 room()
 noise.seed_set(1)
-bottle()
+forge()
 noise.seed_set(1)
 flask()

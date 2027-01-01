@@ -8,6 +8,7 @@ import { ARRIVAL, controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, onGameEvent, useGame, setUi, uiStore, world } from '../store';
 import { castProgress, clickable, holdStill, MIST_END, sinceFrame, smoothing, useEntityIds, view } from './common';
+import { poseWraith, WRAITH_FALLS_MS, wraithGlow } from './wraith';
 import { BRUTE_SOLES, GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseSkeleton, poseZombie, SKELETON_SOLES, skeletonStride, useRig, ZOMBIE_STRIDE, type Motion, type Rig } from './creatures';
 import { GOLEM_FALLS_MS, GOLEM_SOLES, GOLEM_STRIDE, golemGlow, poseGolem } from './golem';
 import { Trail } from './trail';
@@ -18,6 +19,7 @@ import { useGltf } from './assets';
 import { heapOf, loosePieces, oreIn, oreLook, spentOf, type OreKind } from './ore';
 import { nodeTurn } from './Work';
 import { FlaskAtWork } from './Flask';
+import { useLantern } from './CarriedLantern';
 import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, ROD_END, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
 import { poseFace } from './face';
 import { rodTip } from './Fishing';
@@ -82,7 +84,7 @@ function laboring(p: PlayerEntity): Labor | null {
   if (c.fishing) return 'fish';
   if (c.blows) return c.blows.kind;
   const n = c.targetId ? get(c.targetId) : undefined;
-  if (n?.type === 'structure' && (n.structure === 'job' || n.structure === 'campfire')) return 'pick';
+  if (n?.type === 'structure' && n.structure === 'job') return 'pick';
   return n?.type === 'node' ? 'pick' : null;
 }
 
@@ -103,8 +105,8 @@ function pickSwing(ability: string, last: Swing | undefined): Swing | undefined 
   return fresh?.[Math.floor(Math.random() * fresh.length)];
 }
 
-/** How much of the opening clip each thing gets: a push for the door, a long heave for the tomb's lid. */
-const OPENING: Partial<Record<StructureKind, [number, number]>> = { cryptDoor: [0.05, 0.42], tomb: [0.05, 0.68], strongbox: [0.05, 0.42], mineDoor: [0.05, 0.42], parcel: [0.05, 0.6] };
+/** How much of the opening clip each thing gets: a push for a door or a lid. */
+const OPENING: Partial<Record<StructureKind, [number, number]>> = { cryptDoor: [0.05, 0.42], strongbox: [0.05, 0.42], mineDoor: [0.05, 0.42] };
 function opening(p: PlayerEntity): number | null {
   const s = p.cast?.kind === 'gather' && p.cast.targetId ? get(p.cast.targetId) : undefined;
   const span = s?.type === 'structure' ? OPENING[s.structure] : undefined;
@@ -154,6 +156,7 @@ function PlayerModel({ id }: { id: string }) {
   const shadow = useMemo(contactShadow, []);
   const arrow = useArrow();
   const flask = useRef<THREE.Group>(null);
+  const { lantern, hang } = useLantern();
   const glow = useRef<THREE.Mesh>(null);
   const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, kneltAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, wielding: 'blade' as Wielded, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'], beat: 0, lit: false });
 
@@ -358,6 +361,7 @@ function PlayerModel({ id }: { id: string }) {
       rig.point('hand_r', STRING_HAND, arrow.position);
       arrow.lookAt(rig.point('hand_l', BOW_HAND, nockTo));
     }
+    hang(rig, dt, p.upgrades.includes('lantern'));
     if (flask.current) {
       flask.current.visible = gather === 'brew';
       if (flask.current.visible) flask.current.position.addVectors(rig.point('hand_r', STRING_HAND, nockTo), rig.point('hand_l', BOW_HAND, flask.current.position)).multiplyScalar(0.5);
@@ -379,6 +383,7 @@ function PlayerModel({ id }: { id: string }) {
   return (
     <>
     <primitive object={arrow} />
+    <primitive object={lantern} />
       <group ref={flask} visible={false}>
         <FlaskAtWork />
       </group>
@@ -399,6 +404,12 @@ function PlayerModel({ id }: { id: string }) {
 // --------------------------------------------------------------------------
 // Enemies
 
+/** Points of light on a bone: where, how big, and what color. */
+interface Sparks {
+  at: [number, number, number][];
+  size: number;
+  color: string;
+}
 interface Creature {
   /** Whose body it has, if not one of its own. */
   model?: string;
@@ -424,7 +435,53 @@ interface Creature {
   scale?: number;
   /** How high the loot sparkle floats over the corpse. */
   sparkle: number;
+  /** Eyes that can be seen where nothing else can. */
+  eyes?: Sparks;
+  /** What else of it catches some light where there is none, on and off. */
+  glints?: Sparks & { bone: string };
+  /** It can be seen through, until a light is on it and it can be hurt. */
+  ghost?: boolean;
 }
+/** Puts points of light on a bone, which neither light nor mist makes any difference to. */
+function sparksOn(body: THREE.Object3D, name: string, { at, size, color }: Sparks) {
+  const all = new THREE.InstancedMesh(new THREE.SphereGeometry(size, 8, 6), new THREE.MeshBasicMaterial({ color, fog: false, toneMapped: false }), at.length);
+  at.forEach((p, i) => all.setMatrixAt(i, new THREE.Matrix4().makeTranslation(...p)));
+  all.frustumCulled = false;
+  all.raycast = () => {};
+  const bone = body.getObjectByName(name)!;
+  bone.visible = true;
+  for (let o = bone.parent; o && o !== body; o = o.parent) o.visible = true;
+  bone.add(all);
+  return all;
+}
+/** How much of a ghost there is to see. */
+const FAINT = 0.42;
+/** Makes a body one that can be seen through, and returns what sets how far. Its own depth goes down first, or its insides would show. */
+function ghostly(rig: Rig) {
+  const skins = rig.meshes.map((m) => {
+    const look = m.material as THREE.Material;
+    look.transparent = true;
+    const first = new THREE.SkinnedMesh(m.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true }));
+    first.bind(m.skeleton, m.bindMatrix);
+    first.frustumCulled = false;
+    first.raycast = () => {};
+    // It has the lighter version in it too, and only one of them is to be drawn.
+    first.onBeforeRender = m.onBeforeRender;
+    first.renderOrder = 1;
+    m.renderOrder = 2;
+    m.parent!.add(first);
+    return { m, look, first };
+  });
+  return (there: number) => {
+    for (const { m, look, first } of skins) {
+      look.opacity = there;
+      first.visible = m.visible && there < 0.99;
+    }
+  };
+}
+/** Where the chain crosses the wraith's chest. */
+const CHAIN: Sparks['at'] = [[0.2, 0.27, 0.2], [0.09, 0.19, 0.25], [0, 0.138, 0.26], [-0.1, 0.2, 0.25], [-0.21, 0.28, 0.2], [0.11, 0.0, 0.25], [-0.12, 0.01, 0.25], [0.19, -0.11, 0.21], [-0.19, -0.12, 0.21]];
+const ZOMBIE_EYES: NonNullable<Creature['eyes']> = { at: [[0.035, 0.1, 0.1], [-0.035, 0.1, 0.1]], size: 0.014, color: '#d8e86a' };
 /** A brute is a goblin that never stopped growing. */
 const BRUTE = 1.5;
 const SPIDER: Creature = { model: 'spider', pose: poseSpider, stride: spiderStride, soles: null, settle: 70, hit: { y: 0.6, size: [1.9, 1.2, 2] }, sparkle: 1.1 };
@@ -436,7 +493,8 @@ const CREATURES: Record<EnemyType, Creature> = {
   brute: { pose: poseGoblin, scale: BRUTE, stride: (speed) => goblinStride(speed / BRUTE) * BRUTE, soles: BRUTE_SOLES, falls: true, settle: 26, hit: { y: 0.95, size: [1.3, 1.95, 1.3] }, sparkle: 1.2 },
   spider: SPIDER,
   woodSpider: SPIDER,
-  zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, falls: true, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9 },
+  zombie: { pose: poseZombie, stride: () => ZOMBIE_STRIDE, soles: null, falls: true, settle: 25, hit: { y: 0.9, size: [0.9, 1.8, 0.9] }, sparkle: 0.9, eyes: ZOMBIE_EYES },
+  wraith: { pose: poseWraith, stride: () => 3, soles: null, glow: wraithGlow, fallsMs: WRAITH_FALLS_MS, settle: 16, hit: { y: 1.35, size: [1.2, 2.5, 1] }, sparkle: 1, ghost: true, eyes: { at: [[0.036, 0.083, 0.15], [-0.036, 0.083, 0.15]], size: 0.015, color: '#a8ecff' }, glints: { bone: 'chest', at: CHAIN, size: 0.013, color: '#7fd4f5' } },
   flamingSkeleton: { pose: poseSkeleton, stride: skeletonStride, soles: SKELETON_SOLES, falls: true, settle: 30, hit: { y: 1, size: [0.9, 2, 0.9] }, sparkle: 0.9 },
   magmaGolem: { pose: poseGolem, stride: () => GOLEM_STRIDE, soles: GOLEM_SOLES, falls: true, fallsMs: GOLEM_FALLS_MS, heavy: true, glow: golemGlow, settle: 22, hit: { y: 2.05, size: [2.8, 4.1, 2] }, sparkle: 2 },
 };
@@ -551,6 +609,9 @@ function EnemyModel({ id }: { id: string }) {
   const yaw = useRef(initial.yaw);
   const rig = useRig(`creatures/${kind.model ?? initial.enemyType}.glb`);
   const shadow = useMemo(contactShadow, []);
+  const eyes = useMemo(() => (kind.eyes ? sparksOn(rig.root, 'head', kind.eyes) : null), [rig, kind]);
+  const glints = useMemo(() => (kind.glints ? sparksOn(rig.root, kind.glints.bone, kind.glints) : null), [rig, kind]);
+  const thin = useMemo(() => (kind.ghost ? ghostly(rig) : null), [rig, kind]);
   // What the pose needs to remember between frames
   const track = useRef({
     speed: 0,
@@ -571,6 +632,8 @@ function EnemyModel({ id }: { id: string }) {
     cast: null as string | null,
     slamAt: -1e9,
     slam: null as string | null,
+    /** How much of it is there, from 0 to 1, for one that can be seen through. */
+    there: 0,
     /** What its own fire adds to its glow, or takes from it. */
     burns: 0,
   });
@@ -629,6 +692,8 @@ function EnemyModel({ id }: { id: string }) {
     // The crypt's dead lie still until someone comes near, and the core holds them still while they get up.
     if (e.state === 'idle' && riseSeconds > 0) m.roseAt = null;
     else m.roseAt ??= now;
+    // Those that lie still have them shut.
+    if (eyes) eyes.visible = !dead && (stands || e.state !== 'idle' || !riseSeconds);
     const sinceRise = m.roseAt === null ? null : now - m.roseAt;
     const rising = sinceRise !== null && sinceRise < riseSeconds * 1000;
     const reeling = !rising && gameStore.get()!.now < e.staggeredUntil;
@@ -650,6 +715,17 @@ function EnemyModel({ id }: { id: string }) {
     const drawn = view.sees(x, middle, z, size);
     rig.show(drawn || shaded, shaded);
     rig.detail(view.distance(x, middle, z), kind.hit.size[1]);
+    if (thin) {
+      const solid = dead || gameStore.get()!.now < e.litUntil;
+      m.there += ((solid ? 1 : FAINT) - m.there) * smoothing(dt, solid ? 14 : 3);
+      thin(m.there);
+    }
+    if (glints) {
+      glints.visible = !dead || e.loot.length > 0;
+      // They catch the light and lose it again, never all at once.
+      const look = glints.material as THREE.MeshBasicMaterial;
+      look.color.set(kind.glints!.color).multiplyScalar(0.35 + 0.65 * Math.max(0, Math.sin(now / 620 + Math.sin(now / 1700) * 2)));
+    }
     if (inner.current && (drawn || shaded)) {
       const motion: Motion = {
         time: now / 1000 + m.offset,
@@ -1018,9 +1094,11 @@ export function Entities() {
   const me = gameStore.get()?.playerId;
   return (
     <group>
-      {players.filter((id) => id === me).map((id) => (
-        <PlayerModel key={id} id={id} />
-      ))}
+      <group name="hero">
+        {players.filter((id) => id === me).map((id) => (
+          <PlayerModel key={id} id={id} />
+        ))}
+      </group>
       {enemies.map((id) => (
         <EnemyModel key={id} id={id} />
       ))}

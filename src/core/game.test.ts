@@ -9,8 +9,8 @@ function setup() {
   const game = new Game({ clock: () => t, seed: 1 });
   // With the camp up and standing by the fire, as most of what is tested here comes later
   const id = game.state.playerId;
-  game.handle({ type: 'debug', entityId: id, action: { kind: 'buildCamp' } });
-  Object.assign(game.state.entities[id], { pos: { ...game.cfg.zone.respawnPoint }, yaw: 0 });
+  game.handle({ type: 'debug', entityId: id, action: { kind: 'buildShop' } });
+  Object.assign(game.state.entities[id], { pos: { x: 0.3, z: -24.6 }, yaw: 0 });
   game.drainEvents();
   const advance = (ms: number) => {
     const end = t + ms;
@@ -108,7 +108,7 @@ describe('combat', () => {
     const enemies = Object.values(game.state.entities).filter((e): e is EnemyEntity => e.type === 'enemy');
     const { types } = game.cfg.enemies;
     for (let a = 0; a < 16; a++) {
-      teleport(0, -20);
+      teleport(0, 599);
       for (const e of enemies) {
         const angle = (a / 16) * Math.PI * 2;
         const far = types[e.enemyType].leashDistance + 1;
@@ -220,7 +220,6 @@ describe('moving stacks', () => {
 describe('making and breaking down', () => {
   const at = (id: string) => {
     const s = setup();
-    s.game.state.flags.campUp = true;
     const { pos } = s.game.state.entities[id];
     s.teleport(pos.x, pos.z + 1.5);
     s.game.drainEvents();
@@ -255,7 +254,7 @@ describe('making and breaking down', () => {
     p().bag = p().bag.map(() => ({ item: 'herb', count: 1 }));
     order();
     expect(errors(game.drainEvents())).toEqual(['Bag full']);
-    expect(game.state.stash.pelt).toBe(45);
+    expect(game.state.stash.pelt).toBe(46);
   });
 
   it('breaks old gear and grave goods down into the chest, iron at the forge and the rest at the workbench', () => {
@@ -383,7 +382,7 @@ describe('debug teleports', () => {
     advance(1000);
     expect(ogre().targetId).toBe(p().id);
     go('base');
-    expect(p().pos).toEqual(game.cfg.zone.respawnPoint);
+    expect(game.world.isHome(p().pos)).toBe(true);
     advance(5000);
     expect(ogre().targetId).toBe(null);
     expect(ogre().hp).toBe(ogre().maxHp);
@@ -391,19 +390,19 @@ describe('debug teleports', () => {
 });
 
 describe('debug shortcuts', () => {
-  it('reach the dark iron, the tomb and a glowing pine, with the tools for them', () => {
+  it('reach the dark iron, the wraith and a glowing pine, with the tools for them', () => {
     const { game, p } = setup();
     const debug = (action: DebugAction) => game.handle({ type: 'debug', entityId: p().id, action });
     debug({ kind: 'openMine' });
     expect(game.state.flags.ogreDefeated).toBe(true);
     debug({ kind: 'giveTools', metal: 'iron' });
     debug({ kind: 'giveTools', metal: 'darkIron' });
-    expect(p()).toMatchObject({ equipment: { mainHand: 'darkIronAxe' }, upgrades: ['ironPickaxe', 'darkIronPickaxe'] });
+    expect(p()).toMatchObject({ equipment: { mainHand: 'darkIronAxe' }, upgrades: ['vase', 'ironPickaxe', 'darkIronPickaxe'] });
     debug({ kind: 'teleport', to: 'veins' });
     expect(Object.values(game.state.entities).some((e) => e.type === 'node' && e.nodeType === 'darkIron' && Math.hypot(e.pos.x - p().pos.x, e.pos.z - p().pos.z) < 6)).toBe(true);
-    debug({ kind: 'teleport', to: 'tomb' });
-    const { tomb } = game.cfg.zone.crypt.interior;
-    expect(Math.hypot(tomb.x - p().pos.x, tomb.z - p().pos.z)).toBeLessThan(5);
+    debug({ kind: 'teleport', to: 'wraith' });
+    const { wraith } = game.cfg.zone.crypt.interior;
+    expect(Math.hypot(wraith.x - p().pos.x, wraith.z - p().pos.z)).toBeLessThan(12);
     debug({ kind: 'teleport', to: 'heartPine' });
     expect(game.world.trees.some((t) => t.heart && Math.hypot(t.x - p().pos.x, t.z - p().pos.z) < 6)).toBe(true);
   });
@@ -462,7 +461,6 @@ describe('equipment', () => {
   it('lets somebody who has lost everything make another blade out of next to nothing', () => {
     const { game, p, teleport, make } = setup();
     p().equipment.mainHand = null;
-    game.state.flags.campUp = true;
     const { pos } = game.state.entities.forge;
     teleport(pos.x - 2, pos.z);
     p().bag[0] = { item: 'ore', count: 2 };
@@ -660,7 +658,7 @@ describe('bandages', () => {
     p().bag[0] = { item: 'herb', count: 2 };
     p().bag[1] = { item: 'pelt', count: 1 };
     cast();
-    expect(errors(game.drainEvents())).toEqual(['You have none left. Make some at camp']);
+    expect(errors(game.drainEvents())).toEqual(['You have none left. Make some at the shop']);
     const { pos } = game.state.entities.workbench;
     teleport(pos.x + 1.6, pos.z);
     make('workbench', 'bandage');
@@ -706,7 +704,7 @@ describe('potions', () => {
   it('restore a share of health or energy at once, in a fight too, one at a time', () => {
     const { game, p, teleport, make } = setup();
     p().upgrades = ['thirstyFlask'];
-    teleport(0, -20);
+    teleport(0, 599);
     Object.assign(game.state.stash, { herb: 2, redcap: 2, glowcap: 2 });
     make('flask', 'healthPotion');
     make('flask', 'energyPotion');
@@ -737,7 +735,7 @@ describe('the Thirsty Flask', () => {
   it('works anywhere, but only on what is in the bag once the chest is out of reach', () => {
     const { game, p, teleport, make } = setup();
     Object.assign(game.state.stash, { herb: 1, redcap: 2 });
-    teleport(0, -20);
+    teleport(0, 599);
     make('flask', 'healthPotion');
     expect(errors(game.drainEvents())).toContain('You need the Thirsty Flask');
     p().upgrades = ['thirstyFlask'];
@@ -757,7 +755,7 @@ describe('alchemy', () => {
   it('is learned by brewing, and brings more potions, a shorter wait, and nothing wasted', () => {
     const { game, p, teleport, make } = setup();
     p().upgrades = ['thirstyFlask'];
-    teleport(0, -20);
+    teleport(0, 599);
     Object.assign(game.state.stash, { herb: 9, redcap: 9 });
     make('flask', 'healthPotion');
     expect(p().xp).toMatchObject({ alchemy: 30, crafting: 0 });
@@ -778,7 +776,7 @@ describe('alchemy', () => {
     p().xp.smithing = 150;
     game.state.stash.darkIron = 4;
     make('forge', 'darkIronStopper');
-    expect(p().upgrades).toEqual(['darkIronStopper']);
+    expect(p().upgrades).toEqual(['vase', 'darkIronStopper']);
     teleport(0, 25);
     p().hp = 50;
     p().bag[0] = { item: 'healthPotion', count: 1 };
@@ -1059,13 +1057,12 @@ describe('Wolfhide Satchel', () => {
 describe('Roast Wolf', () => {
   const eatAt = (g: ReturnType<typeof setup>, bagIndex = 0) => g.game.handle({ type: 'eat', entityId: g.p().id, bagIndex });
 
-  it('is roasted at the campfire, and lifts health and energy for fifteen minutes', () => {
+  it('is roasted at the hearth, and lifts health and energy for fifteen minutes', () => {
     const g = setup();
     const { game, advance, p, teleport } = g;
     const food = game.cfg.items.food.roastMeat;
     const { maxHealth, restingEnergyRegenPerSecond } = game.cfg.player;
     game.state.stash.meat = 2;
-    game.state.flags.campUp = true;
     const fire = Object.values(game.state.entities).find((e) => e.type === 'structure' && e.structure === 'campfire')!;
     teleport(fire.pos.x, fire.pos.z + 2);
     for (let i = 0; i < 3; i++) game.handle({ type: 'craft', entityId: p().id, item: 'roastMeat' });

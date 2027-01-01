@@ -4,7 +4,6 @@ import { nearestInteraction, salvageOf } from './interact';
 import { readSave } from './save';
 import { bestAxe, bestPick, blowsFor, extraYield, levelFor, madeAtOnce, MAX_LEVEL, perksOf } from './skills';
 import { SKILLS, type GameEvent, type Material, type NodeEntity, type PlayerEntity, type StructureEntity } from './types';
-import { dist } from './world';
 
 let game: Game;
 let events: GameEvent[];
@@ -21,7 +20,7 @@ const run = (seconds = 0.1) => {
 const told = (type: GameEvent['type']) => events.filter((e) => e.type === type);
 const errors = () => events.flatMap((e) => (e.type === 'error' ? [e.message] : []));
 const beside = (at: { x: number; z: number }) => (p().pos = { x: at.x + 1.6, z: at.z });
-const debug = (kind: 'buildCamp') => game.handle({ type: 'debug', entityId: p().id, action: { kind } });
+const debug = (kind: 'buildShop') => game.handle({ type: 'debug', entityId: p().id, action: { kind } });
 const node = (type: string) => Object.values(game.state.entities).find((e): e is NodeEntity => e.type === 'node' && e.nodeType === type)!;
 const work = (n: NodeEntity) => {
   beside(n.pos);
@@ -40,40 +39,25 @@ beforeEach(() => {
   game = new Game({ clock: () => now, seed: 1 });
   for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') delete game.state.entities[e.id];
   events = [];
+  // He has given out his pickaxe, and his list.
+  Object.assign(game.state.quests, { bench: 'done', lens: 'active' });
 });
 
-describe('arriving', () => {
-  it('is through the gate, with next to nothing', () => {
-    expect(dist(p().pos, game.cfg.zone.gate)).toBeCloseTo(game.cfg.zone.gate.out);
-    expect(game.world.resolve(p().pos, game.cfg.player.radius)).toEqual(p().pos);
-    expect(p().bag.every((s) => !s)).toBe(true);
-    expect(p().equipment.mainHand).toBe('wornBlade');
-    for (const id of ['tent', 'stash', 'workbench', 'forge', 'map']) expect(thing(id).unbuilt, id).toBe(true);
-  });
-
-  it('can walk where nothing has been built yet', () => {
-    const { x, z } = thing('stash').pos;
-    expect(game.world.resolve({ x, z }, 0.4)).toEqual({ x, z });
-    debug('buildCamp');
-    expect(game.world.resolve({ x, z }, 0.4)).not.toEqual({ x, z });
-  });
-});
-
-describe('putting up the camp', () => {
-  const camp = () => {
-    beside(thing('campfire').pos);
-    game.handle({ type: 'interact', entityId: p().id });
-    run(2);
-    game.drainEvents();
-  };
+describe('building in the shop', () => {
   const build = (id: string) => {
-    beside(thing(id).pos);
+    p().pos = { ...game.cfg.zone.structures.find((s) => s.id === id)!.work!.stand };
     game.handle({ type: 'build', entityId: p().id, structureId: id });
   };
 
+  it('leaves room to walk where nothing has been built yet', () => {
+    const { x, z } = thing('forge').pos;
+    expect(game.world.resolve({ x, z }, 0.4)).toEqual({ x, z });
+    debug('buildShop');
+    expect(game.world.resolve({ x, z }, 0.4)).not.toEqual({ x, z });
+  });
+
   it('takes materials and a while, and nothing if it is broken off', () => {
-    camp();
-    beside(thing('forge').pos);
+    p().pos = { x: 2.65, z: 598.55 };
     game.handle({ type: 'interact', entityId: p().id, targetId: 'forge' });
     build('forge');
     run();
@@ -94,25 +78,14 @@ describe('putting up the camp', () => {
     expect(told('built')).toHaveLength(1);
   });
 
-  it('is where you wake once it is up', () => {
-    const die = () => (game as unknown as { killPlayer(x: PlayerEntity): void }).killPlayer(p());
-    die();
-    expect(dist(p().pos, game.cfg.zone.gate)).toBeCloseTo(game.cfg.zone.gate.out);
-    camp();
-    p().pos = { x: 0, z: 40 };
-    die();
-    expect(p().pos).toMatchObject(game.cfg.zone.respawnPoint);
-  });
-
   it('is still there after a save, and so is what has been learned and sent', () => {
-    debug('buildCamp');
+    debug('buildShop');
     game.state.sent = { heartwood: 5 };
     p().xp.mining = 77;
     p().made = ['ironAxe'];
     const again = reopened();
     expect((again.state.entities.forge as StructureEntity).unbuilt).toBe(false);
-    // Only the crate from the mage, which has not been sent.
-    expect([...again.world.missing]).toEqual(['parcel']);
+    expect([...again.world.missing]).toEqual([]);
     expect(again.state.sent).toMatchObject({ heartwood: 5 });
     expect(again.state.entities[again.state.playerId]).toMatchObject({ xp: { mining: 77 }, made: ['ironAxe'] });
   });
@@ -187,8 +160,8 @@ describe('making things', () => {
     run(2.6);
   };
   beforeEach(() => {
-    debug('buildCamp');
-    beside({ x: thing('forge').pos.x - 3.4, z: thing('forge').pos.z });
+    debug('buildShop');
+    p().pos = { ...game.cfg.zone.structures.find((s) => s.id === 'forge')!.work!.stand };
     Object.assign(game.state.stash, { ore: 90, wood: 90, heartwood: 9, darkIron: 9 });
     game.drainEvents();
   });
@@ -300,21 +273,17 @@ describe('heartwood', () => {
     expect(extraYield({ ...p(), xp: { ...p().xp, woodcutting: 1000 } }, game.cfg.nodes.heartPine, game.cfg)).toBe(1);
   });
 
-  const openCrate = () => {
-    beside(game.cfg.zone.order.parcel);
-    game.handle({ type: 'interact', entityId: p().id, targetId: 'parcel' });
-    run(2);
-  };
+  const atCounter = () => (p().pos = { x: -1.7, z: 600.4 });
 
-  it('goes to the mage by the crate, never more than was asked for, and brings a hammer', () => {
-    debug('buildCamp');
+  it('goes to the mage over the counter, never more than was asked for, and brings a hammer', () => {
+    atCounter();
     const { material: m, count } = game.cfg.zone.order.lines.find((l) => l.material === 'heartwood')!;
     p().bag[0] = { item: m, count: 2 };
     game.handle({ type: 'send', entityId: p().id, material: m, count: 2 });
     p().pos = { x: 0, z: 40 };
     game.handle({ type: 'send', entityId: p().id, material: m, count: 2 });
     expect(game.state.sent[m] ?? 0).toBeLessThanOrEqual(2);
-    beside(thing('crate').pos);
+    atCounter();
     game.state.sent = { [m]: 2 };
     p().bag[0] = { item: m, count: 2 };
     game.state.stash[m] = 20;
@@ -329,41 +298,30 @@ describe('heartwood', () => {
     run();
     expect(game.state.sent[m]).toBe(count);
     expect(game.state.stash[m]).toBe(20 - 2 - 6);
-    expect(told('orderFilled')).toHaveLength(1);
-    // Nothing is yours until the crate is open, even if you leave it for another day.
-    expect(game.state.flags.orderFilled).toBe(false);
-    expect(reopened().state).toMatchObject({ parcels: [m], entities: { parcel: { spent: false } } });
-    openCrate();
+    expect(told('orderFilled')).toEqual([expect.objectContaining({ material: m, all: false })]);
     expect(game.state.flags.orderFilled).toBe(true);
-    expect(told('parcelOpened')).toEqual([expect.objectContaining({ material: m, all: false })]);
-    openCrate();
-    expect(told('parcelOpened')).toHaveLength(1);
-    expect(reopened().state).toMatchObject({ parcels: [], flags: { orderFilled: true }, entities: { parcel: { spent: true } } });
+    expect(reopened().state.flags.orderFilled).toBe(true);
   });
 
   it('is one line of the order, with dark iron, which brings a bottomless pack, and redcaps, which bring the flask', () => {
-    debug('buildCamp');
-    beside(thing('crate').pos);
+    atCounter();
     const send = (material: Material) => game.handle({ type: 'send', entityId: p().id, material, count: 99 });
     Object.assign(game.state.stash, { heartwood: 20, darkIron: 20, wood: 5 });
     const slots = p().bag.length;
     send('wood');
     expect(game.state.stash.wood).toBe(5);
     send('darkIron');
-    expect(p().upgrades).toEqual([]);
-    send('heartwood');
-    // Both are there, and open one after the other.
-    openCrate();
     expect(p().upgrades).toEqual(['sturdyPack']);
     expect(p().bag).toHaveLength(slots + 3);
     expect(game.state.flags.orderFilled).toBe(false);
-    openCrate();
+    send('heartwood');
+    expect(game.state.flags.orderFilled).toBe(true);
     game.state.stash.redcap = 5;
     send('redcap');
-    openCrate();
+    run();
     expect(game.state.stash.redcap).toBe(2);
     expect(p().upgrades).toEqual(['sturdyPack', 'thirstyFlask']);
-    expect(told('parcelOpened')).toEqual([
+    expect(told('orderFilled')).toEqual([
       expect.objectContaining({ material: 'darkIron', all: false }),
       expect.objectContaining({ material: 'heartwood', all: false }),
       expect.objectContaining({ material: 'redcap', all: true }),

@@ -32,8 +32,10 @@ export const GEAR = [
 export type GearId = (typeof GEAR)[number];
 export const EQUIP_SLOTS = ['mainHand', 'offHand', 'ranged', 'head', 'chest', 'neck'] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
-/** Things that open other things. They can't be stashed, or worn. */
-export type KeyId = 'mineKey';
+/** Things that open other things, or that somebody is waiting for. They can't be stashed, or worn. */
+export type KeyId = 'mineKey' | 'tent' | 'lens' | 'lanternFrame' | 'spectralChain';
+/** What the story hangs on. Dying doesn't part you from it. */
+export const isStory = (item: ItemId | UpgradeId) => item === 'tent' || item === 'lens' || item === 'lanternFrame' || item === 'spectralChain';
 /** Things buried with the dead. No use as they are: they are carried to camp and broken down. */
 export const RELICS = ['burialBuckle', 'burialSword'] as const;
 export type RelicId = (typeof RELICS)[number];
@@ -60,7 +62,7 @@ export const isStored = (item: ItemId | UpgradeId): item is Stored => (STORED as
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
-export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'fishingRod', 'thirstyFlask', 'darkIronStopper', 'sturdyPack'] as const;
+export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'fishingRod', 'thirstyFlask', 'darkIronStopper', 'sturdyPack', 'lantern', 'vase'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: Wares): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
 /** Anything that can be made. */
@@ -71,19 +73,19 @@ export interface BagSlot {
   count: number;
 }
 
-export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'shoot', 'pinningShot', 'focusedShot', 'kick', 'bandage', 'healthPotion', 'energyPotion', 'waystone'] as const;
+export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'shoot', 'pinningShot', 'focusedShot', 'kick', 'bandage', 'healthPotion', 'energyPotion', 'flash', 'waystone', 'camp'] as const;
 export type AbilityId = (typeof ABILITY_ORDER)[number];
 /** What the hero fights with: what is in the main hand, or the bow. It decides which abilities there are. */
 export type Wielded = 'blade' | 'bow';
-export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose' | 'moltenCleave' | 'moltenFist' | 'eruption';
+export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose' | 'moltenCleave' | 'moltenFist' | 'eruption' | 'graveChain';
 
 /** `oldTree` is the decor forest (world.trees), and `heartPine` the best of it. Neither appears as a node entity. */
 /** Picked by hand, and no obstacle. */
 export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 'glowcap';
 export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'ember' | 'oldTree' | 'heartPine';
-export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider' | 'woodSpider' | 'flamingSkeleton' | 'magmaGolem';
+export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider' | 'woodSpider' | 'flamingSkeleton' | 'magmaGolem' | 'wraith';
 export type ShopId = 'forge' | 'workbench' | 'flask';
-export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'tomb' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'tent' | 'crate' | 'parcel' | 'gate';
+export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'cryptDoor' | 'cryptExit' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'mage' | 'gate';
 
 export interface Aura {
   id: 'slow' | 'fed';
@@ -115,6 +117,8 @@ export interface Cast {
   fishing?: { at: Vec2; ripples: boolean; /** In the volcano's lake. */ lava: boolean; bitesAt: number; bitten: boolean };
   /** What is being made, at the forge, the workbench or in the flask, whichever `targetId` is. */
   making?: Wares;
+  /** Going through the mage's gate: where to. */
+  to?: Far;
   /** Channels tick periodically (bandage). */
   nextTickAt?: number;
 }
@@ -181,6 +185,8 @@ export interface EnemyEntity extends BaseEntity {
   nextSpecialAt: Partial<Record<EnemySpecialId, number>>;
   /** Reeling from an interrupt: no moves, swings, or casts until then. */
   staggeredUntil: number;
+  /** Caught in the lantern's flash until then. A wraith can only be hurt while it is. */
+  litUntil: number;
   auras: Aura[];
   respawnAt: number | null;
   packId: string | null;
@@ -218,7 +224,7 @@ export interface StructureEntity extends BaseEntity {
   type: 'structure';
   structure: StructureKind;
   name: string;
-  /** Nothing to do here, or not yet: an opened tomb or strongbox, no crate from the mage, or a job that is done. */
+  /** Nothing to do here, or not yet: an opened strongbox, or a job that is done. */
   spent?: boolean;
   /** A part of the camp that has yet to be put up. */
   unbuilt?: boolean;
@@ -231,13 +237,21 @@ export interface When {
   flags?: (keyof GameState['flags'])[];
   /** Not once any of these has happened. */
   unless?: (keyof GameState['flags'])[];
+  /** While the mage is waiting for this. */
+  quest?: QuestId;
 }
+
+/** What the mage wants done. See quests.ts. */
+export type QuestId = 'bench' | 'lens' | 'crypt';
 
 /** What the mage's gate leads to. The crypt and the old mine are part of the forest. */
 export type ZoneId = 'thornwood' | 'volcano';
 
-/** The places under the ground. */
-export type Below = 'crypt' | 'mine';
+/** The places with a roof over them: two under the ground, and the mage's shop, which is home. */
+export type Inside = 'crypt' | 'mine' | 'shop';
+
+/** What a gate leads to. */
+export type Far = 'shop' | ZoneId;
 
 export interface HexState {
   id: 'town' | 'forest' | 'ridge';
@@ -274,23 +288,19 @@ export interface GameState {
   /** Felled decor trees: index into world.trees -> the timestamp it regrows. */
   felledTrees: Record<number, number>;
   map: MapState;
-  flags: { ogreDefeated: boolean; strongboxOpened: boolean; tombUnsealed: boolean; waystoneFound: boolean; campUp: boolean; orderFilled: boolean; /** The mage's gate goes on to the volcano. */ volcanoOpen: boolean; /** Has been there. */ volcanoSeen: boolean };
-  /** Where the camp is, or would be if the bottle were opened. It goes wherever the player does. */
-  zone: ZoneId;
-  /** What had been built, by id, while the camp is back in its bottle. */
-  packed: string[];
+  flags: { ogreDefeated: boolean; strongboxOpened: boolean; orderFilled: boolean; /** The mage's gate goes on to the volcano. */ volcanoOpen: boolean; /** Has been there. */ volcanoSeen: boolean };
+  /** What the mage has asked you to do. What isn't here he hasn't got round to. */
+  quests: Partial<Record<QuestId, 'active' | 'done'>>;
   /** How much of each thing the mage asked for has gone. */
   sent: Partial<Record<Material, number>>;
-  /** Crates from the mage still to be opened, by what each was sent in return for. */
-  parcels: Material[];
   /** Where the waystone took you from, until it takes you back. */
   waymark: { pos: Vec2; yaw: number } | null;
+  /** Where the camp is, while it is out of its vase, and where whoever put it up was standing. */
+  camp: { pos: Vec2; yaw: number; wake: Vec2 } | null;
   /** Blows already landed on what is still standing, by a node's id or `treeKey`. */
   struck: Record<string, number>;
   /** Ids of the jobs that are done, in jobs.json. */
   jobs: string[];
-  /** Once the tomb's seal has been cut into: how many seconds of it are done, and how many of the dead have come. */
-  seal: { done: number; came: number } | null;
   stats: Stats;
   /** Live tuning values the debug panel can edit. */
   tuning: Record<DebugKey, number>;
@@ -330,11 +340,13 @@ export type Intent =
   | { type: 'withdraw'; entityId: string; item: Stored; count: number }
   /** Make something at the forge or the workbench, of the bag and the stash together. */
   | { type: 'order'; entityId: string; shop: ShopId; output: Wares }
-  /** Puts up a part of the camp, of the bag and the stash together. */
+  /** Builds or mends something in the shop, of the bag and the stash together. */
   | { type: 'build'; entityId: string; structureId: string }
-  /** Puts the camp back in its bottle, from the fire. */
-  | { type: 'packUp'; entityId: string }
-  /** Sends the mage some of what he ordered, out of the bag and the stash together. */
+  /** Takes on what the mage is asking, or tells him that it is done. */
+  | { type: 'quest'; entityId: string; quest: QuestId }
+  /** Through the gate in the shop, once there is more than one place it goes. */
+  | { type: 'travel'; entityId: string; to: ZoneId }
+  /** Gives the mage some of what he ordered, out of the bag and the stash together. */
   | { type: 'send'; entityId: string; material: Material; count: number }
   /** Breaks down what is in a bag slot, all of it, for the materials in it. `item` guards against the slot having changed since the click. */
   | { type: 'salvage'; entityId: string; shop: ShopId; bagIndex: number; item: ItemId }
@@ -349,16 +361,20 @@ export type DebugAction =
   /** A Hunter's Bow and a full quiver. */
   | { kind: 'giveBow' }
   | { kind: 'giveWaystone' }
+  | { kind: 'giveVase' }
+  | { kind: 'giveLens' }
+  | { kind: 'giveChain' }
+  | { kind: 'giveLantern' }
   /** The best axe and pickaxe of that metal. */
   | { kind: 'giveTools'; metal: 'iron' | 'darkIron' }
   /** As if the ogre were dead. */
   | { kind: 'openMine' }
   /** The gate goes on to the volcano. */
   | { kind: 'openVolcano' }
-  /** The fire lit and everything put up. */
-  | { kind: 'buildCamp' }
+  /** Everything in the shop mended and built. */
+  | { kind: 'buildShop' }
   | { kind: 'giveXp' }
-  | { kind: 'teleport'; to: 'ogre' | 'base' | 'crypt' | 'insideCrypt' | 'insideMine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'tomb' | 'spiderRocks' | 'craterFloor' | 'skeletons' | 'golem' };
+  | { kind: 'teleport'; to: 'ogre' | 'base' | 'gate' | 'crypt' | 'insideCrypt' | 'wraith' | 'insideMine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'spiderRocks' | 'craterFloor' | 'skeletons' | 'golem' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
 export type DebugGearSet = 'wolfhide' | 'iron';
@@ -373,7 +389,7 @@ export type DebugKey =
 // ---------------------------------------------------------------------------
 // Events: core -> client
 
-export type PanelId = 'stash' | 'shop' | 'map' | 'loot' | 'campfire' | 'site' | 'crate';
+export type PanelId = 'stash' | 'shop' | 'map' | 'loot' | 'campfire' | 'site' | 'talk' | 'order' | 'gate';
 
 export type GameEvent =
   | {
@@ -389,8 +405,8 @@ export type GameEvent =
   /** A blow caught on the shield. It did nothing. */
   | { type: 'blocked'; sourceId: string; targetId: string }
   | { type: 'ate'; entityId: string; item: FoodId }
-  /** The waystone took someone to camp, or back to where they were. */
-  | { type: 'waystone'; entityId: string; toCamp: boolean }
+  /** The waystone took someone home, or back to where they were. */
+  | { type: 'waystone'; entityId: string; home: boolean }
   | { type: 'missed'; sourceId: string; targetId: string; text: string }
   | { type: 'itemAdded'; entityId: string; item: ItemId; count: number }
   | { type: 'equipped'; entityId: string; slot: EquipSlot; item: GearId | null }
@@ -398,12 +414,8 @@ export type GameEvent =
   | { type: 'error'; entityId: string; message: string }
   | { type: 'notice'; message: string; tone?: 'good' | 'info' | 'warn' }
   | { type: 'died'; entityId: string }
-  /** The campfire has been lit, once and for all. */
-  | { type: 'campUp' }
-  /** It has all gone back in its bottle. */
-  | { type: 'campPacked' }
   /** The player has gone through the mage's gate, and is in front of it on the far side. */
-  | { type: 'throughGate'; entityId: string; to: ZoneId }
+  | { type: 'throughGate'; entityId: string; from: Far; to: Far }
   /** An axe, a pickaxe or a hammer comes down. `left` is how many more it takes. */
   | { type: 'blow'; entityId: string; kind: BlowKind; at: Vec2; targetId: string | null; treeIndex?: number; left: number; lucky: boolean }
   /** A tree comes down, away from whoever felled it, or a rock breaks up. */
@@ -412,15 +424,21 @@ export type GameEvent =
   | { type: 'skillUp'; entityId: string; skill: SkillId; level: number }
   | { type: 'built'; structureId: string }
   | { type: 'sent'; material: Material; count: number }
-  /** All of one thing on the order has gone. `all` is when that was the last. */
   | { type: 'lineCast'; at: Vec2 }
   | { type: 'fishBit'; at: Vec2 }
   | { type: 'reeledIn'; at: Vec2; item: ItemId | 'chest' }
-  | { type: 'orderFilled'; material: Material }
-  | { type: 'parcelOpened'; material: Material; all: boolean }
+  /** The mage has all of one thing on his list, and gives something for it. `all` is when that was the last. */
+  | { type: 'orderFilled'; material: Material; all: boolean }
   | { type: 'howl'; entityId: string }
   /** An arrow leaves the bow. It lands, and does its damage, `flightMs` later. */
   | { type: 'shot'; sourceId: string; targetId: string; flightMs: number; /** Where it comes down, if it was aimed at a spot. */ at?: Vec2 }
+  /** The lantern flared, and this is how far it reached. */
+  | { type: 'flashed'; entityId: string; radius: number }
+  /** Taken on, or told to the mage and done with. */
+  /** Out of its vase, or back in. */
+  | { type: 'camp'; up: boolean }
+  | { type: 'questStarted'; quest: QuestId }
+  | { type: 'questDone'; quest: QuestId }
   /** The player went into the crypt or the mine, or came out again. */
   | { type: 'travelled'; entityId: string }
   | { type: 'castStarted'; entityId: string; name: string; interruptible: boolean }

@@ -4,6 +4,7 @@ import type {
   EnemyEntity,
   EnemyType,
   Entity,
+  Far,
   GameState,
   NodeEntity,
   PlayerEntity,
@@ -38,6 +39,7 @@ export function createEnemy(
     swingReadyAt: 0,
     nextSpecialAt: {},
     staggeredUntil: 0,
+    litUntil: 0,
     auras: [],
     respawnAt: null,
     packId,
@@ -59,8 +61,8 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     id,
     type: 'player',
     name: p.name,
-    pos: { x: cfg.zone.gate.x + Math.sin(cfg.zone.gate.yaw) * cfg.zone.gate.out, z: cfg.zone.gate.z + Math.cos(cfg.zone.gate.yaw) * cfg.zone.gate.out },
-    yaw: cfg.zone.gate.yaw,
+    pos: { x: cfg.zone.shop.wake.x, z: cfg.zone.shop.wake.z },
+    yaw: cfg.zone.shop.wake.yaw,
     hp: p.maxHealth,
     maxHp: p.maxHealth,
     energy: p.maxEnergy,
@@ -88,6 +90,9 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
   };
 }
 
+/** The mage's gate, by where each end of it is. */
+export const GATES: Record<Far, string> = { shop: 'shop-gate', thornwood: 'gate', volcano: 'volcano-gate' };
+
 export function createInitialState(cfg: GameConfig, now: number): GameState {
   const entities: Record<string, Entity> = {};
   const add = (e: Entity) => (entities[e.id] = e);
@@ -104,7 +109,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       name: s.name,
       pos: { x: s.x, z: s.z },
     };
-    if (s.build || s.camp) st.unbuilt = true;
+    if (s.build) st.unbuilt = true;
     add(st);
   }
 
@@ -116,13 +121,14 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   place('mine-exit', 'mineExit', mine.interior.exit);
   place('crypt-door', 'cryptDoor', crypt.door);
   place('crypt-exit', 'cryptExit', crypt.interior.exit);
-  place('crypt-tomb', 'tomb', crypt.interior.tomb);
-  place('parcel', 'parcel', zone.order.parcel).spent = true;
-  // Only the way in, until it goes on to somewhere else.
-  place('gate', 'gate', zone.gate).spent = true;
+  place('mage', 'mage', zone.shop.mage);
+  const { shift, nodes: veins, skeletons, golem } = zone.volcano;
+  const { name } = zone.gate;
+  place(GATES.shop, 'gate', { ...zone.shop.gate, name });
+  place(GATES.thornwood, 'gate', zone.gate);
+  place(GATES.volcano, 'gate', { name, x: zone.gate.x + shift.x, z: zone.gate.z + shift.z });
   for (const j of cfg.jobs) place(j.id, 'job', j);
 
-  const { shift, nodes: veins, skeletons, golem } = zone.volcano;
   // In this order for good: a node goes by its number.
   [...zone.nodes, ...mine.interior.nodes, ...veins.map((n) => ({ ...n, x: n.x + shift.x, z: n.z + shift.z }))].forEach((n, i) => {
     const node: NodeEntity = {
@@ -147,6 +153,8 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   for (const g of crypt.goblins) add(createEnemy(cfg, g.id, g.type ?? 'goblin', { x: g.x, z: g.z }, g.yaw, g.pack));
   for (const c of zone.camps) for (const g of c.goblins) add(createEnemy(cfg, g.id, g.type ?? 'goblin', { x: g.x, z: g.z }, g.yaw, c.id));
   crypt.interior.zombies.forEach((z, i) => add(createEnemy(cfg, `zombie-${i}`, 'zombie', { x: z.x, z: z.z }, z.yaw, null)));
+  const { wraith } = crypt.interior;
+  add(createEnemy(cfg, 'wraith', 'wraith', { x: wraith.x, z: wraith.z }, wraith.yaw, null));
   mine.interior.spiders.forEach((s, i) => add(createEnemy(cfg, `spider-${i}`, 'spider', { x: s.x, z: s.z }, s.yaw, null)));
 
   skeletons.forEach((s, i) => add(createEnemy(cfg, `flaming-skeleton-${i}`, 'flamingSkeleton', { x: s.x + shift.x, z: s.z + shift.z }, s.yaw, null)));
@@ -175,15 +183,13 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, strongboxOpened: false, tombUnsealed: false, waystoneFound: false, campUp: false, orderFilled: false, volcanoOpen: false, volcanoSeen: false },
-    zone: 'thornwood',
-    packed: [],
+    flags: { ogreDefeated: false, strongboxOpened: false, orderFilled: false, volcanoOpen: false, volcanoSeen: false },
+    quests: { bench: 'active' },
     sent: {},
-    parcels: [],
     waymark: null,
+    camp: null,
     struck: {},
     jobs: [],
-    seal: null,
     stats: { autoAttackDamage: 0, abilityDamage: 0, enemiesKilled: 0, bagsRecovered: 0 },
     tuning: {
       energyRegen: cfg.player.energyRegenPerSecond,

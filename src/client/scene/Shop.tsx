@@ -1,12 +1,14 @@
-// The back room of the mage's shop (art/shop.py), where a new game begins, the mage himself (art/folk.py), and what is
-// between his gate and the one at camp. Seen through your own eyes. It is only loaded for a new game.
+// The back room of the mage's shop (art/shop.py), which is home, the mage himself (art/folk.py), and what is between his
+// gate and wherever it goes. A new game begins in here, seen through your own eyes.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { controller } from '../controller';
 import { beatTime, comeOut, ENTRANCE, OPENING, type Beat } from '../opening';
-import { setUi, uiStore, useUi } from '../store';
-import { smoothing, view } from './common';
+import { fillable, nextTalk } from '../../core/quests';
+import { config, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
+import { angleDiff, dist, yawTo } from '../../core/world';
+import { clickable, smoothing, view } from './common';
 import { useRig, type Rig } from './creatures';
 import { poseFace } from './face';
 import { loadClip, play, type Clip } from './clips';
@@ -18,14 +20,14 @@ import raiseHandClip from './clips/raiseHand.json';
 import shakeHeadClip from './clips/shakeHead.json';
 import talkClip from './clips/talk.json';
 import talkMoreClip from './clips/talkMore.json';
-import { useGltf } from './assets';
-import { Bottle } from './Bottle';
-import { geometryOf, OwnModel } from './Forest';
-import { MIDDLE, NOISE, Rift } from './Gate';
+import { Cutaway, CutRound, Shining } from './Cutaway';
+import { Furniture, Lent } from './Furniture';
+import { CounterVase } from './Vase';
+import { Gate, NOISE } from './Gate';
+import { BareFloor } from './Rooms';
 
 /** Far from everything else. Inside the group, the counter and the gate are toward +z. */
 const AT: [number, number, number] = [0, 0, 600];
-const GATE = { x: 2.6, z: 3.35 };
 const MAGE = { x: -1.75, z: 2.12 };
 
 const UPPER_ARM = new THREE.Vector3(-0.075, -0.26, -0.01);
@@ -168,8 +170,11 @@ function pointing(nib: THREE.Vector3, dir: THREE.Vector3, roll: number): Hand {
 const PALM_DOWN = -0.95;
 const WRITING: Bearing = { l: hand(0.27, 1.12, 0.46, -0.45, -0.15, 0.88), r: pointing(v(-0.045, 1.096, 0.64), v(0.3, -0.5, 0.8), PALM_DOWN), roll: PALM_DOWN, bow: 0.2, down: 0.42, aside: 0.05, tilt: 0.04, turn: 0, writes: 1 };
 
+/** What he is at while nobody is being taken on: his order book, until you come up to him, and giving you something. */
+type Mood = 'writes' | 'attends' | 'speaks' | 'gives';
+
 /** What changes, and when, in seconds into each part. What isn't named stays as it was, and he eases from each to the next. */
-const ACTS: Record<Beat, [number, Partial<Bearing> & { does?: Cue }][]> = {
+const ACTS: Record<Beat | Mood, [number, Partial<Bearing> & { does?: Cue }][]> = {
   enter: [
     [0, { ...WRITING, does: 'stands' }],
     [ENTRANCE.looks, { writes: 0 }],
@@ -210,12 +215,21 @@ const ACTS: Record<Beat, [number, Partial<Bearing> & { does?: Cue }][]> = {
     [6.0, { l: null, r: RIGHT, bow: 0.09 }],
     [8.0, { does: 'stands', l: LEFT, bow: 0.05 }],
   ],
-  bottle: [
-    // Under the counter for it, and up it comes in both hands
-    [0, { does: 'stands', l: hand(0.2, 0.96, 0.3, -0.3, -0.45, 0.8), r: hand(-0.2, 0.96, 0.3, 0.3, -0.45, 0.8), bow: 0.26, down: 0.4, aside: 0, tilt: 0 }],
-    [0.9, { l: hand(0.165, 1.24, 0.36, -0.15, 0.05, 1), r: hand(-0.165, 1.24, 0.36, 0.15, 0.05, 1), bow: 0.05, down: 0.2 }],
-    [2, { l: hand(0.165, 1.27, 0.45, -0.15, 0.05, 1), r: hand(-0.165, 1.27, 0.45, 0.15, 0.05, 1), bow: 0.1, down: 0, tilt: 0.06 }],
-    [4, { tilt: -0.02 }],
+  bench: [
+    // Over there, and he would rather not look at it
+    [0, { does: 'stands', l: LEFT, r: RIGHT, bow: 0.04, down: 0.1, aside: 0, tilt: 0 }],
+    [0.5, { l: hand(0.42, 1.3, 0.34, 0.72, 0.15, 0.6), aside: 0.34, down: 0.02, tilt: 0.05 }],
+    [2.6, { does: 'talks', l: null, r: null, aside: 0, down: 0, tilt: -0.03 }],
+    // You, in that shirt
+    [6.4, { does: 'stands', l: LEFT, r: hand(-0.2, 1.22, 0.44, 0.15, 0.05, 1), down: 0.2, bow: 0.06, tilt: 0.05 }],
+    [8.2, { r: RIGHT, down: 0 }],
+  ],
+  axe: [
+    // Up from under the counter, and across it
+    [0, { does: 'stands', l: LEFT, r: hand(-0.2, 1.0, 0.3, 0.1, -0.5, 0.8), bow: 0.22, down: 0.35, aside: -0.1, tilt: 0 }],
+    [0.8, { r: hand(-0.18, 1.14, 0.5, 0.2, 0, 1), bow: 0.08, down: 0.15 }],
+    [1.6, { does: 'talks', r: null, l: null, down: 0, aside: 0, tilt: 0.04 }],
+    [6.0, { does: 'stands', l: LEFT, r: RIGHT, tilt: 0 }],
   ],
   gate: [
     // He looks to it, turns to it, and up goes an arm
@@ -229,6 +243,22 @@ const ACTS: Record<Beat, [number, Partial<Bearing> & { does?: Cue }][]> = {
     [5.4, { does: 'stands', tilt: 0 }],
   ],
   through: [[0, {}]],
+  // Once you work here
+  writes: [[0, { does: 'stands', writes: 0, turn: 0, tilt: 0, bow: 0.1 }], [0.7, { ...WRITING }]],
+  attends: [
+    [0, { writes: 0 }],
+    [0.25, { down: 0, tilt: -0.03 }],
+    [0.6, { does: 'stands', bow: 0.03, roll: 0, l: LEFT, r: RIGHT, tilt: 0 }],
+  ],
+  speaks: [
+    [0, { does: 'talks', writes: 0, down: 0, tilt: -0.03, bow: 0.03, roll: 0, l: null, r: null }],
+    [5.2, { does: 'stands', l: LEFT, r: RIGHT, tilt: 0 }],
+  ],
+  gives: [
+    [0, { does: 'stands', writes: 0, bow: 0.1, down: 0.2, roll: 0, l: hand(0.18, 1.14, 0.44, -0.2, 0, 1), r: hand(-0.18, 1.14, 0.44, 0.2, 0, 1) }],
+    [0.9, { does: 'talks', down: 0, bow: 0.04, l: null, r: null }],
+    [5.2, { does: 'stands', l: LEFT, r: RIGHT, bow: 0.03 }],
+  ],
 };
 
 /** For `poseFace`: nothing to fight. */
@@ -348,15 +378,33 @@ const QUILL = (() => {
   return g;
 })();
 
-function Mage() {
+/** When he last gave you something. */
+let gaveAt = -1e9;
+onGameEvent((e) => {
+  if (e.type === 'questDone' || e.type === 'orderFilled') gaveAt = performance.now();
+});
+/** He looks up when you come near, and doesn't go back to his book until you have gone a little further. */
+function mood(was: Beat | Mood | null): Mood {
+  const { saidAt, panel } = uiStore.get();
+  const now = performance.now();
+  // What he says as he gives it goes with the giving.
+  if (now - gaveAt < 7000 && saidAt - gaveAt < 300) return 'gives';
+  if (panel?.kind === 'talk' && now - saidAt < 6500) return 'speaks';
+  const p = localPlayer();
+  const near = panel?.kind === 'order' || panel?.kind === 'talk' || p?.cast?.targetId === 'mage' || dist(controller.pos, config.zone.shop.mage) < (was && was !== 'writes' ? 4.2 : 3.2);
+  return near ? 'attends' : 'writes';
+}
+
+function Mage({ shown }: { shown: boolean }) {
   const rig = useRig('folk/mage.glb');
   useEffect(() => () => rig.forget(), [rig]);
   const body = useRef<THREE.Group>(null);
   const quill = useRef<THREE.Group>(null);
-  const bottle = useRef<THREE.Group>(null);
   const line = useRef(0);
   const [mind] = useState(() => ({
-    beat: null as Beat | null,
+    beat: null as Beat | Mood | null,
+    since: 0,
+    said: 0,
     done: 0,
     goal: { ...WRITING },
     now: Object.fromEntries(NUMBERS.map((n) => [n, new Follower(WRITING[n])])) as Record<keyof typeof LAG, Follower>,
@@ -367,14 +415,24 @@ function Mage() {
     put: 0,
   }));
   useFrame(({ clock }, rawDt) => {
-    const beat = uiStore.get().opening ?? 'through';
-    const [t, time, dt] = [beatTime(), clock.elapsedTime, Math.min(rawDt, 0.1)];
+    const opening = uiStore.get().opening;
     const m = mind;
-    if (m.beat !== beat) Object.assign(m, { beat, done: 0 });
+    const beat = opening ?? mood(m.beat);
+    // Out of sight he waits.
+    if (!shown) return;
+    const { saidAt } = uiStore.get();
+    if (m.beat !== beat || (beat === 'speaks' && m.said !== saidAt)) Object.assign(m, { beat, done: 0, since: performance.now(), said: saidAt });
+    const [t, time, dt] = [opening ? beatTime() : (performance.now() - m.since) / 1000, clock.elapsedTime, Math.min(rawDt, 0.1)];
     for (const acts = ACTS[beat]; m.done < acts.length && acts[m.done][0] <= t; m.done++) {
       const { does, ...rest } = acts[m.done][1];
       Object.assign(m.goal, rest);
       if (does) m.moves.start(does, time);
+    }
+    // He keeps an eye on whoever he is talking to, and turns to them once they are well round to one side.
+    if (beat === 'attends' || beat === 'gives' || beat === 'speaks') {
+      const round = angleDiff(config.zone.shop.mage.yaw, yawTo(config.zone.shop.mage, controller.pos));
+      m.goal.turn = THREE.MathUtils.clamp(round * 0.45, -0.5, 0.5);
+      m.goal.aside = THREE.MathUtils.clamp(round - m.goal.turn, -0.6, 0.6);
     }
     const b = {} as Record<keyof typeof LAG, number>;
     for (const n of NUMBERS) b[n] = m.now[n].to(m.goal[n], LAG[n], dt);
@@ -382,7 +440,7 @@ function Mage() {
 
     // The recordings have him breathe, sway and lean into his words. This is only where he looks, and how far he bends to it.
     rig.root.position.y = m.moves.play(rig, time, dt);
-    const says = beat === 'enter' || beat === 'through' ? 0 : Math.max(0, Math.min(1, t * 2, (6 - t) / 1.5));
+    const says = beat === 'enter' || beat === 'through' || beat === 'writes' || beat === 'attends' ? 0 : Math.max(0, Math.min(1, t * 2, (6 - t) / 1.5));
     const { open, stress } = speech(time);
     const nod = m.nod.to(stress * says, 0.16, dt) * 0.085;
     rig.turn('spine', b.bow * 0.5);
@@ -410,7 +468,7 @@ function Mage() {
     place(rig, 'r', still, held.r, b.roll);
 
     if (quill.current) {
-      const down = beat !== 'enter' && beat !== 'hire' && (beat !== 'job' || t > 0.75);
+      const down = beat !== 'enter' && beat !== 'hire' && (beat !== 'job' || t > 0.75) && (beat !== 'writes' || t < 1.2) && (beat !== 'attends' || t > 0.9 || m.put > 0.5);
       m.put = mix(m.put, +down, smoothing(dt, 9));
       // One hand for holding it, and another once he has let go
       const [shown, other] = m.put < 0.12 ? ['pen_r', 'hand_r'] : ['hand_r', 'pen_r'];
@@ -422,16 +480,6 @@ function Mage() {
       rig.point(shown, PEN.nib, quill.current.position).applyMatrix4(home.copy(quill.current.parent!.matrixWorld).invert()).lerp(PUT_DOWN.at, m.put);
       bone.getWorldQuaternion(q).premultiply(about.setFromRotationMatrix(turned.extractRotation(home))).multiply(about.copy(world).invert());
       quill.current.quaternion.copy(q).multiply(IN_HAND).slerp(PUT_DOWN.leans, m.put);
-    }
-    if (bottle.current) {
-      const mine = beat === 'gate' ? THREE.MathUtils.smoothstep(t, 0, 0.55) : 0;
-      bottle.current.visible = (beat === 'bottle' && t > 0.55) || (beat === 'gate' && mine < 1);
-      if (beat === 'bottle') {
-        // Whatever is between his hands, right in front of him
-        between.addVectors(m.l.now.at, m.r.now.at).multiplyScalar(0.5).add(rest.set(0, -0.09, 0.115));
-        bottle.current.position.copy(between);
-        bottle.current.rotation.set(0.06, 0.5 + Math.sin(time * 0.7) * 0.1, Math.sin(time * 0.9) * 0.04);
-      } else bottle.current.position.set(between.x, between.y - mine * 0.45, between.z + mine * 0.75);
     }
   });
   return (
@@ -445,7 +493,10 @@ function Mage() {
           <meshLambertMaterial color="#cfc3a4" />
         </mesh>
       </group>
-      <Bottle ref={bottle} visible={false} />
+      {/* Unseen: he is easier to click with the counter in front of him than without. */}
+      <mesh position={[0, 0.95, 0.25]} visible={false} {...clickable('mage', 'interact')}>
+        <boxGeometry args={[1, 1.9, 1.1]} />
+      </mesh>
       <group ref={body}>
         <primitive object={rig.root} />
       </group>
@@ -453,7 +504,6 @@ function Mage() {
   );
 }
 const still: Hand = { at: v(0, 0, 0), dir: v(0, 0, 0) };
-const between = new THREE.Vector3();
 
 /** Where you stand and what you look at, for each thing he says: first with a wide picture, then a tall one. */
 const SHOTS = {
@@ -462,54 +512,40 @@ const SHOTS = {
   job: [v(-1.35, 1.62, -0.02), v(-1.5, 1.36, 2.1), v(-1.55, 1.62, 0.15), v(-1.72, 1.27, 2.1)],
   world: [v(-1.7, 1.62, 0.1), v(-1.7, 1.37, 2.1), v(-1.72, 1.62, 0.22), v(-1.75, 1.28, 2.1)],
   why: [v(-1.45, 1.62, -0.05), v(-1.6, 1.4, 2.1), v(-1.6, 1.62, 0.12), v(-1.72, 1.3, 2.1)],
-  bottle: [v(-1.6, 1.62, 0.2), v(-1.68, 1.33, 1.9), v(-1.7, 1.62, 0.2), v(-1.75, 1.2, 1.9)],
+  bench: [v(-1.35, 1.62, 0.0), v(-1.7, 1.35, 2.1), v(-1.6, 1.62, 0.15), v(-1.74, 1.26, 2.1)],
+  axe: [v(-1.35, 1.66, -0.05), v(-1.6, 1.28, 2.1), v(-1.6, 1.66, 0.1), v(-1.72, 1.2, 2.1)],
   gate: [v(-0.2, 1.66, -2.6), v(0.75, 1.2, 2.6), v(0.2, 1.66, -3.4), v(0.95, 0.95, 2.6)],
 };
 const eye = new THREE.Vector3();
 const sight = new THREE.Vector3();
 
-/** You do the looking. It begins with a walk up to the counter, and ends with one straight into the gate. */
+/** You do the looking. It begins with a walk up to the counter. */
 function Eyes({ shown }: { shown: boolean }) {
   const { camera } = useThree();
   const was = useRef<{ at: THREE.Vector3; look: THREE.Vector3 } | null>(null);
   const goal = useRef({ at: v(0, 0, 0), look: v(0, 0, 0) });
-  const from = useRef({ at: v(0, 0, 0), look: v(0, 0, 0), walking: false });
   useFrame((_, dt) => {
     const beat = uiStore.get().opening;
-    if (!shown || !beat) return;
+    if (!shown || !beat || beat === 'through') return void (was.current = null);
     const wide = +((camera as THREE.PerspectiveCamera).aspect >= 1);
     const shot = (of: keyof typeof SHOTS) => SHOTS[of].slice(wide ? 0 : 2);
     const t = beatTime();
-    if (beat === 'through') {
-      const f = from.current;
-      if (!f.walking) {
-        f.at.copy(was.current?.at ?? SHOTS.gate[0]);
-        f.look.copy(was.current?.look ?? SHOTS.gate[1]);
-        f.walking = true;
-      }
-      const k = Math.min(1, t / OPENING.walk);
-      // Up to the middle of it first, and faster all the time
-      const across = THREE.MathUtils.smoothstep(k, 0, 0.75);
-      eye.set(mix(f.at.x, GATE.x, across), MIDDLE + 0.12 + Math.abs(Math.sin(t * 7)) * 0.035, mix(f.at.z, GATE.z, k * k));
-      sight.lerpVectors(f.look, rest.set(GATE.x, MIDDLE, GATE.z + 2), across);
-    } else {
-      const walk = beat === 'enter' ? THREE.MathUtils.smootherstep(t, 0.4, ENTRANCE.walk) : 1;
-      const to = beat === 'enter' ? 'hire' : beat;
-      const g = goal.current;
-      g.at.lerpVectors(shot('enter')[0], shot(to)[0], walk);
-      g.look.lerpVectors(shot('enter')[1], shot(to)[1], walk);
-      // First him, with his hand up, and then what it does
-      if (beat === 'gate') g.look.x = mix(wide ? -0.5 : -1.15, g.look.x, THREE.MathUtils.smoothstep(t, OPENING.waves - 0.3, OPENING.waves + 1.2));
-      const m = (was.current ??= { at: g.at.clone(), look: g.look.clone() });
-      // Coming in you are where you are. After that you drift from one place to the next.
-      const soon = beat === 'enter' ? 1 : smoothing(dt, 1.5);
-      m.at.lerp(g.at, soon);
-      m.look.lerp(g.look, soon);
-      // Nobody stands perfectly still, and steps can be felt.
-      const steps = Math.sin(walk * Math.PI) * Math.abs(Math.sin(t * 4.2)) * 0.03 * +(beat === 'enter');
-      eye.copy(m.at).add(rest.set(Math.sin(performance.now() / 1900) * 0.02, Math.sin(performance.now() / 1300) * 0.012 + steps, 0));
-      sight.copy(m.look);
-    }
+    const walk = beat === 'enter' ? THREE.MathUtils.smootherstep(t, 0.4, ENTRANCE.walk) : 1;
+    const to = beat === 'enter' ? 'hire' : beat;
+    const g = goal.current;
+    g.at.lerpVectors(shot('enter')[0], shot(to)[0], walk);
+    g.look.lerpVectors(shot('enter')[1], shot(to)[1], walk);
+    // First him, with his hand up, and then what it does
+    if (beat === 'gate') g.look.x = mix(wide ? -0.5 : -1.15, g.look.x, THREE.MathUtils.smoothstep(t, OPENING.waves - 0.3, OPENING.waves + 1.2));
+    const m = (was.current ??= { at: g.at.clone(), look: g.look.clone() });
+    // Coming in you are where you are. After that you drift from one place to the next.
+    const soon = beat === 'enter' ? 1 : smoothing(dt, 1.5);
+    m.at.lerp(g.at, soon);
+    m.look.lerp(g.look, soon);
+    // Nobody stands perfectly still, and steps can be felt.
+    const steps = Math.sin(walk * Math.PI) * Math.abs(Math.sin(t * 4.2)) * 0.03 * +(beat === 'enter');
+    eye.copy(m.at).add(rest.set(Math.sin(performance.now() / 1900) * 0.02, Math.sin(performance.now() / 1300) * 0.012 + steps, 0));
+    sight.copy(m.look);
     camera.position.copy(eye).add(rest.set(...AT));
     camera.lookAt(sight.add(rest));
     view.update(camera);
@@ -517,53 +553,94 @@ function Eyes({ shown }: { shown: boolean }) {
   return null;
 }
 
-const gateIsOpen = (now: number) => {
-  const beat = uiStore.get().opening;
-  const t = beat === 'gate' ? beatTime() - OPENING.waves : beat === 'through' ? 60 : -1;
-  return { far: 'thornwood' as const, awake: t > 0, waking: beat === 'gate' ? Math.min(1, beatTime() / OPENING.waves) : 0, through: t > 0 ? now - t * 1000 : -1e9 };
-};
+const GOLD = new THREE.MeshLambertMaterial({ color: '#f0b440', emissive: '#c07a14', emissiveIntensity: 0.75 });
+const DOT = new THREE.SphereGeometry(0.05, 12, 8);
+const STROKE = new THREE.CylinderGeometry(0.062, 0.034, 0.26, 12).translate(0, 0.24, 0);
+/** The hook of a question mark, and the stub under it. */
+const HOOK = new THREE.TubeGeometry(
+  new THREE.CatmullRomCurve3([[-0.1, 0.33], [-0.085, 0.41], [0, 0.45], [0.09, 0.405], [0.1, 0.32], [0.03, 0.24], [0, 0.19], [0, 0.11]].map(([x, y]) => new THREE.Vector3(x, y, 0))),
+  28,
+  0.034,
+  8,
+);
 
-/** What shines by itself is brightest in the middle, so that it looks round. */
-const SHINE = {
-  vertexShader: `
-    varying vec3 vShine;
-    varying float vFacing;
-    void main() {
-      vShine = color.rgb;
-      vec4 at = modelViewMatrix * vec4(position, 1.0);
-      vFacing = abs(dot(normalize(normalMatrix * normal), normalize(at.xyz)));
-      gl_Position = projectionMatrix * at;
-    }`,
-  fragmentShader: `
-    varying vec3 vShine;
-    varying float vFacing;
-    void main() {
-      gl_FragColor = vec4(vShine * (0.2 + 0.7 * vFacing * vFacing * vFacing), 1.0);
-      #include <colorspace_fragment>
-    }`,
-};
+/** Over his head: a question mark when he is waiting to hear that something is done, and an exclamation mark when he wants something new. */
+function Wants() {
+  const wants = useGame((s) => {
+    const p = localPlayer(s)!;
+    return nextTalk(s, p, config)?.what ?? (fillable(s, p, config).length ? 'handIn' : null);
+  });
+  const busy = useUi((u) => u.opening !== null || u.panel?.kind === 'talk');
+  const mark = useRef<THREE.Group>(null);
+  useFrame(({ clock, camera }) => {
+    const m = mark.current;
+    if (!m) return;
+    m.position.y = 2.02 + Math.sin(clock.elapsedTime * 2.4) * 0.05;
+    m.rotation.y = Math.atan2(camera.position.x - MAGE.x - AT[0], camera.position.z - MAGE.z - AT[2]);
+  });
+  return (
+    <group ref={mark} position={[MAGE.x, 2.02, MAGE.z]} visible={!!wants && !busy}>
+      <mesh geometry={DOT} material={GOLD} raycast={() => {}} />
+      <mesh geometry={STROKE} material={GOLD} visible={wants === 'offer'} raycast={() => {}} />
+      <mesh geometry={HOOK} material={GOLD} visible={wants !== 'offer'} raycast={() => {}} />
+    </group>
+  );
+}
+
+/** The axe and the pickaxe he lends you. They hang beside him, as the lantern does, until you take them. */
+function Lending() {
+  const both = useRef<Record<'axe' | 'pickaxe', THREE.Group | null>>({ axe: null, pickaxe: null });
+  const out = useRef(0);
+  useFrame(({ clock }, dt) => {
+    const { opening, shows } = uiStore.get();
+    const held = opening === 'axe' && beatTime() > 0.9 ? 'axe' : shows;
+    out.current = held ? Math.min(1, out.current + dt * 2.2) : 0;
+    const up = THREE.MathUtils.smoothstep(out.current, 0, 1);
+    for (const tool of ['axe', 'pickaxe'] as const) {
+      const g = both.current[tool]!;
+      g.visible = held === tool;
+      g.position.y = 1.2 + up * 0.26 + Math.sin(clock.elapsedTime * 1.9) * 0.015;
+      g.rotation.y = (1 - up) * -2.4 + Math.sin(clock.elapsedTime * 0.7) * 0.18;
+      g.scale.setScalar(0.4 + 0.6 * up);
+    }
+  });
+  return (
+    <>
+      {(['axe', 'pickaxe'] as const).map((tool) => (
+        <group key={tool} ref={(g) => void (both.current[tool] = g)} position={[-2.2, 1.2, 1.45]} visible={false}>
+          <Lent tool={tool} long={0.5} />
+        </group>
+      ))}
+    </>
+  );
+}
 
 export function Shop({ shown }: { shown: boolean }) {
-  const glow = geometryOf(useGltf('shop/glow.glb'));
-  const shine = useMemo(() => new THREE.ShaderMaterial({ ...SHINE, vertexColors: true }), []);
-  useEffect(() => () => shine.dispose(), [shine]);
   const flame = useRef<THREE.PointLight>(null);
+  const opening = useUi((u) => (u.opening !== null && u.opening !== 'through') || u.panel?.kind === 'talk');
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (flame.current) flame.current.intensity = 11 + Math.sin(t * 8.3) * 0.25 + Math.sin(t * 13.1) * 0.2;
   });
   return (
-    <group position={AT}>
-      <Eyes shown={shown} />
-      <OwnModel path="shop/room.glb" />
-      <mesh geometry={glow} material={shine} />
-      <pointLight ref={flame} position={[-2.3, 2.35, 0.3]} color="#ffb066" intensity={11} distance={12} decay={1.2} />
-      <pointLight position={[0.55, 2.5, -0.5]} color="#ffb068" intensity={10} distance={12} decay={1.2} />
-      <Mage />
-      <group position={[GATE.x, 0, GATE.z]} rotation={[0, Math.PI, 0]}>
-        <Rift read={gateIsOpen} />
+    <>
+      <group position={AT}>
+        <Eyes shown={shown} />
+        <CutRound round={!opening} />
+        <Cutaway path="shop/room.glb" />
+        <Shining path="shop/glow.glb" />
+        <pointLight ref={flame} position={[-2.3, 2.35, 0.3]} color="#ffb066" intensity={11} distance={12} decay={1.2} />
+        <pointLight position={[0.55, 2.5, -0.5]} color="#ffb068" intensity={10} distance={12} decay={1.2} />
+        <Mage shown={shown} />
+        <Wants />
+        <Lending />
+        <CounterVase at={[-2.16, 1.09, 1.4]} toYou={() => ({ x: controller.pos.x - AT[0], z: controller.pos.z - AT[2] })} />
       </group>
-    </group>
+      <BareFloor x={AT[0]} z={AT[2]} size={[11.2, 9]} />
+      <Furniture />
+      <Gate end="shop" />
+      <ShopReady />
+    </>
   );
 }
 
@@ -610,8 +687,13 @@ const TUNNEL = {
     }`,
 };
 
-/** Over everything, while the shop goes and the forest comes. */
+/** Over everything, the first time you go through. */
 export function Tunnel() {
+  const shown = useUi((u) => u.opening !== null || u.firstTrip);
+  return shown && <Well />;
+}
+
+function Well() {
   const { size } = useThree();
   const material = useMemo(
     () => new THREE.ShaderMaterial({ ...TUNNEL, uniforms: { uTime: { value: 0 }, uIn: { value: 0 }, uEnd: { value: 0 }, uAspect: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false }),
@@ -623,8 +705,8 @@ export function Tunnel() {
   useFrame(() => {
     const t = opening === 'through' ? beatTime() : 0;
     const { uTime, uIn, uEnd, uAspect } = material.uniforms;
-    uTime.value = Math.max(0, t - OPENING.stars);
-    uIn.value = THREE.MathUtils.smoothstep(t, OPENING.stars, OPENING.walk);
+    uTime.value = t;
+    uIn.value = +(opening === 'through');
     uEnd.value = THREE.MathUtils.clamp((t - OPENING.dark) / (OPENING.over - OPENING.dark), 0, 1) ** 2;
     uAspect.value = size.width / size.height;
     if (mesh.current) mesh.current.visible = uIn.value > 0;
@@ -637,8 +719,8 @@ export function Tunnel() {
   );
 }
 
-/** Once it is there to be seen. Rendered beside the shop, inside its Suspense. */
-export function ShopReady() {
+/** Once it is there to be seen. */
+function ShopReady() {
   useEffect(() => {
     setUi({ shopReady: true });
     return () => setUi({ shopReady: false });

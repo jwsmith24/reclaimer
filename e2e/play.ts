@@ -85,12 +85,12 @@ export class Play {
     });
   }
 
-  /** Begins a new game, with the camp up and the fire lit unless it is about how that comes about. */
-  async start(name = '', from: 'camp' | 'cold' = 'camp') {
+  /** Begins a new game in the mage's shop, with everything in it built unless it is about how that comes about. */
+  async start(name = '', from: 'built' | 'cold' = 'built') {
     await this.page.goto('/');
     await this.wake();
     await this.begin(name);
-    if (from === 'camp') await this.page.evaluate(() => void (window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'buildCamp' } })));
+    if (from === 'built') await this.page.evaluate(() => void (window.__reclaimer.game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'buildShop' } })));
   }
 
   /** The first press, which lets the music start. */
@@ -98,13 +98,13 @@ export class Play {
     await this.press(this.page.locator('.intro-start'));
   }
 
-  /** From the title: into the shop, a name for the mage, and out the other side. */
+  /** From the title: into the shop, and a name for the mage. */
   async begin(name = '') {
     await this.press(this.page.getByRole('button', { name: 'New Game' }));
     await this.takeOn(name);
   }
 
-  /** From the door of the shop to the far side of the gate. */
+  /** From the door of the shop to working there. */
   async takeOn(name = '') {
     await this.press(this.page.locator('.intro.story'));
     // Not waiting for him to look up
@@ -113,8 +113,6 @@ export class Play {
     await this.press(this.page.locator('.intro-sign button'));
     await this.press(this.page.getByRole('button', { name: 'Skip' }));
     await expect(this.page.locator('.intro')).toHaveCount(0);
-    // Stepping out of the gate has a test of its own.
-    await this.page.evaluate(() => window.__reclaimer.controller.endArrival());
   }
 
   /** Picks something in the open forge or workbench and makes it. */
@@ -145,15 +143,19 @@ export class Play {
   }
 
   /** Stands the hero in front of something, given its kind or its id, with nothing alive to interrupt, then uses it as a player would. */
-  async use(kind: StructureKind | NodeType | 'forge' | 'workbench' | 'nest-hall' | 'bag-1', verb: string) {
+  async use(kind: StructureKind | NodeType | 'forge' | 'workbench' | 'nest-hall' | 'bag-1' | 'shop-gate' | 'volcano-gate', verb: string) {
     const to = await this.page.evaluate((kind) => {
       const { game } = window.__reclaimer;
       const all = Object.values(game.state.entities);
       for (const e of all) if (e.type === 'enemy') e.state = 'dead';
       const at = all.find((e) => e.id === kind || (e.type === 'structure' && e.structure === kind) || (e.type === 'node' && e.nodeType === kind))!;
       const { pos } = at;
-      // The workbench is on the other side of the crate, and nearer.
-      game.placePlayer(game.state.entities['player-1'] as PlayerEntity, kind === 'crate' || kind === 'parcel' ? { x: pos.x + 1.8, z: pos.z } : { x: pos.x, z: pos.z + 2 }, Math.PI);
+      const { shop, structures } = game.cfg.zone;
+      // In the shop, things are used from in front of them.
+      const yaw = at.id === 'mage' ? shop.mage.yaw : at.id === 'shop-gate' ? shop.gate.yaw : structures.find((s) => s.id === at.id)?.yaw;
+      const to = yaw === undefined ? 0 : yaw;
+      const off = yaw === undefined ? 2 : 1.4;
+      game.placePlayer(game.state.entities['player-1'] as PlayerEntity, { x: pos.x + Math.sin(to) * off, z: pos.z + Math.cos(to) * off }, to + Math.PI);
       return { ...game.state.entities['player-1'].pos };
     }, kind);
     // Until the page has caught up it still thinks, and says, that the hero is where he was, next to somebody else.
@@ -184,6 +186,11 @@ export class Play {
   /** Presses a button in whatever is open. */
   say(name: string | RegExp) {
     return this.press(this.modal.getByRole('button', { name, exact: typeof name === 'string' }));
+  }
+
+  /** Answers the mage, one thing after another. */
+  async answer(...names: string[]) {
+    for (const name of names) await this.press(this.page.locator('.dialogue').getByRole('button', { name }));
   }
 
   get modal() {

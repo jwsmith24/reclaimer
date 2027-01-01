@@ -4,7 +4,7 @@ import { atHand, autoTarget, radiusOf, treeGap } from '../core/interact';
 import { angleDiff, dist, forward, yawTo } from '../core/world';
 import type { AbilityId, EnemyEntity, GameState, PlayerEntity, Vec2 } from '../core/types';
 import { ABILITY_ORDER } from '../core/types';
-import { debugging, config, game, gameStore, inCamp, localPlayer, openFlask, onGameEvent, sendIntent, setUi, uiStore, world } from './store';
+import { debugging, config, game, gameStore, localPlayer, openFlask, onGameEvent, sendIntent, setUi, uiStore, world } from './store';
 
 const TURN_SPEED = 2.6; // radians per second for arrow-key turning
 const SEND_INTERVAL = 50;
@@ -35,7 +35,7 @@ function workAt(s: GameState, p: PlayerEntity): Vec2 | null {
   if (!c?.blows) return null;
   if (c.treeIndex !== undefined) return world.trees[c.treeIndex];
   const made = c.making && config.zone.structures.find((x) => x.id === c.targetId)?.work?.face;
-  return (made && inCamp(made)) || (c.targetId ? (s.entities[c.targetId]?.pos ?? null) : null);
+  return made || (c.targetId ? (s.entities[c.targetId]?.pos ?? null) : null);
 }
 
 /** How far back the camera is as you take over, just in front of the gate. */
@@ -44,6 +44,8 @@ const NEAR_GATE = 4.8;
 export const ARRIVAL = { opens: 0.9, steps: 2.2, walk: 4, turn: 4.2, shuts: 5, over: 7.4 };
 
 export const controller = {
+  /** When the camera set out from your own eyes to behind your back, as a new game begins. */
+  steppedBackAt: -1e9,
   ready: false,
   pos: { x: 0, z: 0 } as Vec2,
   yaw: 0,
@@ -177,7 +179,15 @@ export const controller = {
     return null;
   },
 
-  /** A new game starts by stepping out of the gate. The core has had you standing in front of it all along. */
+  /** The end of the gate that is where you are. */
+  gate() {
+    const { shop, gate } = config.zone;
+    if (world.isHome(this.pos)) return shop.gate;
+    const by = world.shiftAt(this.pos);
+    return { ...gate, x: gate.x + by.x, z: gate.z + by.z };
+  },
+
+  /** Somewhere new, you are seen to step out of the gate. The core has you standing in front of it already. */
   arrive() {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     this.arrivedAt = performance.now();
@@ -188,14 +198,15 @@ export const controller = {
     if (this.arrivedAt === null) return;
     this.arrivedAt = null;
     this.pos = { ...localPlayer()!.pos };
-    Object.assign(this, { yaw: config.zone.gate.yaw, camYaw: config.zone.gate.yaw, camPitch: 0.42, camDist: NEAR_GATE, closeIn: true, moving: false });
+    const { yaw } = this.gate();
+    Object.assign(this, { yaw, camYaw: yaw, camPitch: 0.42, camDist: NEAR_GATE, closeIn: true, moving: false });
     setUi({ arriving: false });
   },
 
   /** Out of the gate, with the camera on you, and then round behind you. */
   playArrival(p: PlayerEntity, dt: number) {
     const t = (performance.now() - this.arrivedAt!) / 1000;
-    const gate = inCamp(config.zone.gate);
+    const gate = this.gate();
     const out = Math.min(1, Math.max(0, (t - ARRIVAL.steps) / ARRIVAL.walk));
     const from = { x: gate.x - Math.sin(gate.yaw) * 0.5, z: gate.z - Math.cos(gate.yaw) * 0.5 };
     this.pos = { x: from.x + (p.pos.x - from.x) * out, z: from.z + (p.pos.z - from.z) * out };
@@ -217,7 +228,7 @@ export const controller = {
     if (!s || !p) return;
     if (this.arrivedAt !== null) return this.playArrival(p, dt);
     if (this.closeIn) {
-      this.camDist = Math.min(11, Math.max(this.camDist, dist(this.pos, inCamp(config.zone.gate)) - 0.7));
+      this.camDist = Math.min(11, Math.max(this.camDist, dist(this.pos, this.gate()) - 0.7));
       this.closeIn = this.camDist < 11;
     }
     if (!this.ready) {
@@ -338,14 +349,21 @@ onGameEvent((e) => {
   if (e.type === 'travelled' && e.entityId === gameStore.get()?.playerId) controller.yaw = controller.camYaw = controller.lastSent.yaw;
 });
 
-// Out of the mage's gate somewhere else, as at the start.
+const seen = new Set<string>();
+// Out of the mage's gate. The first time anywhere it is worth watching, and after that you have been there before.
+// A new game sees to its own first time (opening.ts).
 onGameEvent((e) => {
-  if (e.type === 'throughGate' && e.entityId === gameStore.get()?.playerId) controller.arrive();
+  if (e.type !== 'throughGate' || e.entityId !== gameStore.get()?.playerId) return;
+  const fresh = e.to === 'volcano' && !seen.has(e.to);
+  seen.add(e.to);
+  if (fresh) controller.arrive();
+  else closeUp();
 });
 
-// Brought to camp by the waystone, you stand as close to the gate as at the start.
+/** You stand just in front of the gate, and the camera with you, until you walk away from it. */
+const closeUp = () => Object.assign(controller, { camDist: Math.min(controller.camDist, NEAR_GATE), closeIn: true });
 onGameEvent((e) => {
-  if (e.type === 'waystone' && e.toCamp && e.entityId === gameStore.get()?.playerId) Object.assign(controller, { camDist: Math.min(controller.camDist, NEAR_GATE), closeIn: true });
+  if (e.type === 'waystone' && e.home && e.entityId === gameStore.get()?.playerId) closeUp();
 });
 
 // --------------------------------------------------------------------------
@@ -386,6 +404,8 @@ export function installKeyboard() {
         sendIntent({ type: 'tabTarget' });
         return;
       case 'KeyE':
+        // The first thing there is to say
+        if (ui.panel?.kind === 'talk') return document.querySelector<HTMLElement>('.dialogue .primary')?.click();
         sendIntent({ type: 'interact', lootAll: e.shiftKey });
         return;
       case 'Escape':

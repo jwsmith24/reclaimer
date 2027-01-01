@@ -11,9 +11,10 @@ import jobsJson from '../config/jobs.json';
 import itemsJson from '../config/items.json';
 import fishingJson from '../config/fishing.json';
 import cryptJson from '../config/crypt.json';
+import questsJson from '../config/quests.json';
 import mineJson from '../config/mine.json';
 import volcanoJson from '../config/volcano.json';
-import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, When, Wielded } from './types';
+import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, QuestId, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, When, Wielded } from './types';
 
 export interface GearConfig {
   name: string;
@@ -103,6 +104,10 @@ export interface AbilityConfig {
   slowDuration?: number;
   healPercent?: number;
   energyPercent?: number;
+  /** It comes with this, and is not there without it. */
+  upgrade?: UpgradeId;
+  /** A burst of light that reaches everything this near. What it does to each is up to the enemy. */
+  flashRadius?: number;
 }
 
 export interface AbilitiesConfig {
@@ -166,6 +171,8 @@ export interface EnemyConfig {
   blockChance?: number;
   /** While it is after you, it draws in the heat around you, which goes at this much per second instead of building up. */
   drawsHeat?: number;
+  /** What the lantern's flash does to it: how long it reels, and how long it can be hurt for, if nothing else can hurt it. */
+  flash?: { stunSeconds: number; solidSeconds?: number };
   /** Minimum breather between the end of one special and the start of the next. */
   specialGapSeconds?: number;
 }
@@ -243,24 +250,16 @@ export interface CryptConfig {
     rooms: Rect[];
     entry: { x: number; z: number };
     exit: { x: number; z: number; name: string };
-    tomb: { x: number; z: number; name: string; openSeconds: number };
-    /** What has to be cut through before the lid can be moved, and what comes to see about the noise: seconds into it, and from where. */
-    seal: {
-      name: string;
-      seconds: number;
-      waves: { at: number; x: number; z: number }[];
-      /** Where they come from instead if the player is standing there. */
-      otherwise: Vec2;
-      begins: string;
-      more: string;
-      done: string;
-    };
+    /** Only to look at, and to walk round. */
+    tomb: Vec2;
     pillars: { x: number; z: number; broken?: boolean }[];
     /** What has come down: slides of earth and stone against a wall, and smaller wreckage. */
     rubble: { look: 'slide' | 'drums' | 'coffin'; x: number; z: number; r: number }[];
     /** Pairs of braziers, `side` meters either way from the middle. */
     braziers: { x: number; z: number; side: number }[];
     zombies: { x: number; z: number; yaw: number }[];
+    /** Stands in front of the tomb. */
+    wraith: { x: number; z: number; yaw: number };
   };
 }
 
@@ -417,12 +416,10 @@ export interface StructureConfig {
   /** Where to stand to make something here, and what to turn to: the anvil, or the bench. */
   work?: { stand: Vec2; face: Vec2 };
   /** Not there until the player puts it up. */
-  build?: { does: string; cost: Partial<Record<Material, number>> };
-  /** Comes out of the mage's bottle. */
-  camp?: true;
+  build?: { /** It is there, but broken, and this mends it. */ repair?: boolean; does: string; cost: Partial<Record<Material, number>> };
 }
 
-export type Saying = 'hire' | 'job' | 'world' | 'why' | 'bottle' | 'gate';
+export type Saying = 'hire' | 'job' | 'world' | 'why' | 'bench' | 'axe' | 'gate';
 
 export interface ZoneConfig {
   name: string;
@@ -430,28 +427,30 @@ export interface ZoneConfig {
   /** How a new game begins: a few lines on black, `before` you meet him, and then what the mage says, one thing after another, with your answer to each on the button. `{name}` is the one you gave. */
   intro: { before: string[]; says: Record<Saying, string>; answers: Record<Saying, string>; prompt: string };
   forest: Rect;
-  /** The camp. Nothing comes in here that means any harm. */
+  /** The clearing the mage's gate opens on. Nothing comes in here that means any harm. */
   town: Rect & {
     name: string;
     /** The open ground between it and the forest. */
     pass: Rect;
-    /** What can't be walked through. `of` is the part of the camp it belongs to. */
-    solid: (Rect & { of?: string })[];
     trees: { x: number; z: number; r: number }[];
   };
-  /** What the mage gives you: pull the cork, and all the `camp` structures come out of it. */
-  bottle: { name: string; seconds: number; up: string; down: string };
-  /** By the fire, where you wake once there is a tent. */
-  respawnPoint: { x: number; z: number };
-  /** The way in from the mage's shop, and which way it faces. */
-  /** `out` is how far in front of it you find yourself. */
-  gate: { x: number; z: number; yaw: number; out: number; name: string; seconds: number; campFirst: string; opens: string };
-  /** What the mage wants from here. `note` comes in the crate with the `gift` for a line, and `thanks` is said when all of it has gone. */
+  /** The mage's shop, which is home: you heal, wake and make things there. `solid` is what can't be walked through, `of` the thing it belongs to. */
+  shop: {
+    name: string;
+    room: Rect;
+    wake: Vec2 & { yaw: number };
+    mage: Vec2 & { yaw: number; name: string };
+    gate: Vec2 & { yaw: number; out: number };
+    solid: (Rect & { of?: string })[];
+  };
+  /** Where his gate comes out in the clearing, which way it faces, and how far `out` in front of it you find yourself. */
+  gate: { x: number; z: number; yaw: number; out: number; name: string; seconds: number; };
+  /** What the mage wants from here. `note` is what he says as he gives you the `gift` for a line, and `thanks` is said when all of it has gone. */
   order: {
+    /** With nothing else to talk about, and when you have all of something. */
+    asks: { idle: string; ready: string };
     thanks: string;
-    /** Where the crate with each reward in it lands, and how long it takes to open. */
-    parcel: { x: number; z: number; yaw: number; name: string; seconds: number; coming: string };
-    /** `gift` is what is in the crate, and `brings` what it does. */
+    /** `gift` is what he gives, and `brings` what it does. */
     lines: { material: Material; count: number; where: string; reward: string; gift: string; note: string; brings: string; gives?: UpgradeId; flag?: keyof GameState['flags'] }[];
   };
   structures: StructureConfig[];
@@ -490,6 +489,32 @@ export interface ZoneConfig {
   fog: { cellSize: number; revealRadius: number };
 }
 
+/** What somebody says, and what you say to that. */
+export interface Line {
+  says: string;
+  answer: string;
+}
+
+/** Something the mage wants done, and how he puts it. */
+export interface QuestConfig {
+  title: string;
+  /** How he asks. The last answer takes it on. `has` is said instead of it by whoever has found it already. `shows` is what he holds out as he says it. */
+  offer?: (Line & { has?: string; shows?: 'pickaxe' })[];
+  /** What there is to know once it is taken on. */
+  starts?: string;
+  /** What he says if you come back before it is done. */
+  reminds: string;
+  /** Said as you pick up what he wants. */
+  found?: string;
+  handIn: Line;
+  /** With what he gives for it, and in plain words what that is good for. */
+  thanks: Line;
+  brings?: string;
+  /** What he has to have for it. The first is what he asked for, and might have been found before he did. */
+  takes?: KeyId[];
+  gives?: { upgrade: UpgradeId } | { gear: GearId };
+}
+
 /** Something in the mine to be put right, once. */
 export interface JobConfig {
   id: string;
@@ -512,6 +537,7 @@ export interface GameConfig {
   skills: SkillsConfig;
   zone: ZoneConfig;
   jobs: JobConfig[];
+  quests: Record<QuestId, QuestConfig>;
   fishing: FishingConfig;
 }
 
@@ -530,5 +556,6 @@ export function loadConfig(): GameConfig {
     skills: clone(skillsJson) as SkillsConfig,
     zone: clone({ ...zoneJson, crypt: cryptJson, mine: mineJson, volcano: volcanoJson }) as unknown as ZoneConfig,
     jobs: clone(jobsJson) as JobConfig[],
+    quests: clone(questsJson) as Record<QuestId, QuestConfig>,
   };
 }

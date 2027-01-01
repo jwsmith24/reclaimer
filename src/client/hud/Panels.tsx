@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
 import type { BagSlot, DebugAction, DebugKey, Material, PlayerEntity, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
-import { isFood, isGear, isMaterial, isStored, isSupply, isUpgrade, STORED } from '../../core/types';
+import { isFood, isGear, isMaterial, isStored, isSupply, isStory, isUpgrade, STORED } from '../../core/types';
 import { canWork, madeAtOnce } from '../../core/skills';
 import { holds, salvageOf, chestInReach, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
-import { charted, FINDS, isExplored, PLACES, useLostPacks, whereabouts } from '../chart';
-import { config, gameStore, inCamp, localPlayer, onGameEvent, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
+import { charted, FINDS, goalOf, isExplored, PLACES, useLostPacks, whereabouts } from '../chart';
+import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
 import { LockIcon } from './icons';
 import { amountOf, slotProps, type Amount } from './Slots';
@@ -38,7 +38,8 @@ export function PanelRange() {
       if (!ui.panel || !s || !p) return;
       const st = s.entities[ui.panel.structureId];
       // The flask comes along.
-      if (ui.panel.structureId !== 'flask' && (!st || dist(st.pos, p.pos) > 9)) setUi({ panel: null });
+      // Nobody goes on talking to somebody who walks away.
+      if (ui.panel.structureId !== 'flask' && (!st || dist(st.pos, p.pos) > (ui.panel.kind === 'talk' ? 4.5 : 9))) setUi({ panel: null });
     }, 250);
     return () => clearInterval(t);
   }, []);
@@ -106,7 +107,7 @@ function SalvageList({ shop }: { shop: ShopId }) {
           </div>
         );
       })}
-      <p className="hint">The materials go in the camp chest.</p>
+      <p className="hint">The materials go in your chest.</p>
     </div>
   );
 }
@@ -130,7 +131,7 @@ function StashPanel() {
     else if (isStored(stack.item)) sendIntent({ type: 'moveStack', from, to: stack.item, count });
   };
   return (
-    <Modal title="Camp Chest" onClose={close}>
+    <Modal title="Your Chest" onClose={close}>
       <p className="flavor">What you store here is safe when you die. Crafting and building can use it too.</p>
       <div className="chest">
         {STORED.map((m) => {
@@ -183,7 +184,7 @@ function StashPanel() {
   );
 }
 
-const statOf = (g: Wares, p: PlayerEntity) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? supplyStat(g, p) : null);
+const statOf = (g: Wares, p: PlayerEntity) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? supplyStat(g, p) : g === 'tent' ? 'For the mage to do something with' : g === 'lanternFrame' ? 'For the mage to put his lens in' : null);
 
 /** What can be made here, one thing at a time, and what can be broken down. */
 function ShopPanel({ id }: { id: ShopId }) {
@@ -193,14 +194,14 @@ function ShopPanel({ id }: { id: ShopId }) {
   const makes = shop.makes.filter((w) => holds(w.when, s));
   const { name: skillName } = config.skills.skills[shop.skill];
   const chest = chestInReach(p, id, world);
+  /** Worn or carried. What is lost with a pack loses its tick, since it wants making again. */
+  const has = (g: Wares) => (isUpgrade(g) ? p.upgrades.includes(g) : isGear(g) ? Object.values(p.equipment).includes(g) || p.bag.some((x) => x?.item === g) : isStory(g) && p.bag.some((x) => x?.item === g));
   const stateOf = (w: WareConfig) => {
     // Upgrades are one of a kind.
-    if (isUpgrade(w.output) && p.upgrades.includes(w.output)) return 'owned';
+    if ((isUpgrade(w.output) || isStory(w.output)) && has(w.output)) return 'owned';
     if (!canWork(p, shop, w, config)) return 'locked';
     return Object.entries(w.input).every(([m, n]) => stockOf(s, p, m as Material, chest) >= n) ? 'ready' : 'short';
   };
-  /** Worn or carried. What is lost with a pack loses its tick, since it wants making again. */
-  const has = (g: Wares) => (isUpgrade(g) ? p.upgrades.includes(g) : isGear(g) && (Object.values(p.equipment).includes(g) || p.bag.some((x) => x?.item === g)));
   // Opens on the best of what can be made now.
   const [chosen, choose] = useState(() => ([...makes].reverse().find((w) => stateOf(w) === 'ready') ?? makes.find((w) => stateOf(w) === 'short') ?? makes[0]).output);
   const w = makes.find((x) => x.output === chosen)!;
@@ -269,7 +270,7 @@ function ShopPanel({ id }: { id: ShopId }) {
               // Out of the way, to see it made.
               const start = () => sendIntent({ type: 'order', shop: id, output: chosen });
               const at = config.zone.structures.find((x) => x.id === id)?.work?.stand;
-              if (at) controller.goTo({ at: inCamp(at), then: start });
+              if (at) controller.goTo({ at, then: start });
               else start();
               close();
             }}
@@ -371,8 +372,8 @@ function CampfirePanel() {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
   return (
-    <Modal title="Campfire" onClose={close}>
-      <p className="flavor">You heal while you are near the fire.</p>
+    <Modal title="Hearth" onClose={close}>
+      <p className="flavor">You heal while you are in the shop.</p>
       {config.items.campfireRecipes.map((r) => {
         const short = (Object.entries(r.cost) as [Material, number][]).find(([m, n]) => stockOf(s, p, m) < n)?.[0];
         return (
@@ -398,31 +399,16 @@ function CampfirePanel() {
         );
       })}
       <p className="hint">Uses materials from your bag and your chest.</p>
-      {/* There is no call for it until there is somewhere to take it. */}
-      {s.flags.volcanoOpen && (
-        <div className="pack-up">
-          <span className="hint">Everything goes back in the bottle, with what you have built and stored.</span>
-          <button
-            onClick={() => {
-              // Out of the way, to see it go.
-              sendIntent({ type: 'packUp' });
-              close();
-            }}
-          >
-            Pack up the camp
-          </button>
-        </div>
-      )}
     </Modal>
   );
 }
 
-/** Somewhere a part of the camp could go. */
+/** Something in the shop to be built or mended. */
 function SitePanel({ id }: { id: string }) {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
   const { name, build } = config.zone.structures.find((x) => x.id === id)!;
-  const { cost, does } = build!;
+  const { cost, does, repair } = build!;
   const short = Object.entries(cost).some(([m, n]) => stockOf(s, p, m as Material) < n);
   return (
     <Modal title={name} onClose={close}>
@@ -438,22 +424,53 @@ function SitePanel({ id }: { id: string }) {
           close();
         }}
       >
-        Build
+        {repair ? 'Repair' : 'Build'}
       </button>
     </Modal>
   );
 }
 
-/** What the mage has asked for, and what has gone so far. */
-function CratePanel() {
+/** Where the gate goes, once there is more than one place. */
+function GatePanel() {
+  const { name, volcano } = config.zone;
+  const places = [
+    { to: 'thornwood', name: `The ${name}`, says: 'Wood, herbs, ore, and everything that lives among them.' },
+    { to: 'volcano', name: volcano.title, says: 'Ember, down in the crater. Stay out of the heat.' },
+  ] as const;
+  return (
+    <Modal title={config.zone.gate.name} onClose={close}>
+      <p className="flavor">“Where to?”</p>
+      {places.map((x, i) => (
+        <section key={x.to} className="order-line">
+          <div className="order-says">
+            <div className="ware-title">{x.name}</div>
+            <div className="hint">{x.says}</div>
+          </div>
+          <button
+            className="primary"
+            autoFocus={!i}
+            aria-label={`Go to ${x.name}`}
+            onClick={() => {
+              sendIntent({ type: 'travel', to: x.to });
+              close();
+            }}
+          >
+            Go
+          </button>
+        </section>
+      ))}
+    </Modal>
+  );
+}
+
+/** What the mage has asked for, and what he has had so far. */
+function OrderPanel() {
   const s = useGame((x) => x);
   const { lines, thanks } = config.zone.order;
   const done = lines.every((l) => (s.sent[l.material] ?? 0) >= l.count);
-  // Out of the way, to see what comes back.
-  useEffect(() => onGameEvent((e) => void (e.type === 'orderFilled' && close())), []);
   return (
-    <Modal title="Crate for the Mage" onClose={close}>
-      <p className="clue-text">{done ? thanks : '“Send what you have now, and the rest when you find it.”'}</p>
+    <Modal title={config.zone.shop.mage.name} onClose={close}>
+      <p className="clue-text">{done ? thanks : '“Give me what you have now, and the rest when you find it.”'}</p>
       {lines.map(({ material, count, where, reward }) => {
         const sent = s.sent[material] ?? 0;
         const all = Math.min(stockOf(s, localPlayer(s)!, material), count - sent);
@@ -465,20 +482,20 @@ function CratePanel() {
               <div className="ware-title">{MAT_NAME[material]}</div>
               {sent < count && <div className="hint">{where}</div>}
               <div className="hint first">
-                {sent < count ? 'Reward' : s.parcels.includes(material) ? 'In the crate by the gate' : 'You got'}: {reward}
+                {sent < count ? 'Reward' : 'You got'}: {reward}
               </div>
               <div className="bar wo">
                 <div className="bar-fill" style={{ width: `${(sent / count) * 100}%` }} />
                 <div className="bar-text">
-                  {sent} of {count} sent
+                  {sent} of {count}
                 </div>
               </div>
               {sent < count && (
                 <div className="buttons row">
-                  <button className="primary" disabled={!all} aria-label={all ? `Send ${all > 1 ? 'all ' : ''}${all} ${MAT_NAME[material]}` : undefined} onClick={() => send(all)}>
-                    {all > 1 ? `Send all ${all}` : all ? 'Send 1' : 'None to send'}
+                  <button className="primary" disabled={!all} aria-label={all ? `Give ${all > 1 ? 'all ' : ''}${all} ${MAT_NAME[material]}` : undefined} onClick={() => send(all)}>
+                    {all > 1 ? `Give all ${all}` : all ? 'Give 1' : 'None to give'}
                   </button>
-                  {all > 1 && <button onClick={() => send(1)}>Send one</button>}
+                  {all > 1 && <button onClick={() => send(1)}>Give one</button>}
                 </div>
               )}
             </div>
@@ -497,7 +514,8 @@ export function StructurePanels() {
   if (panel.kind === 'stash') return <StashPanel />;
   if (panel.kind === 'campfire') return <CampfirePanel />;
   if (panel.kind === 'site') return <SitePanel id={panel.structureId} />;
-  if (panel.kind === 'crate') return <CratePanel />;
+  if (panel.kind === 'order') return <OrderPanel />;
+  if (panel.kind === 'gate') return <GatePanel />;
   if (panel.kind === 'map') return <MapTablePanel />;
   if (panel.kind === 'shop') return <ShopPanel key={panel.structureId} id={panel.structureId as ShopId} />;
   return null;
@@ -537,13 +555,18 @@ const FIND_MARK = {
   wolf: <polygon points="-3.8,-3.6 -1.4,-1.8 1.4,-1.8 3.8,-3.6 3,1 0,4 -3,1" />,
 };
 
+/** Where the story goes next. */
+const GoalMark = () => <polygon points="0,-9 6.5,0 0,9 -6.5,0" fill="#ffd45e" stroke="#1c1a14" strokeWidth={1.6} />;
+
 export function HexMap() {
   const open = useUi((u) => u.mapOpen);
   const map = useGame((s) => s.map);
   const p = useGame((s) => localPlayer(s)!);
   // There is no map of the volcano yet.
   const packs = useLostPacks().filter((b) => world.zoneAt(b.pos) === 'thornwood');
-  const away = useGame((s) => s.zone !== 'thornwood');
+  const away = world.zoneAt(p.pos) !== 'thornwood';
+  // Drawn again whenever the player changes, which is often enough for this.
+  const goal = open ? goalOf(gameStore.get()!) : null;
   if (!open) return null;
   const zone = config.zone;
   const f = zone.forest;
@@ -555,7 +578,6 @@ export function HexMap() {
   });
   const oc = hexCenter(0, 1);
   const o = zone.town;
-  const fire = zone.structures.find((x) => x.structure === 'campfire')!;
   const oScale = HEX / (o.maxX - o.minX);
   const toTown = (x: number, z: number) => ({
     x: oc.x - ((x - (o.minX + o.maxX) / 2) * oScale),
@@ -563,8 +585,9 @@ export function HexMap() {
   });
   // Under the ground is where its door is.
   const onMap = (pos: Vec2) => {
-    const below = world.below(pos);
-    const at = below ? zone[below].door : pos;
+    const inside = world.inside(pos);
+    // And the shop is on the far side of the gate.
+    const at = inside === 'shop' ? zone.gate : inside ? zone[inside].door : pos;
     return at.z < 0 ? toTown(at.x, at.z) : toForest(at.x, at.z);
   };
   const me = onMap(p.pos);
@@ -595,22 +618,15 @@ export function HexMap() {
         <text x={rc.x} y={rc.y + 14} className="hex-sub">
           {ridge.status === 'teaser' ? 'Coming later' : 'Unknown'}
         </text>
-        {/* The camp: the ways out from the fire, and what stands round it */}
+        {/* The clearing: the gate, and the way from it to the woods */}
         <polygon points={hexPoints(oc.x, oc.y)} className="hex revealed" fill="#3b5030" />
         <clipPath id="town-hex">
           <polygon points={hexPoints(oc.x, oc.y)} />
         </clipPath>
         <g clipPath="url(#town-hex)">
           <ellipse cx={oc.x} cy={oc.y} rx={HEX * 0.6} ry={HEX * 0.52} fill="#6d5c42" />
-          <path d={`M${toTown(0, fire.z).x} ${toTown(0, fire.z).y} V${toTown(0, 0).y - 40}`} stroke="#a58c62" strokeWidth={6} />
-          {zone.structures.map((b) => {
-            const at = toTown(b.x, b.z);
-            return b === fire ? (
-              <circle key={b.id} cx={at.x} cy={at.y} r={6} fill="#ff9a40" stroke="#1c1a14" />
-            ) : (
-              <rect key={b.id} x={at.x - 4} y={at.y - 4} width={8} height={8} fill={b.structure === 'shop' ? '#c9a36a' : '#3d3123'} stroke="#1c1a14" />
-            );
-          })}
+          <path d={`M${toTown(zone.gate.x, zone.gate.z).x} ${toTown(zone.gate.x, zone.gate.z).y} Q${toTown(0, -20).x} ${toTown(0, -20).y} ${toTown(0, 0).x} ${toTown(0, 0).y - 40}`} fill="none" stroke="#a58c62" strokeWidth={6} />
+          <ellipse cx={toTown(zone.gate.x, zone.gate.z).x} cy={toTown(zone.gate.x, zone.gate.z).y} rx={4.5} ry={7.5} fill="#8fb4ff" stroke="#1c1a14" />
         </g>
         <text x={oc.x} y={oc.y + HEX * 0.72} className="hex-label small">
           {o.name}
@@ -686,6 +702,11 @@ export function HexMap() {
             </g>
           );
         })}
+        {goal && !away && (
+          <g className="goal-mark" transform={`translate(${onMap(goal.at).x} ${onMap(goal.at).y})`}>
+            <GoalMark />
+          </g>
+        )}
         {/* You */}
         {!away && <g transform={`translate(${me.x} ${me.y}) rotate(${(-p.yaw * 180) / Math.PI})`}>
           <polygon points="0,-9 6,7 0,3 -6,7" fill="#ffe27a" stroke="#000" strokeWidth={1} />
@@ -700,6 +721,14 @@ export function HexMap() {
               {label}
             </span>
           ))}
+          {goal && !away && (
+            <span>
+              <svg viewBox="-10 -10 20 20">
+                <GoalMark />
+              </svg>
+              {goal.title}
+            </span>
+          )}
           {packs.length > 0 && (
             <span>
               <svg viewBox="-8 -8 16 16">
@@ -742,9 +771,13 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
   [
     'Do',
     [
-      ['Build the whole camp', { kind: 'buildCamp' }],
+      ['Build everything in the shop', { kind: 'buildShop' }],
       ['Open the mine', { kind: 'openMine' }],
       ['Open the gate to the volcano', { kind: 'openVolcano' }],
+      ['Give the vase', { kind: 'giveVase' }],
+      ['Give the lens', { kind: 'giveLens' }],
+      ['Give the chain', { kind: 'giveChain' }],
+      ['Give the lantern', { kind: 'giveLantern' }],
       ['Kill target', { kind: 'killTarget' }],
       ['Full heal, reset cooldowns', { kind: 'fullHeal' }],
     ],
@@ -752,14 +785,15 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
   [
     'Teleport to',
     [
-      ['Camp', { kind: 'teleport', to: 'base' }],
+      ['Shop', { kind: 'teleport', to: 'base' }],
+      ['Gate in the clearing', { kind: 'teleport', to: 'gate' }],
       ['Glowing pine', { kind: 'teleport', to: 'heartPine' }],
       ['Goblin clearing', { kind: 'teleport', to: 'clearing' }],
       ['Spider rocks', { kind: 'teleport', to: 'spiderRocks' }],
       ['Raiders', { kind: 'teleport', to: 'raiders' }],
       ['Crypt door', { kind: 'teleport', to: 'crypt' }],
       ['Inside crypt', { kind: 'teleport', to: 'insideCrypt' }],
-      ['Tomb', { kind: 'teleport', to: 'tomb' }],
+      ['Wraith', { kind: 'teleport', to: 'wraith' }],
       ['Ogre', { kind: 'teleport', to: 'ogre' }],
       ['Inside mine', { kind: 'teleport', to: 'insideMine' }],
       ['Dark iron', { kind: 'teleport', to: 'veins' }],
@@ -890,7 +924,7 @@ export function HelpPanel() {
             ['Right-drag', 'Turn camera and character'],
             ['Left-drag', 'Turn camera'],
             ['Wheel', 'Zoom'],
-            ['Tab', 'Target enemies in front'],
+            ['Tab', 'Target the nearest enemy'],
             ['Click', 'Target, loot or use'],
             ['Shift-click', 'Loot everything nearby'],
             ['Click gear', 'Equip or unequip'],
@@ -909,7 +943,7 @@ export function HelpPanel() {
           ))}
         </tbody>
       </table>
-      <p className="hint">Camp is safe. You heal here once the fire is lit.</p>
+      <p className="hint">The shop is safe, and you heal there.</p>
     </div>
   );
 }

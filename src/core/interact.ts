@@ -13,7 +13,7 @@ export function radiusOf(e: Entity, cfg: GameConfig): number {
   if (e.type === 'player') return cfg.player.radius;
   if (e.type === 'enemy') return cfg.enemies.types[e.enemyType].radius;
   if (e.type === 'node') return e.nodeType === 'richOre' || e.nodeType === 'darkIron' || e.nodeType === 'ember' ? 1.2 : isPlant(e.nodeType) ? 0.4 : 0.8;
-  if (e.type === 'structure') return e.structure === 'shop' ? 2.4 : e.structure === 'tomb' ? 1.5 : 1;
+  if (e.type === 'structure') return e.structure === 'shop' ? 1.2 : 0.8;
   return 0.5;
 }
 
@@ -46,8 +46,8 @@ export function hasAbility(equipment: PlayerEntity['equipment'], id: AbilityId, 
 
 /** True when an ability is there to use right now: what you wear lets you, and it goes with the weapon that is out. */
 export function atHand(p: PlayerEntity, id: AbilityId, cfg: GameConfig): boolean {
-  const { weapon } = cfg.abilities.abilities[id];
-  return hasAbility(p.equipment, id, cfg) && (!weapon || weapon === p.wielding);
+  const { weapon, upgrade } = cfg.abilities.abilities[id];
+  return hasAbility(p.equipment, id, cfg) && (!weapon || weapon === p.wielding) && (!upgrade || p.upgrades.includes(upgrade));
 }
 
 /** True when the bow is out and an enemy that is after you is close enough for a blade. */
@@ -65,11 +65,12 @@ export function salvageOf(item: ItemId, cfg: GameConfig): { at: ShopId; into: Pa
 export const stockOf = (state: Pick<GameState, 'stash'>, p: PlayerEntity, m: Material, chest = true) => (chest ? state.stash[m] : 0) + bagCount(p.bag, m);
 
 /** Whether what is made there can use what is in the chest. The flask goes everywhere with you, and the chest doesn't. */
-export const chestInReach = (p: PlayerEntity, at: ShopId, world: World) => at !== 'flask' || world.inCamp(p.pos);
+export const chestInReach = (p: PlayerEntity, at: ShopId, world: World) => at !== 'flask' || world.isHome(p.pos);
 
 /** Whether something that depends on what has happened so far holds. */
-export const holds = (when: When | undefined, s: Pick<GameState, 'flags'>): boolean => (when?.flags ?? []).every((f) => s.flags[f]) && !(when?.unless ?? []).some((f) => s.flags[f]);
+export const holds = (when: When | undefined, s: Pick<GameState, 'flags' | 'quests'>): boolean => (!when?.quest || s.quests[when.quest] === 'active') && (when?.flags ?? []).every((f) => s.flags[f]) && !(when?.unless ?? []).some((f) => s.flags[f]);
 
+export const hasLens = (p: PlayerEntity) => p.bag.some((s) => s?.item === 'lens');
 /** True when the key to the miners' strongbox is in the bag. */
 export const hasStrongboxKey = (p: PlayerEntity) => p.bag.some((s) => s?.item === 'mineKey');
 
@@ -123,26 +124,20 @@ export function nearestInteraction(
   const range = cfg.player.interactRange;
   const pr = cfg.player.radius;
   let best: Reachable | null = null;
-  const fire = state.entities.campfire;
-  const camped = fire?.type === 'structure' && !fire.unbuilt;
   for (const e of Object.values(state.entities)) {
     if (!isInteractable(e, playerId)) continue;
-    // There is no place for a forge yet.
-    if (e.type === 'structure' && e.unbuilt && !camped) continue;
     const gap = dist(pos, e.pos) - radiusOf(e, cfg) - pr;
-    // Out of the gate, the bottle comes first. One has to walk up to it to go back.
+    // Fresh out of it, nobody means to go straight back. One has to walk up to it for that.
     if (e.type === 'structure' && e.structure === 'gate' && gap > range / 2) continue;
     if (gap <= range && (!best || gap < best.gap)) best = { kind: 'entity', entity: e, gap };
   }
   if (best) return best;
-  // Anywhere in the clearing will do for pulling the cork.
-  if (fire && !camped && world.inTown(pos)) return { kind: 'entity', entity: fire, gap: 0 };
   world.trees.forEach((t, index) => {
     if (t.border || state.felledTrees[index]) return;
     const gap = treeGap(world, cfg, index, pos);
     if (gap <= range && (!best || gap < best.gap)) best = { kind: 'tree', index, gap };
   });
   const tree = best as Reachable | null;
-  const water = world.below(pos) ? Infinity : world.zoneAt(pos) === 'volcano' ? world.toLava(pos) : world.toWater(pos);
+  const water = world.inside(pos) ? Infinity : world.zoneAt(pos) === 'volcano' ? world.toLava(pos) : world.toWater(pos);
   return water <= cfg.fishing.reach && (!tree || water < tree.gap) ? { kind: 'water', gap: water } : tree;
 }

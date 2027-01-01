@@ -12,6 +12,7 @@
         },
         "xp": 8
       },
+      { "output": "lanternFrame", "input": { "ore": 4 }, "xp": 40, "when": { "quest": "lens" } },
       {
         "output": "ironAxe",
         "input": {
@@ -140,10 +141,11 @@
       {
         "output": "wolfhideJerkin",
         "input": {
-          "pelt": 5
+          "pelt": 4
         },
         "xp": 35
       },
+      { "output": "tent", "input": { "wood": 4, "pelt": 1 }, "xp": 20, "when": { "quest": "bench" } },
       {
         "output": "arrow",
         "count": 20,

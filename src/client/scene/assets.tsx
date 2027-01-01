@@ -22,6 +22,8 @@ export const ALL_MODELS = [
   'creatures/goblinArcher.glb',
   'creatures/brute.glb',
   'creatures/zombie.glb',
+  'creatures/wraith.glb',
+  'gear/lantern.glb',
   'creatures/spider.glb',
   'creatures/flamingSkeleton.glb',
   'creatures/magmaGolem.glb',
@@ -29,8 +31,8 @@ export const ALL_MODELS = [
   ...['silverleaf', 'silverleaf_cut', 'redcap', 'redcap_cut', 'young_pine', 'old_stump', 'young_stump', 'rock_a', 'rock_b', 'rock_c'].map((n) => `forest/${n}.glb`),
   ...['grass', 'fern', 'bramble', 'deadwood', 'pebbles', 'litter'].map((n) => `forest/${n}.glb`),
   ...[
-    ...['campfire', 'log_seat', 'chest', 'barrel', 'crate', 'crate_open', 'parcel', 'parcel_lid', 'sacks'],
-    ...['forge', 'lump_anvil', 'hammer', 'pack', 'workbench', 'tan_frame', 'hide_scraped', 'map_table'],
+    ...['log_seat', 'chest', 'barrel', 'crate', 'sacks'],
+    ...['hammer', 'pack', 'workbench', 'tan_frame', 'hide_scraped', 'map_table'],
     ...['road_camp', 'tent', 'tent_torn', 'totem', 'mine', 'mine_boards', 'digging', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
   ...[
@@ -39,7 +41,8 @@ export const ALL_MODELS = [
   ].map((n) => `crypt/${n}.glb`),
   ...['glowcap', 'glowcap_cut', 'arrow', 'cocoon', 'nest', 'nest_burnt'].map((n) => `mine/${n}.glb`),
   ...['iron', 'darkIron', 'ember'].map((n) => `ore/${n}.glb`),
-  'shop/bottle.glb', 'shop/flask.glb', 'shop/flask_dark.glb',
+  'folk/mage.glb',
+  ...['room', 'glow', 'forge', 'flask', 'flask_dark'].map((n) => `shop/${n}.glb`),
 ];
 
 // Download progress for the loading overlay. GLTFLoader reports through the default manager.
@@ -113,11 +116,6 @@ export const loadProgress = {
     return () => loadListeners.delete(l);
   },
 };
-
-/** The mage and his shop, which only a new game needs. */
-export function preloadShop() {
-  for (const m of ['folk/mage.glb', 'shop/room.glb', 'shop/glow.glb']) useLoader.preload(GLTFLoader, modelUrl(m), unpack);
-}
 
 /** Starts every download at once instead of one suspense waterfall per component. */
 export function preloadModels() {

@@ -10,17 +10,15 @@ import { OUT, studio, type View } from './studio.ts';
 
 /** Add a view here for each new place. */
 const VIEWS: Record<string, View> = {
-  hero: { x: 0, z: -25, camYaw: Math.PI + 0.5, pitch: 0.15, dist: 4 },
+  hero: { x: 0, z: -20, camYaw: Math.PI + 0.5, pitch: 0.15, dist: 4 },
   arrival: { x: zone.gate.x + 2.2, z: zone.gate.z + 2.6, yaw: Math.PI + 0.7, dist: 7, pitch: 0.2 },
-  crate: { x: -8.6, z: -26, yaw: Math.PI + 0.9, pitch: 0.35, dist: 4 },
   heartwood: { x: 0, z: 0, dist: 8, pitch: 0.1 },
-  camp: { x: 0.6, z: -26, yaw: 0, pitch: 0.4, dist: 12 },
-  fire: { x: 0.6, z: -23.6, yaw: -0.2, pitch: 0.25, dist: 5 },
-  forge: { x: 5.4, z: -23.6, yaw: 1.57, dist: 6 },
-  // From the side, to see the anvil and what is under the cloth
-  anvil: { x: 8.3, z: -22.9, yaw: 1.57, camYaw: 0.5, pitch: 0.3, dist: 4.5 },
-  workbench: { x: -6.6, z: -23.4, yaw: -1.57, dist: 5 },
-  map: { x: -2.6, z: -29, yaw: -2.6, pitch: 0.45, dist: 4 },
+  shop: { x: 0, z: 599, pitch: 0.5, dist: 7.5 },
+  counter: { x: -1.6, z: 599.8, pitch: 0.25, dist: 5 },
+  hearth: { x: 2.8, z: 597.2, yaw: Math.PI / 2, pitch: 0.3, dist: 5 },
+  forge: { x: 2, z: 598.9, yaw: Math.PI / 2, pitch: 0.3, dist: 5 },
+  workbench: { x: -2.8, z: 597.5, yaw: -Math.PI / 2, pitch: 0.35, dist: 5 },
+  map: { x: -1.6, z: 598.4, yaw: Math.PI, pitch: 0.45, dist: 4 },
   gate: { x: 0, z: 9, yaw: Math.PI, camYaw: Math.PI, pitch: 0.3, dist: 10 },
   clearing: { x: -52, z: 53, yaw: -0.75, dist: 9, pitch: 0.3 },
   raiders: { x: 50, z: 84, yaw: 0.7, dist: 9, pitch: 0.3 },

@@ -3,9 +3,12 @@ import { arrowsOf, bagCount, stackCap } from '../../core/bag';
 import type { AbilityId, Cast, EnemyEntity, EquipSlot, Entity, FoodId, GameState, GearId, ItemId, KeyId, Material, PlayerEntity, StructureKind, SupplyId, UpgradeId, Wares } from '../../core/types';
 import { ABILITY_ORDER, FOODS, GEAR, isFood, isGear, isMaterial, isPotion, isRelic, isStored, isSupply, RELICS, SUPPLIES, UPGRADES } from '../../core/types';
 import { dist, isFacing } from '../../core/world';
+import { CAMPSIDE } from '../../core/camp';
+import { hasPick } from '../../core/quests';
 import { bestAxe, bestPick, pickTier, cooldownOf, fishesLava, lockedBy, potionShare } from '../../core/skills';
 import { autoTarget, canFellOldTrees, atHand, crowded, hasStrongboxKey, nearestInteraction, salvageOf, totalArmor } from '../../core/interact';
-import { FocusedShotIcon, PinningShotIcon, WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, DarkPickaxeIcon, DoorIcon, CampBottleIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, TombIcon, WoodIcon } from './icons';
+import { LensIcon, TentIcon, VaseIcon, LanternFrameIcon,
+  LanternIcon, FlashIcon, ChainIcon, FocusedShotIcon, PinningShotIcon, WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, DarkPickaxeIcon, DoorIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, openFlask, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -246,8 +249,8 @@ export function ActionBar() {
   return (
     <div className="action-bar">
       {p.equipment.ranged && <SwapButton />}
-      {/* Potions only take up room while there are some to drink. The waystone is no use in a fight, and has a place of its own. */}
-      {ABILITY_ORDER.filter((id) => id !== 'waystone' && atHand(p, id, config) && (!isPotion(id) || bagCount(p.bag, id) > 0)).map((id) => (
+      {/* Potions only take up room while there are some to drink. The waystone and the camp are no use in a fight, and have a place of their own. */}
+      {ABILITY_ORDER.filter((id) => id !== 'waystone' && id !== 'camp' && atHand(p, id, config) && (!isPotion(id) || bagCount(p.bag, id) > 0)).map((id) => (
         <AbilityButton key={id} id={id} />
       ))}
     </div>
@@ -291,14 +294,28 @@ function AbilityButton({ id }: { id: AbilityId }) {
   );
 }
 
-/** The waystone, for whoever is wearing it. It glows at camp while it would take you back out. */
+/** The camp, out of its vase or back into it. There is no use for it under a roof. */
+export function CampButton() {
+  const touch = useUi((u) => u.touch);
+  const shown = useGame((s) => atHand(localPlayer(s)!, 'camp', config) && !world.inside(localPlayer(s)!.pos));
+  const here = useGame((s) => !!s.camp && dist(s.camp.pos, localPlayer(s)!.pos) < CAMPSIDE);
+  if (!shown) return null;
+  const ab = config.abilities.abilities.camp;
+  return (
+    <button className="waystone-button camp-button" aria-label={here ? 'Pack up the camp' : 'Camp'} {...press(() => controller.cast('camp'))} data-tip={`${ab.name}\n${ab.description}`}>
+      {touch ? <VaseIcon /> : `${here ? 'Pack up' : 'Camp'} (${ab.key})`}
+    </button>
+  );
+}
+
+/** The waystone, for whoever is wearing it. It glows at home while it would take you back out. */
 export function WaystoneButton() {
   const s = useGame((x) => x);
   const touch = useUi((u) => u.touch);
   const p = localPlayer(s)!;
   if (!atHand(p, 'waystone', config)) return null;
   const ab = config.abilities.abilities.waystone;
-  const back = !!s.waymark && world.inCamp(p.pos);
+  const back = !!s.waymark && world.isHome(p.pos);
   const left = back ? 0 : Math.max(0, (p.cooldowns.waystone ?? 0) - Date.now());
   return (
     <button
@@ -312,7 +329,7 @@ export function WaystoneButton() {
   );
 }
 
-export const ABILITY_ICON: Record<AbilityId, ReactNode> = { strike: <StrikeIcon />, hamstring: <HamstringIcon />, heavySwing: <HeavySwingIcon />, bandage: <BandageIcon />, kick: <BootIcon />, waystone: <WaystoneIcon />, shoot: <BowIcon />, pinningShot: <PinningShotIcon />, focusedShot: <FocusedShotIcon />, healthPotion: <HealthPotionIcon />, energyPotion: <EnergyPotionIcon /> };
+export const ABILITY_ICON: Record<AbilityId, ReactNode> = { strike: <StrikeIcon />, hamstring: <HamstringIcon />, heavySwing: <HeavySwingIcon />, bandage: <BandageIcon />, kick: <BootIcon />, waystone: <WaystoneIcon />, camp: <VaseIcon />, flash: <FlashIcon />, shoot: <BowIcon />, pinningShot: <PinningShotIcon />, focusedShot: <FocusedShotIcon />, healthPotion: <HealthPotionIcon />, energyPotion: <EnergyPotionIcon /> };
 
 // --------------------------------------------------------------------------
 
@@ -369,6 +386,12 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   burialBuckle: <BuckleIcon />,
   burialSword: <SwordIcon blade="#8d5a40" edge="#4a2c1f" />,
   mineKey: <KeyIcon />,
+  lens: <LensIcon />,
+  tent: <TentIcon />,
+  vase: <VaseIcon />,
+  lanternFrame: <LanternFrameIcon />,
+  spectralChain: <ChainIcon />,
+  lantern: <LanternIcon />,
 };
 const MAT_NAME = {
   wood: 'Wood',
@@ -392,7 +415,7 @@ const MAT_NAME = {
   ...Object.fromEntries(UPGRADES.map((u) => [u, config.items.upgrades[u].name])),
   ...Object.fromEntries(FOODS.map((f) => [f, config.items.food[f].name])),
   ...Object.fromEntries(RELICS.map((r) => [r, config.items.relics[r].name])),
-  mineKey: config.items.keys.mineKey.name,
+  ...Object.fromEntries(Object.entries(config.items.keys).map(([k, v]) => [k, v.name])),
 } as Record<ItemId | Wares, string>;
 export { MAT_ICON, MAT_NAME };
 
@@ -445,7 +468,7 @@ export function BagPanel() {
             );
           })}
         </div>
-        {full && <div className="bag-warning">Bag full. Store materials in the camp chest.</div>}
+        {full && <div className="bag-warning">Bag full. Store materials in your chest in the shop.</div>}
       </div>
     </div>
   );
@@ -461,12 +484,13 @@ export const gearStat = (g: GearId) => {
   if (gc.axeTier) stats.push(['chops old pines', 'chops old pines faster', 'chops old pines fastest'][gc.axeTier - 2]);
   if (gc.grants) {
     const ab = config.abilities.abilities[gc.grants];
-    stats.push(gc.grants === 'waystone' ? `takes you to camp and back (${ab.key}), once every ${duration(ab.cooldown ?? 0)}` : `grants ${ab.name} (${ab.key}): hits from up to ${ab.range} m away, one arrow each`);
+    stats.push(gc.grants === 'waystone' ? `takes you to the shop and back (${ab.key}), once every ${duration(ab.cooldown ?? 0)}` : `grants ${ab.name} (${ab.key}): hits from up to ${ab.range} m away, one arrow each`);
   }
   return stats.join(' · ');
 };
 
 export const upgradeStat = (u: UpgradeId) => {
+  if (u === 'lantern') return 'lights up dark places, and flares';
   const { bagSlots, pickTier, potionPercent } = config.items.upgrades[u];
   if (potionPercent) return `your potions restore ${Math.round(potionPercent * 100)}%, not ${Math.round(config.abilities.abilities.healthPotion.healPercent! * 100)}%`;
   return pickTier ? (pickTier > 2 ? 'mines fastest' : 'mines faster, and can break dark iron') : `+${bagSlots} bag slots`;
@@ -481,7 +505,7 @@ const gearTip = (g: GearId, action: string) => {
 const SLOTS: { slot: EquipSlot; label: string; ghost: GearId; empty: string }[] = [
   { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nMake a helmet at the workbench or forge.' },
   { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nMake one at the workbench. Goblin archers sometimes drop one.' },
-  { slot: 'neck', label: 'Neck', ghost: 'waystone', empty: 'Neck: empty\nThere is a waystone in the crypt.' },
+  { slot: 'neck', label: 'Neck', ghost: 'waystone', empty: 'Neck: empty\nThe mage gives a waystone for the chain in the crypt.' },
   { slot: 'mainHand', label: 'Main hand', ghost: 'ironBlade', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
   { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nMake armor at the workbench or forge.' },
   { slot: 'offHand', label: 'Off hand', ghost: 'ironShield', empty: 'Off hand: empty\nMake a shield at the forge.' },
@@ -548,14 +572,18 @@ function EquipmentPanel() {
 /** Still on its knees in the crypt, or up under the roof of the mine: no name over it to give it away. */
 const waiting = (e: EnemyEntity) => e.state === 'idle' && !!config.enemies.types[e.enemyType].riseSeconds;
 
+/** In the dark a name shows no further than you can see, and the wraith's shows only once you are near it, or it is after you. */
+const unseen = (e: EnemyEntity, p: PlayerEntity, away: number) =>
+  (!p.upgrades.includes('lantern') && world.below(p.pos) === 'crypt' && away > 4.5) || (e.enemyType === 'wraith' && e.state === 'idle' && away > 14);
+
 /** Height of the name over each creature. */
-const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, goblinArcher: 1.75, brute: 2.6, zombie: 2.25, spider: 1.75, woodSpider: 1.75, flamingSkeleton: 2.4, magmaGolem: 4.9 };
+const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, goblinArcher: 1.75, brute: 2.6, zombie: 2.25, wraith: 2.9, spider: 1.75, woodSpider: 1.75, flamingSkeleton: 2.4, magmaGolem: 4.9 };
 
 export function Nameplates() {
   const plates = useGame((s) => {
     const p = localPlayer(s)!;
     return Object.values(s.entities)
-      .filter((e) => e.type === 'enemy' && e.state !== 'dead' && dist(e.pos, p.pos) < 50 && !waiting(e))
+      .filter((e) => e.type === 'enemy' && e.state !== 'dead' && dist(e.pos, p.pos) < 50 && !waiting(e) && !unseen(e, p, dist(e.pos, p.pos)))
       .map((e) => e.id)
       .join(',');
   });
@@ -661,14 +689,15 @@ export function ZoneLabel() {
     const z = config.zone;
     const below = world.below(p.pos);
     if (below) return below === 'crypt' ? CRYPT_NAME : MINE_NAME;
-    if (world.zoneAt(p.pos) === 'volcano') return s.flags.campUp && world.inCamp(p.pos) ? z.town.name : z.volcano.title;
+    if (world.isHome(p.pos)) return z.shop.name;
+    if (world.zoneAt(p.pos) === 'volcano') return z.volcano.title;
     if (p.pos.z < 0) return z.town.name;
     const c = z.camp;
     if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < c.radius) return `${z.name}: The Old Ore Camp`;
     if (dist(p.pos, z.crypt.door) < 13) return `${z.name}: ${CRYPT_NAME}`;
     return z.name;
   });
-  const safe = where === config.zone.town.name;
+  const safe = useGame((s) => world.inTown(localPlayer(s)!.pos));
   return (
     <div className="zone-label">
       <div className="zone-name">{where}</div>
@@ -708,7 +737,7 @@ function worldTip(e: Entity | undefined, tree: number | null): { title: string; 
       if (e.spent) return null;
       return { title: e.name, lines: [`${j.verb} it`] };
     }
-    if (e.type === 'structure' && e.unbuilt) return { title: e.name, lines: ['Not built yet'] };
+    if (e.type === 'structure' && e.unbuilt) return { title: e.name, lines: [mends(e.id) ? 'Broken' : 'Not built yet'] };
     if (e.type === 'structure') return { title: e.name, lines: STRUCTURE_TIP[e.structure] ? [STRUCTURE_TIP[e.structure]!] : [] };
   }
   if (tree !== null) {
@@ -813,24 +842,23 @@ const STRUCTURE_TIP: Partial<Record<StructureKind, string>> = {
   campfire: 'Cook food',
   shop: 'Make gear',
   map: 'See what you have explored',
-  crate: 'Send to the mage',
-  parcel: 'Open it',
-  tent: 'You wake here when you die',
+  mage: 'See what he wants, and give it to him',
 };
+
+/** Whether it stands there broken, rather than not being there yet. */
+const mends = (id: string) => !!config.zone.structures.find((x) => x.id === id)?.build?.repair;
 
 const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
   stash: { verb: 'Stash', icon: <ChestIcon /> },
   campfire: { verb: 'Cook', icon: <FlameIcon /> },
   cryptDoor: { verb: 'Enter', icon: <DoorIcon /> },
   cryptExit: { verb: 'Leave', icon: <DoorIcon /> },
-  tomb: { verb: 'Push', icon: <TombIcon /> },
   mineDoor: { verb: 'Enter', icon: <PickaxeIcon /> },
   mineExit: { verb: 'Leave', icon: <DoorIcon /> },
   shop: { verb: 'Craft', icon: <HammerIcon /> },
   map: { verb: 'Map', icon: <MapIcon /> },
-  parcel: { verb: 'Open', icon: <ChestIcon /> },
   gate: { verb: 'Go through', icon: <DoorIcon /> },
-  crate: { verb: 'Send', icon: <HeartwoodIcon /> },
+  mage: { verb: 'Talk', icon: <HeartwoodIcon /> },
 };
 
 /** What gets used on trees and on rock, which is always the best there is to hand. */
@@ -838,7 +866,7 @@ function toolsOf(p: PlayerEntity) {
   const axe = bestAxe(p, config);
   const pick = bestPick(p, config);
   return {
-    axe: axe ? { name: MAT_NAME[axe], icon: MAT_ICON[axe], stat: gearStat(axe) } : { name: 'Old Hatchet', icon: <AxeIcon head="#99948a" />, stat: 'cannot chop old pines' },
+    axe: axe ? { name: MAT_NAME[axe], icon: MAT_ICON[axe], stat: gearStat(axe) } : { name: 'Old Axe', icon: <AxeIcon head="#99948a" />, stat: 'cannot chop old pines' },
     pick: pick ? { name: MAT_NAME[pick], icon: MAT_ICON[pick], stat: upgradeStat(pick) } : { name: 'Old Pickaxe', icon: <OldPickaxeIcon />, stat: 'cannot break dark iron' },
   };
 }
@@ -846,12 +874,13 @@ function toolsOf(p: PlayerEntity) {
 function Tools() {
   const touch = useUi((u) => u.touch);
   const p = useGame((s) => localPlayer(s)!);
+  const picks = useGame((s) => hasPick(s, localPlayer(s)!, config));
   const { axe, pick } = toolsOf(p);
   return (
     <div className="tools">
       {[
         { label: 'Chopping with', use: 'chop', ...axe },
-        { label: 'Mining with', use: 'mine', ...pick },
+        ...(picks ? [{ label: 'Mining with', use: 'mine', ...pick }] : []),
       ].map((t) => (
         <div key={t.use} className="tool" data-tip={`${t.name}\n${t.stat}\nYou always ${t.use} with the best one you have. No need to equip it.`}>
           <span className="slot-icon">{t.icon}</span>
@@ -887,16 +916,14 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   const e = near.entity;
   if (e.type === 'node') {
     const { action, skill } = config.nodes[e.nodeType];
-    return { verb: action, icon: skill === 'woodcutting' ? toolsOf(p).axe.icon : skill === 'mining' ? toolsOf(p).pick.icon : MAT_ICON[config.nodes[e.nodeType].material] };
+    return { verb: action, locked: skill === 'mining' && !hasPick(s, p, config), icon: skill === 'woodcutting' ? toolsOf(p).axe.icon : skill === 'mining' ? toolsOf(p).pick.icon : MAT_ICON[config.nodes[e.nodeType].material] };
   }
   if (e.type === 'enemy') return { verb: 'Loot', icon: <PurseIcon /> };
   if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };
   if (e.type === 'structure') {
-    if (e.unbuilt) return e.structure === 'campfire' ? { verb: 'Set up camp', icon: <CampBottleIcon /> } : { verb: 'Build', icon: <HammerIcon /> };
-    if (e.structure === 'tomb' && !s.flags.tombUnsealed) return { verb: 'Cut', icon: <TombIcon /> };
+    if (e.unbuilt) return { verb: mends(e.id) ? 'Repair' : 'Build', icon: <HammerIcon /> };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
-    if (e.structure === 'gate') return { ...STRUCTURE_ACTION.gate, locked: s.flags.campUp };
     if (e.structure === 'job') return { verb: config.jobs.find((x) => x.id === e.id)!.verb, icon: <FlameIcon /> };
     return STRUCTURE_ACTION[e.structure] ?? null;
   }

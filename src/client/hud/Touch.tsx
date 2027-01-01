@@ -3,7 +3,7 @@ import { controller } from '../controller';
 import { localPlayer, sendIntent, setUi, uiStore, useGame, useUi } from '../store';
 import { stickView } from '../touch';
 import { HammerIcon, LockIcon, MapIcon, SatchelIcon, SprintIcon, TargetIcon } from './icons';
-import { usePrompt, WaystoneButton } from './Frames';
+import { CampButton, usePrompt, WaystoneButton } from './Frames';
 
 /**
  * Handlers for a button used in the thick of it. A finger acts as it lands: browsers send no click
@@ -95,6 +95,7 @@ export function TouchMenu() {
         </button>
       ))}
       <WaystoneButton />
+      <CampButton />
     </div>
   );
 }

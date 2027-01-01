@@ -5,7 +5,7 @@ import type { Beat } from './opening';
 import { useSyncExternalStore } from 'react';
 import { createLocalChannel, type Channel } from '../core/channel';
 import { Game } from '../core/game';
-import type { DebugAction, GameEvent, GameState, Intent, ItemId, PanelId, PlayerEntity, StackPlace, Vec2 } from '../core/types';
+import type { DebugAction, GameEvent, GameState, Intent, ItemId, PanelId, PlayerEntity, StackPlace } from '../core/types';
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 export type LocalIntent = DistributiveOmit<Intent, 'entityId'>;
@@ -54,12 +54,6 @@ export function sendIntent(intent: LocalIntent) {
   channel.send({ type: 'intent', intent: { ...intent, entityId: s.playerId } as Intent });
 }
 
-/** Where something in the clearing is, given where it is in the forest's. The camp may be on the far side of the gate. */
-export function inCamp<T extends Vec2>(at: T): T {
-  const by = world.shiftOf(gameStore.get()?.zone ?? 'thornwood');
-  return { ...at, x: at.x + by.x, z: at.z + by.z };
-}
-
 const asked = new URLSearchParams(location.search);
 /** The debug panel is only there for those who ask for it, with ?debug on the end of the address. */
 export const debugging = asked.has('debug');
@@ -90,6 +84,12 @@ export interface UiState {
   touch: boolean;
   /** What the mage is saying, in his shop at the very start, or that you are on your way through his gate. */
   opening: Beat | null;
+  /** You have just been taken on, and the gate stands open for you to go through for the first time. */
+  firstTrip: boolean;
+  /** What he is holding out to you. */
+  shows: 'pickaxe' | null;
+  /** When he began on what he is saying now. */
+  saidAt: number;
   /** His shop has loaded. */
   shopReady: boolean;
   /** Stepping out of the gate, right after that. */
@@ -118,6 +118,9 @@ export const uiStore = createStore<UiState>({
   helpOpen: !touchFirst,
   touch: touchFirst,
   opening: null,
+  firstTrip: false,
+  shows: null,
+  saidAt: -1e9,
   shopReady: false,
   arriving: false,
   walking: false,

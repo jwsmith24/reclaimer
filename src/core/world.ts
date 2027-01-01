@@ -1,14 +1,14 @@
 // Static world geometry shared by the core (authoritative validation, AI) and
 // the client (movement prediction, rendering). No Three.js imports here.
 import type { Rect, JobConfig, ZoneConfig } from './config';
-import type { Below, Vec2, ZoneId } from './types';
+import type { Inside, Vec2, ZoneId } from './types';
 import { alongPath, DIGS, LAKE, lavaAt, ontoPath, onPath, volcanoHeight } from './volcano';
 
 export interface Circle {
   x: number;
   z: number;
   r: number;
-  /** The part of the camp it belongs to. Nothing is in the way until that has been put up. */
+  /** The thing in the shop it belongs to. Nothing is in the way until that has been built. */
   of?: string;
 }
 
@@ -110,6 +110,8 @@ const STRETCH = 8;
 /** Nothing that belongs to the forest lies beyond this. */
 const FAR_SOUTH = -500;
 const NOWHERE: Vec2 = { x: 0, z: 0 };
+/** The gate can't be walked into. One goes in when it is open. */
+const RIFT = 0.45;
 
 export class World {
   readonly zone: ZoneConfig;
@@ -118,17 +120,19 @@ export class World {
   readonly boxes: Box[] = [];
   readonly trees: DecorTree[] = [];
   readonly streams: Stream[];
-  /** Parts of the camp that are not up yet, by id. */
+  /** Things in the shop that are not built yet, by id. */
   missing = new Set<string>();
+  /** What stands about in the camp, wherever that is. */
+  camp: Circle[] = [];
   /** Ground that lies level, whatever the hills do. */
   private readonly level: Rect[];
-  /** The same for the volcano, measured from its own camp. */
+  /** The same for the volcano, measured from its own clearing. */
   private readonly rim: Rect[];
 
   constructor(zone: ZoneConfig, jobs: JobConfig[] = []) {
     this.zone = zone;
     const { town } = zone;
-    this.walkable = [zone.forest, town, town.pass, ...zone.crypt.interior.rooms, ...zone.mine.interior.rooms];
+    this.walkable = [zone.forest, town, town.pass, zone.shop.room, ...zone.crypt.interior.rooms, ...zone.mine.interior.rooms];
     const { shift, ledge, apron, crater, nodes: veins } = zone.volcano;
     this.rim = [town, ledge];
     this.walkable.push(...[...this.rim, apron].map((r) => moved(r, shift)));
@@ -138,8 +142,14 @@ export class World {
     }
     this.level = [town, town.pass];
 
-    // The camp is the same wherever it is put up.
-    for (const at of [{ x: 0, z: 0 }, shift]) this.layCamp(at);
+    // The gate opens on the same clearing in the forest and on the volcano: old trees in the one, and columns of rock in the other.
+    for (const by of [NOWHERE, shift]) for (const t of [...town.trees, { ...zone.gate, r: RIFT }]) this.circles.push({ x: t.x + by.x, z: t.z + by.z, r: t.r });
+    this.boxes.push(...zone.shop.solid);
+    this.circles.push({ x: zone.shop.gate.x, z: zone.shop.gate.z, r: RIFT });
+    for (const s of zone.structures) {
+      if (s.structure === 'stash') this.circles.push({ x: s.x, z: s.z, r: 0.75 });
+      if (s.structure === 'map') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
+    }
     const { bank, interior } = zone.crypt;
     this.boxes.push(...bank);
     this.circles.push({ x: zone.strongbox.x, z: zone.strongbox.z, r: 0.8 });
@@ -164,26 +174,6 @@ export class World {
     this.streams = [];
     for (const { way, pond } of zone.streams) this.streams.push(this.runStream(way, pond));
     this.generateTrees();
-  }
-
-  /** What is in the way in the clearing and in the camp there, `by` this far from where the config has it. */
-  private layCamp(by: Vec2) {
-    const { structures, town, gate, order } = this.zone;
-    const block = (c: Circle) => this.circles.push({ ...c, x: c.x + by.x, z: c.z + by.z });
-    // Structures get small colliders so the player walks around them.
-    for (const s of structures) {
-      if (s.structure === 'stash') block({ x: s.x, z: s.z, r: 0.9, of: s.id });
-      if (s.structure === 'tent') block({ x: s.x, z: s.z, r: 1.4, of: s.id });
-      if (s.structure === 'crate') block({ x: s.x, z: s.z, r: 0.9 });
-      if (s.structure === 'campfire') block({ x: s.x, z: s.z, r: 1.0 });
-      if (s.structure === 'map') block({ x: s.x, z: s.z, r: 1.0, of: s.id });
-    }
-    block({ x: order.parcel.x, z: order.parcel.z, r: 0.75, of: 'parcel' });
-    // Old trees in the forest, and columns of rock on the volcano
-    for (const t of town.trees) block(t);
-    // The rift itself. One goes in when it is open, and not by walking into it.
-    block({ x: gate.x, z: gate.z, r: 0.45 });
-    this.boxes.push(...town.solid.map((b) => ({ ...moved(b, by), of: b.of })));
   }
 
   /** Lets the water find its level: below the ground on both sides, and never uphill. */
@@ -372,7 +362,7 @@ export class World {
 
   /** Gentle rolling terrain, flat in camp, rising past the edges of what can be walked. */
   heightAt(x: number, z: number): number {
-    if (this.below({ x, z })) return 0;
+    if (this.inside({ x, z })) return 0;
     if (z < FAR_SOUTH) {
       const { shift, crater } = this.zone.volcano;
       return volcanoHeight(x - shift.x, z - shift.z, this.rim, crater);
@@ -408,32 +398,45 @@ export class World {
     return h;
   }
 
-  /** Whether this is where nothing comes that means any harm: the camp, and the open ground before the woods. */
+  /** Whether this is where nothing comes that means any harm: the shop, the clearing, and the open ground before the woods. */
   inTown(p: Vec2): boolean {
-    return this.zoneAt(p) === 'volcano' ? this.inCamp(p) : p.z < this.zone.forest.minZ && !this.below(p);
+    const inside = this.inside(p);
+    if (inside) return inside === 'shop';
+    return this.zoneAt(p) === 'volcano' ? this.inClearing(p) : p.z < this.zone.forest.minZ;
   }
 
-  /** Whether this is in the clearing where the camp goes, in the forest or on the volcano. */
-  inCamp(p: Vec2): boolean {
+  /** Whether this is in the clearing round the gate, in the forest or on the volcano. */
+  inClearing(p: Vec2): boolean {
     const by = this.shiftAt(p);
     return inRect({ x: p.x - by.x, z: p.z - by.z }, this.zone.town);
   }
 
-  /** Which side of the mage's gate this is on. */
+  /** Which of the places the mage's gate goes to this is in. The shop counts with the forest. */
   zoneAt(p: Vec2): ZoneId {
     return p.z < FAR_SOUTH ? 'volcano' : 'thornwood';
   }
 
-  /** How far the camp there is from where the config has it. */
+  /** How far the clearing there is from where the config has it. */
   shiftOf(zone: ZoneId): Vec2 {
     return zone === 'volcano' ? this.zone.volcano.shift : NOWHERE;
   }
 
   shiftAt = (p: Vec2) => this.shiftOf(this.zoneAt(p));
 
-  /** Which place under the ground this is in, if any. The crypt's rooms lie well west of anything else, the mine's well east. */
-  below(p: Vec2): Below | null {
-    return p.x > 200 ? 'crypt' : p.x < -200 ? 'mine' : null;
+  /** Which place with a roof over it this is in, if any. The crypt's rooms lie well west of anything else, the mine's well east, and the shop well north. */
+  inside(p: Vec2): Inside | null {
+    return p.x > 200 ? 'crypt' : p.x < -200 ? 'mine' : p.z > 400 ? 'shop' : null;
+  }
+
+  /** The same, for only the dark ones under the ground. */
+  below(p: Vec2): Exclude<Inside, 'shop'> | null {
+    const at = this.inside(p);
+    return at === 'shop' ? null : at;
+  }
+
+  /** Whether this is in the mage's shop. */
+  isHome(p: Vec2): boolean {
+    return this.inside(p) === 'shop';
   }
 
   /** Whether an arrow can fly from one point to another without a wall in between. Woods are open enough. */
@@ -492,7 +495,7 @@ export class World {
     let x = p.x;
     let z = p.z;
     for (let iter = 0; iter < 3; iter++) {
-      for (const list of [this.circles, extra]) {
+      for (const list of [this.circles, this.camp, extra]) {
         for (const c of list) {
           if (c.of && this.missing.has(c.of)) continue;
           const dx = x - c.x;
@@ -543,8 +546,9 @@ export class World {
   nearestAreaName(p: Vec2): string {
     const { crypt, mine, volcano, areas } = this.zone;
     const below = this.below(p);
+    if (this.isHome(p)) return this.zone.shop.name;
     if (below) return below === 'crypt' ? `the tombs under ${crypt.name}` : `the tunnels of ${mine.name}`;
-    if (this.zoneAt(p) === 'volcano') return this.inCamp(p) ? this.zone.town.name : volcano.name;
+    if (this.zoneAt(p) === 'volcano') return volcano.name;
     let best = areas[0];
     for (const a of [...areas, { ...crypt.door, name: crypt.name }]) if (dist(a, p) < dist(best, p)) best = a;
     if (this.inTown(p)) return this.zone.town.name;

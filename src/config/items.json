@@ -106,7 +106,7 @@
       "name": "Waystone",
       "slot": "neck",
       "grants": "waystone",
-      "description": "Tied to the gate at your camp. It only works in the Thornwood."
+      "description": "From the mage, so you can always get back to his gate. It only works in the Thornwood."
     },
     "huntersBow": {
       "name": "Hunter's Bow",
@@ -192,6 +192,22 @@
     "mineKey": {
       "name": "Strongbox Key",
       "description": "Opens the strongbox at the old ore camp."
+    },
+    "tent": {
+      "name": "Tent",
+      "description": "Two hides and some sticks, and you made it. Take it to the mage. You keep it when you die."
+    },
+    "lens": {
+      "name": "The Mage’s Lens",
+      "description": "The goblins had it. He will want it back: take it to his gate. You keep it when you die."
+    },
+    "lanternFrame": {
+      "name": "Lantern Frame",
+      "description": "You made this. It wants a lens, and somebody to make it burn. You keep it when you die."
+    },
+    "spectralChain": {
+      "name": "Spectral Chain",
+      "description": "Cold, and it weighs nothing. The mage will know what to do with it. Take it to his gate. You keep it when you die."
     }
   },
   "ammo": {
@@ -296,6 +312,16 @@
       "name": "Bottomless Pack",
       "bagSlots": 3,
       "description": "Bigger inside than out. Permanent. You keep it when you die."
+    },
+    "vase": {
+      "name": "Camp in a Vase",
+      "bagSlots": 0,
+      "description": "Your tent, a fire and your chest. It smells of flowers. You keep it when you die."
+    },
+    "lantern": {
+      "name": "Everburning Lantern",
+      "bagSlots": 0,
+      "description": "Lights up the darkest places, and flares when you want it to. Permanent. You keep it when you die."
     }
   }
 }

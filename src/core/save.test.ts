@@ -35,12 +35,12 @@ function underWay() {
   p.made = ['wornBlade'];
   state.sent = { redcap: 0, heartwood: 4, darkIron: 2 };
   state.waymark = { pos: { x: 20, z: 80 }, yaw: 1 };
-  game.handle({ type: 'debug', entityId: p.id, action: { kind: 'buildCamp' } });
+  game.handle({ type: 'debug', entityId: p.id, action: { kind: 'buildShop' } });
   p.bag = [{ item: 'ore', count: 7 }, null, { item: 'burialSword', count: 2 }, null, null, null, null, null, { item: 'mineKey', count: 1 }, null, null, null];
   Object.assign(p.equipment, { mainHand: 'ironBlade', neck: 'waystone', ranged: 'huntersBow' });
   Object.assign(p, { quiver: 12, deaths: 2, hp: 140, pos: { x: 3, z: 40 }, yaw: 1, cooldowns: { waystone: START + 900_000, kick: START - 5 } });
   Object.assign(state.stash, { wood: 12, silk: 3 });
-  Object.assign(state.flags, { campUp: true, tombUnsealed: true, waystoneFound: true });
+  Object.assign(state.flags, { strongboxOpened: true });
   state.map.explored[17] = 1;
   state.felledTrees[4] = START + 100_000;
   const node = Object.values(state.entities).find((e) => e.type === 'node')!;
@@ -58,7 +58,7 @@ describe('saving', () => {
     const again = reopen(save, START);
     expect(without(again.game.save())).toEqual(without(save));
     expect(hero(again.game)).toMatchObject({ name: 'Ash', hp: save.hero.hp, quiver: 12, pos: { x: 3, z: 40 }, yaw: 1 });
-    expect(again.game.state.entities['crypt-tomb']).toMatchObject({ spent: true });
+    expect(again.game.state.entities.strongbox).toMatchObject({ spent: true });
     // The client only hears where the hero is, not a list of old news.
     expect(new Set(again.game.drainEvents().map((e) => e.type))).toEqual(new Set(['correction', 'travelled']));
   });
@@ -132,16 +132,14 @@ describe('saving', () => {
     expect(later.state.entities['bag-2']).toBeDefined();
   });
 
-  it('starts again at the way in when saved underground, and at the gate or in camp when saved nowhere', () => {
+  it('starts again at the way in when saved underground, and in the shop when saved nowhere', () => {
     const { game } = at(START);
     const { interior } = cfg.zone.crypt;
     const save = game.save();
     save.hero.pos = { x: interior.tomb.x, z: interior.tomb.z };
     expect(hero(reopen(save, START).game).pos).toEqual({ x: interior.entry.x, z: interior.entry.z });
     save.hero.pos = { x: 0, z: 9999 };
-    expect(hero(reopen(save, START).game).pos).toEqual(hero(game).pos);
-    save.flags.campUp = true;
-    expect(hero(reopen(save, START).game).pos).toMatchObject(cfg.zone.respawnPoint);
+    expect(hero(reopen(save, START).game).pos).toEqual({ x: cfg.zone.shop.wake.x, z: cfg.zone.shop.wake.z });
   });
 
   it('does not leave you waiting when another clock was ahead', () => {
@@ -163,7 +161,7 @@ describe('reading a save', () => {
     const { crafting: _, ...xp } = hero(at(START).game).xp;
     const now = at(START).game.save();
     const old = { ...now, version: 7, hero: { ...now.hero, xp: { ...xp, mining: 40, leatherworking: 90 }, equipment: { neck: 'morvaneAmulet' } }, flags: { amuletFound: true }, sent: 5 };
-    expect(readSave(old, cfg)).toMatchObject({ version: SAVE_VERSION, hero: { xp: { mining: 40, crafting: 90 }, equipment: { neck: 'waystone' } }, flags: { waystoneFound: true, tombUnsealed: true }, sent: { heartwood: 5, darkIron: 0 } });
+    expect(readSave(old, cfg)).toMatchObject({ version: SAVE_VERSION, hero: { xp: { mining: 40, crafting: 90 }, equipment: { neck: 'waystone' } }, sent: { heartwood: 5, darkIron: 0 } });
   });
 
   it('turns a Broad Blade into a Dark Iron Blade, wherever it is', () => {
@@ -184,11 +182,11 @@ describe('reading a save', () => {
     expect(Object.keys(save.dead)).toEqual(['spider-0']);
   });
 
-  it('turns a cauldron into the flask, and leaves the camp standing', () => {
+  it('turns a cauldron into the flask, and keeps the forge', () => {
     const now = at(START).game.save();
     const old = { ...now, version: 10, flags: { fireLit: true }, built: ['forge', 'cauldron'], sent: { heartwood: 3 }, hero: { ...now.hero, upgrades: ['darkIronCauldron'], made: ['darkIronCauldron'] } };
-    expect(readSave(old, cfg)).toMatchObject({ flags: { campUp: true }, built: ['forge'], sent: { redcap: 3, heartwood: 3 }, hero: { upgrades: ['thirstyFlask', 'darkIronStopper'], made: ['darkIronStopper'] } });
-    expect(readSave({ ...old, built: ['forge'], hero: now.hero }, cfg)).toMatchObject({ sent: { redcap: 0 }, hero: { upgrades: [] } });
+    expect(readSave(old, cfg)).toMatchObject({ built: ['forge'], sent: { redcap: 3, heartwood: 3 }, hero: { upgrades: ['thirstyFlask', 'darkIronStopper', 'vase'], made: ['darkIronStopper'] } });
+    expect(readSave({ ...old, built: ['forge'], hero: now.hero }, cfg)).toMatchObject({ sent: { redcap: 0 }, hero: { upgrades: ['vase'] } });
   });
 
   it('gives back the pelts of every Wolfhide Helmet', () => {

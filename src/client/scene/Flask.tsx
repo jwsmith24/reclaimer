@@ -3,8 +3,31 @@ import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import { config, gameStore, localPlayer, useGame } from '../store';
-import { GLASS } from './Bottle';
 import { OwnModel } from './Forest';
+
+/** Of anything in glass: hardly there, but for its edges. */
+const GLASS = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  vertexShader: `
+    varying vec3 vNormal;
+    varying vec3 vEye;
+    void main() {
+      vec4 at = modelViewMatrix * vec4(position, 1.0);
+      vNormal = normalize(normalMatrix * normal);
+      vEye = normalize(-at.xyz);
+      gl_Position = projectionMatrix * at;
+    }`,
+  fragmentShader: `
+    varying vec3 vNormal;
+    varying vec3 vEye;
+    void main() {
+      float rim = pow(1.0 - abs(dot(vNormal, vEye)), 2.5);
+      float glint = pow(max(dot(vNormal, normalize(vec3(-0.5, 0.7, 0.6))), 0.0), 90.0) + 0.4 * pow(max(dot(vNormal, normalize(vec3(0.7, 0.2, 0.6))), 0.0), 60.0);
+      gl_FragColor = vec4(mix(vec3(0.30, 0.62, 0.62), vec3(0.95), glint), min(1.0, 0.07 + rim * 0.6 + glint));
+      #include <colorspace_fragment>
+    }`,
+});
 
 const lathe = (at: [number, number][]) => new THREE.LatheGeometry(at.map(([r, y]) => new THREE.Vector2(r, y)), 28);
 /** Wide at the hips, with a long throat and a lip for drinking. */

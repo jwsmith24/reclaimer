@@ -3,12 +3,14 @@
 import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
-import { config, gameStore, useGame, world } from '../store';
+import { config, gameStore, world } from '../store';
 import { clickable, smoothing } from './common';
 import { ForestModel, OwnModel, groups, Repeated, type Spot } from './Forest';
 import { Flames } from './Fire';
 import { SeeThrough } from './Town';
-import { BareFloor, Lantern, Rooms } from './Rooms';
+import { BareFloor, CarriedLight, Rooms } from './Rooms';
+import { controller } from '../controller';
+import { hasLantern } from './light';
 
 const h = (x: number, z: number) => world.heightAt(x, z);
 const { crypt } = config.zone;
@@ -80,19 +82,28 @@ export function CryptGrounds() {
 // --------------------------------------------------------------------------
 // Below
 
-/** A pair of braziers, sharing one light so there are never too many. */
+/** A pair of braziers, sharing one light so there are never too many. They have been cold for a long time, and catch from the lantern as it comes by. */
 function Braziers({ x, z, side }: { x: number; z: number; side: number }) {
   const light = useRef<THREE.PointLight>(null);
-  useFrame(({ clock }) => {
+  const flames = useRef<(THREE.Group | null)[]>([]);
+  const burns = useRef(0);
+  useFrame(({ clock }, dt) => {
+    if (!burns.current && hasLantern() && Math.hypot(controller.pos.x - x, controller.pos.z - z) < CATCHES) burns.current = 0.01;
+    if (burns.current) burns.current = Math.min(1, burns.current + dt * 1.4);
+    for (const f of flames.current) {
+      if (!f) continue;
+      f.visible = burns.current > 0;
+      f.scale.setScalar(0.8 * burns.current);
+    }
     const t = clock.elapsedTime + z;
-    if (light.current) light.current.intensity = 34 * (1 + Math.sin(t * 11) * 0.06 + Math.sin(t * 6.3) * 0.08);
+    if (light.current) light.current.intensity = burns.current * 34 * (1 + Math.sin(t * 11) * 0.06 + Math.sin(t * 6.3) * 0.08);
   });
   return (
     <group position={[x, 0, z]}>
       {[-1, 1].map((s) => (
         <group key={s} position={[s * side, 0, 0]}>
           <Prop name="brazier" />
-          <group position={[0, 0.86, 0]} scale={0.8}>
+          <group ref={(g) => void (flames.current[s < 0 ? 0 : 1] = g)} position={[0, 0.86, 0]} visible={false}>
             <Flames />
           </group>
         </group>
@@ -102,29 +113,24 @@ function Braziers({ x, z, side }: { x: number; z: number; side: number }) {
   );
 }
 
-/** The tomb, whose lid slides aside once it is opened. The glow leaves with the waystone. */
+/** How near the lantern has to come for them to catch. */
+const CATCHES = 6.5;
+
+/** The tomb the wraith stands before. Its glow is his, and goes with him. */
 function Tomb() {
   const { x, z } = interior.tomb;
-  const lid = useRef<THREE.Group>(null);
   const light = useRef<THREE.PointLight>(null);
-  const slid = useRef(gameStore.get()?.flags.waystoneFound ? 1 : 0);
-  const opening = useGame((s) => {
-    const p = s.entities[s.playerId];
-    return p.type === 'player' && p.cast?.targetId === 'crypt-tomb';
-  });
-  const open = useGame((s) => s.flags.waystoneFound);
+  const shines = useRef(1);
   useFrame(({ clock }, dt) => {
-    slid.current += ((open ? 1 : opening ? 0.4 : 0) - slid.current) * smoothing(dt, open ? 4 : 0.8);
-    const t = slid.current;
-    // It starts a hand's width ajar: that is as far as anybody ever got it.
-    lid.current?.position.set(-0.1 - 0.75 * t, 0.985, 0.04 * t);
-    lid.current?.rotation.set(0, 0.04 + 0.2 * t, 0);
-    if (light.current) light.current.intensity = (open ? 0 : 5 + 7 * t) * (1 + 0.15 * Math.sin(clock.elapsedTime * 1.7));
+    const w = gameStore.get()?.entities.wraith;
+    shines.current += ((w?.type === 'enemy' && w.state !== 'dead' ? 1 : 0) - shines.current) * smoothing(dt, 1.5);
+    if (light.current) light.current.intensity = 5 * shines.current * (1 + 0.15 * Math.sin(clock.elapsedTime * 1.7));
   });
   return (
-    <group position={[x, 0, z]} {...clickable('crypt-tomb', 'interact')}>
+    <group position={[x, 0, z]}>
       <Prop name="tomb" />
-      <group ref={lid}>
+      {/* A hand's width ajar: that is as far as anybody ever got it. */}
+      <group position={[-0.1, 0.985, 0]} rotation={[0, 0.04, 0]}>
         <Prop name="tomb_lid" />
       </group>
       <pointLight ref={light} position={[0.5, 1.25, 0]} color="#6fd8f0" distance={7} decay={1.4} />
@@ -151,6 +157,11 @@ function WayOut() {
 
 /** Where the roof has gone altogether: rain-grey daylight on the slide below, and what it lets grow. */
 function Breach() {
+  const light = useRef<THREE.PointLight>(null);
+  // It hardly reaches the floor, without a light to get your eyes used to it.
+  useFrame(() => {
+    if (light.current) light.current.intensity = hasLantern() ? 26 : 5;
+  });
   const { x, z } = interior.rubble[0];
   const beam = useMemo(() => {
     const geometry = new THREE.CylinderGeometry(0.9, 1.8, 9, 28, 1, true);
@@ -176,7 +187,7 @@ function Breach() {
   return (
     <group position={[x - 1.1, 0, z]}>
       <mesh {...beam} position={[0.4, 4.3, 0]} rotation={[0.08, 0, -0.14]} />
-      <pointLight position={[0, 4, 0]} color="#a9c4dc" intensity={26} distance={10} decay={1.4} />
+      <pointLight ref={light} position={[0, 4, 0]} color="#a9c4dc" intensity={5} distance={10} decay={1.4} />
       {[[-0.9, -0.7, 0.8, 0], [-1.3, 0.5, 0.95, 2], [-0.5, 1.5, 0.75, 4], [0.1, -1.7, 0.7, 1]].map(([dx, dz, scale, yaw], i) => (
         <ForestModel key={i} name="fern" scale={scale} position={[dx, 0, dz]} rotation={[0, yaw, 0]} />
       ))}
@@ -240,7 +251,7 @@ export function CryptInterior() {
       <Ferns />
       <Tomb />
       <WayOut />
-      <Lantern />
+      <CarriedLight />
     </group>
   );
 }

@@ -60,7 +60,7 @@ function describe(e: GameEvent, me: string): Omit<Line, 'id'> | null {
     case 'skillUp':
       return { text: `${config.skills.skills[e.skill].name} is now level ${e.level}.`, kind: 'info' };
     case 'sent':
-      return { text: `You send ${e.count} ${MAT_NAME[e.material]} to the mage.`, kind: 'info' };
+      return { text: `You give the mage ${e.count} ${MAT_NAME[e.material]}.`, kind: 'info' };
     default:
       return null;
   }

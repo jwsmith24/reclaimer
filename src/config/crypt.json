@@ -42,43 +42,8 @@
     }
   ],
   "goblins": [
-    {
-      "id": "goblin-scout",
-      "pack": "goblin-scout",
-      "x": 57,
-      "z": 58,
-      "yaw": -2.4
-    },
-    {
-      "id": "goblin-0",
-      "pack": "goblins",
-      "x": 64,
-      "z": 62.5,
-      "yaw": -1.9
-    },
-    {
-      "id": "goblin-1",
-      "pack": "goblins",
-      "x": 65,
-      "z": 70,
-      "yaw": -1.2,
-      "type": "goblinArcher"
-    },
-    {
-      "id": "goblin-2",
-      "pack": "goblins",
-      "x": 67.5,
-      "z": 64.6,
-      "yaw": -1.6
-    },
-    {
-      "id": "goblin-brute",
-      "pack": "goblins",
-      "type": "brute",
-      "x": 67.2,
-      "z": 67.4,
-      "yaw": -1.6
-    }
+    { "id": "goblin-scout", "pack": "goblin-scout", "x": 57, "z": 58, "yaw": -2.4 },
+    { "id": "goblin-0", "pack": "goblins", "x": 65, "z": 64, "yaw": -1.7 }
   ],
   "interior": {
     "rooms": [
@@ -124,37 +89,7 @@
     },
     "tomb": {
       "x": 300,
-      "z": 47,
-      "name": "Sealed Tomb",
-      "openSeconds": 3
-    },
-    "seal": {
-      "name": "Cutting the seal",
-      "seconds": 24,
-      "waves": [
-        {
-          "at": 3,
-          "x": 300,
-          "z": 28.5
-        },
-        {
-          "at": 12,
-          "x": 299.6,
-          "z": 28.5
-        },
-        {
-          "at": 13.5,
-          "x": 300.4,
-          "z": 27
-        }
-      ],
-      "otherwise": {
-        "x": 292.4,
-        "z": 51.6
-      },
-      "begins": "The tomb is sealed with lead. Cutting it is slow, and the noise wakes the dead.",
-      "more": "The dead are waking!",
-      "done": "The seal is broken. Push the lid open."
+      "z": 47
     },
     "pillars": [
       {
@@ -289,6 +224,7 @@
         "r": 0.6
       }
     ],
+    "wraith": { "x": 300, "z": 43, "yaw": 3.14 },
     "zombies": [
       {
         "x": 304.5,

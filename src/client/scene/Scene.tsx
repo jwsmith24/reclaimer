@@ -1,12 +1,11 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { Below, StructureEntity } from '../../core/types';
-import { sinceCork, UNPACK } from './Bottle';
+import type { Inside as Roofed } from '../../core/types';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
-import { beatTime, OPENING } from '../opening';
-import { uiStore, useGame, useUi, world } from '../store';
+import { localPlayer, uiStore, useGame, useUi, world } from '../store';
+import { Flare } from './Rooms';
 import { Sharpness } from '../sharpness';
 import { CryptGrounds, CryptInterior } from './Crypt';
 import { card } from './creatures';
@@ -15,12 +14,13 @@ import { Environment } from './Environment';
 import { SMOKE, Volcano, VOLCANO_END } from './Volcano';
 import { FINEST, holdStill, MIST_END, view } from './common';
 import { contacts, layContacts } from './contacts';
-import { Drizzle, standing } from './Forest';
+import { Drizzle, HeroInView, standing } from './Forest';
+import { GateOutside } from './Gate';
 import { MineDoor, MineInterior } from './Mine';
 import { Work } from './Work';
-import { Shop, ShopReady, Tunnel } from './Shop';
+import { Camp } from './Camp';
+import { Shop, Tunnel } from './Shop';
 import { Terrain } from './Terrain';
-import { Town } from './Town';
 import { loadProgress, SceneReady } from './assets';
 import { Fishing } from './Fishing';
 
@@ -42,24 +42,28 @@ const FOREST: Mood = { mist: '#87919a', thick: [12, MIST_END], sky: ['#a9c0da', 
 const dark = (strength: number): Mood => ({ mist: '#07080a', thick: [14, 38], sky: ['#b9c6d2', '#4a463a', strength], exposure: 1 });
 const MOODS: Record<Inside, Mood> = {
   mine: dark(1.25),
-  crypt: dark(0.55),
+  crypt: { ...dark(0.4), thick: [17, 40] },
   shop: dark(1.3),
   // A smoky night. What light there is from above is cold, against the fire below.
   volcano: { mist: SMOKE, thick: [30, VOLCANO_END], sky: ['#9a8f94', '#6a3322', 1.9], exposure: 1.15, sun: ['#e6c8b4', 1.7] },
 };
+/** The crypt for anybody without the mage's lantern. */
+const PITCH_DARK: Mood = { mist: '#010203', thick: [13, 18], sky: ['#8fa3b8', '#101010', 0.05], exposure: 1 };
+/** How far past the hero anything can be made out there (meters). */
+const TWO_STEPS: [number, number] = [0.8, 4.6];
+/** How long the camera takes from your own eyes to behind your back, as a new game begins (seconds). */
+const STEPS_BACK = 1.4;
 /** Below ground the camera stays this close, or the far walls would be lost in the dark. */
 const BELOW_CAM_DIST = 13;
+/** And closer still in the shop, which is hardly wider than that. */
+const SHOP_CAM_DIST = 7.5;
 
-/** Anywhere but the forest: a place under the ground, the volcano, or the shop a new game begins in. */
-type Inside = Below | 'shop' | 'volcano';
+/** Anywhere but the forest: a place with a roof over it, or the volcano. */
+type Inside = Roofed | 'volcano';
 
-/** Which of them the player is in, if any. The shop only counts once it has loaded, and until the way through the gate hides it. */
+/** Which of them the player is in, if any. */
 function useInside() {
-  const look = (): Inside | null => {
-    const { opening, shopReady } = uiStore.get();
-    if (opening && shopReady && !(opening === 'through' && beatTime() > OPENING.gone)) return 'shop';
-    return world.below(controller.pos) ?? (world.zoneAt(controller.pos) === 'volcano' ? 'volcano' : null);
-  };
+  const look = (): Inside | null => world.inside(controller.pos) ?? (world.zoneAt(controller.pos) === 'volcano' ? 'volcano' : null);
   const [inside, setInside] = useState(look);
   useFrame(() => {
     const now = look();
@@ -69,12 +73,20 @@ function useInside() {
 }
 
 /** Runs input and prediction first, then places the orbit camera. */
+/** How long the camera takes to come up to the counter (seconds), and where it is then. */
+const LEANS_IN = 0.7;
+const closer = new THREE.PerspectiveCamera();
+
 function CameraRig() {
-  const { camera } = useThree();
+  const { camera, scene } = useThree();
+  const talk = useRef(0);
   const target = useRef(new THREE.Vector3());
   const place = useRef(new THREE.Vector3());
+  const eyes = useRef({ at: 0, pos: new THREE.Vector3(), turn: new THREE.Quaternion() });
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
+    const back = Math.min(1, (performance.now() - controller.steppedBackAt) / (STEPS_BACK * 1000));
+    if (back < 1 && eyes.current.at !== controller.steppedBackAt) eyes.current = { at: controller.steppedBackAt, pos: camera.position.clone(), turn: camera.quaternion.clone() };
     controller.update(dt);
     const { x, z } = controller.pos;
     const ground = world.heightAt(x, z);
@@ -83,7 +95,8 @@ function CameraRig() {
     const sp = Math.sin(controller.camPitch);
     const fx = Math.sin(controller.camYaw);
     const fz = Math.cos(controller.camYaw);
-    let dist = world.below(controller.pos) ? Math.min(BELOW_CAM_DIST, controller.camDist) : controller.camDist;
+    const inside = world.inside(controller.pos);
+    let dist = Math.min(inside === 'shop' ? SHOP_CAM_DIST : inside ? BELOW_CAM_DIST : Infinity, controller.camDist);
     const cam = place.current;
     // Lava can stand higher than the ground under it.
     const lava = world.zoneAt(controller.pos) === 'volcano' ? world.lavaAt(Date.now()).level + 0.4 : -Infinity;
@@ -97,7 +110,37 @@ function CameraRig() {
     cam.y = Math.max(cam.y, floor());
     camera.position.copy(cam);
     camera.lookAt(target.current);
+    if (back < 1) {
+      const k = 1 - back * back * (3 - 2 * back);
+      camera.position.lerp(eyes.current.pos, k);
+      camera.quaternion.slerp(eyes.current.turn, k);
+    }
+    // Talking to him you see him over the counter, and not yourself.
+    const talking = uiStore.get().panel?.kind === 'talk' && inside === 'shop';
+    talk.current = THREE.MathUtils.clamp(talk.current + (talking ? dt : -dt) / LEANS_IN, 0, 1);
+    if (talk.current > 0 && inside === 'shop') {
+      const k = THREE.MathUtils.smoothstep(talk.current, 0, 1);
+      const wide = (camera as THREE.PerspectiveCamera).aspect >= 1;
+      closer.position.set(wide ? -1.3 : -1.72, 1.62, wide ? 600 : 599.95);
+      closer.lookAt(wide ? -1.62 : -1.84, wide ? 1.33 : 1.24, 602.1);
+      camera.position.lerp(closer.position, k);
+      camera.quaternion.slerp(closer.quaternion, k);
+    } else talk.current = 0;
+    const me = scene.getObjectByName('hero');
+    if (me) me.visible = talk.current < 0.35;
     view.update(camera);
+  });
+  return null;
+}
+
+/** Mist is as thick as it is far from the camera, and in the dark it is how far from the hero that counts. */
+function PitchDark() {
+  useFrame(({ scene, camera }) => {
+    const fog = scene.fog as THREE.Fog | null;
+    if (!fog) return;
+    const away = Math.hypot(camera.position.x - controller.pos.x, camera.position.y - 1, camera.position.z - controller.pos.z);
+    fog.near = away + TWO_STEPS[0];
+    fog.far = away + TWO_STEPS[1];
   });
   return null;
 }
@@ -208,33 +251,28 @@ function OverlaySync() {
   return null;
 }
 
-/** How long something that is built takes to come up out of the ground, and a little over (ms). */
-const RISEN_MS = 900;
-let laying = Promise.resolve();
-/** Darkens the ground under everything that stands on it: once it is all in place, and again when more of the camp is up. */
+/** Darkens the ground under everything that stands on it, once it is all in place. */
 function Contacts() {
   const { scene } = useThree();
-  const up = useGame((s) => world.zone.structures.filter((x) => !(s.entities[x.id] as StructureEntity).unbuilt).map((x) => x.id).join());
+  // A game can begin anywhere, and the volcano's ground doesn't show them.
+  const due = useGame((s) => world.zoneAt(localPlayer(s)!.pos) !== 'volcano');
   useEffect(() => {
-    const lay = () => {
+    if (!due || contacts.version) return;
+    const wait = setTimeout(() => {
       const trees = world.trees.map((t) => ({ x: t.x, z: t.z, r: 0.75 * t.scale }));
       const nodes = world.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: { tree: 0.3, oldTree: 0.75, heartPine: 0.75, herb: 0.2, redcap: 0.2, glowcap: 0.2, rock: 1.1, richOre: 1.5, darkIron: 1.5, ember: 1.5 }[n.type] }));
-      // The volcano's ground doesn't show them.
-      if (world.zoneAt(controller.pos) === 'volcano') return;
-      const parts = ['above', 'camp'].map((part) => scene.getObjectByName(part)!);
-      // A game can begin out of sight of them, and then nobody has put anything in its place yet.
-      for (const part of parts) part.updateWorldMatrix(true, true);
-      return layContacts(parts.flatMap((part) => standing(part, ['work', 'unbuilt'])), [...trees, ...nodes], (x, z) => world.heightAt(x, z));
-    };
-    // One at a time, so that the last to finish is the latest.
-    const wait = setTimeout(() => void (laying = laying.then(lay)), contacts.version ? Math.max(RISEN_MS, (UNPACK.last + UNPACK.flies - sinceCork()) * 1000 + 100) : 0);
+      const above = scene.getObjectByName('above')!;
+      // Out of sight of it, nobody has put anything in its place yet.
+      above.updateWorldMatrix(true, true);
+      void layContacts(standing(above, ['work']), [...trees, ...nodes], (x, z) => world.heightAt(x, z));
+    }, 0);
     return () => clearTimeout(wait);
-  }, [scene, up]);
+  }, [scene, due]);
   return null;
 }
 
 /** The scene's groups, by name, for `Prepare`. */
-const PARTS = ['sun', 'above', 'camp', 'rain', 'crypt', 'mine', 'volcano', 'shop', 'entities'];
+const PARTS = ['sun', 'above', 'gate', 'rain', 'crypt', 'mine', 'volcano', 'shop', 'entities'];
 
 /**
  * Compiles what a place indoors needs, lit as it will be there. Shaders depend on how many
@@ -246,7 +284,7 @@ function Prepare({ place }: { place: Inside }) {
     const named = (n: string) => scene.getObjectByName(n)!;
     const parts = PARTS.map(named);
     const was = parts.map((o) => o.visible);
-    const shows = place === 'shop' ? ['shop'] : place === 'volcano' ? ['sun', 'camp', 'volcano', 'entities'] : [place, 'entities'];
+    const shows = place === 'volcano' ? ['sun', 'gate', 'volcano', 'entities'] : [place, 'entities'];
     for (const o of parts) o.visible = shows.includes(o.name);
     for (const o of shows.map(named)) {
       // Its lights are counted with the rest of the scene's; compile() would count them twice.
@@ -293,29 +331,13 @@ const PLACES = [
   ['volcano', Volcano],
 ] as const;
 
-/** Only there for as long as a new game is beginning. */
-function Beginning({ shown }: { shown: boolean }) {
-  const { done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
-  const opening = useUi((u) => u.opening !== null);
-  return (
-    <>
-      <group name="shop" visible={shown}>
-        {done && opening && (
-          <Suspense fallback={null}>
-            <Shop shown={shown} />
-            <Prepare place="shop" />
-            <ShopReady />
-          </Suspense>
-        )}
-      </group>
-      {opening && <Tunnel />}
-    </>
-  );
-}
-
 export function Scene() {
   const below = useInside();
-  const { mist, thick, sky, exposure, sun } = below ? MOODS[below] : FOREST;
+  // Until you have been taken on, you are looking out of your own eyes.
+  const opening = useUi((u) => u.opening !== null);
+  const lantern = useGame((s) => !!localPlayer(s)?.upgrades.includes('lantern'));
+  const pitch = below === 'crypt' && !lantern;
+  const { mist, thick, sky, exposure, sun } = pitch ? PITCH_DARK : below ? MOODS[below] : FOREST;
   return (
     <>
       <color attach="background" args={[mist]} />
@@ -326,6 +348,8 @@ export function Scene() {
       <Card />
       <Lens />
       <CameraRig />
+      {pitch && <PitchDark />}
+      <Flare />
       <Focus />
       <GoalRing />
       <Suspense fallback={null}>
@@ -338,9 +362,16 @@ export function Scene() {
             <Work />
           </group>
         </Place>
-        {/* The camp comes along to wherever the gate leads. */}
+        <HeroInView />
+        <group name="gate" visible={!below || below === 'volcano'}>
+          <GateOutside />
+        </group>
+        <Place name="shop" visible={below === 'shop'}>
+          <Shop shown={below === 'shop'} />
+          <Prepare place="shop" />
+        </Place>
         <group name="camp" visible={!below || below === 'volcano'}>
-          <Town />
+          <Camp />
         </group>
         {/* There is water in the forest, and lava in the volcano. */}
         <group name="fishing" visible={!below || below === 'volcano'}>
@@ -348,12 +379,12 @@ export function Scene() {
         </group>
         <Contacts />
         <Elsewhere below={below} />
-        <group name="entities" visible={below !== 'shop'}>
+        <group name="entities" visible={!(below === 'shop' && opening)}>
           <Entities />
         </group>
         <SceneReady />
       </Suspense>
-      <Beginning shown={below === 'shop'} />
+      <Tunnel />
       <group name="rain" visible={!below}>
         <Drizzle />
       </group>

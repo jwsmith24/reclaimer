@@ -1,6 +1,6 @@
 # Reclaimer: the Heartwood playtest
 
-Working title. A very powerful mage keeps a shop of magic things, and magic things take odd materials. He has a gate to wherever those are found, and he needs somebody to go through it. The Thornwood is your interview: he doesn’t need what is on the list, he wants to see if you can fetch it and not die. The stakes are low: you run his errands, and now and then he makes you something. A browser prototype that tests one trip: arrive with next to nothing, make a camp you can live from, get good at cutting and digging and making, and send back what you were sent for. There is no town, no money and nobody out there with an errand. There is one bare clearing, one forest full of wolves and goblins, and an order for twelve lengths of heartwood.
+Working title. A very powerful mage keeps a shop of magic things, and magic things take odd materials. He has a gate to wherever those are found, and he needs somebody to go through it. The Thornwood is your interview: he doesn’t need what is on the list, he wants to see if you can fetch it and not die. The stakes are low: you run his errands, and now and then he makes you something. A browser prototype that tests one trip: start with next to nothing, live and work in his shop, get good at cutting and digging and making, and bring back what you were sent for. There is no town, no money and nobody out there with an errand. There is one shop, one gate, one forest full of wolves and goblins, and an order for twelve lengths of heartwood.
 
 ## Run it
 
@@ -12,13 +12,19 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 ## How to play
 
-You are an adventurer who came to town for work and heard that a famous mage was hiring. That much goes by in a few lines on black (press anything to go on), and then you are in his shop. He takes your name (leave it blank to stay the Adventurer), tells you that the Thornwood is the interview and what to bring back from it, and gives you a camp in a bottle. Then he opens his gate, and you step through it and out into an empty clearing. Pull the cork there: the campfire, a tent, a chest, a map table and the crate you send things home in come out of it. You have a worn blade, a borrowed hatchet and an order to fill. Chop wood from the young pines, build a forge, and make an iron axe, which is what it takes to chop an old pine.
+You are an adventurer who came to town for work and heard that a famous mage was hiring. That much goes by in a few lines on black (press anything to go on), and then you are in his shop. He takes your name (leave it blank to stay the Adventurer), tells you that the Thornwood is the interview and what to bring back from it, and opens his gate. From there on you are on your own two feet: his shop is home, and the gate is the way in and out. What he wants in the end is the core of the golem in the volcano, and everything before that is working up to it. You make a thing, and he enchants it:
 
-Heartwood is in the pines that bleed amber, far to the north. Put it in the crate by the gate, which wakes the gate and sends it through, or keep some, since it makes the best axe there is. When all twelve have gone through, he sends you the Restless Hammer.
+1. **Wood and pelts.** His workbench gave way that morning. He gives you an old axe, and you mend the bench and make a jerkin and a tent at it. He tips the flowers out of the vase on his counter and puts the tent in: the Camp in a Vase.
+2. **Getting ready for the wraith.** To get to the core takes a grappling hook, and the wraith in the Morvane crypt wears the perfect chain for one. He tells you what it takes before you go: steel goes right through a wraith until the right light is on it. He gives you a pickaxe for the spider rocks. You build the forge, forge a Lantern Frame, and get his lens back from the goblins, and he makes it burn. The worn blade is not enough for the goblins, so what to make first is up to you. His list of redcaps, heartwood and dark iron is open from here on.
+3. **The crypt.** The lantern makes the wraith solid for 5 seconds. Win the chain, and he gives you a waystone. The hook itself, and the chasm in the mine it is for, aren't built yet.
 
-The order also asks for eight dark iron, from the old mine: get past the ogre, and bring an Iron Pickaxe. He sends a Bottomless Pack for it, which has room for three more stacks and is not actually bottomless. Either half can come first. Once those and the three redcaps are in, you have the job. That is the end of the test, and the camp stays yours.
+Every step begins and ends with talking to him. A gold **!** over his head means he wants something, and a **?** that he is waiting to hear it is done. What he says is in `src/config/quests.json`, and when is in `src/core/quests.ts`.
 
-The camp is safe. North of it is Thornwood, which isn't. The hills beyond the forest are lost in mist, and that is as far as you can go.
+Heartwood is in the pines that bleed amber, far to the north. Give it to the mage, or keep some, since it makes the best axe there is. For all twelve he gives you the Restless Hammer.
+
+The order also asks for eight dark iron, from the old mine: get past the ogre, and bring an Iron Pickaxe. He gives you a Bottomless Pack for it, which has room for three more stacks and is not actually bottomless. Either half can come first. Once those and the three redcaps are in, you have the job. That is the end of the test, and you can go on as long as you like.
+
+The shop is safe, and so is the clearing on the far side of the gate. North of that is the Thornwood, which isn't. The hills beyond the forest are lost in mist, and that is as far as you can go.
 
 All of the opening can be skipped. If you have played before in this browser, you are offered to continue instead.
 
@@ -31,16 +37,17 @@ All of the opening can be skipped. If you have played before in this browser, yo
 | Right mouse drag | Orbit the camera and turn your character |
 | Left mouse drag | Orbit the camera only |
 | Mouse wheel | Zoom |
-| Tab | Cycle enemies in front of you |
+| Tab | Target the nearest enemy, then the next nearest with each press. Whatever is attacking you from close by counts, wherever you face |
 | Left click | Select a target, loot nearby corpses, or interact with a node, bag, or building |
 | Drag in the bag | Move a stack, swap two, or put one on more of the same. The right button takes half. Onto the equipment puts gear on |
 | Shift-click / Shift+E | Take everything from your corpses within 10 m, no window |
 | Q | Swap between your blade and your bow, and the abilities on 1–3 with them |
+| R | Flash the lantern, once you have it |
 | 1–3 with the blade | Strike, Hamstring, Heavy Swing (from Blade level 3) |
 | 1–3 with the bow | Shoot, Pinning Shot (slows), Focused Shot (from Archery level 3), all up to 22 m |
 | 4, 5 | Kick (interrupt), Bandage |
 | 6, 7 | Health Potion, Energy Potion, while you have some |
-| T | Waystone: go to camp from anywhere, and use it again at camp to go back (while wearing it) |
+| T | Waystone: go to the shop from anywhere, and use it again there to go back (while wearing it) |
 | E | Interact with the nearest thing |
 | Esc | Clear target, cancel cast, close panels |
 | M | Hex map |
@@ -63,33 +70,36 @@ On a phone or tablet the controls switch to touch, upright or sideways:
 | Hold a finger on gear or an ability | Read about it |
 | Tap the counts under your health | Show or hide what there is to do |
 
-A compass along the top of the screen shows which way you are looking. North is straight out of camp, and the map (M) is drawn north up.
+A compass along the top of the screen shows which way you are looking. In the Thornwood north is straight away from the gate, and the map (M) is drawn north up. A gold ◆ on both marks where the story goes next, and the list at the left says which way and how far that is.
 
 ### Out there
 
 What you want to make decides where you go.
 
-- **Wolves** in the meadow north of camp leave pelts and meat. Five pelts are a jerkin.
+- **Wolves** in the meadow north of the clearing leave pelts and meat. Four pelts are a jerkin.
 - **Ore** sits in clusters: the eastern rocks, the stony rise, and the creek ford, all in the east, and the spider rocks in the west. There are two rich veins by the mine in the old ore camp, and far more down the mine.
-- **Goblins** hold a clearing by the pond, a camp in the north-west, and the ground in front of the crypt. Clear them out and the ground is yours for ten minutes.
+- **Goblins** hold a clearing by the pond, a camp in the north-west, and the ground in front of the crypt. Clear them out and the ground is yours for ten minutes. There is a brute with the raiders in the north-west: kick its Skullsplitter, or step out of the gold.
 - **The spider rocks**, past the western grove, are an old open digging: a rock face with its way in fallen shut, and iron all round. Five spiders roam it. They leave silk, though less often than the tougher ones in the mine.
 - **A bow** wants silk for the string, so it is the spiders you are after. Any goblin archer might drop a worse one before then.
 - **The ogre** in the old ore camp carries the key to the miners' strongbox. In it are four lumps of dark iron: half of what home wants, or enough for a Dark Iron Pickaxe.
 - **The mine** is shut until the ogre is dead. The dark iron veins, blue in the rock, are the only ones there are, and dark iron makes the best axe and pickaxe. Burn a nest, and the spiders from there stop coming back.
-- **The Morvane crypt** is in the north-western woods. Four goblins stand outside, one of them a brute: kick its Skullsplitter, or step out of the gold. The tomb at the far end is sealed with lead. Cutting through takes 24 seconds, and wakes more of the dead while you are at it. A blow or a step stops the work, but what has been cut stays cut until you leave. Then push the lid. Inside is a waystone: wear it, and 3 seconds of standing still takes you to the gate at camp, even from underground. Use it again at camp and you are back where you were. It rests for 3 minutes after each trip to camp, and is tied to this world's gate, so it is a bonus for the Thornwood only.
+- **The mage's lens** is with the goblins, who picked it up as he ran. The last one to fall in either of their camps has it. Give it to him with a frame you have forged for it, and he makes you the Everburning Lantern, which you never lose.
+- **The Morvane crypt** is in the north-western woods. Two goblins stand outside. It is pitch dark down there without the lantern, and a wraith stands in front of the tomb. Everything goes right through it until you flash the lantern (R): then it is solid for 5 seconds, and the dead nearby are stunned. Kill it for the Spectral Chain, and take that to the mage.
+- **The camp in a vase** (C) comes out anywhere outdoors with level ground and nothing hostile within 14 m, and there is only the one. It has a fire to cook on, and its chest is the one in the shop. You rest three times as fast there, wake there if you die, and nothing comes back to life around it. There is no forge, so better gear means going home. Where it fits is up to `src/core/camp.ts`.
+- **The waystone** is what he gives you for the chain. Wear it, and 3 seconds of standing still takes you to the shop, even from underground. Use it again there and you are back where you were. It rests for 3 minutes after each trip home, and only works in the Thornwood.
 
-### Camp
+### The shop
 
-The fire, tent, chest, map table and crate come out of the bottle. The rest is yours to build. Each piece has its own ground, marked out with pegs and string and a golden hammer over it. Walk up to it to see what it takes. What is in your bag and your chest both count.
+The hearth, chest and map table are there for you to use. The workbench wants mending, and the forge is yours to build where it is chalked out on the boards, with a golden hammer over it. Walk up to either to see what it takes. What is in your bag and your chest both count. You heal quickly in the shop, and it is where you wake if you fall.
 
-- **The stream and the pond** in the north-east have trout in them, and now and then a moonfin. The pond is right by the goblins' clearing.
-- **The campfire** cooks wolf meat and fish. You mend quickly in camp.
-- **The chest** holds as many materials as you bring, and keeps them if you fall. What is in it counts wherever you make something.
-- **The tent** is where you wake if you fall. Until the camp is up, that is at the gate. The map table shows how much of the Thornwood you have walked. Your own map (M) names places, and marks ore, herbs, mushrooms and wolves, once you have been there.
+- **The mage** is behind his counter. Talk to him to see what he has asked for and to hand it over, all at once or as you find it. What you give him does not come back, but once he has all he asked for of something, he makes you something in return.
+- **The gate** is a rift in the air, and goes to a clearing in the Thornwood. Once he has his twelve heartwood it goes to a volcano too, and asks you which. The same rift at the other end takes you back.
+- **The hearth** cooks wolf meat and fish.
+- **The chest** holds as many materials as you bring, and keeps them if you fall. What is in it counts wherever you make something in the shop.
+- **The map table** shows how much of the Thornwood you have walked. Your own map (M) names places, and marks ore, herbs, mushrooms and wolves, once you have been there.
 - **The workbench** makes everything out of hide, arrows and bows, and a fishing rod.
-- **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. The mage's Restless Hammer, once you have it, floats beside it. It comes down between your own blows, and saves a hit on everything you forge.
-- **The crate** by the gate goes to the mage. What you send does not come back, but once he has all he asked for of something, a crate comes through the gate in return, with a note. Open it to get what is inside.
-- **The gate** is a rift in the air. It opens to the mage's shop for whatever you send. Once he has his twelve heartwood it also goes on to a volcano: put the camp back in its bottle at the fire, and step through.
+- **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. The mage's Restless Hammer, once you have it, floats over it. It comes down between your own blows, and saves a hit on everything you forge.
+- **The stream and the pond** in the north-east of the Thornwood have trout in them, and now and then a moonfin. The pond is right by the goblins' clearing.
 
 You make things with your own hands: three blows of the hammer, or three stirs of the pot, and moving away breaks it off at no cost. Old gear and the crypt's grave goods can be broken down for some of what is in them: iron at the forge, the rest at the workbench. What comes of it goes in the chest. Recipes are in `src/config/shops.json`, and what things break down into is in `items.json`.
 
@@ -107,18 +117,18 @@ Tips:
 
 - Abilities need your target within melee range and roughly in front of you (a 120° cone). With nothing selected, an ability picks the nearest enemy in range. Auto-attack runs whenever your blade is out and you are in range and facing your target.
 - Moving cancels Shoot, Focused Shot, Bandage, and work of any kind, but not Heavy Swing. Taking damage breaks work and Bandage.
-- Bandages are made at the workbench, three at a time, out of two herbs and a pelt, and Bandage uses one from your bag. Potions are made in the Thirsty Flask, which the mage sends you for three redcaps. It is under what you wear (F), and works anywhere, though away from camp only on what is in your bag. It makes two at a time to begin with, out of a herb and two mushrooms: redcaps, which grow at the foot of old pines deep in the Thornwood, make Health Potions, and glowcaps, from the old mine, make Energy Potions. One gives back 30% of your health or energy at once, even in a fight, and then neither can be drunk for 30 seconds. A Dark Iron Stopper for the flask, from the forge, makes that 45%, and Alchemy shortens the wait. The chest takes materials, cooked food, bandages and potions. At the chest, click a stack to send it across, whole, by half or one at a time, or drag it to where you want it. Depositing never takes your gear. What you are wearing can't be broken down: take it off first.
+- Bandages are made at the workbench, three at a time, out of two herbs and a pelt, and Bandage uses one from your bag. Potions are made in the Thirsty Flask, which the mage gives you for three redcaps. It is under what you wear (F), and works anywhere, though away from the shop only on what is in your bag. It makes two at a time to begin with, out of a herb and two mushrooms: redcaps, which grow at the foot of old pines deep in the Thornwood, make Health Potions, and glowcaps, from the old mine, make Energy Potions. One gives back 30% of your health or energy at once, even in a fight, and then neither can be drunk for 30 seconds. A Dark Iron Stopper for the flask, from the forge, makes that 45%, and Alchemy shortens the wait. The chest takes materials, cooked food, bandages and potions. At the chest, click a stack to send it across, whole, by half or one at a time, or drag it to where you want it. Depositing never takes your gear. What you are wearing can't be broken down: take it off first.
 - Wolves and goblins can drop herbs, wolf pelts, and wolf meat. Goblin archers can also drop their bow and some arrows, which is the cheap way into archery. The crypt's dead drop grave goods, which are only good for melting down. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the creature respawns.
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
 - Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood. The ones with heartwood glow amber.
 - Armor from every slot adds up: a Wolfhide Jerkin (20% less damage taken), or Iron Armor (25%), Helmet (10%) and Shield (10%). The Wolfhide Satchel gives 3 more bag slots, kept for good even if you die.
 - The Iron Axe chops old pines and hits for 12, and the Heartwood Axe does it in fewer swings and hits for 15. The Iron Blade hits for 14, and the Dark Iron Blade, which wants dark iron and the Restless Hammer, for 18. The Iron Pickaxe hangs from your belt and is yours for good.
 - You start with a Worn Blade (10 damage). Bare hands hit for 4. New gear lands in your bag: click it to equip, and what it replaces goes back in the bag.
-- If you die, your bag and your equipped gear drop where you fell, and you wake in your tent, or at the gate, empty-handed. What you have learned stays with you. The place is marked with a red cross on your map (M) and on the map table, until you have the pack back. It never expires, and picking it up puts your weapon back in your hand.
+- If you die, your bag and your equipped gear drop where you fell, and you wake in the shop, empty-handed. What you have learned stays with you. The place is marked with a red cross on your map (M) and on the map table, until you have the pack back. It never expires, and picking it up puts your weapon back in your hand.
 - If you can't get back to your pack, two lumps of ore and a length of wood make a Worn Blade at the forge.
 - To fish, make a rod at the workbench, stand at the water and press E (or the button, or tap the water). When the float goes under, press again within two seconds. Nothing ever gets away: too soon or too late only means waiting for another bite, with the line still out. Half of what would be trout are mudwhiskers (`poor`), ugly bottom-feeders that taste of pond. Skill brings quicker bites, two fish at once, more moonfins, from level 5 a small `chest` now and then, and at level 10 the `lava` in the volcano's crater can be fished, for cinderbacks. Fish bite sooner where the water ripples, and there are more moonfins there. The ripples move every few minutes. Now and then what comes up is wood, or something somebody lost. It is all in `src/config/fishing.json`.
 - Two mudwhiskers make a stew, which is a light meal. Trout grills into a meal that is best for energy, and a moonfin with a herb makes the best meal there is.
-- The campfire roasts wolf meat into a meal: click it in your bag, outside a fight, for more health and faster energy for 15 minutes. Between fights you recover slowly, and half as fast again on a full stomach (`restingEnergyRegenPerSecond` and `healthRegenPercentPerSecond` in `player.json`, `restMultiplier` in `items.json`). Eating again starts the time over, except within a minute of the last meal, when it would be wasted. Dying ends it. It uses what is in your bag first, then what is in the chest.
+- The hearth roasts wolf meat into a meal: click it in your bag, outside a fight, for more health and faster energy for 15 minutes. Between fights you recover slowly, and half as fast again on a full stomach (`restingEnergyRegenPerSecond` and `healthRegenPercentPerSecond` in `player.json`, `restMultiplier` in `items.json`). Eating again starts the time over, except within a minute of the last meal, when it would be wasted. Dying ends it. It uses what is in your bag first, then what is in the chest.
 - Shoot takes 1.2 seconds, and moving spoils it. New arrows go in your quiver, which holds 30, then in your bag. They are used up, though each one that hits has a 20% chance to be found whole on the body, and more with Archery. With a bow on your back, your blade hangs at your hip. The bow has a slot of its own, but which one is out is up to you: nothing swings by itself while it is the bow, and the swap button pulses when an enemy gets close.
 - Goblin archers keep their distance and shoot at where you are standing. Move while the arrow is in the air and it misses. Up close, Kick stops them drawing.
 - Mine spiders hang from the roof until you walk under them. Each usually leaves one or two silk.
@@ -142,9 +152,9 @@ To play on somewhere else, copy a save code from the menu in the corner and load
 
 The menu in the top right corner has volumes for music and effects, kept for your next visit. Nothing plays until you begin, because browsers don't allow it before a click or a key press.
 
-- `src/client/audio/music.ts` picks the music: a piece for each of the camp, the forest, the crypt and the mine, one each for fights in the open, in the crypt and in the mine that last more than a few seconds, and one for the ogre. Rain falls outdoors, and the campfire crackles once the camp is up. Browsers only allow sound after a press, so the game starts with one, and the music plays behind the title.
+- `src/client/audio/music.ts` picks the music: a piece for each of the shop, the forest, the crypt and the mine, one each for fights in the open, in the crypt and in the mine that last more than a few seconds, and one for the ogre. Rain falls outdoors, and the hearth crackles in the shop. Browsers only allow sound after a press, so the game starts with one, and the music plays behind the title.
 - `src/client/audio/effects.ts` says which sound goes with what.
-- `art/hand_drum.py` makes the few taps on a hand drum for getting better at something, from recordings. `art/fanfares.py` holds the other short pieces of our own: a horn call for setting up camp, trumpets for a piece of iron gear, war drums when goblins come at you out of their camp, and full brass when the ogre falls.
+- `art/hand_drum.py` makes the few taps on a hand drum for getting better at something, from recordings. `art/fanfares.py` holds the other short pieces of our own: a horn call for what the mage gives you and for what you build, trumpets for a piece of iron gear, war drums when goblins come at you out of their camp, and full brass when the ogre falls.
 - `art/sounds.py` cuts, levels and packs the recordings. All the short effects are in one file, `effects.mp3`.
 
 ## Tuning
@@ -162,14 +172,14 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `nodes.json` | Swings by grade of tool, experience, yields, respawn times, action prompt verbs |
 | `shops.json` | What the forge, the workbench and the flask make, and out of what. The skill it takes and teaches, and from which level. `when` keeps a recipe back until something has happened |
 | `zone-forest.json` | What the mage says at the start; the gate and the order; the camp, what each piece of it takes, and the bottle; nodes, packs, goblin camps, and area positions; decor and fog settings |
-| `crypt.json` | The Morvane crypt: goblins, rooms, zombies, the tomb and its seal, and where it all stands |
+| `crypt.json` | The Morvane crypt: goblins, rooms, zombies, the wraith and the tomb, and where it all stands |
 | `mine.json` | The old mine: rooms, fungus, cocoons, ore, and spiders |
 | `volcano.json` | The second zone: how far it lies from the first, its crater, the ore, the heat, how the lava rises, and where the flaming skeletons stand |
 | `jobs.json` | Things to burn: the nests in the mine |
 
 `?fps` on the end of the address shows a frame counter in the bottom left corner; the debug panel has a checkbox for it too. It reads 90 frames at a time: the average rate, how many of the 90 came late (over 25 ms), and the slowest one.
 
-The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, and enemy damage live. It can also put up the whole camp, give practice at every skill, give materials (enough for the whole order), open the mine, open the gate to the volcano, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you iron or dark iron tools, the bow with arrows, or the waystone, and teleport you to a glowing pine, the ogre, the mine and its dark iron, the floor of the volcano's crater, the crypt and its tomb, the goblin camps, or back to camp. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
+The debug panel is hidden unless the address ends in `?debug`, on the live site and when you run it yourself. Backtick opens it. It edits energy regen, auto-attack damage, and enemy damage live. It can also put up the whole camp, give practice at every skill, give materials (enough for the whole order), open the mine, open the gate to the volcano, kill your target, fully heal you, equip a full gear set (wolfhide with the Iron Blade, or full iron), give you iron or dark iron tools, the bow with arrows, or the waystone, and teleport you to a glowing pine, the ogre, the mine and its dark iron, the floor of the volcano's crater, the crypt and its wraith, the goblin camps, or back to camp. It shows the session timer and auto-attack's share of your damage (the spec targets about 40%). Equipping a set replaces what you're wearing and leaves your bag alone. Teleporting sends anything chasing you home, and puts you just outside the ogre's notice.
 
 ## Architecture
 
@@ -187,7 +197,7 @@ src/
     controller.ts  Input, local movement prediction, orbit camera
     touch.ts       Fingers: thumbstick, camera, pinch and taps
     store.ts       Latest snapshot, event bus, UI state
-    scene/         Terrain, forest, camp, entities
+    scene/         Terrain, forest, shop, entities
     hud/           Frames, action bar, bag, nameplates, panels, map, debug
 ```
 
@@ -200,9 +210,11 @@ src/
 
 There are two sides to the mage's gate: the Thornwood and the volcano. Both are in the one world, a long way apart, and `World.zoneAt` tells which is which. The gate goes on to the volcano once the mage has all his heartwood (`Game.openGate`), or when the debug panel says so.
 
-There is one camp. `state.zone` says which side it is on, and the clearing is the same shape on both. Everything in the config is placed as it is in the Thornwood, and shifted by `World.shiftOf(zone)`. In the client, use `inCamp(at)` from `store.ts` rather than reading a camp position straight from the config. Packing up at the campfire puts the camp back in its bottle, and `state.packed` remembers what had been built. The gate won't let you through until you have.
+The shop is a third place, 600 m north of everything, with a roof over it like the crypt and the mine (`World.inside`). Home is there and nowhere else (`World.isHome`), and everything in `structures` stands in it. The clearing with the other end of the gate is the same shape on both sides: it is placed in the config as it is in the Thornwood, and shifted by `World.shiftOf(zone)` or `World.shiftAt(pos)`.
 
-The volcano is a crater with one path winding down inside it, one and three quarter turns from the camp on the rim to the floor. `core/volcano.ts` has its shape: how high the ground is, and what can be walked on (`ontoPath`). Iron is dug near the top and ember further down, which takes a Dark Iron Pickaxe. Nothing is made of ember yet. The deeper you are the hotter it gets, and at full heat you burn. Every minute the lake of lava comes up over the floor, with a warning first. The rock standing on the floor stays dry. Three flaming skeletons guard the path. They catch some blows on their shields (`blockChance` in `enemies.json`) and wind up a Molten Cleave that Kick stops, and they drop ember and dark iron. How the lava rises, what the heat does and where the ore and the skeletons are are in `volcano.json`.
+Seen from behind your back the shop would hide itself. `scene/Cutaway.tsx` leaves out whichever wall the camera is behind, and the ceiling once it is above it, so whatever is built into the room has to be drawn with that.
+
+The volcano is a crater with one path winding down inside it, one and three quarter turns from the clearing on the rim to the floor. `core/volcano.ts` has its shape: how high the ground is, and what can be walked on (`ontoPath`). Iron is dug near the top and ember further down, which takes a Dark Iron Pickaxe. Nothing is made of ember yet. The deeper you are the hotter it gets, and at full heat you burn. Every minute the lake of lava comes up over the floor, with a warning first. The rock standing on the floor stays dry. Three flaming skeletons guard the path. They catch some blows on their shields (`blockChance` in `enemies.json`) and wind up a Molten Cleave that Kick stops, and they drop ember and dark iron. How the lava rises, what the heat does and where the ore and the skeletons are are in `volcano.json`.
 
 ## Scripts
 
@@ -236,7 +248,7 @@ While working, run only the tests a change could break, and all of them once bef
 
 Four tools save pictures in `shots/`, which Git ignores. The first three play the real game:
 
-- `npm run look` pictures every place in its list, or only those named: `npm run look -- crypt hero --gear iron`. Use `--at x,z,facing` for anywhere else, `--phone` for a phone's screen, `--hud` to keep the HUD, `--bare` for the clearing before anything is built, and `--filled` for camp once the order is.
+- `npm run look` pictures every place in its list, or only those named: `npm run look -- crypt hero --gear iron`. Use `--at x,z,facing` for anywhere else, `--phone` for a phone's screen, `--hud` to keep the HUD, `--bare` for the shop before anything is built, and `--filled` for it once the order is.
 - `npm run moves -- heavySwing` puts one movement on a sheet, with the time of each frame. It steps the game's clock, so the timing is exact however slow the computer is. Choose the side with `--from side|front|back`, and the detail with `--every` (ms) and `--frames`.
 - `npm run work -- chop fell` does the same for work: `chop`, `mine`, `smith`, `build` and `fell`.
 - `npm run model -- hero --show face,clothes,plate` pictures a model by itself from four sides and lists the triangles in each of its pieces. `--near head` gets close to a piece or a bone, and `--clip run` has it play an animation.
@@ -247,7 +259,7 @@ When you add a place or an animation, add it to the list at the top of `tools/lo
 
 **Making a model, or changing one? Start with [docs/models.md](docs/models.md)**: how it should look, what it may cost, how to keep things from poking through each other, how it should move, and a checklist.
 
-Everything is our own. The flaming skeleton, the magma golem, the ogre, the goblins and the ore were sculpted from paintings, as `docs/models.md` tells. The rest is built in Blender by nine scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, redcaps), `art/outpost.py` (everything at camp, the goblins' camps, and the old ore camp), `art/creatures.py` (the wolves, the spiders and the mules), `art/undead.py` (the crypt's dead), `art/crypt.py` (the crypt inside and out, and what its visitors left), `art/mine.py` (the mine and the arrows), `art/hero.py` (the hero, with every outfit and weapon), `art/folk.py` (the mage and other people, on the hero's bones) and `art/shop.py` (the back room of his shop). They share `art/kit.py` and `art/body.py`. What bodies wear, carry and grow (thick cloth, rope, ears, clubs, locks of fur, mail, and anything forged or whittled) comes from `art/gear.py`. The skin of the walking dead, the wolves and the spiders, the mage's coat and hands, and the hero's clothes, vest and breastplate also go through `art/sculpt.py`: creases, muscles and knuckles are carved into a dense copy, and baked into a small picture that the light one wears (its relief). The rest of the bodies have none. A color can say what it is the color of, as in `of("leather", ...)`: skin, cloth, leather, metal, hair, gloss, wood, bark, stone or bone. `src/client/scene/surfaces.ts` gives each of those its shine and grain, one way for bodies and a cheaper way for what stays put. Wood runs the long way of whatever plank or trunk it is part of. A color that doesn't say is drawn plain. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
+Everything is our own. The flaming skeleton, the magma golem, the ogre, the goblins, the wraith, the lantern and the ore were sculpted from paintings, as `docs/models.md` tells. The rest is built in Blender by nine scripts: `art/forest.py` (trees, rocks, undergrowth, silverleaf, redcaps), `art/outpost.py` (everything at camp, the goblins' camps, and the old ore camp), `art/creatures.py` (the wolves, the spiders and the mules), `art/undead.py` (the crypt's dead), `art/crypt.py` (the crypt inside and out, and what its visitors left), `art/mine.py` (the mine and the arrows), `art/hero.py` (the hero, with every outfit and weapon), `art/folk.py` (the mage and other people, on the hero's bones) and `art/shop.py` (the back room of his shop). They share `art/kit.py` and `art/body.py`. What bodies wear, carry and grow (thick cloth, rope, ears, clubs, locks of fur, mail, and anything forged or whittled) comes from `art/gear.py`. The skin of the walking dead, the wolves and the spiders, the mage's coat and hands, and the hero's clothes, vest and breastplate also go through `art/sculpt.py`: creases, muscles and knuckles are carved into a dense copy, and baked into a small picture that the light one wears (its relief). The rest of the bodies have none. A color can say what it is the color of, as in `of("leather", ...)`: skin, cloth, leather, metal, hair, gloss, wood, bark, stone or bone. `src/client/scene/surfaces.ts` gives each of those its shine and grain, one way for bodies and a cheaper way for what stays put. Wood runs the long way of whatever plank or trunk it is part of. A color that doesn't say is drawn plain. To change something, edit the script and rerun it from the repo root. You don't need Blender installed, only [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv run --python 3.13 --with bpy==5.3.1 --with numpy art/forest.py
@@ -277,7 +289,7 @@ uv run --python 3.13 --with numpy --with pillow art/ground.py <folder>
 
 The flaming skeleton has no script: it was generated and then finished in Blender, which is how new models are made from now on (`docs/models.md`).
 
-The others write to `public/models/forest`, `outpost`, `crypt`, `mine`, `shop`, `folk` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance, and so do the pieces of everything with a skeleton. The hero and creatures have skeletons, mostly posed in code by `src/client/scene/hero.ts` and `creatures.ts`. `src/client/scene/Town.tsx` places Harrow's Watch and the other camps; `Gate.tsx` the gate, the crate and the ground marked out for building; `Work.tsx` the chips, the falling trees and the amber; `Terrain.tsx` colors the ground and says where it is turf, mud or stone; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`. `contacts.ts` darkens the ground wherever one of our models or a tree touches it, worked out when the game loads and again when something is built, so a new thing in the world gets its own by being there. `Crypt.tsx` places the crypt, and `Mine.tsx` the mine. `Shop.tsx` has the mage, his shop and the way through the gate, which only load for a new game; `src/client/opening.ts` has the order and timing of it.
+The others write to `public/models/forest`, `outpost`, `crypt`, `mine`, `shop`, `folk` and `creatures`. The seeds are fixed, so only what you change in the script changes. Old pines have a lighter `_far` version for the distance, and so do the pieces of everything with a skeleton. The hero and creatures have skeletons, mostly posed in code by `src/client/scene/hero.ts` and `creatures.ts`. `src/client/scene/Town.tsx` places Harrow's Watch and the other camps; `Gate.tsx` both ends of the gate; `Furniture.tsx` what stands in the shop, and what the mage hands you; `Work.tsx` the chips, the falling trees and the amber; `Terrain.tsx` colors the ground and says where it is turf, mud or stone; `Forest.tsx` places the rest and holds the wind, mist distance and drizzle; the light is in `Scene.tsx`. `contacts.ts` darkens the ground wherever one of our models or a tree touches it, worked out when the game loads, so a new thing in the world gets its own by being there. `Crypt.tsx` places the crypt, and `Mine.tsx` the mine. `Shop.tsx` has the mage, his shop and the way through the gate; `src/client/opening.ts` has the order and timing of it.
 
 The hero's idles, walk, runs, sprint, armed strafe, attacks, block, door-opening and everything with the bow, getting up from a knee, the ogre's blows and roar, how the ogre, goblins and dead fall, and how the crypt's dead rise, stand, walk and attack, are [Mixamo](https://www.mixamo.com) clips, baked onto our skeleton as JSON in `src/client/scene/clips`. To add or replace one, download it as FBX and run the command below. Goblins and the ogre borrow the hero's clips. What the mage does while he talks (`calmIdle`, `talk`, `talkMore`, `shakeHead`, `raiseHand`, `beckon`, `castUp` and `castOut`) is from Quaternius' [Universal Animation Library](https://opengameart.org/content/universal-animation-library), which is CC0, baked by the same script; `Shop.tsx` puts his hands on the counter, the quill and the bottle on top of that. Mixamo has nothing on four legs, so the wolf's walk, trot and gallop are worked out in `src/client/scene/wolf.ts`, which plants each paw and bends the leg to reach it. The spider's eight legs are worked out the same way in `spider.ts`.
 

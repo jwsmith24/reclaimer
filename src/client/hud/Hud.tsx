@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { debugging, config, sendIntent, uiStore, useUi } from '../store';
-import { loadProgress, preloadShop } from '../scene/assets';
+import { loadProgress } from '../scene/assets';
 import { startSound } from '../audio/music';
 import { describeSave, play, savedWhen, saveStatus, storedSave } from '../save';
 import type { Save } from '../../core/save';
 import { fromCode, type CodeProblem } from '../../core/saveCode';
-import { comeIn, goThrough, toBeat } from '../opening';
+import { comeIn, takeOver, toBeat } from '../opening';
 import { overlay } from '../overlay';
 import { ActionBar, ActionPrompt, BagPanel, CombatFlash, HeatGlow, Messages, Nameplates, PlayerCastBar, PlayerFrame, TargetFrame, Tooltip, TravelFade, ZoneLabel } from './Frames';
 import { Compass } from './Compass';
@@ -16,6 +16,7 @@ import { CogIcon } from './icons';
 import { Menu } from './Menu';
 import { StanceBar } from './StanceBar';
 import { MoveButtons, Stick, TouchMenu, UseButton } from './Touch';
+import { Dialogue } from './Dialogue';
 import { HeldStack } from './Slots';
 import { Fps } from './Fps';
 import { DebugPanel, HelpPanel, HexMap, PanelRange, StructurePanels } from './Panels';
@@ -120,9 +121,7 @@ function Intro() {
     (document.activeElement as HTMLElement | null)?.blur();
     setLeaving(true);
   };
-  // His shop loads while you read.
   const begin = () => {
-    preloadShop();
     setTold(false);
     setView('story');
   };
@@ -130,14 +129,14 @@ function Intro() {
     e.preventDefault();
     toBeat('job');
   };
-  const leave = (skip?: boolean) => {
+  const leave = () => {
     if (leaving) return;
     sendIntent({ type: 'setName', name });
     start(null);
-    goThrough(skip);
+    takeOver();
   };
   const beat = opening === null || opening === 'through' ? 'gate' : opening;
-  const next = { job: () => toBeat('world'), world: () => toBeat('why'), why: () => toBeat('bottle'), bottle: () => toBeat('gate'), gate: () => leave() };
+  const next = { job: () => toBeat('world'), world: () => toBeat('why'), why: () => toBeat('bench'), bench: () => toBeat('axe'), axe: () => toBeat('gate'), gate: () => leave() };
   const hero = (s: Save) => s.hero.name || config.player.name;
   return (
     <div
@@ -181,7 +180,7 @@ function Intro() {
                 <button className="primary" autoFocus onClick={next[beat]}>
                   {answers[beat]}
                 </button>
-                <button type="button" className="intro-link" onClick={() => leave(true)}>
+                <button type="button" className="intro-link" onClick={() => leave()}>
                   Skip
                 </button>
               </div>
@@ -362,6 +361,7 @@ export function Hud() {
       )}
       <BagPanel />
       <StructurePanels />
+      <Dialogue />
       <HeldStack />
       <HexMap />
       <SkillsPanel />

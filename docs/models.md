@@ -4,7 +4,7 @@ How to add a model, or improve one, so that it belongs with the rest. The number
 
 ## The look
 
-- **New models are generated on our own machines and finished in Blender.** Hunyuan3D makes the sculpt from a picture, and Blender makes it fit for the game: see [Generated models](#generated-models). The flaming skeleton was the first, then the magma golem, the ogre and the goblins. The hero's face, clothes, vest, wolfhide and iron armor are generated too.
+- **New models are generated on our own machines and finished in Blender.** Hunyuan3D makes the sculpt from a picture, and Blender makes it fit for the game: see [Generated models](#generated-models). The flaming skeleton was the first, then the magma golem, the ogre, the goblins, and the wraith with the lantern that hurts it. The hero's face, clothes, vest, wolfhide and iron armor are generated too.
 - **Older ones are built by a script** in `art/`, and stay that way until there is a reason to replace them. Improve the script that is there before starting over: the shape and character of what players know should survive. All that follows about `kit.py`, `gear.py` and the rest is for these.
 - **Dark fantasy, muted.** Colors are dark and low in saturation, and written as linear RGB. Brass, blood, amber and magic are the only bright things, and there is little of each.
 - **Worn.** Things have been used: dents, nicks, patches, dirt toward the ground, lighter edges where hands and weather have been.
@@ -25,6 +25,8 @@ A body built nothing like the hero's needs moves of its own: the hero's walk mad
 **Pieces for the hero** go in `art/sculpts/`, one file each, already reduced, baked, in place and tied to the bones. `made=[...]` at the end of `art/hero.py` puts them in `hero.glb`. The mage's face and clothes are there too, and `mage()` in `art/folk.py` adds his hands, spectacles, collar, neckcloth and the tail of his hair. Where a sleeve and a coat touch in the sculpt they come out as one: cut them apart before tying them to the bones, or the coat follows the arm. The script still draws the old clothes, vest and plate, but only to fit the other pieces to: they are not exported. What lies on an outfit, like the amulet and the straps, has a piece for each (`strap_vest`, `strap_plate`) and is laid on the sculpted one. The belts over the iron armor and the wolfhide (`belt_plate`, `belt_jerkin`) are drawn by the script too: a sculpted one comes out uneven. So are the wolfhide's tufts and lacing (`fur_jerkin`): sculpted fur is a smooth lump.
 
 **A mouth that opens** needs a cut along the lips only, with a dark bag behind it and teeth added by hand. Let the jaw bone's hold fade out over the cheek, and it stretches as skin does. The picture generator won't point tusks upward, so paint the face without any and add them in Blender. The ogre's `soles` in `creatures.ts` are where his feet meet the ground: measure them again for a new body.
+
+**Something with no legs** still needs bones where they would be. The wraith's robe hangs from three in a row, which trail behind as it glides (`src/client/scene/wraith.ts`). A see-through body shows its own insides unless its depth is drawn first, which `ghostly()` in `Entities.tsx` does.
 
 **New bodies for old bones.** To give something a new body without touching its moves, keep the joints where they were and bend the sculpture to them: one turn and one stretch for each bone, blended by the same weights that will move it. The goblins were painted far too tall, and this gave them their short legs. Look for pieces that are separate in the sculpture, such as the brute's shoulder guards, and tie each to one bone.
 
@@ -98,6 +100,8 @@ The hero is many meshes on one skeleton in `hero.glb`, and `dressHero` in `src/c
 | Wolf, spider, or anything else met in numbers | 16,000 to 21,000 | 0.6 to 0.9 MB |
 | Generated and met in numbers (goblin, archer, brute) | 9,000 to 12,000 | 0.5 to 0.6 MB |
 | Generated, with its own pictures (the flaming skeleton) | 12,000 | 0.7 MB |
+| Met alone, generated (the wraith) | 9,500 | 0.7 MB |
+| Carried, generated (the lantern) | 1,400 | 0.15 MB |
 | A big one, generated (the magma golem) | 15,000 | 0.9 MB |
 | A big one, met alone (the ogre) | 18,000 | 0.8 MB |
 | Someone met face to face and close up (the mage) | 49,000 | 2.5 MB |

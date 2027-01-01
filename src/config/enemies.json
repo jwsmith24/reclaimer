@@ -3,10 +3,10 @@
   "types": {
     "wolf": {
       "name": "Grey Wolf",
-      "health": 75,
+      "health": 85,
       "xp": 10,
-      "damageMin": 5,
-      "damageMax": 8,
+      "damageMin": 10,
+      "damageMax": 15,
       "swingIntervalSeconds": 1.6,
       "speed": 7.5,
       "radius": 0.6,
@@ -29,7 +29,7 @@
         },
         {
           "item": "pelt",
-          "chance": 0.5,
+          "chance": 0.8,
           "min": 1,
           "max": 1
         },
@@ -43,10 +43,10 @@
     },
     "goblinArcher": {
       "name": "Thornwood Archer",
-      "health": 42,
+      "health": 60,
       "xp": 10,
-      "damageMin": 4,
-      "damageMax": 7,
+      "damageMin": 9,
+      "damageMax": 14,
       "swingIntervalSeconds": 2.2,
       "speed": 5.2,
       "radius": 0.45,
@@ -98,10 +98,10 @@
     },
     "goblin": {
       "name": "Thornwood Goblin",
-      "health": 60,
+      "health": 90,
       "xp": 10,
-      "damageMin": 4,
-      "damageMax": 7,
+      "damageMin": 11,
+      "damageMax": 15,
       "swingIntervalSeconds": 1.8,
       "speed": 5.8,
       "radius": 0.45,
@@ -139,10 +139,10 @@
     },
     "brute": {
       "name": "Goblin Brute",
-      "health": 100,
+      "health": 175,
       "xp": 20,
-      "damageMin": 6,
-      "damageMax": 8,
+      "damageMin": 14,
+      "damageMax": 18,
       "swingIntervalSeconds": 2.4,
       "speed": 4.6,
       "radius": 0.65,
@@ -190,10 +190,10 @@
     },
     "zombie": {
       "name": "Restless Morvane",
-      "health": 125,
+      "health": 155,
       "xp": 20,
-      "damageMin": 12,
-      "damageMax": 17,
+      "damageMin": 21,
+      "damageMax": 29,
       "swingIntervalSeconds": 2.3,
       "speed": 1.6,
       "radius": 0.5,
@@ -203,6 +203,7 @@
       "respawnSeconds": null,
       "wanderRadius": 0,
       "riseSeconds": 1.6,
+      "flash": { "stunSeconds": 3 },
       "loot": [
         {
           "item": "burialBuckle",
@@ -220,10 +221,10 @@
     },
     "spider": {
       "name": "Mine Spider",
-      "health": 120,
+      "health": 150,
       "xp": 20,
-      "damageMin": 9,
-      "damageMax": 13,
+      "damageMin": 19,
+      "damageMax": 26,
       "swingIntervalSeconds": 1.7,
       "speed": 5,
       "radius": 0.8,
@@ -244,10 +245,10 @@
     },
     "woodSpider": {
       "name": "Thornwood Spider",
-      "health": 80,
+      "health": 120,
       "xp": 15,
-      "damageMin": 6,
-      "damageMax": 9,
+      "damageMin": 15,
+      "damageMax": 21,
       "swingIntervalSeconds": 1.7,
       "speed": 5,
       "radius": 0.8,
@@ -267,10 +268,10 @@
     },
     "flamingSkeleton": {
       "name": "Flaming Skeleton",
-      "health": 200,
+      "health": 210,
       "xp": 35,
-      "damageMin": 14,
-      "damageMax": 20,
+      "damageMin": 18,
+      "damageMax": 25,
       "swingIntervalSeconds": 2.1,
       "speed": 4.6,
       "radius": 0.5,
@@ -406,6 +407,38 @@
           "startRange": 3.2,
           "range": 9,
           "coneDegrees": 360
+        }
+      ]
+    },
+    "wraith": {
+      "name": "The Morvane Wraith",
+      "health": 440,
+      "xp": 80,
+      "damageMin": 17,
+      "damageMax": 23,
+      "swingIntervalSeconds": 2.4,
+      "speed": 3.4,
+      "radius": 0.6,
+      "attackRange": 1.9,
+      "aggroRadius": 7,
+      "leashDistance": 26,
+      "respawnSeconds": null,
+      "wanderRadius": 0,
+      "flash": { "stunSeconds": 1.5, "solidSeconds": 5 },
+      "loot": [{ "item": "spectralChain", "chance": 1, "min": 1, "max": 1 }],
+      "specialGapSeconds": 3,
+      "specials": [
+        {
+          "id": "graveChain",
+          "name": "Grave Chain",
+          "interruptible": false,
+          "intervalSeconds": 10,
+          "firstAfterSeconds": 5,
+          "castSeconds": 2,
+          "damageMultiplier": 2.6,
+          "startRange": 4,
+          "range": 5,
+          "coneDegrees": 70
         }
       ]
     }

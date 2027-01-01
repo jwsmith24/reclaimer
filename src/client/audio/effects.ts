@@ -2,7 +2,7 @@
 // changes in the state (someone noticing you, a bow being drawn, work going on).
 import type { EnemyType, Entity, GameEvent, Vec2 } from '../../core/types';
 import { CAST } from '../scene/cast';
-import { GIFT, PARCEL } from '../scene/delivery';
+import { GIFT } from '../scene/delivery';
 import { isGear } from '../../core/types';
 import { controller } from '../controller';
 import { config, gameStore, localPlayer, onGameEvent, uiStore, world } from '../store';
@@ -17,7 +17,7 @@ const LANDS = 0.15;
 const thick = (at: Vec2) => (world.toLava(at) < 0 ? 0.5 : 1);
 const entity = (id: string | null): Entity | undefined => (id ? gameStore.get()?.entities[id] : undefined);
 
-const VOICE: Record<EnemyType, number> = { wolf: 0.7, goblin: 0.6, goblinArcher: 0.55, brute: 0.85, zombie: 0.65, spider: 0.6, woodSpider: 0.5, flamingSkeleton: 0.7, ogre: 1, magmaGolem: 1 };
+const VOICE: Record<EnemyType, number> = { wolf: 0.7, goblin: 0.6, goblinArcher: 0.55, brute: 0.85, zombie: 0.65, wraith: 0.9, spider: 0.6, woodSpider: 0.5, flamingSkeleton: 0.7, ogre: 1, magmaGolem: 1 };
 function voice(e: Entity | undefined, says: 'Growl' | 'Bite' | 'Hurt' | 'Die', delay = 0) {
   if (e?.type !== 'enemy') return;
   // A brute has a goblin's voice, from further down.
@@ -26,8 +26,10 @@ function voice(e: Entity | undefined, says: 'Growl' | 'Bite' | 'Hurt' | 'Die', d
   const burning = e.enemyType === 'flamingSkeleton';
   // And the golem like the ogre, if the ogre were made of rock
   const golem = e.enemyType === 'magmaGolem';
-  const kind = golem ? 'ogre' : brute || e.enemyType === 'goblinArcher' ? 'goblin' : e.enemyType === 'woodSpider' ? 'spider' : burning ? 'zombie' : e.enemyType;
-  play(`${kind}${says}` as EffectId, { at: e.pos, volume: VOICE[e.enemyType], pitch: golem ? 0.66 : brute ? 0.72 : burning ? 0.78 : e.enemyType === 'goblinArcher' ? 1.12 : 1, delay });
+  // The wraith is one of the crypt's own, a long way off
+  const wraith = e.enemyType === 'wraith';
+  const kind = wraith ? 'zombie' : golem ? 'ogre' : brute || e.enemyType === 'goblinArcher' ? 'goblin' : e.enemyType === 'woodSpider' ? 'spider' : burning ? 'zombie' : e.enemyType;
+  play(`${kind}${says}` as EffectId, { at: e.pos, volume: VOICE[e.enemyType], pitch: wraith ? 0.58 : golem ? 0.66 : brute ? 0.72 : burning ? 0.78 : e.enemyType === 'goblinArcher' ? 1.12 : 1, delay });
 }
 
 const METAL = /iron|Axe|Blade|Shield/;
@@ -85,7 +87,7 @@ onGameEvent((e: GameEvent) => {
     case 'died':
       if (e.entityId === me) play('kick', { volume: 0.9, pitch: 0.7 });
       else voice(entity(e.entityId), 'Die', LANDS);
-      if (e.entityId === 'ogre' || e.entityId === 'magma-golem') playTune('victory');
+      if (e.entityId === 'ogre' || e.entityId === 'magma-golem' || e.entityId === 'wraith') playTune('victory');
       return;
     case 'energized':
     case 'ate':
@@ -101,13 +103,15 @@ onGameEvent((e: GameEvent) => {
       return play(e.panel === 'stash' ? 'chest' : e.panel === 'loot' ? 'take' : 'page', { volume: 0.4 });
     case 'jobDone':
       return play('slam', { volume: 0.6 });
-    case 'campPacked':
-      return play('ward', { volume: 0.5, pitch: 0.75 });
+    case 'flashed':
+      play('ward', { volume: 0.7, pitch: 1.7 });
+      return play('kick', { volume: 0.35, pitch: 1.6 });
+    case 'questStarted':
+      return playTune('questStart', { over: true });
+    case 'questDone':
+      return playTune('questDone', { over: true });
     case 'throughGate':
       return tear(0.6);
-    case 'campUp':
-      play('ward', { volume: 0.6, pitch: 1.3 });
-      return playTune('questDone', { over: true });
     case 'made':
       // Iron is what all the digging was for.
       if (METAL.test(e.item)) playTune('built');
@@ -134,10 +138,13 @@ onGameEvent((e: GameEvent) => {
       return playTune('questStart', { volume: 0.6, over: true });
     case 'built':
       return playTune('questDone', { volume: 0.6, over: true });
+    case 'camp':
+      play('take', { volume: 0.6, pitch: e.up ? 0.8 : 1.2 });
+      return play('slam', { volume: 0.35, pitch: e.up ? 1.2 : 1.7, delay: 0.35 });
     case 'waystone':
       return play('ward', { volume: 0.7, pitch: 0.8 });
     case 'sent':
-      return tear(0.5);
+      return play('take', { volume: 0.5 });
     case 'lineCast':
       play('swing', { volume: 0.35, pitch: 1.35, delay: CAST.lets - 0.15 });
       return play('plop', { volume: 0.5, pitch: thick(e.at), delay: CAST.lands });
@@ -147,11 +154,7 @@ onGameEvent((e: GameEvent) => {
       if (e.item === 'chest') play('chest', { volume: 0.55, pitch: 1.3, delay: 0.6 });
       return play('landed', { volume: 0.75, pitch: thick(e.at) * (0.95 + Math.random() * 0.1) });
     case 'orderFilled':
-      tear(0.6, PARCEL.leaves / 1000);
-      return play('slam', { volume: 0.45, pitch: 1.2, delay: PARCEL.lands / 1000 });
-    case 'parcelOpened':
       playTune('victory', { volume: 0.7, over: true });
-      play('chest', { volume: 0.6 });
       // The hammer is off to the forge, and gives the anvil a knock.
       if (e.material !== 'heartwood') return;
       play('swing', { volume: 0.5, pitch: 0.8, delay: GIFT.goes / 1000 });
@@ -216,6 +219,22 @@ function watch() {
   }
 }
 gameStore.subscribe(watch);
+
+/** In the crypt the dead are heard before they are seen: now and then the nearest that is up groans, louder the closer you are. */
+let groansAt = 0;
+function groan() {
+  const s = gameStore.get();
+  const now = performance.now();
+  if (!s || now < groansAt || world.below(controller.pos) !== 'crypt') return;
+  groansAt = now + 3500 + Math.random() * 4500;
+  const near = Object.values(s.entities)
+    .filter((e) => e.type === 'enemy' && e.state !== 'dead' && (e.enemyType === 'zombie' || e.enemyType === 'wraith'))
+    .map((e) => ({ e, away: Math.hypot(e.pos.x - controller.pos.x, e.pos.z - controller.pos.z) }))
+    .filter((x) => x.away < 20)
+    .sort((a, b) => a.away - b.away);
+  voice(near[Math.floor(Math.random() * Math.min(2, near.length))]?.e, 'Growl');
+}
+gameStore.subscribe(groan);
 
 // --------------------------------------------------------------------------
 // Called by the hero's and the creatures' animation, on the frame a foot or a tool comes down

@@ -1,24 +1,17 @@
-// The gate from the mage's shop, which is a rift hanging in the air, the crate that goes back through it, and the pegged-out ground where the camp will stand.
+// The mage's gate, which is a rift hanging in the air: one end of it in his shop, and the others wherever it goes.
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { StructureConfig } from '../../core/config';
-import type { Material, ZoneId } from '../../core/types';
+import { GATES } from '../../core/setup';
+import type { Far } from '../../core/types';
 import { ARRIVAL, controller } from '../controller';
+import { beatTime, OPENING } from '../opening';
 import { config, gameStore, localPlayer, onGameEvent, uiStore, useGame, world } from '../store';
-import { castProgress, clickable, smoothing } from './common';
-import { CLEARED, GIFT, PARCEL } from './delivery';
-import { Flask } from './Flask';
-import { useGltf } from './assets';
-import { geometryOf, OwnModel } from './Forest';
+import { clickable } from './common';
 
-const h = (x: number, z: number) => world.heightAt(x, z);
-
-/** How long the gate stays open for something to go through, in seconds, and how long it takes to open or shut. */
+/** How long the gate stays open behind somebody, in seconds, and how long it takes to open or shut. */
 const STAYS_OPEN = 2.6;
 const OPENS_IN = 0.8;
-/** How long a length of wood takes from the crate to the gate. */
-const FLIGHT = 0.9;
 /** The rift: how far off the ground its middle is, and half its width and height. */
 export const MIDDLE = 1.75;
 const WIDE = 1.2;
@@ -26,41 +19,13 @@ const TALL = 1.62;
 /** The picture is this much bigger than the rift, for what curls off its edge. */
 const ROOM = 1.7;
 
-let sentAt = -1e9;
-let filledAt = -1e9;
-/** What it was, for its color on the way. */
-let cargo: Material = 'heartwood';
-const CARGO: Partial<Record<Material, [color: string, glow: string]>> = { heartwood: ['#9c5a2a', '#7a3408'], darkIron: ['#39456b', '#2348a8'], redcap: ['#c23a28', '#5a120a'] };
-/** When a crate from the mage was last opened, and what it had been sent in return for. */
-let openedAt = -1e9;
-let gift: Material = 'heartwood';
-/** Whether the mage's hammer is still on its way to the forge. */
-export const hammerOnItsWay = () => gift === 'heartwood' && performance.now() - openedAt < GIFT.lands;
-/** When someone last came in by waystone. */
-let cameAt = -1e9;
-/** Where the last way in was from. A new game starts from the shop. */
-let cameFrom: Far = 'shop';
+/** The last time somebody came out of it: when, at which end, and from where. */
+let last: { at: number; end: Far; from: Far } = { at: -1e9, end: 'shop', from: 'thornwood' };
 onGameEvent((e) => {
-  if (e.type === 'sent') {
-    sentAt = performance.now();
-    cargo = e.material;
-  }
-  if (e.type === 'waystone' && e.toCamp) cameAt = performance.now();
-  if (e.type === 'throughGate') cameFrom = e.to === 'volcano' ? 'thornwood' : 'volcano';
-  if (e.type === 'orderFilled') filledAt = performance.now();
-  if (e.type === 'parcelOpened') {
-    openedAt = performance.now();
-    gift = e.material;
-  }
+  const at = performance.now();
+  if (e.type === 'waystone' && e.home) last = { at, end: 'shop', from: 'thornwood' };
+  if (e.type === 'throughGate') last = { at, end: e.to, from: e.from };
 });
-
-/** The gate only wakes for a reason: you coming out of it, the crate standing open, or something going through. */
-function awake() {
-  const now = performance.now();
-  if (controller.arrivedAt !== null) return now - controller.arrivedAt > ARRIVAL.opens * 1000 && now - controller.arrivedAt < ARRIVAL.shuts * 1000;
-  if (localPlayer()?.cast?.targetId === 'gate') return true;
-  return uiStore.get().panel?.kind === 'crate' || now - Math.max(sentAt, cameAt) < STAYS_OPEN * 1000 || now - filledAt < PARCEL.lands + 600;
-}
 
 export const NOISE = `
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -72,7 +37,6 @@ export const NOISE = `
   float clouds(vec2 p) { return noise(p) * 0.55 + noise(p * 2.1 + 7.0) * 0.3 + noise(p * 4.3 + 19.0) * 0.15; }`;
 
 /** What there is to be seen on the far side. */
-type Far = 'shop' | ZoneId;
 const FARS: Far[] = ['shop', 'volcano', 'thornwood'];
 
 const VEIL = {
@@ -258,229 +222,60 @@ export function Rift({ read }: { read: Doing }) {
   );
 }
 
-/** What the gate at camp is up to. It flares as something goes through: the wood once it gets there, and you as you come out. */
-const atCamp: Doing = (now) => {
+/**
+ * What one end of the gate is up to. It only wakes for a reason: you coming out of it or going in, somebody choosing
+ * where to, or the mage having just opened it for the first time.
+ */
+const doing = (end: Far): Doing => (now) => {
+  const { opening, panel, firstTrip } = uiStore.get();
   const came = controller.arrivedAt;
+  const here = last.end === end;
+  const cast = localPlayer()?.cast;
+  const going = cast?.targetId === GATES[end] && cast.to;
+  if (end === 'shop' && (opening || firstTrip)) {
+    const t = opening === 'gate' ? beatTime() - OPENING.waves : opening ? -1 : 60;
+    return { far: 'thornwood', awake: t > 0, waking: opening === 'gate' ? Math.min(1, beatTime() / OPENING.waves) : 0, through: t > 0 ? now - t * 1000 : -1e9 };
+  }
+  if (here && came !== null) {
+    const t = now - came;
+    return { far: last.from, awake: t > ARRIVAL.opens * 1000 && t < ARRIVAL.shuts * 1000, waking: t < ARRIVAL.shuts * 1000 ? Math.min(1, t / (ARRIVAL.opens * 1000)) : 0, through: came + ARRIVAL.steps * 1000 };
+  }
   return {
-    // The crate and the mage's parcels go to and from his shop. You go on, or come back.
-    far: came !== null ? cameFrom : localPlayer()?.cast?.targetId === 'gate' ? (gameStore.get()!.zone === 'volcano' ? 'thornwood' : 'volcano') : 'shop',
-    awake: awake(),
-    waking: came !== null && now - came < ARRIVAL.shuts * 1000 ? Math.min(1, (now - came) / (ARRIVAL.opens * 1000)) : 0,
-    through: Math.max(cameAt, sentAt + FLIGHT * 1000, filledAt + PARCEL.leaves, came === null ? -1e9 : came + ARRIVAL.steps * 1000),
+    far: going || (here && now - last.at < STAYS_OPEN * 1000 ? last.from : end !== 'shop' ? 'shop' : panel?.kind === 'gate' ? 'volcano' : 'thornwood'),
+    // He holds his end open. It is the way out.
+    awake: !!going || end === 'shop' || (here && now - last.at < STAYS_OPEN * 1000),
+    waking: 0,
+    through: here ? last.at : -1e9,
   };
 };
+const DOING: Record<Far, Doing> = { shop: doing('shop'), thornwood: doing('thornwood'), volcano: doing('volcano') };
 
-/** The way back to the mage's shop, and what is on its way there from the crate. */
-export function Gate() {
-  const { x, z, yaw } = config.zone.gate;
-  // Until it leads somewhere there is nothing to click.
-  const open = useGame((s) => s.flags.volcanoOpen);
-  const log = useRef<THREE.Mesh>(null);
-  // The crate, as seen from the gate
-  const crate = useMemo(() => {
-    const c = config.zone.structures.find((s) => s.id === 'crate')!;
-    const [dx, dz] = [c.x - x, c.z - z];
-    return new THREE.Vector3(dx * Math.cos(yaw) - dz * Math.sin(yaw), 0.9, dx * Math.sin(yaw) + dz * Math.cos(yaw));
-  }, [x, z, yaw]);
-  useFrame(() => {
-    if (!log.current) return;
-    const f = (performance.now() - sentAt) / (FLIGHT * 1000);
-    log.current.visible = f >= 0 && f < 1;
-    if (!log.current.visible) return;
-    const look = log.current.material as THREE.MeshLambertMaterial;
-    const [color, glow] = CARGO[cargo] ?? CARGO.heartwood!;
-    look.color.set(color);
-    look.emissive.set(glow);
-    log.current.position.set(crate.x * (1 - f), crate.y + (MIDDLE - crate.y) * f + Math.sin(f * Math.PI) * 0.9, crate.z * (1 - f));
-    log.current.rotation.set(Math.PI / 2, 0, f * 5);
-    log.current.scale.setScalar(1 - f * 0.45);
+/** One end of it. */
+export function Gate({ end }: { end: Far }) {
+  const { pos } = gameStore.get()!.entities[GATES[end]];
+  const { yaw } = end === 'shop' ? config.zone.shop.gate : config.zone.gate;
+  const rift = useRef<THREE.Group>(null);
+  // As you come out of it into the shop the camera is still on the far side, where it would hide everything.
+  useFrame(({ camera }) => {
+    if (end !== 'shop' || !rift.current) return;
+    const before = (camera.position.x - pos.x) * Math.sin(yaw) + (camera.position.z - pos.z) * Math.cos(yaw);
+    rift.current.scale.x = Math.max(0.001, THREE.MathUtils.smoothstep(before, 0, 0.8));
   });
   return (
-    <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...(open && clickable('gate', 'interact'))}>
-        <Rift read={atCamp} />
-        {/* Unseen: there is little to click on when it is shut. */}
-        <mesh position={[0, MIDDLE, 0]} visible={false}>
-          <boxGeometry args={[WIDE * 2, TALL * 2, 0.6]} />
-        </mesh>
-        <mesh ref={log} visible={false} raycast={() => {}}>
-          <cylinderGeometry args={[0.12, 0.13, 1.25, 7]} />
-          <meshLambertMaterial color="#9c5a2a" emissive="#7a3408" />
-        </mesh>
+    <group position={[pos.x, world.heightAt(pos.x, pos.z), pos.z]} rotation={[0, yaw, 0]} {...clickable(GATES[end], 'interact')}>
+      <group ref={rift}>
+        <Rift read={DOING[end]} />
       </group>
-    );
-  }
-  
-  /** What is put in it goes straight through the gate, so it is always empty. */
-  export function Crate({ id, x, z, yaw = 0 }: StructureConfig) {
-    return (
-      <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]} {...clickable(id, 'interact')}>
-        <OwnModel path="outpost/crate_open.glb" />
-      </group>
-    );
-  }
-  
-  const ease = (t: number) => t * t * (3 - 2 * t);
-  
-  /** Light standing up out of the open crate, gone by the top. Drawn, not cast: one more lamp would cost everything in sight. */
-  function lightShaft() {
-    const g = new THREE.CylinderGeometry(0.66, 0.58, 1.5, 4, 1, true).rotateY(Math.PI / 4).translate(0, 0.75, 0);
-    const at = g.getAttribute('position');
-    const color = new THREE.Color();
-    const shade = new Float32Array(at.count * 3);
-    for (let i = 0; i < at.count; i++) color.set(at.getY(i) > 0.7 ? '#000000' : '#4a2c10').toArray(shade, i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(shade, 3));
-    return g;
-  }
-
-  /** The crate that the mage sends back. It is flung out of the gate, waits to be opened, and what is in it goes where it belongs. */
-  export function Parcel() {
-    const { parcel } = config.zone.order;
-    const { gate, structures } = config.zone;
-    const waiting = useGame((s) => s.parcels.length > 0);
-    const crate = useRef<THREE.Group>(null);
-    const lid = useRef<THREE.Group>(null);
-    const inside = useRef<THREE.Mesh>(null);
-    const shaft = useMemo(lightShaft, []);
-    useEffect(() => () => shaft.dispose(), [shaft]);
-    const pried = useRef(0);
-    const hinge = useRef<THREE.Group>(null);
-    const hammer = useRef<THREE.Group>(null);
-    const pack = useRef<THREE.Group>(null);
-    const flask = useRef<THREE.Group>(null);
-    const forge = structures.find((s) => s.id === 'forge')!.work!.face;
-    useFrame((_, dt) => {
-      const now = performance.now();
-      const [came, opened] = [now - filledAt, now - openedAt];
-      const emptied = opened < CLEARED;
-      const c = crate.current;
-      if (!c || !lid.current || !hinge.current || !inside.current) return;
-      c.visible = emptied || (waiting && came > PARCEL.leaves);
-      // Worked loose a little at a time, creaking up and dropping back, and then it goes over the back of the crate
-      const cast = localPlayer()?.cast;
-      const work = !emptied && cast?.targetId === 'parcel' ? castProgress(cast) : 0;
-      // It opens toward you, whichever side you have come to.
-      if (work && pried.current < 0.02) {
-        const by = world.shiftAt(controller.pos);
-        const side = Math.atan2(controller.pos.x - by.x - parcel.x, controller.pos.z - by.z - parcel.z) - parcel.yaw;
-        hinge.current.rotation.y = Math.round(side / (Math.PI / 2)) * (Math.PI / 2);
-      }
-      const give = work ? 0.42 * work * work + 0.1 * Math.max(0, Math.sin(work * Math.PI * 6)) * work : 0;
-      pried.current += (give - pried.current) * smoothing(dt, 16);
-      const off = emptied ? Math.min(1, opened / 520) : 0;
-      if (emptied) pried.current = 0.42;
-      const turn = pried.current + off * (Math.PI * 1.5 - 0.42 - 0.14);
-      // It comes to rest on edge, leaning on the back of the crate
-      const drop = ease(Math.max(0, (off - 0.45) / 0.55));
-      lid.current.rotation.x = -turn;
-      lid.current.position.set(0, 1 + Math.sin(off * Math.PI) * 0.35 - drop * 0.02, -0.5 - Math.sin(off * Math.PI) * 0.12 - drop * 0.12);
-      // What the mage has packed shines out of the crack
-      const shine = emptied ? Math.max(0, 1 - opened / GIFT.goes) : pried.current * 1.2;
-      inside.current.visible = shine > 0.01;
-      inside.current.scale.y = emptied ? 0.4 + 0.35 * ease(Math.min(1, opened / 500)) : 0.05 + pried.current * 0.6;
-      (inside.current.material as THREE.MeshBasicMaterial).opacity = shine;
-      // Out of the gate, up and over, then a small bounce
-      const t = emptied ? 1 : Math.min(1, (came - PARCEL.leaves) / (PARCEL.lands - PARCEL.leaves));
-      const bounce = emptied ? 1 : Math.min(1, Math.max(0, (came - PARCEL.lands) / 350));
-      const x = gate.x + (parcel.x - gate.x) * t;
-      const z = gate.z + (parcel.z - gate.z) * t;
-      c.position.set(x, h(x, z) + (MIDDLE - 0.5) * (1 - t * t) + Math.sin(t * Math.PI) * 0.9 + Math.sin(bounce * Math.PI) * 0.16, z);
-      c.rotation.set((1 - t) * -1.1, parcel.yaw + (1 - t) * 2.5, 0);
-      // It grows as it comes through, and the empty one sinks away.
-      c.scale.setScalar(emptied ? 1 - ease(Math.max(0, (opened - CLEARED + 700) / 700)) : 0.35 + 0.65 * Math.min(1, t * 2.5));
-      // What was in it
-      for (const [g, is] of [[hammer.current, gift === 'heartwood'], [pack.current, gift === 'darkIron'], [flask.current, gift === 'redcap']] as const) {
-        if (!g) continue;
-        g.visible = is && opened < GIFT.lands;
-        if (!g.visible) continue;
-        const up = ease(Math.min(1, opened / GIFT.up));
-        const going = Math.max(0, (opened - GIFT.goes) / (GIFT.lands - GIFT.goes));
-        const by = world.shiftAt(controller.pos);
-        const to = gift === 'heartwood' ? forge : { x: controller.pos.x - by.x, z: controller.pos.z - by.z };
-        const [gx, gz] = [parcel.x + (to.x - parcel.x) * going, parcel.z + (to.z - parcel.z) * going];
-        const rise = 0.4 + up * 1.3 + Math.sin(opened / 260) * 0.05 * (1 - going);
-        const end = gift === 'heartwood' ? 1.5 : 1.1;
-        g.position.set(gx, h(gx, gz) + rise + (end - rise) * going * going + Math.sin(going * Math.PI) * (gift === 'heartwood' ? 2.6 : 0.5), gz);
-        // Round once to be looked at, and square to the forge as it lands
-        g.rotation.y = -Math.PI / 2 + (1 - Math.min(1, opened / GIFT.goes)) * -Math.PI * 2;
-        // The hammer can't wait, and goes end over end.
-        g.rotation.x = gift === 'heartwood' ? going * Math.PI * 4 : 0;
-        g.scale.setScalar((0.5 + 0.7 * up) * (gift === 'heartwood' ? 1 - going * 0.2 : 1 - going * 0.8));
-      }
-    });
-    return (
-      <>
-        <group ref={crate} visible={false} {...clickable('parcel', 'interact')}>
-          <OwnModel path="outpost/parcel.glb" />
-          <group ref={hinge}>
-            <group ref={lid} position={[0, 1, -0.5]}>
-              <OwnModel path="outpost/parcel_lid.glb" />
-            </group>
-          </group>
-          <mesh ref={inside} geometry={shaft} position={[0, 0.7, 0]} visible={false} raycast={() => {}} renderOrder={3}>
-            <meshBasicMaterial vertexColors transparent depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} />
-          </mesh>
-      </group>
-      <group ref={hammer} visible={false}>
-        <OwnModel path="outpost/hammer.glb" raycast={() => {}} />
-      </group>
-      <group ref={flask} visible={false}>
-        <Flask scale={2} />
-      </group>
-      <group ref={pack} visible={false}>
-        <OwnModel path="outpost/pack.glb" raycast={() => {}} />
-      </group>
-    </>
-  );
-}
-
-/** How much ground each part of the camp takes up: width and depth. */
-const PLOTS: Record<string, [number, number]> = { forge: [6.4, 5.4], workbench: [3.4, 2.2], tent: [3, 4], stash: [1.8, 1.3] };
-
-/** Bright enough to read as gold in the rain. */
-const GOLD = new THREE.MeshLambertMaterial({ color: '#f0b440', emissive: '#c07a14', emissiveIntensity: 0.6 });
-
-/** A golden hammer over what can be built, always broadside to you, so that it shows from across the clearing. */
-function BuildMark({ x, z }: { x: number; z: number }) {
-  const mark = useRef<THREE.Mesh>(null);
-  const geometry = geometryOf(useGltf('outpost/hammer.glb'));
-  useFrame(({ clock, camera }) => {
-    if (!mark.current) return;
-    const by = world.shiftAt(controller.pos);
-    const [across, along] = [camera.position.x - by.x - x, camera.position.z - by.z - z];
-    // Not in your face when you look past it
-    mark.current.visible = Math.hypot(across, along) > 3.5;
-    mark.current.position.y = 2.1 + Math.abs(Math.sin(clock.elapsedTime * 2.2)) * 0.22;
-    mark.current.rotation.y = Math.atan2(across, along);
-  });
-  return <mesh ref={mark} geometry={geometry} material={GOLD} rotation={[0, 0, -0.45, 'YXZ']} scale={1.35} castShadow />;
-}
-
-/** Pegs and string where something is to go up, and a hammer over the middle. */
-export function Plot({ id, x, z, yaw = 0 }: StructureConfig) {
-  const [w, d] = PLOTS[id];
-  return (
-    <group {...clickable(id, 'interact')}>
-      <group position={[x, h(x, z), z]}>
-        <BuildMark x={x} z={z} />
-      </group>
-      <group position={[x, h(x, z), z]} rotation={[0, yaw, 0]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
-        <planeGeometry args={[w, d]} />
-        <meshBasicMaterial color="#d8c08a" transparent opacity={0.08} depthWrite={false} />
+      {/* Unseen: there is little to click on when it is shut. */}
+      <mesh position={[0, MIDDLE, 0]} visible={false}>
+        <boxGeometry args={[WIDE * 2, TALL * 2, 0.6]} />
       </mesh>
-      {[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b], i) => (
-        <mesh key={i} position={[(a * w) / 2, 0.28, (b * d) / 2]} rotation={[b * 0.12, 0, -a * 0.12]} castShadow>
-          <cylinderGeometry args={[0.06, 0.04, 0.75, 6]} />
-          <meshLambertMaterial color="#a57a48" />
-        </mesh>
-      ))}
-      {[[0, -1, w, 0], [0, 1, w, 0], [-1, 0, d, 1], [1, 0, d, 1]].map(([a, b, long, turned], i) => (
-        <mesh key={i} position={[(a * w) / 2, 0.5, (b * d) / 2]} rotation={[0, turned ? Math.PI / 2 : 0, 0]}>
-          <boxGeometry args={[long, 0.035, 0.035]} />
-          <meshLambertMaterial color="#f0dfb0" />
-        </mesh>
-      ))}
-      </group>
     </group>
   );
+}
+
+/** The one in the clearing, on whichever side of it you are. There is only ever the one, since every light costs something. */
+export function GateOutside() {
+  const volcano = useGame((s) => world.zoneAt(localPlayer(s)!.pos) === 'volcano');
+  return <Gate key={+volcano} end={volcano ? 'volcano' : 'thornwood'} />;
 }

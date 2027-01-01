@@ -66,10 +66,32 @@
       "range": 3.5,
       "needsTarget": true
     },
+    "flash": {
+      "name": "Lantern Flash",
+      "key": "R",
+      "upgrade": "lantern",
+      "description": "The lantern flares. The dead within 9 m reel for 3 seconds, and for 5 seconds a wraith is solid enough to hurt.",
+      "energyCost": 0,
+      "castTime": 0,
+      "offGcd": true,
+      "cooldown": 12,
+      "flashRadius": 9,
+      "needsTarget": false
+    },
+    "camp": {
+      "name": "Camp in a Vase",
+      "key": "C",
+      "upgrade": "vase",
+      "description": "Tips out your camp, anywhere outdoors with room for it and nothing hostile close by. Cook there, reach your chest, and wake there if you die. Use it at the camp to pack it up. Moving or taking damage stops it.",
+      "energyCost": 0,
+      "castTime": 1.5,
+      "channel": true,
+      "needsTarget": false
+    },
     "waystone": {
       "name": "Waystone",
       "key": "T",
-      "description": "Takes you to camp from anywhere, even underground. Use it again at camp to go back to where you were. Moving or taking damage stops it.",
+      "description": "Takes you to the mage’s shop from anywhere, even underground. Use it again there to go back to where you were. Moving or taking damage stops it.",
       "energyCost": 0,
       "castTime": 3,
       "channel": true,
