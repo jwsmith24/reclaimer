@@ -185,7 +185,7 @@ describe('reading a save', () => {
   it('turns a cauldron into the flask, and keeps the forge', () => {
     const now = at(START).game.save();
     const old = { ...now, version: 10, flags: { fireLit: true }, built: ['forge', 'cauldron'], sent: { heartwood: 3 }, hero: { ...now.hero, upgrades: ['darkIronCauldron'], made: ['darkIronCauldron'] } };
-    expect(readSave(old, cfg)).toMatchObject({ built: ['forge'], sent: { redcap: 3, heartwood: 3 }, hero: { upgrades: ['thirstyFlask', 'darkIronStopper'], made: ['darkIronStopper'] } });
+    expect(readSave(old, cfg)).toMatchObject({ built: ['smelter', 'forge'], forgeTier: 3, sent: { redcap: 3, heartwood: 3 }, hero: { upgrades: ['thirstyFlask', 'darkIronStopper'], made: ['darkIronStopper'] } });
     expect(readSave({ ...old, built: ['forge'], hero: now.hero }, cfg)).toMatchObject({ sent: { redcap: 0 }, hero: { upgrades: [] } });
   });
 

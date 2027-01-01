@@ -234,10 +234,10 @@ describe('making and breaking down', () => {
     const { input } = game.cfg.shops.forge.makes.find((m) => m.output === 'ironBlade')!;
     order();
     expect(errors(game.drainEvents())).toEqual(['Not enough materials']);
-    p().bag[0] = { item: 'ore', count: 4 };
-    game.state.stash.ore = input.ore! - 4 + 1;
+    p().bag[0] = { item: 'ironIngot', count: 4 };
+    Object.assign(game.state.stash, { ironIngot: input.ironIngot! - 4 + 1, woodenHandle: 1 });
     order();
-    expect(game.state.stash.ore).toBe(1);
+    expect(game.state.stash).toMatchObject({ ironIngot: 1, woodenHandle: 0 });
     // There is a sword in hand already.
     expect(p().bag[0]).toEqual({ item: 'ironBlade', count: 1 });
     game.handle({ type: 'equip', entityId: p().id, bagIndex: 0 });
@@ -257,18 +257,19 @@ describe('making and breaking down', () => {
     expect(game.state.stash.pelt).toBe(46);
   });
 
-  it('breaks old gear and grave goods down into the chest, iron at the forge and hide at the Stitcher', () => {
-    const { game, p, teleport } = at('forge');
+  it('breaks old gear and grave goods down into the chest, metal at the Smelter and hide at the Stitcher', () => {
+    const { game, p, teleport } = at('smelter');
     const { gear, relics } = game.cfg.items;
-    const salvage = (shop: 'forge' | 'stitcher', bagIndex: number, item: ItemId) => game.handle({ type: 'salvage', entityId: p().id, shop, bagIndex, item });
+    const salvage = (shop: 'smelter' | 'stitcher', bagIndex: number, item: ItemId) => game.handle({ type: 'salvage', entityId: p().id, shop, bagIndex, item });
     p().bag = [{ item: 'ironShield', count: 1 }, { item: 'burialSword', count: 3 }, { item: 'wolfhideJerkin', count: 1 }, { item: 'ore', count: 10 }, null, null];
-    salvage('forge', 0, 'wornBlade'); // a stale click
-    salvage('forge', 2, 'wolfhideJerkin');
-    salvage('forge', 3, 'ore');
+    salvage('smelter', 0, 'wornBlade'); // a stale click
+    salvage('smelter', 2, 'wolfhideJerkin');
+    salvage('smelter', 3, 'ore');
     expect(p().bag.filter(Boolean)).toHaveLength(4);
-    salvage('forge', 0, 'ironShield');
-    salvage('forge', 1, 'burialSword');
-    expect(game.state.stash.ore).toBe(gear.ironShield.salvage!.ore! + 3 * relics.burialSword.salvage.ore!);
+    salvage('smelter', 0, 'ironShield');
+    salvage('smelter', 1, 'burialSword');
+    expect(game.state.stash.ore).toBe(3 * relics.burialSword.salvage.ore!);
+    expect(game.state.stash.ironIngot).toBe(gear.ironShield.salvage!.ironIngot);
     expect(game.state.stash.wood).toBe(gear.ironShield.salvage!.wood);
     const { pos } = game.state.entities.stitcher;
     teleport(pos.x + 1.6, pos.z);
@@ -291,9 +292,18 @@ describe('making and breaking down', () => {
 
   it('never gives back as much as a thing took', () => {
     const { items, shops } = loadConfig();
+    // Down to what was dug up and cut down
+    const made = [...shops.smelter.makes, ...shops.lathe.makes];
+    const raw = (x: Partial<Record<Material, number>>) => {
+      const all: Partial<Record<Material, number>> = {};
+      for (const [m, n] of Object.entries(x)) for (const [r, k] of Object.entries(made.find((w) => w.output === m)?.input ?? { [m]: 1 })) all[r as Material] = (all[r as Material] ?? 0) + k * n;
+      return all;
+    };
     for (const { makes } of Object.values(shops))
-      for (const { output, input } of makes) {
-        const back = items.gear[output as keyof typeof items.gear]?.salvage ?? {};
+      for (const w of makes) {
+        const { output } = w;
+        const input = raw(w.input);
+        const back = raw(items.gear[output as keyof typeof items.gear]?.salvage ?? {});
         const sum = (x: object) => Object.values(x).reduce((n: number, v: number) => n + v, 0);
         for (const [m, n] of Object.entries(back)) expect(n, output).toBeLessThanOrEqual(input[m as Material] ?? 0);
         expect(sum(back), output).toBeLessThan(sum(input));
@@ -463,8 +473,8 @@ describe('equipment', () => {
     p().equipment.mainHand = null;
     const { pos } = game.state.entities.forge;
     teleport(pos.x - 2, pos.z);
-    p().bag[0] = { item: 'ore', count: 2 };
-    p().bag[1] = { item: 'wood', count: 1 };
+    p().bag[0] = { item: 'ironIngot', count: 1 };
+    p().bag[1] = { item: 'woodenHandle', count: 1 };
     make('forge', 'wornBlade');
     expect(p().equipment.mainHand).toBe('wornBlade');
     expect(p().bag.every((x) => !x)).toBe(true);
@@ -773,8 +783,8 @@ describe('alchemy', () => {
     const { game, p, teleport, make } = setup();
     const { pos } = game.state.entities.forge;
     teleport(pos.x, pos.z - 1.5);
-    p().xp.smithing = 150;
-    game.state.stash.darkIron = 4;
+    game.state.forgeTier = 3;
+    game.state.stash.darkIronIngot = 4;
     make('forge', 'darkIronStopper');
     expect(p().upgrades).toEqual(['darkIronStopper']);
     teleport(0, 25);

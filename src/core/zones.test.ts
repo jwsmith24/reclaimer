@@ -137,6 +137,6 @@ describe('saving', () => {
   it('reads one from before there was a volcano', () => {
     does({ kind: 'buildShop' });
     const old = JSON.parse(JSON.stringify(game.save()));
-    expect(readSave({ ...old, version: 11 }, game.cfg)).toMatchObject({ version: SAVE_VERSION, flags: { volcanoOpen: false }, built: ['forge'] });
+    expect(readSave({ ...old, version: 11 }, game.cfg)).toMatchObject({ version: SAVE_VERSION, flags: { volcanoOpen: false }, built: ['smelter', 'forge'] });
   });
 });

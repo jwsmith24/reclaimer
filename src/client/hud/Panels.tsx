@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
-import type { BagSlot, DebugAction, DebugKey, Material, PlayerEntity, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
-import { isFood, isGear, isMaterial, isStored, isSupply, isStory, isUpgrade, STORED } from '../../core/types';
+import type { BagSlot, DebugAction, DebugKey, Material, IngotId, PlayerEntity, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
+import { INGOTS, isFood, isGear, isMaterial, isStored, isSupply, isStory, isUpgrade, STORED } from '../../core/types';
 import { canWork, madeAtOnce } from '../../core/skills';
 import { holds, salvageOf, chestInReach, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
@@ -10,7 +10,7 @@ import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, 
 import { controller } from '../controller';
 import { LockIcon } from './icons';
 import { amountOf, slotProps, type Amount } from './Slots';
-import { foodStat, supplyStat, gearStat, MAT_ICON, MAT_NAME, upgradeStat, useFrameNow, partsOf } from './Frames';
+import { foodStat, supplyStat, gearStat, MAT_ICON, MAT_NAME, shortTime, upgradeStat, useFrameNow, partsOf } from './Frames';
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
@@ -184,7 +184,7 @@ function StashPanel() {
   );
 }
 
-const statOf = (g: Wares, p: PlayerEntity) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? supplyStat(g, p) : g === 'lanternFrame' ? 'For the mage to put his lens in' : null);
+const statOf = (g: Wares, p: PlayerEntity) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? supplyStat(g, p) : g === 'lanternFrame' ? 'For the mage to put his lens in' : g === 'woodenHandle' ? 'For blades, axes and pickaxes' : g === 'heartwoodHandle' ? 'For the best blades and axes' : null);
 
 /** What can be made here, one thing at a time, and what can be broken down. */
 function ShopPanel({ id }: { id: ShopId }) {
@@ -199,7 +199,7 @@ function ShopPanel({ id }: { id: ShopId }) {
   const stateOf = (w: WareConfig) => {
     // Upgrades are one of a kind.
     if ((isUpgrade(w.output) || isStory(w.output)) && has(w.output)) return 'owned';
-    if (!canWork(p, shop, w, config)) return 'locked';
+    if ((w.tier ?? 1) > s.forgeTier || !canWork(p, shop, w, config)) return 'locked';
     return Object.entries(w.input).every(([m, n]) => stockOf(s, p, m as Material, chest) >= n) ? 'ready' : 'short';
   };
   // Opens on the best of what can be made now.
@@ -221,7 +221,7 @@ function ShopPanel({ id }: { id: ShopId }) {
               <span className="ware-name">{MAT_NAME[x.output]}</span>
               {is === 'locked' && (
                 <span className="ware-note">
-                  <LockIcon /> {x.level}
+                  <LockIcon /> {x.tier ?? x.level}
                 </span>
               )}
               {is !== 'locked' && has(x.output) && (
@@ -275,11 +275,82 @@ function ShopPanel({ id }: { id: ShopId }) {
               close();
             }}
           >
-            {state === 'owned' ? 'Owned' : state === 'locked' ? `Requires ${skillName} ${w.level}` : state === 'short' ? 'Need more materials' : has(chosen) ? `${verb} another` : verb}
+            {state === 'owned' ? 'Owned' : state === 'locked' ? (w.tier ? `Needs tier ${w.tier}` : `Requires ${skillName} ${w.level}`) : state === 'short' ? 'Need more materials' : has(chosen) ? `${verb} another` : verb}
           </button>
         </div>
       </div>
+      {shop.tiers && <TierUpgrade shop={id} />}
       <SalvageList shop={id} />
+    </Modal>
+  );
+}
+
+/** What the next tier takes, and what it brings. */
+function TierUpgrade({ shop: id }: { shop: ShopId }) {
+  const s = useGame((x) => x);
+  const p = localPlayer(s)!;
+  const shop = config.shops[id];
+  const cost = shop.tiers![s.forgeTier];
+  if (!cost) return null;
+  const tier = s.forgeTier + 1;
+  const brings = shop.makes.filter((w) => w.tier === tier && holds(w.when, s)).map((w) => MAT_NAME[w.output]);
+  const short = Object.entries(cost).some(([m, n]) => stockOf(s, p, m as Material) < n);
+  return (
+    <div className="tier-up">
+      <div className="wo-title">Upgrade to tier {tier}</div>
+      <p className="hint">{brings.join(', ')}</p>
+      <div className="row">
+        <Cost cost={cost} />
+        <button disabled={short} onClick={() => sendIntent({ type: 'upgrade' })}>
+          Upgrade
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Ore goes in, and ingots come out a while later. */
+function SmelterPanel() {
+  const s = useGame((x) => x);
+  const p = localPlayer(s)!;
+  const shop = config.shops.smelter;
+  const { queue, ready } = s.smelter;
+  const waiting = INGOTS.reduce((n, i) => n + queue[i], 0);
+  const done = INGOTS.filter((i) => ready[i]);
+  const left = waiting ? Math.max(0, Math.ceil((s.smelter.nextAt - Date.now()) / 1000 + (waiting - 1) * shop.seconds!)) : 0;
+  return (
+    <Modal title={shop.name} onClose={close}>
+      <p className="flavor">{waiting ? `${waiting} ${waiting > 1 ? 'ingots' : 'ingot'} to go, ${shortTime(left * 1000)} left.` : 'It is warm, and would like some ore.'}</p>
+      {shop.makes.map((w) => {
+        const [[m, each]] = Object.entries(w.input) as [Material, number][];
+        const most = Math.floor(stockOf(s, p, m) / each);
+        const output = w.output as IngotId;
+        const smelt = (count: number) => sendIntent({ type: 'smelt', output, count });
+        return (
+          <div key={output} className="stash-row">
+            <span className="stash-icon">{MAT_ICON[output]}</span>
+            <span className="stash-name">
+              {MAT_NAME[output]}
+              <span className="hint salvage-parts">
+                {each} {MAT_NAME[m]} each, you have {stockOf(s, p, m)}
+              </span>
+            </span>
+            <span className="stash-actions">
+              <button disabled={!most} aria-label={`Smelt one ${MAT_NAME[output]}`} onClick={() => smelt(1)}>
+                One
+              </button>
+              <button disabled={!most} aria-label={`Smelt every ${MAT_NAME[output]}`} onClick={() => smelt(most)}>
+                All{most > 1 && ` ${most}`}
+              </button>
+            </span>
+          </div>
+        );
+      })}
+      <button className="primary" disabled={!done.length} onClick={() => sendIntent({ type: 'collect' })}>
+        {done.length ? `Collect ${done.map((i) => `${ready[i]} ${MAT_NAME[i]}`).join(', ')}` : 'Nothing to collect yet'}
+      </button>
+      <SalvageList shop="smelter" />
+      <p className="hint">It works while you are out. What you collect goes in your chest.</p>
     </Modal>
   );
 }
@@ -517,6 +588,7 @@ export function StructurePanels() {
   if (panel.kind === 'order') return <OrderPanel />;
   if (panel.kind === 'gate') return <GatePanel />;
   if (panel.kind === 'map') return <MapTablePanel />;
+  if (panel.kind === 'shop' && panel.structureId === 'smelter') return <SmelterPanel />;
   if (panel.kind === 'shop') return <ShopPanel key={panel.structureId} id={panel.structureId as ShopId} />;
   return null;
 }

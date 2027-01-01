@@ -1,56 +1,87 @@
 {
+  "smelter": {
+    "name": "Smelter",
+    "skill": "smithing",
+    "verb": "Smelting",
+    "seconds": 6,
+    "makes": [
+      {
+        "output": "ironIngot",
+        "input": {
+          "ore": 2
+        },
+        "xp": 0
+      },
+      {
+        "output": "darkIronIngot",
+        "input": {
+          "darkIron": 1
+        },
+        "xp": 0
+      }
+    ]
+  },
   "forge": {
-    "name": "Forge",
+    "name": "Auto-forge",
     "skill": "smithing",
     "verb": "Forging",
     "makes": [
       {
         "output": "wornBlade",
         "input": {
-          "ore": 2,
-          "wood": 1
+          "ironIngot": 1,
+          "woodenHandle": 1
         },
         "xp": 8
       },
-      { "output": "lanternFrame", "input": { "ore": 4 }, "xp": 40, "when": { "quest": "lens" } },
+      {
+        "output": "lanternFrame",
+        "input": {
+          "ironIngot": 2
+        },
+        "xp": 40,
+        "when": {
+          "quest": "lens"
+        }
+      },
       {
         "output": "ironAxe",
         "input": {
-          "ore": 8,
-          "wood": 4
+          "ironIngot": 4,
+          "woodenHandle": 1
         },
         "xp": 40
       },
       {
         "output": "ironPickaxe",
         "input": {
-          "ore": 6,
-          "wood": 3
+          "ironIngot": 3,
+          "woodenHandle": 1
         },
         "xp": 35
       },
       {
         "output": "ironBlade",
-        "level": 2,
         "input": {
-          "ore": 10
+          "ironIngot": 5,
+          "woodenHandle": 1
         },
         "xp": 45
       },
       {
         "output": "ironHelmet",
-        "level": 3,
+        "tier": 2,
         "input": {
-          "ore": 8,
+          "ironIngot": 4,
           "pelt": 2
         },
         "xp": 45
       },
       {
         "output": "ironShield",
-        "level": 3,
+        "tier": 2,
         "input": {
-          "ore": 8,
+          "ironIngot": 4,
           "wood": 6,
           "pelt": 1
         },
@@ -58,54 +89,54 @@
       },
       {
         "output": "heartwoodAxe",
-        "level": 4,
+        "tier": 2,
         "input": {
-          "ore": 6,
-          "heartwood": 3
+          "ironIngot": 3,
+          "heartwoodHandle": 1
         },
         "xp": 70
       },
       {
         "output": "ironArmor",
-        "level": 5,
+        "tier": 2,
         "input": {
-          "ore": 16,
+          "ironIngot": 8,
           "pelt": 4
         },
         "xp": 90
       },
       {
         "output": "darkIronAxe",
-        "level": 5,
+        "tier": 3,
         "input": {
-          "darkIron": 5,
-          "heartwood": 2
+          "darkIronIngot": 5,
+          "heartwoodHandle": 1
         },
         "xp": 110
       },
       {
         "output": "darkIronPickaxe",
-        "level": 5,
+        "tier": 3,
         "input": {
-          "darkIron": 4,
-          "wood": 6
+          "darkIronIngot": 4,
+          "woodenHandle": 1
         },
         "xp": 110
       },
       {
         "output": "darkIronStopper",
-        "level": 4,
+        "tier": 3,
         "input": {
-          "darkIron": 4
+          "darkIronIngot": 4
         },
         "xp": 90
       },
       {
         "output": "darkIronBlade",
-        "level": 4,
+        "tier": 3,
         "input": {
-          "darkIron": 6,
-          "heartwood": 2
+          "darkIronIngot": 6,
+          "heartwoodHandle": 1
         },
         "xp": 100,
         "when": {
@@ -113,6 +144,17 @@
             "orderFilled"
           ]
         }
+      }
+    ],
+    "tiers": [
+      {},
+      {
+        "ironIngot": 10,
+        "heartwood": 3
+      },
+      {
+        "ironIngot": 15,
+        "darkIronIngot": 6
       }
     ]
   },
@@ -153,10 +195,24 @@
     "verb": "Turning",
     "makes": [
       {
+        "output": "woodenHandle",
+        "input": {
+          "wood": 3
+        },
+        "xp": 5
+      },
+      {
+        "output": "heartwoodHandle",
+        "input": {
+          "heartwood": 2
+        },
+        "xp": 10
+      },
+      {
         "output": "fishingRod",
         "input": {
           "wood": 5,
-          "ore": 1
+          "ironIngot": 1
         },
         "xp": 15
       },
@@ -165,7 +221,7 @@
         "count": 20,
         "input": {
           "wood": 2,
-          "ore": 1
+          "ironIngot": 1
         },
         "xp": 8
       },

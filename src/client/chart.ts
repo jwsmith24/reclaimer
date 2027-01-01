@@ -63,15 +63,25 @@ export function goalOf(s: GameState): Goal | null {
     // The ore is on the way to being able to face the goblins, so that comes first. Whoever goes to them first is not stopped.
     const has = (item: ItemId) => p.bag.some((x) => x?.item === item);
     if (!has('lanternFrame')) {
-      const { forge } = s.entities;
-      const build = forge.type === 'structure' && !!forge.unbuilt;
-      const frame = config.shops.forge.makes.find((w) => w.output === 'lanternFrame')!.input;
-      // Enough for both at once, to save the walk
-      const needs = build ? { ...costOf('forge'), ore: costOf('forge').ore! + frame.ore! } : frame;
+      const { smelter, forge } = s.entities;
+      const toBuild = (e: typeof forge) => e.type === 'structure' && !!e.unbuilt;
+      const { queue, ready } = s.smelter;
+      const each = config.shops.smelter.makes.find((w) => w.output === 'ironIngot')!.input.ore!;
+      const ingots = (toBuild(forge) ? costOf('forge').ironIngot! : 0) + config.shops.forge.makes.find((w) => w.output === 'lanternFrame')!.input.ironIngot!;
+      const have = stockOf(s, p, 'ironIngot');
+      const left = Math.max(0, ingots - have - queue.ironIngot - ready.ironIngot);
+      // Enough for all of it at once, to save the walk
+      const needs = {
+        ore: (toBuild(smelter) ? costOf('smelter').ore! : 0) + left * each,
+        wood: (toBuild(smelter) ? costOf('smelter').wood! : 0) + (toBuild(forge) ? costOf('forge').wood! : 0),
+      };
       const short = lacks(needs, { ore: 'from the spider rocks', wood: 'from young pines' });
-      if (stockOf(s, p, 'ore') < needs.ore!) return { at: zone.spiderRocks, title, step: short, near: 14 };
-      if (short) return { at: forge.pos, title, step: short, near: Infinity };
-      return { at: forge.pos, title, step: build ? 'Build the forge in your camp' : 'Make a Lantern Frame at the forge', near: 4 };
+      if (stockOf(s, p, 'ore') < needs.ore) return { at: zone.spiderRocks, title, step: short, near: 14 };
+      if (short) return { at: smelter.pos, title, step: short, near: Infinity };
+      if (toBuild(smelter)) return { at: smelter.pos, title, step: 'Build the Smelter in your camp', near: 4 };
+      if (left) return { at: smelter.pos, title, step: 'Put your ore in the Smelter', near: 4 };
+      if (have < ingots) return { at: smelter.pos, title, step: have + ready.ironIngot >= ingots ? 'Collect your ingots from the Smelter' : 'The Smelter is working on your ingots', near: 4 };
+      return { at: forge.pos, title, step: toBuild(forge) ? 'Build the Auto-forge in your camp' : 'Make a Lantern Frame at the Auto-forge', near: 4 };
     }
     return { at: zone.camps[0], title, step: 'Kill everyone in the goblins’ camp to get the lens back', near: 16 };
   }

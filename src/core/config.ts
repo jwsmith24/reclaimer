@@ -214,6 +214,8 @@ export interface WareConfig {
   xp: number;
   /** The skill it takes, if more than a beginner's. */
   level?: number;
+  /** The tier the machine has to be, if more than the first. */
+  tier?: number;
   /** Unknown until this holds, and not shown before. */
   when?: When;
 }
@@ -224,6 +226,10 @@ export interface ShopConfig {
   /** What is learned here, and what making something is called. */
   skill: SkillId;
   verb: string;
+  /** The Smelter: how long an ingot takes. */
+  seconds?: number;
+  /** The Auto-forge: what each tier takes to reach. */
+  tiers?: Partial<Record<Material, number>>[];
   /** Made of the player's own materials. */
   makes: WareConfig[];
 }

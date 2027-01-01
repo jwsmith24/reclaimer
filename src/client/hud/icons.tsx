@@ -631,3 +631,24 @@ export function ChainIcon() {
     </svg>
   );
 }
+
+/** A cast bar, end on. */
+export function IngotIcon({ top, side, end }: { top: string; side: string; end: string }) {
+  return (
+    <svg className="ore-icon" viewBox="0 0 24 24" aria-hidden>
+      <polygon points="3,13 9,6 21,9 16,16" fill={top} stroke="#15171c" strokeWidth="0.9" strokeLinejoin="round" />
+      <polygon points="3,13 16,16 17,20 2,17" fill={side} stroke="#15171c" strokeWidth="0.9" strokeLinejoin="round" />
+      <polygon points="16,16 21,9 22.5,13 17,20" fill={end} stroke="#15171c" strokeWidth="0.9" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Turned wood, for a blade or an axe to go on. */
+export function HandleIcon({ wood, light }: { wood: string; light: string }) {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M4 18 L17 5 Q20 3 21 5 Q21 7 19 8 L7 21 Q5 22 4 21 Q3 20 4 18 Z" fill={wood} stroke="#2e1d10" strokeWidth="1" />
+      <path d="M6 18.5 L18.5 6" stroke={light} strokeWidth="1.1" />
+    </svg>
+  );
+}

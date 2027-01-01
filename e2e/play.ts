@@ -143,7 +143,7 @@ export class Play {
   }
 
   /** Stands the hero in front of something, given its kind or its id, with nothing alive to interrupt, then uses it as a player would. */
-  async use(kind: StructureKind | NodeType | 'forge' | 'stitcher' | 'lathe' | 'nest-hall' | 'bag-1' | 'shop-gate' | 'volcano-gate', verb: string) {
+  async use(kind: StructureKind | NodeType | 'smelter' | 'forge' | 'stitcher' | 'lathe' | 'nest-hall' | 'bag-1' | 'shop-gate' | 'volcano-gate', verb: string) {
     const to = await this.page.evaluate((kind) => {
       const { game } = window.__reclaimer;
       const all = Object.values(game.state.entities);

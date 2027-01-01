@@ -15,7 +15,7 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 You are an adventurer who came to town for work and heard that a famous mage was hiring. That much goes by in a few lines on black (press anything to go on), and then you are in his shop. He takes your name (leave it blank to stay the Adventurer), tells you that the Thornwood is the interview and what to bring back from it, and opens his gate. From there on you are on your own two feet: the camp he gives you is home, and the gate is the way between it and him. What he wants in the end is the core of the golem in the volcano, and everything before that is working up to it. You make a thing, and he enchants it:
 
 1. **A camp in a jar.** He gives you an old axe and a jar. Opened in the clearing on the far side of the gate, it is a Cookpot, a Stitcher, an Auto-lathe, a chest, a map table and a tent, and there it stays.
-2. **Getting ready for the wraith.** To get to the core takes a grappling hook, and the wraith in the Morvane crypt wears the perfect chain for one. He tells you what it takes before you go: steel goes right through a wraith until the right light is on it. He gives you a pickaxe for the spider rocks. You build the forge in your camp, forge a Lantern Frame, and get his lens back from the goblins, and he makes it burn. The worn blade is not enough for the goblins, so what to make first is up to you. His list of redcaps, heartwood and dark iron is open from here on.
+2. **Getting ready for the wraith.** To get to the core takes a grappling hook, and the wraith in the Morvane crypt wears the perfect chain for one. He tells you what it takes before you go: steel goes right through a wraith until the right light is on it. He gives you a pickaxe for the spider rocks. You build the Smelter and the Auto-forge in your camp, make a Lantern Frame, and get his lens back from the goblins, and he makes it burn. The worn blade is not enough for the goblins, so what to make first is up to you. His list of redcaps, heartwood and dark iron is open from here on.
 3. **The crypt.** The lantern makes the wraith solid for 5 seconds. Win the chain, and he gives you a waystone. The hook itself, and the chasm in the mine it is for, aren't built yet.
 
 Every step begins and ends with talking to him. A gold **!** over his head means he wants something, and a **?** that he is waiting to hear it is done. What he says is in `src/config/quests.json`, and when is in `src/core/quests.ts`.
@@ -89,7 +89,7 @@ What you want to make decides where you go.
 
 ### The shop and the camp
 
-The mage and his gate are in the shop. Everything you live and work with is in the camp, in the clearing. The forge is yours to build there, where it is staked out on the grass with a golden hammer over it. Walk up to it to see what it takes. What is in your bag and your chest both count. You heal quickly in the camp and in the shop, and the camp is where you wake if you fall.
+The mage and his gate are in the shop. Everything you live and work with is in the camp, in the clearing. The Smelter and the Auto-forge are yours to build there, where they are staked out on the grass with a golden hammer over each. Walk up to one to see what it takes. What is in your bag and your chest both count. You heal quickly in the camp and in the shop, and the camp is where you wake if you fall.
 
 - **The mage** is behind his counter. Talk to him to see what he has asked for and to hand it over, all at once or as you find it. What you give him does not come back, but once he has all he asked for of something, he makes you something in return.
 - **The gate** is a rift in the air, and goes to your camp in the Thornwood. Once he has his twelve heartwood it goes to a volcano too, and asks you which. The same rift at the other end takes you back.
@@ -97,11 +97,12 @@ The mage and his gate are in the shop. Everything you live and work with is in t
 - **The chest** holds as many materials as you bring, and keeps them if you fall. What is in it counts wherever you make something in the camp.
 - **The map table** shows how much of the Thornwood you have walked. Your own map (M) names places, and marks ore, herbs, mushrooms and wolves, once you have been there.
 - **The Stitcher** works hide, herbs and silk: a jerkin, a satchel and bandages.
-- **The Auto-lathe** works wood: arrows, bows and a fishing rod.
-- **The forge** makes blades, axes, a pickaxe, a shield and armor out of iron. The mage's Restless Hammer, once you have it, floats over it. It comes down between your own blows, and saves a hit on everything you forge.
+- **The Auto-lathe** works wood: handles for tools and weapons, arrows, bows and a fishing rod.
+- **The Smelter** turns ore into ingots, one every few seconds, and goes on while you are out or the game is closed. They wait in it until you collect them. Two iron ore make an ingot, and one dark iron does.
+- **The Auto-forge** makes blades, axes, a pickaxe, a shield and armor out of ingots and handles. What it can make goes by its tier (`tiers` in `shops.json`): the second takes iron and heartwood, and the third takes dark iron. The mage's Restless Hammer, once you have it, floats over it. It comes down between your own blows, and saves a hit on everything you forge.
 - **The stream and the pond** in the north-east of the Thornwood have trout in them, and now and then a moonfin. The pond is right by the goblins' clearing.
 
-You make things with your own hands: three blows of the hammer, or three stirs of the pot, and moving away breaks it off at no cost. Old gear and the crypt's grave goods can be broken down for some of what is in them: iron at the forge, wood at the Auto-lathe, and hide at the Stitcher. What comes of it goes in the chest. Recipes are in `src/config/shops.json`, and what things break down into is in `items.json`.
+You make things with your own hands: three blows of the hammer, or three stirs of the pot, and moving away breaks it off at no cost. Old gear and the crypt's grave goods can be broken down for some of what is in them: metal at the Smelter, wood at the Auto-lathe, and hide at the Stitcher. What comes of it goes in the chest. Recipes are in `src/config/shops.json`, and what things break down into is in `items.json`.
 
 ### Skills
 
@@ -125,7 +126,7 @@ Tips:
 - The Iron Axe chops old pines and hits for 12, and the Heartwood Axe does it in fewer swings and hits for 15. The Iron Blade hits for 14, and the Dark Iron Blade, which wants dark iron and the Restless Hammer, for 18. The Iron Pickaxe hangs from your belt and is yours for good.
 - You start with a Worn Blade (10 damage). Bare hands hit for 4. New gear lands in your bag: click it to equip, and what it replaces goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake in your camp, empty-handed. What you have learned stays with you. The place is marked with a red cross on your map (M) and on the map table, until you have the pack back. It never expires, and picking it up puts your weapon back in your hand.
-- If you can't get back to your pack, two lumps of ore and a length of wood make a Worn Blade at the forge.
+- If you can't get back to your pack, an iron ingot and a wooden handle make a Worn Blade at the Auto-forge.
 - To fish, make a rod at the Auto-lathe, stand at the water and press E (or the button, or tap the water). When the float goes under, press again within two seconds. Nothing ever gets away: too soon or too late only means waiting for another bite, with the line still out. Half of what would be trout are mudwhiskers (`poor`), ugly bottom-feeders that taste of pond. Skill brings quicker bites, two fish at once, more moonfins, from level 5 a small `chest` now and then, and at level 10 the `lava` in the volcano's crater can be fished, for cinderbacks. Fish bite sooner where the water ripples, and there are more moonfins there. The ripples move every few minutes. Now and then what comes up is wood, or something somebody lost. It is all in `src/config/fishing.json`.
 - Two mudwhiskers make a stew, which is a light meal. Trout grills into a meal that is best for energy, and a moonfin with a herb makes the best meal there is.
 - The Cookpot roasts wolf meat into a meal: click it in your bag, outside a fight, for more health and faster energy for 15 minutes. Between fights you recover slowly, and half as fast again on a full stomach (`restingEnergyRegenPerSecond` and `healthRegenPercentPerSecond` in `player.json`, `restMultiplier` in `items.json`). Eating again starts the time over, except within a minute of the last meal, when it would be wasted. Dying ends it. It uses what is in your bag first, then what is in the chest.
@@ -170,7 +171,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `fishing.json` | How long fish take to bite, what there is to catch, and where the water ripples |
 | `skills.json` | Experience for each level, and which levels bring what |
 | `nodes.json` | Swings by grade of tool, experience, yields, respawn times, action prompt verbs |
-| `shops.json` | What the forge, the Stitcher, the Auto-lathe and the flask make, and out of what. The skill it takes and teaches, and from which level. `when` keeps a recipe back until something has happened |
+| `shops.json` | What the Smelter, the Auto-forge, the Stitcher, the Auto-lathe and the flask make, and out of what. The skill it takes and teaches, and from which level. `when` keeps a recipe back until something has happened |
 | `zone-forest.json` | What the mage says at the start; the gate and the order; the camp, and what each piece of it takes; nodes, packs, goblin camps, and area positions; decor and fog settings |
 | `crypt.json` | The Morvane crypt: goblins, rooms, zombies, the wraith and the tomb, and where it all stands |
 | `mine.json` | The old mine: rooms, fungus, cocoons, ore, and spiders |

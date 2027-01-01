@@ -219,7 +219,7 @@ describe('the waystone', () => {
     wear(g);
     g.game.handle({ type: 'unequip', entityId: g.p().id, slot: 'neck' });
     const i = g.p().bag.findIndex((s) => s?.item === 'waystone');
-    for (const shop of ['forge', 'stitcher', 'lathe'] as const) {
+    for (const shop of ['smelter', 'forge', 'stitcher', 'lathe'] as const) {
       const { pos } = g.game.state.entities[shop];
       g.teleport(pos.x, pos.z + 2);
       g.game.handle({ type: 'salvage', entityId: g.p().id, shop, bagIndex: i, item: 'waystone' });
@@ -235,7 +235,7 @@ describe('grave goods', () => {
     for (const t of [types.wolf, types.goblin, types.spider, types.ogre]) for (const l of t.loot ?? []) expect(l.item).not.toMatch(/^burial/);
   });
 
-  it('stack in the bag, are no use to wear or stash, and are melted down at the forge', () => {
+  it('stack in the bag, are no use to wear or stash, and are melted down at the Smelter', () => {
     const { game, p, teleport, enemy } = setup();
     const send = (i: object) => game.handle({ entityId: p().id, ...i } as Parameters<typeof game.handle>[0]);
     const dead = Object.values(game.state.entities).filter((e): e is EnemyEntity => e.type === 'enemy' && e.enemyType === 'zombie').slice(0, 3);
@@ -252,11 +252,11 @@ describe('grave goods', () => {
     send({ type: 'equip', bagIndex: 0 });
     expect(p().bag[0]).toEqual({ item: 'burialBuckle', count: 3 });
     p().bag[1] = { item: 'burialSword', count: 1 };
-    const { forge } = game.state.entities;
-    teleport(forge.pos.x - 2, forge.pos.z);
+    const { smelter } = game.state.entities;
+    teleport(smelter.pos.x - 2, smelter.pos.z);
     const { ore } = game.state.stash;
-    send({ type: 'salvage', shop: 'forge', bagIndex: 0, item: 'burialBuckle' });
-    send({ type: 'salvage', shop: 'forge', bagIndex: 1, item: 'burialSword' });
+    send({ type: 'salvage', shop: 'smelter', bagIndex: 0, item: 'burialBuckle' });
+    send({ type: 'salvage', shop: 'smelter', bagIndex: 1, item: 'burialSword' });
     const { relics } = game.cfg.items;
     expect(game.state.stash.ore - ore).toBe(3 * relics.burialBuckle.salvage.ore! + relics.burialSword.salvage.ore!);
     expect(p().bag.every((x) => !x)).toBe(true);

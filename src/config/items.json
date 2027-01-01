@@ -15,19 +15,14 @@
       "slot": "mainHand",
       "damage": 14,
       "description": "A solid iron sword.",
-      "salvage": {
-        "ore": 5
-      }
+      "salvage": {"ironIngot": 2}
     },
     "darkIronBlade": {
       "name": "Dark Iron Blade",
       "slot": "mainHand",
       "damage": 18,
       "description": "Made with some help from the Restless Hammer.",
-      "salvage": {
-        "darkIron": 3,
-        "heartwood": 1
-      }
+      "salvage": {"darkIronIngot": 3, "heartwood": 1}
     },
     "wolfhideJerkin": {
       "name": "Wolfhide Jerkin",
@@ -44,10 +39,7 @@
       "damage": 12,
       "axeTier": 2,
       "description": "Works from your bag too.",
-      "salvage": {
-        "ore": 4,
-        "wood": 1
-      }
+      "salvage": {"ironIngot": 2, "wood": 1}
     },
     "heartwoodAxe": {
       "name": "Heartwood Axe",
@@ -55,10 +47,7 @@
       "damage": 15,
       "axeTier": 3,
       "description": "Chops faster than an Iron Axe. Works from your bag too.",
-      "salvage": {
-        "ore": 3,
-        "heartwood": 1
-      }
+      "salvage": {"ironIngot": 1, "heartwood": 1}
     },
     "darkIronAxe": {
       "name": "Dark Iron Axe",
@@ -66,10 +55,7 @@
       "damage": 17,
       "axeTier": 4,
       "description": "Chops faster than any other axe. Works from your bag too.",
-      "salvage": {
-        "darkIron": 3,
-        "heartwood": 1
-      }
+      "salvage": {"darkIronIngot": 3, "heartwood": 1}
     },
     "ironShield": {
       "name": "Iron Shield",
@@ -77,30 +63,21 @@
       "armor": 0.1,
       "blockChance": 0.1,
       "description": "Works as long as you wear it.",
-      "salvage": {
-        "ore": 4,
-        "wood": 2
-      }
+      "salvage": {"ironIngot": 2, "wood": 2}
     },
     "ironArmor": {
       "name": "Iron Armor",
       "slot": "chest",
       "armor": 0.25,
       "description": "The best armor in the Thornwood.",
-      "salvage": {
-        "ore": 8,
-        "pelt": 2
-      }
+      "salvage": {"ironIngot": 4, "pelt": 2}
     },
     "ironHelmet": {
       "name": "Iron Helmet",
       "slot": "head",
       "armor": 0.1,
       "description": "A sturdy iron helmet.",
-      "salvage": {
-        "ore": 4,
-        "pelt": 1
-      }
+      "salvage": {"ironIngot": 2, "pelt": 1}
     },
     "waystone": {
       "name": "Waystone",

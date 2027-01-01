@@ -31,7 +31,7 @@ import type {
   ZoneId,
   Far,
 } from './types';
-import { EQUIP_SLOTS, isFood, isGear, isMaterial, isPotion, isStored, isStory, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
+import { EQUIP_SLOTS, INGOTS, type IngotId, isFood, isGear, isMaterial, isPotion, isStored, isStory, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { makeSave, type Save } from './save';
 import { heatAt } from './volcano';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
@@ -151,6 +151,7 @@ export class Game {
     for (const [i, readyAt] of Object.entries(this.state.felledTrees)) {
       if (now >= readyAt) delete this.state.felledTrees[Number(i)];
     }
+    this.runSmelter(now);
   }
 
   /** Validate and apply one intent from a client. */
@@ -196,6 +197,12 @@ export class Game {
         return this.withdraw(p, intent.item, intent.count);
       case 'order':
         return this.order(p, intent.shop, intent.output);
+      case 'smelt':
+        return this.smelt(p, intent.output, intent.count);
+      case 'collect':
+        return this.collect(p);
+      case 'upgrade':
+        return this.upgradeForge(p);
       case 'build':
         return this.startBuilding(p, intent.structureId);
       case 'travel':
@@ -242,6 +249,8 @@ export class Game {
     state.stash = { ...save.stash };
     state.jobs = [...save.jobs];
     state.sent = { ...save.sent };
+    state.smelter = { ...save.smelter, nextAt: at(save.smelter.nextAt) };
+    state.forgeTier = save.forgeTier;
     state.quests = { ...save.quests };
     state.waymark = save.waymark;
     state.stats = { ...save.stats };
@@ -1944,11 +1953,61 @@ export class Game {
     const shop = this.shopAt(p, id);
     const w = shop?.makes.find((x) => x.output === output && holds(x.when, this.state));
     if (!shop || !w) return null;
+    if ((w.tier ?? 1) > this.state.forgeTier) return void this.error(p, `Needs a tier ${w.tier} ${shop.name}`);
     if (!canWork(p, shop, w, this.cfg)) return void this.error(p, `Requires ${this.cfg.skills.skills[shop.skill].name} ${w.level}`);
     return { shop, w };
   }
 
+  /** Puts ore in the Smelter, which takes it from there. */
+  private smelt(p: PlayerEntity, output: IngotId, count: number) {
+    const w = this.shopAt(p, 'smelter')?.makes.find((x) => x.output === output);
+    if (!w || !Number.isInteger(count) || count < 1) return;
+    const cost = Object.entries(w.input).map(([m, n]) => [m, n * count] as [Material, number]);
+    if (cost.some(([m, n]) => stockOf(this.state, p, m) < n)) return this.error(p, 'Not enough materials');
+    for (const [m, n] of cost) this.state.stash[m] -= n - bagRemove(p.bag, m, n);
+    const { smelter, now } = this.state;
+    if (!INGOTS.some((i) => smelter.queue[i])) smelter.nextAt = now + this.cfg.shops.smelter.seconds! * 1000;
+    smelter.queue[output] += count;
+    this.emit({ type: 'notice', message: `The Smelter gets to work on ${count} ${count > 1 ? 'ingots' : 'ingot'}.`, tone: 'info' });
+  }
+
+  /** However long it has been, everything that would be done by now is. */
+  private runSmelter(now: number) {
+    const { queue, ready, nextAt } = this.state.smelter;
+    if (!INGOTS.some((i) => queue[i]) || now < nextAt) return;
+    while (this.state.smelter.nextAt <= now) {
+      const next = INGOTS.find((i) => queue[i]);
+      if (!next) break;
+      queue[next]--;
+      ready[next]++;
+      this.state.smelter.nextAt += this.cfg.shops.smelter.seconds! * 1000;
+    }
+    if (!INGOTS.some((i) => queue[i])) this.emit({ type: 'notice', message: 'The Smelter is done. Your ingots are waiting in it.', tone: 'good' });
+  }
+
+  private collect(p: PlayerEntity) {
+    const { ready } = this.state.smelter;
+    if (!this.shopAt(p, 'smelter') || !INGOTS.some((i) => ready[i])) return;
+    this.emit({ type: 'collected', ingots: { ...ready } });
+    for (const i of INGOTS) {
+      this.state.stash[i] += ready[i];
+      ready[i] = 0;
+    }
+  }
+
+  private upgradeForge(p: PlayerEntity) {
+    const shop = this.shopAt(p, 'forge');
+    const cost = shop?.tiers?.[this.state.forgeTier];
+    if (!shop || !cost) return;
+    const all = Object.entries(cost) as [Material, number][];
+    if (all.some(([m, n]) => stockOf(this.state, p, m) < n)) return this.error(p, 'Not enough materials');
+    for (const [m, n] of all) this.state.stash[m] -= n - bagRemove(p.bag, m, n);
+    this.state.forgeTier++;
+    this.emit({ type: 'upgraded', structureId: 'forge', tier: this.state.forgeTier });
+  }
+
   private order(p: PlayerEntity, id: ShopId, output: Wares) {
+    if (id === 'smelter') return;
     const at = this.wareAt(p, id, output);
     if (!at || !this.canMake(p, output, madeAtOnce(p, at.shop.skill, at.w, this.cfg), at.w.input, chestInReach(p, id, this.world))) return;
     // The mage's hammer saves a hit on whatever is forged.
@@ -2108,6 +2167,8 @@ export class Game {
         this.state.stash.heartwood += 20;
         this.state.stash.darkIron += 20;
         this.state.stash.ember += 20;
+        for (const m of ['ironIngot', 'darkIronIngot'] as const) this.state.stash[m] += 30;
+        for (const m of ['woodenHandle', 'heartwoodHandle'] as const) this.state.stash[m] += 5;
         this.emit({ type: 'notice', message: 'Debug: materials added to the stash.', tone: 'info' });
         return;
       case 'killTarget': {

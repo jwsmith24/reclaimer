@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Game } from './game';
 import { fillable, hasFound, nextTalk, QUESTS } from './quests';
 import { readSave } from './save';
-import { levelOf } from './skills';
 import type { GameEvent, PlayerEntity, QuestId, StructureEntity } from './types';
 
 let game: Game;
@@ -61,7 +60,7 @@ describe('what the mage wants done', () => {
 
   it('has you forge the frame yourself, once it is wanted, and only the one', () => {
     build('forge');
-    game.state.stash.ore = 20;
+    game.state.stash.ironIngot = 10;
     p().pos = { ...game.cfg.zone.structures.find((s) => s.id === 'forge')!.work!.stand };
     const forge = () => {
       game.handle({ type: 'order', entityId: p().id, shop: 'forge', output: 'lanternFrame' });
@@ -75,10 +74,7 @@ describe('what the mage wants done', () => {
     game.state.quests = { lens: 'active' };
     expect(forge()).toBe(1);
     expect(forge()).toBe(1);
-    expect(game.state.stash.ore).toBe(16);
-    // And it teaches enough for there to be a choice of what to face the goblins with.
-    const level = levelOf(p(), 'smithing', game.cfg);
-    for (const w of game.cfg.shops.forge.makes) if (['ironBlade', 'ironShield', 'ironHelmet'].includes(w.output)) expect(level, w.output).toBeGreaterThanOrEqual(w.level ?? 1);
+    expect(game.state.stash.ironIngot).toBe(8);
   });
 
   it('comes with a pickaxe when there is rock to break, and not before', () => {

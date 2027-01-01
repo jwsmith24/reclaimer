@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { StructureConfig } from '../../core/config';
-import { isPlant, type BagEntity, type GameState, type StructureEntity } from '../../core/types';
+import { INGOTS, isPlant, type BagEntity, type GameState, type StructureEntity } from '../../core/types';
 import { isExplored, useLostPacks } from '../chart';
 import { config, gameStore, localPlayer, useGame, world } from '../store';
 import { useGltf } from './assets';
@@ -123,6 +123,30 @@ function Forge() {
       </mesh>
       <pointLight ref={light} position={[-1.2, 1.2, -0.8]} color="#ff7a30" distance={10} decay={1.6} />
     </>
+  );
+}
+
+/** Round and banded, with a hopper for ore and a mouth that glows while it works. */
+function Smelter() {
+  const mouth = useRef<THREE.MeshBasicMaterial>(null);
+  useFrame(({ clock }) => {
+    const { queue } = gameStore.get()!.smelter;
+    const hot = INGOTS.some((i) => queue[i]) ? 0.85 + 0.15 * Math.sin(clock.elapsedTime * 7) : 0.25;
+    mouth.current?.color.set('#ff7a2a').multiplyScalar(hot);
+  });
+  const iron = <meshLambertMaterial color="#2b2d31" />;
+  const brass = <meshLambertMaterial color="#7a5f2c" />;
+  return (
+    <group>
+      <mesh position={[0, 0.95, 0]} castShadow><sphereGeometry args={[0.8, 20, 14]} />{iron}</mesh>
+      <mesh position={[0, 0.95, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.81, 0.045, 6, 28]} />{brass}</mesh>
+      <mesh position={[0, 1.95, 0]} rotation={[0, Math.PI / 4, 0]} castShadow><cylinderGeometry args={[0.55, 0.25, 0.5, 4]} />{iron}</mesh>
+      <mesh position={[0, 0.9, 0.79]}><torusGeometry args={[0.28, 0.06, 6, 20]} />{brass}</mesh>
+      <mesh position={[0, 0.9, 0.82]}><circleGeometry args={[0.27, 18]} /><meshBasicMaterial ref={mouth} /></mesh>
+      {[-1, 1].flatMap((a) => [-1, 1].map((b) => (
+        <mesh key={`${a} ${b}`} position={[a * 0.6, 0.3, b * 0.6]} castShadow><boxGeometry args={[0.16, 0.6, 0.16]} /><meshLambertMaterial color="#4a3320" /></mesh>
+      )))}
+    </group>
   );
 }
 
@@ -254,6 +278,7 @@ function MapTable() {
 
 /** Each with the box to test for clicks. */
 const WORKPLACES: Record<string, { what: () => React.JSX.Element; size: [number, number, number] }> = {
+  smelter: { what: Smelter, size: [1.9, 2.3, 1.9] },
   forge: { what: Forge, size: [6.6, 2.9, 5.4] },
   stitcher: { what: Stitcher, size: [2.2, 2, 1] },
   lathe: { what: Lathe, size: [3.2, 1.2, 2] },

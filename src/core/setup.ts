@@ -170,7 +170,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     startedAt: now,
     playerId: player.id,
     entities,
-    stash: { wood: 0, ore: 0, herb: 0, redcap: 0, glowcap: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0, ember: 0, mudwhisker: 0, trout: 0, moonfin: 0, cinderback: 0, roastMeat: 0, mudwhiskerStew: 0, grilledTrout: 0, moonfinSupper: 0, searedCinderback: 0, bandage: 0, healthPotion: 0, energyPotion: 0 },
+    stash: { wood: 0, ore: 0, herb: 0, redcap: 0, glowcap: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0, ember: 0, mudwhisker: 0, trout: 0, moonfin: 0, cinderback: 0, ironIngot: 0, darkIronIngot: 0, woodenHandle: 0, heartwoodHandle: 0, roastMeat: 0, mudwhiskerStew: 0, grilledTrout: 0, moonfinSupper: 0, searedCinderback: 0, bandage: 0, healthPotion: 0, energyPotion: 0 },
     felledTrees: {},
     map: {
       hexes: [
@@ -186,6 +186,8 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     flags: { ogreDefeated: false, strongboxOpened: false, orderFilled: false, volcanoOpen: false, volcanoSeen: false },
     quests: {},
     sent: {},
+    smelter: { queue: { ironIngot: 0, darkIronIngot: 0 }, ready: { ironIngot: 0, darkIronIngot: 0 }, nextAt: 0 },
+    forgeTier: 1,
     waymark: null,
     struck: {},
     jobs: [],

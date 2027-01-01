@@ -55,10 +55,10 @@ export const crowded = (entities: Record<string, Entity>, p: PlayerEntity, cfg: 
   p.wielding === 'bow' &&
   Object.values(entities).some((e) => e.type === 'enemy' && e.targetId === p.id && (e.state === 'chase' || e.state === 'attack') && dist(e.pos, p.pos) - radiusOf(e, cfg) - radiusOf(p, cfg) <= cfg.player.meleeRange);
 
-/** What one of an item breaks down into, and where that is done: iron at the forge, wood at the Auto-lathe, and hide at the Stitcher. */
+/** What one of an item breaks down into, and where that is done: metal at the Smelter, wood at the Auto-lathe, and hide at the Stitcher. */
 export function salvageOf(item: ItemId, cfg: GameConfig): { at: ShopId; into: Partial<Record<Material, number>> } | undefined {
   const into = isGear(item) ? cfg.items.gear[item].salvage : isRelic(item) ? cfg.items.relics[item].salvage : undefined;
-  return into && { at: into.ore || into.darkIron ? 'forge' : into.wood ? 'lathe' : 'stitcher', into };
+  return into && { at: into.ore || into.ironIngot || into.darkIronIngot ? 'smelter' : into.wood ? 'lathe' : 'stitcher', into };
 }
 
 /** How much of a material there is to craft with: the bag and, unless it is out of reach, the chest. */

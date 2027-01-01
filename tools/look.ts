@@ -18,6 +18,7 @@ const VIEWS: Record<string, View> = {
   hearth: { x: 2.8, z: 597.2, yaw: Math.PI / 2, pitch: 0.3, dist: 5 },
   camp: { x: 0.6, z: -15, yaw: Math.PI, pitch: 0.35, dist: 11 },
   forge: { x: 6.2, z: -22.9, yaw: Math.PI / 2, pitch: 0.3, dist: 6 },
+  smelter: { x: 6.4, z: -16.2, yaw: Math.PI / 2, pitch: 0.3, dist: 5 },
   machines: { x: -6.2, z: -22.2, yaw: -Math.PI / 2, pitch: 0.35, dist: 6 },
   map: { x: -3.6, z: -29.2, yaw: Math.PI, pitch: 0.45, dist: 4 },
   gate: { x: 0, z: 9, yaw: Math.PI, camYaw: Math.PI, pitch: 0.3, dist: 10 },

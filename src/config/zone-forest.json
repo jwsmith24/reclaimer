@@ -49,14 +49,54 @@
     { "id": "campfire", "structure": "campfire", "x": 0, "z": -20.5, "name": "Cookpot" },
     { "id": "stash", "structure": "stash", "x": 1.6, "z": -30.8, "yaw": -0.1, "name": "Your Chest" },
     {
+      "id": "smelter",
+      "structure": "shop",
+      "x": 9.4,
+      "z": -16.8,
+      "yaw": -1.5708,
+      "name": "Smelter",
+      "build": {
+        "does": "Melts ore into ingots, and keeps at it while you are out.",
+        "cost": {
+          "ore": 6,
+          "wood": 4
+        }
+      },
+      "work": {
+        "stand": {
+          "x": 7.5,
+          "z": -16.8
+        },
+        "face": {
+          "x": 9.4,
+          "z": -16.8
+        }
+      }
+    },
+    {
       "id": "forge",
       "structure": "shop",
       "x": 9.4,
       "z": -23.6,
       "yaw": -1.5708,
-      "name": "Forge",
-      "build": { "does": "Makes iron tools, weapons and armor. You need an Iron Axe to chop old pines.", "cost": {"ore": 8, "wood": 6} },
-      "work": { "stand": {"x": 8.3, "z": -22.9}, "face": {"x": 9.3, "z": -22.9} }
+      "name": "Auto-forge",
+      "build": {
+        "does": "Makes iron tools, weapons and armor out of ingots. An Iron Axe chops old pines.",
+        "cost": {
+          "ironIngot": 3,
+          "wood": 4
+        }
+      },
+      "work": {
+        "stand": {
+          "x": 8.3,
+          "z": -22.9
+        },
+        "face": {
+          "x": 9.3,
+          "z": -22.9
+        }
+      }
     },
     {
       "id": "lathe",
@@ -578,6 +618,7 @@
     "trees": [{"x": -12.6, "z": -32.4, "r": 0.6}, {"x": 12.4, "z": -32.6, "r": 0.6}, {"x": -12.8, "z": -10.6, "r": 0.6}],
     "wake": { "x": 0.6, "z": -24.6, "yaw": 0 },
     "solid": [
+      { "minX": 8.5, "maxX": 10.3, "minZ": -17.7, "maxZ": -15.9, "of": "smelter" },
       { "minX": -9.3, "maxX": -8.5, "minZ": -21.5, "maxZ": -20.1 },
       { "minX": -10.3, "maxX": -9.35, "minZ": -25, "maxZ": -21.8 },
       { "minX": 9.75, "maxX": 11.4, "minZ": -25.65, "maxZ": -23.95, "of": "forge" },
@@ -843,7 +884,7 @@
         "gift": "Restless Hammer",
         "flag": "orderFilled",
         "note": "Good wood. This hammer won’t hold still, so it may as well help.",
-        "brings": "It swings along with you at the forge. Forging takes 1 fewer hit. New recipe: Dark Iron Blade. The gate now goes to a volcano too."
+        "brings": "It swings along with you at the Auto-forge. Forging takes 1 fewer hit. New recipe: Dark Iron Blade. The gate now goes to a volcano too."
       },
       {
         "material": "darkIron",

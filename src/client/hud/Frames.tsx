@@ -6,7 +6,7 @@ import { dist, isFacing } from '../../core/world';
 import { hasPick } from '../../core/quests';
 import { bestAxe, bestPick, pickTier, cooldownOf, fishesLava, lockedBy, potionShare } from '../../core/skills';
 import { autoTarget, canFellOldTrees, atHand, crowded, hasStrongboxKey, nearestInteraction, salvageOf, totalArmor } from '../../core/interact';
-import { LensIcon, LanternFrameIcon,
+import { HandleIcon, IngotIcon, LensIcon, LanternFrameIcon,
   LanternIcon, FlashIcon, ChainIcon, FocusedShotIcon, PinningShotIcon, WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, DarkPickaxeIcon, DoorIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
@@ -31,7 +31,7 @@ export function useFrameNow(active = true) {
 }
 
 /** A wait in few characters: seconds, or minutes once it is a long one. */
-const shortTime = (ms: number) => (ms > 90_000 ? `${Math.ceil(ms / 60_000)}m` : `${Math.ceil(ms / 1000)}`);
+export const shortTime = (ms: number) => (ms > 90_000 ? `${Math.ceil(ms / 60_000)}m` : `${Math.ceil(ms / 1000)}`);
 
 const pct = (a: number, b: number) => `${Math.max(0, Math.min(100, (a / b) * 100))}%`;
 
@@ -341,6 +341,10 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   heartwood: <HeartwoodIcon />,
   darkIron: <DarkIronIcon />,
   ember: <EmberIcon />,
+  ironIngot: <IngotIcon top="#c3ccd6" side="#7d8896" end="#99a3b0" />,
+  darkIronIngot: <IngotIcon top="#4d6296" side="#232e4d" end="#33426b" />,
+  woodenHandle: <HandleIcon wood="#8a5f38" light="#b98a58" />,
+  heartwoodHandle: <HandleIcon wood="#b0561d" light="#f0a050" />,
   arrow: <ArrowIcon />,
   huntersBow: <BowIcon />,
   goblinBow: <BowIcon wood="#6f6a4c" />,
@@ -392,6 +396,10 @@ const MAT_NAME = {
   trout: 'Trout',
   moonfin: 'Moonfin',
   cinderback: 'Cinderback',
+  ironIngot: 'Iron Ingot',
+  darkIronIngot: 'Dark Iron Ingot',
+  woodenHandle: 'Wooden Handle',
+  heartwoodHandle: 'Heartwood Handle',
   arrow: config.items.ammo.arrow.name,
   ...Object.fromEntries(SUPPLIES.map((x) => [x, config.items.supplies[x].name])),
   ...Object.fromEntries(GEAR.map((g) => [g, config.items.gear[g].name])),
@@ -408,7 +416,7 @@ export const partsOf = (into: Partial<Record<Material, number>>, times = 1) => (
 /** Where a thing can be broken down, and what into. */
 const partsTip = (item: ItemId) => {
   const parts = salvageOf(item, config);
-  return parts ? `\nBreak down at the ${parts.at} for ${partsOf(parts.into)}` : '';
+  return parts ? `\nBreak down at the ${config.shops[parts.at].name} for ${partsOf(parts.into)}` : '';
 };
 
 export function BagPanel() {
@@ -486,12 +494,12 @@ const gearTip = (g: GearId, action: string) => {
 
 /** Where each piece sits on the figure behind them: the head on top, a hand either side of the chest, and what is slung on the back above the shoulders. */
 const SLOTS: { slot: EquipSlot; label: string; ghost: GearId; empty: string }[] = [
-  { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nMake a helmet at the forge.' },
+  { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nMake a helmet at the Auto-forge.' },
   { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nMake one at the Auto-lathe. Goblin archers sometimes drop one.' },
   { slot: 'neck', label: 'Neck', ghost: 'waystone', empty: 'Neck: empty\nThe mage gives a waystone for the chain in the crypt.' },
   { slot: 'mainHand', label: 'Main hand', ghost: 'ironBlade', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
-  { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nMake armor at the Stitcher or the forge.' },
-  { slot: 'offHand', label: 'Off hand', ghost: 'ironShield', empty: 'Off hand: empty\nMake a shield at the forge.' },
+  { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nMake armor at the Stitcher or the Auto-forge.' },
+  { slot: 'offHand', label: 'Off hand', ghost: 'ironShield', empty: 'Off hand: empty\nMake a shield at the Auto-forge.' },
 ];
 const QUIVER_HOLDS = stackCap('arrow', config.player.stackSize);
 
@@ -902,6 +910,7 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };
   if (e.type === 'structure') {
     if (e.unbuilt) return { verb: 'Build', icon: <HammerIcon /> };
+    if (e.id === 'smelter') return { verb: 'Smelt', icon: <FlameIcon /> };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'mineDoor') return { ...STRUCTURE_ACTION.mineDoor, locked: !s.flags.ogreDefeated };
     if (e.structure === 'job') return { verb: config.jobs.find((x) => x.id === e.id)!.verb, icon: <FlameIcon /> };

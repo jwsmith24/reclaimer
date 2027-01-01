@@ -53,7 +53,7 @@ const errors = (events: GameEvent[]) => events.flatMap((e) => (e.type === 'error
 describe('the quiver', () => {
   it('fills before the bag, is used after it, and tips out and back', () => {
     const { game, advance, p, fletch, mark, shoot, arrows } = setup();
-    game.state.stash.wood = game.state.stash.ore = 50;
+    game.state.stash.wood = game.state.stash.ironIngot = 50;
     for (let i = 0; i < 2; i++) fletch();
     expect(p.quiver).toBe(30);
     expect(p.bag[0]).toEqual({ item: 'arrow', count: 10 });

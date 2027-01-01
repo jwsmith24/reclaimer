@@ -137,7 +137,10 @@ onGameEvent((e: GameEvent) => {
     case 'skillUp':
       return playTune('questStart', { volume: 0.6, over: true });
     case 'built':
+    case 'upgraded':
       return playTune('questDone', { volume: 0.6, over: true });
+    case 'collected':
+      return play('coins', { volume: 0.5 });
     case 'waystone':
       return play('ward', { volume: 0.7, pitch: 0.8 });
     case 'sent':

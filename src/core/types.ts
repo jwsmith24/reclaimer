@@ -7,8 +7,11 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'ember' | 'mudwhisker' | 'trout' | 'moonfin' | 'cinderback';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'ember', 'mudwhisker', 'trout', 'moonfin', 'cinderback'];
+export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'ember' | 'mudwhisker' | 'trout' | 'moonfin' | 'cinderback' | 'ironIngot' | 'darkIronIngot' | 'woodenHandle' | 'heartwoodHandle';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'ember', 'mudwhisker', 'trout', 'moonfin', 'cinderback', 'ironIngot', 'darkIronIngot', 'woodenHandle', 'heartwoodHandle'];
+/** What the Smelter makes, in the order it gets to them. */
+export const INGOTS = ['ironIngot', 'darkIronIngot'] as const;
+export type IngotId = (typeof INGOTS)[number];
 
 /** What the player gets better at by doing it. It goes with them wherever they go. */
 export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting', 'alchemy', 'fishing', 'blade', 'archery'] as const;
@@ -84,7 +87,7 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' |
 export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 'glowcap';
 export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'ember' | 'oldTree' | 'heartPine';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider' | 'woodSpider' | 'flamingSkeleton' | 'magmaGolem' | 'wraith';
-export type ShopId = 'forge' | 'stitcher' | 'lathe' | 'flask';
+export type ShopId = 'smelter' | 'forge' | 'stitcher' | 'lathe' | 'flask';
 export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'tent' | 'cryptDoor' | 'cryptExit' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'mage' | 'gate';
 
 export interface Aura {
@@ -293,6 +296,10 @@ export interface GameState {
   quests: Partial<Record<QuestId, 'active' | 'done'>>;
   /** How much of each thing the mage asked for has gone. */
   sent: Partial<Record<Material, number>>;
+  /** Ingots still to be made, ingots waiting to be collected, and when the next is done. It goes on while you are out. */
+  smelter: { queue: Record<IngotId, number>; ready: Record<IngotId, number>; nextAt: number };
+  /** What the Auto-forge can make goes by this, from 1 up. */
+  forgeTier: number;
   /** Where the waystone took you from, until it takes you back. */
   waymark: { pos: Vec2; yaw: number } | null;
   /** Blows already landed on what is still standing, by a node's id or `treeKey`. */
@@ -338,6 +345,12 @@ export type Intent =
   | { type: 'withdraw'; entityId: string; item: Stored; count: number }
   /** Make something at a machine in the camp, of the bag and the stash together. */
   | { type: 'order'; entityId: string; shop: ShopId; output: Wares }
+  /** Loads the Smelter with enough ore for this many ingots. */
+  | { type: 'smelt'; entityId: string; output: IngotId; count: number }
+  /** Puts the finished ingots in the chest. */
+  | { type: 'collect'; entityId: string }
+  /** Takes the Auto-forge up a tier. */
+  | { type: 'upgrade'; entityId: string }
   /** Builds something in the camp, of the bag and the stash together. */
   | { type: 'build'; entityId: string; structureId: string }
   /** Takes on what the mage is asking, or tells him that it is done. */
@@ -420,6 +433,8 @@ export type GameEvent =
   | { type: 'xp'; entityId: string; skill: SkillId; amount: number }
   | { type: 'skillUp'; entityId: string; skill: SkillId; level: number }
   | { type: 'built'; structureId: string }
+  | { type: 'upgraded'; structureId: string; tier: number }
+  | { type: 'collected'; ingots: Partial<Record<IngotId, number>> }
   | { type: 'sent'; material: Material; count: number }
   | { type: 'lineCast'; at: Vec2 }
   | { type: 'fishBit'; at: Vec2 }

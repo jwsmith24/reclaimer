@@ -4,11 +4,11 @@
 import { stackCap } from './bag';
 import type { GameConfig } from './config';
 import { QUESTS } from './quests';
-import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, isGear, isRelic, isStored, STORED, SKILLS, UPGRADES } from './types';
+import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, INGOTS, isGear, isRelic, isStored, STORED, SKILLS, UPGRADES } from './types';
 import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 /**
  * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
  * learn and nobody had ordered anything, and there is no making this game of that. In 7, Crafting was
@@ -67,6 +67,13 @@ const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, u
     const hero = obj(old.hero);
     return { ...old, hero: vec(hero.pos).z > 400 && arr(old.built).length ? { ...hero, pos: { x: 0.6, z: -24.6 } } : hero };
   },
+  // The forge took raw ore, and made whatever you were good enough for. Whoever had one gets the Smelter with it, and keeps what they could make.
+  16: (old) => {
+    const built = arr(old.built);
+    const made = arr(obj(old.hero).made).map(String);
+    const forgeTier = made.some((w) => w.startsWith('darkIron')) ? 3 : made.some((w) => ['ironHelmet', 'ironShield', 'ironArmor', 'heartwoodAxe'].includes(w)) ? 2 : 1;
+    return { ...old, built: built.includes('forge') ? [...built, 'smelter'] : built, forgeTier };
+  },
   9: (old) => {
     // Burning the goblins' totem used to end them for good.
     const dead = Object.entries((old.dead ?? {}) as Record<string, unknown>).filter(([id]) => !id.startsWith('clearing-') || !arr(old.jobs).includes('goblin-totem'));
@@ -102,6 +109,8 @@ export interface Save {
   built: string[];
   /** How much of each thing on the order has been sent. */
   sent: GameState['sent'];
+  smelter: GameState['smelter'];
+  forgeTier: number;
   quests: GameState['quests'];
   waymark: GameState['waymark'];
   /** Packs dropped on dying. */
@@ -144,6 +153,8 @@ export function makeSave(state: GameState): Save {
     jobs: state.jobs,
     built: all.flatMap((e) => (e.type === 'structure' && e.unbuilt === false ? [e.id] : [])),
     sent: state.sent,
+    smelter: state.smelter,
+    forgeTier: state.forgeTier,
     quests: state.quests,
     waymark: state.waymark,
     packs: all
@@ -242,6 +253,12 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
     built: cfg.zone.structures.filter((x) => x.build && arr(s.built).includes(x.id)).map((x) => x.id),
     sent: Object.fromEntries(cfg.zone.order.lines.map((l) => [l.material, int(obj(s.sent)[l.material], l.count)])),
+    smelter: {
+      queue: Object.fromEntries(INGOTS.map((i) => [i, int(obj(obj(s.smelter).queue)[i])])) as GameState['smelter']['queue'],
+      ready: Object.fromEntries(INGOTS.map((i) => [i, int(obj(obj(s.smelter).ready)[i])])) as GameState['smelter']['ready'],
+      nextAt: num(obj(s.smelter).nextAt),
+    },
+    forgeTier: Math.max(1, int(s.forgeTier, cfg.shops.forge.tiers!.length)),
     quests: Object.fromEntries(QUESTS.flatMap((q) => (['active', 'done'].includes(obj(s.quests)[q] as string) ? [[q, obj(s.quests)[q]]] : []))),
     waymark: obj(s.waymark).pos ? { pos: vec(obj(s.waymark).pos), yaw: num(obj(s.waymark).yaw, 0, -100, 100) } : null,
     packs: arr(s.packs, 100).flatMap((v) => {

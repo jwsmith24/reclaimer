@@ -45,6 +45,7 @@ export function QuestBanner() {
           const { title, starts } = config.quests[e.quest];
           return add({ key: `start ${e.quest}`, heading: 'New quest', name: title, step: starts });
         }
+        if (e.type === 'upgraded') return add({ key: `tier ${e.tier}`, heading: 'Upgraded', name: `${structures.find((x) => x.id === e.structureId)!.name}, tier ${e.tier}` });
         if (e.type === 'built') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
       }),
     [],
@@ -123,7 +124,7 @@ function OrderHint() {
   const p = localPlayer(s)!;
   if (!listOpen(s)) return null;
   const forge = !(s.entities.forge as StructureEntity).unbuilt;
-  const makeFirst = (tool: string) => (forge ? `Make ${tool} at the forge` : 'Build a forge');
+  const makeFirst = (tool: string) => (forge ? `Make ${tool} at the Auto-forge` : 'Build the Smelter and the Auto-forge');
   const steps: Partial<Record<Material, string>> = {
     redcap: 'Pick them at the foot of old pines',
     heartwood: canFellOldTrees(p, config) ? 'Chop the glowing pines in the north' : makeFirst('an Iron Axe'),

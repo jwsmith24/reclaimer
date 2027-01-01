@@ -66,7 +66,7 @@ describe('building in the camp', () => {
     expect(told('openPanel')).toEqual([expect.objectContaining({ panel: 'site', structureId: 'forge' })]);
     expect(errors()).toContain('Not enough materials');
     p().bag[0] = { item: 'wood', count: 10 };
-    p().bag[1] = { item: 'ore', count: 8 };
+    p().bag[1] = { item: 'ironIngot', count: 3 };
     build('forge');
     run(1);
     game.handle({ type: 'cancel', entityId: p().id });
@@ -76,7 +76,7 @@ describe('building in the camp', () => {
     build('forge');
     run(4);
     expect(thing('forge').unbuilt).toBe(false);
-    expect(p().bag[0]!.count).toBe(4);
+    expect(p().bag[0]!.count).toBe(6);
     expect(told('built')).toHaveLength(1);
   });
 
@@ -90,6 +90,63 @@ describe('building in the camp', () => {
     expect([...again.world.missing]).toEqual([]);
     expect(again.state.sent).toMatchObject({ heartwood: 5 });
     expect(again.state.entities[again.state.playerId]).toMatchObject({ xp: { mining: 77 }, made: ['ironAxe'] });
+  });
+});
+
+describe('the Smelter', () => {
+  const { seconds } = new Game().cfg.shops.smelter;
+  const beforeIt = () => {
+    debug('buildShop');
+    p().pos = { ...game.cfg.zone.structures.find((s) => s.id === 'smelter')!.work!.stand };
+  };
+  const smelt = (output: 'ironIngot' | 'darkIronIngot', count: number) => game.handle({ type: 'smelt', entityId: p().id, output, count });
+  const collect = () => game.handle({ type: 'collect', entityId: p().id });
+
+  it('turns ore into ingots while you are out, and keeps them until you collect', () => {
+    beforeIt();
+    p().bag[0] = { item: 'ore', count: 3 };
+    Object.assign(game.state.stash, { ore: 3, darkIron: 1 });
+    smelt('ironIngot', 4);
+    expect(errors()).toEqual([]);
+    run(0.1);
+    expect(errors()).toEqual(['Not enough materials']);
+    smelt('ironIngot', 3);
+    smelt('darkIronIngot', 1);
+    expect(game.state.stash).toMatchObject({ ore: 0, darkIron: 0 });
+    expect(p().bag[0]).toBeNull();
+    p().pos = { x: 0, z: 40 };
+    run(seconds! + 0.5);
+    expect(game.state.smelter.ready).toEqual({ ironIngot: 1, darkIronIngot: 0 });
+    run(seconds! * 3);
+    expect(game.state.smelter).toMatchObject({ queue: { ironIngot: 0, darkIronIngot: 0 }, ready: { ironIngot: 3, darkIronIngot: 1 } });
+    // Not from out here
+    collect();
+    expect(game.state.stash.ironIngot).toBe(0);
+    beforeIt();
+    collect();
+    collect();
+    expect(game.state.stash).toMatchObject({ ironIngot: 3, darkIronIngot: 1 });
+  });
+
+  it('goes on while the game is closed', () => {
+    beforeIt();
+    game.state.stash.ore = 10;
+    smelt('ironIngot', 5);
+    const save = readSave(JSON.parse(JSON.stringify(game.save())), game.cfg);
+    if (typeof save === 'string') throw new Error(save);
+    now += seconds! * 1000 * 3 + 500;
+    const again = new Game({ clock: () => now, seed: 1 });
+    again.load(save);
+    again.tick();
+    expect(again.state.smelter).toMatchObject({ queue: { ironIngot: 2 }, ready: { ironIngot: 3 } });
+  });
+
+  it('takes nothing silly', () => {
+    beforeIt();
+    game.state.stash.ore = 10;
+    for (const n of [0, -2, 1.5, NaN]) smelt('ironIngot', n);
+    expect(game.state.stash.ore).toBe(10);
+    expect(game.state.smelter.queue.ironIngot).toBe(0);
   });
 });
 
@@ -164,7 +221,7 @@ describe('making things', () => {
   beforeEach(() => {
     debug('buildShop');
     p().pos = { ...game.cfg.zone.structures.find((s) => s.id === 'forge')!.work!.stand };
-    Object.assign(game.state.stash, { ore: 90, wood: 90, heartwood: 9, darkIron: 9 });
+    Object.assign(game.state.stash, { ironIngot: 90, darkIronIngot: 9, woodenHandle: 9, heartwoodHandle: 9 });
     game.drainEvents();
   });
 
@@ -186,12 +243,31 @@ describe('making things', () => {
     }
   });
 
-  it('has to be learned', () => {
-    make('ironBlade');
-    expect(errors()).toEqual(['Requires Smithing 2']);
-    p().xp.smithing = 30;
-    make('ironBlade');
-    expect(p().bag).toContainEqual({ item: 'ironBlade', count: 1 });
+  it('goes by the tier of the forge, which ingots and heartwood bring up', () => {
+    const helmet = () => {
+      game.handle({ type: 'order', entityId: p().id, shop: 'forge', output: 'ironHelmet' });
+      run(2.6);
+      return p().equipment.head === 'ironHelmet';
+    };
+    Object.assign(game.state.stash, { pelt: 4, heartwood: 2 });
+    expect(helmet()).toBe(false);
+    expect(errors()).toEqual(['Needs a tier 2 Auto-forge']);
+    const better = () => game.handle({ type: 'upgrade', entityId: p().id });
+    better();
+    run(0.1);
+    expect(errors()).toContain('Not enough materials');
+    game.state.stash.heartwood = 3;
+    better();
+    run(0.1);
+    expect(told('upgraded')).toEqual([{ type: 'upgraded', structureId: 'forge', tier: 2 }]);
+    expect(game.state.stash).toMatchObject({ ironIngot: 80, heartwood: 0 });
+    expect(helmet()).toBe(true);
+    game.state.stash.darkIronIngot = 6;
+    better();
+    // And there is no fourth.
+    better();
+    expect(game.state.forgeTier).toBe(3);
+    expect(reopened().state.forgeTier).toBe(3);
   });
 
   it('can be broken off, and costs nothing then', () => {
@@ -199,12 +275,12 @@ describe('making things', () => {
     run(1);
     game.handle({ type: 'cancel', entityId: p().id });
     run(3);
-    expect(game.state.stash.ore).toBe(90);
+    expect(game.state.stash.ironIngot).toBe(90);
     expect(told('made')).toHaveLength(0);
   });
 
   it('can do more with the hammer from the mage', () => {
-    p().xp.smithing = 1000;
+    game.state.forgeTier = 3;
     make('darkIronBlade');
     expect(told('made')).toHaveLength(0);
     make('ironAxe');
@@ -213,14 +289,14 @@ describe('making things', () => {
     make('darkIronBlade');
     expect(told('made').at(-1)).toMatchObject({ item: 'darkIronBlade' });
     expect(told('blow').length - before).toBe(before - 1);
-    for (const item of ['darkIronBlade', 'darkIronAxe'] as const) expect(salvageOf(item, game.cfg)?.at).toBe('forge');
+    for (const item of ['darkIronBlade', 'darkIronAxe'] as const) expect(salvageOf(item, game.cfg)?.at).toBe('smelter');
   });
 
   it('sometimes uses up nothing, and gives more arrows, with practice', () => {
     game.cfg.skills.skills.smithing.thrift = { levels: [1], each: 1 };
     make('ironAxe');
     expect(p().bag).toContainEqual({ item: 'ironAxe', count: 1 });
-    expect(game.state.stash).toMatchObject({ ore: 90, wood: 90 });
+    expect(game.state.stash).toMatchObject({ ironIngot: 90, woodenHandle: 9 });
     const arrows = game.cfg.shops.lathe.makes.find((w) => w.output === 'arrow')!;
     expect(madeAtOnce(p(), 'crafting', arrows, game.cfg)).toBe(arrows.count);
     p().xp.crafting = 1000;
@@ -233,7 +309,8 @@ describe('making things', () => {
     expect(says).toContain('Windfall I: 15% chance for a tree to give double wood');
     expect(says).toContain('Big Haul II: +2 wood from every tree');
     expect(says).toContain('Clean Cut: +1 heartwood from every heartwood pine');
-    for (const skill of SKILLS) expect([...new Set(perksOf(skill, game.cfg).map((x) => x.level))], skill).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    // What the Auto-forge can make goes by its tier, so Smithing has less to bring, until it goes altogether.
+    for (const skill of SKILLS.filter((x) => x !== 'smithing')) expect([...new Set(perksOf(skill, game.cfg).map((x) => x.level))], skill).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
   it('asks for no level that can’t be reached', () => {

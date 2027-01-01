@@ -16,12 +16,22 @@ test('the first thing to do is to ask about the wraith, and then to build a forg
   await play.answer('So I go and take it?', 'What do you need?', 'And the light?', 'How many goblins?', 'I’ll see to it');
   await expect(talk).toHaveCount(0);
   await expect(page.locator('.quest-banner')).toContainText('You got an Old Pickaxe', { timeout: 15_000 });
-  await expect(tracker).toContainText('Ore 0/12');
+  await expect(tracker).toContainText('Ore 0/16');
   // Until it is done he only says it again.
   await play.use('mage', 'Talk');
   await expect(talk).toContainText('A frame from the forge');
   await play.answer('I’ll be off');
-  await play.give([], { ore: 12, wood: 6 });
+  await page.evaluate(() => void (window.__reclaimer.game.cfg.shops.smelter.seconds = 0.3));
+  await play.give([], { ore: 16, wood: 8 });
+  await expect(tracker).toContainText('Build the Smelter');
+  await play.use('smelter', 'Build');
+  await play.say('Build');
+  await expect(tracker).toContainText('Put your ore in the Smelter', { timeout: 20_000 });
+  await play.use('smelter', 'Smelt');
+  await play.say('Smelt every Iron Ingot');
+  await play.say('Collect 5 Iron Ingot');
+  await play.closeModal();
+  await expect(tracker).toContainText('Build the Auto-forge');
   await play.use('forge', 'Build');
   await play.say('Build');
   await expect(tracker).toContainText('Make a Lantern Frame', { timeout: 20_000 });
@@ -122,10 +132,6 @@ test('skills say how good you are and what comes next', async ({ play, page }) =
   await play.press(play.modal.locator('.skill').first());
   await expect(play.modal.locator('.perk.got')).toHaveCount(2);
   await expect(play.modal.locator('.perk.next')).toContainText('Clean Cut');
-  await play.press(play.modal.locator('.skill', { hasText: 'Smithing' }));
-  // What nobody has shown you isn't given away.
-  await expect(play.modal).toContainText('Secret recipe');
-  await expect(play.modal).not.toContainText('Dark Iron Blade');
 });
 
 test('swapping weapons changes the abilities, and the heavy ones are locked until level 3', async ({ play, page }) => {
@@ -149,7 +155,7 @@ test('swapping weapons changes the abilities, and the heavy ones are locked unti
 test('old gear and grave goods are broken down, with two presses, and never what is worn', async ({ play }) => {
   await play.start();
   await play.give([{ item: 'wornBlade', count: 1 }, { item: 'burialBuckle', count: 3 }, { item: 'wolfhideJerkin', count: 1 }, { item: 'ore', count: 5 }]);
-  await play.use('forge', 'Craft');
+  await play.use('smelter', 'Smelt');
   const rows = play.modal.locator('.salvage-list .stash-row');
   await expect(rows.locator('.stash-name')).toHaveText(['Worn Blade', 'Corroded Buckle ×3']);
   await expect(rows.last()).toContainText('3 iron ore');
@@ -160,8 +166,6 @@ test('old gear and grave goods are broken down, with two presses, and never what
   await play.press(button);
   await expect(rows).toHaveCount(1);
   expect(await play.state()).toMatchObject({ bag: ['wornBlade 1', 'wolfhideJerkin 1', 'ore 5'], mainHand: 'wornBlade', stash: { ore: 3 } });
-  // What the mage has not sent the hammer for.
-  await expect(play.modal).not.toContainText('Dark Iron Blade');
 });
 
 test('things are made by hand at the forge and the Stitcher', async ({ play, page }) => {
@@ -169,11 +173,11 @@ test('things are made by hand at the forge and the Stitcher', async ({ play, pag
   // Practice brings a chance to use no materials, which is no good for counting them.
   await page.evaluate(() => void (window.__reclaimer.game.cfg.skills.skills.crafting.thrift!.each = 0));
   await play.use('forge', 'Craft');
-  await play.press(play.modal.locator('.ware', { hasText: 'Iron Blade' }));
-  await expect(play.modal).toContainText('Requires Smithing 2');
+  await play.press(play.modal.locator('.ware', { hasText: 'Iron Helmet' }));
+  await expect(play.modal).toContainText('Needs tier 2');
   await play.closeModal();
   await play.practise(200);
-  await play.give([{ item: 'pelt', count: 2 }], { pelt: 1, ore: 10 });
+  await play.give([{ item: 'pelt', count: 2 }], { pelt: 1, ironIngot: 5, woodenHandle: 1 });
   await play.use('stitcher', 'Craft');
   await play.press(play.modal.locator('.ware', { hasText: 'Wolfhide Jerkin' }));
   const jerkin = play.modal.getByRole('button', { name: 'Make Wolfhide Jerkin' });
@@ -187,9 +191,23 @@ test('things are made by hand at the forge and the Stitcher', async ({ play, pag
   const blade = play.modal.locator('.ware', { hasText: 'Iron Blade' });
   await expect(blade).not.toContainText('✓');
   await play.make('Iron Blade');
-  await expect.poll(() => play.state()).toMatchObject({ bag: ['ironBlade 1'], stash: { ore: 0 } });
+  await expect.poll(() => play.state()).toMatchObject({ bag: ['ironBlade 1'], stash: { ironIngot: 0, woodenHandle: 0 } });
   await play.use('forge', 'Craft');
   await expect(blade).toContainText('✓');
+});
+
+test('the Auto-forge is brought up a tier, and makes better things', async ({ play }) => {
+  await play.start();
+  await play.give([], { ironIngot: 14, heartwood: 3, pelt: 2 });
+  await play.use('forge', 'Craft');
+  await expect(play.modal).toContainText('Upgrade to tier 2');
+  await play.say('Upgrade');
+  await expect(play.modal).toContainText('Upgrade to tier 3');
+  // What nobody has shown you isn't given away.
+  await expect(play.modal).toContainText('Dark Iron Axe');
+  await expect(play.modal).not.toContainText('Dark Iron Blade');
+  await play.make('Iron Helmet');
+  await expect.poll(async () => (await play.state()).stash).toMatchObject({ ironIngot: 0, heartwood: 0, pelt: 0 });
 });
 
 test('a bow is made at the Auto-lathe', async ({ play, page }) => {
@@ -416,7 +434,7 @@ test('glowcaps are picked in the mine and go into an energy potion', async ({ pl
 
 test('a rod is made at the Auto-lathe, and a press as the float goes under brings in a catch', async ({ play, page }) => {
   await play.start();
-  await play.give([], { wood: 5, ore: 1 });
+  await play.give([], { wood: 5, ironIngot: 1 });
   await play.use('lathe', 'Craft');
   await play.make('Fishing Rod');
   await expect.poll(() => page.evaluate(() => (window.__reclaimer.game.state.entities['player-1'] as { upgrades: string[] }).upgrades)).toContain('fishingRod');
