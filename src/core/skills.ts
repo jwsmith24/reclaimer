@@ -111,7 +111,6 @@ export interface Perk {
   item?: Wares;
   /** What can be done from then on, for an ability. */
   ability?: AbilityId;
-  when?: WareConfig['when'];
 }
 
 const percent = (n: number) => `${Math.round(n * 100)}%`;
@@ -150,10 +149,10 @@ export function perksOf(skill: SkillId, cfg: GameConfig): Perk[] {
   }
   for (const shop of Object.values(cfg.shops)) {
     if (shop.skill !== skill) continue;
-    for (const { output: item, level, when } of shop.makes) {
+    for (const { output: item, level } of shop.makes) {
       if (!level) continue;
       const name = isGear(item) ? cfg.items.gear[item].name : isUpgrade(item) ? cfg.items.upgrades[item].name : isSupply(item) ? cfg.items.supplies[item].name : cfg.items.ammo.arrow.name;
-      perks.push({ level, kind: 'recipe', name, text: 'New recipe', item, when });
+      perks.push({ level, kind: 'recipe', name, text: 'New recipe', item });
     }
   }
   return perks

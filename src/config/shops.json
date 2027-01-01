@@ -39,10 +39,24 @@
         "input": {
           "ironIngot": 2
         },
-        "xp": 40,
-        "when": {
-          "quest": "lens"
-        }
+        "xp": 40
+      },
+      {
+        "output": "lantern",
+        "input": {},
+        "takes": [
+          "lens",
+          "lanternFrame"
+        ],
+        "xp": 40
+      },
+      {
+        "output": "grapplingHook",
+        "input": {
+          "darkIronIngot": 2,
+          "silkRope": 1
+        },
+        "xp": 80
       },
       {
         "output": "ironAxe",
@@ -138,12 +152,7 @@
           "darkIronIngot": 6,
           "heartwoodHandle": 1
         },
-        "xp": 100,
-        "when": {
-          "flags": [
-            "orderFilled"
-          ]
-        }
+        "xp": 100
       }
     ],
     "tiers": [
@@ -186,6 +195,13 @@
           "pelt": 6
         },
         "xp": 50
+      },
+      {
+        "output": "silkRope",
+        "input": {
+          "silk": 5
+        },
+        "xp": 20
       }
     ]
   },

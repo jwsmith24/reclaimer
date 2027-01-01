@@ -5,9 +5,10 @@ import type { Inside as Roofed } from '../../core/types';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { localPlayer, uiStore, useGame, useUi, world } from '../store';
-import { Flare } from './Rooms';
 import { Sharpness } from '../sharpness';
-import { CryptGrounds, CryptInterior } from './Crypt';
+import { LitKegs } from './Kegs';
+import { CryptGrounds } from './Crypt';
+import { LairInterior } from './Lair';
 import { card } from './creatures';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
@@ -41,13 +42,13 @@ const FOREST: Mood = { mist: '#87919a', thick: [12, MIST_END], sky: ['#a9c0da', 
 /** Only firelight, and light from no lamp in particular. */
 const dark = (strength: number): Mood => ({ mist: '#07080a', thick: [14, 38], sky: ['#b9c6d2', '#4a463a', strength], exposure: 1 });
 const MOODS: Record<Inside, Mood> = {
-  mine: dark(1.25),
-  crypt: { ...dark(0.4), thick: [17, 40] },
+  mine: dark(0.55),
+  lair: { ...dark(0.4), thick: [17, 40] },
   shop: dark(1.3),
   // A smoky night. What light there is from above is cold, against the fire below.
   volcano: { mist: SMOKE, thick: [30, VOLCANO_END], sky: ['#9a8f94', '#6a3322', 1.9], exposure: 1.15, sun: ['#e6c8b4', 1.7] },
 };
-/** The crypt for anybody without the mage's lantern. */
+/** The mine or the lair for anybody without the lantern. */
 const PITCH_DARK: Mood = { mist: '#010203', thick: [13, 18], sky: ['#8fa3b8', '#101010', 0.05], exposure: 1 };
 /** How far past the hero anything can be made out there (meters). */
 const TWO_STEPS: [number, number] = [0.8, 4.6];
@@ -272,7 +273,7 @@ function Contacts() {
 }
 
 /** The scene's groups, by name, for `Prepare`. */
-const PARTS = ['sun', 'above', 'gate', 'rain', 'crypt', 'mine', 'volcano', 'shop', 'entities'];
+const PARTS = ['sun', 'above', 'gate', 'rain', 'lair', 'mine', 'volcano', 'shop', 'entities'];
 
 /**
  * Compiles what a place indoors needs, lit as it will be there. Shaders depend on how many
@@ -326,7 +327,7 @@ function Elsewhere({ below }: { below: Inside | null }) {
   ));
 }
 const PLACES = [
-  ['crypt', CryptInterior],
+  ['lair', LairInterior],
   ['mine', MineInterior],
   ['volcano', Volcano],
 ] as const;
@@ -336,7 +337,7 @@ export function Scene() {
   // Until you have been taken on, you are looking out of your own eyes.
   const opening = useUi((u) => u.opening !== null);
   const lantern = useGame((s) => !!localPlayer(s)?.upgrades.includes('lantern'));
-  const pitch = below === 'crypt' && !lantern;
+  const pitch = (below === 'lair' || below === 'mine') && !lantern;
   const { mist, thick, sky, exposure, sun } = pitch ? PITCH_DARK : below ? MOODS[below] : FOREST;
   return (
     <>
@@ -349,7 +350,6 @@ export function Scene() {
       <Lens />
       <CameraRig />
       {pitch && <PitchDark />}
-      <Flare />
       <Focus />
       <GoalRing />
       <Suspense fallback={null}>
@@ -381,6 +381,7 @@ export function Scene() {
         <Elsewhere below={below} />
         <group name="entities" visible={!(below === 'shop' && opening)}>
           <Entities />
+          <LitKegs />
         </group>
         <SceneReady />
       </Suspense>

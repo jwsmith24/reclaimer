@@ -15,14 +15,19 @@
       "slot": "mainHand",
       "damage": 14,
       "description": "A solid iron sword.",
-      "salvage": {"ironIngot": 2}
+      "salvage": {
+        "ironIngot": 2
+      }
     },
     "darkIronBlade": {
       "name": "Dark Iron Blade",
       "slot": "mainHand",
       "damage": 18,
       "description": "Made with some help from the Restless Hammer.",
-      "salvage": {"darkIronIngot": 3, "heartwood": 1}
+      "salvage": {
+        "darkIronIngot": 3,
+        "heartwood": 1
+      }
     },
     "wolfhideJerkin": {
       "name": "Wolfhide Jerkin",
@@ -39,7 +44,10 @@
       "damage": 12,
       "axeTier": 2,
       "description": "Works from your bag too.",
-      "salvage": {"ironIngot": 2, "wood": 1}
+      "salvage": {
+        "ironIngot": 2,
+        "wood": 1
+      }
     },
     "heartwoodAxe": {
       "name": "Heartwood Axe",
@@ -47,7 +55,10 @@
       "damage": 15,
       "axeTier": 3,
       "description": "Chops faster than an Iron Axe. Works from your bag too.",
-      "salvage": {"ironIngot": 1, "heartwood": 1}
+      "salvage": {
+        "ironIngot": 1,
+        "heartwood": 1
+      }
     },
     "darkIronAxe": {
       "name": "Dark Iron Axe",
@@ -55,7 +66,10 @@
       "damage": 17,
       "axeTier": 4,
       "description": "Chops faster than any other axe. Works from your bag too.",
-      "salvage": {"darkIronIngot": 3, "heartwood": 1}
+      "salvage": {
+        "darkIronIngot": 3,
+        "heartwood": 1
+      }
     },
     "ironShield": {
       "name": "Iron Shield",
@@ -63,27 +77,36 @@
       "armor": 0.1,
       "blockChance": 0.1,
       "description": "Works as long as you wear it.",
-      "salvage": {"ironIngot": 2, "wood": 2}
+      "salvage": {
+        "ironIngot": 2,
+        "wood": 2
+      }
     },
     "ironArmor": {
       "name": "Iron Armor",
       "slot": "chest",
       "armor": 0.25,
       "description": "The best armor in the Thornwood.",
-      "salvage": {"ironIngot": 4, "pelt": 2}
+      "salvage": {
+        "ironIngot": 4,
+        "pelt": 2
+      }
     },
     "ironHelmet": {
       "name": "Iron Helmet",
       "slot": "head",
       "armor": 0.1,
       "description": "A sturdy iron helmet.",
-      "salvage": {"ironIngot": 2, "pelt": 1}
+      "salvage": {
+        "ironIngot": 2,
+        "pelt": 1
+      }
     },
     "waystone": {
       "name": "Waystone",
       "slot": "neck",
       "grants": "waystone",
-      "description": "From the mage, so you can always get back to his gate. It only works in the Thornwood."
+      "description": "The shaman had it, and it’s one of the artificer’s. Nobody has explained that. It always finds your camp. It only works in the Thornwood."
     },
     "huntersBow": {
       "name": "Hunter's Bow",
@@ -110,7 +133,7 @@
   "relics": {
     "burialBuckle": {
       "name": "Corroded Buckle",
-      "description": "From the crypt.",
+      "description": "From an old grave.",
       "salvage": {
         "ore": 1
       }
@@ -171,16 +194,13 @@
       "description": "Opens the strongbox at the old ore camp."
     },
     "lens": {
-      "name": "The Mage’s Lens",
-      "description": "The goblins had it. He will want it back: take it to his gate. You keep it when you die."
+      "name": "The Artificer’s Lens",
+      "description": "The goblins had it. It goes in a Lantern Frame, at the Auto-forge. You keep it when you die.",
+      "found": "You found a glass lens in a brass ring. It belongs to the artificer. The Auto-forge can set it in a Lantern Frame."
     },
     "lanternFrame": {
       "name": "Lantern Frame",
-      "description": "You made this. It wants a lens, and somebody to make it burn. You keep it when you die."
-    },
-    "spectralChain": {
-      "name": "Spectral Chain",
-      "description": "Cold, and it weighs nothing. The mage will know what to do with it. Take it to his gate. You keep it when you die."
+      "description": "You made this. It wants a lens, and the Auto-forge will do the rest. You keep it when you die."
     }
   },
   "ammo": {
@@ -257,28 +277,33 @@
       "name": "Iron Pickaxe",
       "bagSlots": 0,
       "pickTier": 2,
+      "ready": "Iron Pickaxe ready. You mine much faster now.",
       "description": "Permanent. You keep it when you die."
     },
     "darkIronPickaxe": {
       "name": "Dark Iron Pickaxe",
       "bagSlots": 0,
       "pickTier": 3,
+      "ready": "Dark Iron Pickaxe ready. You mine much faster now.",
       "description": "Permanent. You keep it when you die."
     },
     "fishingRod": {
       "name": "Fishing Rod",
       "bagSlots": 0,
+      "ready": "Fishing Rod ready. Try it at the stream or the pond.",
       "description": "Lets you fish in the stream and the pond. Permanent. You keep it when you die."
     },
     "thirstyFlask": {
       "name": "Thirsty Flask",
       "bagSlots": 0,
+      "ready": "Something in your camp smelled the mushrooms. You got a Thirsty Flask, which makes potions. Open it from your bag.",
       "description": "Feed it herbs and mushrooms, and it makes potions. Permanent. You keep it when you die."
     },
     "darkIronStopper": {
       "name": "Dark Iron Stopper",
       "bagSlots": 0,
       "potionPercent": 0.45,
+      "ready": "Dark Iron Stopper ready. Your potions are stronger now.",
       "description": "Keeps the good part in the Thirsty Flask. Permanent. You keep it when you die."
     },
     "sturdyPack": {
@@ -289,7 +314,14 @@
     "lantern": {
       "name": "Everburning Lantern",
       "bagSlots": 0,
-      "description": "Lights up the darkest places, and flares when you want it to. Permanent. You keep it when you die."
+      "ready": "The Everburning Lantern lights itself, and floats up beside you.",
+      "description": "Floats along beside you, and lights up the darkest places. Permanent. You keep it when you die."
+    },
+    "grapplingHook": {
+      "name": "Grappling Hook",
+      "bagSlots": 0,
+      "ready": "Grappling Hook ready. It holds, and so does the rope. There is a chasm in the mine to try it on.",
+      "description": "Dark iron on a silk rope. Gets you over the chasm in the old mine. Permanent. You keep it when you die."
     }
   }
 }

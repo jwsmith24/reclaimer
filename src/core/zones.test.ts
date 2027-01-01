@@ -86,13 +86,10 @@ describe('the gate', () => {
     expect(where()).toBe('shop');
   });
 
-  it('goes on to the volcano once the mage has his heartwood, in an old save too', () => {
-    game.state.stash.heartwood = 12;
-    game.state.quests.lens = 'active';
-    p().pos = { x: -1.7, z: 600.4 };
-    game.handle({ type: 'send', entityId: p().id, material: 'heartwood', count: 11 });
+  it('goes on to the volcano once the ogre is dead, in an old save too', () => {
     expect(game.state.flags.volcanoOpen).toBe(false);
-    game.handle({ type: 'send', entityId: p().id, material: 'heartwood', count: 1 });
+    const inside = game as unknown as { killEnemy(e: object, p: PlayerEntity): void };
+    inside.killEnemy(game.state.entities.ogre, p());
     expect(game.state.flags.volcanoOpen).toBe(true);
     const old = JSON.parse(JSON.stringify(game.save()));
     delete old.flags.volcanoOpen;

@@ -62,7 +62,7 @@ const ANVIL = new THREE.Vector3(0.7, 0.95, 0.1);
 /** From the end of the haft to its middle, and on to the head, in meters. */
 const HAFT = { end: 0.42, head: 0.27 };
 
-/** The mage's hammer hangs about beside the anvil until you forge something, and then comes down between your own blows. */
+/** The restless hammer hangs about beside the anvil until you forge something, and then comes down between your own blows. */
 function RestlessHammer({ yaw = 0, work }: StructureConfig) {
   const hammer = useRef<THREE.Group>(null);
   const { idle, turn, up, away, spin } = useMemo(() => {
@@ -101,7 +101,6 @@ function RestlessHammer({ yaw = 0, work }: StructureConfig) {
 }
 
 function Forge() {
-  const helped = useGame((s) => s.flags.orderFilled);
   const light = useRef<THREE.PointLight>(null);
   const coals = useRef<THREE.MeshBasicMaterial>(null);
   useFrame(({ clock }) => {
@@ -115,7 +114,7 @@ function Forge() {
     <>
       <Prop name="forge" />
       <Prop name="lump_anvil" />
-      {helped && <RestlessHammer {...config.zone.structures.find((s) => s.id === 'forge')!} />}
+      <RestlessHammer {...config.zone.structures.find((s) => s.id === 'forge')!} />
       {/* Embers between the coals in the hearth */}
       <mesh position={[-1.2, 0.525, -1.15]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.55, 14]} />

@@ -2,7 +2,7 @@
 //   npm run look                          every view
 //   npm run look -- crypt hero            only these
 //   npm run look -- --at 12,30,1.57       anywhere: x,z and which way to face
-// --gear wolfhide|iron, --hud, --phone, --bare (before anything is built), --filled (after the order)
+// --gear wolfhide|iron, --hud, --phone, --bare (before anything is built), --lantern
 import { parseArgs } from 'node:util';
 import type { DebugGearSet } from '../src/core/types';
 import zone from '../src/config/zone-forest.json' with { type: 'json' };
@@ -27,15 +27,20 @@ const VIEWS: Record<string, View> = {
   pond: { x: -62, z: 50, yaw: -Math.PI / 2, dist: 8, pitch: 0.35 },
   beck: { x: -69, z: 82, yaw: -1.1, dist: 7, pitch: 0.2 },
   forest: { x: 0, z: 14, dist: 9 },
-  ogre: { x: zone.ogre.x, z: zone.ogre.z - 9, dist: 9 },
+  ogre: { x: zone.ogre.x, z: zone.ogre.z - 9, pitch: 0.3, dist: 9 },
   crypt: { x: 55, z: 66, yaw: Math.PI / 2, dist: 9 },
-  insideCrypt: { x: 300, z: 13, pitch: 0.35, dist: 11 },
+  lair: { x: 300, z: 13, pitch: 0.35, dist: 11 },
+  altar: { x: 300, z: 37, pitch: 0.35, dist: 10 },
+  chasm: { x: -301, z: 46, pitch: 0.4, dist: 10 },
+  lairDoor: { x: -318, z: 21, yaw: -Math.PI / 2, pitch: 0.3, dist: 8 },
+  rockfall: { x: -297, z: 21.5, yaw: Math.PI / 2, pitch: 0.3, dist: 8 },
+  mineCamp: { x: -52, z: 112, pitch: 0.35, dist: 11 },
   insideMine: { x: -300, z: 17, pitch: 0.35, dist: 9 },
 };
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { at: { type: 'string' }, gear: { type: 'string' }, hud: { type: 'boolean' }, phone: { type: 'boolean' }, bare: { type: 'boolean' }, filled: { type: 'boolean' } },
+  options: { at: { type: 'string' }, gear: { type: 'string' }, hud: { type: 'boolean' }, phone: { type: 'boolean' }, bare: { type: 'boolean' }, lantern: { type: 'boolean' } },
 });
 const chosen = Object.entries(VIEWS).filter(([name]) => (positionals.length ? positionals.includes(name) : !values.at));
 const unknown = positionals.filter((name) => !VIEWS[name]);
@@ -47,10 +52,10 @@ if (values.at) {
 
 await studio(values, async (s) => {
   if (values.gear) await s.debug({ kind: 'equipSet', set: values.gear as DebugGearSet });
+  if (values.lantern) await s.debug({ kind: 'giveLantern' });
   // Wherever the first of them happens to grow
   const pine = await s.page.evaluate(() => (window.__reclaimer.game as unknown as { world: { trees: { x: number; z: number; heart?: boolean }[] } }).world.trees.find((t) => t.heart)!);
   Object.assign(VIEWS.heartwood, { x: pine.x, z: pine.z - 3 });
-  if (values.filled) await s.page.evaluate(() => void (window.__reclaimer.game.state.flags.orderFilled = true));
   for (const [name, view] of chosen) {
     await s.stand(view);
     // For the camera to arrive and what is new here to load.

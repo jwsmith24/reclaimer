@@ -3,7 +3,7 @@ import type { WareConfig } from '../../core/config';
 import type { BagSlot, DebugAction, DebugKey, Material, IngotId, PlayerEntity, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
 import { INGOTS, isFood, isGear, isMaterial, isStored, isSupply, isStory, isUpgrade, STORED } from '../../core/types';
 import { canWork, madeAtOnce } from '../../core/skills';
-import { holds, salvageOf, chestInReach, stockOf } from '../../core/interact';
+import { hasEnough, salvageOf, chestInReach, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { charted, FINDS, goalOf, isExplored, PLACES, useLostPacks, whereabouts } from '../chart';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -184,23 +184,23 @@ function StashPanel() {
   );
 }
 
-const statOf = (g: Wares, p: PlayerEntity) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? supplyStat(g, p) : g === 'lanternFrame' ? 'For the mage to put his lens in' : g === 'woodenHandle' ? 'For blades, axes and pickaxes' : g === 'heartwoodHandle' ? 'For the best blades and axes' : null);
+const statOf = (g: Wares, p: PlayerEntity) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? supplyStat(g, p) : g === 'lanternFrame' ? 'It wants the artificer’s lens' : g === 'silkRope' ? 'For a grappling hook' : g === 'woodenHandle' ? 'For blades, axes and pickaxes' : g === 'heartwoodHandle' ? 'For the best blades and axes' : null);
 
 /** What can be made here, one thing at a time, and what can be broken down. */
 function ShopPanel({ id }: { id: ShopId }) {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
   const shop = config.shops[id];
-  const makes = shop.makes.filter((w) => holds(w.when, s));
+  const { makes } = shop;
   const { name: skillName } = config.skills.skills[shop.skill];
   const chest = chestInReach(p, id, world);
   /** Worn or carried. What is lost with a pack loses its tick, since it wants making again. */
   const has = (g: Wares) => (isUpgrade(g) ? p.upgrades.includes(g) : isGear(g) ? Object.values(p.equipment).includes(g) || p.bag.some((x) => x?.item === g) : isStory(g) && p.bag.some((x) => x?.item === g));
   const stateOf = (w: WareConfig) => {
     // Upgrades are one of a kind.
-    if ((isUpgrade(w.output) || isStory(w.output)) && has(w.output)) return 'owned';
+    if (hasEnough(p, w.output)) return 'owned';
     if ((w.tier ?? 1) > s.forgeTier || !canWork(p, shop, w, config)) return 'locked';
-    return Object.entries(w.input).every(([m, n]) => stockOf(s, p, m as Material, chest) >= n) ? 'ready' : 'short';
+    return (w.takes ?? []).every(has) && Object.entries(w.input).every(([m, n]) => stockOf(s, p, m as Material, chest) >= n) ? 'ready' : 'short';
   };
   // Opens on the best of what can be made now.
   const [chosen, choose] = useState(() => ([...makes].reverse().find((w) => stateOf(w) === 'ready') ?? makes.find((w) => stateOf(w) === 'short') ?? makes[0]).output);
@@ -245,6 +245,14 @@ function ShopPanel({ id }: { id: ShopId }) {
           </div>
         </div>
         <ul className="ware-cost">
+          {state !== 'owned' &&
+            w.takes?.map((k) => (
+              <li key={k} className={has(k) ? 'ok' : 'short'}>
+                <span className="ware-icon">{MAT_ICON[k]}</span>
+                <span>{MAT_NAME[k]}</span>
+                <span className="dim">{has(k) ? 'you have it' : k === 'lens' ? 'in the strongbox by the mine' : 'made here'}</span>
+              </li>
+            ))}
           {(Object.entries(w.input) as [Material, number][]).map(([m, need]) => {
             const have = stockOf(s, p, m, chest);
             return (
@@ -275,7 +283,7 @@ function ShopPanel({ id }: { id: ShopId }) {
               close();
             }}
           >
-            {state === 'owned' ? 'Owned' : state === 'locked' ? (w.tier ? `Needs tier ${w.tier}` : `Requires ${skillName} ${w.level}`) : state === 'short' ? 'Need more materials' : has(chosen) ? `${verb} another` : verb}
+            {state === 'owned' ? 'Owned' : state === 'locked' ? (w.tier ? `Needs tier ${w.tier}` : `Requires ${skillName} ${w.level}`) : state === 'short' ? w.takes ? 'Something is missing' : 'Need more materials' : has(chosen) ? `${verb} another` : verb}
           </button>
         </div>
       </div>
@@ -293,7 +301,7 @@ function TierUpgrade({ shop: id }: { shop: ShopId }) {
   const cost = shop.tiers![s.forgeTier];
   if (!cost) return null;
   const tier = s.forgeTier + 1;
-  const brings = shop.makes.filter((w) => w.tier === tier && holds(w.when, s)).map((w) => MAT_NAME[w.output]);
+  const brings = shop.makes.filter((w) => w.tier === tier).map((w) => MAT_NAME[w.output]);
   const short = Object.entries(cost).some(([m, n]) => stockOf(s, p, m as Material) < n);
   return (
     <div className="tier-up">
@@ -534,50 +542,6 @@ function GatePanel() {
   );
 }
 
-/** What the mage has asked for, and what he has had so far. */
-function OrderPanel() {
-  const s = useGame((x) => x);
-  const { lines, thanks } = config.zone.order;
-  const done = lines.every((l) => (s.sent[l.material] ?? 0) >= l.count);
-  return (
-    <Modal title={config.zone.shop.mage.name} onClose={close}>
-      <p className="clue-text">{done ? thanks : '“Give me what you have now, and the rest when you find it.”'}</p>
-      {lines.map(({ material, count, where, reward }) => {
-        const sent = s.sent[material] ?? 0;
-        const all = Math.min(stockOf(s, localPlayer(s)!, material), count - sent);
-        const send = (n: number) => sendIntent({ type: 'send', material, count: n });
-        return (
-          <section key={material} className={`order-line ${sent >= count ? 'done' : ''}`}>
-            <span className="ware-icon">{MAT_ICON[material]}</span>
-            <div className="order-says">
-              <div className="ware-title">{MAT_NAME[material]}</div>
-              {sent < count && <div className="hint">{where}</div>}
-              <div className="hint first">
-                {sent < count ? 'Reward' : 'You got'}: {reward}
-              </div>
-              <div className="bar wo">
-                <div className="bar-fill" style={{ width: `${(sent / count) * 100}%` }} />
-                <div className="bar-text">
-                  {sent} of {count}
-                </div>
-              </div>
-              {sent < count && (
-                <div className="buttons row">
-                  <button className="primary" disabled={!all} aria-label={all ? `Give ${all > 1 ? 'all ' : ''}${all} ${MAT_NAME[material]}` : undefined} onClick={() => send(all)}>
-                    {all > 1 ? `Give all ${all}` : all ? 'Give 1' : 'None to give'}
-                  </button>
-                  {all > 1 && <button onClick={() => send(1)}>Give one</button>}
-                </div>
-              )}
-            </div>
-          </section>
-        );
-      })}
-      {!done && <p className="hint">Includes what is in your chest. Keep some if you want to make better tools.</p>}
-    </Modal>
-  );
-}
-
 export function StructurePanels() {
   const panel = useUi((u) => u.panel);
   if (!panel) return null;
@@ -585,7 +549,6 @@ export function StructurePanels() {
   if (panel.kind === 'stash') return <StashPanel />;
   if (panel.kind === 'campfire') return <CampfirePanel />;
   if (panel.kind === 'site') return <SitePanel id={panel.structureId} />;
-  if (panel.kind === 'order') return <OrderPanel />;
   if (panel.kind === 'gate') return <GatePanel />;
   if (panel.kind === 'map') return <MapTablePanel />;
   if (panel.kind === 'shop' && panel.structureId === 'smelter') return <SmelterPanel />;
@@ -847,8 +810,9 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
       ['Open the mine', { kind: 'openMine' }],
       ['Open the gate to the volcano', { kind: 'openVolcano' }],
       ['Give the lens', { kind: 'giveLens' }],
-      ['Give the chain', { kind: 'giveChain' }],
       ['Give the lantern', { kind: 'giveLantern' }],
+      ['Give the grappling hook', { kind: 'giveHook' }],
+      ['Give blasting powder', { kind: 'givePowder' }],
       ['Kill target', { kind: 'killTarget' }],
       ['Full heal, reset cooldowns', { kind: 'fullHeal' }],
     ],
@@ -862,9 +826,10 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
       ['Goblin clearing', { kind: 'teleport', to: 'clearing' }],
       ['Spider rocks', { kind: 'teleport', to: 'spiderRocks' }],
       ['Raiders', { kind: 'teleport', to: 'raiders' }],
-      ['Crypt door', { kind: 'teleport', to: 'crypt' }],
-      ['Inside crypt', { kind: 'teleport', to: 'insideCrypt' }],
-      ['Wraith', { kind: 'teleport', to: 'wraith' }],
+      ['Mine camp', { kind: 'teleport', to: 'mine' }],
+      ['Goblin lair', { kind: 'teleport', to: 'insideLair' }],
+      ['Shaman', { kind: 'teleport', to: 'shaman' }],
+      ['Chasm', { kind: 'teleport', to: 'chasm' }],
       ['Ogre', { kind: 'teleport', to: 'ogre' }],
       ['Inside mine', { kind: 'teleport', to: 'insideMine' }],
       ['Dark iron', { kind: 'teleport', to: 'veins' }],
@@ -1002,6 +967,7 @@ export function HelpPanel() {
             ['1 – 5', 'Abilities'],
             ['6 / 7', 'Drink a potion, once you have some'],
             ['Q', 'Swap blade and bow'],
+            ['R', 'Light a powder keg, once you have some'],
             ['T', 'Waystone, once you have it'],
             ['E / Shift+E', 'Use nearest / loot all'],
             ['Esc', 'Cancel or close'],

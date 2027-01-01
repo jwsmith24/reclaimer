@@ -115,9 +115,14 @@ export class Play {
     await expect(this.page.locator('.intro')).toHaveCount(0);
   }
 
+  /** Something in the open machine, by exactly what it is called: there is an Iron Blade in every Dark Iron Blade. */
+  ware(name: string) {
+    return this.modal.locator('.ware').filter({ has: this.page.locator('.ware-name').getByText(name, { exact: true }) });
+  }
+
   /** Picks something in the open machine and makes it. */
   async make(name: string) {
-    await this.press(this.modal.locator('.ware', { hasText: name }));
+    await this.press(this.ware(name));
     await this.press(this.modal.getByRole('button', { name: new RegExp(`^(Make|Brew) ${name}`) }));
   }
 

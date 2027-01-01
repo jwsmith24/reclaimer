@@ -229,6 +229,30 @@ const bottle = (fill: string, light: string) =>
     </g>,
   );
 /** Its throat open, and always thirsty. */
+export const RopeIcon = draw(
+  <g fill="none" stroke="#d9dde2" strokeWidth="2.2">
+    <ellipse cx="12" cy="9" rx="8.4" ry="4" />
+    <ellipse cx="12" cy="12.4" rx="8.4" ry="4" />
+    <ellipse cx="12" cy="15.8" rx="8.4" ry="4" />
+    <path d="M12 8.6 L18.6 21.6" stroke="#aab2ba" />
+  </g>,
+);
+export const HookIcon = draw(
+  <g fill="none" strokeLinecap="round">
+    <path d="M12 12.6 Q9 6 12.4 1.8" stroke="#d9dde2" strokeWidth="1.6" />
+    <path d="M12 12 V20.6 M12 20.6 Q4.6 20 4.4 12.8 L7 15 M12 20.6 Q19.4 20 19.6 12.8 L17 15" stroke="#23160c" strokeWidth="4" />
+    <path d="M12 12 V20.6 M12 20.6 Q4.6 20 4.4 12.8 L7 15 M12 20.6 Q19.4 20 19.6 12.8 L17 15" stroke="#5d74a8" strokeWidth="2.2" />
+  </g>,
+);
+/** With its fuse burning. */
+export const KegIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M6.5 8.5 H17.5 Q19.6 15 17.5 21.5 H6.5 Q4.400 15 6.5 8.5 Z" fill="#8a5a30" />
+    <path d="M5.6 12 H18.4 M5.6 18 H18.4" stroke="#3a3c42" strokeWidth="1.8" />
+    <path d="M12 8.5 Q12 4.8 15.6 4.600" stroke="#cbb890" strokeWidth="1.4" fill="none" />
+    <circle cx="17" cy="4" r="1.9" fill="#ffb040" stroke="none" />
+  </g>,
+);
 export const FlaskIcon = draw(
   <g stroke={INK} strokeWidth="0.9">
     <path d="M7.8 2.4 Q12 4 16.2 2.4 Q14.4 4.6 14.2 8.6 Q21.4 12 21.4 17 Q21.2 21.6 12 21.6 Q2.8 21.6 2.6 17 Q2.6 12 9.8 8.6 Q9.6 4.6 7.8 2.4 Z" fill="#b9c4c2" />
@@ -607,27 +631,6 @@ export function LanternIcon() {
       <rect x="8" y="9" width="8" height="10" fill="#ffb845" opacity="0.5" />
       <path d="M12 10.5 C14.6 13.4 14.2 17 12 17 C9.8 17 9.4 13.4 12 10.5" fill="#ffe9a8" />
       <path d="M8 9 V19 M16 9 V19" stroke="#6f675b" strokeWidth="1.6" />
-    </svg>
-  );
-}
-
-export function FlashIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M12 1.5 V5 M12 19 V22.5 M1.5 12 H5 M19 12 H22.5 M4.6 4.6 L7 7 M17 17 L19.4 19.4 M19.4 4.6 L17 7 M7 17 L4.6 19.4" stroke="#ffc65c" strokeWidth="1.9" strokeLinecap="round" />
-      <circle cx="12" cy="12" r="4.6" fill="#fff0bf" stroke="#ffb845" strokeWidth="1.4" />
-    </svg>
-  );
-}
-
-export function ChainIcon() {
-  return (
-    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <g fill="none" stroke="#9fd0e6" strokeWidth="2.1">
-        <rect x="2.6" y="4" width="8.4" height="5" rx="2.5" transform="rotate(45 6.8 6.5)" />
-        <rect x="7.8" y="9.3" width="8.4" height="5" rx="2.5" transform="rotate(45 12 11.8)" />
-        <rect x="13" y="14.6" width="8.4" height="5" rx="2.5" transform="rotate(45 17.2 17.1)" />
-      </g>
     </svg>
   );
 }

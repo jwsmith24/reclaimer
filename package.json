@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "look": "node tools/look.ts",
+    "cost": "node tools/cost.ts",
     "moves": "node tools/moves.ts",
     "model": "node tools/model.ts",
     "work": "node tools/work.ts",

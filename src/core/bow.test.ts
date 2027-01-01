@@ -176,14 +176,11 @@ describe('the mine', () => {
     return s;
   };
 
-  it('stays shut until the ogre is dead, then lets you in and out', () => {
+  it('lets anybody in, lantern or not, and out again', () => {
     const { game, advance, stand, use, p } = setup();
     const { door } = game.cfg.zone.mine;
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') e.state = 'dead';
     stand(door.x, door.z - 3);
-    use('mine-door');
-    expect(errors(game.drainEvents())).toEqual([door.lockedMessage]);
-    game.state.flags.ogreDefeated = true;
     use('mine-door');
     advance(1300);
     expect(game.world.below(p.pos)).toBe('mine');
@@ -198,7 +195,9 @@ describe('the mine', () => {
     const free = (q: { x: number; z: number }, r: number) => dist(game.world.resolve(q, r), q) < 0.01;
     expect(free(entry, 0.5)).toBe(true);
     for (const s of spiders) expect(free(s, 0.8)).toBe(true);
-    for (const n of [...nodes, ...cocoons]) expect(rooms.some((r) => n.x >= r.minX && n.x <= r.maxX && n.z >= r.minZ && n.z <= r.maxZ)).toBe(true);
+    // One of its veins is behind the altar in the lair.
+    const all = [...rooms, ...game.cfg.zone.lair.interior.rooms];
+    for (const n of [...nodes, ...cocoons]) expect(all.some((r) => n.x >= r.minX && n.x <= r.maxX && n.z >= r.minZ && n.z <= r.maxZ)).toBe(true);
     for (const n of nodes) {
       const spots = Array.from({ length: 16 }, (_, i) => ({ x: n.x + Math.sin(i * 0.393) * 2.4, z: n.z + Math.cos(i * 0.393) * 2.4 }));
       expect(spots.some((q) => free(q, 0.5))).toBe(true);

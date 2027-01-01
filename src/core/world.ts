@@ -8,7 +8,7 @@ export interface Circle {
   x: number;
   z: number;
   r: number;
-  /** The thing in the shop it belongs to. Nothing is in the way until that has been built. */
+  /** The thing it belongs to. Nothing is in the way until that has been built, or once it is gone. */
   of?: string;
 }
 
@@ -130,7 +130,7 @@ export class World {
   constructor(zone: ZoneConfig, jobs: JobConfig[] = []) {
     this.zone = zone;
     const { town } = zone;
-    this.walkable = [zone.forest, town, town.pass, zone.shop.room, ...zone.crypt.interior.rooms, ...zone.mine.interior.rooms];
+    this.walkable = [zone.forest, town, town.pass, zone.shop.room, ...zone.lair.interior.rooms, ...zone.mine.interior.rooms];
     const { shift, ledge, apron, crater, nodes: veins } = zone.volcano;
     this.rim = [town, ledge];
     this.walkable.push(...[...this.rim, apron].map((r) => moved(r, shift)));
@@ -150,14 +150,14 @@ export class World {
       if (s.structure === 'tent') this.circles.push({ x: s.x, z: s.z, r: 1.4 });
       if (s.structure === 'map') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
     }
-    const { bank, interior } = zone.crypt;
-    this.boxes.push(...bank);
+    const { interior } = zone.lair;
+    this.boxes.push(...zone.crypt.bank, { ...zone.mine.interior.rockfall.solid, of: 'rockfall' });
     this.circles.push({ x: zone.strongbox.x, z: zone.strongbox.z, r: 0.8 });
     for (const p of interior.pillars) this.circles.push({ x: p.x, z: p.z, r: 0.6 });
     // The foot of a slide is shallow enough to walk on.
     for (const p of interior.rubble) this.circles.push({ x: p.x, z: p.z, r: p.look === 'slide' ? p.r * 0.7 : p.r });
     for (const f of interior.braziers) for (const s of [-1, 1]) this.circles.push({ x: f.x + s * f.side, z: f.z, r: 0.4 });
-    this.boxes.push({ minX: interior.tomb.x - 1, maxX: interior.tomb.x + 1, minZ: interior.tomb.z - 1.6, maxZ: interior.tomb.z + 1.6 });
+    this.boxes.push({ minX: interior.altar.x - 1, maxX: interior.altar.x + 1, minZ: interior.altar.z - 1.6, maxZ: interior.altar.z + 1.6 });
     const mine = zone.mine.interior;
     for (const p of mine.props) this.circles.push({ x: p.x, z: p.z, r: 0.35 });
     this.circles.push(...zone.spiderRocks.solid);
@@ -370,7 +370,7 @@ export class World {
     // Level ground at the crypt's door, and a hillside that has slid down over the rest of it.
     const b = this.zone.crypt.building;
     const d = Math.hypot(x - b.x, z - b.z);
-    const hills = this.hillsAt(x, z);
+    const hills = this.hillsAt(x, z) + this.craterAt(x, z);
     if (d > 24) {
       const s = this.toStream({ x, z });
       return s ? Math.min(hills, s.level - BED + (hills - s.level + BED) * smoothstep(0.7, VALLEY, s.gap)) : hills;
@@ -378,6 +378,16 @@ export class World {
     const floor = this.hillsAt(b.x - 6, b.z);
     const slide = 8.5 * smoothstep(b.x - 4.2, b.x + 4.5, x + 0.8 * Math.sin(z * 0.9)) * (1 - smoothstep(6, 19, Math.abs(z - b.z)));
     return hills + (floor - hills) * (1 - smoothstep(6.5, 14, d)) + slide;
+  }
+
+  /** A dish with a low rim. */
+  private craterAt(x: number, z: number): number {
+    for (const { crater: c } of this.zone.camps) {
+      if (!c) continue;
+      const t = Math.hypot(x - c.x, z - c.z) / c.r;
+      if (t < 1.5) return 0.16 * smoothstep(0.5, 1, t) * (1 - smoothstep(1, 1.5, t)) - 0.6 * (1 - smoothstep(0.1, 1, t));
+    }
+    return 0;
   }
 
   private hillsAt(x: number, z: number): number {
@@ -428,9 +438,9 @@ export class World {
 
   shiftAt = (p: Vec2) => this.shiftOf(this.zoneAt(p));
 
-  /** Which place with a roof over it this is in, if any. The crypt's rooms lie well west of anything else, the mine's well east, and the shop well north. */
+  /** Which place with a roof over it this is in, if any. The lair's rooms lie well west of anything else, the mine's well east, and the shop well north. */
   inside(p: Vec2): Inside | null {
-    return p.x > 200 ? 'crypt' : p.x < -200 ? 'mine' : p.z > 400 ? 'shop' : null;
+    return p.x > 200 ? 'lair' : p.x < -200 ? 'mine' : p.z > 400 ? 'shop' : null;
   }
 
   /** The same, for only the dark ones under the ground. */
@@ -549,10 +559,10 @@ export class World {
 
   /** Name of the closest named area, to say where something is. */
   nearestAreaName(p: Vec2): string {
-    const { crypt, mine, volcano, areas } = this.zone;
+    const { crypt, lair, mine, volcano, areas } = this.zone;
     const below = this.below(p);
     if (this.inShop(p)) return this.zone.shop.name;
-    if (below) return below === 'crypt' ? `the tombs under ${crypt.name}` : `the tunnels of ${mine.name}`;
+    if (below) return below === 'lair' ? lair.name : `the tunnels of ${mine.name}`;
     if (this.zoneAt(p) === 'volcano') return volcano.name;
     let best = areas[0];
     for (const a of [...areas, { ...crypt.door, name: crypt.name }]) if (dist(a, p) < dist(best, p)) best = a;

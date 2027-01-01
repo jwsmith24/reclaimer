@@ -4,8 +4,7 @@
     "x": -55,
     "z": 147.2,
     "name": "Mine Mouth",
-    "openSeconds": 1.2,
-    "lockedMessage": "The ogre blocks the way in. Kill it first."
+    "openSeconds": 1.2
   },
   "interior": {
     "rooms": [
@@ -37,7 +36,19 @@
         "minX": -313,
         "maxX": -289,
         "minZ": 40,
-        "maxZ": 62
+        "maxZ": 50
+      },
+      {
+        "minX": -313,
+        "maxX": -289,
+        "minZ": 57,
+        "maxZ": 80
+      },
+      {
+        "minX": -292,
+        "maxX": -279,
+        "minZ": 18.6,
+        "maxZ": 24.4
       }
     ],
     "entry": {
@@ -76,11 +87,11 @@
       },
       {
         "x": -306,
-        "z": 55.5
+        "z": 66
       },
       {
         "x": -296,
-        "z": 55.5
+        "z": 66
       }
     ],
     "cocoons": [
@@ -92,18 +103,18 @@
       },
       {
         "x": -310.6,
-        "z": 58.5,
+        "z": 48.2,
         "r": 0.6,
         "stands": true
       },
       {
         "x": -291.4,
-        "z": 58.8,
+        "z": 48.4,
         "r": 0.6
       },
       {
         "x": -307.4,
-        "z": 60.4,
+        "z": 42,
         "r": 0.5
       },
       {
@@ -126,8 +137,8 @@
       },
       {
         "type": "darkIron",
-        "x": -322.4,
-        "z": 20
+        "x": 300,
+        "z": 50.2
       },
       {
         "type": "richOre",
@@ -141,23 +152,23 @@
       },
       {
         "type": "darkIron",
-        "x": -290.6,
-        "z": 51
+        "x": -291,
+        "z": 63
       },
       {
         "type": "darkIron",
-        "x": -311.5,
-        "z": 51.5
+        "x": -311,
+        "z": 66
       },
       {
         "type": "darkIron",
-        "x": -303.5,
-        "z": 60.5
+        "x": -305.5,
+        "z": 78
       },
       {
         "type": "darkIron",
-        "x": -298.4,
-        "z": 60.6
+        "x": -296,
+        "z": 78
       },
       {
         "type": "glowcap",
@@ -166,8 +177,8 @@
       },
       {
         "type": "glowcap",
-        "x": -292.3,
-        "z": 21.5
+        "x": -294,
+        "z": 17
       },
       {
         "type": "glowcap",
@@ -181,8 +192,23 @@
       },
       {
         "type": "glowcap",
-        "x": -301,
-        "z": 61.6
+        "x": -301.5,
+        "z": 76.5
+      },
+      {
+        "type": "richOre",
+        "x": -281,
+        "z": 20.2
+      },
+      {
+        "type": "richOre",
+        "x": -280.6,
+        "z": 23.6
+      },
+      {
+        "type": "darkIron",
+        "x": -285.5,
+        "z": 19.6
       }
     ],
     "spiders": [
@@ -216,14 +242,44 @@
       },
       {
         "x": -308,
-        "z": 54,
+        "z": 47.4,
         "yaw": 2.2
       },
       {
-        "x": -297.5,
-        "z": 56.5,
-        "yaw": 3.1
+        "x": -284,
+        "z": 21.5,
+        "yaw": -1.57
       }
-    ]
+    ],
+    "chasm": {
+      "minX": -313,
+      "maxX": -289,
+      "minZ": 50,
+      "maxZ": 57,
+      "near": {
+        "x": -301,
+        "z": 49.3
+      },
+      "far": {
+        "x": -301,
+        "z": 57.7
+      },
+      "name": "Chasm",
+      "crossSeconds": 1.8,
+      "lockedMessage": "Too far to jump. It wants a rope, with something on the end that holds."
+    },
+    "rockfall": {
+      "x": -291.4,
+      "z": 21.5,
+      "name": "Rockfall",
+      "solid": {
+        "minX": -292,
+        "maxX": -290.4,
+        "minZ": 18,
+        "maxZ": 25
+      },
+      "lockedMessage": "A pickaxe won’t move this. Something louder might.",
+      "opened": "The rockfall is gone. There is a tunnel behind it that nobody has been in for a long time."
+    }
   }
 }

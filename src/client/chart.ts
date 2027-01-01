@@ -1,9 +1,9 @@
 // The map of the Reach. Walking lifts the haze from it, and marks what is there: the names of places, and what is to be
 // had at them. Shared by the map (M) and the one on the table in the shop.
 import { useMemo } from 'react';
-import type { BagEntity, GameState, ItemId, Material, Vec2 } from '../core/types';
+import type { BagEntity, GameState, Material, Vec2 } from '../core/types';
 import { stockOf } from '../core/interact';
-import { nextTalk, underWay } from '../core/quests';
+import { stageOf } from '../core/story';
 import { direction, dist } from '../core/world';
 import { config, gameStore, localPlayer, useGame, world } from './store';
 
@@ -50,43 +50,56 @@ export interface Goal {
 export function goalOf(s: GameState): Goal | null {
   const p = localPlayer(s);
   if (!p) return null;
-  const talk = nextTalk(s, p, config);
-  // One thing at a time: whatever he is to hear about comes first.
-  if (talk) return { at: s.entities.mage.pos, title: talk.what === 'handIn' ? config.quests[talk.quest].title : 'The Mage', step: talk.what === 'handIn' ? 'Done. Talk to the mage' : 'Talk to the mage. He has something for you', near: 3 };
-  const q = underWay(s);
-  if (!q) return null;
-  const { title } = config.quests[q];
+  const stage = stageOf(s, p);
+  const title = 'A Light in the Dark';
   const costOf = (id: string) => zone.structures.find((x) => x.id === id)!.build!.cost;
   const lacks = (needs: Partial<Record<Material, number>>, where: Partial<Record<Material, string>>) =>
     (Object.entries(needs) as [Material, number][]).flatMap(([m, n]) => (stockOf(s, p, m) < n ? [`${m === 'ore' ? 'Ore' : 'Wood'} ${stockOf(s, p, m)}/${n}, ${where[m]}`] : [])).join('. ');
-  if (q === 'lens') {
-    // The ore is on the way to being able to face the goblins, so that comes first. Whoever goes to them first is not stopped.
-    const has = (item: ItemId) => p.bag.some((x) => x?.item === item);
-    if (!has('lanternFrame')) {
-      const { smelter, forge } = s.entities;
-      const toBuild = (e: typeof forge) => e.type === 'structure' && !!e.unbuilt;
-      const { queue, ready } = s.smelter;
-      const each = config.shops.smelter.makes.find((w) => w.output === 'ironIngot')!.input.ore!;
-      const ingots = (toBuild(forge) ? costOf('forge').ironIngot! : 0) + config.shops.forge.makes.find((w) => w.output === 'lanternFrame')!.input.ironIngot!;
-      const have = stockOf(s, p, 'ironIngot');
-      const left = Math.max(0, ingots - have - queue.ironIngot - ready.ironIngot);
-      // Enough for all of it at once, to save the walk
-      const needs = {
-        ore: (toBuild(smelter) ? costOf('smelter').ore! : 0) + left * each,
-        wood: (toBuild(smelter) ? costOf('smelter').wood! : 0) + (toBuild(forge) ? costOf('forge').wood! : 0),
-      };
-      const short = lacks(needs, { ore: 'from the spider rocks', wood: 'from young pines' });
-      if (stockOf(s, p, 'ore') < needs.ore) return { at: zone.spiderRocks, title, step: short, near: 14 };
-      if (short) return { at: smelter.pos, title, step: short, near: Infinity };
-      if (toBuild(smelter)) return { at: smelter.pos, title, step: 'Build the Smelter in your camp', near: 4 };
-      if (left) return { at: smelter.pos, title, step: 'Put your ore in the Smelter', near: 4 };
-      if (have < ingots) return { at: smelter.pos, title, step: have + ready.ironIngot >= ingots ? 'Collect your ingots from the Smelter' : 'The Smelter is working on your ingots', near: 4 };
-      return { at: forge.pos, title, step: toBuild(forge) ? 'Build the Auto-forge in your camp' : 'Make a Lantern Frame at the Auto-forge', near: 4 };
-    }
-    return { at: zone.camps[0], title, step: 'Kill everyone in the goblins’ camp to get the lens back', near: 16 };
+  // The ore is on the way to being able to face the goblins, so that comes first. Whoever goes to them first is not stopped.
+  if (stage === 'frame') {
+    const { smelter, forge } = s.entities;
+    const toBuild = (e: typeof forge) => e.type === 'structure' && !!e.unbuilt;
+    const { queue, ready } = s.smelter;
+    const each = config.shops.smelter.makes.find((w) => w.output === 'ironIngot')!.input.ore!;
+    const ingots = (toBuild(forge) ? costOf('forge').ironIngot! : 0) + config.shops.forge.makes.find((w) => w.output === 'lanternFrame')!.input.ironIngot!;
+    const have = stockOf(s, p, 'ironIngot');
+    const left = Math.max(0, ingots - have - queue.ironIngot - ready.ironIngot);
+    // Enough for all of it at once, to save the walk
+    const needs = {
+      ore: (toBuild(smelter) ? costOf('smelter').ore! : 0) + left * each,
+      wood: (toBuild(smelter) ? costOf('smelter').wood! : 0) + (toBuild(forge) ? costOf('forge').wood! : 0),
+    };
+    const short = lacks(needs, { ore: 'from the spider rocks', wood: 'from young pines' });
+    if (stockOf(s, p, 'ore') < needs.ore) return { at: zone.spiderRocks, title, step: short, near: 14 };
+    if (short) return { at: smelter.pos, title, step: short, near: Infinity };
+    if (toBuild(smelter)) return { at: smelter.pos, title, step: 'Build the Smelter in your camp', near: 4 };
+    if (left) return { at: smelter.pos, title, step: 'Put your ore in the Smelter', near: 4 };
+    if (have < ingots) return { at: smelter.pos, title, step: have + ready.ironIngot >= ingots ? 'Collect your ingots from the Smelter' : 'The Smelter is working on your ingots', near: 4 };
+    return { at: forge.pos, title, step: toBuild(forge) ? 'Build the Auto-forge in your camp' : 'Make a Lantern Frame at the Auto-forge', near: 4 };
   }
-  const w = s.entities.wraith;
-  return { at: zone.crypt.door, title, step: w?.type === 'enemy' && w.state === 'dead' ? 'Take the chain the wraith wore' : 'Flash the lantern (R) at the wraith, then strike', near: 8 };
+  if (stage === 'lens') {
+    const { scoutNote } = s.flags;
+    const mine = zone.camps.find((c) => c.id === 'mine')!;
+    if (p.bag.some((x) => x?.item === 'mineKey')) return { at: s.entities.strongbox.pos, title, step: 'Open the strongbox with Skarn’s key', near: 4 };
+    // The scouts are only there to say where to go. Whoever finds the mine first has no need of them.
+    if (!scoutNote && dist(p.pos, mine) > 30) return { at: zone.camps[0], title, step: 'The goblins have the artificer’s lens. Start with the scouts in their clearing', near: 16 };
+    return { at: mine, title, step: 'Take the key to the strongbox from Skarn, outside the old mine', near: 16 };
+  }
+  if (stage === 'lantern') return { at: s.entities.forge.pos, title, step: 'Make the Everburning Lantern at the Auto-forge', near: 4 };
+  const mine = 'The Old Mine';
+  if (stage === 'lair') return { at: zone.mine.door, title: mine, step: world.below(p.pos) ? 'Find the altar the goblins built, in their lair off the side of the mine' : 'Go down into the dark with your lantern', near: 6 };
+  if (stage === 'hook') {
+    const { forge } = s.entities;
+    const rope = stockOf(s, p, 'silkRope');
+    const { silk } = config.shops.stitcher.makes.find((w) => w.output === 'silkRope')!.input;
+    const ingots = config.shops.forge.makes.find((w) => w.output === 'grapplingHook')!.input.darkIronIngot!;
+    if (!rope && stockOf(s, p, 'silk') < silk!) return { at: zone.spiderRocks, title: mine, step: `Silk ${stockOf(s, p, 'silk')}/${silk}, from spiders, for a rope`, near: 14 };
+    if (!rope) return { at: s.entities.stitcher.pos, title: mine, step: 'Spin a Silk Rope at the Stitcher', near: 4 };
+    if (stockOf(s, p, 'darkIronIngot') < ingots) return { at: s.entities.smelter.pos, title: mine, step: 'Smelt your dark iron', near: 4 };
+    return { at: forge.pos, title: mine, step: 'Make a Grappling Hook at the Auto-forge', near: 4 };
+  }
+  if (stage === 'chasm') return { at: zone.mine.door, title: mine, step: 'Cross the chasm in the mine, and see what is on the other side', near: 6 };
+  return null;
 }
 
 /** What to make for to get there: the place itself, or the gate, if it is on the far side of that. */

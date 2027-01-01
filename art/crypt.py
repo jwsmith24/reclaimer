@@ -2,7 +2,7 @@
 
     uv run --python 3.13 --with bpy==5.3.1 --with numpy art/crypt.py
 
-Writes public/models/crypt/*.glb. The rooms come from src/config/crypt.json, so run this again
+Writes public/models/crypt/*.glb. The rooms come from src/config/lair.json, so run this again
 after moving a wall there. Same rules as the outpost: meters, vertex colors, seeded.
 """
 import json
@@ -16,6 +16,8 @@ from kit import MOSS, UP, Builder, boulder, compact, mix, of, out_dir, shade
 
 OUT = out_dir("crypt")
 CFG = json.load(open("src/config/crypt.json"))
+# The goblins live in the rooms now.
+CFG["interior"] = json.load(open("src/config/lair.json"))["interior"]
 
 STONE = of("stone", (0.150, 0.150, 0.146))
 PALE = of("stone", (0.225, 0.218, 0.200))

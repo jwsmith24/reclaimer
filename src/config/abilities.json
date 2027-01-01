@@ -66,22 +66,10 @@
       "range": 3.5,
       "needsTarget": true
     },
-    "flash": {
-      "name": "Lantern Flash",
-      "key": "R",
-      "upgrade": "lantern",
-      "description": "The lantern flares. The dead within 9 m reel for 3 seconds, and for 5 seconds a wraith is solid enough to hurt.",
-      "energyCost": 0,
-      "castTime": 0,
-      "offGcd": true,
-      "cooldown": 12,
-      "flashRadius": 9,
-      "needsTarget": false
-    },
     "waystone": {
       "name": "Waystone",
       "key": "T",
-      "description": "Takes you to the mage’s shop from anywhere, even underground. Use it again there to go back to where you were. Moving or taking damage stops it.",
+      "description": "Takes you to your camp from anywhere, even underground. Use it again there to go back to where you were. Moving or taking damage stops it.",
       "energyCost": 0,
       "castTime": 3,
       "channel": true,

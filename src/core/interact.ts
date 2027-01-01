@@ -3,8 +3,8 @@
 // prompt always names the thing E would use.
 import type { GameConfig } from './config';
 import { bagCount } from './bag';
-import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, ShopId, Vec2, When } from './types';
-import { isGear, isPlant, isRelic } from './types';
+import type { AbilityId, EnemyEntity, Entity, GameState, ItemId, Material, PlayerEntity, ShopId, Vec2, Wares } from './types';
+import { isGear, isPlant, isRelic, isStory, isUpgrade } from './types';
 import { axeTier } from './skills';
 import { dist, isFacing, type World } from './world';
 
@@ -67,10 +67,10 @@ export const stockOf = (state: Pick<GameState, 'stash'>, p: PlayerEntity, m: Mat
 /** Whether what is made there can use what is in the chest. The flask goes everywhere with you, and the chest doesn't. */
 export const chestInReach = (p: PlayerEntity, at: ShopId, world: World) => at !== 'flask' || world.inCamp(p.pos);
 
-/** Whether something that depends on what has happened so far holds. */
-export const holds = (when: When | undefined, s: Pick<GameState, 'flags' | 'quests'>): boolean => (!when?.quest || s.quests[when.quest] === 'active') && (when?.flags ?? []).every((f) => s.flags[f]) && !(when?.unless ?? []).some((f) => s.flags[f]);
-
 export const hasLens = (p: PlayerEntity) => p.bag.some((s) => s?.item === 'lens');
+/** Whether there is no use for another: some things are one of a kind, and the frame goes into the lantern. */
+export const hasEnough = (p: PlayerEntity, w: Wares) =>
+  (isUpgrade(w) && p.upgrades.includes(w)) || (isStory(w) && p.bag.some((s) => s?.item === w)) || (w === 'lanternFrame' && p.upgrades.includes('lantern'));
 /** True when the key to the miners' strongbox is in the bag. */
 export const hasStrongboxKey = (p: PlayerEntity) => p.bag.some((s) => s?.item === 'mineKey');
 

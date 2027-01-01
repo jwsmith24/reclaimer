@@ -11,10 +11,11 @@ import jobsJson from '../config/jobs.json';
 import itemsJson from '../config/items.json';
 import fishingJson from '../config/fishing.json';
 import cryptJson from '../config/crypt.json';
-import questsJson from '../config/quests.json';
+import lairJson from '../config/lair.json';
 import mineJson from '../config/mine.json';
 import volcanoJson from '../config/volcano.json';
-import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GameState, GearId, ItemId, KeyId, Material, NodeType, QuestId, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, When, Wielded } from './types';
+import type { AbilityId, AmmoId, EnemySpecialId, EnemyType, EquipSlot, FoodId, GearId, ItemId, KeyId, Material, NodeType, RelicId, ShopId, SkillId, StructureKind, SupplyId, UpgradeId, Vec2, Wares, Wielded } from './types';
+import type { Stage } from './story';
 
 export interface GearConfig {
   name: string;
@@ -42,6 +43,8 @@ export interface UpgradeConfig {
   pickTier?: number;
   /** How much a potion gives back, in place of the usual share. */
   potionPercent?: number;
+  /** Said when it is yours, unless it only makes room. */
+  ready?: string;
   description: string;
 }
 
@@ -53,7 +56,7 @@ export interface ItemsConfig {
   relics: Record<RelicId, { name: string; description: string; salvage: Partial<Record<Material, number>> }>;
   /** Meals: what one adds to health and to energy every second, how many times as fast you recover between fights, and for how long. Another only starts the time again. */
   food: Record<FoodId, { name: string; description: string; health: number; energyPerSecond: number; restMultiplier: number; seconds: number }>;
-  keys: Record<KeyId, { name: string; description: string }>;
+  keys: Record<KeyId, { name: string; description: string; /** Said on picking it up. */ found?: string }>;
   ammo: Record<AmmoId, { name: string; description: string }>;
   supplies: Record<SupplyId, { name: string; description: string }>;
   upgrades: Record<UpgradeId, UpgradeConfig>;
@@ -107,7 +110,6 @@ export interface AbilityConfig {
   /** It comes with this, and is not there without it. */
   upgrade?: UpgradeId;
   /** A burst of light that reaches everything this near. What it does to each is up to the enemy. */
-  flashRadius?: number;
 }
 
 export interface AbilitiesConfig {
@@ -171,8 +173,6 @@ export interface EnemyConfig {
   blockChance?: number;
   /** While it is after you, it draws in the heat around you, which goes at this much per second instead of building up. */
   drawsHeat?: number;
-  /** What the lantern's flash does to it: how long it reels, and how long it can be hurt for, if nothing else can hurt it. */
-  flash?: { stunSeconds: number; solidSeconds?: number };
   /** Minimum breather between the end of one special and the start of the next. */
   specialGapSeconds?: number;
 }
@@ -216,8 +216,8 @@ export interface WareConfig {
   level?: number;
   /** The tier the machine has to be, if more than the first. */
   tier?: number;
-  /** Unknown until this holds, and not shown before. */
-  when?: When;
+  /** Found or made before, and carried in the bag. Each is used up, whatever luck there is. */
+  takes?: KeyId[];
 }
 
 /** Somewhere to make things. */
@@ -241,31 +241,38 @@ export interface Rect {
   maxZ: number;
 }
 
-/** The crypt in the woods, and the rooms under it. The rooms sit far off the forest's own map. */
+/** An old crypt in the woods. */
 export interface CryptConfig {
   name: string;
   building: { x: number; z: number };
   /** The hillside that has taken most of it. Nothing walks here. */
   bank: Rect[];
-  door: { x: number; z: number; name: string; openSeconds: number };
+  /** It doesn't open. The goblins have been in and out of what is under it by another way for years. */
+  door: { x: number; z: number; name: string };
   /** Decor trees are left out here, without disturbing the rest of the forest. */
   clearings: { x: number; z: number; r: number }[];
   goblins: { id: string; pack: string; /** A plain goblin otherwise. */ type?: EnemyType; x: number; z: number; yaw: number }[];
+}
+
+/** Old tombs that the goblins live in, off the side of the mine. */
+export interface LairConfig {
+  name: string;
+  /** In the mine. */
+  door: { x: number; z: number; name: string; openSeconds: number };
   interior: {
     /** Where feet can go; the walls stand just outside. Rooms that touch are open to each other. */
     rooms: Rect[];
     entry: { x: number; z: number };
     exit: { x: number; z: number; name: string };
-    /** Only to look at, and to walk round. */
-    tomb: Vec2;
+    /** Built in front of a seam of dark iron, which is one of the mine's nodes. */
+    altar: Vec2;
     pillars: { x: number; z: number; broken?: boolean }[];
     /** What has come down: slides of earth and stone against a wall, and smaller wreckage. */
     rubble: { look: 'slide' | 'drums' | 'coffin'; x: number; z: number; r: number }[];
     /** Pairs of braziers, `side` meters either way from the middle. */
     braziers: { x: number; z: number; side: number }[];
-    zombies: { x: number; z: number; yaw: number }[];
-    /** Stands in front of the tomb. */
-    wraith: { x: number; z: number; yaw: number };
+    goblins: CryptConfig['goblins'];
+    shaman: { id: string; pack: string; x: number; z: number; yaw: number };
   };
 }
 
@@ -280,15 +287,17 @@ export interface CampConfig {
   /** Decor trees are left out here, without disturbing the rest of the forest. */
   clearings: { x: number; z: number; r: number }[];
   fire: Vec2;
-  tents: { x: number; z: number; yaw: number }[];
+  /** Where somebody has been learning about powder. */
+  crater?: { x: number; z: number; r: number };
+  tents: { x: number; z: number; yaw: number; burnt?: boolean }[];
   /** A plain goblin unless it says otherwise. */
   goblins: { id: string; type?: EnemyType; x: number; z: number; yaw: number }[];
 }
 
-/** The mine beyond the ore camp. Like the crypt's, its tunnels sit far off the forest's own map. */
+/** The mine beyond the ore camp. Its tunnels sit far off the forest's own map. */
 export interface MineConfig {
   name: string;
-  door: { x: number; z: number; name: string; openSeconds: number; lockedMessage: string };
+  door: { x: number; z: number; name: string; openSeconds: number };
   interior: {
     rooms: Rect[];
     entry: { x: number; z: number };
@@ -300,6 +309,10 @@ export interface MineConfig {
     nodes: { type: NodeType; x: number; z: number }[];
     /** `nest`: the job, in jobs.json, that puts an end to there being more of them. */
     spiders: { x: number; z: number; yaw: number; nest?: string }[];
+    /** Between the upper mine and the lower. It is crossed from `near` to `far` and back, with a grappling hook. */
+    chasm: Rect & { near: Vec2; far: Vec2; name: string; crossSeconds: number; lockedMessage: string };
+    /** In the mouth of a side tunnel, until a keg goes off beside it. */
+    rockfall: { x: number; z: number; name: string; solid: Rect; lockedMessage: string; opened: string };
   };
 }
 
@@ -449,20 +462,13 @@ export interface ZoneConfig {
     name: string;
     room: Rect;
     wake: Vec2 & { yaw: number };
-    mage: Vec2 & { yaw: number; name: string };
+    /** `says` is what he has to say, by how far you have got (story.ts). */
+    mage: Vec2 & { yaw: number; name: string; says: Record<Stage, string> };
     gate: Vec2 & { yaw: number; out: number };
     solid: (Rect & { of?: string })[];
   };
   /** Where his gate comes out in the clearing, which way it faces, and how far `out` in front of it you find yourself. */
-  gate: { x: number; z: number; yaw: number; out: number; name: string; seconds: number; };
-  /** What the mage wants from here. `note` is what he says as he gives you the `gift` for a line, and `thanks` is said when all of it has gone. */
-  order: {
-    /** With nothing else to talk about, and when you have all of something. */
-    asks: { idle: string; ready: string };
-    thanks: string;
-    /** `gift` is what he gives, and `brings` what it does. */
-    lines: { material: Material; count: number; where: string; reward: string; gift: string; note: string; brings: string; gives?: UpgradeId; flag?: keyof GameState['flags'] }[];
-  };
+  gate: { x: number; z: number; yaw: number; out: number; name: string; /** Said when it goes on to the volcano. */ opens: string; seconds: number; };
   structures: StructureConfig[];
   nodes: { type: NodeType; x: number; z: number }[];
   /** Ore out in the open, and what has moved in round it. Trees are left out here without disturbing the rest of the forest. */
@@ -471,11 +477,17 @@ export interface ZoneConfig {
   packs: { id: string; wolves: { x: number; z: number }[] }[];
   ogre: { id: string; x: number; z: number; yaw: number };
   camp: { x: number; z: number; radius: number; name: string };
-  /** Holds some of what the miners dug up. The ogre carries its key. */
-  strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string; darkIron: number; /** Said on opening it. */ found: string };
+  /** Holds some of what the miners dug up. The goblin chief outside the mine carries its key. */
+  strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string; /** Said on opening it. */ found: string };
+  /** What the raiders took from the miners without knowing what it was. A blast does `damage` to anything hostile, `hurts` to you, and to the ogre a share of all its health. */
+  powder: { x: number; z: number; name: string; count: number; fuseSeconds: number; radius: number; damage: number; hurts: number; ogreShare: number; /** How much of `damage` one of the raiders' own does. */ raidersShare: number; staggerSeconds: number; /** Into a fight with the raiders, when they try one themselves. */ throwAfterSeconds: number; /** Said on taking it. */ found: string };
+  /** What is found out from the goblins, and said then. */
+  clues: Record<'scoutNote' | 'drawing', string>;
   camps: CampConfig[];
   /** From crypt.json. */
   crypt: CryptConfig;
+  /** From lair.json. */
+  lair: LairConfig;
   /** From mine.json. */
   mine: MineConfig;
   /** From volcano.json. */
@@ -505,26 +517,6 @@ export interface Line {
   answer: string;
 }
 
-/** Something the mage wants done, and how he puts it. */
-export interface QuestConfig {
-  title: string;
-  /** How he asks. The last answer takes it on. `has` is said instead of it by whoever has found it already. `shows` is what he holds out as he says it. */
-  offer?: (Line & { has?: string; shows?: 'pickaxe' })[];
-  /** What there is to know once it is taken on. */
-  starts?: string;
-  /** What he says if you come back before it is done. */
-  reminds: string;
-  /** Said as you pick up what he wants. */
-  found?: string;
-  handIn: Line;
-  /** With what he gives for it, and in plain words what that is good for. */
-  thanks: Line;
-  brings?: string;
-  /** What he has to have for it. The first is what he asked for, and might have been found before he did. */
-  takes?: KeyId[];
-  gives?: { upgrade: UpgradeId } | { gear: GearId };
-}
-
 /** Something in the mine to be put right, once. */
 export interface JobConfig {
   id: string;
@@ -547,7 +539,6 @@ export interface GameConfig {
   skills: SkillsConfig;
   zone: ZoneConfig;
   jobs: JobConfig[];
-  quests: Record<QuestId, QuestConfig>;
   fishing: FishingConfig;
 }
 
@@ -564,8 +555,7 @@ export function loadConfig(): GameConfig {
     nodes: clone(nodesJson) as Record<NodeType, NodeConfig>,
     shops: clone(shopsJson) as Record<ShopId, ShopConfig>,
     skills: clone(skillsJson) as SkillsConfig,
-    zone: clone({ ...zoneJson, crypt: cryptJson, mine: mineJson, volcano: volcanoJson }) as unknown as ZoneConfig,
+    zone: clone({ ...zoneJson, crypt: cryptJson, lair: lairJson, mine: mineJson, volcano: volcanoJson }) as unknown as ZoneConfig,
     jobs: clone(jobsJson) as JobConfig[],
-    quests: clone(questsJson) as Record<QuestId, QuestConfig>,
   };
 }

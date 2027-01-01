@@ -19,6 +19,7 @@ const WOODS = [c('#56603d'), c('#4a4a34')] as const;
 const TROD = [c('#6b5c47'), c('#524838')] as const;
 const YARD = c('#5d5240');
 const FIRESIDE = c('#5f5140');
+const SOOT = c('#1b1815');
 const BANK = c('#463f2e');
 const GRAVEL = c('#4b4a40');
 const STONY = c('#66645f');
@@ -76,7 +77,14 @@ function groundAt(x: number, z: number, n: number, out: THREE.Color, made: Makeu
     lay(made, share, 0.75, 0.25);
   }
   // And round their fires.
-  for (const { fire } of zone.camps) {
+  for (const { fire, crater } of zone.camps) {
+    const gone = crater ? Math.hypot(x - crater.x, z - crater.z) / crater.r : 9;
+    if (gone < 1.5) {
+      const share = 0.9 * Math.min(1, (1.5 - gone) * 1.6);
+      out.lerp(SOOT, share);
+      lay(made, share, 0.8, 0.2);
+      continue;
+    }
     const near = Math.hypot(x - fire.x, z - fire.z);
     if (near < 9) {
       const share = 0.85 * Math.min(1, (9 - near) / 5);

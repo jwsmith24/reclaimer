@@ -5,8 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { controller } from '../controller';
 import { beatTime, comeOut, ENTRANCE, OPENING, type Beat } from '../opening';
-import { fillable, nextTalk } from '../../core/quests';
-import { config, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi } from '../store';
+import { config, localPlayer, setUi, uiStore, useUi } from '../store';
 import { angleDiff, dist, yawTo } from '../../core/world';
 import { clickable, smoothing, view } from './common';
 import { useRig, type Rig } from './creatures';
@@ -171,7 +170,7 @@ const PALM_DOWN = -0.95;
 const WRITING: Bearing = { l: hand(0.27, 1.12, 0.46, -0.45, -0.15, 0.88), r: pointing(v(-0.045, 1.096, 0.64), v(0.3, -0.5, 0.8), PALM_DOWN), roll: PALM_DOWN, bow: 0.2, down: 0.42, aside: 0.05, tilt: 0.04, turn: 0, writes: 1 };
 
 /** What he is at while nobody is being taken on: his order book, until you come up to him, and giving you something. */
-type Mood = 'writes' | 'attends' | 'speaks' | 'gives';
+type Mood = 'writes' | 'attends' | 'speaks';
 
 /** What changes, and when, in seconds into each part. What isn't named stays as it was, and he eases from each to the next. */
 const ACTS: Record<Beat | Mood, [number, Partial<Bearing> & { does?: Cue }][]> = {
@@ -253,11 +252,6 @@ const ACTS: Record<Beat | Mood, [number, Partial<Bearing> & { does?: Cue }][]> =
   speaks: [
     [0, { does: 'talks', writes: 0, down: 0, tilt: -0.03, bow: 0.03, roll: 0, l: null, r: null }],
     [5.2, { does: 'stands', l: LEFT, r: RIGHT, tilt: 0 }],
-  ],
-  gives: [
-    [0, { does: 'stands', writes: 0, bow: 0.1, down: 0.2, roll: 0, l: hand(0.18, 1.14, 0.44, -0.2, 0, 1), r: hand(-0.18, 1.14, 0.44, 0.2, 0, 1) }],
-    [0.9, { does: 'talks', down: 0, bow: 0.04, l: null, r: null }],
-    [5.2, { does: 'stands', l: LEFT, r: RIGHT, bow: 0.03 }],
   ],
 };
 
@@ -378,20 +372,13 @@ const QUILL = (() => {
   return g;
 })();
 
-/** When he last gave you something. */
-let gaveAt = -1e9;
-onGameEvent((e) => {
-  if (e.type === 'questDone' || e.type === 'orderFilled') gaveAt = performance.now();
-});
 /** He looks up when you come near, and doesn't go back to his book until you have gone a little further. */
 function mood(was: Beat | Mood | null): Mood {
   const { saidAt, panel } = uiStore.get();
   const now = performance.now();
-  // What he says as he gives it goes with the giving.
-  if (now - gaveAt < 7000 && saidAt - gaveAt < 300) return 'gives';
   if (panel?.kind === 'talk' && now - saidAt < 6500) return 'speaks';
   const p = localPlayer();
-  const near = panel?.kind === 'order' || panel?.kind === 'talk' || p?.cast?.targetId === 'mage' || dist(controller.pos, config.zone.shop.mage) < (was && was !== 'writes' ? 4.2 : 3.2);
+  const near = panel?.kind === 'talk' || p?.cast?.targetId === 'mage' || dist(controller.pos, config.zone.shop.mage) < (was && was !== 'writes' ? 4.2 : 3.2);
   return near ? 'attends' : 'writes';
 }
 
@@ -429,7 +416,7 @@ function Mage({ shown }: { shown: boolean }) {
       if (does) m.moves.start(does, time);
     }
     // He keeps an eye on whoever he is talking to, and turns to them once they are well round to one side.
-    if (beat === 'attends' || beat === 'gives' || beat === 'speaks') {
+    if (beat === 'attends' || beat === 'speaks') {
       const round = angleDiff(config.zone.shop.mage.yaw, yawTo(config.zone.shop.mage, controller.pos));
       m.goal.turn = THREE.MathUtils.clamp(round * 0.45, -0.5, 0.5);
       m.goal.aside = THREE.MathUtils.clamp(round - m.goal.turn, -0.6, 0.6);
@@ -553,52 +540,18 @@ function Eyes({ shown }: { shown: boolean }) {
   return null;
 }
 
-const GOLD = new THREE.MeshLambertMaterial({ color: '#f0b440', emissive: '#c07a14', emissiveIntensity: 0.75 });
-const DOT = new THREE.SphereGeometry(0.05, 12, 8);
-const STROKE = new THREE.CylinderGeometry(0.062, 0.034, 0.26, 12).translate(0, 0.24, 0);
-/** The hook of a question mark, and the stub under it. */
-const HOOK = new THREE.TubeGeometry(
-  new THREE.CatmullRomCurve3([[-0.1, 0.33], [-0.085, 0.41], [0, 0.45], [0.09, 0.405], [0.1, 0.32], [0.03, 0.24], [0, 0.19], [0, 0.11]].map(([x, y]) => new THREE.Vector3(x, y, 0))),
-  28,
-  0.034,
-  8,
-);
-
-/** Over his head: a question mark when he is waiting to hear that something is done, and an exclamation mark when he wants something new. */
-function Wants() {
-  const wants = useGame((s) => {
-    const p = localPlayer(s)!;
-    return nextTalk(s, p, config)?.what ?? (fillable(s, p, config).length ? 'handIn' : null);
-  });
-  const busy = useUi((u) => u.opening !== null || u.panel?.kind === 'talk');
-  const mark = useRef<THREE.Group>(null);
-  useFrame(({ clock, camera }) => {
-    const m = mark.current;
-    if (!m) return;
-    m.position.y = 2.02 + Math.sin(clock.elapsedTime * 2.4) * 0.05;
-    m.rotation.y = Math.atan2(camera.position.x - MAGE.x - AT[0], camera.position.z - MAGE.z - AT[2]);
-  });
-  return (
-    <group ref={mark} position={[MAGE.x, 2.02, MAGE.z]} visible={!!wants && !busy}>
-      <mesh geometry={DOT} material={GOLD} raycast={() => {}} />
-      <mesh geometry={STROKE} material={GOLD} visible={wants === 'offer'} raycast={() => {}} />
-      <mesh geometry={HOOK} material={GOLD} visible={wants !== 'offer'} raycast={() => {}} />
-    </group>
-  );
-}
-
-/** The jar with your camp in it, and the axe and the pickaxe he lends you. They hang beside him, as the lantern does, until you take them. */
+/** The jar with your camp in it, and the axe and the pickaxe he lends you. They hang beside him until you take them. */
 function Lending() {
   const both = useRef<Record<'jar' | 'axe' | 'pickaxe', THREE.Group | null>>({ jar: null, axe: null, pickaxe: null });
   const out = useRef(0);
   useFrame(({ clock }, dt) => {
-    const { opening, shows } = uiStore.get();
-    const held = (opening === 'axe' || opening === 'jar') && beatTime() > 0.9 ? opening : shows;
+    const { opening } = uiStore.get();
+    const held = (opening === 'axe' || opening === 'jar') && beatTime() > 0.9 ? opening : null;
     out.current = held ? Math.min(1, out.current + dt * 2.2) : 0;
     const up = THREE.MathUtils.smoothstep(out.current, 0, 1);
     for (const tool of ['jar', 'axe', 'pickaxe'] as const) {
       const g = both.current[tool]!;
-      g.visible = held === tool;
+      g.visible = !!held && (held === 'jar') === (tool === 'jar');
       g.position.y = 1.2 + up * 0.26 + Math.sin(clock.elapsedTime * 1.9) * 0.015;
       g.rotation.y = (1 - up) * -2.4 + Math.sin(clock.elapsedTime * 0.7) * 0.18;
       g.scale.setScalar(0.4 + 0.6 * up);
@@ -607,7 +560,7 @@ function Lending() {
   return (
     <>
       {(['jar', 'axe', 'pickaxe'] as const).map((tool) => (
-        <group key={tool} ref={(g) => void (both.current[tool] = g)} position={[-2.2, 1.2, 1.45]} visible={false}>
+        <group key={tool} ref={(g) => void (both.current[tool] = g)} position={[tool === 'axe' ? -2.45 : tool === 'pickaxe' ? -1.9 : -2.2, 1.2, 1.45]} visible={false}>
           {tool === 'jar' ? <Jar position={[0, -0.16, 0]} scale={1.3} /> : <Lent tool={tool} long={0.5} />}
         </group>
       ))}
@@ -632,7 +585,6 @@ export function Shop({ shown }: { shown: boolean }) {
         <pointLight ref={flame} position={[-2.3, 2.35, 0.3]} color="#ffb066" intensity={11} distance={12} decay={1.2} />
         <pointLight position={[0.55, 2.5, -0.5]} color="#ffb068" intensity={10} distance={12} decay={1.2} />
         <Mage shown={shown} />
-        <Wants />
         <Lending />
         <CounterVase position={[-2.16, 1.09, 1.4]} />
       </group>

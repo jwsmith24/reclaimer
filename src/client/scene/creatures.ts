@@ -17,12 +17,6 @@ import roarClip from './clips/roar.json';
 import slashClip from './clips/slash.json';
 import staggerBackClip from './clips/staggerBack.json';
 import walkClip from './clips/walk.json';
-import zombieDeathClip from './clips/zombieDeath.json';
-import zombieIdleClip from './clips/zombieIdle.json';
-import zombieRiseClip from './clips/zombieRise.json';
-import zombieSmashClip from './clips/zombieSmash.json';
-import zombieSwipeClip from './clips/zombieSwipe.json';
-import zombieWalkClip from './clips/zombieWalk.json';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -375,8 +369,6 @@ export interface Motion {
   /** Since it got up, for those that lie in wait: null while they still do. */
   sinceRise: number | null;
   riseTime: number;
-  /** Waits on its feet instead. */
-  stands: boolean;
   sinceDeath: number | null;
   /** It was a heavy blow that killed it. */
   felled: boolean;
@@ -390,7 +382,6 @@ export interface Motion {
   bothSlammed: boolean;
 }
 
-const clamp = THREE.MathUtils.clamp;
 const mix = THREE.MathUtils.lerp;
 const smooth = (t: number, a = 0, b = 1) => THREE.MathUtils.smoothstep(t, a, b);
 /** 0 to 1 and back over a span. */
@@ -528,7 +519,6 @@ export function poseOgre(r: Rig, m: Motion, body: THREE.Object3D) {
 }
 
 export const goblinStride = (speed: number) => mix(1.05, 2.2, smooth(speed, 1.6, 3.6));
-export const ZOMBIE_STRIDE = 1.9;
 
 /** The bottoms of their feet at rest: heel and toe of each. */
 const soles = (x: number, heel: number, toe: number): [string, THREE.Vector3][] =>
@@ -696,58 +686,3 @@ export function poseSkeleton(r: Rig, m: Motion, body: THREE.Object3D) {
   body.position.set(0, rise, through(t, [[0, 0], [0.3, 0.25], [1, 0]]));
 }
 
-const ZOMBIE_IDLE = loadClip(zombieIdleClip);
-const ZOMBIE_WALK = loadClip(zombieWalkClip);
-const ZOMBIE_RISE = loadClip(zombieRiseClip);
-const ZOMBIE_SMASH = loadClip(zombieSmashClip);
-const ZOMBIE_SWIPE = loadClip(zombieSwipeClip);
-const ZOMBIE_DEATH = loadClip(zombieDeathClip);
-/** The part of the clip between lying still and being up. */
-const GETS_UP: [number, number] = [0.14, 0.52];
-
-/** Poses the crypt's dead: stretched out, or swaying where they stand, until disturbed, then a dragging, lolling walk. */
-export function poseZombie(r: Rig, m: Motion, body: THREE.Object3D) {
-  if (m.sinceDeath !== null) {
-    lieDown(r, ZOMBIE_DEATH, 0.08 + m.sinceDeath / 2500, 1, body);
-    r.turn('jaw', 0.3);
-    return;
-  }
-  const risen = m.stands ? 1e9 : (m.sinceRise ?? 0);
-  // Getting up runs over into standing, with no edge between them.
-  const down = 1 - smooth(risen, m.riseTime - 150, m.riseTime + 350);
-  const up = 1 - down;
-  const walk = clamp(m.speed / 1, 0, 1) * up;
-  const idle = up * (1 - walk);
-  let rise = play(r, ZOMBIE_IDLE, m.time / 4.23, idle) * idle + play(r, ZOMBIE_WALK, m.stride, walk, { reach: 1.2 }) * walk;
-  let gone = 0;
-  if (down > 0) {
-    const t = mix(...GETS_UP, clamp(risen / m.riseTime, 0, 1));
-    rise += play(r, ZOMBIE_RISE, t, down) * down;
-    gone = travelled(ZOMBIE_RISE, t) * down;
-  }
-  const sway = Math.sin(m.time * 1.1);
-  r.turn('spine', 0.06 * idle, 0, sway * 0.03 * up);
-  r.turn('chest', 0.05 * idle);
-  r.turn('neck', -0.1 * idle);
-  r.turn('head', -0.12 * idle, Math.sin(m.time * 0.7) * 0.12 * up, (0.28 + sway * 0.06) * idle);
-  r.turn('jaw', 0.08 + 0.3 * up * (0.6 + 0.4 * Math.sin(m.time * 2.1)));
-  const fight = r.ease('fight', m.fighting ? 1 : 0, 5, m.dt);
-  if (fight > 0.01) {
-    // Reaching
-    r.turn('ua_l', (-1.05 + sway * 0.08) * idle * fight, 0, -0.08 * idle * fight);
-    r.turn('ua_r', (-0.75 - sway * 0.08) * idle * fight, 0, 0.05 * idle * fight);
-    r.turn('hand_l', 0.35 * idle * fight);
-  }
-  // Both hands up and all its weight down on you, or one long rake.
-  const both = m.swings % 2 === 1;
-  const s = m.sinceSwing / (both ? 1250 : 1100);
-  if (s < 1) {
-    const [clip, from, lands, to] = both ? ([ZOMBIE_SMASH, 0.1, 0.3, 0.72] as const) : ([ZOMBIE_SWIPE, 0.1, 0.43, 0.8] as const);
-    const k = through(s, [[0, 0], [0.12, 1], [0.7, 1], [1, 0]]);
-    const at = play(r, clip, through(s, [[0, from], [0.26, lands], [1, to]]), k, { over: true, upper: walk > 0.5 });
-    if (walk <= 0.5) rise = mix(rise, at, k);
-    r.turn('jaw', 0.4 * k);
-  }
-  body.rotation.set(0, 0, Math.sin(m.time * 5) * 0.12 * r.ease('reel', m.reeling ? 1 : 0, 7, m.dt));
-  body.position.set(0, rise, gone + pulse(m.sinceSwing, 420) * 0.25);
-}

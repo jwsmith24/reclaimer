@@ -1,11 +1,10 @@
 // What you are getting better at, what it has brought so far, and what comes next.
 import { useEffect, useState, type ReactNode } from 'react';
 import { levelFor, MAX_LEVEL, perksOf, type Perk, type PerkKind } from '../../core/skills';
-import { holds } from '../../core/interact';
-import { SKILLS, type GameState, type SkillId } from '../../core/types';
+import { SKILLS, type SkillId } from '../../core/types';
 import { config, gameStore, localPlayer, onGameEvent, setUi, useGame, useUi } from '../store';
 import { ABILITY_ICON, MAT_ICON } from './Frames';
-import { CloverIcon, EnergyPotionIcon, HammerIcon, HealthPotionIcon, HeartwoodIcon, LockIcon, PeltIcon, PickaxeIcon, PurseIcon, SatchelIcon, SprintIcon, StrikeIcon } from './icons';
+import { CloverIcon, EnergyPotionIcon, HammerIcon, HealthPotionIcon, HeartwoodIcon, PeltIcon, PickaxeIcon, PurseIcon, SatchelIcon, SprintIcon, StrikeIcon } from './icons';
 import { Modal } from './Panels';
 
 export const SKILL_ICON: Record<SkillId, ReactNode> = { woodcutting: MAT_ICON.ironAxe, mining: <PickaxeIcon />, smithing: <HammerIcon />, crafting: <PeltIcon />, alchemy: <HealthPotionIcon />, fishing: MAT_ICON.fishingRod, blade: MAT_ICON.ironBlade, archery: MAT_ICON.huntersBow };
@@ -31,9 +30,8 @@ const PERK_ICON: Record<Exclude<PerkKind, 'recipe' | 'ability'>, ReactNode> = {
   whole: MAT_ICON.arrow,
 };
 
-/** What a perk is to the player: a recipe the mage has not sent the hammer for doesn't say what it is. */
-export function perkShown(p: Perk, s: GameState) {
-  if (!holds(p.when, s)) return { icon: <LockIcon />, name: 'Secret recipe', text: 'Send the mage all the heartwood to unlock it' };
+/** What a perk is to the player. */
+export function perkShown(p: Perk) {
   return { icon: p.kind === 'recipe' ? MAT_ICON[p.item!] : p.kind === 'ability' ? ABILITY_ICON[p.ability!] : PERK_ICON[p.kind], name: p.name, text: p.text };
 }
 
@@ -71,7 +69,7 @@ function Track({ id }: { id: SkillId }) {
       <p className="hint">{config.skills.skills[id].how}</p>
       <ol className="perks">
         {perks.map((p) => {
-          const { icon, name, text } = perkShown(p, s);
+          const { icon, name, text } = perkShown(p);
           return (
             <li key={`${p.level} ${p.name}`} className={`perk ${p.level <= level ? 'got' : p.level === next ? 'next' : ''}`}>
               <span className="perk-level">{p.level}</span>

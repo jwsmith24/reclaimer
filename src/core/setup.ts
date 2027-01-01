@@ -39,7 +39,6 @@ export function createEnemy(
     swingReadyAt: 0,
     nextSpecialAt: {},
     staggeredUntil: 0,
-    litUntil: 0,
     auras: [],
     respawnAt: null,
     packId,
@@ -81,6 +80,7 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     equipment: { mainHand: 'wornBlade', offHand: null, ranged: null, head: null, chest: null, neck: null },
     wielding: 'blade',
     quiver: 0,
+    kegs: 0,
     upgrades: [],
     xp: { woodcutting: 0, mining: 0, smithing: 0, crafting: 0, alchemy: 0, fishing: 0, blade: 0, archery: 0 },
     made: [],
@@ -113,14 +113,19 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     add(st);
   }
 
-  const { crypt, mine } = zone;
+  const { crypt, lair, mine } = zone;
   const place = (id: string, structure: StructureKind, at: { x: number; z: number; name: string }) =>
     add({ id, type: 'structure', structure, name: at.name, pos: { x: at.x, z: at.z } }) as StructureEntity;
   place('strongbox', 'strongbox', zone.strongbox);
+  place('powder', 'powder', zone.powder);
   place('mine-door', 'mineDoor', mine.door);
   place('mine-exit', 'mineExit', mine.interior.exit);
-  place('crypt-door', 'cryptDoor', crypt.door);
-  place('crypt-exit', 'cryptExit', crypt.interior.exit);
+  place('lair-door', 'lairDoor', lair.door);
+  place('lair-exit', 'lairExit', lair.interior.exit);
+  const { chasm, rockfall } = mine.interior;
+  place('chasm-near', 'chasm', { ...chasm.near, name: chasm.name });
+  place('chasm-far', 'chasm', { ...chasm.far, name: chasm.name });
+  place('rockfall', 'rockfall', rockfall);
   place('mage', 'mage', zone.shop.mage);
   const { shift, nodes: veins, skeletons, golem } = zone.volcano;
   const { name } = zone.gate;
@@ -152,9 +157,9 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
 
   for (const g of crypt.goblins) add(createEnemy(cfg, g.id, g.type ?? 'goblin', { x: g.x, z: g.z }, g.yaw, g.pack));
   for (const c of zone.camps) for (const g of c.goblins) add(createEnemy(cfg, g.id, g.type ?? 'goblin', { x: g.x, z: g.z }, g.yaw, c.id));
-  crypt.interior.zombies.forEach((z, i) => add(createEnemy(cfg, `zombie-${i}`, 'zombie', { x: z.x, z: z.z }, z.yaw, null)));
-  const { wraith } = crypt.interior;
-  add(createEnemy(cfg, 'wraith', 'wraith', { x: wraith.x, z: wraith.z }, wraith.yaw, null));
+  for (const g of lair.interior.goblins) add(createEnemy(cfg, g.id, g.type ?? 'goblin', { x: g.x, z: g.z }, g.yaw, g.pack));
+  const { shaman } = lair.interior;
+  add(createEnemy(cfg, shaman.id, 'shaman', { x: shaman.x, z: shaman.z }, shaman.yaw, shaman.pack));
   mine.interior.spiders.forEach((s, i) => add(createEnemy(cfg, `spider-${i}`, 'spider', { x: s.x, z: s.z }, s.yaw, null)));
 
   skeletons.forEach((s, i) => add(createEnemy(cfg, `flaming-skeleton-${i}`, 'flamingSkeleton', { x: s.x + shift.x, z: s.z + shift.z }, s.yaw, null)));
@@ -170,7 +175,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     startedAt: now,
     playerId: player.id,
     entities,
-    stash: { wood: 0, ore: 0, herb: 0, redcap: 0, glowcap: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0, ember: 0, mudwhisker: 0, trout: 0, moonfin: 0, cinderback: 0, ironIngot: 0, darkIronIngot: 0, woodenHandle: 0, heartwoodHandle: 0, roastMeat: 0, mudwhiskerStew: 0, grilledTrout: 0, moonfinSupper: 0, searedCinderback: 0, bandage: 0, healthPotion: 0, energyPotion: 0 },
+    stash: { wood: 0, ore: 0, herb: 0, redcap: 0, glowcap: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0, ember: 0, mudwhisker: 0, trout: 0, moonfin: 0, cinderback: 0, ironIngot: 0, darkIronIngot: 0, woodenHandle: 0, heartwoodHandle: 0, silkRope: 0, roastMeat: 0, mudwhiskerStew: 0, grilledTrout: 0, moonfinSupper: 0, searedCinderback: 0, bandage: 0, healthPotion: 0, energyPotion: 0 },
     felledTrees: {},
     map: {
       hexes: [
@@ -183,9 +188,8 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, strongboxOpened: false, orderFilled: false, volcanoOpen: false, volcanoSeen: false },
-    quests: {},
-    sent: {},
+    flags: { ogreDefeated: false, strongboxOpened: false, volcanoOpen: false, volcanoSeen: false, powderTaken: false, tunnelOpen: false, scoutNote: false, drawing: false },
+    lit: [],
     smelter: { queue: { ironIngot: 0, darkIronIngot: 0 }, ready: { ironIngot: 0, darkIronIngot: 0 }, nextAt: 0 },
     forgeTier: 1,
     waymark: null,

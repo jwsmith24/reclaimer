@@ -635,11 +635,6 @@ button.glow {
   height: 1.15em;
   vertical-align: -0.2em;
 }
-.quest-banner-note {
-  margin-top: 6px;
-  font: italic 17px Georgia, 'Times New Roman', serif;
-  color: #e8dcc4;
-}
 .quest-banner-step {
   font-size: 15px;
   color: #f0e8d0;
@@ -1571,28 +1566,6 @@ button.tool {
   color: #9ad0e8;
 }
 
-.order-line {
-  display: flex;
-  gap: 12px;
-  margin-top: 10px;
-  padding: 10px 12px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid #3a3226;
-  border-radius: 6px;
-}
-.order-line .ware-icon {
-  font-size: 36px;
-}
-.order-line .hint {
-  margin: 2px 0;
-}
-.order-line .hint.first {
-  color: #9ad0e8;
-}
-.order-says {
-  flex: 1;
-}
-
 /* While working */
 .xp-bar {
   width: 180px;
@@ -2430,10 +2403,6 @@ button.tool {
 .tracked-name {
   font-weight: bold;
   color: var(--gold-bright);
-}
-.tracked-count {
-  font-weight: normal;
-  color: var(--text);
 }
 .tracked-step {
   animation: step-flash 1.8s ease-out;

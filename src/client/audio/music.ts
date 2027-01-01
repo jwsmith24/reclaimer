@@ -42,7 +42,9 @@ function wanted(now: number): Piece {
     withOgre = false;
   }
   if (withOgre) return 'ogre';
-  const below = world.below(controller.pos);
+  const under = world.below(controller.pos);
+  // The lair has the piece that was written for the tombs it is in.
+  const below = under === 'lair' ? 'crypt' : under;
   if (fightSince !== null && fightSeen - fightSince > FIGHT_LASTS) return below ? `${below}Battle` : 'battle';
   // The volcano has no music of its own yet.
   return below ?? (world.inTown(controller.pos) ? 'town' : world.zoneAt(controller.pos) === 'volcano' ? 'mine' : 'forest');

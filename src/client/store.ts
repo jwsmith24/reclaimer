@@ -86,8 +86,6 @@ export interface UiState {
   opening: Beat | null;
   /** You have just been taken on, and the gate stands open for you to go through for the first time. */
   firstTrip: boolean;
-  /** What he is holding out to you. */
-  shows: 'pickaxe' | null;
   /** When he began on what he is saying now. */
   saidAt: number;
   /** His shop has loaded. */
@@ -119,7 +117,6 @@ export const uiStore = createStore<UiState>({
   touch: touchFirst,
   opening: null,
   firstTrip: false,
-  shows: null,
   saidAt: -1e9,
   shopReady: false,
   arriving: false,

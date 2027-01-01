@@ -153,9 +153,21 @@ def interior():
     R = [(r["minX"] - ox, r["maxX"] - ox, r["minZ"], r["maxZ"]) for r in CFG["rooms"]]
     R[0] = (*R[0][:2], -5.0, R[0][3])  # on toward the daylight
     H = 3.7
+    # The chasm has the same walls as the cavern it splits, and no floor.
+    gap = CFG["chasm"]
+    pit = (gap["minX"] - ox, gap["maxX"] - ox, gap["minZ"], gap["maxZ"])
+    edge = 0.45  # from where feet stop to where the ground does
 
     def far(x, z):
-        return min(math.hypot(max(a - x, 0, x - c), max(p - z, 0, z - q)) for a, c, p, q in R)
+        return min(math.hypot(max(a - x, 0, x - c), max(p - z, 0, z - q)) for a, c, p, q in R + [pit])
+
+    def lip(x, side):
+        """How far along the floor breaks off, on the near side (0) or the far one (1)."""
+        rough = 0.28 * noise.noise(V((x * 0.7, side * 9, 3))) + 0.14 * noise.noise(V((x * 2.3, side * 9, 5)))
+        return pit[2] + edge + rough if side == 0 else pit[3] - edge + rough
+
+    def over_pit(x, z):
+        return lip(x, 0) < z < lip(x, 1) and pit[0] - 2 < x < pit[1] + 2
 
     # The walls stand just clear of where feet can go, and wander.
     field = lambda x, z: far(x, z) - 0.72 - 0.26 * noise.noise(V((x * 0.55, z * 0.55, 4)))
@@ -221,12 +233,42 @@ def interior():
 
     for j in range(nz):
         for i in range(nx):
-            if far(x0 + (i + 0.5) * step, z0 + (j + 0.5) * step) < 1.7:
+            x, z = x0 + (i + 0.5) * step, z0 + (j + 0.5) * step
+            if far(x, z) < 1.7 and not over_pit(x, z):
                 F.append((vert(i, j), vert(i + 1, j), vert(i + 1, j + 1), vert(i, j + 1)))
     q = [P[i] for i in F[0]]
     if (q[1] - q[0]).cross(q[2] - q[0]).z < 0:
         F = [f[::-1] for f in F]
     b.add(P, C, N, F)
+
+    # Down both sides of the chasm, and across its ends, until the light gives out
+    DEEP, down = 11.0, 14
+
+    def cliff(points, out):
+        P, F = [], []
+        for k, (x, z) in enumerate(points):
+            for j in range(down + 1):
+                t = j / down
+                rough = 0.55 * noise.noise(V((x * 0.8 + z * 0.8, t * 5, 21))) + 0.3 * noise.noise(V((x * 2.1 + z * 2.1, t * 13, 4)))
+                off = (0.5 * t + rough * min(1, t * 6)) if j else 0.0
+                P.append(G(x + out[0] * off, 0.02 - DEEP * t, z + out[1] * off))
+        n = down + 1
+        for k in range(len(points) - 1):
+            for j in range(down):
+                a, c = k * n + j, (k + 1) * n + j
+                F += [(a, c, c + 1), (a, c + 1, a + 1)]
+        p, q, r = (P[i] for i in F[0])
+        want = G(out[0], 0, out[1])
+        if (q - p).cross(r - p).dot(want) < 0:
+            F = [f[::-1] for f in F]
+        facets(b, P, F, lambda p, n: shade(rock(p, n), max(0.02, 1 + p.z / DEEP * 1.15)))
+
+    xs = [pit[0] - 2 + i * 0.4 for i in range(round((pit[1] - pit[0] + 4) / 0.4) + 1)]
+    cliff([(x, lip(x, 0) - 0.1) for x in xs], (0, 1))
+    cliff([(x, lip(x, 1) + 0.1) for x in xs], (0, -1))
+    zs = [pit[2] + i * 0.5 for i in range(round((pit[3] - pit[2]) / 0.5) + 1)]
+    cliff([(pit[0] - 1.1, z) for z in zs], (1, 0))
+    cliff([(pit[1] + 1.1, z) for z in zs], (-1, 0))
 
     # Spoil: gravel everywhere, and bigger lumps along the foot of the walls
     for _ in range(620):
@@ -236,7 +278,7 @@ def interior():
         b.block(G(x, r * 0.4, z), (r * 2.2, r * 1.8, r * 1.3), ROCK, rnd, rnd.uniform(0, 3), 0.22)
     for loop in walls:
         for x, z in loop:
-            if rnd.random() < 0.34:
+            if rnd.random() < 0.34 and not over_pit(x, z):
                 r = rnd.uniform(0.12, 0.42)
                 b.block(G(x + rnd.uniform(-0.1, 0.1), r * 0.25, z + rnd.uniform(-0.1, 0.1)), (r * 1.9, r * 1.5, r * 1.2), shade(ROCK, 0.9), rnd, rnd.uniform(0, 3), 0.24)
 
@@ -274,7 +316,7 @@ def interior():
             b.box(G(x + math.cos(t) * 0.36, 0.0, z + math.sin(t) * 0.36), G(x + math.cos(t) * 0.17, 0.2, z + math.sin(t) * 0.17), 0.10, 0.07, DARK_WOOD, 1)
 
     # Rails into the big cavern, where they stop
-    line = [(0, -5), (0, 8), (0, 18), (0.2, 24), (1.0, 29), (1.2, 36), (0.6, 42), (-0.6, 48), (-1.4, 52)]
+    line = [(0, -5), (0, 8), (0, 18), (0.2, 24), (1.0, 29), (1.2, 35), (0.8, 39), (0.0, 43), (-0.8, 46)]
 
     def track(s):
         s *= len(line) - 1
@@ -315,7 +357,7 @@ def interior():
         e = o + d * 0.80
         b.tube([e - s * 0.3 - d * 0.08, e, e + s * 0.3 - d * 0.08], [0.006, 0.03, 0.006], 6, RUST)
 
-    pick(-5.4, 17.6, 0.7), pick(6.5, 24.5, 2.4), pick(-20.4, 21.8, 4.0), pick(8.6, 52.4, 1.2)
+    pick(-5.4, 17.6, 0.7), pick(6.5, 24.5, 2.4), pick(-20.4, 21.8, 4.0), pick(8.6, 46.4, 1.2)
     for x, z in ((-6.9, 26.6), (7.2, 16.4)):  # buckets
         o = G(x, 0.02, z)
         b.tube([o, o + UP * 0.30], [0.13, 0.17], 10, IRON)
@@ -347,7 +389,10 @@ def interior():
         for x, z in loop[::2]:
             if z > 41 and rnd.random() < 0.75 or z > 15 and rnd.random() < 0.12:
                 w, tall = rnd.uniform(0.6, 1.3), rnd.uniform(0.6, 2.2)
-                (ax, az) = (max(R[4][0], min(R[4][1], x)), max(R[4][2], min(R[4][3], z))) if z > 40.5 else (max(R[1][0], min(R[1][1], x)), max(R[1][2], min(R[1][3], z)))
+                if z > lip(x, 0) - 1:  # nothing spins on the ogre's side
+                    continue
+                room = R[4] if z > 40.5 else R[1]
+                (ax, az) = (max(room[0], min(room[1], x)), max(room[2], min(room[3], z)))
                 L = math.hypot(ax - x, az - z) or 1
                 inn = ((ax - x) / L, (az - z) / L)
                 for _ in range(5):

@@ -3,12 +3,13 @@
 import { useMemo, useRef, type Ref } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { config, gameStore, world } from '../store';
+import { config, gameStore, useGame, world } from '../store';
 import { useGltf } from './assets';
 import { clickable } from './common';
-import { geometryOf } from './Forest';
+import { geometryOf, OwnModel } from './Forest';
 import { Jobs } from './Jobs';
-import { BareFloor, Lantern, Rooms } from './Rooms';
+import { BareFloor, CarriedLight, Rooms } from './Rooms';
+import { hasLantern } from './light';
 
 const { interior, door } = config.zone.mine;
 
@@ -23,7 +24,7 @@ export function MineDoor() {
 
 const GLOW = '#58e0c8';
 
-/** Fungus that shines by itself, slowly brighter and dimmer. What is left after picking still gives enough to see by. */
+/** Fungus that shines by itself, slowly brighter and dimmer. What is left after picking still shines a little. */
 export function Glowcaps({ id, rot, full, depleted }: { id: string; rot: number; full: Ref<THREE.Group>; depleted: Ref<THREE.Group> }) {
   const whole = geometryOf(useGltf('mine/glowcap.glb'));
   const cut = geometryOf(useGltf('mine/glowcap_cut.glb'));
@@ -33,7 +34,8 @@ export function Glowcaps({ id, rot, full, depleted }: { id: string; rot: number;
     const l = light.current;
     const n = gameStore.get()?.entities[id];
     if (!l || n?.type !== 'node') return;
-    const to = (n.readyAt ? 11 : 26) * (1 + 0.14 * Math.sin(clock.elapsedTime * 0.8 + rot));
+    // Eyes that have had nothing else to go by can't make much of it.
+    const to = (hasLantern() ? 1 : 0.16) * (n.readyAt ? 11 : 26) * (1 + 0.14 * Math.sin(clock.elapsedTime * 0.8 + rot));
     l.intensity += (to - l.intensity) * Math.min(1, dt * 3);
   });
   return (
@@ -66,15 +68,85 @@ function WayOut() {
   );
 }
 
+/** Broken through by hand, and not by anybody with a level. */
+const HOLE = new THREE.ShapeGeometry(new THREE.Shape([[-0.95, 0], [-1.08, 0.55], [-0.86, 1.15], [-0.93, 1.6], [-0.5, 2.05], [-0.12, 2.34], [0.3, 2.16], [0.72, 1.92], [0.84, 1.35], [1.04, 0.8], [0.9, 0.35], [1, 0]].map(([x, y]) => new THREE.Vector2(x, y))));
+/** What came out of it: x, z, size and turn. */
+const DUG = [[-1.15, 0.35, 0.5, 1], [1.2, 0.3, 0.6, 2.4], [-1.55, 0.8, 0.3, 4], [0.95, 0.85, 0.24, 0.4]] as const;
+
+/** A hole in the end of the side gallery, with a goblin's idea of a welcome. */
+function LairDoor() {
+  const { x, z } = config.zone.lair.door;
+  return (
+    <group position={[x - 0.9, 0, z]} rotation={[0, Math.PI / 2, 0]} {...clickable('lair-door', 'interact')}>
+      <mesh position={[0, 0, 0.12]} geometry={HOLE}>
+        <meshBasicMaterial color="#020203" fog={false} />
+      </mesh>
+      {DUG.map(([dx, dz, size, yaw]) => (
+        <group key={dx} position={[dx, -0.05, dz]} rotation={[0, yaw, 0]} scale={size}>
+          <OwnModel path="crypt/rock_mossy_b.glb" />
+        </group>
+      ))}
+      {[-1, 1].map((s) => (
+        <group key={s} position={[s * 1.9, 0, 0.9]} rotation={[0, -s * 0.3, 0]} scale={0.8}>
+          <OwnModel path="crypt/totem.glb" />
+        </group>
+      ))}
+      <mesh position={[0, 1.2, 0.4]} visible={false}>
+        <boxGeometry args={[2.2, 2.4, 1]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** What can be clicked at either edge: an old mooring post, with something to throw a hook at. */
+function ChasmPosts() {
+  const { near, far } = interior.chasm;
+  return [near, far].map(({ x, z }, i) => (
+    <group key={i} position={[x + 1.3, 0, z + (i ? -0.2 : 0.2)]} {...clickable(i ? 'chasm-far' : 'chasm-near', 'interact')}>
+      <mesh position={[0, 0.6, 0]} rotation={[0, 0.4, 0.05]} castShadow>
+        <cylinderGeometry args={[0.13, 0.17, 1.3, 7]} />
+        <meshLambertMaterial color="#4a3826" />
+      </mesh>
+      <mesh position={[0, 1, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.19, 0.045, 6, 14]} />
+        <meshLambertMaterial color="#3a3c42" />
+      </mesh>
+    </group>
+  ));
+}
+
+/** Boulders in the mouth of the side tunnel: x, y, z, size and turn. */
+const FALLEN = [
+  [0, -0.3, -2.1, 1.7, 0.3], [-0.2, -0.3, 0.1, 1.9, 2], [0.1, -0.3, 2.1, 1.7, 4], [0.2, 1.1, -1.1, 1.5, 1.1], [0, 1.1, 1.2, 1.5, 3.2], [0.1, 2.2, 0, 1.3, 5],
+] as const;
+
+function Rockfall() {
+  const open = useGame((s) => s.flags.tunnelOpen);
+  if (open) return null;
+  const { x, z } = interior.rockfall;
+  return (
+    <group position={[x, 0, z]} {...clickable('rockfall', 'interact')}>
+      {FALLEN.map(([dx, y, dz, size, yaw], i) => (
+        <group key={i} position={[dx, y, dz]} rotation={[0, yaw, 0]} scale={size}>
+          <OwnModel path={`crypt/rock_mossy_${i % 2 ? 'a' : 'b'}.glb`} />
+        </group>
+      ))}
+    </group>
+  );
+}
+
 export function MineInterior() {
   const { entry } = interior;
   return (
     <group>
       <Rooms path="mine/interior.glb" x={entry.x} />
-      <BareFloor x={-306} z={30} size={[40, 70]} />
+      <BareFloor x={-306} z={30} size={[60, 100]} />
       <Jobs />
       <WayOut />
-      <Lantern bright={11} reach={15} />
+      <LairDoor />
+      <ChasmPosts />
+      <Rockfall />
+      <CarriedLight />
     </group>
   );
 }

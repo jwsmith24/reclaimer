@@ -416,6 +416,9 @@ export function installKeyboard() {
         sendIntent({ type: 'cancel' });
         sendIntent({ type: 'target', targetId: null });
         return;
+      case 'KeyR':
+        sendIntent({ type: 'setKeg' });
+        return;
       case 'KeyQ':
         sendIntent({ type: 'swapWeapon' });
         return;

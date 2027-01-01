@@ -188,34 +188,123 @@
         }
       ]
     },
-    "zombie": {
-      "name": "Restless Morvane",
-      "health": 155,
-      "xp": 20,
-      "damageMin": 21,
-      "damageMax": 29,
-      "swingIntervalSeconds": 2.3,
-      "speed": 1.6,
-      "radius": 0.5,
+    "goblinChief": {
+      "name": "Skarn Keyholder",
+      "health": 340,
+      "xp": 50,
+      "damageMin": 16,
+      "damageMax": 21,
+      "swingIntervalSeconds": 2.4,
+      "speed": 4.6,
+      "radius": 0.75,
       "attackRange": 1.6,
-      "aggroRadius": 6,
-      "leashDistance": 30,
+      "aggroRadius": 9,
+      "leashDistance": 28,
       "respawnSeconds": null,
       "wanderRadius": 0,
-      "riseSeconds": 1.6,
-      "flash": { "stunSeconds": 3 },
+      "packAggro": true,
       "loot": [
         {
-          "item": "burialBuckle",
-          "chance": 0.75,
+          "item": "mineKey",
+          "chance": 1,
           "min": 1,
           "max": 1
         },
         {
-          "item": "burialSword",
-          "chance": 0.3,
+          "item": "meat",
+          "chance": 1,
+          "min": 1,
+          "max": 2
+        },
+        {
+          "item": "pelt",
+          "chance": 1,
+          "min": 1,
+          "max": 2
+        }
+      ],
+      "specials": [
+        {
+          "id": "skullsplitter",
+          "name": "Skullsplitter",
+          "interruptible": true,
+          "staggerSeconds": 2,
+          "intervalSeconds": 10,
+          "firstAfterSeconds": 4,
+          "castSeconds": 2,
+          "damageMultiplier": 3,
+          "startRange": 2.2,
+          "range": 2.6,
+          "coneDegrees": 110
+        },
+        {
+          "id": "widowmaker",
+          "name": "Widowmaker",
+          "interruptible": false,
+          "intervalSeconds": 13,
+          "firstAfterSeconds": 9,
+          "castSeconds": 1.8,
+          "damageMultiplier": 2.2,
+          "startRange": 2.6,
+          "range": 3.6,
+          "coneDegrees": 220
+        }
+      ],
+      "specialGapSeconds": 2
+    },
+    "shaman": {
+      "name": "Goblin Shaman",
+      "health": 430,
+      "xp": 80,
+      "damageMin": 13,
+      "damageMax": 18,
+      "swingIntervalSeconds": 2.2,
+      "speed": 4.6,
+      "radius": 0.55,
+      "attackRange": 1.5,
+      "aggroRadius": 10,
+      "leashDistance": 30,
+      "respawnSeconds": null,
+      "wanderRadius": 0,
+      "packAggro": true,
+      "howlRadius": 15,
+      "loot": [
+        {
+          "item": "waystone",
+          "chance": 1,
           "min": 1,
           "max": 1
+        }
+      ],
+      "keepsOff": 10,
+      "specialGapSeconds": 1.2,
+      "specials": [
+        {
+          "id": "hex",
+          "name": "Hex",
+          "interruptible": true,
+          "staggerSeconds": 2,
+          "intervalSeconds": 4.5,
+          "firstAfterSeconds": 1.5,
+          "castSeconds": 1.5,
+          "damageMultiplier": 1.9,
+          "startRange": 17,
+          "range": 26,
+          "coneDegrees": 360,
+          "arrowSpeed": 12
+        },
+        {
+          "id": "blackFire",
+          "name": "Black Fire",
+          "interruptible": true,
+          "staggerSeconds": 3,
+          "intervalSeconds": 15,
+          "firstAfterSeconds": 8,
+          "castSeconds": 2.6,
+          "damageMultiplier": 5,
+          "startRange": 6,
+          "range": 8,
+          "coneDegrees": 360
         }
       ]
     },
@@ -327,8 +416,18 @@
       "wanderRadius": 0,
       "drawsHeat": -0.02,
       "loot": [
-        { "item": "ember", "chance": 1, "min": 5, "max": 8 },
-        { "item": "darkIron", "chance": 1, "min": 3, "max": 5 }
+        {
+          "item": "ember",
+          "chance": 1,
+          "min": 5,
+          "max": 8
+        },
+        {
+          "item": "darkIron",
+          "chance": 1,
+          "min": 3,
+          "max": 5
+        }
       ],
       "specialGapSeconds": 2.5,
       "specials": [
@@ -373,14 +472,7 @@
       "leashDistance": 30,
       "respawnSeconds": null,
       "wanderRadius": 0,
-      "loot": [
-        {
-          "item": "mineKey",
-          "chance": 1,
-          "min": 1,
-          "max": 1
-        }
-      ],
+      "loot": [],
       "specialGapSeconds": 2.5,
       "specials": [
         {
@@ -407,38 +499,6 @@
           "startRange": 3.2,
           "range": 9,
           "coneDegrees": 360
-        }
-      ]
-    },
-    "wraith": {
-      "name": "The Morvane Wraith",
-      "health": 440,
-      "xp": 80,
-      "damageMin": 17,
-      "damageMax": 23,
-      "swingIntervalSeconds": 2.4,
-      "speed": 3.4,
-      "radius": 0.6,
-      "attackRange": 1.9,
-      "aggroRadius": 7,
-      "leashDistance": 26,
-      "respawnSeconds": null,
-      "wanderRadius": 0,
-      "flash": { "stunSeconds": 1.5, "solidSeconds": 5 },
-      "loot": [{ "item": "spectralChain", "chance": 1, "min": 1, "max": 1 }],
-      "specialGapSeconds": 3,
-      "specials": [
-        {
-          "id": "graveChain",
-          "name": "Grave Chain",
-          "interruptible": false,
-          "intervalSeconds": 10,
-          "firstAfterSeconds": 5,
-          "castSeconds": 2,
-          "damageMultiplier": 2.6,
-          "startRange": 4,
-          "range": 5,
-          "coneDegrees": 70
         }
       ]
     }

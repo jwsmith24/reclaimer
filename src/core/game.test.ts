@@ -306,7 +306,7 @@ describe('making and breaking down', () => {
         const back = raw(items.gear[output as keyof typeof items.gear]?.salvage ?? {});
         const sum = (x: object) => Object.values(x).reduce((n: number, v: number) => n + v, 0);
         for (const [m, n] of Object.entries(back)) expect(n, output).toBeLessThanOrEqual(input[m as Material] ?? 0);
-        expect(sum(back), output).toBeLessThan(sum(input));
+        expect(sum(back), output).toBeLessThan(sum(input) + (w.takes?.length ?? 0));
       }
   });
 
@@ -400,7 +400,7 @@ describe('debug teleports', () => {
 });
 
 describe('debug shortcuts', () => {
-  it('reach the dark iron, the wraith and a glowing pine, with the tools for them', () => {
+  it('reach the dark iron, the shaman and a glowing pine, with the tools for them', () => {
     const { game, p } = setup();
     const debug = (action: DebugAction) => game.handle({ type: 'debug', entityId: p().id, action });
     debug({ kind: 'openMine' });
@@ -410,9 +410,9 @@ describe('debug shortcuts', () => {
     expect(p()).toMatchObject({ equipment: { mainHand: 'darkIronAxe' }, upgrades: ['ironPickaxe', 'darkIronPickaxe'] });
     debug({ kind: 'teleport', to: 'veins' });
     expect(Object.values(game.state.entities).some((e) => e.type === 'node' && e.nodeType === 'darkIron' && Math.hypot(e.pos.x - p().pos.x, e.pos.z - p().pos.z) < 6)).toBe(true);
-    debug({ kind: 'teleport', to: 'wraith' });
-    const { wraith } = game.cfg.zone.crypt.interior;
-    expect(Math.hypot(wraith.x - p().pos.x, wraith.z - p().pos.z)).toBeLessThan(12);
+    debug({ kind: 'teleport', to: 'shaman' });
+    const { shaman } = game.cfg.zone.lair.interior;
+    expect(Math.hypot(shaman.x - p().pos.x, shaman.z - p().pos.z)).toBeLessThan(13);
     debug({ kind: 'teleport', to: 'heartPine' });
     expect(game.world.trees.some((t) => t.heart && Math.hypot(t.x - p().pos.x, t.z - p().pos.z) < 6)).toBe(true);
   });
@@ -1014,10 +1014,11 @@ describe('ore placement', () => {
 });
 
 describe('the strongbox', () => {
-  it('opens with the key the ogre carries, once, and has dark iron in it, however full the bag is', () => {
+  it('opens with the key Skarn carries, once, and has the lens in it, however full the bag is', () => {
     const { game, advance, p, teleport } = setup();
-    p().targetId = 'ogre';
+    p().targetId = 'mine-chief';
     game.handle({ type: 'debug', entityId: p().id, action: { kind: 'killTarget' } });
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && e.packId === 'mine') e.state = 'dead';
     const { strongbox } = game.cfg.zone;
     const open = () => {
       teleport(strongbox.x + 1.8, strongbox.z);
@@ -1027,9 +1028,9 @@ describe('the strongbox', () => {
     open();
     expect(errors(game.drainEvents())).toContain(strongbox.lockedMessage);
 
-    const ogre = game.state.entities['ogre'] as EnemyEntity;
-    teleport(ogre.pos.x, ogre.pos.z - 2);
-    game.handle({ type: 'interact', entityId: p().id, targetId: 'ogre', lootAll: true });
+    const chief = game.state.entities['mine-chief'] as EnemyEntity;
+    teleport(chief.pos.x, chief.pos.z - 2);
+    game.handle({ type: 'interact', entityId: p().id, targetId: chief.id, lootAll: true });
     expect(p().bag.filter((s) => s?.item === 'mineKey')).toHaveLength(1);
     // Emptying the bag at the stash leaves the key where it is.
     const stash = game.state.entities['stash'];
@@ -1039,7 +1040,9 @@ describe('the strongbox', () => {
     open();
     open();
     expect(p().bag.some((s) => s?.item === 'mineKey')).toBe(false);
-    expect(p().bag.filter((s) => s?.item === 'darkIron')).toEqual([{ item: 'darkIron', count: strongbox.darkIron }]);
+    expect(p().bag.filter((s) => s?.item === 'lens')).toHaveLength(1);
+    expect(p().upgrades).toContain('sturdyPack');
+    expect(game.state.flags.drawing).toBe(true);
   });
 });
 

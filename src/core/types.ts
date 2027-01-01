@@ -7,8 +7,8 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'ember' | 'mudwhisker' | 'trout' | 'moonfin' | 'cinderback' | 'ironIngot' | 'darkIronIngot' | 'woodenHandle' | 'heartwoodHandle';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'ember', 'mudwhisker', 'trout', 'moonfin', 'cinderback', 'ironIngot', 'darkIronIngot', 'woodenHandle', 'heartwoodHandle'];
+export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'ember' | 'mudwhisker' | 'trout' | 'moonfin' | 'cinderback' | 'ironIngot' | 'darkIronIngot' | 'woodenHandle' | 'heartwoodHandle' | 'silkRope';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'ember', 'mudwhisker', 'trout', 'moonfin', 'cinderback', 'ironIngot', 'darkIronIngot', 'woodenHandle', 'heartwoodHandle', 'silkRope'];
 /** What the Smelter makes, in the order it gets to them. */
 export const INGOTS = ['ironIngot', 'darkIronIngot'] as const;
 export type IngotId = (typeof INGOTS)[number];
@@ -36,9 +36,9 @@ export type GearId = (typeof GEAR)[number];
 export const EQUIP_SLOTS = ['mainHand', 'offHand', 'ranged', 'head', 'chest', 'neck'] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 /** Things that open other things, or that somebody is waiting for. They can't be stashed, or worn. */
-export type KeyId = 'mineKey' | 'lens' | 'lanternFrame' | 'spectralChain';
+export type KeyId = 'mineKey' | 'lens' | 'lanternFrame';
 /** What the story hangs on. Dying doesn't part you from it. */
-export const isStory = (item: ItemId | UpgradeId) => item === 'lens' || item === 'lanternFrame' || item === 'spectralChain';
+export const isStory = (item: ItemId | UpgradeId) => item === 'lens' || item === 'lanternFrame';
 /** Things buried with the dead. No use as they are: they are carried to camp and broken down. */
 export const RELICS = ['burialBuckle', 'burialSword'] as const;
 export type RelicId = (typeof RELICS)[number];
@@ -65,7 +65,7 @@ export const isStored = (item: ItemId | UpgradeId): item is Stored => (STORED as
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
-export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'fishingRod', 'thirstyFlask', 'darkIronStopper', 'sturdyPack', 'lantern'] as const;
+export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'fishingRod', 'thirstyFlask', 'darkIronStopper', 'sturdyPack', 'lantern', 'grapplingHook'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: Wares): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
 /** Anything that can be made. */
@@ -76,19 +76,19 @@ export interface BagSlot {
   count: number;
 }
 
-export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'shoot', 'pinningShot', 'focusedShot', 'kick', 'bandage', 'healthPotion', 'energyPotion', 'flash', 'waystone'] as const;
+export const ABILITY_ORDER = ['strike', 'hamstring', 'heavySwing', 'shoot', 'pinningShot', 'focusedShot', 'kick', 'bandage', 'healthPotion', 'energyPotion', 'waystone'] as const;
 export type AbilityId = (typeof ABILITY_ORDER)[number];
 /** What the hero fights with: what is in the main hand, or the bow. It decides which abilities there are. */
 export type Wielded = 'blade' | 'bow';
-export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'loose' | 'moltenCleave' | 'moltenFist' | 'eruption' | 'graveChain';
+export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' | 'widowmaker' | 'loose' | 'hex' | 'blackFire' | 'moltenCleave' | 'moltenFist' | 'eruption';
 
 /** `oldTree` is the decor forest (world.trees), and `heartPine` the best of it. Neither appears as a node entity. */
 /** Picked by hand, and no obstacle. */
 export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 'glowcap';
 export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'ember' | 'oldTree' | 'heartPine';
-export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'zombie' | 'spider' | 'woodSpider' | 'flamingSkeleton' | 'magmaGolem' | 'wraith';
+export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'goblinChief' | 'shaman' | 'spider' | 'woodSpider' | 'flamingSkeleton' | 'magmaGolem';
 export type ShopId = 'smelter' | 'forge' | 'stitcher' | 'lathe' | 'flask';
-export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'tent' | 'cryptDoor' | 'cryptExit' | 'strongbox' | 'mineDoor' | 'mineExit' | 'job' | 'mage' | 'gate';
+export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'tent' | 'lairDoor' | 'lairExit' | 'chasm' | 'rockfall' | 'strongbox' | 'powder' | 'mineDoor' | 'mineExit' | 'job' | 'mage' | 'gate';
 
 export interface Aura {
   id: 'slow' | 'fed';
@@ -158,6 +158,8 @@ export interface PlayerEntity extends BaseEntity {
   wielding: Wielded;
   /** Arrows in the quiver. Any more than it holds go in the bag. */
   quiver: number;
+  /** Of blasting powder. There are only so many. */
+  kegs: number;
   upgrades: UpgradeId[];
   /** How much has been learned of each skill. */
   xp: Record<SkillId, number>;
@@ -188,8 +190,6 @@ export interface EnemyEntity extends BaseEntity {
   nextSpecialAt: Partial<Record<EnemySpecialId, number>>;
   /** Reeling from an interrupt: no moves, swings, or casts until then. */
   staggeredUntil: number;
-  /** Caught in the lantern's flash until then. A wraith can only be hurt while it is. */
-  litUntil: number;
   auras: Aura[];
   respawnAt: number | null;
   packId: string | null;
@@ -235,23 +235,11 @@ export interface StructureEntity extends BaseEntity {
 
 export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | StructureEntity;
 
-/** Something that depends on what has happened so far. Everything named has to hold. */
-export interface When {
-  flags?: (keyof GameState['flags'])[];
-  /** Not once any of these has happened. */
-  unless?: (keyof GameState['flags'])[];
-  /** While the mage is waiting for this. */
-  quest?: QuestId;
-}
-
-/** What the mage wants done. See quests.ts. */
-export type QuestId = 'lens' | 'crypt';
-
-/** What the mage's gate leads to. The crypt and the old mine are part of the forest. */
+/** What the mage's gate leads to. The old mine and the goblins' lair are part of the forest. */
 export type ZoneId = 'thornwood' | 'volcano';
 
 /** The places with a roof over them: two under the ground, and the mage's shop, which is home. */
-export type Inside = 'crypt' | 'mine' | 'shop';
+export type Inside = 'lair' | 'mine' | 'shop';
 
 /** What a gate leads to. */
 export type Far = 'shop' | ZoneId;
@@ -274,6 +262,16 @@ export interface MapState {
   explored: number[];
 }
 
+/** A keg of the miners' blasting powder that somebody has lit. */
+export interface LitKeg {
+  id: string;
+  pos: Vec2;
+  litAt: number;
+  at: number;
+  /** The raiders' own, which they have packed badly: their sort is hurt less by it, and not thrown off. */
+  weak?: boolean;
+}
+
 export interface Stats {
   autoAttackDamage: number;
   abilityDamage: number;
@@ -291,11 +289,9 @@ export interface GameState {
   /** Felled decor trees: index into world.trees -> the timestamp it regrows. */
   felledTrees: Record<number, number>;
   map: MapState;
-  flags: { ogreDefeated: boolean; strongboxOpened: boolean; orderFilled: boolean; /** The mage's gate goes on to the volcano. */ volcanoOpen: boolean; /** Has been there. */ volcanoSeen: boolean };
-  /** What the mage has asked you to do. What isn't here he hasn't got round to. */
-  quests: Partial<Record<QuestId, 'active' | 'done'>>;
-  /** How much of each thing the mage asked for has gone. */
-  sent: Partial<Record<Material, number>>;
+  flags: { ogreDefeated: boolean; strongboxOpened: boolean; /** The mage's gate goes on to the volcano. */ volcanoOpen: boolean; /** Has been there. */ volcanoSeen: boolean; /** The raiders' blasting powder has been taken. */ powderTaken: boolean; /** The side tunnel in the mine has been blown open. */ tunnelOpen: boolean; /** What the goblins have given away so far. */ scoutNote: boolean; drawing: boolean };
+  /** Kegs with their fuses burning, and when each goes off. */
+  lit: LitKeg[];
   /** Ingots still to be made, ingots waiting to be collected, and when the next is done. It goes on while you are out. */
   smelter: { queue: Record<IngotId, number>; ready: Record<IngotId, number>; nextAt: number };
   /** What the Auto-forge can make goes by this, from 1 up. */
@@ -324,6 +320,8 @@ export type Intent =
   | { type: 'cast'; entityId: string; ability: AbilityId }
   /** From the blade to the bow, or back. */
   | { type: 'swapWeapon'; entityId: string }
+  /** Sets down a keg of blasting powder and lights it. */
+  | { type: 'setKeg'; entityId: string }
   /**
    * Interact with a target, or the nearest thing in reach. Looting always gathers
    * every corpse nearby; `lootAll` takes everything straight into the bag.
@@ -353,12 +351,8 @@ export type Intent =
   | { type: 'upgrade'; entityId: string }
   /** Builds something in the camp, of the bag and the stash together. */
   | { type: 'build'; entityId: string; structureId: string }
-  /** Takes on what the mage is asking, or tells him that it is done. */
-  | { type: 'quest'; entityId: string; quest: QuestId }
   /** Through the gate in the shop, once there is more than one place it goes. */
   | { type: 'travel'; entityId: string; to: ZoneId }
-  /** Gives the mage some of what he ordered, out of the bag and the stash together. */
-  | { type: 'send'; entityId: string; material: Material; count: number }
   /** Breaks down what is in a bag slot, all of it, for the materials in it. `item` guards against the slot having changed since the click. */
   | { type: 'salvage'; entityId: string; shop: ShopId; bagIndex: number; item: ItemId }
   | { type: 'debug'; entityId: string; action: DebugAction };
@@ -373,10 +367,11 @@ export type DebugAction =
   | { kind: 'giveBow' }
   | { kind: 'giveWaystone' }
   | { kind: 'giveLens' }
-  | { kind: 'giveChain' }
   | { kind: 'giveLantern' }
+  | { kind: 'giveHook' }
   /** The best axe and pickaxe of that metal. */
   | { kind: 'giveTools'; metal: 'iron' | 'darkIron' }
+  | { kind: 'givePowder' }
   /** As if the ogre were dead. */
   | { kind: 'openMine' }
   /** The gate goes on to the volcano. */
@@ -384,7 +379,7 @@ export type DebugAction =
   /** Everything in the shop mended and built. */
   | { kind: 'buildShop' }
   | { kind: 'giveXp' }
-  | { kind: 'teleport'; to: 'ogre' | 'base' | 'gate' | 'crypt' | 'insideCrypt' | 'wraith' | 'insideMine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'spiderRocks' | 'craterFloor' | 'skeletons' | 'golem' };
+  | { kind: 'teleport'; to: 'ogre' | 'base' | 'gate' | 'insideLair' | 'shaman' | 'chasm' | 'insideMine' | 'mine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'spiderRocks' | 'craterFloor' | 'skeletons' | 'golem' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
 export type DebugGearSet = 'wolfhide' | 'iron';
@@ -399,7 +394,7 @@ export type DebugKey =
 // ---------------------------------------------------------------------------
 // Events: core -> client
 
-export type PanelId = 'stash' | 'shop' | 'map' | 'loot' | 'campfire' | 'site' | 'talk' | 'order' | 'gate';
+export type PanelId = 'stash' | 'shop' | 'map' | 'loot' | 'campfire' | 'site' | 'talk' | 'gate';
 
 export type GameEvent =
   | {
@@ -435,21 +430,15 @@ export type GameEvent =
   | { type: 'built'; structureId: string }
   | { type: 'upgraded'; structureId: string; tier: number }
   | { type: 'collected'; ingots: Partial<Record<IngotId, number>> }
-  | { type: 'sent'; material: Material; count: number }
   | { type: 'lineCast'; at: Vec2 }
   | { type: 'fishBit'; at: Vec2 }
   | { type: 'reeledIn'; at: Vec2; item: ItemId | 'chest' }
-  /** The mage has all of one thing on his list, and gives something for it. `all` is when that was the last. */
-  | { type: 'orderFilled'; material: Material; all: boolean }
   | { type: 'howl'; entityId: string }
+  | { type: 'fuse'; at: Vec2; /** Whose doing it was. */ entityId: string }
+  | { type: 'blast'; at: Vec2; radius: number }
   /** An arrow leaves the bow. It lands, and does its damage, `flightMs` later. */
   | { type: 'shot'; sourceId: string; targetId: string; flightMs: number; /** Where it comes down, if it was aimed at a spot. */ at?: Vec2 }
-  /** The lantern flared, and this is how far it reached. */
-  | { type: 'flashed'; entityId: string; radius: number }
-  /** Taken on, or told to the mage and done with. */
-  | { type: 'questStarted'; quest: QuestId }
-  | { type: 'questDone'; quest: QuestId }
-  /** The player went into the crypt or the mine, or came out again. */
+  /** The player went into the mine or the lair, or came out again. */
   | { type: 'travelled'; entityId: string }
   | { type: 'castStarted'; entityId: string; name: string; interruptible: boolean }
   | { type: 'interrupted'; sourceId: string; targetId: string; name: string }

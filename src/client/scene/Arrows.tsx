@@ -1,6 +1,6 @@
 // Arrows: the one on the string, and those in the air. The core says when one is loosed and how
 // long it flies; it does its damage there when it lands here.
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { controller } from '../controller';
@@ -26,6 +26,8 @@ const streakLook = new THREE.MeshBasicMaterial({ color: '#dfe6ea', transparent: 
 
 interface Flight {
   targetId: string;
+  /** Thrown by a shaman, and no arrow at all. */
+  hex?: boolean;
   /** Where it comes down, if it was aimed at a spot and not at somebody. */
   spot?: THREE.Vector3;
   from: THREE.Vector3;
@@ -34,7 +36,7 @@ interface Flight {
 }
 
 /** How far off the ground each creature is hit. */
-const HEART = { wolf: 0.85, ogre: 2.3, goblin: 0.8, goblinArcher: 0.8, brute: 1.2, zombie: 1.15, wraith: 1.4, spider: 0.75, woodSpider: 0.75, flamingSkeleton: 1.35, magmaGolem: 2.5 };
+const HEART = { wolf: 0.85, ogre: 2.3, goblin: 0.8, goblinArcher: 0.8, brute: 1.2, goblinChief: 1.4, shaman: 1, spider: 0.75, woodSpider: 0.75, flamingSkeleton: 1.35, magmaGolem: 2.5 };
 /** The bow hand of someone aiming ahead: left of the middle, up, and ahead. */
 const BOW = { side: -0.2, up: 1.44, ahead: 0.85 };
 /** How long a spent arrow is still seen. */
@@ -43,6 +45,10 @@ const MOST = 6;
 /** Where a goblin holds its bow, once drawn. */
 const LOW_BOW = { up: 0.95, ahead: 0.5 };
 
+const isShaman = (id: string) => {
+  const e = gameStore.get()?.entities[id];
+  return e?.type === 'enemy' && e.enemyType === 'shaman';
+};
 let flights: Flight[] = [];
 onGameEvent((e) => {
   if (e.type !== 'shot') return;
@@ -54,7 +60,7 @@ onGameEvent((e) => {
     const spot = new THREE.Vector3(e.at.x, world.heightAt(e.at.x, e.at.z) + 1.05, e.at.z);
     const from = new THREE.Vector3(who.x, y + LOW_BOW.up, who.z);
     from.addScaledVector(new THREE.Vector3(spot.x - who.x, 0, spot.z - who.z).normalize(), LOW_BOW.ahead);
-    flights = [...flights.slice(1 - MOST), { ...flight, spot, from }];
+    flights = [...flights.slice(1 - MOST), { ...flight, spot, from, hex: isShaman(e.sourceId) }];
     return;
   }
   const { pos, yaw } = controller;
@@ -72,7 +78,10 @@ function along(f: Flight, t: number, out: THREE.Vector3) {
   return out.lerpVectors(f.from, to, t).setY(THREE.MathUtils.lerp(f.from.y, to.y, t) + rise * 4 * t * (1 - t));
 }
 
+const HEX = '#b45cff';
+
 export function Arrows() {
+  const hexes = useRef<(THREE.Mesh | null)[]>([]);
   const pool = [useArrow(), useArrow(), useArrow(), useArrow(), useArrow(), useArrow()];
   useFrame(() => {
     const now = performance.now();
@@ -80,6 +89,8 @@ export function Arrows() {
     pool.forEach((m, i) => {
       const f = flights[i];
       m.visible = false;
+      const hex = hexes.current[i];
+      if (hex) hex.visible = false;
       const target = f && gameStore.get()?.entities[f.targetId];
       const at = f && overlay.positions.get(f.targetId);
       if (!f) return;
@@ -93,6 +104,12 @@ export function Arrows() {
       const t = Math.min(1, (now - f.at) / f.ms);
       along(f, t, m.position);
       m.lookAt(along(f, t + 0.02, ahead));
+      if (f.hex && hex) {
+        hex.visible = true;
+        hex.position.copy(m.position);
+        hex.scale.setScalar(1 + 0.2 * Math.sin(now / 40));
+        return;
+      }
       m.visible = true;
       // Never longer than the way it has come.
       m.children[0]?.scale.setZ(Math.min(1, m.position.distanceTo(f.from) / STREAK));
@@ -104,6 +121,12 @@ export function Arrows() {
         <primitive key={i} object={m}>
           <mesh geometry={streak} material={streakLook} raycast={() => null} />
         </primitive>
+      ))}
+      {pool.map((_, i) => (
+        <mesh key={`hex-${i}`} ref={(x) => void (hexes.current[i] = x)} visible={false} raycast={() => null}>
+          <icosahedronGeometry args={[0.2, 1]} />
+          <meshBasicMaterial color={HEX} toneMapped={false} fog={false} />
+        </mesh>
       ))}
     </group>
   );

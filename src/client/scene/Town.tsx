@@ -12,7 +12,7 @@ const h = (x: number, z: number) => world.heightAt(x, z);
 const model = (name: string) => `outpost/${name}.glb`;
 
 /** One of these models at a spot relative to its parent. */
-export const Prop = ({ name, ...props }: { name: string; scale?: number } & Omit<ThreeElements['mesh'], 'scale'>) => (
+export const Prop = ({ name, ...props }: { name: string; scale?: number; burnt?: boolean } & Omit<ThreeElements['mesh'], 'scale'>) => (
   <OwnModel path={model(name)} {...props} />
 );
 
@@ -54,9 +54,9 @@ export function SeeThrough({ size: [w, height, d], children, ...props }: { size:
 }
 
 /** A tent, which can be seen through when it's in the way. */
-export const Tent = ({ name, x, z, yaw }: { name: 'tent' | 'tent_torn'; x: number; z: number; yaw: number }) => (
+export const Tent = ({ name, x, z, yaw, burnt }: { name: 'tent' | 'tent_torn'; x: number; z: number; yaw: number; burnt?: boolean }) => (
   <SeeThrough size={[3.4, 2.4, 4.6]} position={[x, h(x, z), z]} rotation={[0, yaw, 0]}>
-    <Prop name={name} />
+    <Prop name={name} burnt={burnt} />
   </SeeThrough>
 );
 
@@ -75,7 +75,7 @@ export function OldPines() {
 // --------------------------------------------------------------------------
 // The abandoned mine camp and the ridge beyond it
 
-/** The miners' strongbox. The lid stands open once the ogre's key has turned in it. */
+/** The miners' strongbox. The lid stands open once the goblin chief's key has turned in it. */
 function Strongbox() {
   const { x, z, yaw } = config.zone.strongbox;
   const lid = useRef<THREE.Group>(null);
@@ -125,14 +125,10 @@ export function MineCamp() {
     <group>
       {/* The old mine, dug into the north edge */}
       <Placed name="mine" x={c.x - 4} z={149} yaw={Math.PI} sink={0.15} />
-      <Placed name="mine_boards" x={c.x - 4} z={149} yaw={Math.PI} sink={0.15} />
-      <Tent name="tent_torn" x={c.x - 10} z={c.z - 4} yaw={0.9} />
-      <Tent name="tent" x={c.x - 7} z={c.z + 8} yaw={2.6} />
-      <Tent name="tent_torn" x={c.x + 9} z={c.z - 8} yaw={-0.8} />
       <Placed name="spoil" x={c.x + 5} z={c.z + 17} yaw={0.5} sink={0.1} />
       <Placed name="bones" x={c.x - 6.5} z={c.z - 1.5} yaw={0.6} />
       <Placed name="bones" x={c.x + 1.5} z={c.z + 2} yaw={2.4} scale={0.85} />
-      <Placed name="crate" x={c.x - 2.5} z={c.z + 5} />
+      <Placed name="crate" x={c.x - 9.5} z={c.z + 2.5} />
       <Placed name="crate_open" x={c.x + 12} z={c.z + 2} yaw={0.7} />
       <Placed name="crate_open" x={c.x - 12} z={c.z + 2} yaw={1.4} />
       <Placed name="barrel" x={c.x + 11} z={c.z + 3.2} />

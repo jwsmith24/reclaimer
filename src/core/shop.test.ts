@@ -64,13 +64,14 @@ describe('the shop', () => {
     if (state === 'built') does({ kind: 'buildShop' });
     const spots = reachable(game, p().pos, 700);
     const outside = reachable(game, game.cfg.zone.town.wake, 0);
+    const given = new Map<string, number>();
+    for (const at of [...spots, ...outside]) {
+      const near = nearestInteraction(game.state, game.world, game.cfg, p().id, at);
+      if (near?.kind === 'entity') given.set(near.entity.id, (given.get(near.entity.id) ?? 0) + 1);
+    }
     for (const id of [...game.cfg.zone.structures.filter((s) => s.structure !== 'tent').map((s) => s.id), 'gate', 'mage', 'shop-gate']) {
       // And it is what one gets there, not whatever is beside it.
-      const mine = [...spots, ...outside].filter((at) => {
-        const near = nearestInteraction(game.state, game.world, game.cfg, p().id, at);
-        return near?.kind === 'entity' && near.entity.id === id;
-      });
-      expect(mine.length, id).toBeGreaterThan(4);
+      expect(given.get(id) ?? 0, id).toBeGreaterThan(4);
     }
     // Nobody gets behind the counter.
     const { mage } = game.cfg.zone.shop;
@@ -136,7 +137,7 @@ describe('an old save', () => {
 
   it('gives what was still in a crate from the mage', () => {
     load(old({ parcels: ['heartwood', 'darkIron', 'redcap'] }));
-    expect(game.state.flags.orderFilled).toBe(true);
+    expect(game.state.flags.volcanoOpen).toBe(true);
     expect(p().upgrades).toEqual(expect.arrayContaining(['sturdyPack', 'thirstyFlask']));
     expect(p().bag).toHaveLength(game.cfg.player.bagSlots + 3);
   });

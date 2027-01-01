@@ -27,11 +27,11 @@ describe('the goblins', () => {
     game.handle({ type: 'debug', entityId: p().id, action: { kind: 'killTarget' } });
   };
 
-  it('have archers with them everywhere, who may drop a bow worth less than a good one', () => {
+  it('have archers with them everywhere, or a shaman, who may drop a bow worth less than a good one', () => {
     const packs = new Map<string, string[]>();
-    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && e.enemyType.startsWith('goblin')) packs.set(e.packId!, [...(packs.get(e.packId!) ?? []), e.enemyType]);
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy' && (e.enemyType.startsWith('goblin') || e.enemyType === 'shaman')) packs.set(e.packId!, [...(packs.get(e.packId!) ?? []), e.enemyType]);
     expect(packs.size).toBeGreaterThanOrEqual(3);
-    for (const [pack, types] of packs) if (types.length > 1) expect(types, pack).toContain('goblinArcher');
+    for (const [pack, types] of packs) if (types.length > 1) expect(types.includes('goblinArcher') || types.includes('shaman'), pack).toBe(true);
     const { gear } = game.cfg.items;
     expect(gear.goblinBow.grants).toBe('shoot');
     expect(gear.goblinBow.damage).toBeLessThan(gear.huntersBow.damage!);

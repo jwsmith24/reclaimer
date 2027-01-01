@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { canFellOldTrees, stockOf } from '../../core/interact';
-import { fillable, isMet, listOpen, QUESTS } from '../../core/quests';
+import { useEffect, useState, type ReactNode } from 'react';
+import { stockOf } from '../../core/interact';
 import { perksOf, pickTier } from '../../core/skills';
-import type { Material, StructureEntity } from '../../core/types';
-import { config, gameStore, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi, world } from '../store';
+import type { GameState } from '../../core/types';
+import { config, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { goalOf, useLostPacks, wayTo, whereabouts } from '../chart';
-import { MAT_ICON, MAT_NAME, WaystoneButton } from './Frames';
+import { WaystoneButton } from './Frames';
 import { perkShown, SKILL_ICON } from './Skills';
 
 const BANNER_MS = 3800;
@@ -13,8 +12,6 @@ interface Banner {
   key: string;
   heading: string;
   name: string;
-  /** What the mage says to go with it. */
-  note?: string;
   step?: string;
   icon?: ReactNode;
   /** What a new level has unlocked. */
@@ -24,7 +21,7 @@ interface Banner {
 }
 
 /** What has been unlocked takes a moment longer to read. */
-const msFor = (b: Banner) => BANNER_MS + (b.brings?.length ?? 0) * 900 + (b.note ? 2500 : 0);
+const msFor = (b: Banner) => BANNER_MS + (b.brings?.length ?? 0) * 900;
 
 /** Across the middle of the screen when something is done or learned, one at a time, once whoever is talking has finished. */
 export function QuestBanner() {
@@ -37,35 +34,19 @@ export function QuestBanner() {
         const { structures } = config.zone;
         if (e.type === 'skillUp') {
           const { name } = config.skills.skills[e.skill];
-          const s = gameStore.get()!;
           const brings = perksOf(e.skill, config).filter((x) => x.level === e.level);
-          return add({ key: `${e.skill} ${e.level}`, heading: 'Level up!', name: `${name} ${e.level}`, icon: SKILL_ICON[e.skill], brings: brings.map((x) => perkShown(x, s)) });
-        }
-        if (e.type === 'questStarted') {
-          const { title, starts } = config.quests[e.quest];
-          return add({ key: `start ${e.quest}`, heading: 'New quest', name: title, step: starts });
+          return add({ key: `${e.skill} ${e.level}`, heading: 'Level up!', name: `${name} ${e.level}`, icon: SKILL_ICON[e.skill], brings: brings.map((x) => perkShown(x)) });
         }
         if (e.type === 'upgraded') return add({ key: `tier ${e.tier}`, heading: 'Upgraded', name: `${structures.find((x) => x.id === e.structureId)!.name}, tier ${e.tier}` });
         if (e.type === 'built') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
       }),
     [],
   );
-  // He has said it all already, unless nobody let him.
   const first = useUi((u) => u.firstTrip);
   useEffect(() => {
     if (!first) return;
-    setWaiting((w) => [...w, { key: 'first', heading: 'First things first', name: 'Ask about the wraith', step: 'Talk to the mage again before you go' }]);
+    setWaiting((w) => [...w, { key: 'first', heading: 'First things first', name: 'A light for the mine', step: 'Go through the gate, and see what your camp can make' }]);
   }, [first]);
-  // Done, all but telling him. Not while he is being told, and not about what was so before the page was opened.
-  const ready = useGame((s) => QUESTS.find((q) => s.quests[q] === 'active' && isMet(localPlayer(s)!, config, q)) ?? '');
-  const before = useRef(ready);
-  useEffect(() => {
-    if (ready === before.current) return;
-    before.current = ready;
-    if (!ready || uiStore.get().panel?.kind === 'talk') return;
-    const { title, found } = config.quests[ready];
-    setWaiting((w) => [...w, { key: `ready ${ready}`, heading: 'Ready to hand in', name: title, step: `${found ? `${found} ` : ''}Talk to the mage in his shop` }]);
-  }, [ready]);
   // Cut short by opening something, it has still been seen, and doesn't come back.
   useEffect(() => {
     if (busy) setWaiting((w) => w.filter((b) => !b.shown));
@@ -84,7 +65,6 @@ export function QuestBanner() {
       <div className="quest-banner-name">
         {banner.icon} {banner.name}
       </div>
-      {banner.note && <div className="quest-banner-note">“{banner.note}”</div>}
       {banner.step && <div className="quest-banner-step">{banner.step}</div>}
       {banner.brings?.map((b) => (
         <div key={b.name} className="quest-banner-perk">
@@ -118,76 +98,35 @@ function GoalHint() {
   );
 }
 
-/** What the mage is waiting for, and what to do next about each. */
-function OrderHint() {
-  const s = useGame((x) => x);
-  const p = localPlayer(s)!;
-  if (!listOpen(s)) return null;
-  const forge = !(s.entities.forge as StructureEntity).unbuilt;
-  const makeFirst = (tool: string) => (forge ? `Make ${tool} at the Auto-forge` : 'Build the Smelter and the Auto-forge');
-  const steps: Partial<Record<Material, string>> = {
-    redcap: 'Pick them at the foot of old pines',
-    heartwood: canFellOldTrees(p, config) ? 'Chop the glowing pines in the north' : makeFirst('an Iron Axe'),
-    darkIron: !s.flags.ogreDefeated ? 'Kill the ogre to open the mine' : pickTier(p, config) < config.nodes.darkIron.pickTier! ? makeFirst('an Iron Pickaxe') : 'Mine it deep in the old mine',
-  };
-  const left = config.zone.order.lines.filter((l) => (s.sent[l.material] ?? 0) < l.count);
-  const full = new Set(fillable(s, p, config).map((f) => f.material));
-  if (!left.length) return null;
-  return (
-    <div className="tracked">
-      <div className="tracked-name">For the Mage</div>
-      {left.map((l) => (
-        <div key={`${l.material} ${s.sent[l.material] ?? 0}`} className="tracked-step">
-          {MAT_NAME[l.material]}{' '}
-          <span className="tracked-count">
-            {s.sent[l.material] ?? 0}/{l.count}
-          </span>
-          <div className="dim">{full.has(l.material) ? 'Take it to the mage' : steps[l.material]}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** The gate goes on to somewhere new. What there is to do about that, until there is ember in hand. */
-function BeyondHint() {
-  const s = useGame((x) => x);
+function beyond(s: GameState): [name: string, step: string] | null {
   const p = localPlayer(s)!;
   if (!s.flags.volcanoOpen || stockOf(s, p, 'ember')) return null;
   const able = pickTier(p, config) >= config.nodes.ember.pickTier!;
-  if (world.zoneAt(p.pos) === 'volcano')
-    return (
-      <div className="tracked">
-        <div className="tracked-name">The Volcano</div>
-        <div className="tracked-step">{able ? 'Mine the ember down in the crater' : 'Ember needs a Dark Iron Pickaxe. The old mine in the Thornwood has dark iron'}</div>
-      </div>
-    );
-  if (s.flags.volcanoSeen && !able) return null;
+  if (world.zoneAt(p.pos) === 'volcano') return ['The Volcano', able ? 'Mine the ember down in the crater' : 'Ember needs a Dark Iron Pickaxe. The old mine in the Thornwood has dark iron'];
+  return s.flags.volcanoSeen && !able ? null : ['Beyond the Gate', 'The gate in the shop goes to the volcano now'];
+}
+
+function BeyondHint() {
+  const said = useGame((s) => JSON.stringify(beyond(s)));
+  const hint = JSON.parse(said) as ReturnType<typeof beyond>;
+  if (!hint) return null;
   return (
     <div className="tracked">
-      <div className="tracked-name">Beyond the Gate</div>
-      <div className="tracked-step">The gate in the shop goes to the volcano now</div>
+      <div className="tracked-name">{hint[0]}</div>
+      <div className="tracked-step">{hint[1]}</div>
     </div>
   );
 }
 
-/** All of it in one small button, for a phone: what has been sent, and a red cross for a lost pack. */
+/** All but the goal in one small button, for a phone, with a red cross for a lost pack. */
 function TrackerButton({ open, toggle }: { open: boolean; toggle: () => void }) {
-  const up = useGame(listOpen);
-  const sent = useGame((s) => s.sent);
+  const more = useGame((s) => !!beyond(s));
   const lost = useLostPacks().length > 0;
-  const left = config.zone.order.lines.filter((l) => (sent[l.material] ?? 0) < l.count);
-  // Until the first trip is done with there is only the one thing to do, which is always spelled out.
-  if (!lost && (!up || !left.length)) return null;
+  if (!lost && !more) return null;
   return (
     <button className="tracker-button" aria-expanded={open} aria-label="To do" onClick={toggle}>
-      {up &&
-        left.map((l) => (
-          <span key={l.material}>
-            {MAT_ICON[l.material]} {sent[l.material] ?? 0}/{l.count}
-          </span>
-        ))}
-      {!(up && left.length) && <span>To do</span>}
+      <span>To do</span>
       {lost && <span className="lost">✕</span>}
       <span className="dim">{open ? '▴' : '▾'}</span>
     </button>
@@ -210,7 +149,6 @@ export function QuestTracker() {
       {open && (
         <>
           <BeyondHint />
-          <OrderHint />
           <PackHint />
         </>
       )}

@@ -159,13 +159,28 @@ export function geometryOf({ scene }: { scene: THREE.Object3D }): THREE.BufferGe
   return geometry;
 }
 
-type OwnModelProps = { name: string; scale?: number; sway?: number } & Omit<ThreeElements['mesh'], 'scale'>;
+/** The same thing after a fire: black from the ground up, in patches. */
+const charred = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function burn(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  let burnt = charred.get(geometry);
+  if (burnt) return burnt;
+  burnt = geometry.clone();
+  const { position: p, color } = burnt.attributes;
+  for (let i = 0; i < p.count; i++) {
+    const left = THREE.MathUtils.clamp(0.1 + 0.28 * p.getY(i) + 0.3 * Math.sin(p.getX(i) * 2.3 + 1) * Math.sin(p.getZ(i) * 1.9), 0.07, 0.75);
+    color.setXYZ(i, color.getX(i) * left, color.getY(i) * left * 0.96, color.getZ(i) * left * 0.92);
+  }
+  charred.set(geometry, burnt);
+  return burnt;
+}
+
+type OwnModelProps = { burnt?: boolean; name: string; scale?: number; sway?: number } & Omit<ThreeElements['mesh'], 'scale'>;
 
 /** One of our own models placed in the world. */
-export function OwnModel({ path, scale = 1, sway = 0, ...props }: Omit<OwnModelProps, 'name'> & { path: string }) {
+export function OwnModel({ path, scale = 1, sway = 0, burnt, ...props }: Omit<OwnModelProps, 'name'> & { path: string }) {
   const gltf = useGltf(path);
   const windowed = useContext(Windowed);
-  return <mesh geometry={geometryOf(gltf)} material={sharedMaterial(sway, windowed)} scale={scale} castShadow receiveShadow {...props} />;
+  return <mesh geometry={burnt ? burn(geometryOf(gltf)) : geometryOf(gltf)} material={sharedMaterial(sway, windowed)} scale={scale} castShadow receiveShadow {...props} />;
 }
 
 export interface Spot {

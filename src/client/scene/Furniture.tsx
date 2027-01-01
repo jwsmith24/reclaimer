@@ -1,15 +1,11 @@
-// The fire in the mage's shop, and what he gives you over the counter.
+// The fire in the mage's shop, and what he lends you.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { config, onGameEvent } from '../store';
 import { controller } from '../controller';
 import { useGltf } from './assets';
-import { GIFT } from './delivery';
 import { Flames } from './Fire';
-import { Flask } from './Flask';
 import { hidden } from './Cutaway';
-import { Prop } from './Town';
 
 /** In the fireplace, which is part of the room (art/shop.py). */
 const FIRE = { x: 4.95, z: 596.7, yaw: -Math.PI / 2 };
@@ -33,16 +29,7 @@ function Hearth() {
 }
 
 // --------------------------------------------------------------------------
-// What the mage gives you
-
-type Present = 'heartwood' | 'darkIron' | 'redcap' | 'lantern';
-let given: { at: number; what: Present } = { at: -1e9, what: 'heartwood' };
-onGameEvent((e) => {
-  const at = performance.now();
-  if (e.type === 'orderFilled') given = { at, what: e.material as Present };
-  if (e.type === 'questDone' && e.quest === 'lens') given = { at, what: 'lantern' };
-});
-const ease = (t: number) => t * t * (3 - 2 * t);
+// What the mage lends you
 
 /** One of the hero's own tools (art/hero.py), out of his hands. */
 export function Lent({ tool, long }: { tool: 'axe' | 'pickaxe'; long: number }) {
@@ -58,52 +45,6 @@ export function Lent({ tool, long }: { tool: 'axe' | 'pickaxe'; long: number }) 
     <group scale={made.scale}>
       <mesh geometry={made.g} material={made.material} position={made.middle} raycast={() => {}} />
     </group>
-  );
-}
-
-/** It comes up off the counter, hangs there to be looked at, and goes where it belongs, which is to you. */
-function Presents() {
-  const { mage } = config.zone.shop;
-  const all = useRef<Partial<Record<Present, THREE.Group | null>>>({});
-  const lantern = useGltf('gear/lantern.glb').scene;
-  const own = useMemo(() => lantern.clone(), [lantern]);
-  useFrame(() => {
-    const t = performance.now() - given.at;
-    for (const [what, g] of Object.entries(all.current)) {
-      if (!g) continue;
-      g.visible = what === given.what && t < GIFT.lands;
-      if (!g.visible) continue;
-      const hammer = what === 'heartwood';
-      // To one side of him, or it would be in your face
-      const from = { x: mage.x - 0.5, z: mage.z - 0.65 };
-      const to = controller.pos;
-      const up = ease(Math.min(1, t / GIFT.up));
-      const going = Math.max(0, (t - GIFT.goes) / (GIFT.lands - GIFT.goes));
-      const rise = 1.15 + up * 0.3 + Math.sin(t / 260) * 0.04 * (1 - going);
-      const end = 1.1;
-      g.position.set(from.x + (to.x - from.x) * going, rise + (end - rise) * going * going + Math.sin(going * Math.PI) * 0.3, from.z + (to.z - from.z) * going);
-      // Round once to be looked at. The hammer can't wait, and goes end over end.
-      g.rotation.y = -Math.PI / 2 + (1 - Math.min(1, t / GIFT.goes)) * -Math.PI * 2;
-      g.rotation.x = hammer ? going * Math.PI * 4 : 0;
-      g.scale.setScalar((0.3 + 0.4 * up) * (1 - going * 0.8));
-    }
-  });
-  const as = (what: Present) => ({ visible: false, ref: (g: THREE.Group | null) => void (all.current[what] = g) });
-  return (
-    <>
-      <group {...as('heartwood')}>
-        <Prop name="hammer" raycast={() => {}} />
-      </group>
-      <group {...as('redcap')}>
-        <Flask scale={2} />
-      </group>
-      <group {...as('darkIron')}>
-        <Prop name="pack" raycast={() => {}} />
-      </group>
-      <group {...as('lantern')}>
-        <primitive object={own} scale={2} />
-      </group>
-    </>
   );
 }
 
@@ -139,7 +80,6 @@ export function Furniture() {
     <>
       <Under />
       <Hearth />
-      <Presents />
     </>
   );
 }

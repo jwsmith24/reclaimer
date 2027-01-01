@@ -21,8 +21,6 @@ export const ALL_MODELS = [
   'creatures/goblin.glb',
   'creatures/goblinArcher.glb',
   'creatures/brute.glb',
-  'creatures/zombie.glb',
-  'creatures/wraith.glb',
   'gear/lantern.glb',
   'creatures/spider.glb',
   'creatures/flamingSkeleton.glb',
@@ -33,7 +31,7 @@ export const ALL_MODELS = [
   ...[
     ...['log_seat', 'chest', 'barrel', 'crate', 'sacks'],
     ...['campfire', 'forge', 'lump_anvil', 'hammer', 'pack', 'workbench', 'tan_frame', 'hide_scraped', 'map_table'],
-    ...['road_camp', 'tent', 'tent_torn', 'totem', 'mine', 'mine_boards', 'digging', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
+    ...['road_camp', 'tent', 'tent_torn', 'totem', 'mine', 'digging', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
   ...[
     ...['crypt', 'headstone_a', 'headstone_b', 'headstone_c', 'rock_mossy_a', 'rock_mossy_b', 'paving_a', 'paving_b', 'paving_c', 'totem', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],

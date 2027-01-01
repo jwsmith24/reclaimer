@@ -26,7 +26,7 @@ A body built nothing like the hero's needs moves of its own: the hero's walk mad
 
 **A mouth that opens** needs a cut along the lips only, with a dark bag behind it and teeth added by hand. Let the jaw bone's hold fade out over the cheek, and it stretches as skin does. The picture generator won't point tusks upward, so paint the face without any and add them in Blender. The ogre's `soles` in `creatures.ts` are where his feet meet the ground: measure them again for a new body.
 
-**Something with no legs** still needs bones where they would be. The wraith's robe hangs from three in a row, which trail behind as it glides (`src/client/scene/wraith.ts`). A see-through body shows its own insides unless its depth is drawn first, which `ghostly()` in `Entities.tsx` does.
+**Something with no legs** still needs bones where they would be. The wraith, which is no longer in the game, had a robe that hung from three in a row and trailed behind as it glided. A see-through body shows its own insides unless its depth is drawn first.
 
 **New bodies for old bones.** To give something a new body without touching its moves, keep the joints where they were and bend the sculpture to them: one turn and one stretch for each bone, blended by the same weights that will move it. The goblins were painted far too tall, and this gave them their short legs. Look for pieces that are separate in the sculpture, such as the brute's shoulder guards, and tie each to one bone.
 

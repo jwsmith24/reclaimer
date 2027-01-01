@@ -2,26 +2,26 @@
   "name": "Thornwood",
   "intro": {
     "before": [
-      "The mage once sold a king a lantern that burns moonlight, and a baker a broom that’s afraid of the dark.",
+      "The artificer once sold a king a lantern that burns moonlight, and a baker a broom that’s afraid of the dark.",
       "Nobody asks what he makes them from. They’ve seen the mud on his floor, and it isn’t from around here.",
       "This morning, he needs somebody new to track it in."
     ],
     "says": {
       "hire": "Ah, you’re here about the job. The last three took one look at the gate and remembered they had mothers. What do I call you?",
-      "job": "{name}. I’ll try to hold on to that. The work is simple. I open a gate to somewhere that isn’t here, you bring me back a piece of it, and you wipe your boots.",
-      "world": "When you’ve passed the interview. It’s called the Thornwood. The trees were old before there was anyone to name them, the wolves are always hungry, and an ogre has moved into the mine.",
-      "why": "There’s a volcano, and a golem in the volcano, and a core in the golem. I want the core. To reach it you’ll need a grappling hook, and the perfect chain for one is in a crypt not far from here. A wraith is wearing it.",
-      "jar": "You’ll be living out there, so take this. It’s a camp. It’s in a jar. Open it in the clearing on the far side of the gate, and stand back. It has done this before, and it knows where everything goes.",
-      "axe": "You’ll want this. It’s an old axe, and the old pines only laugh at it, but it does for young ones. Try to bring back both halves.",
-      "gate": "There it is. Mind the step, it’s further than it looks. I’d come with you, but somebody has to hold it open, and you don’t know how. Bring me whatever you find. Your camp has a fire, and a chest for your things."
+      "job": "{name}. I’ll try to hold on to that. I make things that shouldn’t work, and they do. But there was a foundry once that made them better, and nobody has lit it since before there were maps.",
+      "world": "Find it, and find out how it was done. My gate goes to the Thornwood, which is as near as I can get you. The trees are older than their names, and the wolves are always hungry.",
+      "why": "Down through the old mine, and a long way on from there. It’s as dark as the inside of a boot. I had a lens that would have seen to that, until some goblins took it off me.",
+      "jar": "You’ll be living out there, so take this. It’s a camp. It’s in a jar. Open it in the clearing, and stand back. It’s full of my machines. Feed them what you find, and they’ll make you what you need.",
+      "axe": "And take these. It’s an old axe and an old pickaxe, and they don’t speak. The old pines only laugh at them, but they’ll do for young ones, and for most rock. Try to bring back all the halves.",
+      "gate": "There it is. Mind the step, it’s further than it looks. I’d come with you, but somebody has to hold it open, and you don’t know how. You needn’t bring me anything. Just come back and tell me what’s down there."
     },
     "answers": {
       "hire": "That’s me",
-      "job": "When do I start?",
-      "world": "What do I have to do?",
+      "job": "What do I have to do?",
+      "world": "Where is the foundry?",
       "why": "Where do I start?",
       "jar": "A camp. In a jar.",
-      "axe": "Take the axe",
+      "axe": "Take them both",
       "gate": "I’ll be back"
     },
     "prompt": "Your name"
@@ -33,21 +33,82 @@
     "maxZ": 150
   },
   "shop": {
-    "name": "The Mage’s Shop",
-    "room": { "minX": -5.1, "maxX": 5.1, "minZ": 596.1, "maxZ": 604.1 },
-    "wake": { "x": 0.3, "z": 599.1, "yaw": 0 },
-    "mage": { "x": -1.75, "z": 602.12, "yaw": 3.1416, "name": "The Mage" },
-    "gate": { "x": 2.6, "z": 603.35, "yaw": 3.1416, "out": 1.9 },
+    "name": "The Artificer’s Shop",
+    "room": {
+      "minX": -5.1,
+      "maxX": 5.1,
+      "minZ": 596.1,
+      "maxZ": 604.1
+    },
+    "wake": {
+      "x": 0.3,
+      "z": 599.1,
+      "yaw": 0
+    },
+    "mage": {
+      "x": -1.75,
+      "z": 602.12,
+      "yaw": 3.1416,
+      "name": "The Artificer",
+      "says": {
+        "frame": "It wants a lantern down there, and a lantern wants a frame. Ask the Auto-forge. It likes iron, and there’s iron in the rocks to the west, under the spiders.",
+        "lens": "Goblins like shiny things, and the biggest goblin gets the shiniest. Find out who that is, and you’ll find my lens.",
+        "lantern": "You have the lens? Don’t give it to me, I’d only drop it. Put it in the Auto-forge with the frame, and stand back.",
+        "beyond": "You’ve gone further than the last three put together. They got as far as the door.",
+        "lair": "Look at it float. I’ll be unbearable about this for weeks. It should get you down the mine. Mind the goblins, they never needed one.",
+        "hook": "Dark iron! It’s older than the goblins, and it holds on to things. I’d put some of it on the end of a rope. Spiders make the best rope, if you ask the Stitcher nicely.",
+        "chasm": "That’s a hook I’d trust with your life. What’s on the other side? The goblins drew something large."
+      }
+    },
+    "gate": {
+      "x": 2.6,
+      "z": 603.35,
+      "yaw": 3.1416,
+      "out": 1.9
+    },
     "solid": [
-      { "minX": -5.6, "maxX": -0.55, "minZ": 601.0, "maxZ": 604.6 },
-      { "minX": 4.7, "maxX": 5.6, "minZ": 595.6, "maxZ": 597.6 },
-      { "minX": 2.0, "maxX": 4.5, "minZ": 595.6, "maxZ": 596.0 },
-      { "minX": -5.85, "maxX": -4.9, "minZ": 595.9, "maxZ": 599.1 }
+      {
+        "minX": -5.6,
+        "maxX": -0.55,
+        "minZ": 601.0,
+        "maxZ": 604.6
+      },
+      {
+        "minX": 4.7,
+        "maxX": 5.6,
+        "minZ": 595.6,
+        "maxZ": 597.6
+      },
+      {
+        "minX": 2.0,
+        "maxX": 4.5,
+        "minZ": 595.6,
+        "maxZ": 596.0
+      },
+      {
+        "minX": -5.85,
+        "maxX": -4.9,
+        "minZ": 595.9,
+        "maxZ": 599.1
+      }
     ]
   },
   "structures": [
-    { "id": "campfire", "structure": "campfire", "x": 0, "z": -20.5, "name": "Cookpot" },
-    { "id": "stash", "structure": "stash", "x": 1.6, "z": -30.8, "yaw": -0.1, "name": "Your Chest" },
+    {
+      "id": "campfire",
+      "structure": "campfire",
+      "x": 0,
+      "z": -20.5,
+      "name": "Cookpot"
+    },
+    {
+      "id": "stash",
+      "structure": "stash",
+      "x": 1.6,
+      "z": -30.8,
+      "yaw": -0.1,
+      "name": "Your Chest"
+    },
     {
       "id": "smelter",
       "structure": "shop",
@@ -105,7 +166,16 @@
       "z": -23.4,
       "yaw": 1.5708,
       "name": "Auto-lathe",
-      "work": { "stand": {"x": -8.7, "z": -23.4}, "face": {"x": -9.8, "z": -23.4} }
+      "work": {
+        "stand": {
+          "x": -8.7,
+          "z": -23.4
+        },
+        "face": {
+          "x": -9.8,
+          "z": -23.4
+        }
+      }
     },
     {
       "id": "stitcher",
@@ -125,8 +195,22 @@
         }
       }
     },
-    { "id": "map", "structure": "map", "x": -3.8, "z": -31.2, "yaw": 0.12, "name": "Map Table" },
-    { "id": "tent", "structure": "tent", "x": 5.6, "z": -30.6, "yaw": -0.5, "name": "Tent" }
+    {
+      "id": "map",
+      "structure": "map",
+      "x": -3.8,
+      "z": -31.2,
+      "yaw": 0.12,
+      "name": "Map Table"
+    },
+    {
+      "id": "tent",
+      "structure": "tent",
+      "x": 5.6,
+      "z": -30.6,
+      "yaw": -0.5,
+      "name": "Tent"
+    }
   ],
   "nodes": [
     {
@@ -374,34 +458,164 @@
       "x": 22.5,
       "z": 141.7
     },
-    { "type": "rock", "x": 58.6, "z": 19.4 },
-    { "type": "rock", "x": 62.6, "z": 17.2 },
-    { "type": "rock", "x": 67.4, "z": 17.2 },
-    { "type": "rock", "x": 59.6, "z": 30.2 },
-    { "type": "rock", "x": 63.4, "z": 32.6 },
-    { "type": "rock", "x": 67.6, "z": 31.6 },
-    { "type": "rock", "x": 55.6, "z": 27.8 }
+    {
+      "type": "rock",
+      "x": 58.6,
+      "z": 19.4
+    },
+    {
+      "type": "rock",
+      "x": 62.6,
+      "z": 17.2
+    },
+    {
+      "type": "rock",
+      "x": 67.4,
+      "z": 17.2
+    },
+    {
+      "type": "rock",
+      "x": 59.6,
+      "z": 30.2
+    },
+    {
+      "type": "rock",
+      "x": 63.4,
+      "z": 32.6
+    },
+    {
+      "type": "rock",
+      "x": 67.6,
+      "z": 31.6
+    },
+    {
+      "type": "rock",
+      "x": 55.6,
+      "z": 27.8
+    }
   ],
   "spiderRocks": {
     "x": 61,
     "z": 25,
     "r": 12.5,
-    "face": { "x": 72.4, "z": 25, "yaw": -1.5708 },
-    "spoil": [{ "x": 61.5, "z": 13.4, "yaw": 0.4 }, { "x": 57.6, "z": 36.2, "yaw": 2.2 }],
+    "face": {
+      "x": 72.4,
+      "z": 25,
+      "yaw": -1.5708
+    },
+    "spoil": [
+      {
+        "x": 61.5,
+        "z": 13.4,
+        "yaw": 0.4
+      },
+      {
+        "x": 57.6,
+        "z": 36.2,
+        "yaw": 2.2
+      }
+    ],
     "solid": [
-      { "x": 73.6, "z": 14, "r": 2.4 }, { "x": 73.6, "z": 18, "r": 2.4 }, { "x": 73.8, "z": 22, "r": 2.4 },
-      { "x": 73.6, "z": 26, "r": 2.6 }, { "x": 73.4, "z": 30, "r": 2.6 }, { "x": 73.6, "z": 34, "r": 2.4 },
-      { "x": 70.2, "z": 13.2, "r": 1.9 }, { "x": 70.2, "z": 36.6, "r": 1.9 }, { "x": 62.4, "z": 24.7, "r": 1.0 },
-      { "x": 61.5, "z": 13.4, "r": 1.5 }, { "x": 57.6, "z": 36.2, "r": 1.5 }
+      {
+        "x": 73.6,
+        "z": 14,
+        "r": 2.4
+      },
+      {
+        "x": 73.6,
+        "z": 18,
+        "r": 2.4
+      },
+      {
+        "x": 73.8,
+        "z": 22,
+        "r": 2.4
+      },
+      {
+        "x": 73.6,
+        "z": 26,
+        "r": 2.6
+      },
+      {
+        "x": 73.4,
+        "z": 30,
+        "r": 2.6
+      },
+      {
+        "x": 73.6,
+        "z": 34,
+        "r": 2.4
+      },
+      {
+        "x": 70.2,
+        "z": 13.2,
+        "r": 1.9
+      },
+      {
+        "x": 70.2,
+        "z": 36.6,
+        "r": 1.9
+      },
+      {
+        "x": 62.4,
+        "z": 24.7,
+        "r": 1.0
+      },
+      {
+        "x": 61.5,
+        "z": 13.4,
+        "r": 1.5
+      },
+      {
+        "x": 57.6,
+        "z": 36.2,
+        "r": 1.5
+      }
     ],
     "spiders": [
-      { "x": 55.4, "z": 22, "yaw": 2.2 },
-      { "x": 64.5, "z": 21, "yaw": 3.4 },
-      { "x": 60.4, "z": 26.8, "yaw": 0.6 },
-      { "x": 65.6, "z": 27.6, "yaw": 1.8 },
-      { "x": 60.4, "z": 35, "yaw": 5 }
+      {
+        "x": 55.4,
+        "z": 22,
+        "yaw": 2.2
+      },
+      {
+        "x": 64.5,
+        "z": 21,
+        "yaw": 3.4
+      },
+      {
+        "x": 60.4,
+        "z": 26.8,
+        "yaw": 0.6
+      },
+      {
+        "x": 65.6,
+        "z": 27.6,
+        "yaw": 1.8
+      },
+      {
+        "x": 60.4,
+        "z": 35,
+        "yaw": 5
+      }
     ],
-    "cocoons": [{ "x": 69.4, "z": 20.4, "yaw": 0.5 }, { "x": 69, "z": 26.6, "yaw": 2.4 }, { "x": 64.6, "z": 36, "yaw": 1.2 }]
+    "cocoons": [
+      {
+        "x": 69.4,
+        "z": 20.4,
+        "yaw": 0.5
+      },
+      {
+        "x": 69,
+        "z": 26.6,
+        "yaw": 2.4
+      },
+      {
+        "x": 64.6,
+        "z": 36,
+        "yaw": 1.2
+      }
+    ]
   },
   "packs": [
     {
@@ -480,9 +694,9 @@
   ],
   "ogre": {
     "id": "ogre",
-    "x": -54,
-    "z": 130,
-    "yaw": -3.6
+    "x": -301,
+    "z": 69,
+    "yaw": 3.14
   },
   "camp": {
     "x": -51,
@@ -496,9 +710,8 @@
     "yaw": 1.75,
     "name": "Miners' Strongbox",
     "openSeconds": 2,
-    "lockedMessage": "Locked. The ogre has the key.",
-    "darkIron": 4,
-    "found": "Dark iron! The miners must have dug it up in the mine."
+    "lockedMessage": "Locked. Skarn has the key.",
+    "found": "The artificer’s lens, a pack that is bigger inside than out, and a drawing."
   },
   "ridge": {
     "x": -68,
@@ -614,15 +827,68 @@
     "maxX": 14,
     "minZ": -34,
     "maxZ": -9,
-    "pass": { "minX": -7, "maxX": 7, "minZ": -10, "maxZ": 1 },
-    "trees": [{"x": -12.6, "z": -32.4, "r": 0.6}, {"x": 12.4, "z": -32.6, "r": 0.6}, {"x": -12.8, "z": -10.6, "r": 0.6}],
-    "wake": { "x": 0.6, "z": -24.6, "yaw": 0 },
+    "pass": {
+      "minX": -7,
+      "maxX": 7,
+      "minZ": -10,
+      "maxZ": 1
+    },
+    "trees": [
+      {
+        "x": -12.6,
+        "z": -32.4,
+        "r": 0.6
+      },
+      {
+        "x": 12.4,
+        "z": -32.6,
+        "r": 0.6
+      },
+      {
+        "x": -12.8,
+        "z": -10.6,
+        "r": 0.6
+      }
+    ],
+    "wake": {
+      "x": 0.6,
+      "z": -24.6,
+      "yaw": 0
+    },
     "solid": [
-      { "minX": 8.5, "maxX": 10.3, "minZ": -17.7, "maxZ": -15.9, "of": "smelter" },
-      { "minX": -9.3, "maxX": -8.5, "minZ": -21.5, "maxZ": -20.1 },
-      { "minX": -10.3, "maxX": -9.35, "minZ": -25, "maxZ": -21.8 },
-      { "minX": 9.75, "maxX": 11.4, "minZ": -25.65, "maxZ": -23.95, "of": "forge" },
-      { "minX": 9.0, "maxX": 9.6, "minZ": -23.2, "maxZ": -22.6, "of": "forge" }
+      {
+        "minX": 8.5,
+        "maxX": 10.3,
+        "minZ": -17.7,
+        "maxZ": -15.9,
+        "of": "smelter"
+      },
+      {
+        "minX": -9.3,
+        "maxX": -8.5,
+        "minZ": -21.5,
+        "maxZ": -20.1
+      },
+      {
+        "minX": -10.3,
+        "maxX": -9.35,
+        "minZ": -25,
+        "maxZ": -21.8
+      },
+      {
+        "minX": 9.75,
+        "maxX": 11.4,
+        "minZ": -25.65,
+        "maxZ": -23.95,
+        "of": "forge"
+      },
+      {
+        "minX": 9.0,
+        "maxX": 9.6,
+        "minZ": -23.2,
+        "maxZ": -22.6,
+        "of": "forge"
+      }
     ]
   },
   "camps": [
@@ -718,11 +984,17 @@
         "x": 57,
         "z": 93
       },
+      "crater": {
+        "x": 63.2,
+        "z": 90.6,
+        "r": 3
+      },
       "tents": [
         {
           "x": 61.2,
           "z": 95.4,
-          "yaw": -2.0
+          "yaw": -2.0,
+          "burnt": true
         },
         {
           "x": 56.2,
@@ -756,6 +1028,67 @@
           "x": 59.6,
           "z": 97.8,
           "yaw": -2.7
+        }
+      ]
+    },
+    {
+      "id": "mine",
+      "name": "the mine camp",
+      "x": -51,
+      "z": 127,
+      "totem": {
+        "x": -45.2,
+        "z": 119.5,
+        "yaw": 2.6
+      },
+      "clearings": [],
+      "fire": {
+        "x": -50,
+        "z": 127
+      },
+      "tents": [
+        {
+          "x": -61,
+          "z": 123,
+          "yaw": 0.9
+        },
+        {
+          "x": -58,
+          "z": 136.5,
+          "yaw": 2.6
+        },
+        {
+          "x": -42,
+          "z": 119,
+          "yaw": -0.8
+        }
+      ],
+      "goblins": [
+        {
+          "id": "mine-chief",
+          "type": "goblinChief",
+          "x": -54,
+          "z": 132.5,
+          "yaw": -3.0
+        },
+        {
+          "id": "mine-0",
+          "x": -47,
+          "z": 122.5,
+          "yaw": 3.0
+        },
+        {
+          "id": "mine-1",
+          "x": -54.5,
+          "z": 122,
+          "yaw": -2.8
+        },
+        {
+          "id": "mine-archer",
+          "type": "goblinArcher",
+          "x": -44.2,
+          "z": 127.5,
+          "yaw": -2.9
         }
       ]
     }
@@ -856,46 +1189,27 @@
     "z": -30.2,
     "yaw": 0.7,
     "out": 5.5,
-    "name": "The Mage’s Gate",
+    "name": "The Artificer’s Gate",
+    "opens": "With the ogre gone, the artificer’s gate reaches further. It goes to the volcano now.",
     "seconds": 1.8
   },
-  "order": {
-    "asks": {
-      "idle": "Anything for me? I’ll take it a piece at a time, if I must.",
-      "ready": "Your pack’s heavier than it was. Is that for me?"
-    },
-    "thanks": "That’s everything, and you’re alive. The job’s yours. No new orders yet, so have a look around.",
-    "lines": [
-      {
-        "material": "redcap",
-        "count": 3,
-        "where": "Red mushrooms at the foot of old pines. No tool needed.",
-        "reward": "Thirsty Flask, turns herbs and mushrooms into potions",
-        "gift": "Thirsty Flask",
-        "note": "Lovely in an omelette. This flask keeps drinking my ink, so you have it.",
-        "brings": "Feed it herbs and mushrooms, wherever you are, and it makes potions. Open it from your bag.",
-        "gives": "thirstyFlask"
-      },
-      {
-        "material": "heartwood",
-        "count": 12,
-        "where": "From the glowing pines in the north. Needs an Iron Axe.",
-        "reward": "Restless Hammer, forging takes 1 fewer hit",
-        "gift": "Restless Hammer",
-        "flag": "orderFilled",
-        "note": "Good wood. This hammer won’t hold still, so it may as well help.",
-        "brings": "It swings along with you at the Auto-forge. Forging takes 1 fewer hit. New recipe: Dark Iron Blade. The gate now goes to a volcano too."
-      },
-      {
-        "material": "darkIron",
-        "count": 8,
-        "where": "From the old mine. Needs an Iron Pickaxe.",
-        "reward": "Bottomless Pack, +3 bag slots",
-        "gift": "Bottomless Pack",
-        "note": "It’s not actually bottomless. Don’t test it.",
-        "brings": "+3 bag slots.",
-        "gives": "sturdyPack"
-      }
-    ]
+  "powder": {
+    "x": 53.4,
+    "z": 95.6,
+    "name": "Blasting Powder",
+    "count": 3,
+    "fuseSeconds": 3,
+    "radius": 5,
+    "damage": 130,
+    "hurts": 45,
+    "ogreShare": 0.25,
+    "raidersShare": 0.15,
+    "staggerSeconds": 4,
+    "throwAfterSeconds": 4,
+    "found": "Three kegs of the miners’ blasting powder. Press R to set one down and light it, and then be somewhere else."
+  },
+  "clues": {
+    "scoutNote": "The goblin had a map. Everything shiny goes to the big one at the old mine, by the look of it.",
+    "drawing": "A goblin drew this. An ogre stands on the far side of a pit, and goblins kneel at an altar built round something dark."
   }
 }

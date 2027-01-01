@@ -152,7 +152,7 @@ function Intro() {
       <div className="intro-card">
         {talking && beat !== 'enter' && (
           <>
-            <div className="intro-who">The mage</div>
+            <div className="intro-who">{config.zone.shop.mage.name}</div>
             <p key={beat} className="intro-line">
               “{says[beat].replace('{name}', name.trim() || config.player.name)}”
             </p>
