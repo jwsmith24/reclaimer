@@ -1,14 +1,29 @@
 // How the foundry's stone and molten metal look, and the shapes both come in.
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { mulberry32 as random } from '../../core/world';
-import { clouds, LAVA, noise } from '../../core/foundry';
+import { config } from '../store';
 
-const { lerp: mix, smoothstep: smooth } = THREE.MathUtils;
+const { lerp: mix } = THREE.MathUtils;
+
+const hash = (x: number, y: number) => {
+  const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return h - Math.floor(h);
+};
+/** Smooth noise from 0 to 1. */
+export function noise(x: number, y: number) {
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  let u = x - i;
+  let v = y - j;
+  u = u * u * (3 - 2 * u);
+  v = v * v * (3 - 2 * v);
+  return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v);
+}
+export const clouds = (x: number, y: number) => noise(x, y) * 0.55 + noise(x * 2.1 + 7, y * 2.1) * 0.3 + noise(x * 4.3 + 19, y * 4.3) * 0.15;
 
 /** Shared by everything the lava lights: seconds, and how high it stands. */
-export const lava = { time: { value: 0 }, level: { value: LAVA } };
+export const lava = { time: { value: 0 }, level: { value: config.zone.foundry.basin.level } };
 
 const NOISE = /* glsl */ `
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -290,37 +305,6 @@ const tint = (g: THREE.BufferGeometry, [r, gr, b]: [number, number, number]) =>
     return [r * k, gr * k, b * k];
   });
 
-const BASALT: [number, number, number] = [0.066, 0.067, 0.075];
-
-/** A broken lump about 1 m across, flat underneath. */
-export function boulder(seed: number, detail = 2) {
-  const rand = random(seed);
-  const g = mergeVertices(new THREE.IcosahedronGeometry(1, detail).deleteAttribute('uv').deleteAttribute('normal'));
-  const cuts = Array.from({ length: 9 }, () => ({ n: new THREE.Vector3(rand() - 0.5, rand() - 0.35, rand() - 0.5).normalize(), d: 0.55 + rand() * 0.3 }));
-  const at = g.attributes.position;
-  const p = new THREE.Vector3();
-  for (let i = 0; i < at.count; i++) {
-    p.fromBufferAttribute(at, i);
-    for (const { n, d } of cuts) p.addScaledVector(n, -Math.max(0, p.dot(n) - d));
-    p.multiplyScalar(0.92 + 0.16 * noise(p.x * 3 + seed, p.y * 3 + p.z * 2));
-    at.setXYZ(i, p.x, Math.max(-0.35, p.y), p.z);
-  }
-  const flat = apart(g);
-  flat.computeVertexNormals();
-  return tint(flat, BASALT);
-}
-
-/** A six-sided column of basalt, 1 across and 1 high from the ground up, with a paler, broken top. */
-export function column() {
-  const g = new THREE.CylinderGeometry(0.5, 0.52, 1, 6, 1).toNonIndexed();
-  g.translate(0, 0.5, 0);
-  g.computeVertexNormals();
-  return paint(g, (p, n) => {
-    const k = n.y > 0.9 ? 1.6 : 0.65 + 0.5 * noise(p.x * 9 + p.z * 5, p.y * 6);
-    return [BASALT[0] * k, BASALT[1] * k, BASALT[2] * k];
-  });
-}
-
 /** Many of one shape, each somewhere of its own. */
 export class Many {
   private at: THREE.Matrix4[] = [];
@@ -344,21 +328,6 @@ export class Many {
     m.computeBoundingSphere();
     scene.add(m);
   }
-}
-
-/** The ground: a sheet pulled up to `height`, darker on what is steep, with ash lying on what is flat. */
-export function ground(height: (x: number, z: number) => number, half: number, step: number, middle: { x: number; z: number }) {
-  const n = Math.round((half * 2) / step);
-  const g = new THREE.PlaneGeometry(half * 2, half * 2, n, n).rotateX(-Math.PI / 2).translate(middle.x, 0, middle.z).deleteAttribute('uv');
-  const at = g.attributes.position;
-  for (let i = 0; i < at.count; i++) at.setY(i, height(at.getX(i), at.getZ(i)));
-  g.computeVertexNormals();
-  return paint(g as THREE.BufferGeometry, (p, n) => {
-    const flat = smooth(n.y, 0.72, 0.97);
-    const ash = flat * smooth(clouds(p.x * 0.11, p.z * 0.11), 0.4, 0.65);
-    const k = 0.75 + 0.6 * clouds(p.x * 0.5, p.z * 0.5 + p.y);
-    return [mix(0.046, 0.094, ash) * k, mix(0.043, 0.083, ash) * k, mix(0.044, 0.077, ash) * k];
-  });
 }
 
 /** Lava running down along a line of points, `wide` meters across, a little raised in the middle. */
@@ -388,15 +357,6 @@ export function runs(line: THREE.Vector3[], wide: number) {
 const clamp01 = (v: number) => THREE.MathUtils.clamp(v, 0, 1);
 
 const IRON: [number, number, number] = [0.05, 0.048, 0.052];
-/** Cut stone, one course on another. */
-export function pier() {
-  const parts = [[1.3, 0, 0.05], [1, 0.05, 0.86], [1.15, 0.86, 0.9], [1.35, 0.9, 1]];
-  const g = mergeGeometries(parts.map(([w, from, to]) => apart(new THREE.BoxGeometry(w, to - from, w, 1, 6, 1).translate(0, (from + to) / 2, 0))))!;
-  return paint(g, (p, n) => {
-    const k = (n.y > 0.9 ? 1.2 : 1) * (0.75 + 0.5 * noise(Math.floor(p.y * 26) * 3.7, Math.floor((p.x + p.z) * 2.5 + Math.floor(p.y * 26) * 0.5)));
-    return [BASALT[0] * 1.5 * k, BASALT[1] * 1.35 * k, BASALT[2] * 1.2 * k];
-  });
-}
 export const beam = () => tint(apart(new THREE.BoxGeometry(1, 1, 1, 8, 1, 1)), IRON);
 export const link = () => tint(apart(new THREE.TorusGeometry(0.3, 0.085, 5, 9).scale(0.72, 1.25, 1)), IRON);
 /** A ladle as big as a house, 1 across and open at the top, hanging from its rim. */

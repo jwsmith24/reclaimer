@@ -3,7 +3,7 @@
 // a server later.
 import { blowsFor, extraYield, levelOf, luckySwing, pickTier, pickTime, cooldownOf, potionShare, richFind, biteWait, findsChests, fishesLava, doubleCatch, rareCatch, harderHits, lockedBy, secondWind, SECOND_WIND, weaponSkill, wholeArrows } from './skills';
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
-import { loadConfig, type AbilityConfig, type EnemySpecialConfig, type FoundryConfig, type GameConfig, type NodeConfig } from './config';
+import { loadConfig, type AbilityConfig, type EnemySpecialConfig, type FoundryConfig, type GameConfig, type NodeConfig, type Rect } from './config';
 import { createInitialState, GATES } from './setup';
 import { atHand, autoTarget, canFellOldTrees, hasEnough, hasLens, hasStrongboxKey, isLootableBy, nearestInteraction, radiusOf, salvageOf, stockOf, totalArmor, treeGap } from './interact';
 import type {
@@ -31,8 +31,7 @@ import type {
 } from './types';
 import { EQUIP_SLOTS, INGOTS, type IngotId, isFood, isGear, isMaterial, isPotion, isStored, isStory, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { makeSave, type Save } from './save';
-import { heatAt } from './foundry';
-import { beltAt, channelAt, channelUnder, furnaceAt, furnaceBy, middleOf, pressAt, pressOver, roundAt, shiftOf, turnAt } from './machines';
+import { beltAt, channelAt, channelUnder, furnaceAt, furnaceBy, gapTo, middleOf, pressAt, pressGoes, pressOver, roundOf, shiftOf } from './machines';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
@@ -586,7 +585,6 @@ export class Game {
     }
 
     this.exploreAround(p.pos);
-    if (this.updateHeat(p, dt)) return;
 
     const { ridge } = this.cfg.zone;
     if (dist(p.pos, ridge) < 8 && now - this.lastRidgeNoticeAt > 10000) {
@@ -1086,37 +1084,10 @@ export class Game {
     if (ridge) ridge.status = 'teaser';
   }
 
-  /** The lava rises, and it gets hot down there. Whether it was the end of you. */
-  private updateHeat(p: PlayerEntity, dt: number): boolean {
-    const { heat, swell } = this.cfg.zone.foundry;
-    const { now } = this.state;
-    const there = this.world.zoneAt(p.pos) === 'foundry';
-    const safe = !there || this.world.inTown(p.pos);
-    const y = there ? this.world.heightAt(p.pos.x, p.pos.z) : 0;
-    const was = p.heat;
-    p.heat = Math.min(1, Math.max(0, p.heat + (safe ? heat.camp : (there && this.drawnOff(p)) || heatAt(y, heat)) * dt));
-    if (!there) return false;
-    const { level, risesIn } = this.world.lavaAt(now);
-    if (y < swell.warnBelow) {
-      const before = this.world.lavaAt(now - dt * 1000).risesIn;
-      if (risesIn <= swell.warnSeconds && before > swell.warnSeconds) this.emit({ type: 'notice', message: swell.coming, tone: 'warn' });
-      if (before < risesIn) this.emit({ type: 'notice', message: swell.over, tone: 'good' });
-    }
-    if (p.heat >= heat.warnAt && was < heat.warnAt) this.emit({ type: 'notice', message: heat.warning, tone: 'warn' });
-    const share = y < level ? heat.lavaHurts : p.heat >= 1 ? heat.hurts : 0;
-    if (!share) return false;
-    p.hp -= p.maxHp * share * dt;
-    // Nothing mends while it burns.
-    p.lastCombatAt = now;
-    if (p.hp > 0) return false;
-    this.killPlayer(p);
-    return true;
-  }
-
   /** When each machine last got each of them, by the round it was on. */
   private caught = new Map<string, number>();
   private told = new Set<string>();
-  /** Skeletons the heat has got up again since they last came back by themselves. */
+  /** Skeletons a furnace has got up again since they last came back by themselves. */
   private relit = new Set<string>();
 
   private tellOnce(what: keyof FoundryConfig['machines']['says']) {
@@ -1129,11 +1100,10 @@ export class Game {
   private runFoundry(dt: number) {
     const p = this.players[0];
     if (!p || this.world.zoneAt(p.pos) !== 'foundry') return;
-    const { machines: m, crater, shift: to } = this.cfg.zone.foundry;
-    const mid = { x: crater.x + to.x, z: crater.z + to.z };
+    const { machines: m, shift: to } = this.cfg.zone.foundry;
     const { now } = this.state;
     const shift = shiftOf(this.state);
-    const from = (pos: Vec2) => ({ x: pos.x - mid.x, z: pos.z - mid.z });
+    const from = (pos: Vec2) => ({ x: pos.x - to.x, z: pos.z - to.z });
     const firstOf = (key: string, every: number) => {
       const round = Math.floor(now / 1000 / every);
       if (this.caught.get(key) === round) return false;
@@ -1141,29 +1111,28 @@ export class Game {
       return true;
     };
     const down = pressAt(now, m.press) === 1;
-    const { blasting } = furnaceAt(now, m.furnace);
+    const blasting = (i: number) => i >= 0 && furnaceAt(now, i, m.furnace).blasting;
 
-    const heard = (span: readonly [number, number]) => {
-      const at = middleOf(span);
-      const pos = { x: at.x + mid.x, z: at.z + mid.z };
+    const heard = (where: Rect) => {
+      const at = middleOf(where);
+      const pos = { x: at.x + to.x, z: at.z + to.z };
       return dist(pos, p.pos) < 32 && pos;
     };
     m.lines.forEach((l, i) => {
-      const at = down && (!l.foreman || shift.on) && heard(l.press);
+      const at = down && pressGoes(now, l, m.press, shift) && heard(l.press);
       if (at && firstOf(`press ${i}`, m.press.every)) this.emit({ type: 'machine', what: 'press', at });
     });
     m.furnaces.forEach((f, i) => {
-      const at = blasting && (!f.foreman || shift.on) && heard([f.at, f.at]);
+      const at = blasting(i) && (!f.foreman || shift.on) && heard(f.burns);
       if (at && firstOf(`furnace ${i}`, m.furnace.every)) this.emit({ type: 'machine', what: 'furnace', at });
     });
 
     for (const e of this.foes) {
       if (e.enemyType !== 'flamingSkeleton' && e.enemyType !== 'magmaGolem') continue;
-      const turn = turnAt(from(e.pos));
-      if (turn === null) continue;
+      const at = from(e.pos);
       if (e.state === 'dead') {
         // One that has been robbed has nothing left to burn.
-        if (e.enemyType !== 'flamingSkeleton' || !e.loot.length || !blasting || furnaceBy(turn, m, shift) < 0 || this.relit.has(e.id)) continue;
+        if (e.enemyType !== 'flamingSkeleton' || !e.loot.length || !blasting(furnaceBy(at, m, shift)) || this.relit.has(e.id)) continue;
         Object.assign(e, { state: 'idle', hp: Math.round(e.maxHp * m.furnace.relights), loot: [], lootOwnerId: null, respawnAt: null });
         this.aggro(e, p.id);
         // It only works the once.
@@ -1172,8 +1141,8 @@ export class Game {
         continue;
       }
       if (e.state !== 'chase' && e.state !== 'attack') continue;
-      this.carry(e, beltAt(from(e.pos), m, shift), dt);
-      const press = down ? pressOver(turn, m, shift) : -1;
+      this.carry(e, beltAt(at, m, shift), dt);
+      const press = down ? pressOver(at, now, m, shift) : -1;
       if (press < 0 || !firstOf(`press ${press} ${e.id}`, m.press.every)) continue;
       const foreman = e.enemyType === 'magmaGolem';
       e.cast = null;
@@ -1181,24 +1150,24 @@ export class Game {
       if ((e.state as EnemyEntity['state']) === 'dead') continue;
       e.staggeredUntil = now + m.press.staggerSeconds * 1000;
       this.delaySpecials(e, e.staggeredUntil);
+      if (!foreman) continue;
+      e.jammed = roundOf(now, m.press);
+      this.tellOnce('jam');
     }
 
-    const turn = turnAt(from(p.pos));
-    if (turn === null || p.hp <= 0 || this.world.inTown(p.pos)) return;
-    const near = (at: number, by: number) => Math.abs(turn - at) * roundAt(at) < by;
-    if (m.lines.some((l) => !l.foreman && near(l.belt[0], 7))) this.tellOnce('line');
-    if (m.furnaces.some((f) => !f.foreman && near(f.at, 11))) this.tellOnce('furnace');
-    if (m.channels.at.some((c) => near(c, 7))) this.tellOnce('channels');
-    this.carry(p, beltAt(from(p.pos), m, shift), dt);
-    const press = down ? pressOver(turn, m, shift) : -1;
+    const at = from(p.pos);
+    if (p.hp <= 0 || this.world.inTown(p.pos)) return;
+    const near = (where: Rect, by: number) => gapTo(at, where) < by && !this.world.storeysApart(p.pos, { x: middleOf(where).x + to.x, z: middleOf(where).z + to.z });
+    if (m.lines.some((l) => !l.foreman && near(l.belt, 5))) this.tellOnce('line');
+    if (m.furnaces.some((f) => !f.foreman && near(f.burns, 5))) this.tellOnce('furnace');
+    if (m.channels.at.some((c) => !c.foreman && near(c, 5))) this.tellOnce('channels');
+    this.carry(p, beltAt(at, m, shift), dt);
+    const press = down ? pressOver(at, now, m, shift) : -1;
     if (press >= 0 && firstOf(`press ${press} ${p.id}`, m.press.every) && this.burn(p, m.press.hurts, PRESS)) return;
-    const furnace = blasting ? furnaceBy(turn, m, shift) : -1;
-    if (furnace >= 0 && firstOf(`furnace ${furnace} ${p.id}`, m.furnace.every)) {
-      p.heat = Math.min(1, p.heat + m.furnace.heat);
-      if (this.burn(p, m.furnace.hurts, 'Furnace')) return;
-    }
-    const channel = channelUnder(turn, m);
-    if (channel >= 0 && channelAt(now, channel, m.channels, shift.hard) === 1) {
+    const furnace = furnaceBy(at, m, shift);
+    if (blasting(furnace) && firstOf(`furnace ${furnace} ${p.id}`, m.furnace.every) && this.burn(p, m.furnace.hurts, 'Furnace')) return;
+    const channel = channelUnder(at, m);
+    if (channel >= 0 && channelAt(now, channel, m.channels, shift) === 1) {
       p.hp -= p.maxHp * m.channels.hurts * this.cfg.enemies.damageMultiplier * dt;
       p.lastCombatAt = now;
       if (p.hp <= 0) this.killPlayer(p);
@@ -1219,14 +1188,6 @@ export class Game {
 
   private carry(e: PlayerEntity | EnemyEntity, belt: Vec2 | null, dt: number) {
     if (belt) e.pos = this.world.resolve({ x: e.pos.x + belt.x * dt, z: e.pos.z + belt.z * dt }, this.radiusOf(e));
-  }
-
-  /** How fast the heat goes from around somebody, if whatever they are fighting is drawing it in. */
-  private drawnOff(p: PlayerEntity): number | undefined {
-    for (const e of Object.values(this.state.entities)) {
-      const draws = e.type === 'enemy' && e.targetId === p.id && this.cfg.enemies.types[e.enemyType].drawsHeat;
-      if (draws) return draws;
-    }
   }
 
   private killPlayer(p: PlayerEntity) {
@@ -1263,7 +1224,6 @@ export class Game {
     p.cast = null;
     p.targetId = null;
     p.auras = [];
-    p.heat = 0;
     p.sprinting = false;
     p.deaths++;
     this.state.waymark = null;
@@ -1363,7 +1323,7 @@ export class Game {
     if (e.state === 'idle') {
       for (const p of this.players) {
         // Not through a wall, under the ground.
-        if (dist(p.pos, e.pos) <= ec.aggroRadius * (this.darkFor(e, p)?.notices ?? 1) && !this.world.inTown(p.pos) && this.world.clearShot(e.pos, p.pos)) {
+        if (dist(p.pos, e.pos) <= ec.aggroRadius * (this.darkFor(e, p)?.notices ?? 1) && !this.world.inTown(p.pos) && this.world.clearShot(e.pos, p.pos) && !this.world.storeysApart(e.pos, p.pos)) {
           this.aggro(e, p.id);
           return;
         }
@@ -1785,7 +1745,7 @@ export class Game {
     this.emit({ type: 'notice', message: this.cfg.zone.strongbox.found, tone: 'good' });
     if (!hasLens(p) && !p.upgrades.includes('lantern')) this.hand(p, 'lens', 1);
     this.hand(p, 'sturdyPack', 1);
-    this.emit({ type: 'notice', message: this.cfg.zone.clues.drawing, tone: 'info' });
+    this.emit({ type: 'openPanel', entityId: p.id, panel: 'drawing', structureId: box.id });
   }
 
   // ------------------------------------------------------------------------
@@ -2410,7 +2370,7 @@ export class Game {
         this.fit(p, 'grapplingHook');
         return;
       case 'giveTools':
-        p.equipment.mainHand = a.metal === 'iron' ? 'ironAxe' : 'darkIronAxe';
+        this.fit(p, a.metal === 'iron' ? 'ironAxe' : 'darkIronAxe');
         this.fit(p, a.metal === 'iron' ? 'ironPickaxe' : 'darkIronPickaxe');
         return;
       case 'givePowder':
@@ -2441,15 +2401,15 @@ export class Game {
         if (p.cast) this.cancelCast(p, null);
         // Whatever was chasing you goes home, so you arrive to a fresh fight or a quiet camp.
         this.shakeOffEnemies(p);
-        if (a.to === 'craterFloor') {
+        if (a.to === 'foundryFloor') {
           this.state.flags.foundryOpen = true;
-          const { shift, crater } = this.cfg.zone.foundry;
-          return this.placePlayer(p, { x: crater.x + shift.x + 20, z: crater.z + shift.z + 1 }, -Math.PI / 2);
+          const { shift } = this.cfg.zone.foundry;
+          return this.placePlayer(p, { x: 5 + shift.x, z: 36 + shift.z }, -Math.PI / 2);
         }
         if (a.to === 'golem') {
           this.state.flags.foundryOpen = true;
           const { shift, golem } = this.cfg.zone.foundry;
-          // On the side of him the path comes down, just outside his notice
+          // On the side of him one comes in by, just outside his notice
           const post = { x: golem.x + shift.x, z: golem.z + shift.z };
           const f = forward(golem.yaw);
           const out = this.cfg.enemies.types.magmaGolem.aggroRadius + 4;
@@ -2459,7 +2419,7 @@ export class Game {
         if (a.to === 'skeletons') {
           this.state.flags.foundryOpen = true;
           const { shift, skeletons } = this.cfg.zone.foundry;
-          // Up the path from the first of them, just outside its notice
+          // Short of the first of them, just outside its notice
           const post = { x: skeletons[0].x + shift.x, z: skeletons[0].z + shift.z };
           const f = forward(skeletons[0].yaw);
           const out = this.cfg.enemies.types.flamingSkeleton.aggroRadius + 3;

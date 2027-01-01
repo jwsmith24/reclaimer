@@ -12,6 +12,8 @@ export const modelUrl = (path: string) => `${import.meta.env.BASE_URL}models/${p
 const unpack = (loader: GLTFLoader) => void loader.setMeshoptDecoder(MeshoptDecoder);
 
 export const useGltf = (path: string): GLTF => useLoader(GLTFLoader, modelUrl(path), unpack);
+/** Several at once. */
+export const useGltfs = (paths: string[]): GLTF[] => useLoader(GLTFLoader, paths.map(modelUrl), unpack);
 
 /** Everything needed before play begins. The rooms under the ground are big, and follow once it has. */
 export const ALL_MODELS = [
@@ -38,6 +40,8 @@ export const ALL_MODELS = [
   ].map((n) => `crypt/${n}.glb`),
   ...['cookpot', 'stitcher', 'lathe', 'smelter', 'autoforge'].map((n) => `machines/${n}.glb`),
   'foundry/doors.glb',
+  'foundry/halls.glb',
+  ...[0, 1, 2, 3].map((n) => `foundry/press_${n}.glb`),
   ...['column', 'stump', 'mouth_wide', 'mouth', 'altar'].map((n) => `lair/${n}.glb`),
   ...['glowcap', 'glowcap_cut', 'arrow', 'cocoon', 'nest', 'nest_burnt'].map((n) => `mine/${n}.glb`),
   ...['iron', 'darkIron', 'ember'].map((n) => `ore/${n}.glb`),

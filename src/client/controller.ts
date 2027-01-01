@@ -302,8 +302,8 @@ export const controller = {
     // The belts in the foundry take along whoever stands on them.
     this.carried = false;
     if (world.zoneAt(this.pos) === 'foundry') {
-      const { shift, crater, machines } = config.zone.foundry;
-      const belt = beltAt({ x: this.pos.x - crater.x - shift.x, z: this.pos.z - crater.z - shift.z }, machines, shiftOf(s));
+      const { shift, machines } = config.zone.foundry;
+      const belt = beltAt({ x: this.pos.x - shift.x, z: this.pos.z - shift.z }, machines, shiftOf(s));
       if (belt) {
         this.carried = true;
         this.pos = world.resolve({ x: this.pos.x + belt.x * dt, z: this.pos.z + belt.z * dt }, config.player.radius);

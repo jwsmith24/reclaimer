@@ -3,71 +3,263 @@
   "title": "The Foundry",
   "door": { "x": 4, "z": -33.2, "name": "Foundry Doors" },
   "shift": { "x": 0, "z": -1000 },
-  "ledge": { "minX": -12, "maxX": 12, "minZ": -10, "maxZ": 4 },
-  "apron": { "minX": -8, "maxX": 3, "minZ": 4, "maxZ": 17 },
-  "crater": { "x": 0, "z": 70 },
-  "swell": {
-    "low": 36,
-    "up": 7,
-    "high": 10,
-    "down": 6,
-    "by": 2.75,
-    "warnSeconds": 8,
-    "warnBelow": -24.5,
-    "coming": "The metal is about to rise. Get up the ramp, or onto the high rock.",
-    "over": "The metal is going down again."
-  },
-  "heat": {
-    "camp": -0.35,
-    "rim": -0.12,
-    "rimAbove": -10.7,
-    "path": [0.004, 0.015],
-    "floor": 0.04,
-    "hurts": 0.12,
-    "lavaHurts": 0.6,
-    "warnAt": 0.75,
-    "warning": "It’s too hot down here. Get back up the ramp before you burn."
-  },
+  "rooms": [
+    {
+      "minX": -14,
+      "maxX": 14,
+      "minZ": -34,
+      "maxZ": 4,
+      "name": "hall",
+      "y": [0, 0]
+    },
+    {
+      "minX": 2,
+      "maxX": 8,
+      "minZ": 4,
+      "maxZ": 12,
+      "name": "passage",
+      "y": [0, 0]
+    },
+    {
+      "minX": -1,
+      "maxX": 12,
+      "minZ": 12,
+      "maxZ": 25,
+      "name": "landing",
+      "y": [0, 0]
+    },
+    {
+      "minX": -39,
+      "maxX": -1,
+      "minZ": 12,
+      "maxZ": 25,
+      "name": "line",
+      "y": [0, 0]
+    },
+    {
+      "minX": -52,
+      "maxX": -39,
+      "minZ": 12,
+      "maxZ": 25,
+      "name": "landing",
+      "y": [0, 0]
+    },
+    {
+      "minX": -52,
+      "maxX": -39,
+      "minZ": 25,
+      "maxZ": 33,
+      "name": "steps",
+      "y": [0, -4],
+      "along": "z"
+    },
+    {
+      "minX": -52,
+      "maxX": -39,
+      "minZ": 33,
+      "maxZ": 63,
+      "name": "furnaces",
+      "y": [-4, -4]
+    },
+    {
+      "minX": -52,
+      "maxX": -39,
+      "minZ": 63,
+      "maxZ": 76,
+      "name": "landing",
+      "y": [-4, -4]
+    },
+    {
+      "minX": -39,
+      "maxX": -31,
+      "minZ": 63,
+      "maxZ": 76,
+      "name": "steps",
+      "y": [-4, -8],
+      "along": "x"
+    },
+    {
+      "minX": -31,
+      "maxX": -1,
+      "minZ": 63,
+      "maxZ": 76,
+      "name": "casting",
+      "y": [-8, -8]
+    },
+    {
+      "minX": -1,
+      "maxX": 12,
+      "minZ": 63,
+      "maxZ": 76,
+      "name": "landing",
+      "y": [-8, -8]
+    },
+    {
+      "minX": -1,
+      "maxX": 12,
+      "minZ": 43,
+      "maxZ": 63,
+      "name": "steps",
+      "y": [-14, -8],
+      "along": "z"
+    },
+    {
+      "minX": -1,
+      "maxX": 12,
+      "minZ": 29,
+      "maxZ": 43,
+      "name": "landing",
+      "y": [-14, -14]
+    },
+    {
+      "minX": -3,
+      "maxX": -1,
+      "minZ": 32,
+      "maxZ": 40,
+      "name": "gateway",
+      "y": [-14, -14]
+    },
+    {
+      "minX": -37,
+      "maxX": -3,
+      "minZ": 27,
+      "maxZ": 61,
+      "name": "floor",
+      "y": [-14, -14]
+    }
+  ],
+  "columns": [{ "x": -8, "z": -21 }, { "x": 8, "z": -21 }, { "x": -8, "z": -9 }, { "x": 8, "z": -9 }],
+  "basin": { "x": -20, "z": 44, "r": 5.5, "level": -13.4 },
   "nodes": [
-    { "type": "rock", "x": -38.6, "z": 28.9 },
-    { "type": "rock", "x": -54.2, "z": 70.0 },
-    { "type": "richOre", "x": -24.7, "z": 115.0 },
-    { "type": "richOre", "x": 28.4, "z": 109.0 },
-    { "type": "ember", "x": 42.6, "z": 56.1 },
-    { "type": "ember", "x": 5.2, "z": 28.5 },
-    { "type": "ember", "x": -27.0, "z": 41.3 },
-    { "type": "richOre", "x": -34.6, "z": 81.2 },
-    { "type": "ember", "x": 13.5, "z": 98.7 },
-    { "type": "ember", "x": 26.3, "z": 84.5 },
-    { "type": "ember", "x": 23, "z": 64 },
-    { "type": "richOre", "x": -22.5, "z": 72.8 },
-    { "type": "ember", "x": -22, "z": 60 }
+    { "type": "rock", "x": 11, "z": -20 },
+    { "type": "rock", "x": -11, "z": 0.5 },
+    { "type": "richOre", "x": 9.5, "z": 14.5 },
+    { "type": "richOre", "x": -49.5, "z": 14.5 },
+    { "type": "richOre", "x": -49.5, "z": 73.5 },
+    { "type": "richOre", "x": 9.5, "z": 73.5 },
+    { "type": "ember", "x": -23, "z": 74 },
+    { "type": "ember", "x": -17, "z": 74 },
+    { "type": "ember", "x": -11, "z": 74 },
+    { "type": "ember", "x": 9.5, "z": 31.5 },
+    { "type": "ember", "x": -34.5, "z": 29.5 },
+    { "type": "ember", "x": -5.5, "z": 29.5 },
+    { "type": "ember", "x": -34.5, "z": 49.5 }
   ],
   "skeletons": [
-    { "x": 32.5, "z": 100.5, "yaw": -0.75 },
-    { "x": -27.6, "z": 47.1, "yaw": 2.45 },
-    { "x": -9.5, "z": 99.1, "yaw": -1.91 }
+    { "x": -20, "z": 18.5, "yaw": 1.57 },
+    { "x": -43, "z": 18.5, "yaw": 1.57 },
+    { "x": -45.5, "z": 43, "yaw": 3.14 },
+    { "x": -45.5, "z": 59.5, "yaw": 3.14 },
+    { "x": -17, "z": 68, "yaw": -1.57 }
   ],
-  "golem": {
-    "x": 5.1, "z": 50.1, "yaw": 0.85,
-    "wakes": "The Foreman has the floor running again, and draws the heat in to do it. Mind what he pours.",
-    "dies": "The Foreman is dead, and the floor stops. The heat is coming back."
-  },
+  "golem": { "x": -25, "z": 49.5, "yaw": 2.1, "wakes": "The Foreman has the whole floor running. Mind what he pours, and what he’s standing under.", "dies": "The Foreman is dead, and his machines stop." },
   "machines": {
-    "beltSpeed": 2.4,
+    "beltSpeed": 2.6,
     "lines": [
-      { "belt": [0.47, 0.555], "press": [0.555, 0.572] },
-      { "belt": [1.905, 1.868], "press": [1.868, 1.845], "foreman": true }
+      {
+        "belt": { "minX": -9, "maxX": -3, "minZ": 15.5, "maxZ": 25 },
+        "way": [0, -1],
+        "press": { "minX": -9, "maxX": -3, "minZ": 12, "maxZ": 15.5 }
+      },
+      {
+        "belt": { "minX": -17, "maxX": -11, "minZ": 12, "maxZ": 21.5 },
+        "way": [0, 1],
+        "press": { "minX": -17, "maxX": -11, "minZ": 21.5, "maxZ": 25 }
+      },
+      {
+        "belt": { "minX": -39, "maxX": -26.5, "minZ": 12, "maxZ": 25 },
+        "way": [1, 0],
+        "press": { "minX": -26.5, "maxX": -23, "minZ": 12, "maxZ": 25 }
+      },
+      {
+        "belt": { "minX": -31, "maxX": -10, "minZ": 53.5, "maxZ": 59 },
+        "way": [-1, 0],
+        "press": { "minX": -35, "maxX": -31, "minZ": 53.5, "maxZ": 59 },
+        "foreman": true
+      }
     ],
-    "press": { "every": 4.2, "falls": 0.35, "lies": 0.7, "hurts": 0.45, "crushes": 0.7, "foremanShare": 0.09, "staggerSeconds": 3 },
-    "furnaces": [{ "at": 0.7 }, { "at": 1.2 }, { "at": 2.075, "foreman": true }],
-    "furnace": { "every": 7, "warns": 1.6, "lasts": 1.2, "wide": 4.6, "hurts": 0.3, "heat": 0.2, "relights": 0.5 },
-    "channels": { "at": [1.815, 1.925, 2.12, 2.2], "wide": 2.2, "every": 14, "warns": 1.8, "lasts": 3.6, "hardLasts": 5.2, "hurts": 0.45 },
-    "says": {
-      "line": "The belt is still running, and it runs into a press.",
-      "furnace": "The furnaces still blast across the ramp. The mouth glows first.",
-      "channels": "Metal still pours down the channels in the floor. They take turns.",
-      "relit": "The heat has got the skeleton up again."
-    }
+    "press": { "every": 4.2, "falls": 0.35, "lies": 0.7, "hurts": 0.45, "crushes": 0.7, "foremanShare": 0.12, "jams": 2, "staggerSeconds": 3 },
+    "furnaces": [
+      {
+        "burns": { "minX": -52, "maxX": -39, "minZ": 36.7, "maxZ": 41.3 },
+        "way": [1, 0]
+      },
+      {
+        "burns": { "minX": -52, "maxX": -39, "minZ": 44.7, "maxZ": 49.3 },
+        "way": [1, 0]
+      },
+      {
+        "burns": { "minX": -52, "maxX": -39, "minZ": 52.7, "maxZ": 57.3 },
+        "way": [1, 0]
+      },
+      {
+        "burns": { "minX": -32.3, "maxX": -27.7, "minZ": 27, "maxZ": 39 },
+        "way": [0, 1],
+        "foreman": true
+      }
+    ],
+    "furnace": { "every": 7, "warns": 1.6, "lasts": 1.2, "hurts": 0.3, "relights": 0.5 },
+    "channels": {
+      "at": [
+        {
+          "minX": -27.3,
+          "maxX": -24.7,
+          "minZ": 63,
+          "maxZ": 76,
+          "way": [0, -1]
+        },
+        {
+          "minX": -21.3,
+          "maxX": -18.7,
+          "minZ": 63,
+          "maxZ": 76,
+          "way": [0, -1]
+        },
+        {
+          "minX": -15.3,
+          "maxX": -12.7,
+          "minZ": 63,
+          "maxZ": 76,
+          "way": [0, -1]
+        },
+        {
+          "minX": -9.3,
+          "maxX": -6.7,
+          "minZ": 63,
+          "maxZ": 76,
+          "way": [0, -1]
+        },
+        {
+          "minX": -21.3,
+          "maxX": -18.7,
+          "minZ": 27,
+          "maxZ": 38.7,
+          "way": [0, -1],
+          "foreman": true
+        },
+        {
+          "minX": -14.7,
+          "maxX": -3,
+          "minZ": 42.7,
+          "maxZ": 45.3,
+          "way": [1, 0],
+          "foreman": true
+        },
+        {
+          "minX": -37,
+          "maxX": -25.3,
+          "minZ": 42.7,
+          "maxZ": 45.3,
+          "way": [-1, 0],
+          "foreman": true
+        }
+      ],
+      "every": 14,
+      "warns": 1.8,
+      "lasts": 3.6,
+      "hardLasts": 5.2,
+      "hurts": 0.45
+    },
+    "says": { "line": "The belts are still running, and every one of them runs into a press. It won’t mind who’s on it.", "furnace": "The furnaces blast by turns. The mouth glows first, and they don’t care if it’s you or the dead.", "channels": "Metal still pours down the channels in the floor. They take turns.", "jam": "The press came down on him and jammed. It will be a while before it works again.", "relit": "The furnace has got the skeleton up again." }
   }
 }

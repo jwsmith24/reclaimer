@@ -17,7 +17,7 @@ await studio({}, async (s) => {
       const p = state.entities['player-1'];
       if (p.type !== 'player') throw new Error('nobody there');
       p.bag = p.bag.map(() => null);
-      p.bag[0] = { item: 'ironAxe', count: 1 };
+      p.upgrades = ['ironAxe'];
       Object.assign(state.stash, { ore: 50, wood: 50, pelt: 50, herb: 50, redcap: 50, meat: 50, ironIngot: 50, woodenHandle: 50 });
       const { trees } = (game as unknown as { world: { trees: { x: number; z: number; heart?: boolean }[] } }).world;
       const node = Object.values(state.entities).find((e) => e.type === 'node' && e.nodeType === (job === 'chop' ? 'tree' : 'rock'))!;

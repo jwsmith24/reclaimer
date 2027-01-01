@@ -37,7 +37,7 @@ import type { Angles, Rig } from './creatures';
 
 export type Tool = 'axe' | 'pickaxe' | 'hammer' | 'rod';
 
-const WEAPONS: Partial<Record<GearId, string>> = { wornBlade: 'worn_blade', ironBlade: 'iron_blade', darkIronBlade: 'iron_blade', ironAxe: 'axe', darkIronAxe: 'axe' };
+const WEAPONS: Partial<Record<GearId, string>> = { wornBlade: 'worn_blade', ironBlade: 'iron_blade', darkIronBlade: 'iron_blade' };
 const CHEST: Partial<Record<GearId, string>> = { wolfhideJerkin: 'jerkin', ironArmor: 'plate' };
 const HEAD: Partial<Record<GearId, string>> = { ironHelmet: 'helm' };
 const OFF_HAND: Partial<Record<GearId, string>> = { ironShield: 'shield' };
@@ -86,9 +86,11 @@ export function dressHero(rig: Rig, o: Outfit) {
     shield && (o.draw > GRAB_SHIELD && !o.holding && !aiming ? shield : `${shield}_back`),
     inHand,
     weapon && inHand !== weapon ? `${weapon}${hip || '_back'}` : null,
-    weapon && weapon !== 'axe' ? `scabbard${hip}` : null,
+    weapon && `scabbard${hip}`,
     // What is carried on the back hangs from a strap that fits what is worn.
-    weapon && weapon !== 'axe' && !hip && `strap_${body}`,
+    weapon && !hip && `strap_${body}`,
+    // An axe of your own making hangs from the belt, unless the blade is there.
+    !(weapon && hip) && o.holding !== 'axe' && (o.upgrades.includes('ironAxe') || o.upgrades.includes('darkIronAxe')) && 'axe_hip',
     // There is room for one pack, and everything goes in the better.
     ...(o.upgrades.includes('sturdyPack') ? ['bottomless', 'bottomless_light'] : [o.upgrades.includes('wolfhideSatchel') && 'satchel']),
     aiming ? 'bow' : bow && 'bow_back',

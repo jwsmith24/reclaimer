@@ -25,8 +25,6 @@ export interface GearConfig {
   armor?: number;
   /** Chance to turn a blow aside entirely, specials included (shields only). */
   blockChance?: number;
-  /** Highest tree tier this can fell, equipped or carried (axes only). */
-  axeTier?: number;
   /** An ability you have only while wearing this. */
   grants?: AbilityId;
   /** What it breaks down into. One-of-a-kind gear can't be. */
@@ -38,6 +36,8 @@ export interface UpgradeConfig {
   name: string;
   /** Extra bag slots, added for good. */
   bagSlots: number;
+  /** The oldest trees this can fell, and in fewer blows the higher it is. Without one it is 1. */
+  axeTier?: number;
   /** Rocks take fewer blows the higher this is. Without one it is 1. */
   pickTier?: number;
   /** How much a potion gives back, in place of the usual share. */
@@ -172,8 +172,6 @@ export interface EnemyConfig {
   specials?: EnemySpecialConfig[];
   /** Chance to catch a blow from in front on its shield. Never while it winds up or reels. */
   blockChance?: number;
-  /** While it is after you, it draws in the heat around you, which goes at this much per second instead of building up. */
-  drawsHeat?: number;
   /** Minimum breather between the end of one special and the start of the next. */
   specialGapSeconds?: number;
 }
@@ -303,6 +301,13 @@ export interface MineConfig {
   };
 }
 
+export interface FoundryRoom extends Rect {
+  name: string;
+  /** How high its floor is at either end of it, or `along` which way it slopes. */
+  y: [number, number];
+  along?: 'x' | 'z';
+}
+
 /** The ancient foundry, under the mine: behind the ogre, and on the far side of the mage's gate. It lies far off the forest's own map. What is called lava here is molten metal to anybody who plays. */
 export interface FoundryConfig {
   /** In the middle of a sentence, and on its own. */
@@ -310,54 +315,34 @@ export interface FoundryConfig {
   title: string;
   /** The inside of the doors behind the ogre, measured from the clearing. */
   door: { x: number; z: number; name: string };
-  /** From anywhere in the clearing in the forest to the same place in the one here. The camp looks the same in both. */
+  /** From anywhere in the clearing in the forest to the same place in the hall here. */
   shift: Vec2;
-  /** Open ground between the camp and the edge, measured as if it were in the forest. */
-  ledge: Rect;
-  /** From the edge of the ledge onto the top of the path. */
-  apron: Rect;
-  /** The middle of the crater, measured the same way. */
-  crater: Vec2;
-  /** The lake comes up over the crater's floor and goes down again, over and over. How long each part takes, in seconds. */
-  swell: {
-    low: number; up: number; high: number; down: number;
-    /** How far it comes up, in meters. */
-    by: number;
-    /** Those lower down than this hear about it this many seconds ahead. Heights are from the rim. */
-    warnSeconds: number; warnBelow: number;
-    coming: string; over: string;
-  };
-  /** How fast heat builds up, in parts of all one can take per second. Below 0 it goes again. */
-  heat: {
-    camp: number;
-    /** On the first part of the path, down to `rimAbove` meters from the rim. */
-    rim: number; rimAbove: number;
-    /** Below that, at the top and at the bottom. The floor adds its own. */
-    path: number[]; floor: number;
-    /** Once there is no taking any more, and in the lava itself: how much of your health goes per second. */
-    hurts: number; lavaHurts: number;
-    warnAt: number; warning: string;
-  };
+  /** In the order one walks them, each next to the one before. */
+  rooms: FoundryRoom[];
+  /** What holds up the roof of the hall. */
+  columns: Vec2[];
+  /** The pool of metal in the middle of the lowest floor, and how high the metal stands. */
+  basin: { x: number; z: number; r: number; level: number };
   nodes: { type: NodeType; x: number; z: number }[];
-  /** The burning dead who stand guard on the path, measured the same way as the crater. */
+  /** The burning dead who still work there. */
   skeletons: { x: number; z: number; yaw: number }[];
-  /** The master of the place, down on the floor by the high rock. */
+  /** The master of the place, down on the lowest floor. */
   golem: { x: number; z: number; yaw: number; wakes: string; dies: string };
-  /** What still runs. Places are in turns down the ramp, and the floor goes on from the end of it. `foreman` ones only run while he fights. */
+  /** What still runs. `way` is which way it goes, and `foreman` ones only run while he fights. */
   machines: {
     /** In meters a second. */
     beltSpeed: number;
-    /** The belt goes from its first place to its second, where the press is. */
-    lines: { belt: [number, number]; press: [number, number]; foreman?: boolean }[];
+    /** A belt, and the press it feeds. */
+    lines: { belt: Rect; way: [number, number]; press: Rect; foreman?: boolean }[];
     /** In seconds: a round, the fall, and how long it lies there. It takes `hurts` of your health, `crushes` of a skeleton's and `foremanShare` of his. */
-    press: { every: number; falls: number; lies: number; hurts: number; crushes: number; foremanShare: number; staggerSeconds: number };
-    furnaces: { at: number; foreman?: boolean }[];
-    /** Takes `hurts` of your health and adds `heat`. A skeleton lying dead in it gets up once, with `relights` of its health. */
-    furnace: { every: number; warns: number; lasts: number; wide: number; hurts: number; heat: number; relights: number };
+    press: { every: number; falls: number; lies: number; hurts: number; crushes: number; foremanShare: number; /** How many rounds it stands still after catching him. */ jams: number; staggerSeconds: number };
+    furnaces: { burns: Rect; way: [number, number]; foreman?: boolean }[];
+    /** Takes `hurts` of your health. A skeleton lying dead in it gets up once, with `relights` of its health. */
+    furnace: { every: number; warns: number; lasts: number; hurts: number; relights: number };
     /** `hurts` is how much of your health a full one takes a second. */
-    channels: { at: number[]; wide: number; every: number; warns: number; lasts: number; hardLasts: number; hurts: number };
+    channels: { at: (Rect & { way: [number, number]; foreman?: boolean })[]; every: number; warns: number; lasts: number; hardLasts: number; hurts: number };
     /** Each is said once, on first coming near. */
-    says: Record<'line' | 'furnace' | 'channels' | 'relit', string>;
+    says: Record<'line' | 'furnace' | 'channels' | 'relit' | 'jam', string>;
   };
 }
 
@@ -503,7 +488,7 @@ export interface ZoneConfig {
   /** What the scouts have drawn, lying in their camp. It is only ever looked at: nobody says what it means. */
   note: { x: number; z: number; name: string };
   /** What is found out from the goblins, and said then. */
-  clues: Record<'unlit' | 'drawing' | 'barred' | 'edge', string>;
+  clues: Record<'unlit' | 'barred' | 'edge', string>;
   camps: CampConfig[];
   /** From lair.json. */
   lair: LairConfig;

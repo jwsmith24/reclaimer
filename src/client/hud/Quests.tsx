@@ -3,6 +3,7 @@ import { stockOf } from '../../core/interact';
 import { perksOf, pickTier } from '../../core/skills';
 import type { GameState } from '../../core/types';
 import { config, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi, world } from '../store';
+import { PICTURES, type PictureId } from '../scrap';
 import { goalOf, useLostPacks, wayTo, whereabouts } from '../chart';
 import { WaystoneButton } from './Frames';
 import { perkShown, SKILL_ICON } from './Skills';
@@ -88,10 +89,10 @@ function GoalHint() {
   const said = useGame((s) => {
     const g = goalOf(s);
     const from = localPlayer(s)!.pos;
-    return g && JSON.stringify([g.title, g.step, wayTo(g, from), g.tip?.[+uiStore.get().touch] ?? '', g.note ? s.playerId : '']);
+    return g && JSON.stringify([g.title, g.step, wayTo(g, from), g.tip?.[+uiStore.get().touch] ?? '', g.note ?? '', s.playerId]);
   });
   if (!said) return null;
-  const [title, step, way, tip, holder] = JSON.parse(said) as string[];
+  const [title, step, way, tip, note, holder] = JSON.parse(said) as [string, string, string, string, PictureId | '', string];
   return (
     <div className="tracked goal">
       <div className="tracked-name">◆ {title}</div>
@@ -99,9 +100,9 @@ function GoalHint() {
       <div className="tracked-step">{step}</div>
       {tip && <div className="tracked-tip">{tip}</div>}
       {/* In your own hands by now, so there is no walking away from it. */}
-      {holder && (
-        <button className="quest-toggle" onClick={() => setUi({ panel: { kind: 'note', structureId: holder }, mapOpen: false, skillsOpen: false })}>
-          Scrap of paper
+      {note && (
+        <button className="quest-toggle" onClick={() => setUi({ panel: { kind: note, structureId: holder }, mapOpen: false, skillsOpen: false })}>
+          {PICTURES[note].name}
         </button>
       )}
     </div>

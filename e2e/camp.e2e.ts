@@ -71,7 +71,10 @@ test('the artificer has something to say about how far you have got, and can be 
 test('heartwood is chopped in the north', async ({ play, page }) => {
   await play.start();
   await play.practise(300);
-  await play.give([{ item: 'ironAxe', count: 1 }]);
+  await page.evaluate(() => {
+    const me = window.__reclaimer.game.state.entities['player-1'];
+    if (me.type === 'player') me.upgrades.push('ironAxe');
+  });
   await page.evaluate(() => {
     const { game } = window.__reclaimer;
     // No windfall, so that what is counted is always the same
@@ -82,7 +85,7 @@ test('heartwood is chopped in the north', async ({ play, page }) => {
     game.placePlayer(game.state.entities['player-1'] as Parameters<typeof game.placePlayer>[0], { x: trees[treeIndex].x + 1.8, z: trees[treeIndex].z }, -Math.PI / 2);
     game.handle({ type: 'interact', entityId: 'player-1', treeIndex });
   });
-  await expect.poll(async () => (await play.state()).bag, { timeout: 15_000 }).toEqual(['ironAxe 1', 'heartwood 3']);
+  await expect.poll(async () => (await play.state()).bag, { timeout: 15_000 }).toEqual(['heartwood 3']);
 });
 
 test('a new game starts in the artificer’s shop, where he tells you what it is about', async ({ play, page }) => {
@@ -381,7 +384,10 @@ test('the tools in use are named under what you wear, and are the best you have'
   const tools = page.locator('.tools');
   await expect(tools).toContainText('Old Axe');
   await expect(tools).toContainText('Old Pickaxe');
-  await play.give([{ item: 'ironAxe', count: 1 }]);
+  await page.evaluate(() => {
+    const me = window.__reclaimer.game.state.entities['player-1'];
+    if (me.type === 'player') me.upgrades.push('ironAxe');
+  });
   await expect(tools).toContainText('Iron Axe');
 });
 
@@ -476,53 +482,51 @@ test('once it goes to the foundry the gate asks where to, and comes back to the 
   await expect(place).toContainText('Your Camp', { timeout: 15_000 });
 });
 
-test('it is hot on the floor of the crater, and there is ore to be had there', async ({ play, page }) => {
+test('there is ore to be had at the bottom of the foundry', async ({ play, page }) => {
   await play.start();
   await page.evaluate(() => {
     const { game } = window.__reclaimer;
-    // Time enough, whenever the lava last rose
-    game.cfg.zone.foundry.swell.by = 0;
     game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'giveTools', metal: 'darkIron' } });
-    game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'craterFloor' } });
+    game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'teleport', to: 'foundryFloor' } });
   });
   await expect(page.locator('.zone-label')).toContainText('The Foundry');
-  await expect(page.locator('.bar.heat')).toBeVisible();
   await page.evaluate(() => {
     const { game } = window.__reclaimer;
-    const all = Object.values(game.state.entities);
-    const vein = all.find((e) => e.type === 'node' && e.nodeType === 'ember' && e.pos.z < -500 && Math.hypot(e.pos.x - 23, e.pos.z + 936) < 1)!;
-    game.placePlayer(game.state.entities['player-1'] as Parameters<typeof game.placePlayer>[0], { x: vein.pos.x - 2, z: vein.pos.z }, Math.PI / 2);
+    const me = game.state.entities['player-1'];
+    const vein = Object.values(game.state.entities)
+      .filter((e) => e.type === 'node' && e.nodeType === 'ember')
+      .sort((a, b) => Math.hypot(a.pos.x - me.pos.x, a.pos.z - me.pos.z) - Math.hypot(b.pos.x - me.pos.x, b.pos.z - me.pos.z))[0];
+    game.placePlayer(me as Parameters<typeof game.placePlayer>[0], { x: vein.pos.x - 2, z: vein.pos.z }, Math.PI / 2);
     game.handle({ type: 'interact', entityId: 'player-1', targetId: vein.id });
   });
   await expect.poll(async () => (await play.state()).bag.join(), { timeout: 20_000 }).toContain('ember');
 });
 
 test('a belt in the foundry carries you along, and you can walk back off it', async ({ play, page }) => {
-  const turn = () =>
+  const at = () =>
     page.evaluate(() => {
       const { game, controller } = window.__reclaimer;
-      const { crater, shift } = game.cfg.zone.foundry;
-      const p = game.state.entities['player-1'];
-      const round = (at: { x: number; z: number }) => Math.atan2(-(at.x - crater.x - shift.x), -(at.z - crater.z - shift.z)) / (Math.PI * 2) + 1;
-      return { shown: round(controller.pos) % 1, held: round(p.pos) % 1 };
+      return { shown: controller.pos.x, held: game.state.entities['player-1'].pos.x };
     });
   await play.start();
   await page.evaluate(() => {
     const { game } = window.__reclaimer;
     game.cfg.enemies.damageMultiplier = 0;
+    for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', respawnAt: null });
     game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'openFoundry' } });
     const p = game.state.entities['player-1'];
-    // At the top of the belt, looking back up the ramp
-    if (p.type === 'player') game.placePlayer(p, { x: -8, z: -884 }, -1.75);
+    // On the long belt, looking the way it came from
+    const { belt } = game.cfg.zone.foundry.machines.lines[2];
+    if (p.type === 'player') game.placePlayer(p, { x: belt.minX + 2, z: -982 }, -Math.PI / 2);
   });
-  await expect.poll(async () => (await turn()).shown).toBeGreaterThan(0.49);
-  const from = await turn();
-  await expect.poll(async () => (await turn()).held).toBeGreaterThan(from.held + 0.01);
+  await expect.poll(async () => (await at()).shown).toBeLessThan(-30);
+  const from = await at();
+  await expect.poll(async () => (await at()).held).toBeGreaterThan(from.held + 1);
   // What is drawn and what the game goes by stay together.
-  const now = await turn();
-  expect(Math.abs(now.shown - now.held)).toBeLessThan(0.005);
+  const now = await at();
+  expect(Math.abs(now.shown - now.held)).toBeLessThan(0.6);
   await page.keyboard.down('w');
-  await expect.poll(async () => (await turn()).held).toBeLessThan(0.465);
+  await expect.poll(async () => (await at()).held).toBeLessThan(-39.5);
   await page.keyboard.up('w');
 });
 
@@ -544,4 +548,20 @@ test('the scouts’ scrap of paper is picked up, looked at, and put away, and ca
   await expect(tracker.locator('.goal-way')).toHaveCount(0);
   await play.press(tracker.getByRole('button', { name: 'Scrap of paper' }));
   await expect(scrap).toBeVisible();
+});
+
+test('the strongbox has a drawing in it, which is held up to look at, and can be looked at again', async ({ play, page }) => {
+  await play.start();
+  await page.evaluate(() => {
+    for (const e of Object.values(window.__reclaimer.game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', targetId: null, respawnAt: null });
+  });
+  await play.give([{ item: 'mineKey', count: 1 }, { item: 'lanternFrame', count: 1 }]);
+  const drawing = page.getByRole('dialog', { name: 'Goblin drawing' });
+  await play.use('strongbox', 'Unlock');
+  await expect(drawing).toBeVisible();
+  await expect(drawing).toHaveText('×');
+  await play.press(drawing.getByRole('button', { name: 'Close' }));
+  await expect(drawing).toHaveCount(0);
+  await play.press(page.locator('.quest-tracker').getByRole('button', { name: 'Goblin drawing' }));
+  await expect(drawing).toBeVisible();
 });

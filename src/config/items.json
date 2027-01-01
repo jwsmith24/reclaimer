@@ -38,28 +38,6 @@
         "pelt": 2
       }
     },
-    "ironAxe": {
-      "name": "Iron Axe",
-      "slot": "mainHand",
-      "damage": 12,
-      "axeTier": 2,
-      "description": "Works from your bag too.",
-      "salvage": {
-        "ironIngot": 2,
-        "wood": 1
-      }
-    },
-    "darkIronAxe": {
-      "name": "Dark Iron Axe",
-      "slot": "mainHand",
-      "damage": 17,
-      "axeTier": 3,
-      "description": "Chops faster than any other axe. Works from your bag too.",
-      "salvage": {
-        "darkIronIngot": 3,
-        "heartwood": 1
-      }
-    },
     "ironShield": {
       "name": "Iron Shield",
       "slot": "offHand",
@@ -264,6 +242,20 @@
     "wolfhideSatchel": {
       "name": "Wolfhide Satchel",
       "bagSlots": 3,
+      "description": "Permanent. You keep it when you die."
+    },
+    "ironAxe": {
+      "name": "Iron Axe",
+      "bagSlots": 0,
+      "axeTier": 2,
+      "ready": "Iron Axe ready. You can chop the old pines now.",
+      "description": "Permanent. You keep it when you die."
+    },
+    "darkIronAxe": {
+      "name": "Dark Iron Axe",
+      "bagSlots": 0,
+      "axeTier": 3,
+      "ready": "Dark Iron Axe ready. You chop much faster now.",
       "description": "Permanent. You keep it when you die."
     },
     "ironPickaxe": {

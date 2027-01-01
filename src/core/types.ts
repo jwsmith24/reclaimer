@@ -21,8 +21,6 @@ export const GEAR = [
   'wornBlade',
   'ironBlade',
   'darkIronBlade',
-  'ironAxe',
-  'darkIronAxe',
   'ironShield',
   'ironHelmet',
   'ironArmor',
@@ -66,7 +64,7 @@ export const isStored = (item: ItemId | UpgradeId): item is Stored => (STORED as
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
-export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'fishingRod', 'darkIronStopper', 'sturdyPack', 'lantern', 'grapplingHook'] as const;
+export const UPGRADES = ['wolfhideSatchel', 'ironAxe', 'darkIronAxe', 'ironPickaxe', 'darkIronPickaxe', 'fishingRod', 'darkIronStopper', 'sturdyPack', 'lantern', 'grapplingHook'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: Wares): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
 /** Anything that can be made. */
@@ -118,7 +116,7 @@ export interface Cast {
   /** Work done a blow at a time: what with, how many this will take, and how many have landed. */
   blows?: { kind: BlowKind; total: number; landed: number };
   /** Fishing: where the float is, when something bites, and whether it has. The bite lasts until `endsAt`. */
-  fishing?: { at: Vec2; ripples: boolean; /** In the foundry's lake. */ lava: boolean; bitesAt: number; bitten: boolean };
+  fishing?: { at: Vec2; ripples: boolean; /** In the foundry's basin. */ lava: boolean; bitesAt: number; bitten: boolean };
   /** What is being made, at the machine that `targetId` is. */
   making?: Wares;
   /** Going through the mage's gate: where to. */
@@ -166,8 +164,6 @@ export interface PlayerEntity extends BaseEntity {
   made: Wares[];
   auras: Aura[];
   deaths: number;
-  /** How hot it has got, from 0 to 1, which is more than anyone can take. Only the foundry does this. */
-  heat: number;
 }
 
 export type EnemyState = 'idle' | 'chase' | 'attack' | 'flee' | 'reset' | 'dead';
@@ -189,6 +185,8 @@ export interface EnemyEntity extends BaseEntity {
   nextSpecialAt: Partial<Record<EnemySpecialId, number>>;
   /** Reeling from an interrupt: no moves, swings, or casts until then. */
   staggeredUntil: number;
+  /** The Foreman only: the round in which his press last came down on him. */
+  jammed?: number;
   auras: Aura[];
   respawnAt: number | null;
   packId: string | null;
@@ -380,7 +378,7 @@ export type DebugAction =
   /** Everything in the shop mended and built. */
   | { kind: 'buildShop' }
   | { kind: 'giveXp' }
-  | { kind: 'teleport'; to: 'ogre' | 'base' | 'gate' | 'insideLair' | 'shaman' | 'chasm' | 'insideMine' | 'mine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'spiderRocks' | 'craterFloor' | 'skeletons' | 'golem' };
+  | { kind: 'teleport'; to: 'ogre' | 'base' | 'gate' | 'insideLair' | 'shaman' | 'chasm' | 'insideMine' | 'mine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'spiderRocks' | 'foundryFloor' | 'skeletons' | 'golem' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
 export type DebugGearSet = 'wolfhide' | 'iron';
@@ -395,7 +393,7 @@ export type DebugKey =
 // ---------------------------------------------------------------------------
 // Events: core -> client
 
-export type PanelId = 'stash' | 'shop' | 'map' | 'loot' | 'campfire' | 'site' | 'talk' | 'gate' | 'note';
+export type PanelId = 'stash' | 'shop' | 'map' | 'loot' | 'campfire' | 'site' | 'talk' | 'gate' | 'note' | 'drawing';
 
 export type GameEvent =
   | {

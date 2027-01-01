@@ -188,16 +188,24 @@ describe('reading a save', () => {
     expect(readSave({ ...old, built: ['forge'], hero: now.hero }, cfg)).toMatchObject({ hero: { upgrades: [] } });
   });
 
-  it('turns every Heartwood Axe into an iron one, and gives the handle back', () => {
+  it('turns every Heartwood Axe into an iron one for the belt, and gives back the handles and whatever is left over', () => {
     const now = at(START).game.save();
     const axe = { item: 'heartwoodAxe', count: 1 };
     const pack = { id: 'bag-1', pos: { x: 0, z: 0 }, items: [axe], droppedAt: 0 };
     const old = { ...now, version: 20, flags: {}, stash: { heartwoodHandle: 1 }, packs: [pack], hero: { ...now.hero, xp: { ...now.hero.xp, smithing: 90 }, bag: [axe], equipment: { mainHand: 'heartwoodAxe' }, made: ['ironAxe', 'heartwoodAxe'] } };
     const save = readSave(old, cfg) as Save;
-    expect(save).toMatchObject({ stash: { heartwoodHandle: 4 }, flags: { tools: true, campUp: true, taught: true }, hero: { equipment: { mainHand: 'ironAxe' }, made: ['ironAxe'] } });
-    expect(save.hero.bag[0]).toEqual({ item: 'ironAxe', count: 1 });
-    expect(save.packs[0].items).toEqual([{ item: 'ironAxe', count: 1 }]);
+    expect(save).toMatchObject({ stash: { heartwoodHandle: 4, ironIngot: 4, wood: 2 }, flags: { tools: true, campUp: true, taught: true }, hero: { equipment: { mainHand: 'wornBlade' }, upgrades: ['ironAxe'], made: ['ironAxe'] } });
+    expect(save.hero.bag.every((s) => !s)).toBe(true);
+    expect(save.packs).toEqual([]);
     expect(Object.keys(save.hero.xp)).not.toContain('smithing');
+  });
+
+  it('hangs axes from the belt, and has whoever fought with one draw the best blade they have', () => {
+    const now = at(START).game.save();
+    const old = { ...now, version: 21, hero: { ...now.hero, bag: [{ item: 'wornBlade', count: 1 }, { item: 'ironBlade', count: 1 }], equipment: { mainHand: 'darkIronAxe' } } };
+    const { hero } = readSave(old, cfg) as Save;
+    expect(hero).toMatchObject({ equipment: { mainHand: 'ironBlade' }, upgrades: ['darkIronAxe'] });
+    expect(hero.bag.filter(Boolean)).toEqual([{ item: 'wornBlade', count: 1 }]);
   });
 
   it('gives back the pelts of every Wolfhide Helmet', () => {

@@ -36,8 +36,8 @@ beforeEach(() => {
 });
 
 describe('the flaming skeletons', () => {
-  it('stand on the path, with room between them', () => {
-    expect(all()).toHaveLength(3);
+  it('stand in the galleries, with room between them', () => {
+    expect(all()).toHaveLength(5);
     const reach = game.cfg.enemies.types.flamingSkeleton.aggroRadius;
     for (const a of all()) {
       expect(game.world.canWalk(a.pos), a.id).toBe(true);
@@ -46,7 +46,7 @@ describe('the flaming skeletons', () => {
     }
   });
 
-  it('let you be until you come close, then come for you along the path', () => {
+  it('let you be until you come close, then come for you', () => {
     run(2);
     expect(it0().state).toBe('idle');
     const f = forward(it0().yaw);

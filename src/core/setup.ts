@@ -85,7 +85,6 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     made: [],
     auras: [],
     deaths: 0,
-    heat: 0,
   };
 }
 

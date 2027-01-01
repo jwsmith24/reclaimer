@@ -46,7 +46,7 @@ const MOODS: Record<Inside, Mood> = {
   lair: { ...dark(0.4), thick: [17, 40] },
   shop: dark(1.3),
   // All the light there is comes from below, and some of it back off the vault.
-  foundry: { mist: SMOKE, thick: [30, FOUNDRY_END], sky: ['#8a7264', '#8a4424', 1.7], exposure: 1.15, sun: ['#ffb98a', 0.9] },
+  foundry: { mist: SMOKE, thick: [30, FOUNDRY_END], sky: ['#a08a7c', '#8a4a2c', 3.1], exposure: 1.2, sun: ['#ffb98a', 0.9] },
 };
 /** The mine or the lair for anybody without the lantern. */
 const PITCH_DARK: Mood = { mist: '#010203', thick: [13, 18], sky: ['#8fa3b8', '#101010', 0.05], exposure: 1 };
@@ -99,9 +99,7 @@ function CameraRig() {
     const inside = world.inside(controller.pos);
     let dist = Math.min(inside === 'shop' ? SHOP_CAM_DIST : inside ? BELOW_CAM_DIST : Infinity, controller.camDist);
     const cam = place.current;
-    // Lava can stand higher than the ground under it.
-    const lava = world.zoneAt(controller.pos) === 'foundry' ? world.lavaAt(Date.now()).level + 0.4 : -Infinity;
-    const floor = () => Math.max(lava, world.heightAt(cam.x, cam.z)) + 0.6;
+    const floor = () => world.heightAt(cam.x, cam.z) + 0.6;
     // Pull the camera in if terrain would block it.
     for (let i = 0; i < 6; i++) {
       cam.set(x - fx * dist * cp, target.current.y + dist * sp, z - fz * dist * cp);

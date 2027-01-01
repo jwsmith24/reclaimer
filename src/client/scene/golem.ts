@@ -1,4 +1,4 @@
-// The magma golem, who wakes with the crater's lava. He is too heavy to move like anyone, so he is posed here
+// The magma golem, who stands by the foundry's basin. He is too heavy to move like anyone, so he is posed here
 // rather than by recorded clips: the hero's walk had him bouncing on his toes.
 import * as THREE from 'three';
 import { loadClip, play } from './clips';

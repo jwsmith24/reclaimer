@@ -88,9 +88,9 @@ What you want to make decides where you go.
 - **The Everburning Lantern** is the lens in a Lantern Frame, put together at the Auto-forge. You never lose it. It floats along beside you: dim outdoors, and bright in the dark. It gives light and nothing else, but the spiders in the mine count on the dark: to anybody without it they hit harder, move faster, notice you from further off and hardly feel a blow (`inTheDark` in `enemies.json`).
 - **The foundry** is under the mine, and some of it still runs. Each machine has a round of its own, shows when it is about to hurt, and does as much to whatever follows you.
   - **The line**: a belt that carries you into a press. Walk against it until the press has come down.
-  - **The furnaces** blast across the ramp. The mouth glows first. A skeleton that lies dead in the blast gets up again, once, unless you have looted it.
-  - **The casting floor**: metal fills the channels at the bottom by turns, and every minute the whole pool comes up.
-  - **The Foreman** has a belt, a press and a furnace of his own down there, which run while he fights. Get him under the press and he reels. Once he is losing, the channels stay full for longer.
+  - **The furnaces** blast across the gallery, one after another. The mouth glows first. A skeleton that lies dead in the blast gets up again, once, unless you have looted it.
+  - **The casting floor**: metal fills the channels across the gallery by turns, and runs over the edge into the pit.
+  - **The Foreman** has a belt, a press, a furnace and three channels of his own at the bottom, which run while he fights. Get him under the press and he reels, and the press jams for two rounds. Trading blows with him and ignoring all of it is not enough, whatever you wear. Once he is losing, the channels stay full for longer.
 - **The waystone** is on the shaman. Wear it, and 3 seconds of standing still takes you to your camp, even from underground. Use it again there and you are back where you were. It rests for 3 minutes after each trip home, and only works in the Thornwood.
 
 ### The shop and the camp
@@ -116,7 +116,7 @@ The machines do the making. You stand by while one works, and moving away breaks
 There are six, and you get better at each by doing it, up to level 10: woodcutting, mining, foraging, fishing, blade and archery. Making things is the machines' work, and takes no skill.
 
 - **Tools say what you can cut, and skill says how well.** Every tree and rock takes a number of swings, fewer with a better tool. Skill never makes it fewer, or the best tools would end in a single swing. It brings luck and bigger hauls instead. What has been cut stays cut if you are called away.
-- **Blade and Archery come from kills.** Whatever lands the killing blow gets all the experience (`xp` in `enemies.json`): Blade for what is in your main hand, axes included, and Archery for a bow. Bare hands teach nothing. Level 3 brings Heavy Swing and Focused Shot (`unlock` in `abilities.json`). Other levels bring damage with that weapon, energy back for a kill with a blade, and a better chance to find arrows whole.
+- **Blade and Archery come from kills.** Whatever lands the killing blow gets all the experience (`xp` in `enemies.json`): Blade for what is in your main hand, and Archery for a bow. Bare hands teach nothing. Level 3 brings Heavy Swing and Focused Shot (`unlock` in `abilities.json`). Other levels bring damage with that weapon, energy back for a kill with a blade, and a better chance to find arrows whole.
 - **Foraging** is herbs and mushrooms: quicker picking, and more from each.
 - Harder work teaches more.
 - Every level unlocks something: more from every tree and rock, a chance for a swing to count twice, a chance for a tree or rock to give double, and so on. They are listed in `src/config/skills.json`.
@@ -129,9 +129,9 @@ Tips:
 - Bandages are made at the Stitcher, three at a time, out of two herbs and a pelt, and Bandage uses one from your bag. Potions are made in the Thirsty Flask, two at a time, out of a herb and two mushrooms: redcaps, which grow at the foot of old pines deep in the Thornwood, make Health Potions, and glowcaps, from the old mine, make Energy Potions. One gives back 30% of your health or energy at once, even in a fight, and then neither can be drunk for 30 seconds. A Dark Iron Stopper for the flask, from the forge, makes that 45%. The chest takes materials, cooked food, bandages and potions. At the chest, click a stack to send it across, whole, by half or one at a time, or drag it to where you want it. Depositing never takes your gear. What you are wearing can't be broken down: take it off first.
 - Wolves and goblins can drop herbs, wolf pelts, and wolf meat. Goblin archers can also drop their bow and some arrows, which is the cheap way into archery. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the creature respawns.
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
-- Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, in your hand or your bag, and give more wood. The ones with heartwood glow amber.
+- Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, and give more wood. The ones with heartwood glow amber.
 - Armor from every slot adds up: a Wolfhide Jerkin (20% less damage taken), or Iron Armor (25%), Helmet (10%) and Shield (10%). The Wolfhide Satchel gives 3 more bag slots, kept for good even if you die.
-- The Iron Axe chops old pines and hits for 12, and the Dark Iron Axe does it in fewer swings and hits for 17. The Iron Blade hits for 14, and the Dark Iron Blade, which wants dark iron and the third tier of the forge, for 18. A pickaxe hangs from your belt and is yours for good.
+- The Iron Axe chops old pines, and the Dark Iron Axe does it in fewer swings. The Iron Blade hits for 14, and the Dark Iron Blade, which wants dark iron and the third tier of the forge, for 18. Axes and pickaxes are tools, not weapons: they hang from your belt, take up no room in the bag, and are yours for good.
 - You start with a Worn Blade (10 damage). Bare hands hit for 4. New gear lands in your bag: click it to equip, and what it replaces goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake in your camp, empty-handed. What you have learned stays with you. The place is marked with a red cross on your map (M) and on the map table, until you have the pack back. It never expires, and picking it up puts your weapon back in your hand.
 - If you can't get back to your pack, an iron ingot and a wooden handle make a Worn Blade at the Auto-forge.
@@ -183,7 +183,7 @@ Every number lives in JSON under `src/config/`, so tuning never needs a code cha
 | `zone-forest.json` | What the artificer says; the gate; the camp, and what each piece of it takes; nodes, packs, goblin camps, and area positions; decor and fog settings |
 | `lair.json` | The goblins' lair: rooms, goblins, the shaman and the altar, and where it all stands |
 | `mine.json` | The old mine: rooms, fungus, cocoons, ore, and spiders |
-| `foundry.json` | The second zone: how far it lies from the first, its pit, the ore, the heat, how the metal rises, where the flaming skeletons stand, and the machines: where they are, their rounds and what they do |
+| `foundry.json` | The second zone: how far it lies from the first, its rooms and how they step down, the basin, the ore, where the flaming skeletons stand, and the machines: where they are, their rounds and what they do |
 | `jobs.json` | Things to burn: the nests in the mine |
 
 `?fps` on the end of the address shows a frame counter in the bottom left corner; the debug panel has a checkbox for it too. It reads 90 frames at a time: the average rate, how many of the 90 came late (over 25 ms), and the slowest one.
@@ -198,7 +198,7 @@ src/
     game.ts      State, intent validation, 10 Hz tick, combat, AI, gathering, making things
     skills.ts    What levels are worth: swings, yields, recipes
     world.ts     Terrain height, colliders, decor layout (shared with the client)
-    foundry.ts   The shape of the foundry's pit
+    foundry.ts   How high the foundry's rooms are, and the way from one to the next
     machines.ts  Its belts, presses, furnaces and channels, and where each is in its round
     channel.ts   The single message boundary: intents in, state and events out
     types.ts     Entities, intents, events, and channel messages
@@ -224,7 +224,7 @@ The shop is a third place, 600 m north of everything, with a roof over it like t
 
 Seen from behind your back the shop would hide itself. `scene/Cutaway.tsx` leaves out whichever wall the camera is behind, and the ceiling once it is above it, so whatever is built into the room has to be drawn with that.
 
-The foundry is a pit with one ramp winding down inside it, one and three quarter turns from the clearing on the rim to the floor. `core/foundry.ts` has its shape: how high the ground is, and what can be walked on (`ontoPath`). Iron is dug near the top and ember further down, which takes a Dark Iron Pickaxe. Nothing is made of ember yet. The deeper you are the hotter it gets, and at full heat you burn. Every minute the pool of molten metal (`lava` in the code) comes up over the floor, with a warning first. The rock standing on the floor stays dry. Three flaming skeletons guard the path. They catch some blows on their shields (`blockChance` in `enemies.json`) and wind up a Molten Cleave that Kick stops, and they drop ember and dark iron. How the lava rises, what the heat does and where the ore and the skeletons are are in `foundry.json`.
+The foundry is a hall behind iron doors, and galleries stepping down round a square pit, with a basin of molten metal (`lava` in the code) at the bottom. You can see the Foreman down there the whole way. Each gallery has one machine in it, which teaches you something, and he uses all of them. Only a machine or something that fights can hurt you: there is no heat to put up with, and the metal stays in its basin. The rooms are rectangles in `foundry.json`, in the order you walk them, each level or a flight of steps; `core/foundry.ts` says how high the floor is, and `halls()` in `art/foundry.py` builds the stone and iron from the same numbers, so run that again after moving anything. Iron is dug near the top and ember further down, which takes a Dark Iron Pickaxe. Nothing is made of ember yet. Five flaming skeletons stand in the galleries. They catch some blows on their shields (`blockChance` in `enemies.json`) and wind up a Molten Cleave that Kick stops, and they drop ember and dark iron.
 
 ## Scripts
 

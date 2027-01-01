@@ -5,14 +5,16 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { clickGround } from './common';
 import { controller } from '../controller';
+import { world } from '../store';
 import { hasLantern, lanternAt } from './light';
 import { useGltf } from './assets';
 import { forestMaterial, geometryOf } from './Forest';
 
-export function Rooms({ path, x }: { path: string; x: number }) {
+export function Rooms({ path, x, z = 0 }: { path: string; x: number; z?: number }) {
   const gltf = useGltf(path);
   /** Where the hero is, as the camera sees it. */
   const hero = useMemo(() => ({ value: new THREE.Vector3(0, 0, -1) }), []);
+  const ground = useMemo(() => ({ value: 0 }), []);
   const { geometry, material } = useMemo(() => {
     const material = forestMaterial(0, false, 0, 0, true);
     // Walls show only from inside, so the camera can stand behind them and look in.
@@ -22,7 +24,8 @@ export function Rooms({ path, x }: { path: string; x: number }) {
     material.onBeforeCompile = (s, gl) => {
       compile(s, gl);
       s.uniforms.uHero = hero;
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHero;').replace(
+      s.uniforms.uGround = ground;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHero;\nuniform float uGround;').replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
         vec3 at = -vViewPosition;
@@ -30,7 +33,7 @@ export function Rooms({ path, x }: { path: string; x: number }) {
         float upright = 1.0 - abs(dot(normalize(vNormal), up));
         // Stones seen from behind the wall they belong to
         if (upright > 0.3 && dot(vNormal, vViewPosition) < 0.0) discard;
-        if (upright > 0.3 || cameraPosition.y + dot(at, up) > 0.5) {
+        if (upright > 0.3 || cameraPosition.y + dot(at, up) - uGround > 0.5) {
           float along = dot(at, uHero) / dot(uHero, uHero);
           float gap = distance(at, uHero * along);
           float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -40,11 +43,12 @@ export function Rooms({ path, x }: { path: string; x: number }) {
     };
     material.customProgramCacheKey = () => 'rooms';
     return { geometry: geometryOf(gltf), material };
-  }, [gltf, hero]);
+  }, [gltf, hero, ground]);
   useFrame(({ camera }) => {
-    hero.value.set(controller.pos.x, 1, controller.pos.z).applyMatrix4(camera.matrixWorldInverse);
+    ground.value = world.heightAt(controller.pos.x, controller.pos.z);
+    hero.value.set(controller.pos.x, ground.value + 1, controller.pos.z).applyMatrix4(camera.matrixWorldInverse);
   });
-  return <mesh geometry={geometry} material={material} position={[x, 0, 0]} />;
+  return <mesh geometry={geometry} material={material} position={[x, 0, z]} />;
 }
 
 /** Unseen: clicking bare floor clears the target, as it does outside. */

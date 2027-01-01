@@ -6,7 +6,7 @@ import { chromium, devices } from '@playwright/test';
 import { createServer } from 'vite';
 import { Play } from '../e2e/play.ts';
 
-const SPOTS = { shop: [0, 599, 0], camp: [0.6, -15, Math.PI], forest: [0, 30, 0], scouts: [-52, 53, -0.75], raiders: [50, 84, 0.7], minecamp: [-52, 112, 0], mine: [-300, 17, 0], chasm: [-301, 46, 0], lair: [300, 13, 0], altar: [300, 37, 0], foundry: [0, -986, 0], floor: [20, -929, -Math.PI / 2] } as Record<string, [number, number, number]>;
+const SPOTS = { shop: [0, 599, 0], camp: [0.6, -15, Math.PI], forest: [0, 30, 0], scouts: [-52, 53, -0.75], raiders: [50, 84, 0.7], minecamp: [-52, 112, 0], mine: [-300, 17, 0], chasm: [-301, 46, 0], lair: [300, 13, 0], altar: [300, 37, 0], foundry: [0, -986, 0], line: [0, -981.5, -Math.PI / 2], floor: [-5, -964, -Math.PI / 2] } as Record<string, [number, number, number]>;
 const desktop = process.argv.includes('--desktop');
 const server = await createServer({ server: { port: 5200 }, logLevel: 'error' });
 await server.listen();

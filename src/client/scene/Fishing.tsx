@@ -13,7 +13,7 @@ export const rodTip = new THREE.Vector3();
 /** How long a catch takes from the water to your hand, in milliseconds. */
 const LANDED_MS = 650;
 
-const waterAt = (p: Vec2) => world.zoneAt(p) === 'foundry' ? world.lavaAt(Date.now()).level : world.toStream(p)?.level ?? world.heightAt(p.x, p.z);
+const waterAt = (p: Vec2) => world.zoneAt(p) === 'foundry' ? config.zone.foundry.basin.level : world.toStream(p)?.level ?? world.heightAt(p.x, p.z);
 
 const RINGS = 3;
 /** Rings that spread and fade, over and over. */

@@ -78,12 +78,6 @@ export function PlayerFrame() {
         </div>
         <Bar value={p.hp} max={p.maxHp} cls="hp" />
         <Bar value={p.energy} max={p.maxEnergy} cls="energy" />
-        {p.heat > 0.02 && (
-          <div className={`bar heat ${p.heat >= config.zone.foundry.heat.warnAt ? 'hot' : ''}`}>
-            <div className="bar-fill" style={{ width: `${p.heat * 100}%` }} />
-            <div className="bar-text">Heat</div>
-          </div>
-        )}
         <div className="weapon-line">{weaponOut(p) ? MAT_NAME[weaponOut(p)!] : 'Unarmed'}</div>
         <div className="auras">
           {p.auras.map((a) => (
@@ -95,12 +89,6 @@ export function PlayerFrame() {
       </div>
     </div>
   );
-}
-
-/** The edges of everything glow as it gets too hot. */
-export function HeatGlow() {
-  const heat = useGame((s) => Math.round((localPlayer(s)?.heat ?? 0) * 25) / 25);
-  return heat > 0.4 ? <div className="heat-glow" style={{ opacity: (heat - 0.4) / 0.6 }} /> : null;
 }
 
 /** Flashes a red vignette around the screen edge the moment something aggroes you. */
@@ -492,7 +480,6 @@ export const gearStat = (g: GearId) => {
   if (gc.damage !== undefined) stats.push(`${gc.damage} weapon damage`);
   if (gc.armor) stats.push(`${Math.round(gc.armor * 100)}% less damage taken`);
   if (gc.blockChance) stats.push(`${Math.round(gc.blockChance * 100)}% chance to block`);
-  if (gc.axeTier) stats.push(['chops old pines', 'chops old pines fastest'][gc.axeTier - 2]);
   if (gc.grants) {
     const ab = config.abilities.abilities[gc.grants];
     stats.push(gc.grants === 'waystone' ? `takes you to the shop and back (${ab.key}), once every ${duration(ab.cooldown ?? 0)}` : `grants ${ab.name} (${ab.key}): hits from up to ${ab.range} m away, one arrow each`);
@@ -502,8 +489,9 @@ export const gearStat = (g: GearId) => {
 
 export const upgradeStat = (u: UpgradeId) => {
   if (u === 'lantern') return 'floats beside you, and lights up dark places';
-  const { bagSlots, pickTier, potionPercent } = config.items.upgrades[u];
+  const { bagSlots, axeTier, pickTier, potionPercent } = config.items.upgrades[u];
   if (potionPercent) return `your potions restore ${Math.round(potionPercent * 100)}%, not ${Math.round(config.abilities.abilities.healthPotion.healPercent! * 100)}%`;
+  if (axeTier) return axeTier > 2 ? 'chops fastest' : 'can chop old pines';
   return pickTier ? (pickTier > 2 ? 'mines fastest' : 'mines faster, and can break dark iron') : `+${bagSlots} bag slots`;
 };
 
@@ -876,7 +864,7 @@ function toolsOf(p: PlayerEntity) {
   const axe = bestAxe(p, config);
   const pick = bestPick(p, config);
   return {
-    axe: axe ? { name: MAT_NAME[axe], icon: MAT_ICON[axe], stat: gearStat(axe) } : { name: 'Old Axe', icon: <AxeIcon head="#99948a" />, stat: 'cannot chop old pines' },
+    axe: axe ? { name: MAT_NAME[axe], icon: MAT_ICON[axe], stat: upgradeStat(axe) } : { name: 'Old Axe', icon: <AxeIcon head="#99948a" />, stat: 'cannot chop old pines' },
     pick: pick ? { name: MAT_NAME[pick], icon: MAT_ICON[pick], stat: upgradeStat(pick) } : { name: 'Old Pickaxe', icon: <OldPickaxeIcon />, stat: 'cannot break dark iron' },
   };
 }

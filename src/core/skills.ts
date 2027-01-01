@@ -1,6 +1,6 @@
 // What the player has learned by doing, and what it is good for.
 import type { GameConfig, NodeConfig } from './config';
-import { ABILITY_ORDER, isGear, type AbilityId, type EquipSlot, type GearId, type PlayerEntity, type SkillId, type UpgradeId } from './types';
+import { ABILITY_ORDER, type AbilityId, type EquipSlot, type PlayerEntity, type SkillId, type UpgradeId } from './types';
 
 export const MAX_LEVEL = (cfg: GameConfig) => cfg.skills.xpForLevel.length;
 
@@ -12,19 +12,15 @@ export const levelOf = (p: PlayerEntity, skill: SkillId, cfg: GameConfig) => lev
 
 const reached = (levels: number[] | undefined, level: number) => (levels ?? []).filter((at) => level >= at).length;
 
-/** The best axe there is to hand, worn or in the bag, which is the one that gets used. With none it is the old hatchet. */
-export function bestAxe(p: PlayerEntity, cfg: GameConfig): GearId | null {
-  const tier = (g: GearId) => cfg.items.gear[g].axeTier ?? 0;
-  const carried = [...Object.values(p.equipment), ...p.bag.map((s) => s?.item)].filter((i): i is GearId => !!i && isGear(i) && tier(i) > 0);
-  return carried.sort((a, b) => tier(b) - tier(a))[0] ?? null;
-}
-/** The best pickaxe made so far. */
-export function bestPick(p: PlayerEntity, cfg: GameConfig): UpgradeId | null {
-  const tier = (u: UpgradeId) => cfg.items.upgrades[u].pickTier ?? 0;
+/** The best of its kind made so far, which is the one that gets used. With none it is what was on the rack. */
+const best = (p: PlayerEntity, cfg: GameConfig, kind: 'axeTier' | 'pickTier'): UpgradeId | null => {
+  const tier = (u: UpgradeId) => cfg.items.upgrades[u][kind] ?? 0;
   return p.upgrades.filter((u) => tier(u) > 0).sort((a, b) => tier(b) - tier(a))[0] ?? null;
-}
+};
+export const bestAxe = (p: PlayerEntity, cfg: GameConfig) => best(p, cfg, 'axeTier');
+export const bestPick = (p: PlayerEntity, cfg: GameConfig) => best(p, cfg, 'pickTier');
 /** What everyone starts with is 1. */
-export const axeTier = (p: PlayerEntity, cfg: GameConfig) => cfg.items.gear[bestAxe(p, cfg)!]?.axeTier ?? 1;
+export const axeTier = (p: PlayerEntity, cfg: GameConfig) => cfg.items.upgrades[bestAxe(p, cfg)!]?.axeTier ?? 1;
 export const pickTier = (p: PlayerEntity, cfg: GameConfig) => cfg.items.upgrades[bestPick(p, cfg)!]?.pickTier ?? 1;
 
 /** How many blows something takes from start to finish. Only a better tool makes it fewer: skill brings luck instead, so that work never turns into one swing. */

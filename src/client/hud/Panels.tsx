@@ -585,7 +585,7 @@ export function StructurePanels() {
   if (panel.kind === 'campfire') return <CampfirePanel />;
   if (panel.kind === 'site') return <SitePanel id={panel.structureId} />;
   if (panel.kind === 'gate') return <GatePanel />;
-  if (panel.kind === 'note') return <Scrap />;
+  if (panel.kind === 'note' || panel.kind === 'drawing') return <Scrap of={panel.kind} />;
   if (panel.kind === 'map') return <MapTablePanel />;
   if (panel.kind === 'shop' && panel.structureId === 'smelter') return <SmelterPanel />;
   if (panel.kind === 'shop') return <ShopPanel key={panel.structureId} id={panel.structureId as ShopId} />;
@@ -871,7 +871,7 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
       ['Dark iron', { kind: 'teleport', to: 'veins' }],
       ['Flaming skeletons', { kind: 'teleport', to: 'skeletons' }],
       ['The Foreman', { kind: 'teleport', to: 'golem' }],
-      ['Foundry floor', { kind: 'teleport', to: 'craterFloor' }],
+      ['Foundry floor', { kind: 'teleport', to: 'foundryFloor' }],
     ],
   ],
 ];

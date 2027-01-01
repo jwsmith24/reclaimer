@@ -1,40 +1,30 @@
 // What still runs in the foundry, drawn from where core/machines.ts says each thing is in its round.
 import { useMemo } from 'react';
-import { useFrame, useLoader } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { across, channelAt, furnaceAt, pressAt, roundAt, shiftOf } from '../../core/machines';
-import { config, gameStore, world } from '../store';
-import { modelUrl } from './assets';
+import type { Rect } from '../../core/config';
+import { floorOf, roomAt } from '../../core/foundry';
+import { channelAt, furnaceAt, middleOf, pressAt, pressGoes, shiftOf } from '../../core/machines';
+import { config, gameStore } from '../store';
+import { useGltfs } from './assets';
+import { forestMaterial, geometryOf } from './Forest';
 import { blastMaterial, lavaMaterial, warnMaterial } from './rock';
 
-const { shift, crater, machines } = config.zone.foundry;
-const mid = { x: crater.x + shift.x, z: crater.z + shift.z };
-const spot = (turn: number, r: number, up = 0) => {
-  const a = turn * Math.PI * 2;
-  const [x, z] = [mid.x - Math.sin(a) * r, mid.z - Math.cos(a) * r];
-  return new THREE.Vector3(x, world.heightAt(x, z) + up, z);
-};
+const { machines, rooms } = config.zone.foundry;
+const HEADS = machines.lines.map((_, i) => `foundry/press_${i}.glb`);
+type Way = [number, number];
+const heightIn = (r: Rect) => floorOf(middleOf(r), rooms[roomAt(middleOf(r), rooms)]);
 
-/** A piece of the ramp or the floor between two places, lying on the ground. It is drawn from the wall inward, and `uv` is meters along and across, or `whole` from 0 to 1. */
-function patch(from: number, to: number, up: number, whole = false) {
-  const long = Math.abs(to - from) * roundAt(from);
-  const [n, m] = [Math.max(2, Math.ceil(long / 0.6)), 14];
-  const [at, uv, index]: number[][] = [[], [], []];
-  for (let j = 0; j <= m; j++)
-    for (let i = 0; i <= n; i++) {
-      const turn = from + ((to - from) * i) / n;
-      const [near, far] = across(turn);
-      const p = spot(turn, far + ((near - far) * j) / m, up);
-      at.push(p.x, p.y, p.z);
-      uv.push((i / n) * (whole ? 1 : long), ((whole ? 1 : far - near) * j) / m);
-      if (i && j) index.push(j * (n + 1) + i, j * (n + 1) + i - 1, (j - 1) * (n + 1) + i, j * (n + 1) + i - 1, (j - 1) * (n + 1) + i - 1, (j - 1) * (n + 1) + i);
-    }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(index);
-  g.computeVertexNormals();
-  return g;
+/** A piece of floor. `uv` runs the `way` it goes: `u` is meters along it and `v` across, or the `whole` of it from 0 to 1. */
+function patch(r: Rect, [wx, wz]: Way, up: number, whole = false) {
+  const { x, z } = middleOf(r);
+  const [w, d] = [r.maxX - r.minX, r.maxZ - r.minZ];
+  const [long, wide] = wx ? [w, d] : [d, w];
+  const g = new THREE.PlaneGeometry(long, wide, Math.ceil(long / 0.5), 1);
+  const uv = g.attributes.uv;
+  if (!whole) for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * long, uv.getY(i) * wide);
+  // Its x turns to lie along the way.
+  return g.rotateX(-Math.PI / 2).rotateY(Math.atan2(-wz, wx)).translate(x, heightIn(r) + up, z);
 }
 
 /** Iron slats, a meter of them. */
@@ -57,14 +47,11 @@ function slats() {
   return t;
 }
 
-const HEAD = { tall: 2.6, up: 4.6 };
+/** How far up a press waits, as its model has it. */
+const LIFT = 4.4;
 const heat = (mesh: THREE.Mesh, to: number) => void ((mesh.material as THREE.ShaderMaterial).uniforms.uHeat.value = to);
 
-function build(picture: THREE.Texture) {
-  const map = picture.clone();
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.needsUpdate = true;
+function build(heads: THREE.BufferGeometry[], material: THREE.Material) {
   const all = new THREE.Group();
   const add = (g: THREE.BufferGeometry, m: THREE.Material, into: THREE.Object3D = all) => {
     const mesh = new THREE.Mesh(g, m);
@@ -72,68 +59,70 @@ function build(picture: THREE.Texture) {
     into.add(mesh);
     return mesh;
   };
-  const iron = new THREE.MeshLambertMaterial({ map, color: '#b9aca6', emissive: '#080302' });
-  const worn = new THREE.MeshLambertMaterial({ map, color: '#d8a878', emissive: '#0c0502' });
-  const groove = new THREE.MeshLambertMaterial({ color: '#3a302b', side: THREE.DoubleSide });
+  const groove = new THREE.MeshLambertMaterial({ color: '#2a2320' });
 
-  const lines = machines.lines.map((l) => {
+  const lines = machines.lines.map((l, i) => {
     const belt = slats();
-    add(patch(l.belt[0], l.belt[1], 0.09), new THREE.MeshLambertMaterial({ map: belt, side: THREE.DoubleSide }));
-    add(patch(l.press[0], l.press[1], 0.07), groove);
-    const warning = add(patch(l.press[0], l.press[1], 0.12, true), warnMaterial());
-    const turn = (l.press[0] + l.press[1]) / 2;
-    const [near, far] = across(turn);
-    const wide = Math.abs(l.press[1] - l.press[0]) * roundAt(turn);
-    const at = spot(turn, (near + far) / 2);
-    const press = new THREE.Group();
-    press.position.copy(at);
-    // Its own x runs out to the wall.
-    press.rotation.y = Math.atan2(at.z - mid.z, -(at.x - mid.x)) + Math.PI;
-    all.add(press);
-    const deep = far - near;
-    for (const side of [-1, 1]) add(new THREE.BoxGeometry(0.7, 9, 0.9).translate(side * (deep / 2 + 0.35), 3.6, 0), iron, press);
-    add(new THREE.BoxGeometry(deep + 2.1, 1, 1.3).translate(0, 8.2, 0), iron, press);
-    const head = new THREE.Group();
-    press.add(head);
-    add(new THREE.BoxGeometry(deep - 0.1, HEAD.tall, wide).translate(0, HEAD.tall / 2, 0), iron, head);
-    for (const y of [0.3, HEAD.tall - 0.3]) add(new THREE.BoxGeometry(deep, 0.35, wide + 0.12).translate(0, y, 0), worn, head);
-    for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(0.28, HEAD.tall - 0.1, wide + 0.08).translate(((i + 0.5) / 6 - 0.5) * deep, HEAD.tall / 2, 0), worn, head);
-    for (const x of [-deep / 4, deep / 4]) add(new THREE.CylinderGeometry(0.24, 0.24, 6, 8).translate(x, HEAD.tall + 3, 0), worn, head);
-    return { ...l, belt, head, warning };
+    add(patch(l.belt, l.way, 0.03), new THREE.MeshLambertMaterial({ map: belt }));
+    add(patch(l.press, l.way, 0), groove);
+    const warning = add(patch(l.press, l.way, 0.05, true), warnMaterial());
+    const at = middleOf(l.press);
+    const head = new THREE.Mesh(heads[i], material);
+    head.raycast = () => {};
+    head.position.set(at.x, heightIn(l.press), at.z);
+    // Its own x runs across the belt.
+    head.rotation.y = l.way[0] ? -Math.PI / 2 : 0;
+    all.add(head);
+    return { ...l, belt, head, warning, at: heightIn(l.press) };
   });
 
   const furnaces = machines.furnaces.map((f) => {
-    const half = machines.furnace.wide / 2 / roundAt(f.at);
-    const ground = add(patch(f.at - half, f.at + half, 0.1, true), warnMaterial());
-    const [near, far] = across(f.at);
-    const mouth = spot(f.at, far + 0.9, 1.3);
-    const end = spot(f.at, near + 0.5, 1.5);
-    const long = mouth.distanceTo(end);
+    const ground = add(patch(f.burns, f.way, 0.04, true), warnMaterial());
+    const mid = middleOf(f.burns);
+    const [long, wide] = f.way[0] ? [f.burns.maxX - f.burns.minX, f.burns.maxZ - f.burns.minZ] : [f.burns.maxZ - f.burns.minZ, f.burns.maxX - f.burns.minX];
+    const mouth = new THREE.Vector3(mid.x - (f.way[0] * long) / 2, heightIn(f.burns) + 1.7, mid.z - (f.way[1] * long) / 2);
     // Narrow at the mouth, and as wide as what it burns
-    const cone = new THREE.CylinderGeometry(machines.furnace.wide / 2, 0.9, long, 16, 6, true).translate(0, long / 2, 0);
+    const cone = new THREE.CylinderGeometry(wide / 2, 1.2, long, 16, 6, true).translate(0, long / 2, 0);
     const flames = [cone, cone.clone().scale(0.6, 0.94, 0.6)].map((g, i) => {
       const fire = add(g, blastMaterial(!!i));
       fire.position.copy(mouth);
-      fire.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().sub(mouth).normalize());
+      fire.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(f.way[0], 0, f.way[1]));
       fire.renderOrder = 4;
       return fire;
     });
-    return { ...f, ground, flames };
+    // What is in the mouth, behind the grate
+    const fire = new THREE.MeshBasicMaterial({ color: '#000000' });
+    const back = add(new THREE.PlaneGeometry(3.3, 3.1).rotateY(Math.atan2(f.way[0], f.way[1])), fire);
+    back.position.copy(mouth).addScaledVector(new THREE.Vector3(f.way[0], 0, f.way[1]), -0.5);
+    return { ...f, ground, flames, fire };
   });
 
-  const channels = machines.channels.at.map((turn) => {
-    const half = machines.channels.wide / 2 / roundAt(turn);
-    add(patch(turn - half * 1.15, turn + half * 1.15, 0.06), groove);
-    const g = patch(turn - half, turn + half, 0.13);
-    const metal = add(g, lavaMaterial({ flow: new THREE.Vector2(0, 1.2), crust: 0.15, falls: true }));
-    return { metal, count: g.index!.count };
+  const channels = machines.channels.at.map((c) => {
+    add(patch(c, c.way, -0.02), groove);
+    const g = patch(c, c.way, 0.05);
+    // For a fall `v` is the way it runs.
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i));
+    const metal = add(g, lavaMaterial({ flow: new THREE.Vector2(0, 1.2), crust: 0.5, falls: true }));
+    // Out of the spout, and where the gallery ends, over the edge of it
+    const spills: THREE.Mesh[] = [];
+    if (!c.foreman) {
+      const [x, y, wide] = [middleOf(c).x, heightIn(c), c.maxX - c.minX - 0.5];
+      for (const [top, from, to] of [[y + 2.6, c.maxZ - 1.2, y], [y - 0.1, c.minZ - 1.6, -14]] as const) {
+        const fall = new THREE.PlaneGeometry(wide, top - to, 1, 6).translate(x, (top + to) / 2, from);
+        const f = fall.attributes.uv;
+        for (let i = 0; i < f.count; i++) f.setXY(i, f.getX(i) * wide, (1 - f.getY(i)) * (top - to));
+        spills.push(add(fall, metal.material));
+      }
+    }
+    return { metal, spills, count: g.index!.count };
   });
   return { all, lines, furnaces, channels };
 }
 
 export function Machines({ shown }: { shown: boolean }) {
-  const picture = useLoader(THREE.TextureLoader, modelUrl('forest/stone.webp'));
-  const it = useMemo(() => build(picture), [picture]);
+  const heads = useGltfs(HEADS);
+  const it = useMemo(() => build(heads.map(geometryOf), forestMaterial(0, true, 0, 0, true)), heads);
   useFrame(() => {
     const state = gameStore.get();
     if (!shown || !state) return;
@@ -141,23 +130,27 @@ export function Machines({ shown }: { shown: boolean }) {
     const going = shiftOf(state);
     for (const l of it.lines) {
       const on = !l.foreman || going.on;
-      const down = on ? pressAt(now, machines.press) : 0;
-      l.head.position.y = HEAD.up * (1 - down);
+      const goes = pressGoes(now, l, machines.press, going);
+      const down = goes ? pressAt(now, machines.press) : 0;
+      l.head.position.y = l.at + LIFT * (1 - down);
       // Along the belt is the way it was laid out.
       if (on) l.belt.offset.x = -((now / 1000) * machines.beltSpeed) % 1;
       const left = machines.press.every - machines.press.lies - 0.9 - ((now / 1000) % machines.press.every);
-      heat(l.warning, on && left > -machines.press.lies ? 0.8 * Math.max(0, 1 - Math.max(0, left) / 1.4) : 0);
+      heat(l.warning, goes && left > -machines.press.lies ? 0.8 * Math.max(0, 1 - Math.max(0, left) / 1.4) : 0);
     }
-    const { glow, blasting } = furnaceAt(now, machines.furnace);
-    for (const f of it.furnaces) {
+    it.furnaces.forEach((f, i) => {
+      const { glow, blasting } = furnaceAt(now, i, machines.furnace);
       const on = !f.foreman || going.on;
+      const lit = on ? (blasting ? 1.5 : 0.25 + glow * 0.9) : 0.06;
+      f.fire.color.setRGB(lit, lit * 0.17, lit * 0.02);
       heat(f.ground, on ? (blasting ? 0.9 : glow * 0.5) : 0);
       for (const fire of f.flames) fire.visible = on && blasting;
-    }
-    it.channels.forEach(({ metal, count }, i) => {
-      const full = channelAt(now, i, machines.channels, going.hard);
+    });
+    it.channels.forEach(({ metal, spills, count }, i) => {
+      const full = channelAt(now, i, machines.channels, going);
       metal.visible = full > 0;
       metal.geometry.setDrawRange(0, Math.floor((count * full) / 6) * 6);
+      spills.forEach((s, k) => (s.visible = k ? full === 1 : full > 0));
     });
   });
   return <primitive object={it.all} />;

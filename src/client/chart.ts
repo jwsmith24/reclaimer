@@ -1,5 +1,6 @@
 // The map of the Reach. Walking lifts the haze from it, and marks what is there: the names of places, and what is to be
 // had at them. Shared by the map (M) and the one on the table in the shop.
+import type { PictureId } from './scrap';
 import { useMemo } from 'react';
 import type { BagEntity, GameState, Material, PlayerEntity, Vec2, Wares } from '../core/types';
 import { stockOf } from '../core/interact';
@@ -49,8 +50,8 @@ export interface Goal {
   near: number;
   /** Something to work out, so nothing points to it. */
   unsaid?: boolean;
-  /** There is the scouts' scrap of paper to look at again. */
-  note?: boolean;
+  /** Something a goblin drew, to look at again. */
+  note?: PictureId;
 }
 
 /** The first day: a little of everything there is to do, one thing at a time. The ore and the two cold machines are the end of it. */
@@ -83,6 +84,11 @@ const SPIDERS: [string, string] = ['Spiders live here. Go in slowly, so that the
 const nearest = (from: Vec2, all: readonly Vec2[]) => all.reduce((a, b) => (dist(b, from) < dist(a, from) ? b : a));
 
 export function goalOf(s: GameState): Goal | null {
+  const g = nextOf(s);
+  return g && !g.note && s.flags.drawing ? { ...g, note: 'drawing' } : g;
+}
+
+function nextOf(s: GameState): Goal | null {
   const p = localPlayer(s);
   if (!p) return null;
   const first = s.flags.taught ? null : lesson(s, p);
@@ -120,8 +126,8 @@ export function goalOf(s: GameState): Goal | null {
     if (p.bag.some((x) => x?.item === 'mineKey')) return { at: s.entities.strongbox.pos, title, step: 'Open the strongbox with Skarn’s key', near: 4 };
     // The scouts are only there to show where to go. Whoever finds the mine first has no need of them.
     if (dist(p.pos, mine) > 30)
-      return scoutNote ? { at: mine, title, step: 'Find where the goblins took the artificer’s lens', near: Infinity, unsaid: true, note: true } : { at: zone.camps[0], title, step: 'The goblins have the artificer’s lens. Start with the scouts in their clearing', near: 16 };
-    return { at: mine, title, step: 'Take the key to the strongbox from Skarn, outside the old mine', near: 16, note: scoutNote };
+      return scoutNote ? { at: mine, title, step: 'Find where the goblins took the artificer’s lens', near: Infinity, unsaid: true, note: 'note' } : { at: zone.camps[0], title, step: 'The goblins have the artificer’s lens. Start with the scouts in their clearing', near: 16 };
+    return { at: mine, title, step: 'Take the key to the strongbox from Skarn, outside the old mine', near: 16, note: scoutNote ? 'note' : undefined };
   }
   if (stage === 'lantern') return { at: s.entities.forge.pos, title, step: 'Make the Everburning Lantern at the Auto-forge', near: 4 };
   const mine = 'The Old Mine';

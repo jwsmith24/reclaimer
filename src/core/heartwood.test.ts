@@ -171,9 +171,9 @@ describe('chopping and mining', () => {
     expect(blowsFor(p(), rock, game.cfg)).toBe(4);
     p().xp.mining = 1000;
     expect(blowsFor(p(), rock, game.cfg)).toBe(4);
-    p().bag[0] = { item: 'ironAxe', count: 1 };
+    p().upgrades.push('ironAxe');
     expect(blowsFor(p(), oldTree, game.cfg)).toBe(9);
-    p().bag[1] = { item: 'darkIronAxe', count: 1 };
+    p().upgrades.push('darkIronAxe');
     expect(blowsFor(p(), oldTree, game.cfg)).toBe(5);
     for (const n of Object.values(game.cfg.nodes)) for (const swings of Object.values(n.blows ?? {})) expect(swings, n.name).toBeGreaterThanOrEqual(3);
   });
@@ -226,7 +226,9 @@ describe('making things', () => {
     make('ironAxe');
     // One fewer than anywhere else, thanks to the restless hammer
     expect(told('blow').length).toBe(2);
-    expect(p().bag).toContainEqual({ item: 'ironAxe', count: 1 });
+    // It goes on the belt, and takes up no room
+    expect(p().upgrades).toContain('ironAxe');
+    expect(p().bag.every((s) => !s)).toBe(true);
   });
 
   it('has somewhere to stand for it, clear and in reach', () => {
@@ -278,7 +280,7 @@ describe('making things', () => {
     make('darkIronBlade');
     expect(told('made').at(-1)).toMatchObject({ item: 'darkIronBlade' });
     expect(told('blow')).toHaveLength(2);
-    for (const item of ['darkIronBlade', 'darkIronAxe'] as const) expect(salvageOf(item, game.cfg)?.at).toBe('smelter');
+    expect(salvageOf('darkIronBlade', game.cfg)?.at).toBe('smelter');
   });
 
   it('wants heartwood for the tools of dark iron, and only for what is made of it', () => {
@@ -317,16 +319,16 @@ describe('heartwood', () => {
     fell(i);
     run();
     expect(p().cast).toBeNull();
-    p().bag[0] = { item: 'ironAxe', count: 1 };
+    p().upgrades = ['ironAxe'];
     fell(i);
     run(9);
-    expect(p().bag[1]).toEqual({ item: 'heartwood', count: 2 });
+    expect(p().bag[0]).toEqual({ item: 'heartwood', count: 2 });
     expect(game.state.felledTrees[i]).toBeGreaterThan(now);
     expect(game.state.struck[treeKey(i)]).toBeUndefined();
     game.state.felledTrees = {};
     fell(i);
     run(9);
-    expect(p().bag.slice(1, 3)).toEqual([{ item: 'heartwood', count: 4 }, null]);
+    expect(p().bag.slice(0, 2)).toEqual([{ item: 'heartwood', count: 4 }, null]);
     expect(extraYield({ ...p(), xp: { ...p().xp, woodcutting: 1000 } }, game.cfg.nodes.heartPine, game.cfg)).toBe(1);
   });
 });
@@ -347,8 +349,7 @@ describe('dark iron', () => {
     p().upgrades = ['ironPickaxe', 'darkIronPickaxe'];
     expect(bestPick(p(), game.cfg)).toBe('darkIronPickaxe');
     expect(blowsFor(p(), nodes.richOre, game.cfg)).toBeLessThan(nodes.richOre.blows![2]);
-    p().bag[5] = { item: 'darkIronAxe', count: 1 };
-    p().equipment.mainHand = 'ironAxe';
+    p().upgrades.push('darkIronAxe', 'ironAxe');
     expect(bestAxe(p(), game.cfg)).toBe('darkIronAxe');
     expect(blowsFor(p(), nodes.heartPine, game.cfg)).toBeLessThan(nodes.heartPine.blows![2]);
   });

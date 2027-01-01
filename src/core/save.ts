@@ -7,7 +7,7 @@ import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, INGOTS, isAmmo, isGear, isRelic, isS
 import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 21;
+export const SAVE_VERSION = 22;
 /**
  * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
  * learn and nobody had ordered anything, and there is no making this game of that. In 7, Crafting was
@@ -107,6 +107,42 @@ const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, u
     const axes = held + (obj(hero.equipment).mainHand === 'heartwoodAxe' ? 1 : 0);
     const flags = { ...obj(old.flags), tools: true, campUp: true, cooked: true, taught: true };
     return JSON.parse(JSON.stringify({ ...old, flags, stash: { ...stash, heartwoodHandle: int(stash.heartwoodHandle) + axes } }).replaceAll('"heartwoodAxe"', '"ironAxe"'));
+  },
+  // An axe was a weapon, and took up room in the bag. Now it hangs from the belt for good. Any more than one of a kind are broken down into the chest,
+  // and whoever fought with one draws a blade instead.
+  21: (old) => {
+    const [hero, stash, worn] = [obj(old.hero), obj(old.stash), obj(obj(old.hero).equipment)];
+    const found = { ironAxe: 0, darkIronAxe: 0 };
+    const isAxe = (x: unknown): x is keyof typeof found => x === 'ironAxe' || x === 'darkIronAxe';
+    const take = (slots: unknown) =>
+      arr(slots).map((s) => {
+        const { item } = obj(s);
+        if (!isAxe(item)) return s;
+        found[item]++;
+        return null;
+      });
+    const bag = take(hero.bag);
+    const packs = arr(old.packs).map((p) => ({ ...obj(p), items: take(obj(p).items) }));
+    let { mainHand } = worn;
+    if (isAxe(mainHand)) {
+      found[mainHand]++;
+      const spare = ['darkIronBlade', 'ironBlade', 'wornBlade'].map((b) => bag.findIndex((s) => obj(s).item === b)).find((i) => i >= 0);
+      mainHand = spare === undefined ? 'wornBlade' : obj(bag[spare]).item;
+      if (spare !== undefined) bag[spare] = null;
+    }
+    const more = (n: number) => Math.max(0, n - 1);
+    return {
+      ...old,
+      packs,
+      hero: { ...hero, bag, equipment: { ...worn, mainHand }, upgrades: [...arr(hero.upgrades), ...Object.entries(found).flatMap(([axe, n]) => (n ? [axe] : []))] },
+      stash: {
+        ...stash,
+        ironIngot: int(stash.ironIngot) + more(found.ironAxe) * 2,
+        wood: int(stash.wood) + more(found.ironAxe),
+        darkIronIngot: int(stash.darkIronIngot) + more(found.darkIronAxe) * 3,
+        heartwood: int(stash.heartwood) + more(found.darkIronAxe),
+      },
+    };
   },
   9: (old) => {
     // Burning the goblins' totem used to end them for good.

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Game } from './game';
 import type { AbilityId, EnemyEntity, GameEvent, PlayerEntity, Vec2 } from './types';
-import { LAVA, onPath, REFUGE } from './foundry';
 import { dist, forward, yawTo } from './world';
 
 let game: Game;
@@ -9,9 +8,8 @@ let events: GameEvent[];
 let now: number;
 const p = () => game.state.entities[game.state.playerId] as PlayerEntity;
 const golem = () => game.state.entities['magma-golem'] as EnemyEntity;
-const { shift, crater, swell, nodes, golem: post } = new Game().cfg.zone.foundry;
-const inCrater = (at: Vec2) => ({ x: at.x + crater.x + shift.x, z: at.z + crater.z + shift.z });
-const round = (swell.low + swell.up + swell.high + swell.down) * 1000;
+const { shift, nodes, golem: post } = new Game().cfg.zone.foundry;
+const there = (x: number, z: number) => ({ x: x + shift.x, z: z + shift.z });
 const told = (text: string) => events.filter((e) => e.type === 'notice' && e.message === text).length;
 const run = (seconds: number, each = () => {}) => {
   for (let i = 0; i < seconds * 10; i++) {
@@ -29,13 +27,10 @@ const face = (gap = 3) => {
   p().yaw = yawTo(p().pos, golem().pos);
   game.handle({ type: 'target', entityId: p().id, targetId: golem().id });
 };
-/** The lava stays where it is. */
-const calm = () => void (game.cfg.zone.foundry.swell.by = 0);
 const cast = (ability: AbilityId) => game.handle({ type: 'cast', entityId: p().id, ability });
 
 beforeEach(() => {
-  // The lava has just gone down.
-  now = round * 1000;
+  now = 1e9;
   game = new Game({ clock: () => now, seed: 1 });
   events = [];
   game.handle({ type: 'debug', entityId: p().id, action: { kind: 'equipSet', set: 'iron' } });
@@ -43,53 +38,33 @@ beforeEach(() => {
 });
 
 describe('the magma golem', () => {
-  it('stands on the floor, clear of the end of the path', () => {
+  it('stands on his floor, clear of the way in', () => {
     const { aggroRadius, radius } = game.cfg.enemies.types.magmaGolem;
     expect(dist(game.world.resolve(golem().pos, radius), golem().pos)).toBeLessThan(0.05);
     expect(dist(p().pos, golem().pos)).toBeGreaterThan(aggroRadius);
-    for (let turn = 0; turn <= 1.75; turn += 0.01) expect(dist(inCrater(onPath(turn)), golem().pos), `after ${turn} turns`).toBeGreaterThan(aggroRadius);
+    expect(dist(there(-4, 36), golem().pos)).toBeGreaterThan(aggroRadius);
     for (const n of nodes) expect(dist(n, post), `${n.type} at ${n.x}, ${n.z}`).toBeGreaterThan(3);
     run(3);
     expect(golem().state).toBe('idle');
   });
 
-  it('draws in the heat while he is after you, and says so', () => {
-    calm();
-    game.cfg.enemies.damageMultiplier = 0;
-    p().heat = 0.5;
-    run(2);
-    expect(p().heat).toBeGreaterThan(0.55);
-    face();
-    run(20);
-    expect(told(post.wakes)).toBe(1);
-    expect(p().heat).toBeLessThan(0.3);
-    // No worse than his fists
-    expect(events.some((e) => e.type === 'died')).toBe(false);
-  });
-
-  it('comes after you onto the high rock, and up the path when the lava rises', () => {
+  it('comes after you round the basin, and says so', () => {
     game.cfg.enemies.damageMultiplier = 0;
     face();
     run(1);
-    stand(inCrater(REFUGE));
-    run(8);
-    expect(golem().state).toBe('attack');
-    // The first of the path that stays dry
-    stand(inCrater(onPath(1.65)));
-    expect(game.world.heightAt(p().pos.x, p().pos.z)).toBeGreaterThan(LAVA + swell.by + 0.1);
-    run(20, () => expect(game.world.canWalk(golem().pos)).toBe(true));
+    expect(told(post.wakes)).toBe(1);
+    stand(there(-8, 48));
+    run(15, () => expect(game.world.canWalk(golem().pos)).toBe(true));
     expect(golem().targetId).toBe(p().id);
     expect(dist(golem().pos, p().pos)).toBeLessThan(5);
   });
 
-  it('goes home and mends if he would have to go all the way round to whoever is shooting at him', () => {
-    calm();
+  it('goes home and mends if whoever is shooting at him is up on a gallery', () => {
     game.cfg.enemies.damageMultiplier = 0;
     face();
     run(1);
     golem().hp -= 300;
-    // On the path, straight above him
-    stand(inCrater(onPath(0.96)));
+    stand(there(-25, 24));
     run(60);
     expect(golem().hp).toBe(golem().maxHp);
     expect(golem().state).toBe('idle');
@@ -97,7 +72,6 @@ describe('the magma golem', () => {
   });
 
   it('has a fist to step away from and an eruption to kick', () => {
-    calm();
     game.cfg.enemies.damageMultiplier = 0;
     face();
     const until = (ability: string) => {

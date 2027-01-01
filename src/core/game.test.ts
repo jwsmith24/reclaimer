@@ -405,7 +405,7 @@ describe('debug shortcuts', () => {
     expect(game.state.flags.ogreDefeated).toBe(true);
     debug({ kind: 'giveTools', metal: 'iron' });
     debug({ kind: 'giveTools', metal: 'darkIron' });
-    expect(p()).toMatchObject({ equipment: { mainHand: 'darkIronAxe' }, upgrades: ['ironPickaxe', 'darkIronPickaxe'] });
+    expect(p()).toMatchObject({ upgrades: ['ironAxe', 'ironPickaxe', 'darkIronAxe', 'darkIronPickaxe'] });
     debug({ kind: 'teleport', to: 'veins' });
     expect(Object.values(game.state.entities).some((e) => e.type === 'node' && e.nodeType === 'darkIron' && Math.hypot(e.pos.x - p().pos.x, e.pos.z - p().pos.z) < 6)).toBe(true);
     debug({ kind: 'teleport', to: 'shaman' });
@@ -789,11 +789,10 @@ describe('cooked food', () => {
 });
 
 describe('the Iron Axe', () => {
-  it.each(['hand', 'bag'])('fells an old pine with the axe in the %s, and it regrows', (where) => {
+  it('fells an old pine, and it regrows', () => {
     const { game, advance, p, teleport } = setup();
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') delete game.state.entities[e.id];
-    if (where === 'hand') p().equipment.mainHand = 'ironAxe';
-    else p().bag[0] = { item: 'ironAxe', count: 1 };
+    p().upgrades.push('ironAxe');
     const i = game.world.trees.findIndex((t) => !t.border && !t.heart);
     const tree = game.world.trees[i];
     game.handle({ type: 'interact', entityId: p().id, treeIndex: i });
@@ -1018,6 +1017,7 @@ describe('the strongbox', () => {
     expect(p().bag.filter((s) => s?.item === 'lens')).toHaveLength(1);
     expect(p().upgrades).toContain('sturdyPack');
     expect(game.state.flags.drawing).toBe(true);
+    expect(game.drainEvents()).toContainEqual(expect.objectContaining({ type: 'openPanel', panel: 'drawing' }));
   });
 });
 

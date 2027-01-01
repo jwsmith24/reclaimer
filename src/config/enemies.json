@@ -403,7 +403,7 @@
     },
     "magmaGolem": {
       "name": "The Foreman",
-      "health": 1100,
+      "health": 1700,
       "xp": 150,
       "damageMin": 14,
       "damageMax": 19,
@@ -412,10 +412,9 @@
       "radius": 1.2,
       "attackRange": 1.9,
       "aggroRadius": 8,
-      "leashDistance": 48,
+      "leashDistance": 27,
       "respawnSeconds": 1800,
       "wanderRadius": 0,
-      "drawsHeat": -0.02,
       "loot": [
         {
           "item": "ember",

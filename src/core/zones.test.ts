@@ -102,11 +102,11 @@ describe('the gate', () => {
 });
 
 describe('the foundry', () => {
-  it('is level in front of the gate, and falls away in front of it', () => {
+  it('is level in front of the gate, and a long way down in the middle', () => {
     const { world, cfg } = game;
     for (const at of [{ x: 0, z: -20 }, cfg.zone.gate]) expect(world.heightAt(at.x + shift.x, at.z + shift.z)).toBe(0);
-    const { crater } = cfg.zone.foundry;
-    expect(world.heightAt(crater.x + shift.x, crater.z + shift.z)).toBeLessThan(-30);
+    const { basin } = cfg.zone.foundry;
+    expect(world.heightAt(basin.x + shift.x, basin.z + shift.z)).toBeLessThan(-10);
   });
 
   it('is nowhere near anything in the forest', () => {
