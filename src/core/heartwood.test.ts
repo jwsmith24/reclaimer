@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Game, treeKey } from './game';
 import { nearestInteraction, salvageOf } from './interact';
 import { readSave } from './save';
-import { bestAxe, bestPick, blowsFor, extraYield, levelFor, madeAtOnce, MAX_LEVEL, perksOf } from './skills';
+import { bestAxe, bestPick, blowsFor, extraYield, levelFor, MAX_LEVEL, perksOf } from './skills';
 import { SKILLS, type GameEvent, type NodeEntity, type PlayerEntity, type StructureEntity } from './types';
 
 let game: Game;
@@ -41,22 +41,22 @@ beforeEach(() => {
   events = [];
 });
 
-describe('building in the camp', () => {
+describe('the machines that come cold', () => {
   const build = (id: string) => {
     p().pos = { ...game.cfg.zone.structures.find((s) => s.id === id)!.work!.stand };
     game.handle({ type: 'build', entityId: p().id, structureId: id });
   };
 
-  it('leaves room to walk where nothing has been built yet', () => {
-    // Where its hearth is to be
+  it('are in the way once they are out of the jar, and not before', () => {
     const [hearth] = game.cfg.zone.town.solid.filter((b) => b.of === 'forge');
     const { x, z } = { x: (hearth.minX + hearth.maxX) / 2, z: (hearth.minZ + hearth.maxZ) / 2 };
-    expect(game.world.resolve({ x, z }, 0.4)).toEqual({ x, z });
-    debug('buildShop');
+    expect(thing('forge').unbuilt).toBe(true);
     expect(game.world.resolve({ x, z }, 0.4)).not.toEqual({ x, z });
+    game.begin();
+    expect(game.world.resolve({ x, z }, 0.4)).toEqual({ x, z });
   });
 
-  it('takes materials and a while, and nothing if it is broken off', () => {
+  it('wake for materials and a little while, and take nothing if it is broken off', () => {
     p().pos = { x: 7.6, z: -22.9 };
     game.handle({ type: 'interact', entityId: p().id, targetId: 'forge' });
     build('forge');
@@ -76,6 +76,7 @@ describe('building in the camp', () => {
     expect(thing('forge').unbuilt).toBe(false);
     expect(p().bag[0]!.count).toBe(6);
     expect(told('built')).toHaveLength(1);
+    expect(told('blow')).toHaveLength(0);
   });
 
   it('is still there after a save, and so is what has been learned', () => {
@@ -172,8 +173,8 @@ describe('chopping and mining', () => {
     expect(blowsFor(p(), rock, game.cfg)).toBe(4);
     p().bag[0] = { item: 'ironAxe', count: 1 };
     expect(blowsFor(p(), oldTree, game.cfg)).toBe(9);
-    p().bag[1] = { item: 'heartwoodAxe', count: 1 };
-    expect(blowsFor(p(), oldTree, game.cfg)).toBe(7);
+    p().bag[1] = { item: 'darkIronAxe', count: 1 };
+    expect(blowsFor(p(), oldTree, game.cfg)).toBe(5);
     for (const n of Object.values(game.cfg.nodes)) for (const swings of Object.values(n.blows ?? {})) expect(swings, n.name).toBeGreaterThanOrEqual(3);
   });
 
@@ -221,15 +222,11 @@ describe('making things', () => {
     game.drainEvents();
   });
 
-  it('is done with a hammer, and teaches twice as much the first time', () => {
-    const { xp } = game.cfg.shops.forge.makes.find((w) => w.output === 'ironAxe')!;
+  it('is done with a hammer', () => {
     make('ironAxe');
     // One fewer than anywhere else, thanks to the restless hammer
     expect(told('blow').length).toBe(2);
     expect(p().bag).toContainEqual({ item: 'ironAxe', count: 1 });
-    expect(p().xp.smithing).toBe(xp * 2);
-    make('ironAxe');
-    expect(p().xp.smithing).toBe(xp * 3);
   });
 
   it('has somewhere to stand for it, clear and in reach', () => {
@@ -284,15 +281,9 @@ describe('making things', () => {
     for (const item of ['darkIronBlade', 'darkIronAxe'] as const) expect(salvageOf(item, game.cfg)?.at).toBe('smelter');
   });
 
-  it('sometimes uses up nothing, and gives more arrows, with practice', () => {
-    game.cfg.skills.skills.smithing.thrift = { levels: [1], each: 1 };
-    make('ironAxe');
-    expect(p().bag).toContainEqual({ item: 'ironAxe', count: 1 });
-    expect(game.state.stash).toMatchObject({ ironIngot: 90, woodenHandle: 9 });
-    const arrows = game.cfg.shops.lathe.makes.find((w) => w.output === 'arrow')!;
-    expect(madeAtOnce(p(), 'crafting', arrows, game.cfg)).toBe(arrows.count);
-    p().xp.crafting = 1000;
-    expect(madeAtOnce(p(), 'crafting', arrows, game.cfg)).toBe(arrows.count! + 15);
+  it('wants heartwood for the tools of dark iron, and only for what is made of it', () => {
+    const { makes } = game.cfg.shops.forge;
+    for (const { output, input } of makes) expect(!!input.heartwoodHandle, output).toBe(['darkIronAxe', 'darkIronPickaxe', 'darkIronBlade'].includes(output));
   });
 
   it('brings something at every level of every skill', () => {
@@ -301,15 +292,11 @@ describe('making things', () => {
     expect(says).toContain('Windfall I: 15% chance for a tree to give double wood');
     expect(says).toContain('Big Haul II: +2 wood from every tree');
     expect(says).toContain('Clean Cut: +1 heartwood from every heartwood pine');
-    // What the Auto-forge can make goes by its tier, so Smithing has less to bring, until it goes altogether.
-    for (const skill of SKILLS.filter((x) => x !== 'smithing')) expect([...new Set(perksOf(skill, game.cfg).map((x) => x.level))], skill).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    for (const skill of SKILLS) expect([...new Set(perksOf(skill, game.cfg).map((x) => x.level))], skill).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
   it('asks for no level that can’t be reached', () => {
-    for (const shop of Object.values(game.cfg.shops)) {
-      expect(SKILLS).toContain(shop.skill);
-      for (const w of shop.makes) expect(w.level ?? 1).toBeLessThanOrEqual(MAX_LEVEL(game.cfg));
-    }
+    for (const { unlock } of Object.values(game.cfg.abilities.abilities)) expect(unlock?.level ?? 1).toBeLessThanOrEqual(MAX_LEVEL(game.cfg));
   });
 });
 
@@ -363,6 +350,6 @@ describe('dark iron', () => {
     p().bag[5] = { item: 'darkIronAxe', count: 1 };
     p().equipment.mainHand = 'ironAxe';
     expect(bestAxe(p(), game.cfg)).toBe('darkIronAxe');
-    expect(blowsFor(p(), nodes.heartPine, game.cfg)).toBeLessThan(nodes.heartPine.blows![3]);
+    expect(blowsFor(p(), nodes.heartPine, game.cfg)).toBeLessThan(nodes.heartPine.blows![2]);
   });
 });

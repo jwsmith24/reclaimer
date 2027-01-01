@@ -34,14 +34,15 @@ export const ALL_MODELS = [
     ...['road_camp', 'tent', 'tent_torn', 'totem', 'mine', 'digging', 'spoil', 'bones', 'signpost', 'strongbox', 'strongbox_lid'],
   ].map((n) => `outpost/${n}.glb`),
   ...[
-    ...['crypt', 'rock_mossy_a', 'rock_mossy_b', 'totem', 'arch', 'arch_wide', 'pillar', 'pillar_broken', 'brazier'],
-    ...['tomb', 'tomb_lid'],
+    ...['rock_mossy_a', 'rock_mossy_b', 'totem', 'arch_wide', 'brazier'],
   ].map((n) => `crypt/${n}.glb`),
   ...['cookpot', 'stitcher', 'lathe', 'smelter', 'autoforge'].map((n) => `machines/${n}.glb`),
+  'foundry/doors.glb',
+  ...['column', 'stump', 'mouth_wide', 'mouth', 'altar'].map((n) => `lair/${n}.glb`),
   ...['glowcap', 'glowcap_cut', 'arrow', 'cocoon', 'nest', 'nest_burnt'].map((n) => `mine/${n}.glb`),
   ...['iron', 'darkIron', 'ember'].map((n) => `ore/${n}.glb`),
   'folk/mage.glb',
-  ...['room', 'glow', 'flask', 'flask_dark'].map((n) => `shop/${n}.glb`),
+  ...['room', 'glow', 'camp_jar', 'flask', 'flask_dark', 'flask_stand'].map((n) => `shop/${n}.glb`),
 ];
 
 // Download progress for the loading overlay. GLTFLoader reports through the default manager.

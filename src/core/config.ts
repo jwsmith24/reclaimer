@@ -151,6 +151,8 @@ export interface EnemyConfig {
   attackRange: number;
   /** Stays this far off rather than closing in, but fights anyone who comes up to it. */
   keepsOff?: number;
+  /** Against somebody underground without the lantern: times the damage it does, its speed, how far off it notices them, and the share of their blows that it feels. */
+  inTheDark?: { damage: number; speed: number; notices: number; feels: number };
   aggroRadius: number;
   leashDistance: number;
   respawnSeconds: number | null;
@@ -189,7 +191,7 @@ export interface NodeConfig {
   /** Blows it takes with an axe or a pickaxe of each tier, before any skill. */
   blows?: Record<string, number>;
   /** What it teaches, and how much. */
-  skill?: 'woodcutting' | 'mining';
+  skill?: 'woodcutting' | 'mining' | 'foraging';
   xp?: number;
   yieldMin: number;
   yieldMax: number;
@@ -203,16 +205,12 @@ export interface NodeConfig {
   pickTier?: number;
 }
 
-/** Something the player can make at a machine in the camp, or in the flask. */
+/** Something the player can make at a machine in the camp. */
 export interface WareConfig {
   output: Wares;
   /** How many come of it, if more than one. */
   count?: number;
   input: Partial<Record<Material, number>>;
-  /** What it teaches. */
-  xp: number;
-  /** The skill it takes, if more than a beginner's. */
-  level?: number;
   /** The tier the machine has to be, if more than the first. */
   tier?: number;
   /** Found or made before, and carried in the bag. Each is used up, whatever luck there is. */
@@ -222,8 +220,7 @@ export interface WareConfig {
 /** Somewhere to make things. */
 export interface ShopConfig {
   name: string;
-  /** What is learned here, and what making something is called. */
-  skill: SkillId;
+  /** What making something here is called. */
   verb: string;
   /** The Smelter: how long an ingot takes. */
   seconds?: number;
@@ -254,7 +251,7 @@ export interface LairConfig {
     altar: Vec2;
     pillars: { x: number; z: number; broken?: boolean }[];
     /** What has come down: slides of earth and stone against a wall, and smaller wreckage. */
-    rubble: { look: 'slide' | 'drums' | 'coffin'; x: number; z: number; r: number }[];
+    rubble: { look: 'slide' | 'rocks' | 'bones'; x: number; z: number; r: number }[];
     /** Pairs of braziers, `side` meters either way from the middle. */
     braziers: { x: number; z: number; side: number }[];
     goblins: { id: string; pack: string; /** A plain goblin otherwise. */ type?: EnemyType; x: number; z: number; yaw: number }[];
@@ -393,14 +390,8 @@ export interface SkillConfig {
   extraYield?: number[];
   /** Each of these levels makes it this much likelier that a swing counts twice. */
   luckySwing?: { levels: number[]; each: number };
-  /** Each of these levels makes it this much likelier that making something uses up nothing. */
-  thrift?: { levels: number[]; each: number };
-  /** Each of these levels adds this many arrows to every batch. */
-  moreArrows?: { levels: number[]; each: number };
-  /** Each of these levels adds this many potions to every brew. */
-  morePotions?: { levels: number[]; each: number };
-  /** Each of these levels takes this many seconds off the wait between potions. */
-  soonerAgain?: { levels: number[]; each: number };
+  /** Each of these levels takes this share off the time it takes to pick something. */
+  quickPick?: { levels: number[]; each: number };
   /** Each of these levels takes this share off the wait for a bite. */
   quickBite?: { levels: number[]; each: number };
   /** Each of these levels makes it this much likelier that two fish come up at once. */
@@ -411,11 +402,9 @@ export interface SkillConfig {
   sunkenThings?: number;
   /** From this level on, lava can be fished. */
   lavaLine?: number;
-  /** From this level on, making something takes one blow less. */
-  quickHands?: number;
   /** From this level on, a heartwood pine gives one more length. */
   cleanHeartwood?: number;
-  /** Each of these levels makes it this much likelier that a tree or rock gives twice as much. */
+  /** Each of these levels makes it this much likelier that a tree, a rock or a plant gives twice as much. */
   richFind?: { levels: number[]; each: number };
   /** Each of these levels adds this share to the damage of the weapons it is about. */
   harderHits?: { levels: number[]; each: number };
@@ -429,7 +418,6 @@ export interface SkillsConfig {
   /** All that has to be learned to reach each level, from the first. */
   xpForLevel: number[];
   /** How many times as much the first of a kind teaches. */
-  firstTimeMultiplier: number;
   skills: Record<SkillId, SkillConfig>;
 }
 
@@ -442,17 +430,35 @@ export interface StructureConfig {
   name: string;
   /** Where to stand to make something here, and what to turn to: the anvil, or the bench. */
   work?: { stand: Vec2; face: Vec2 };
-  /** Not there until the player puts it up. */
-  build?: { does: string; cost: Partial<Record<Material, number>> };
+  /** What the mage wrote on the tag tied to it: what goes in, what comes out, and a word of advice. */
+  tag?: { takes: string; makes: string; note: string };
+  /** Cold until it has been fed this much for the first time. */
+  build?: { does: string; /** Said once it is awake. */ woken: string; cost: Partial<Record<Material, number>> };
 }
 
-export type Saying = 'hire' | 'job' | 'world' | 'why' | 'jar' | 'axe' | 'gate';
+/** How he carries himself while he says something, and where you are looking (Shop.tsx). */
+export type Saying = 'enter' | 'hire' | 'nail' | 'chat' | 'world' | 'why' | 'jar' | 'rack' | 'gate';
+
+/** Something the mage says as a new game begins, and what you can say to it. `{name}` is the one you gave. */
+export interface Line {
+  beat: Saying;
+  says: string;
+  /** What you can say, and which line that leads to. None is the end of it. */
+  replies: { say: string; to: string }[];
+  /** He asks for your name instead, and this is the button under it. The line after that is `nail`. */
+  button?: string;
+}
+
+/** What he has to say once you work there, and what you can ask him about it. */
+export interface Talk {
+  says: string;
+  asks: { say: string; back: string }[];
+}
 
 export interface ZoneConfig {
   name: string;
-  /** Scene-setting text shown once the world has loaded. */
-  /** How a new game begins: a few lines on black, `before` you meet him, and then what the mage says, one thing after another, with your answer to each on the button. `{name}` is the one you gave. */
-  intro: { before: string[]; says: Record<Saying, string>; answers: Record<Saying, string>; prompt: string };
+  /** How a new game begins: you come in, and he talks to you. `first` is the line it begins with. */
+  intro: { first: string; talk: Record<string, Line>; prompt: string };
   forest: Rect;
   /** The clearing the mage's gate opens on, and your camp in it, which is home: you heal, wake and make things there. Nothing comes in here that means any harm. */
   town: Rect & {
@@ -471,26 +477,33 @@ export interface ZoneConfig {
     room: Rect;
     wake: Vec2 & { yaw: number };
     /** `says` is what he has to say, by how far you have got (story.ts). */
-    mage: Vec2 & { yaw: number; name: string; says: Record<Stage, string> };
+    mage: Vec2 & { yaw: number; name: string; says: Record<Stage, Talk>; /** What you say to be off. */ leave: string };
+    /** The axe and the pickaxe he lends you hang here. `first` is what you hear at the gate without them. */
+    rack: Vec2 & { yaw: number; name: string; taken: string; first: string };
     gate: Vec2 & { yaw: number; out: number };
     solid: (Rect & { of?: string })[];
   };
   /** Where his gate comes out in the clearing, which way it faces, and how far `out` in front of it you find yourself. */
   gate: { x: number; z: number; yaw: number; out: number; name: string; /** Said when it goes on to the foundry. */ opens: string; seconds: number; };
+  /** Where the jar with your camp in it is opened, how long that takes, and what is said once it is `up`. */
+  jar: Vec2 & { name: string; seconds: number; up: string };
   structures: StructureConfig[];
   nodes: { type: NodeType; x: number; z: number }[];
   /** Ore out in the open, and what has moved in round it. Trees are left out here without disturbing the rest of the forest. */
   /** An old digging that the spiders have taken. `face` is the rock that was being cut, and `solid` what of it all can't be walked through. */
   spiderRocks: { x: number; z: number; r: number; face: { x: number; z: number; yaw: number }; spoil: { x: number; z: number; yaw: number }[]; solid: { x: number; z: number; r: number }[]; spiders: { x: number; z: number; yaw: number }[]; cocoons: { x: number; z: number; yaw: number }[] };
   packs: { id: string; wolves: { x: number; z: number }[] }[];
-  ogre: { id: string; x: number; z: number; yaw: number };
+  /** He goes round and round his side of the chasm, slowly, and never near enough to it to notice somebody who has just come over. */
+  ogre: { id: string; x: number; z: number; yaw: number; march: { speed: number; restSeconds: number; round: Vec2[] } };
   camp: { x: number; z: number; radius: number; name: string };
   /** Holds some of what the miners dug up. The goblin chief outside the mine carries its key. */
   strongbox: { x: number; z: number; yaw: number; name: string; openSeconds: number; lockedMessage: string; /** Said on opening it. */ found: string };
   /** What the raiders took from the miners without knowing what it was. A blast does `damage` to anything hostile, `hurts` to you, and to the ogre a share of all its health. */
   powder: { x: number; z: number; name: string; count: number; fuseSeconds: number; radius: number; damage: number; hurts: number; ogreShare: number; /** How much of `damage` one of the raiders' own does. */ raidersShare: number; staggerSeconds: number; /** Into a fight with the raiders, when they try one themselves. */ throwAfterSeconds: number; /** Said on taking it. */ found: string };
+  /** What the scouts have drawn, lying in their camp. It is only ever looked at: nobody says what it means. */
+  note: { x: number; z: number; name: string };
   /** What is found out from the goblins, and said then. */
-  clues: Record<'scoutNote' | 'drawing' | 'barred' | 'edge', string>;
+  clues: Record<'unlit' | 'drawing' | 'barred' | 'edge', string>;
   camps: CampConfig[];
   /** From lair.json. */
   lair: LairConfig;

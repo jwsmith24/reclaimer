@@ -3,13 +3,15 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { StructureConfig } from '../../core/config';
-import { INGOTS, isPlant, type BagEntity, type GameState, type StructureEntity } from '../../core/types';
+import { isPlant, type BagEntity, type GameState, type StructureEntity } from '../../core/types';
 import { isExplored, useLostPacks } from '../chart';
 import { config, gameStore, localPlayer, useGame, world } from '../store';
-import { useGltf } from './assets';
 import { clickable, smoothing } from './common';
+import { Alive, atWork, awake } from './Alive';
 import { Flames } from './Fire';
-import { geometryOf, type Glow, MachineModel } from './Forest';
+import { ThirstyFlask } from './Flask';
+import { CampInAJar, MOUTH, outOfJar } from './Jar';
+import { type Glow, MachineModel } from './Forest';
 import { toolSwing } from './hero';
 import { Placed, Prop, SeeThrough, Tent } from './Town';
 
@@ -26,7 +28,9 @@ function Campfire({ id, x, z }: StructureConfig) {
       <Placed name="log_seat" x={x - 2.5} z={z + 1.9} yaw={-0.92} />
       <Placed name="log_seat" x={x + 2.4} z={z + 2} yaw={0.88} />
       <group position={[x, h(x, z), z]} {...clickable(id, 'interact')}>
-        <MachineModel name="cookpot" rotation={[0, 0.5, 0]} />
+        <Alive id="campfire">
+          <MachineModel name="cookpot" rotation={[0, 0.5, 0]} />
+        </Alive>
         {/* Unseen: fills the gaps between its legs so it is easy to click. */}
         <mesh position={[0, 0.8, 0]} visible={false}>
           <cylinderGeometry args={[0.7, 1.1, 1.6, 8]} />
@@ -66,7 +70,7 @@ const HAFT = { end: 0.42, head: 0.27 };
 function RestlessHammer({ yaw = 0, work }: StructureConfig) {
   const hammer = useRef<THREE.Group>(null);
   const { idle, turn, up, away, spin } = useMemo(() => {
-    // Across the anvil from whoever is working at it
+    // Across the anvil from whoever is standing at it
     const [dx, dz] = [work!.face.x - work!.stand.x, work!.face.z - work!.stand.z];
     const away = new THREE.Vector3(dx * Math.cos(yaw) - dz * Math.sin(yaw), 0, dx * Math.sin(yaw) + dz * Math.cos(yaw)).normalize();
     return { idle: away.clone().multiplyScalar(0.55).add(ANVIL).add(new THREE.Vector3(0, 0.55, 0)), turn: UP.clone().cross(away), up: new THREE.Vector3(), away, spin: new THREE.Quaternion() };
@@ -78,13 +82,18 @@ function RestlessHammer({ yaw = 0, work }: StructureConfig) {
     const t = clock.elapsedTime;
     const cast = localPlayer(gameStore.get()!)!.cast;
     const forging = cast?.blows?.kind === 'forge';
+    const sleeps = !awake('forge');
     if (forging) {
-      // Half a beat after you. Laid flat it is on the iron, and it swings up on the end of its haft.
-      const raised = (1 - toolSwing((Date.now() - cast.startedAt) / 1000 / config.player.swingSeconds + 0.5)) * 1.25;
+      // Laid flat it is on the iron, and it swings up on the end of its haft.
+      const raised = (1 - toolSwing((Date.now() - cast.startedAt) / 1000 / config.player.swingSeconds)) * 1.25;
       along.copy(away).negate().applyAxisAngle(turn, raised);
       up.copy(UP).applyAxisAngle(turn, raised);
       at.copy(away).multiplyScalar(HAFT.end + HAFT.head).add(ANVIL).addScaledVector(UP, 0.2).addScaledVector(along, HAFT.end);
       facing.setFromRotationMatrix(basis.makeBasis(up, along, new THREE.Vector3().crossVectors(up, along)));
+    } else if (sleeps) {
+      // Flat out on the anvil
+      at.copy(ANVIL).addScaledVector(UP, 0.14);
+      facing.setFromAxisAngle(turn, Math.PI / 2);
     } else {
       at.copy(idle).addScaledVector(UP, Math.sin(t * 1.6) * 0.06);
       facing.setFromAxisAngle(UP, t * 0.5).multiply(spin.setFromAxisAngle(turn, Math.sin(t * 1.1) * 0.12));
@@ -108,14 +117,16 @@ function Forge() {
   const light = useRef<THREE.PointLight>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
-    // Dark rather than gone until it is built, since every shader is made for a set number of lights.
-    const lit = +!(gameStore.get()!.entities.forge as StructureEntity).unbuilt;
-    forgeGlow.value = 1.5 + 0.35 * Math.sin(t * 2.1) * Math.sin(t * 5.3);
+    // Dark rather than gone until it is awake, since every shader is made for a set number of lights.
+    const lit = +awake('forge');
+    forgeGlow.value = lit * (1.5 + 0.35 * Math.sin(t * 2.1) * Math.sin(t * 5.3) + +atWork('forge') * (0.8 + 0.5 * Math.sin(t * 17)));
     if (light.current) light.current.intensity = lit * (4.5 + Math.sin(t * 9) * 1);
   });
   return (
     <>
-      <MachineModel name="autoforge" glow={forgeGlow} />
+      <Alive id="forge">
+        <MachineModel name="autoforge" glow={forgeGlow} />
+      </Alive>
       <RestlessHammer {...config.zone.structures.find((s) => s.id === 'forge')!} />
       <pointLight ref={light} position={[0, 0.75, 1.1]} color="#ff7a30" distance={8} decay={1.6} />
     </>
@@ -125,48 +136,42 @@ function Forge() {
 /** Its mouth glows brighter while there is something in it. */
 function Smelter() {
   useFrame(({ clock }) => {
-    const { queue } = gameStore.get()!.smelter;
-    smelterGlow.value = INGOTS.some((i) => queue[i]) ? 1.9 + 0.4 * Math.sin(clock.elapsedTime * 7) : 0.45;
+    // It breathes fire with the rest of it.
+    smelterGlow.value = !awake('smelter') ? 0 : atWork('smelter') ? 2 + 0.7 * Math.sin(clock.elapsedTime * 2.6) + 0.3 * Math.sin(clock.elapsedTime * 11) : 0.45;
   });
-  return <MachineModel name="smelter" glow={smelterGlow} />;
+  return (
+    <Alive id="smelter">
+      <MachineModel name="smelter" glow={smelterGlow} />
+    </Alive>
+  );
 }
 
-const Stitcher = () => <MachineModel name="stitcher" />;
-const Lathe = () => <MachineModel name="lathe" />;
+const Stitcher = () => (
+  <Alive id="stitcher">
+    <MachineModel name="stitcher" />
+  </Alive>
+);
+const Lathe = () => (
+  <Alive id="lathe">
+    <MachineModel name="lathe" />
+  </Alive>
+);
 
 /** Bright enough to read as gold by lamplight. */
 const GOLD = new THREE.MeshLambertMaterial({ color: '#f0b440', emissive: '#c07a14', emissiveIntensity: 0.6 });
 
-/** A golden hammer over what can be built, always broadside to you, so that it shows from across the clearing. */
-function BuildMark({ x, z }: { x: number; z: number }) {
+/** A golden drop over a machine that is still cold, and wants feeding, so that it shows from across the clearing. */
+function Hungry({ x, z }: { x: number; z: number }) {
   const mark = useRef<THREE.Mesh>(null);
-  const geometry = geometryOf(useGltf('outpost/hammer.glb'));
-  useFrame(({ clock, camera }) => {
+  useFrame(({ clock }) => {
     if (!mark.current) return;
-    mark.current.position.y = 1.9 + Math.abs(Math.sin(clock.elapsedTime * 2.2)) * 0.16;
-    mark.current.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
+    mark.current.position.y = h(x, z) + 2.75 + Math.abs(Math.sin(clock.elapsedTime * 2.2)) * 0.16;
+    mark.current.rotation.y = clock.elapsedTime * 1.4;
   });
-  return <mesh ref={mark} geometry={geometry} material={GOLD} rotation={[0, 0, -0.45, 'YXZ']} scale={0.8} raycast={() => {}} />;
-}
-
-/** Where something is to go: staked out on the grass, with the hammer over it. */
-function Plot({ id, x, z, yaw = 0 }: StructureConfig) {
-  const [w, , d] = WORKPLACES[id].size;
   return (
-    <group position={[x, h(x, z), z]} {...clickable(id, 'interact')}>
-      <BuildMark x={x} z={z} />
-      <group rotation={[0, yaw, 0]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} visible={false}>
-          <planeGeometry args={[w, d]} />
-        </mesh>
-        {[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => (
-          <mesh key={`${a} ${b}`} position={[(a * w) / 2, 0.18, (b * d) / 2]} rotation={[b * 0.08, 0, a * 0.1]} raycast={() => {}} castShadow>
-            <cylinderGeometry args={[0.035, 0.025, 0.5, 6]} />
-            <meshLambertMaterial color="#8a6a44" />
-          </mesh>
-        ))}
-      </group>
-    </group>
+    <mesh ref={mark} material={GOLD} position={[x, 2.75, z]} scale={[1, 1.6, 1]} raycast={() => {}}>
+      <octahedronGeometry args={[0.14]} />
+    </mesh>
   );
 }
 
@@ -256,6 +261,7 @@ const WORKPLACES: Record<string, { what: () => React.JSX.Element; size: [number,
   forge: { what: Forge, size: [1.6, 1.6, 1.5] },
   stitcher: { what: Stitcher, size: [1.6, 1.6, 1.2] },
   lathe: { what: Lathe, size: [2.3, 1.6, 1] },
+  flask: { what: ThirstyFlask, size: [1.3, 1.9, 1.3] },
   map: { what: MapTable, size: [2.6, 1.6, 2.2] },
 };
 
@@ -276,31 +282,37 @@ function Workplace({ id, x, z, yaw = 0 }: StructureConfig) {
 
 const USES: Partial<Record<StructureConfig['structure'], (s: StructureConfig) => React.JSX.Element>> = { campfire: Campfire, stash: Stash, shop: Workplace, map: Workplace, tent: CampTent };
 
-/** Comes up out of the ground when it is built, and is simply there from then on. */
-function Raised({ s }: { s: StructureConfig }) {
-  const unbuilt = useGame((g) => !!(g.entities[s.id] as StructureEntity).unbuilt);
+/** Comes out of the jar with the rest of the camp, and is simply there from then on. */
+function Raised({ s, order }: { s: StructureConfig; order: number }) {
+  const packed = useGame((g) => !!(g.entities[s.id] as StructureEntity).packed);
+  const cold = useGame((g) => !!(g.entities[s.id] as StructureEntity).unbuilt);
   const group = useRef<THREE.Group>(null);
-  const up = useRef(unbuilt ? 0 : 1);
-  const y = h(s.x, s.z);
-  useFrame((_, dt) => {
+  useFrame(() => {
     const g = group.current;
     if (!g) return;
-    up.current = unbuilt ? 0 : Math.min(1, up.current + dt * 1.6);
-    const t = up.current;
-    const swell = t === 1 ? 1 : Math.max(0.001, 1 + 0.12 * Math.sin(t * Math.PI) - (1 - t) ** 3);
-    g.scale.y = swell;
-    g.position.y = y * (1 - swell) - (t === 0 ? 1 : 0);
+    const out = packed ? 0 : outOfJar(order);
+    // From nothing at the mouth of the jar, over the clearing, to its own place
+    g.scale.setScalar(Math.max(0.001, out));
+    g.position.copy(MOUTH).multiplyScalar(1 - out);
+    if (out < 1) g.position.y += packed ? -2 : Math.sin(out * Math.PI) * 1.6;
   });
   const Use = USES[s.structure]!;
-  // It is there all along, flat and under the ground, so that nothing stops for new shaders when it goes up.
+  // It is there all along, tiny and under the ground, so that nothing stops for new shaders when it comes out.
   return (
     <>
-      {unbuilt && <Plot {...s} />}
-      <group ref={group} position={[0, unbuilt ? -1 : 0, 0]} scale={[1, unbuilt ? 0.001 : 1, 1]}>
+      <group ref={group} scale={packed ? 0.001 : 1}>
         <Use {...s} />
       </group>
+      {cold && !packed && <Hungry {...s} />}
     </>
   );
 }
 
-export const Camp = () => config.zone.structures.map((s) => <Raised key={s.id} s={s} />);
+export const Camp = () => (
+  <>
+    {config.zone.structures.map((s, i, all) => (
+      <Raised key={s.id} s={s} order={i / (all.length - 1)} />
+    ))}
+    <CampInAJar />
+  </>
+);

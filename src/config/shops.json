@@ -1,7 +1,6 @@
 {
   "smelter": {
     "name": "Smelter",
-    "skill": "smithing",
     "verb": "Smelting",
     "seconds": 6,
     "makes": [
@@ -9,21 +8,18 @@
         "output": "ironIngot",
         "input": {
           "ore": 2
-        },
-        "xp": 0
+        }
       },
       {
         "output": "darkIronIngot",
         "input": {
           "darkIron": 1
-        },
-        "xp": 0
+        }
       }
     ]
   },
   "forge": {
     "name": "Auto-forge",
-    "skill": "smithing",
     "verb": "Forging",
     "makes": [
       {
@@ -31,15 +27,13 @@
         "input": {
           "ironIngot": 1,
           "woodenHandle": 1
-        },
-        "xp": 8
+        }
       },
       {
         "output": "lanternFrame",
         "input": {
           "ironIngot": 2
-        },
-        "xp": 40
+        }
       },
       {
         "output": "lantern",
@@ -47,40 +41,35 @@
         "takes": [
           "lens",
           "lanternFrame"
-        ],
-        "xp": 40
+        ]
       },
       {
         "output": "grapplingHook",
         "input": {
           "darkIronIngot": 2,
           "silkRope": 1
-        },
-        "xp": 80
+        }
       },
       {
         "output": "ironAxe",
         "input": {
           "ironIngot": 4,
           "woodenHandle": 1
-        },
-        "xp": 40
+        }
       },
       {
         "output": "ironPickaxe",
         "input": {
           "ironIngot": 3,
           "woodenHandle": 1
-        },
-        "xp": 35
+        }
       },
       {
         "output": "ironBlade",
         "input": {
           "ironIngot": 5,
           "woodenHandle": 1
-        },
-        "xp": 45
+        }
       },
       {
         "output": "ironHelmet",
@@ -88,8 +77,7 @@
         "input": {
           "ironIngot": 4,
           "pelt": 2
-        },
-        "xp": 45
+        }
       },
       {
         "output": "ironShield",
@@ -98,17 +86,7 @@
           "ironIngot": 4,
           "wood": 6,
           "pelt": 1
-        },
-        "xp": 50
-      },
-      {
-        "output": "heartwoodAxe",
-        "tier": 2,
-        "input": {
-          "ironIngot": 3,
-          "heartwoodHandle": 1
-        },
-        "xp": 70
+        }
       },
       {
         "output": "ironArmor",
@@ -116,8 +94,7 @@
         "input": {
           "ironIngot": 8,
           "pelt": 4
-        },
-        "xp": 90
+        }
       },
       {
         "output": "darkIronAxe",
@@ -125,25 +102,22 @@
         "input": {
           "darkIronIngot": 5,
           "heartwoodHandle": 1
-        },
-        "xp": 110
+        }
       },
       {
         "output": "darkIronPickaxe",
         "tier": 3,
         "input": {
           "darkIronIngot": 4,
-          "woodenHandle": 1
-        },
-        "xp": 110
+          "heartwoodHandle": 1
+        }
       },
       {
         "output": "darkIronStopper",
         "tier": 3,
         "input": {
           "darkIronIngot": 4
-        },
-        "xp": 90
+        }
       },
       {
         "output": "darkIronBlade",
@@ -151,8 +125,7 @@
         "input": {
           "darkIronIngot": 6,
           "heartwoodHandle": 1
-        },
-        "xp": 100
+        }
       }
     ],
     "tiers": [
@@ -169,7 +142,6 @@
   },
   "stitcher": {
     "name": "Stitcher",
-    "skill": "crafting",
     "verb": "Stitching",
     "makes": [
       {
@@ -178,67 +150,57 @@
         "input": {
           "herb": 2,
           "pelt": 1
-        },
-        "xp": 8
+        }
       },
       {
         "output": "wolfhideJerkin",
         "input": {
           "pelt": 4
-        },
-        "xp": 35
+        }
       },
       {
         "output": "wolfhideSatchel",
-        "level": 2,
         "input": {
           "pelt": 6
-        },
-        "xp": 50
+        }
       },
       {
         "output": "silkRope",
         "input": {
           "silk": 5
-        },
-        "xp": 20
+        }
       }
     ]
   },
   "lathe": {
     "name": "Auto-lathe",
-    "skill": "crafting",
     "verb": "Turning",
     "makes": [
       {
         "output": "woodenHandle",
         "input": {
           "wood": 3
-        },
-        "xp": 5
+        }
       },
       {
         "output": "heartwoodHandle",
         "input": {
           "heartwood": 2
-        },
-        "xp": 10
+        }
       },
       {
         "output": "fishingRod",
         "input": {
           "wood": 5,
           "ironIngot": 1
-        },
-        "xp": 15
+        }
       },
       {
         "output": "powderCharge",
         "input": {
           "blastingPowder": 1,
           "wood": 2
-        },
-        "xp": 10
+        }
       },
       {
         "output": "arrow",
@@ -246,23 +208,19 @@
         "input": {
           "wood": 2,
           "ironIngot": 1
-        },
-        "xp": 8
+        }
       },
       {
         "output": "huntersBow",
-        "level": 2,
         "input": {
           "wood": 4,
           "silk": 4
-        },
-        "xp": 60
+        }
       }
     ]
   },
   "flask": {
     "name": "Thirsty Flask",
-    "skill": "alchemy",
     "verb": "Brewing",
     "makes": [
       {
@@ -271,8 +229,7 @@
         "input": {
           "redcap": 2,
           "herb": 1
-        },
-        "xp": 15
+        }
       },
       {
         "output": "energyPotion",
@@ -280,8 +237,7 @@
         "input": {
           "glowcap": 2,
           "herb": 1
-        },
-        "xp": 15
+        }
       }
     ]
   }

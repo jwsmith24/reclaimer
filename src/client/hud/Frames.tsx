@@ -6,10 +6,10 @@ import { dist, isFacing } from '../../core/world';
 import { bestAxe, bestPick, pickTier, cooldownOf, fishesLava, lockedBy, potionShare } from '../../core/skills';
 import { autoTarget, canFellOldTrees, atHand, crowded, hasStrongboxKey, nearestInteraction, salvageOf, totalArmor } from '../../core/interact';
 import { HandleIcon, IngotIcon, LensIcon, LanternFrameIcon,
-  HookIcon, ChargeIcon, PowderIcon, RopeIcon, LanternIcon, FocusedShotIcon, PinningShotIcon, WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, DarkPickaxeIcon, DoorIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, WoodIcon } from './icons';
+  HookIcon, ChargeIcon, PowderIcon, PackIcon, RopeIcon, LanternIcon, FocusedShotIcon, PinningShotIcon, WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, DarkPickaxeIcon, DoorIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
-import { config, gameStore, localPlayer, openFlask, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
+import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { slotProps } from './Slots';
 import { press } from './Touch';
 
@@ -284,14 +284,14 @@ function AbilityButton({ id }: { id: AbilityId }) {
   // Whichever is longer: the global cooldown or the ability's own.
   const cdLeft = Math.max(0, (p.cooldowns[id] ?? 0) - now);
   const gcd = ab.offGcd ? 0 : Math.max(0, p.gcdUntil - now);
-  const sweep = cdLeft > gcd ? (cdLeft / (cooldownOf(p, id, config) * 1000)) * 360 : (gcd / (config.abilities.gcd * 1000)) * 360;
+  const sweep = cdLeft > gcd ? (cdLeft / (cooldownOf(id, config) * 1000)) * 360 : (gcd / (config.abilities.gcd * 1000)) * 360;
   // Light the button up while there is a cast to stop.
   const ready = !!ab.interrupts && !cdLeft && !!abilityTarget(s, id)?.cast?.interruptible;
   return (
     <button
       className={`ability ${id} ${problem ? `bad-${problem}` : ''} ${ready ? 'proc' : ''}`}
       {...press(() => controller.cast(id))}
-      data-tip={`${ab.name}\n${withShare(ab.description, p)}${ab.energyCost ? `\n${ab.energyCost} energy` : ''}${ab.cooldown ? `\nCooldown: ${duration(cooldownOf(p, id, config))}` : ''}${locked ? `\nUnlocks at ${config.skills.skills[locked.skill].name} level ${locked.level}` : ''}`}
+      data-tip={`${ab.name}\n${withShare(ab.description, p)}${ab.energyCost ? `\n${ab.energyCost} energy` : ''}${ab.cooldown ? `\nCooldown: ${duration(cooldownOf(id, config))}` : ''}${locked ? `\nUnlocks at ${config.skills.skills[locked.skill].name} level ${locked.level}` : ''}`}
     >
       <span className="ability-icon">{ABILITY_ICON[id]}</span>
       <span className="ability-key">{ab.key}</span>
@@ -369,11 +369,9 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   ironBlade: <SwordIcon blade="#dfe6ef" edge="#7d8896" />,
   darkIronBlade: <SwordIcon blade="#4d6296" edge="#232e4d" />,
   ironAxe: <AxeIcon />,
-  heartwoodAxe: <AxeIcon haft="#d9772e" />,
   darkIronAxe: <AxeIcon haft="#d9772e" head="#4d6296" />,
   ironPickaxe: <PickaxeIcon />,
   darkIronPickaxe: <DarkPickaxeIcon />,
-  thirstyFlask: <FlaskIcon />,
   darkIronStopper: <StopperIcon />,
   fishingRod: <RodIcon />,
   mudwhisker: <MudwhiskerIcon />,
@@ -382,7 +380,7 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   mudwhiskerStew: <MudStewIcon />,
   grilledTrout: <GrilledFishIcon />,
   moonfinSupper: <SupperIcon />,
-  sturdyPack: <SatchelIcon />,
+  sturdyPack: <PackIcon />,
   ironShield: <ShieldIcon />,
   ironHelmet: <HelmetIcon />,
   ironArmor: <PlateIcon />,
@@ -494,7 +492,7 @@ export const gearStat = (g: GearId) => {
   if (gc.damage !== undefined) stats.push(`${gc.damage} weapon damage`);
   if (gc.armor) stats.push(`${Math.round(gc.armor * 100)}% less damage taken`);
   if (gc.blockChance) stats.push(`${Math.round(gc.blockChance * 100)}% chance to block`);
-  if (gc.axeTier) stats.push(['chops old pines', 'chops old pines faster', 'chops old pines fastest'][gc.axeTier - 2]);
+  if (gc.axeTier) stats.push(['chops old pines', 'chops old pines fastest'][gc.axeTier - 2]);
   if (gc.grants) {
     const ab = config.abilities.abilities[gc.grants];
     stats.push(gc.grants === 'waystone' ? `takes you to the shop and back (${ab.key}), once every ${duration(ab.cooldown ?? 0)}` : `grants ${ab.name} (${ab.key}): hits from up to ${ab.range} m away, one arrow each`);
@@ -748,7 +746,7 @@ function worldTip(e: Entity | undefined, tree: number | null): { title: string; 
       if (e.spent) return null;
       return { title: e.name, lines: [`${j.verb} it`] };
     }
-    if (e.type === 'structure' && e.unbuilt) return { title: e.name, lines: ['Not built yet'] };
+    if (e.type === 'structure' && e.unbuilt) return { title: e.name, lines: ['It has gone cold'] };
     if (e.type === 'structure') return { title: e.name, lines: STRUCTURE_TIP[e.structure] ? [STRUCTURE_TIP[e.structure]!] : [] };
   }
   if (tree !== null) {
@@ -853,7 +851,9 @@ const STRUCTURE_TIP: Partial<Record<StructureKind, string>> = {
   campfire: 'Cook food',
   shop: 'Make gear',
   map: 'See what you have explored',
-  mage: 'See what he wants, and give it to him',
+  mage: 'Ask him about it',
+  rack: 'An axe and a pickaxe, for you',
+  jar: 'Room enough for a camp',
 };
 
 const STRUCTURE_ACTION: Record<string, { verb: string; icon: ReactNode }> = {
@@ -882,9 +882,10 @@ function toolsOf(p: PlayerEntity) {
 }
 
 function Tools() {
-  const touch = useUi((u) => u.touch);
   const p = useGame((s) => localPlayer(s)!);
+  const taken = useGame((s) => s.flags.tools);
   const { axe, pick } = toolsOf(p);
+  if (!taken) return null;
   return (
     <div className="tools">
       {[
@@ -899,24 +900,13 @@ function Tools() {
           </span>
         </div>
       ))}
-      {p.upgrades.includes('thirstyFlask') && (
-        <button className="tool" data-tip={'Thirsty Flask\nFeed it herbs and mushrooms, wherever you are'} onClick={openFlask}>
-          <span className="slot-icon">
-            <FlaskIcon />
-          </span>
-          <span>
-            <span className="equip-label">Brew potions{!touch && ' (F)'}</span>
-            <b>Thirsty Flask</b>
-          </span>
-        </button>
-      )}
     </div>
   );
 }
 
-export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked?: boolean; /** Now or never. */ bite?: boolean } | null {
+export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked?: boolean; /** Which machine it is. */ at?: string; /** Now or never. */ bite?: boolean; /** Only says what is going on: there is nothing to press. */ idle?: boolean } | null {
   const p = localPlayer(s);
-  if (p?.cast?.fishing) return { verb: p.cast.fishing.bitten ? 'Reel in!' : 'Wait for a bite', icon: <RodIcon />, bite: p.cast.fishing.bitten };
+  if (p?.cast?.fishing) return p.cast.fishing.bitten ? { verb: 'Reel in!', icon: <RodIcon />, bite: true } : { verb: 'Waiting for a bite…', icon: <RodIcon />, idle: true };
   if (!p || p.cast) return null;
   const near = nearestInteraction(s, world, config, p.id, controller.pos);
   if (!near) return null;
@@ -930,10 +920,16 @@ export function promptFor(s: GameState): { verb: string; icon: ReactNode; locked
   if (e.type === 'enemy') return { verb: 'Loot', icon: <PurseIcon /> };
   if (e.type === 'bag') return { verb: 'Recover', icon: <SatchelIcon /> };
   if (e.type === 'structure') {
-    if (e.unbuilt) return { verb: 'Build', icon: <HammerIcon /> };
-    if (e.id === 'smelter') return { verb: 'Smelt', icon: <FlameIcon /> };
+    if (e.unbuilt) return { verb: 'Feed', icon: <FlameIcon />, at: e.name };
+    if (e.id === 'smelter') return { verb: 'Smelt', icon: <FlameIcon />, at: e.name };
+    if (e.id === 'flask') return { verb: 'Brew', icon: <FlaskIcon />, at: e.name };
+    if (e.structure === 'shop' || e.structure === 'campfire') return { ...STRUCTURE_ACTION[e.structure], at: e.name };
+    if (e.structure === 'rack') return { verb: 'Take the tools', icon: <AxeIcon head="#99948a" /> };
+    if (e.structure === 'jar') return { verb: 'Open the jar', icon: <SatchelIcon /> };
+    if (e.id === 'shop-gate') return { ...STRUCTURE_ACTION.gate, locked: !s.flags.tools };
     if (e.structure === 'chasm') return { verb: 'Cross', icon: <HookIcon />, locked: !p.upgrades.includes('grapplingHook') };
     if (e.structure === 'rockfall') return { verb: 'Blast', icon: <ChargeIcon />, locked: !bagCount(p.bag, 'powderCharge') };
+    if (e.structure === 'note') return { verb: 'Pick up', icon: <MapIcon /> };
     if (e.structure === 'powder') return { verb: 'Take', icon: <PowderIcon /> };
     if (e.structure === 'strongbox') return { verb: 'Unlock', icon: <KeyIcon />, locked: !hasStrongboxKey(p) };
     if (e.structure === 'job') return { verb: config.jobs.find((x) => x.id === e.id)!.verb, icon: <FlameIcon /> };
@@ -960,10 +956,13 @@ export function ActionPrompt() {
   return (
     <div ref={ref} className="action-anchor">
       {prompt && (
-        <div className={`action-prompt ${prompt.locked ? 'locked' : ''} ${prompt.bite ? 'bite' : ''}`}>
-          <span className="ap-key">E</span>
+        <div className={`action-prompt ${prompt.locked ? 'locked' : ''} ${prompt.bite ? 'bite' : ''} ${prompt.idle ? 'idle' : ''}`}>
+          {!prompt.idle && <span className="ap-key">E</span>}
           <span className="ap-icon">{prompt.locked ? <LockIcon /> : prompt.icon}</span>
-          <span className="ap-verb">{prompt.verb}</span>
+          <span className="ap-verb">
+            {prompt.verb}
+            {prompt.at && <small>{prompt.at}</small>}
+          </span>
         </div>
       )}
     </div>

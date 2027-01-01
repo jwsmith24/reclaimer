@@ -4,21 +4,16 @@ import { levelFor, MAX_LEVEL, perksOf, type Perk, type PerkKind } from '../../co
 import { SKILLS, type SkillId } from '../../core/types';
 import { config, gameStore, localPlayer, onGameEvent, setUi, useGame, useUi } from '../store';
 import { ABILITY_ICON, MAT_ICON } from './Frames';
-import { CloverIcon, EnergyPotionIcon, HammerIcon, HealthPotionIcon, HeartwoodIcon, PeltIcon, PickaxeIcon, PurseIcon, SatchelIcon, SprintIcon, StrikeIcon } from './icons';
+import { CloverIcon, EnergyPotionIcon, HeartwoodIcon, PickaxeIcon, PurseIcon, SatchelIcon, SprintIcon, StrikeIcon } from './icons';
 import { Modal } from './Panels';
 
-export const SKILL_ICON: Record<SkillId, ReactNode> = { woodcutting: MAT_ICON.ironAxe, mining: <PickaxeIcon />, smithing: <HammerIcon />, crafting: <PeltIcon />, alchemy: <HealthPotionIcon />, fishing: MAT_ICON.fishingRod, blade: MAT_ICON.ironBlade, archery: MAT_ICON.huntersBow };
+export const SKILL_ICON: Record<SkillId, ReactNode> = { woodcutting: MAT_ICON.ironAxe, mining: <PickaxeIcon />, foraging: MAT_ICON.herb, fishing: MAT_ICON.fishingRod, blade: MAT_ICON.ironBlade, archery: MAT_ICON.huntersBow };
 const PERK_ICON: Record<Exclude<PerkKind, 'recipe' | 'ability'>, ReactNode> = {
   lucky: <CloverIcon />,
   yield: <SatchelIcon />,
   clean: <HeartwoodIcon />,
-  windfall: MAT_ICON.wood,
-  rich: MAT_ICON.ore,
-  thrift: <PurseIcon />,
-  quick: <SprintIcon />,
-  arrows: MAT_ICON.arrow,
-  potions: <EnergyPotionIcon />,
-  sooner: <HealthPotionIcon />,
+  rich: <PurseIcon />,
+  sooner: <SprintIcon />,
   bait: MAT_ICON.fishingRod,
   double: MAT_ICON.trout,
   chest: <PurseIcon />,
@@ -32,7 +27,7 @@ const PERK_ICON: Record<Exclude<PerkKind, 'recipe' | 'ability'>, ReactNode> = {
 
 /** What a perk is to the player. */
 export function perkShown(p: Perk) {
-  return { icon: p.kind === 'recipe' ? MAT_ICON[p.item!] : p.kind === 'ability' ? ABILITY_ICON[p.ability!] : PERK_ICON[p.kind], name: p.name, text: p.text };
+  return { icon: p.kind === 'ability' ? ABILITY_ICON[p.ability!] : PERK_ICON[p.kind], name: p.name, text: p.text };
 }
 
 /** How far a skill is toward its next level. */

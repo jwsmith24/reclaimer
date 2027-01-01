@@ -228,9 +228,7 @@ describe('making and breaking down', () => {
 
   it('makes things of what is in the bag and the chest', () => {
     const { game, p, make } = at('forge');
-    p().xp.smithing = 1000;
     const order = () => make('forge', 'ironBlade');
-    game.cfg.skills.skills.smithing.thrift!.each = 0;
     const { input } = game.cfg.shops.forge.makes.find((m) => m.output === 'ironBlade')!;
     order();
     expect(errors(game.drainEvents())).toEqual(['Not enough materials']);
@@ -713,12 +711,11 @@ describe('mushrooms', () => {
 describe('potions', () => {
   it('restore a share of health or energy at once, in a fight too, one at a time', () => {
     const { game, p, teleport, make } = setup();
-    p().upgrades = ['thirstyFlask'];
-    teleport(0.6, -24.6);
+    teleport(-8.1, -17.1);
     Object.assign(game.state.stash, { herb: 2, redcap: 2, glowcap: 2 });
     make('flask', 'healthPotion');
     make('flask', 'energyPotion');
-    expect(p().bag.filter(Boolean)).toEqual([{ item: 'healthPotion', count: 2 }, { item: 'energyPotion', count: 3 }]);
+    expect(p().bag.filter(Boolean)).toEqual([{ item: 'healthPotion', count: 2 }, { item: 'energyPotion', count: 2 }]);
     teleport(0, 25);
     const wolf = Object.values(game.state.entities).find((e): e is EnemyEntity => e.type === 'enemy' && e.enemyType === 'wolf')!;
     Object.assign(wolf, { state: 'chase', targetId: p().id });
@@ -737,46 +734,24 @@ describe('potions', () => {
     p().cooldowns = {};
     drink('energyPotion');
     expect(p().energy).toBe(50);
-    expect(p().bag.slice(0, 2)).toEqual([{ item: 'healthPotion', count: 1 }, { item: 'energyPotion', count: 2 }]);
+    expect(p().bag.slice(0, 2)).toEqual([{ item: 'healthPotion', count: 1 }, { item: 'energyPotion', count: 1 }]);
   });
 });
 
-describe('the Thirsty Flask', () => {
-  it('works anywhere, but only on what is in the bag once the chest is out of reach', () => {
+describe('brewing', () => {
+  it('makes two at a time, and there is a wait between drinks', () => {
     const { game, p, teleport, make } = setup();
-    Object.assign(game.state.stash, { herb: 1, redcap: 2 });
-    teleport(0.6, -24.6);
-    make('flask', 'healthPotion');
-    expect(errors(game.drainEvents())).toContain('You need the Thirsty Flask');
-    p().upgrades = ['thirstyFlask'];
-    teleport(0, 25);
-    game.drainEvents();
-    make('flask', 'healthPotion');
-    expect(errors(game.drainEvents())).toContain('Not enough materials');
-    p().bag[0] = { item: 'herb', count: 1 };
-    p().bag[1] = { item: 'redcap', count: 2 };
-    make('flask', 'healthPotion');
-    expect(p().bag.filter(Boolean)).toEqual([{ item: 'healthPotion', count: 2 }]);
-    expect(game.state.stash).toMatchObject({ herb: 1, redcap: 2 });
-  });
-});
-
-describe('alchemy', () => {
-  it('is learned by brewing, and brings more potions, a shorter wait, and nothing wasted', () => {
-    const { game, p, teleport, make } = setup();
-    p().upgrades = ['thirstyFlask'];
-    teleport(0.6, -24.6);
     Object.assign(game.state.stash, { herb: 9, redcap: 9 });
     make('flask', 'healthPotion');
-    expect(p().xp).toMatchObject({ alchemy: 30, crafting: 0 });
-    // Which is level 2
+    expect(errors(game.drainEvents())).toContain('Too far away');
+    teleport(-8.1, -17.1);
     make('flask', 'healthPotion');
-    expect(p().bag[0]).toEqual({ item: 'healthPotion', count: 5 });
-    p().xp.alchemy = 80;
+    make('flask', 'healthPotion');
+    expect(p().bag[0]).toEqual({ item: 'healthPotion', count: 4 });
     teleport(0, 25);
     p().hp = 50;
     game.handle({ type: 'cast', entityId: p().id, ability: 'healthPotion' });
-    expect(p().cooldowns.energyPotion! - game.state.now).toBe(25_000);
+    expect(p().cooldowns.energyPotion! - game.state.now).toBe(30_000);
   });
 
   it('gets more out of every potion with a stopper of dark iron, from the forge', () => {
@@ -1049,9 +1024,7 @@ describe('the strongbox', () => {
 describe('Wolfhide Satchel', () => {
   it('adds three bag slots once, keeps the contents, and survives death', () => {
     const { game, p, teleport, make } = setup();
-    p().xp.crafting = 1000;
     game.state.stash.pelt = 20;
-    game.cfg.skills.skills.crafting.thrift!.each = 0;
     p().bag[0] = { item: 'wood', count: 3 };
     const { stitcher } = game.state.entities;
     teleport(stitcher.pos.x + 1.6, stitcher.pos.z);

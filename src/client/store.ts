@@ -84,8 +84,6 @@ export interface UiState {
   touch: boolean;
   /** What the mage is saying, in his shop at the very start, or that you are on your way through his gate. */
   opening: Beat | null;
-  /** You have just been taken on, and the gate stands open for you to go through for the first time. */
-  firstTrip: boolean;
   /** When he began on what he is saying now. */
   saidAt: number;
   /** His shop has loaded. */
@@ -113,10 +111,9 @@ export const uiStore = createStore<UiState>({
   skillsOpen: false,
   debugOpen: false,
   fpsShown: asked.has('fps'),
-  helpOpen: !touchFirst,
+  helpOpen: false,
   touch: touchFirst,
   opening: null,
-  firstTrip: false,
   saidAt: -1e9,
   shopReady: false,
   arriving: false,
@@ -137,7 +134,3 @@ onGameEvent((e) => {
   if (e.type === 'openPanel') setUi({ panel: { kind: e.panel, structureId: e.structureId, sourceIds: e.sourceIds }, mapOpen: false, skillsOpen: false });
 });
 
-/** The flask is in your bag, so it is opened from there rather than by walking up to it. */
-export function openFlask() {
-  if (localPlayer(gameStore.get()!)?.upgrades.includes('thirstyFlask')) setUi({ panel: { kind: 'shop', structureId: 'flask' }, mapOpen: false, skillsOpen: false, bagOpen: uiStore.get().touch ? false : uiStore.get().bagOpen });
-}

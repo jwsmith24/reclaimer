@@ -54,7 +54,7 @@ export function UseButton() {
   const prompt = usePrompt();
   if (!prompt) return null;
   return (
-    <button className={`use-button ${prompt.locked ? 'locked' : ''} ${prompt.bite ? 'bite' : ''}`} {...press(() => sendIntent({ type: 'interact' }))}>
+    <button className={`use-button ${prompt.locked ? 'locked' : ''} ${prompt.bite ? 'bite' : ''} ${prompt.idle ? 'idle' : ''}`} {...press(() => sendIntent({ type: 'interact' }))}>
       <span>{prompt.locked ? <LockIcon /> : prompt.icon}</span> {prompt.verb}
     </button>
   );

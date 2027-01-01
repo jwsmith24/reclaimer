@@ -137,6 +137,18 @@ export const SatchelIcon = draw(
   </g>,
 );
 
+/** The Bottomless Pack: dark blue, with light getting out from under the flap. */
+export const PackIcon = draw(
+  <g stroke={INK} strokeWidth="0.9">
+    <path d="M8.6 5 Q8.6 1.8 12 1.8 Q15.4 1.8 15.4 5" fill="none" stroke="#5a3b22" strokeWidth="1.8" />
+    <path d="M4.4 8 H19.6 L20.6 19.4 Q20.6 22 18 22 H6 Q3.4 22 3.4 19.4 Z" fill="#2b3c66" />
+    <path d="M4 6.6 H20 L20 9.6 H4 Z" fill="#bfe6ff" stroke="#7fc4f2" />
+    <path d="M4.2 4.4 H19.8 L20.2 7.2 L18.6 15 H5.4 L3.8 7.2 Z" fill="#3a5088" />
+    <path d="M12 6.8 L12.9 9.3 L15.4 10.2 L12.9 11.1 L12 13.6 L11.1 11.1 L8.6 10.2 L11.1 9.3 Z" fill="#dcb25a" strokeWidth="0.5" />
+    <path d="M7 15 V19 M17 15 V19" stroke="#dcb25a" strokeWidth="2" />
+  </g>,
+);
+
 // ---------------------------------------------------------------- abilities
 
 const steel = '#cfd6dd';

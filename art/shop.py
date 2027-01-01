@@ -24,6 +24,8 @@ CANVAS = of("cloth", (0.260, 0.225, 0.165))
 BOOKS = [of("leather", c) for c in ((0.150, 0.035, 0.030), (0.035, 0.070, 0.060), (0.105, 0.065, 0.036), (0.045, 0.050, 0.105), (0.120, 0.090, 0.030))]
 GLOWS = ((0.10, 0.85, 0.75), (0.95, 0.45, 0.08), (0.55, 0.20, 0.95), (0.35, 0.90, 0.20))
 X, Z0, Z1, H = 5.6, -4.4, 4.6, 4.5
+# Where his two best things stand. The game has them too (src/client/scene/Wonders.tsx), and keeps people out of them (zone-forest.json).
+STANDS = ((-3.75, -0.35), (-2.9, -3.55))
 
 
 def G(x, y, z):
@@ -174,20 +176,150 @@ def room():
         glow.log(G(x, y - 0.11, zz), G(x, y + 0.11, zz), 0.070, 0.070, (1.35, 0.72, 0.24), 9, 0, 2, (1.5, 0.9, 0.35))
     ship(b, G(3.4, 3.35, 0.2))
 
-    # Against the back wall: a rack of tools for the job
-    for y in (0.7, 1.6):
-        b.box(G(2.15, y, Z0 + 0.12), G(4.35, y, Z0 + 0.12), 0.10, 0.08, WOOD, 5)
-    for k in range(5):
-        x = 2.4 + k * 0.43
-        b.log(G(x, 0.05, Z0 + 0.36), G(x, 1.72, Z0 + 0.17), 0.022, 0.019, SAWN, 6, 0.05, 2)
-        if k % 2:
-            b.box(G(x - 0.26, 1.66, Z0 + 0.18), G(x + 0.26, 1.66, Z0 + 0.18), 0.05, 0.04, IRON, 4)
-        else:
-            b.box(G(x, 1.62, Z0 + 0.18), G(x + 0.20, 1.62, Z0 + 0.18), 0.17, 0.03, IRON, 2, 0, 1.25)
+    wonders(b, glow, random.Random(17))
     hearth(b, rnd)
     b.occlude(floor=0.40, reach=1.7)
     b.export(OUT, "room")
     glow.export(OUT, "glow")
+
+
+def wonders(b, glow, rnd):
+    """What makes it his shop and not just a room. What moves by itself is the game's (src/client/scene/Wonders.tsx)."""
+    GOLD, WINE, NIGHT = (0.330, 0.215, 0.070), (0.150, 0.022, 0.030), (0.022, 0.042, 0.110)
+    # A round carpet, with a compass of eight points and a border of moons
+    def carpet(u, v):
+        a = u * math.tau
+        ray = abs(((a / math.tau * 8 + 0.5) % 1) - 0.5) * 2
+        if v > 0.93: return of("cloth", GOLD)
+        if v > 0.74: return of("cloth", GOLD if abs(v - 0.835) < 0.045 and (a / math.tau * 16) % 1 < 0.45 else WINE)
+        if v > 0.70: return of("cloth", GOLD)
+        if v < 0.10: return of("cloth", GOLD)
+        long = 0.66 if int(a / math.tau * 8 + 0.5) % 2 == 0 else 0.46
+        return of("cloth", mix(GOLD, WINE, 0.35) if v < long and ray < 0.62 * (1 - v / long) else NIGHT)
+    b.sheet(lambda u, v: G(math.cos(u * math.tau) * 1.75 * v - 0.1, 0.014, math.sin(u * math.tau) * 1.75 * v - 1.3), 256, 48, carpet, 0.06)
+
+    # By the fire: the rack for the tools. The axe and the pickaxe on it are the hero's own, so the game hangs them there.
+    for y in (1.02, 1.62):
+        b.box(G(X - 0.09, y, -1.72), G(X - 0.09, y, -0.12), 0.07, 0.13, SAWN, 6, 0.006)
+    for z in (-1.66, -0.18):
+        b.box(G(X - 0.05, 0.85, z), G(X - 0.05, 1.86, z), 0.10, 0.05, WOOD, 4, 0.006)
+    for z in (-1.38, -1.18, -0.74, -0.54):
+        b.tube([G(X - 0.12, 1.62, z), G(X - 0.30, 1.66, z)], [0.014, 0.012], 6, IRON)
+    for k in range(5):  # a coil of rope on the end peg
+        b.tube([G(X - 0.16 - 0.012 * k, 1.40 + math.sin(q / 14 * math.tau) * 0.17, -0.30 + math.cos(q / 14 * math.tau) * 0.09) for q in range(15)], [0.013] * 15, 5, ROPE)
+
+    # Along the other wall, a cabinet of things not for sale
+    x0, z0, z1 = -X + 0.02, -4.0, -1.0
+    for z in (z0, (z0 + z1) / 2, z1):
+        b.box(G(x0 + 0.22, 0, z), G(x0 + 0.22, 2.62, z), 0.44, 0.06, WOOD, 6, 0.005)
+    for y in (0.06, 0.62, 1.16, 1.70, 2.22, 2.64):
+        b.box(G(x0 + 0.22, y, z0), G(x0 + 0.22, y, z1), 0.46, 0.045, WOOD, 8, 0.005)
+    b.box(G(x0 + 0.02, 1.3, z0), G(x0 + 0.02, 1.3, z1), 0.02, 2.6, shade(DARK, 0.8), 6)
+    for y in (0.64, 1.18, 1.72, 2.24):
+        z = z0 + 0.22
+        while z < z1 - 0.18:
+            if abs(z - (z0 + z1) / 2) < 0.14:
+                z += 0.2
+                continue
+            at, what = G(x0 + 0.24, y + 0.02, z), rnd.random()
+            if what < 0.38:  # something shining in a jar
+                tone, h = rnd.choice(GLOWS), rnd.uniform(0.16, 0.26)
+                glow.log(at + UP * 0.012, at + UP * h * 0.8, 0.062, 0.058, tone, 10, 0, 2, shade(tone, 1.4))
+                b.log(at + UP * h * 0.8, at + UP * h, 0.05, 0.054, CUT, 9, 0, 1)
+            elif what < 0.56:  # crystals
+                tone = rnd.choice([(0.10, 0.42, 0.60), (0.42, 0.12, 0.52), (0.55, 0.30, 0.06)])
+                for k in range(5):
+                    a, t = k * 1.3, rnd.uniform(0.10, 0.24)
+                    foot = at + V((math.cos(a) * 0.04, math.sin(a) * 0.04, 0))
+                    tip = foot + V((math.cos(a) * t * 0.35, math.sin(a) * t * 0.35, t))
+                    glow.tube([foot, foot.lerp(tip, 0.75), tip], [0.022, 0.020, 0.001], 6, shade(tone, 1.1))
+            elif what < 0.70:  # a skull, which has heard it all
+                ball(b, at + UP * 0.085, 0.075, BONE, rnd, 0.95, 0.06, 7, 11)
+                b.box(at + G(0.055, 0.02, 0), at + G(0.055, 0.05, 0), 0.05, 0.07, BONE, 1)
+                for s in (-1, 1):
+                    ball(b, at + G(0.064, 0.088, s * 0.028), 0.018, (0.012, 0.010, 0.010), rnd, 1, 0, 4, 7)
+            elif what < 0.84:  # a globe of nowhere you know
+                b.log(at, at + UP * 0.02, 0.06, 0.05, BRASS, 10, 0, 1)
+                ball(b, at + UP * 0.125, 0.082, of("gloss", (0.030, 0.090, 0.120)), rnd, 1, 0.0, 9, 14)
+                b.tube([at + V((0, math.cos(q / 12 * math.pi - 0.3) * 0.096, 0.125 + math.sin(q / 12 * math.pi - 0.3) * 0.096)) for q in range(13)], [0.005] * 13, 5, BRASS)
+            else:
+                books(b, rnd, at.x - 0.02, at.x + 0.10, at.z, -at.y)
+            z += rnd.uniform(0.20, 0.30)
+
+    # Further along it a hanging, with a tower on it and a moon that is the wrong color
+    def hanging(u, v):
+        x, y = u - 0.5, v
+        if min(u, 1 - u) < 0.06 or v < 0.035 or v > 0.965: return of("cloth", GOLD)
+        if (x - 0.17) ** 2 + ((y - 0.80) * 1.5) ** 2 < 0.0075: return of("cloth", (0.10, 0.42, 0.36))
+        if abs(x) < 0.10 - 0.03 * y and y < 0.66 or (abs(x) < 0.13 and 0.60 < y < 0.68 and (u * 22) % 1 < 0.6): return of("cloth", GOLD)
+        if y < 0.20 + 0.05 * math.sin(u * 15): return of("cloth", (0.030, 0.080, 0.052))
+        return of("cloth", mix(WINE, NIGHT, y))
+    for z, wide in ((0.15, 1.15),):
+        place = lambda u, v: G(-X + 0.05 + 0.018 * math.sin(u * 19), 0.75 + 1.95 * v, z - wide / 2 + wide * u)
+        b.sheet(place, 44, 60, hanging, 0.2)
+        b.sheet(lambda u, v: place(1 - u, v), 44, 60, lambda u, v: hanging(1 - u, v), 0.2)
+        b.log(G(-X + 0.07, 2.72, z - wide / 2 - 0.1), G(-X + 0.07, 2.72, z + wide / 2 + 0.1), 0.022, 0.022, BRASS, 8, 0, 1)
+
+    # Across from it, a clock with more hands than it needs, and maps of places the gate has been
+    cz = 1.05
+    b.box(G(X - 0.20, 0.0, cz), G(X - 0.20, 0.34, cz), 0.40, 0.56, WOOD, 3, 0.006)
+    b.box(G(X - 0.19, 0.34, cz), G(X - 0.19, 1.62, cz), 0.30, 0.42, shade(WOOD, 1.15), 5, 0.006)
+    b.box(G(X - 0.20, 1.62, cz), G(X - 0.20, 2.20, cz), 0.38, 0.56, WOOD, 3, 0.006)
+    b.box(G(X - 0.20, 2.20, cz), G(X - 0.20, 2.27, cz), 0.46, 0.66, BRASS, 2, 0.004)
+    face = lambda a, q, out=0.0: G(X - 0.40 - out, 1.91 + math.sin(a) * q, cz + math.cos(a) * q)
+    glow.log(face(0, 0), face(0, 0, 0.012), 0.215, 0.215, (0.62, 0.50, 0.28), 24, 0, 1)
+    for k in range(13):
+        b.tube([face(k * math.tau / 13, 0.17, 0.018), face(k * math.tau / 13, 0.20, 0.018)], [0.006, 0.006], 4, DARK)
+    for a, q in ((0.9, 0.16), (2.5, 0.11), (4.4, 0.14)):
+        b.tube([face(0, 0, 0.022), face(a, q, 0.022)], [0.008, 0.004], 4, DARK)
+    glow.log(G(X - 0.345, 0.78, cz), G(X - 0.365, 0.78, cz), 0.085, 0.085, (0.75, 0.42, 0.10), 16, 0, 1)
+    b.tube([G(X - 0.35, 1.50, cz), G(X - 0.35, 0.80, cz)], [0.007, 0.007], 5, BRASS)
+    for z, y, w, h, tone in ((2.05, 1.75, 0.78, 0.56, PAPER), (2.95, 1.95, 0.62, 0.80, (0.20, 0.25, 0.25)), (2.10, 2.42, 0.50, 0.36, (0.30, 0.20, 0.13))):
+        b.box(G(X - 0.06, y - h / 2, z), G(X - 0.06, y + h / 2, z), 0.05, w, BRASS, 2, 0.004)
+        b.box(G(X - 0.09, y - h / 2 + 0.05, z), G(X - 0.09, y + h / 2 - 0.05, z), 0.012, w - 0.10, tone, 2)
+        for k in range(4):  # coasts
+            zz, yy = z - w * 0.3 + k * w * 0.19, y + rnd.uniform(-0.12, 0.12) * h
+            b.tube([G(X - 0.10, yy + math.sin(q * 1.7 + k) * 0.035, zz + q * w * 0.035) for q in range(6)], [0.004] * 6, 4, (0.05, 0.035, 0.025))
+
+    # Two stands for what has a place of its own
+    for x, z in STANDS:
+        b.box(G(x, 0.0, z), G(x, 0.10, z), 0.56, 0.56, STONE, 2, 0.006)
+        b.box(G(x, 0.10, z), G(x, 0.92, z), 0.34, 0.34, shade(STONE, 0.85), 4, 0.006, 0.9)
+        b.box(G(x, 0.92, z), G(x, 1.00, z), 0.50, 0.50, STONE, 2, 0.006)
+        b.tube([G(x + math.cos(q / 20 * math.tau) * 0.20, 1.01, z + math.sin(q / 20 * math.tau) * 0.20) for q in range(21)], [0.012] * 21, 6, BRASS)
+
+
+def camp_jar():
+    """A camp in a jar, the size of two fists. The glass is drawn by the game (src/client/scene/Jar.tsx), which also lights the fire. Its foot is at the origin."""
+    b, rnd = Builder(), random.Random(3)
+    turf, cloth = (0.060, 0.090, 0.030), of("cloth", (0.300, 0.255, 0.180))
+    ball(b, G(0, 0.062, 0), 0.104, turf, rnd, 0.24, 0.25, 6, 18)
+    ball(b, G(0, 0.050, 0), 0.098, (0.075, 0.055, 0.038), rnd, 0.42, 0.15, 6, 16)
+    # The tent, open at the front, and the fire laid before it
+    x0, z0 = -0.030, -0.018
+    for s in (-1, 1):
+        q = [G(x0 + s * 0.042, 0.080, z0 + 0.036), G(x0 + s * 0.042, 0.080, z0 - 0.044), G(x0, 0.146, z0 - 0.040), G(x0, 0.146, z0 + 0.040)]
+        n = (q[1] - q[0]).cross(q[2] - q[0]) * -s
+        b.add(q, [cloth, cloth, shade(cloth, 1.2), shade(cloth, 1.2)], [n] * 4, [(0, 1, 2, 3)])
+    b.add([G(x0 - 0.042, 0.080, z0 - 0.043), G(x0 + 0.042, 0.080, z0 - 0.043), G(x0, 0.146, z0 - 0.040)], [shade(cloth, 0.6)] * 3, [G(0, 0, -1)] * 3, [(0, 1, 2)])
+    for s in (-1, 1):
+        b.tube([G(x0 + s * 0.048, 0.076, z0 + 0.038), G(x0 - s * 0.006, 0.154, z0 + 0.041)], [0.0020, 0.0016], 5, WOOD)
+    for k in range(5):
+        a = k * 1.26
+        b.tube([G(0.040 + math.cos(a) * 0.016, 0.082, 0.032 + math.sin(a) * 0.016), G(0.040, 0.092, 0.032)], [0.0035, 0.0030], 5, WOOD)
+    # A chest, and three pines
+    b.box(G(0.012, 0.090, -0.042), G(0.038, 0.090, -0.036), 0.016, 0.016, SAWN, 1)
+    for x, z, h in ((0.060, -0.024, 0.084), (-0.076, 0.030, 0.056), (0.030, -0.072, 0.066)):
+        b.tube([G(x, 0.072, z), G(x, 0.090, z)], [0.004, 0.003], 5, WOOD)
+        for k in range(3):
+            b.tube([G(x, 0.084 + k * h * 0.26, z), G(x, 0.084 + k * h * 0.26 + h * 0.42, z)], [0.020 - 0.005 * k, 0.001], 8, (0.030, 0.062, 0.030))
+    # A broad cork, tied down, with a tag on the string
+    b.log(G(0, 0.206, 0), G(0, 0.252, 0), 0.080, 0.090, CUT, 20, 0.03, 2)
+    for k in range(2):
+        b.tube([G(math.cos(a) * 0.091, 0.196 + k * 0.008, math.sin(a) * 0.091) for a in [q / 24 * math.tau for q in range(25)]], [0.0042] * 25, 5, ROPE)
+    b.tube([G(0.030, 0.196, 0.087), G(0.036, 0.172, 0.112), G(0.040, 0.150, 0.120)], [0.0018] * 3, 4, ROPE)
+    b.box(G(0.040, 0.152, 0.121), G(0.044, 0.104, 0.124), 0.034, 0.002, PAPER, 1)
+    b.export(OUT, "camp_jar")
 
 
 def courses(b, rnd, at, w, d, y0, y1, color, taper=0.0):
@@ -322,6 +454,16 @@ def flask():
         else:
             b.log(top, top - UP * 0.046, 0.022, 0.016, CUT, 10, 0.05, 1)
         b.export(OUT, name)
+    # What it stands on in the camp: an iron ring on three legs, over a flat stone, with a tin to catch what it spills
+    b, rnd = Builder(), random.Random(9)
+    ball(b, G(0, 0.0, 0), 0.62, of("stone", (0.120, 0.112, 0.102)), rnd, 0.07, 0.12, 6, 22)
+    b.tube(circle(0.37, 0.335, 28), [0.026] * 29, 8, IRON)
+    b.tube(circle(0.30, 0.19, 28), [0.014] * 29, 6, IRON)
+    for k in range(3):
+        a = k * math.tau / 3 + math.pi / 2
+        b.tube([G(math.cos(a) * r, y, math.sin(a) * r) for r, y in ((0.37, 0.36), (0.40, 0.25), (0.37, 0.14), (0.44, 0.05), (0.50, 0.035))], [0.026, 0.026, 0.024, 0.026, 0.034], 8, IRON)
+    b.tube([G(0, 0.05, 0), G(0, 0.055, 0), G(0, 0.11, 0)], [0.17, 0.19, 0.21], 20, pewter)
+    b.export(OUT, "flask_stand")
 
 
 def ship(b, at):
@@ -358,3 +500,5 @@ noise.seed_set(1)
 forge()
 noise.seed_set(1)
 flask()
+noise.seed_set(1)
+camp_jar()

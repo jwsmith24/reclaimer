@@ -227,12 +227,12 @@ export function Rift({ read }: { read: Doing }) {
  * where to, or the mage having just opened it for the first time.
  */
 const doing = (end: Far): Doing => (now) => {
-  const { opening, panel, firstTrip } = uiStore.get();
+  const { opening, panel } = uiStore.get();
   const came = controller.arrivedAt;
   const here = last.end === end;
   const cast = localPlayer()?.cast;
   const going = cast?.targetId === GATES[end] && cast.to;
-  if (end === 'shop' && (opening || firstTrip)) {
+  if (end === 'shop' && opening) {
     const t = opening === 'gate' ? beatTime() - OPENING.waves : opening ? -1 : 60;
     return { far: 'thornwood', awake: t > 0, waking: opening === 'gate' ? Math.min(1, beatTime() / OPENING.waves) : 0, through: t > 0 ? now - t * 1000 : -1e9 };
   }

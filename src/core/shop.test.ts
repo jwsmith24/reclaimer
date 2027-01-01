@@ -138,7 +138,7 @@ describe('an old save', () => {
   it('gives what was still in a crate from the mage', () => {
     load(old({ parcels: ['heartwood', 'darkIron', 'redcap'] }));
     expect(game.state.flags.foundryOpen).toBe(true);
-    expect(p().upgrades).toEqual(expect.arrayContaining(['sturdyPack', 'thirstyFlask']));
+    expect(p().upgrades).toEqual(['sturdyPack']);
     expect(p().bag).toHaveLength(game.cfg.player.bagSlots + 3);
   });
 

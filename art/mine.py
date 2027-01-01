@@ -93,6 +93,85 @@ def facets(b, P, F, color):
         b.add(q, [color((q[0] + q[1] + q[2]) / 3, n.normalized())] * 3, [n] * 3, [(0, 1, 2)])
 
 
+def rock_of(rnd):
+    """The color of bare rock: seams running through it, and earth up to the knee."""
+    def rock(p, n):
+        seam = noise.noise(V((p.x * 0.25, p.y * 0.25, p.z * 1.6)))
+        c = mix(ROCK, SEAM, max(0, min(1, seam * 2.6 - 0.25)))
+        c = mix(c, DIRT, max(0, 0.55 - p.z * 0.9))
+        return shade(c, 0.85 + 0.6 * noise.noise(p * 1.8) + rnd.uniform(-0.10, 0.10) + 0.25 * max(0, n.z))
+
+    return rock
+
+
+def hewn(b, field, box, rock, H=3.7, rows=9):
+    """Walls of rough rock along the line where `field` is nothing, facing the side where it is less. Gives back where they stand."""
+    x0, x1, z0, z1 = box
+    walls = [even(l, 0.42) for l in loops_of(field, x0, x1, z0, z1, 0.3)]
+    for loop in walls:
+        m = len(loop)
+        P = []
+        for i, (x, z) in enumerate(loop):
+            (ax, az), (bx, bz) = loop[i - 1], loop[(i + 1) % m]
+            t = math.hypot(bx - ax, bz - az)
+            nx, nz = (bz - az) / t, -(bx - ax) / t  # one of the two sides; checked below
+            if field(x + nx * 0.2, z + nz * 0.2) < field(x - nx * 0.2, z - nz * 0.2):
+                nx, nz = -nx, -nz
+            top = H * (0.86 + 0.34 * noise.noise(V((x * 0.5, z * 0.5, 9))))
+            for j in range(rows + 1):
+                y = top * j / rows
+                # Undercut at the foot, leaning in overhead, and knocked about by picks
+                lean = 0.10 - 0.55 * (j / rows) ** 2.2
+                rough = 0.42 * noise.noise(V((x * 0.9, z * 0.9, y * 0.9))) + 0.20 * noise.noise(V((x * 2.6, z * 2.6, y * 2.6 + 7)))
+                off = lean + rough * min(1, 0.4 + j * 0.2)
+                if y < 2.1:
+                    off = max(off, -0.12)
+                P.append(G(x + nx * off, y - 0.12, z + nz * off))
+        F = []
+        for i in range(m):
+            for j in range(rows):
+                a, c = i * (rows + 1) + j, ((i + 1) % m) * (rows + 1) + j
+                quad = (a, c, c + 1, a + 1)
+                F += [(quad[0], quad[1], quad[2]), (quad[0], quad[2], quad[3])] if (i + j) % 2 else [(quad[0], quad[1], quad[3]), (quad[1], quad[2], quad[3])]
+        # Faces turn toward the open floor
+        x, z = loop[0]
+        q = [P[i] for i in F[0]]
+        n = (q[1] - q[0]).cross(q[2] - q[0])
+        mid = (q[0] + q[1] + q[2]) / 3
+        if field(mid.x + n.x * 9, -mid.y - n.y * 9) > field(mid.x - n.x * 9, -mid.y + n.y * 9):
+            F = [f[::-1] for f in F]
+        facets(b, P, F, rock)
+    return walls
+
+
+def trodden(b, far, box, gone=lambda x, z: False, rise=lambda x, z: 0.0):
+    """A floor of trodden earth, damp in the hollows, wherever it is not `far` from where feet can go. It is `gone` in places, and can `rise`."""
+    x0, x1, z0, z1 = box
+    step = 0.4
+    nx, nz = round((x1 - x0) / step), round((z1 - z0) / step)
+    ids, P, C, N, F = {}, [], [], [], []
+    high = lambda x, z: 0.035 * noise.noise(V((x * 0.8, z * 0.8, 2))) - 0.02 + 0.10 * max(0, min(1, far(x, z) / 0.7)) + rise(x, z)
+
+    def vert(i, j):
+        if (i, j) not in ids:
+            x, z = x0 + i * step, z0 + j * step
+            ids[i, j] = len(P)
+            P.append(G(x, high(x, z), z))
+            N.append(G(-(high(x + 0.1, z) - high(x - 0.1, z)) * 5, 1, -(high(x, z + 0.1) - high(x, z - 0.1)) * 5))
+            C.append(shade(mix(DIRT, ROCK, max(0, min(1, 0.4 + noise.noise(V((x * 0.6, z * 0.6, 6))) * 1.5))), 0.95 + 0.7 * noise.noise(V((x * 1.9, z * 1.9, 1)))))
+        return ids[i, j]
+
+    for j in range(nz):
+        for i in range(nx):
+            x, z = x0 + (i + 0.5) * step, z0 + (j + 0.5) * step
+            if far(x, z) < 1.7 and not gone(x, z):
+                F.append((vert(i, j), vert(i + 1, j), vert(i + 1, j + 1), vert(i, j + 1)))
+    q = [P[i] for i in F[0]]
+    if (q[1] - q[0]).cross(q[2] - q[0]).z < 0:
+        F = [f[::-1] for f in F]
+    b.add(P, C, N, F)
+
+
 def orb_web(b, rnd, c, u, v, k, spokes=11, rings=6, hole=0.0):
     """A whole web in the plane of u and v, sagging, with some of it gone."""
     D = []
@@ -173,73 +252,10 @@ def interior():
     field = lambda x, z: far(x, z) - 0.72 - 0.26 * noise.noise(V((x * 0.55, z * 0.55, 4)))
     x0, x1 = min(r[0] for r in R) - 3, max(r[1] for r in R) + 3
     z0, z1 = -8, max(r[3] for r in R) + 3
-    rows = 9
-
-    def rock(p, n):
-        seam = noise.noise(V((p.x * 0.25, p.y * 0.25, p.z * 1.6)))
-        c = mix(ROCK, SEAM, max(0, min(1, seam * 2.6 - 0.25)))
-        c = mix(c, DIRT, max(0, 0.55 - p.z * 0.9))
-        return shade(c, 0.85 + 0.6 * noise.noise(p * 1.8) + rnd.uniform(-0.10, 0.10) + 0.25 * max(0, n.z))
-
-    walls = [even(l, 0.42) for l in loops_of(field, x0, x1, z0, z1, 0.3)]
-    for loop in walls:
-        m = len(loop)
-        P = []
-        for i, (x, z) in enumerate(loop):
-            (ax, az), (bx, bz) = loop[i - 1], loop[(i + 1) % m]
-            t = math.hypot(bx - ax, bz - az)
-            nx, nz = (bz - az) / t, -(bx - ax) / t  # one of the two sides; checked below
-            if field(x + nx * 0.2, z + nz * 0.2) < field(x - nx * 0.2, z - nz * 0.2):
-                nx, nz = -nx, -nz
-            top = H * (0.86 + 0.34 * noise.noise(V((x * 0.5, z * 0.5, 9))))
-            for j in range(rows + 1):
-                y = top * j / rows
-                # Undercut at the foot, leaning in overhead, and knocked about by picks
-                lean = 0.10 - 0.55 * (j / rows) ** 2.2
-                rough = 0.42 * noise.noise(V((x * 0.9, z * 0.9, y * 0.9))) + 0.20 * noise.noise(V((x * 2.6, z * 2.6, y * 2.6 + 7)))
-                off = lean + rough * min(1, 0.4 + j * 0.2)
-                if y < 2.1:
-                    off = max(off, -0.12)
-                P.append(G(x + nx * off, y - 0.12, z + nz * off))
-        F = []
-        for i in range(m):
-            for j in range(rows):
-                a, c = i * (rows + 1) + j, ((i + 1) % m) * (rows + 1) + j
-                quad = (a, c, c + 1, a + 1)
-                F += [(quad[0], quad[1], quad[2]), (quad[0], quad[2], quad[3])] if (i + j) % 2 else [(quad[0], quad[1], quad[3]), (quad[1], quad[2], quad[3])]
-        # Faces turn toward the open floor
-        x, z = loop[0]
-        q = [P[i] for i in F[0]]
-        n = (q[1] - q[0]).cross(q[2] - q[0])
-        mid = (q[0] + q[1] + q[2]) / 3
-        if field(mid.x + n.x * 9, -mid.y - n.y * 9) > field(mid.x - n.x * 9, -mid.y + n.y * 9):
-            F = [f[::-1] for f in F]
-        facets(b, P, F, rock)
-
-    # The floor: trodden earth, damp in the hollows
-    step = 0.4
-    nx, nz = round((x1 - x0) / step), round((z1 - z0) / step)
-    ids, P, C, N, F = {}, [], [], [], []
-    high = lambda x, z: 0.035 * noise.noise(V((x * 0.8, z * 0.8, 2))) - 0.02 + 0.10 * max(0, min(1, far(x, z) / 0.7))
-
-    def vert(i, j):
-        if (i, j) not in ids:
-            x, z = x0 + i * step, z0 + j * step
-            ids[i, j] = len(P)
-            P.append(G(x, high(x, z), z))
-            N.append(G(-(high(x + 0.1, z) - high(x - 0.1, z)) * 5, 1, -(high(x, z + 0.1) - high(x, z - 0.1)) * 5))
-            C.append(shade(mix(DIRT, ROCK, max(0, min(1, 0.4 + noise.noise(V((x * 0.6, z * 0.6, 6))) * 1.5))), 0.95 + 0.7 * noise.noise(V((x * 1.9, z * 1.9, 1)))))
-        return ids[i, j]
-
-    for j in range(nz):
-        for i in range(nx):
-            x, z = x0 + (i + 0.5) * step, z0 + (j + 0.5) * step
-            if far(x, z) < 1.7 and not over_pit(x, z):
-                F.append((vert(i, j), vert(i + 1, j), vert(i + 1, j + 1), vert(i, j + 1)))
-    q = [P[i] for i in F[0]]
-    if (q[1] - q[0]).cross(q[2] - q[0]).z < 0:
-        F = [f[::-1] for f in F]
-    b.add(P, C, N, F)
+    rock = rock_of(rnd)
+    box = (x0, x1, z0, z1)
+    walls = hewn(b, field, box, rock, H)
+    trodden(b, far, box, over_pit)
 
     # Down both sides of the chasm, and across its ends, until the light gives out
     DEEP, down = 11.0, 14
@@ -363,27 +379,16 @@ def interior():
         b.tube([o, o + UP * 0.30], [0.13, 0.17], 10, IRON)
         b.tube([o + UP * 0.30, o + UP * 0.04], [0.155, 0.12], 10, shade(IRON, 0.4))
 
-    # Webs: strung across the corners overhead near the entrance, and over everything in the cavern
+    # Webs: across the corners overhead
     for k, (l, r) in enumerate(caps):
         d = (r - l).normalized()
         if k not in (0,):
             s = rnd.choice((0.18, 0.82))
             orb_web(b, rnd, l.lerp(r, s) - UP * 0.35, d, UP, rnd.uniform(0.42, 0.62), 9, 5, 0.1)
-    for (x, z) in posts:
-        near = min(((x2 - x) ** 2 + (z2 - z) ** 2, x2, z2) for l in walls for x2, z2 in l)
-        w = G(near[1], 2.5, near[2])
-        o = G(x, 2.7, z)
-        for k in range(4 if z < 40 else 8):
-            strand(b, o - UP * rnd.uniform(0, 1.9), w + G(rnd.uniform(-1.2, 1.2), rnd.uniform(-1.6, 0.5), rnd.uniform(-1.2, 1.2)), rnd.uniform(0.1, 0.4))
-        if z > 40:
-            u = (w - o)
-            u.z = 0
-            mid = o.lerp(w, 0.5) - UP * 0.7
-            orb_web(b, rnd, mid, u.normalized(), UP, min(1.25, u.length * 0.46), 13, 8)
-    for i in range(0, len(posts) - 1, 2):
-        (x, z), (u, v) = posts[i], posts[i + 1]
-        for _ in range(3 if z < 40 else 7):
-            strand(b, G(x, rnd.uniform(2.2, 3.2), z), G(u, rnd.uniform(2.2, 3.2), v), rnd.uniform(0.2, 0.7))
+    for x, z in posts:  # and one under each head board, but nothing spins on the ogre's side
+        if z < pit[3]:
+            s = rnd.choice((-1, 1))
+            orb_web(b, rnd, G(x + s * 0.38, 2.92, z), G(s, 0, 0), UP, 0.34, 9, 5, 0.1)
     # Silk laid like dirty snow along the foot of the cavern's walls
     for loop in walls:
         for x, z in loop[::2]:

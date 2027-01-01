@@ -9,7 +9,8 @@ const KEY = 'reclaimer.save';
 const ASIDE = 'reclaimer.save.unread';
 /** Which tab's turn it is to save. The last one to begin takes it. */
 const OWNER = 'reclaimer.save.tab';
-const ME = crypto.randomUUID();
+// Not randomUUID, which browsers only offer on localhost and https: the game is also played over the home network.
+const ME = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join('-');
 const EVERY_MS = 5000;
 const SOON_MS = 300;
 const WORTH_KEEPING = new Set<GameEvent['type']>(['itemAdded', 'salvaged', 'equipped', 'notice', 'built', 'upgraded', 'collected', 'waystone', 'skillUp', 'made', 'jobDone', 'died', 'ate', 'travelled']);
@@ -50,6 +51,7 @@ export function play(from: Save | null) {
     }
   }
   if (from) game.load(from);
+  else game.begin();
   saveStatus.set('on');
   try {
     localStorage.setItem(OWNER, ME);
@@ -76,7 +78,7 @@ export function play(from: Save | null) {
 
 /** How far a save has come, in a few words. */
 export function describeSave(s: Save): string {
-  const done = [s.built.includes('forge') ? 'Forge built' : 'Just taken on', s.hero.upgrades.includes('lantern') && 'lantern', s.flags.ogreDefeated && 'ogre defeated'].filter((x) => x !== false);
+  const done = [s.built.includes('forge') ? 'Auto-forge awake' : 'Just taken on', s.hero.upgrades.includes('lantern') && 'lantern', s.flags.ogreDefeated && 'ogre defeated'].filter((x) => x !== false);
   return done.join(', ');
 }
 

@@ -85,7 +85,7 @@ export class Play {
     });
   }
 
-  /** Begins a new game in the mage's shop, with everything in the camp built unless it is about how that comes about. */
+  /** Begins a new game in the artificer's shop, with the camp up and every machine in it awake, unless it is about how that comes about. */
   async start(name = '', from: 'built' | 'cold' = 'built') {
     await this.page.goto('/');
     await this.wake();
@@ -106,11 +106,8 @@ export class Play {
 
   /** From the door of the shop to working there. */
   async takeOn(name = '') {
-    await this.press(this.page.locator('.intro.story'));
-    // Not waiting for him to look up
-    await this.press(this.page.locator('.intro.talk.ready'));
+    await this.press(this.page.locator('.intro .reply').first());
     await this.page.locator('#player-name').fill(name);
-    await this.press(this.page.locator('.intro-sign button'));
     await this.press(this.page.getByRole('button', { name: 'Skip' }));
     await expect(this.page.locator('.intro')).toHaveCount(0);
   }
@@ -148,7 +145,7 @@ export class Play {
   }
 
   /** Stands the hero in front of something, given its kind or its id, with nothing alive to interrupt, then uses it as a player would. */
-  async use(kind: StructureKind | NodeType | 'smelter' | 'forge' | 'stitcher' | 'lathe' | 'nest-hall' | 'bag-1' | 'shop-gate' | 'foundry-gate', verb: string) {
+  async use(kind: StructureKind | NodeType | 'smelter' | 'forge' | 'stitcher' | 'lathe' | 'flask' | 'nest-hall' | 'bag-1' | 'shop-gate' | 'foundry-gate', verb: string) {
     const to = await this.page.evaluate((kind) => {
       const { game } = window.__reclaimer;
       const all = Object.values(game.state.entities);

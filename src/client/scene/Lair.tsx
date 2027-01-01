@@ -1,4 +1,4 @@
-// The goblins' lair: old tombs off the side of the mine (the rooms in art/crypt.py).
+// The goblins' lair: a cave off the side of the mine (art/lair.py).
 // Where everything stands is in lair.json.
 import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
@@ -15,7 +15,7 @@ import { SeeThrough } from './Town';
 const { interior } = config.zone.lair;
 
 const Prop = ({ name, ...props }: { name: string; scale?: number } & Omit<ThreeElements['mesh'], 'scale'>) => (
-  <OwnModel path={`crypt/${name}.glb`} {...props} />
+  <OwnModel path={`lair/${name}.glb`} {...props} />
 );
 
 /** A pair of braziers, sharing one light so there are never too many. Goblins see well enough without, so they are left cold, and catch from the lantern as it comes by. */
@@ -38,7 +38,7 @@ function Braziers({ x, z, side }: { x: number; z: number; side: number }) {
     <group position={[x, 0, z]}>
       {[-1, 1].map((s) => (
         <group key={s} position={[s * side, 0, 0]}>
-          <Prop name="brazier" />
+          <OwnModel path="crypt/brazier.glb" />
           <group ref={(g) => void (flames.current[s < 0 ? 0 : 1] = g)} position={[0, 0.86, 0]} visible={false}>
             <Flames />
           </group>
@@ -52,7 +52,7 @@ function Braziers({ x, z, side }: { x: number; z: number; side: number }) {
 /** How near the lantern has to come for them to catch. */
 const CATCHES = 6.5;
 
-/** An old tomb with its lid on, in front of the seam. What glows round it is the shaman's doing, and goes with him. */
+/** Slabs and bones heaped up in front of the seam. What glows round it is the shaman's doing, and goes with him. */
 function Altar() {
   const { x, z } = interior.altar;
   const light = useRef<THREE.PointLight>(null);
@@ -64,16 +64,13 @@ function Altar() {
   });
   return (
     <group position={[x, 0, z]}>
-      <Prop name="tomb" />
-      <group position={[0, 0.985, 0]}>
-        <Prop name="tomb_lid" />
-      </group>
+      <Prop name="altar" />
       <pointLight ref={light} position={[0, 1.9, 1.2]} color="#a45cf0" distance={9} decay={1.4} />
     </group>
   );
 }
 
-/** A glimmer of the mine, at the top of the stairs. */
+/** A glimmer of the mine, at the top of the slope. */
 function WayOut() {
   const { x, z } = interior.exit;
   return (
@@ -162,16 +159,16 @@ export function LairInterior() {
   const { rooms, pillars, braziers, entry } = interior;
   return (
     <group>
-      <Rooms path="crypt/interior.glb" x={entry.x} />
+      <Rooms path="lair/interior.glb" x={entry.x} />
       <BareFloor x={entry.x} z={28} size={[40, 60]} />
       {/* It was against the door, until somebody had to go out. */}
       {interior.barricade.map(({ look, x, z, yaw }) => (
         <OwnModel key={x} path={`outpost/${look}.glb`} position={[x, 0, z]} rotation={[0, yaw, 0]} />
       ))}
       {[
-        { name: 'arch_wide', z: rooms[1].minZ },
-        { name: 'arch', z: rooms[1].maxZ },
-        { name: 'arch', z: rooms[4].minZ },
+        { name: 'mouth_wide', z: rooms[1].minZ },
+        { name: 'mouth', z: rooms[1].maxZ },
+        { name: 'mouth', z: rooms[4].minZ },
       ].map(({ name, z }, i) => (
         <SeeThrough key={z} size={[4.6, 3.5, 0.8]} position={[entry.x, 0, z]}>
           <Prop name={name} rotation={[0, i === 2 ? Math.PI : 0, 0]} />
@@ -179,7 +176,7 @@ export function LairInterior() {
       ))}
       {pillars.map((p, i) => (
         <SeeThrough key={i} size={[1, p.broken ? 1.6 : 3.6, 1]} position={[p.x, 0, p.z]}>
-          <Prop name={p.broken ? 'pillar_broken' : 'pillar'} rotation={[0.02 * Math.sin(i * 5), i * 1.6, 0.025 * Math.cos(i * 3)]} />
+          <Prop name={p.broken ? 'stump' : 'column'} rotation={[0, i * 1.6, 0]} />
         </SeeThrough>
       ))}
       {braziers.map((b) => (

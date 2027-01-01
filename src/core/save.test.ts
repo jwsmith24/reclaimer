@@ -157,10 +157,10 @@ describe('reading a save', () => {
   });
 
   it('brings one from before dark iron up to date', () => {
-    const { crafting: _, ...xp } = hero(at(START).game).xp;
+    const { xp } = hero(at(START).game);
     const now = at(START).game.save();
     const old = { ...now, version: 7, hero: { ...now.hero, xp: { ...xp, mining: 40, leatherworking: 90 }, equipment: { neck: 'morvaneAmulet' } }, flags: { amuletFound: true }, sent: 5 };
-    expect(readSave(old, cfg)).toMatchObject({ version: SAVE_VERSION, hero: { xp: { mining: 40, crafting: 90 }, equipment: { neck: 'waystone' } } });
+    expect(readSave(old, cfg)).toMatchObject({ version: SAVE_VERSION, hero: { xp: { mining: 40, foraging: 0 }, equipment: { neck: 'waystone' } } });
   });
 
   it('turns a Broad Blade into a Dark Iron Blade, wherever it is', () => {
@@ -181,11 +181,23 @@ describe('reading a save', () => {
     expect(Object.keys(save.dead)).toEqual(['spider-0']);
   });
 
-  it('turns a cauldron into the flask, and keeps the forge', () => {
+  it('keeps the forge from when there was a cauldron, and turns what was made for it into a stopper', () => {
     const now = at(START).game.save();
     const old = { ...now, version: 10, flags: { fireLit: true }, built: ['forge', 'cauldron'], sent: { heartwood: 3 }, hero: { ...now.hero, upgrades: ['darkIronCauldron'], made: ['darkIronCauldron'] } };
-    expect(readSave(old, cfg)).toMatchObject({ built: ['smelter', 'forge'], forgeTier: 3, hero: { upgrades: ['thirstyFlask', 'darkIronStopper'], made: ['darkIronStopper'] } });
+    expect(readSave(old, cfg)).toMatchObject({ built: ['smelter', 'forge'], forgeTier: 3, hero: { upgrades: ['darkIronStopper'], made: ['darkIronStopper'] } });
     expect(readSave({ ...old, built: ['forge'], hero: now.hero }, cfg)).toMatchObject({ hero: { upgrades: [] } });
+  });
+
+  it('turns every Heartwood Axe into an iron one, and gives the handle back', () => {
+    const now = at(START).game.save();
+    const axe = { item: 'heartwoodAxe', count: 1 };
+    const pack = { id: 'bag-1', pos: { x: 0, z: 0 }, items: [axe], droppedAt: 0 };
+    const old = { ...now, version: 20, flags: {}, stash: { heartwoodHandle: 1 }, packs: [pack], hero: { ...now.hero, xp: { ...now.hero.xp, smithing: 90 }, bag: [axe], equipment: { mainHand: 'heartwoodAxe' }, made: ['ironAxe', 'heartwoodAxe'] } };
+    const save = readSave(old, cfg) as Save;
+    expect(save).toMatchObject({ stash: { heartwoodHandle: 4 }, flags: { tools: true, campUp: true, taught: true }, hero: { equipment: { mainHand: 'ironAxe' }, made: ['ironAxe'] } });
+    expect(save.hero.bag[0]).toEqual({ item: 'ironAxe', count: 1 });
+    expect(save.packs[0].items).toEqual([{ item: 'ironAxe', count: 1 }]);
+    expect(Object.keys(save.hero.xp)).not.toContain('smithing');
   });
 
   it('gives back the pelts of every Wolfhide Helmet', () => {

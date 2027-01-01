@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { debugging, config, sendIntent, uiStore, useUi } from '../store';
+import { debugging, config, game, sendIntent, uiStore, useUi } from '../store';
 import { loadProgress } from '../scene/assets';
 import { startSound } from '../audio/music';
 import { describeSave, play, savedWhen, saveStatus, storedSave } from '../save';
@@ -35,12 +35,9 @@ function LoadingOverlay() {
   );
 }
 
-/** How the words before the shop go, in milliseconds: one line after another, all of them for a while, and then away. */
-const STORY = { line: 4200, stays: 1200, fades: 900 };
-
 /**
- * What there is before play: the title, and then either on from where you left off, or into the mage's shop, where he
- * takes you on. Until then no key reaches the game.
+ * What there is before play: the title, and then either on from where you left off, or into the mage's shop, where you
+ * talk. Until then no key reaches the game.
  */
 function Intro() {
   const { done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
@@ -51,14 +48,14 @@ function Intro() {
   const [name, setName] = useState('');
   const [stored] = useState(storedSave);
   const saved = stored && typeof stored === 'object' ? stored : null;
-  const [view, setView] = useState<'title' | 'sure' | 'story' | 'new' | 'code'>('title');
+  const [view, setView] = useState<'title' | 'sure' | 'new' | 'code'>('title');
   const input = useRef<HTMLInputElement>(null);
-  const { before, says, answers, prompt } = config.zone.intro;
-  const opening = useUi((u) => u.opening);
+  const { first, talk, prompt } = config.zone.intro;
+  /** Where the talk has got to. */
+  const [at, setAt] = useState(first);
+  const line = talk[at];
   const ready = useUi((u) => u.shopReady);
   const talking = view === 'new';
-  /** The words are on their way out. */
-  const [told, setTold] = useState(false);
   useEffect(() => {
     if (pressed) return;
     const press = (e: Event) => {
@@ -74,28 +71,22 @@ function Intro() {
     };
   }, [pressed]);
   useEffect(() => {
-    if (talking && !leaving) toBeat('enter');
-  }, [talking, leaving]);
+    if (talking && !leaving) toBeat(talk[first].beat);
+  }, [talking, leaving, talk, first]);
   useEffect(() => {
-    if (talking && ready && !leaving) return comeIn();
+    if (talking && ready && !leaving) comeIn();
   }, [talking, ready, leaving]);
   useEffect(() => {
-    if (view !== 'story') return;
-    const t = setTimeout(told ? () => setView('new') : () => setTold(true), told ? STORY.fades : STORY.line * before.length + STORY.stays);
-    return () => clearTimeout(t);
-  }, [view, told]);
-  useEffect(() => {
     if (!open || leaving) return;
-    if (opening === 'hire') input.current?.focus({ preventScroll: true });
+    if (line.button) input.current?.focus({ preventScroll: true });
     const swallow = (e: KeyboardEvent) => {
-      if (view === 'story' && !e.repeat) setTold(true);
       if (e.target === input.current || (e.target as Element | null)?.closest?.('.intro')) return;
       // The first press has work to do on its way.
       if (pressed) e.stopImmediatePropagation();
     };
     window.addEventListener('keydown', swallow, { capture: true });
     return () => window.removeEventListener('keydown', swallow, { capture: true });
-  }, [open, leaving, pressed, opening, view]);
+  }, [open, leaving, pressed, line, view]);
   useEffect(() => {
     if (!leaving) return;
     const t = setTimeout(() => setOpen(false), 600);
@@ -122,12 +113,9 @@ function Intro() {
     setLeaving(true);
   };
   const begin = () => {
-    setTold(false);
-    setView('story');
-  };
-  const sign = (e: FormEvent) => {
-    e.preventDefault();
-    toBeat('job');
+    // The tools are on the rack, and the camp in its jar, from the moment you come in rather than once you have had your talk.
+    game.begin();
+    setView('new');
   };
   const leave = () => {
     if (leaving) return;
@@ -135,28 +123,28 @@ function Intro() {
     start(null);
     takeOver();
   };
-  const beat = opening === null || opening === 'through' ? 'gate' : opening;
-  const next = { job: () => toBeat('world'), world: () => toBeat('why'), why: () => toBeat('jar'), jar: () => toBeat('axe'), axe: () => toBeat('gate'), gate: () => leave() };
+  const say = (to: string) => {
+    if (!to) return leave();
+    setAt(to);
+    toBeat(talk[to].beat);
+  };
+  const sign = (e: FormEvent) => {
+    e.preventDefault();
+    say('nail');
+  };
   const hero = (s: Save) => s.hero.name || config.player.name;
   return (
     <div
-      className={`intro ${leaving ? 'leaving' : ''} ${talking ? 'talk' : view === 'story' ? `story ${told ? 'told' : ''}` : 'title'} ${ready ? 'ready' : ''}`}
+      className={`intro ${leaving ? 'leaving' : ''} ${talking ? 'talk' : 'title'} ${ready ? 'ready' : ''}`}
       onKeyDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
-      // No need to wait for the rest of it, or for him to look up.
-      onClick={() => {
-        if (view === 'story') setTold(true);
-        else if (talking && ready && beat === 'enter') toBeat('hire');
-      }}
     >
       <div className="intro-card">
-        {talking && beat !== 'enter' && (
-          <>
+        {talking && ready && (
+          <div key={at} className={`intro-said ${line.beat}`}>
             <div className="intro-who">{config.zone.shop.mage.name}</div>
-            <p key={beat} className="intro-line">
-              “{says[beat].replace('{name}', name.trim() || config.player.name)}”
-            </p>
-            {beat === 'hire' ? (
+            <p className="intro-line">“{line.says.replaceAll('{name}', name.trim() || config.player.name)}”</p>
+            {line.button ? (
               <form className="intro-sign" onSubmit={sign}>
                 <div className="intro-sign-row">
                   <input
@@ -171,21 +159,23 @@ function Intro() {
                     spellCheck={false}
                   />
                   <button type="submit" className="primary">
-                    {answers.hire}
+                    {line.button}
                   </button>
                 </div>
               </form>
             ) : (
-              <div key={`${beat} answer`} className={`intro-choices ${beat === 'gate' ? 'waits' : ''}`}>
-                <button className="primary" autoFocus onClick={next[beat]}>
-                  {answers[beat]}
-                </button>
-                <button type="button" className="intro-link" onClick={() => leave()}>
-                  Skip
-                </button>
+              <div className="intro-choices">
+                {line.replies.map((a) => (
+                  <button key={a.say} className="reply" onClick={() => say(a.to)}>
+                    {a.say}
+                  </button>
+                ))}
               </div>
             )}
-          </>
+            <button type="button" className="intro-link intro-skip" onClick={leave}>
+              Skip
+            </button>
+          </div>
         )}
         {view === 'title' && (
           <>
@@ -209,12 +199,6 @@ function Intro() {
             {stored === 'unreadable' && <p className="intro-note">Your old save can’t be read.</p>}
           </>
         )}
-        {view === 'story' &&
-          before.map((l, i) => (
-            <p key={l} className="intro-line" style={{ animationDelay: `${i * STORY.line + 400}ms` }}>
-              {l}
-            </p>
-          ))}
         {view === 'sure' && saved && (
           <>
             <div className="intro-title">New Game</div>

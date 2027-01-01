@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Inside as Roofed } from '../../core/types';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
+import { sinceLid, UNPACK } from './Jar';
 import { localPlayer, uiStore, useGame, useUi, world } from '../store';
 import { Sharpness } from '../sharpness';
 import { LitCharges } from './Powder';
@@ -255,7 +256,7 @@ function OverlaySync() {
 function Contacts() {
   const { scene } = useThree();
   // A game can begin anywhere, and the foundry's ground doesn't show them.
-  const due = useGame((s) => world.zoneAt(localPlayer(s)!.pos) !== 'foundry');
+  const due = useGame((s) => s.flags.campUp && world.zoneAt(localPlayer(s)!.pos) !== 'foundry');
   useEffect(() => {
     if (!due || contacts.version) return;
     const wait = setTimeout(() => {
@@ -265,7 +266,8 @@ function Contacts() {
       // Out of sight of it, nobody has put anything in its place yet.
       above.updateWorldMatrix(true, true);
       void layContacts(standing(above, ['work']), [...trees, ...nodes], (x, z) => world.heightAt(x, z));
-    }, 0);
+      // Once the last of the camp has come down
+    }, Math.max(0, (UNPACK.last + UNPACK.flies - sinceLid()) * 1000 + 100));
     return () => clearTimeout(wait);
   }, [scene, due]);
   return null;

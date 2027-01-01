@@ -145,14 +145,15 @@ export class World {
     this.boxes.push(...zone.shop.solid, ...town.solid);
     this.circles.push({ x: zone.shop.gate.x, z: zone.shop.gate.z, r: RIFT });
     for (const s of zone.structures) {
-      if (s.structure === 'stash') this.circles.push({ x: s.x, z: s.z, r: 0.75 });
-      if (s.structure === 'campfire') this.circles.push({ x: s.x, z: s.z, r: 0.9 });
-      if (s.structure === 'tent') this.circles.push({ x: s.x, z: s.z, r: 1.4 });
-      if (s.structure === 'map') this.circles.push({ x: s.x, z: s.z, r: 1.0 });
+      if (s.structure === 'stash') this.circles.push({ x: s.x, z: s.z, r: 0.75, of: s.id });
+      if (s.structure === 'campfire') this.circles.push({ x: s.x, z: s.z, r: 0.9, of: s.id });
+      if (s.structure === 'tent') this.circles.push({ x: s.x, z: s.z, r: 1.4, of: s.id });
+      if (s.structure === 'map') this.circles.push({ x: s.x, z: s.z, r: 1.0, of: s.id });
     }
     const { interior } = zone.lair;
     this.boxes.push({ ...zone.mine.interior.rockfall.solid, of: 'rockfall' }, zone.mine.interior.foundryDoor.solid);
     this.circles.push({ x: zone.strongbox.x, z: zone.strongbox.z, r: 0.8 });
+    this.circles.push({ x: zone.note.x, z: zone.note.z, r: 0.4 });
     for (const b of interior.barricade) this.circles.push({ x: b.x, z: b.z, r: 0.55 });
     for (const p of interior.pillars) this.circles.push({ x: p.x, z: p.z, r: 0.6 });
     // The foot of a slide is shallow enough to walk on.

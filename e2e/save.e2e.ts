@@ -5,7 +5,7 @@ test('progress is there after closing the page', async ({ play, page }) => {
   await play.start('Ash');
   await play.give([{ item: 'meat', count: 2 }, { item: 'ironBlade', count: 1 }], { wood: 9 });
   await play.use('campfire', 'Cook');
-  await play.press(play.modal.getByRole('button', { name: 'Roast' }));
+  await play.press(play.modal.getByRole('button', { name: 'Roast', exact: true }));
   await play.closeModal();
   await expect.poll(async () => (await play.state()).bag).toContain('roastMeat 1');
   const before = await play.state();

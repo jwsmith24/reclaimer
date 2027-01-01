@@ -9,7 +9,6 @@ import { mulberry32 } from '../../core/world';
 import { config, uiStore, world } from '../store';
 import { modelUrl } from './assets';
 import { clickable, clickGround } from './common';
-import { Flames } from './Fire';
 import { OwnModel } from './Forest';
 import { Machines } from './Machines';
 import { beam, boulder, column, gear, ground, ladle, lava, lavaMaterial, link, Many, pier, plume, rockMaterial, runs, sparks, vault } from './rock';
@@ -292,22 +291,20 @@ const Furnace = () => (
   </>
 );
 
-/** How far behind its front the middle of the building is. */
-const FRONT = 4.5;
+/** How deep they go into the rock. */
+const DEEP = 3;
 
-/** The stone front with the heavy doors in it, the same from either side. `z` is where the front stands, and it looks along `yaw`. */
-export const Doors = ({ x, z, yaw, id }: { x: number; z: number; yaw: number; id: string }) => (
+/** The iron doors, the same from either side. `z` is where the front stands, and it looks along `yaw`. On the cold side, what `glows` behind them shows through the gaps. */
+export const Doors = ({ x, z, yaw, id, glows }: { x: number; z: number; yaw: number; id: string; glows?: boolean }) => (
   <group {...clickable(id, 'interact')}>
-    <SeeThrough size={[8, 5.4, 10]} position={[x - Math.sin(yaw) * FRONT, -0.12, z - Math.cos(yaw) * FRONT]} rotation={[0, yaw, 0]}>
-      <OwnModel path="crypt/crypt.glb" />
-    </SeeThrough>
-    {[-2.9, 2.9].map((side) => (
-      <group key={side} position={[x + Math.cos(yaw) * side + Math.sin(yaw) * 3, -0.05, z - Math.sin(yaw) * side + Math.cos(yaw) * 3]}>
-        <OwnModel path="crypt/brazier.glb" />
-        <group position={[0, 0.95, 0]} scale={0.5}>
-          <Flames />
-        </group>
+    <SeeThrough size={[8.4, 5.5, DEEP]} position={[x - (Math.sin(yaw) * DEEP) / 2, 0, z - (Math.cos(yaw) * DEEP) / 2]} rotation={[0, yaw, 0]}>
+      <group position={[0, 0, DEEP / 2]}>
+        <OwnModel path="foundry/doors.glb" />
+        <mesh position={[0, 2, -0.9]}>
+          <planeGeometry args={[5, 4.1]} />
+          <meshBasicMaterial color={glows ? EMBERS : '#090504'} />
+        </mesh>
       </group>
-    ))}
+    </SeeThrough>
   </group>
 );

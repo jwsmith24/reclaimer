@@ -4,6 +4,7 @@ import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import { config, useGame, world } from '../store';
 import { controller } from '../controller';
+import { drawScrap } from '../scrap';
 import { clickable, smoothing } from './common';
 import { Flames } from './Fire';
 import { ForestModel, OwnModel, Windowed } from './Forest';
@@ -65,9 +66,12 @@ export function OldPines() {
   const { town } = config.zone;
   return (
     <group>
-      {town.trees.map((t) => (
-        <ForestModel key={t.x} name="old_pine_b" position={[t.x, h(t.x, t.z) - 0.1, t.z]} rotation={[0, 2, 0]} />
-      ))}
+      {/* The camera can back into these, and their needles would be as wide as the screen. */}
+      <Windowed.Provider value={true}>
+        {town.trees.map((t) => (
+          <ForestModel key={t.x} name="old_pine_b" position={[t.x, h(t.x, t.z) - 0.1, t.z]} rotation={[0, 2, 0]} />
+        ))}
+      </Windowed.Provider>
     </group>
   );
 }
@@ -95,6 +99,29 @@ function Strongbox() {
   );
 }
 
+/** What the scouts have been drawing, on a stump by their fire, until you pick it up. */
+function ScrapOfPaper() {
+  const { x, z } = config.zone.note;
+  const taken = useGame((s) => s.flags.scoutNote);
+  const paper = useMemo(() => {
+    const g = new THREE.PlaneGeometry(0.5, 0.65, 6, 6).rotateX(-Math.PI / 2);
+    // It has been rolled up, and the corners remember.
+    const at = g.attributes.position;
+    for (let i = 0; i < at.count; i++) at.setY(i, 0.07 * Math.abs(at.getX(i) / 0.25) ** 3 + 0.03 * Math.abs(at.getZ(i) / 0.325) ** 3);
+    g.computeVertexNormals();
+    const map = new THREE.CanvasTexture(drawScrap());
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    return { g, m: new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide }) };
+  }, []);
+  return (
+    <group position={[x, h(x, z), z]}>
+      <ForestModel name="old_stump" scale={0.42} rotation={[0, 1, 0]} />
+      {!taken && <mesh geometry={paper.g} material={paper.m} position={[0, 0.44, 0]} rotation={[0, 2.5, 0]} castShadow {...clickable('note', 'interact')} />}
+    </group>
+  );
+}
+
 /** Where goblins live, and what they leave lying about. */
 export function GoblinCamps() {
   return config.zone.camps.map(({ id, fire, tents, totem }) => (
@@ -110,6 +137,7 @@ export function GoblinCamps() {
         <Tent key={i} name="tent_torn" {...t} />
       ))}
       {totem && <Placed name="totem" {...totem} />}
+      {id === 'clearing' && <ScrapOfPaper />}
       <Placed name="bones" x={fire.x + 2.6} z={fire.z - 2.4} yaw={1} />
       <Placed name="bones" x={fire.x - 3.4} z={fire.z + 1.6} yaw={3.4} scale={0.8} />
       <Placed name="crate_open" x={fire.x + 3.6} z={fire.z + 3.4} yaw={0.4} />

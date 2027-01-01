@@ -1,14 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
-import type { BagSlot, DebugAction, DebugKey, Material, IngotId, PlayerEntity, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
+import type { BagSlot, DebugAction, DebugKey, KeyId, Material, IngotId, PlayerEntity, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
 import { isAmmo, INGOTS, isFood, isGear, isMaterial, isStored, isSupply, isStory, isUpgrade, STORED } from '../../core/types';
-import { canWork, madeAtOnce } from '../../core/skills';
-import { hasEnough, salvageOf, chestInReach, stockOf } from '../../core/interact';
+import { hasEnough, salvageOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { charted, FINDS, goalOf, isExplored, PLACES, useLostPacks, whereabouts } from '../chart';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { controller } from '../controller';
 import { LockIcon } from './icons';
+import { Scrap } from './Scrap';
 import { amountOf, slotProps, type Amount } from './Slots';
 import { foodStat, supplyStat, gearStat, MAT_ICON, MAT_NAME, shortTime, upgradeStat, useFrameNow, partsOf } from './Frames';
 
@@ -28,6 +28,31 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
 
 const close = () => setUi({ panel: null });
 
+/** What the artificer wrote on the tag that is tied to it. Whoever has been using it has read that, and can turn it over again. */
+function Tag({ id }: { id: string }) {
+  const tag = config.zone.structures.find((s) => s.id === id)?.tag;
+  const used = useGame((s) => (id === 'campfire' ? s.flags.cooked && s.flags.taught : id === 'stash' ? Object.values(s.stash).some((n) => n > 0) : !!config.shops[id as ShopId]?.makes.some((w) => localPlayer(s)!.made.includes(w.output))));
+  const [open, setOpen] = useState(!used);
+  if (!tag) return null;
+  if (!open)
+    return (
+      <button className="intro-link tag-turn" onClick={() => setOpen(true)}>
+        Read the tag
+      </button>
+    );
+  return (
+    <div className="tag">
+      <div className="tag-line">
+        <b>Takes</b> {tag.takes}
+      </div>
+      <div className="tag-line">
+        <b>Makes</b> {tag.makes}
+      </div>
+      <p>{tag.note}</p>
+    </div>
+  );
+}
+
 /** Closes a structure panel when the player walks away from it. */
 export function PanelRange() {
   useEffect(() => {
@@ -37,9 +62,8 @@ export function PanelRange() {
       const p = localPlayer(s);
       if (!ui.panel || !s || !p) return;
       const st = s.entities[ui.panel.structureId];
-      // The flask comes along.
       // Nobody goes on talking to somebody who walks away.
-      if (ui.panel.structureId !== 'flask' && (!st || dist(st.pos, p.pos) > (ui.panel.kind === 'talk' ? 4.5 : 9))) setUi({ panel: null });
+      if (!st || dist(st.pos, p.pos) > (ui.panel.kind === 'talk' ? 4.5 : 9)) setUi({ panel: null });
     }, 250);
     return () => clearInterval(t);
   }, []);
@@ -132,7 +156,7 @@ function StashPanel() {
   };
   return (
     <Modal title="Your Chest" onClose={close}>
-      <p className="flavor">What you store here is safe when you die. Crafting and building can use it too.</p>
+      <Tag id="stash" />
       <div className="chest">
         {STORED.map((m) => {
           const stack = stash[m] ? { item: m, count: stash[m] } : null;
@@ -184,109 +208,134 @@ function StashPanel() {
   );
 }
 
-const statOf = (g: Wares, p: PlayerEntity) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? supplyStat(g, p) : g === 'lanternFrame' ? 'It wants the artificer’s lens' : isAmmo(g) && g !== 'arrow' ? config.items.ammo[g].description : g === 'silkRope' ? 'For a grappling hook' : g === 'woodenHandle' ? 'For blades, axes and pickaxes' : g === 'heartwoodHandle' ? 'For the best blades and axes' : null);
+const statOf = (g: Wares, p: PlayerEntity) => (isUpgrade(g) ? upgradeStat(g) : isGear(g) ? gearStat(g) : isFood(g) ? foodStat(g) : isSupply(g) ? supplyStat(g, p) : g === 'lanternFrame' ? 'It wants the artificer’s lens' : isAmmo(g) && g !== 'arrow' ? config.items.ammo[g].description : g === 'silkRope' ? 'For a grappling hook' : g === 'woodenHandle' ? 'For iron blades, axes and pickaxes' : g === 'heartwoodHandle' ? 'Dark iron tools want nothing less' : null);
+
+type Input = [Material, number][];
+/** Worn or carried. What is lost with a pack loses its tick, since it wants making again. */
+const has = (p: PlayerEntity, g: Wares) => (isUpgrade(g) ? p.upgrades.includes(g) : isGear(g) ? Object.values(p.equipment).includes(g) || p.bag.some((x) => x?.item === g) : isStory(g) && p.bag.some((x) => x?.item === g));
+
+/** Something that can be made, and how near that is. */
+interface Offer {
+  output: Wares;
+  count?: number;
+  input: Partial<Record<Material, number>>;
+  takes?: KeyId[];
+  state: 'ready' | 'short' | 'locked' | 'owned';
+  tier?: number;
+}
+
+/** What is being looked at. It opens on the best of what can be made now. */
+function useChosen(offers: Offer[]) {
+  const [output, choose] = useState(() => ([...offers].reverse().find((o) => o.state === 'ready') ?? offers.find((o) => o.state === 'short') ?? offers[0]).output);
+  return [offers.find((o) => o.output === output)!, choose] as const;
+}
+
+/** What it takes, each with how much there is of it. */
+function Needs({ input, takes = [] }: { input: Partial<Record<Material, number>>; takes?: KeyId[] }) {
+  const s = useGame((x) => x);
+  const p = localPlayer(s)!;
+  return (
+    <ul className="ware-cost">
+      {takes.map((k) => (
+        <li key={k} className={has(p, k) ? 'ok' : 'short'}>
+          <span className="ware-icon">{MAT_ICON[k]}</span>
+          <span>{MAT_NAME[k]}</span>
+          <span className="dim">{has(p, k) ? 'you have it' : k === 'lens' ? 'in the strongbox by the mine' : 'made here'}</span>
+        </li>
+      ))}
+      {(Object.entries(input) as Input).map(([m, need]) => {
+        const have = stockOf(s, p, m);
+        return (
+          <li key={m} className={have >= need ? 'ok' : 'short'}>
+            <span className="ware-icon">{MAT_ICON[m]}</span>
+            <span>
+              {need} {MAT_NAME[m]}
+            </span>
+            <span className="dim">you have {have}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** The same for every machine: all it makes, side by side, and under them the one that is picked, what it takes, and the button. */
+function Workbench({ offers, chosen, choose, children }: { offers: Offer[]; chosen: Offer; choose: (w: Wares) => void; children: ReactNode }) {
+  const p = useGame((s) => localPlayer(s)!);
+  const { output, count = 1, state } = chosen;
+  return (
+    <>
+      <div className="wares">
+        {offers.map((o) => (
+          <button key={o.output} className={`ware ${o.state} ${o.output === output ? 'on' : ''}`} aria-pressed={o.output === output} onClick={() => choose(o.output)}>
+            <span className="ware-icon">{MAT_ICON[o.output]}</span>
+            <span className="ware-name">{MAT_NAME[o.output]}</span>
+            {o.state === 'locked' && (
+              <span className="ware-note">
+                <LockIcon /> {o.tier}
+              </span>
+            )}
+            {o.state !== 'locked' && has(p, o.output) && (
+              <span className="ware-note" aria-label="You have this">
+                ✓
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      <div className="ware-shown">
+        <div className="ware-head">
+          <span className="ware-icon">{MAT_ICON[output]}</span>
+          <div>
+            <div className="ware-title">
+              {MAT_NAME[output]}
+              {count > 1 && ` ×${count}`}
+            </div>
+            <div className="ware-stat">{statOf(output, p)}</div>
+          </div>
+        </div>
+        <Needs input={chosen.input} takes={state === 'owned' ? [] : chosen.takes} />
+        <div className="ware-foot">{children}</div>
+      </div>
+    </>
+  );
+}
 
 /** What can be made here, one thing at a time, and what can be broken down. */
 function ShopPanel({ id }: { id: ShopId }) {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
   const shop = config.shops[id];
-  const { makes } = shop;
-  const { name: skillName } = config.skills.skills[shop.skill];
-  const chest = chestInReach(p, id, world);
-  /** Worn or carried. What is lost with a pack loses its tick, since it wants making again. */
-  const has = (g: Wares) => (isUpgrade(g) ? p.upgrades.includes(g) : isGear(g) ? Object.values(p.equipment).includes(g) || p.bag.some((x) => x?.item === g) : isStory(g) && p.bag.some((x) => x?.item === g));
-  const stateOf = (w: WareConfig) => {
+  const stateOf = (w: WareConfig): Offer['state'] => {
     // Upgrades are one of a kind.
     if (hasEnough(p, w.output)) return 'owned';
-    if ((w.tier ?? 1) > s.forgeTier || !canWork(p, shop, w, config)) return 'locked';
-    return (w.takes ?? []).every(has) && Object.entries(w.input).every(([m, n]) => stockOf(s, p, m as Material, chest) >= n) ? 'ready' : 'short';
+    if ((w.tier ?? 1) > s.forgeTier) return 'locked';
+    return (w.takes ?? []).every((k) => has(p, k)) && (Object.entries(w.input) as Input).every(([m, n]) => stockOf(s, p, m) >= n) ? 'ready' : 'short';
   };
-  // Opens on the best of what can be made now.
-  const [chosen, choose] = useState(() => ([...makes].reverse().find((w) => stateOf(w) === 'ready') ?? makes.find((w) => stateOf(w) === 'short') ?? makes[0]).output);
-  const w = makes.find((x) => x.output === chosen)!;
-  const state = stateOf(w);
-  const count = madeAtOnce(p, shop.skill, w, config);
-  const first = !p.made.includes(chosen);
+  const offers = shop.makes.map((w) => ({ ...w, state: stateOf(w) }));
+  const [w, choose] = useChosen(offers);
+  const { state, output } = w;
   const verb = id === 'flask' ? 'Brew' : 'Make';
   return (
     <Modal title={shop.name} onClose={close} wide>
-      {id === 'flask' && <p className="flavor">{chest ? 'It sloshes hopefully.' : 'It sloshes hopefully. Out here it can only drink what is in your bag.'}</p>}
-      <div className="wares">
-        {makes.map((x) => {
-          const is = stateOf(x);
-          return (
-            <button key={x.output} className={`ware ${is} ${x.output === chosen ? 'on' : ''}`} aria-pressed={x.output === chosen} onClick={() => choose(x.output)}>
-              <span className="ware-icon">{MAT_ICON[x.output]}</span>
-              <span className="ware-name">{MAT_NAME[x.output]}</span>
-              {is === 'locked' && (
-                <span className="ware-note">
-                  <LockIcon /> {x.tier ?? x.level}
-                </span>
-              )}
-              {is !== 'locked' && has(x.output) && (
-                <span className="ware-note" aria-label="You have this">
-                  ✓
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-      <div className="ware-shown">
-        <div className="ware-head">
-          <span className="ware-icon">{MAT_ICON[chosen]}</span>
-          <div>
-            <div className="ware-title">
-              {MAT_NAME[chosen]}
-              {count > 1 && ` ×${count}`}
-            </div>
-            <div className="ware-stat">{statOf(chosen, p)}</div>
-          </div>
-        </div>
-        <ul className="ware-cost">
-          {state !== 'owned' &&
-            w.takes?.map((k) => (
-              <li key={k} className={has(k) ? 'ok' : 'short'}>
-                <span className="ware-icon">{MAT_ICON[k]}</span>
-                <span>{MAT_NAME[k]}</span>
-                <span className="dim">{has(k) ? 'you have it' : k === 'lens' ? 'in the strongbox by the mine' : 'made here'}</span>
-              </li>
-            ))}
-          {(Object.entries(w.input) as [Material, number][]).map(([m, need]) => {
-            const have = stockOf(s, p, m, chest);
-            return (
-              <li key={m} className={have >= need ? 'ok' : 'short'}>
-                <span className="ware-icon">{MAT_ICON[m]}</span>
-                <span>
-                  {need} {MAT_NAME[m]}
-                </span>
-                <span className="dim">you have {have}</span>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="ware-foot">
-          <span className={first ? 'ware-xp first' : 'ware-xp'}>
-            +{w.xp * (first ? config.skills.firstTimeMultiplier : 1)} {skillName} XP{first && ', first time bonus'}
-          </span>
-          <button
-            className="primary"
-            disabled={state !== 'ready'}
-            aria-label={`${verb} ${MAT_NAME[chosen]}`}
-            onClick={() => {
-              // Out of the way, to see it made.
-              const start = () => sendIntent({ type: 'order', shop: id, output: chosen });
-              const at = config.zone.structures.find((x) => x.id === id)?.work?.stand;
-              if (at) controller.goTo({ at, then: start });
-              else start();
-              close();
-            }}
-          >
-            {state === 'owned' ? 'Owned' : state === 'locked' ? (w.tier ? `Needs tier ${w.tier}` : `Requires ${skillName} ${w.level}`) : state === 'short' ? w.takes ? 'Something is missing' : 'Need more materials' : has(chosen) ? `${verb} another` : verb}
-          </button>
-        </div>
-      </div>
+      <Tag id={id} />
+      <Workbench offers={offers} chosen={w} choose={choose}>
+        <button
+          className="primary"
+          disabled={state !== 'ready'}
+          aria-label={`${verb} ${MAT_NAME[output]}`}
+          onClick={() => {
+            // Out of the way, to see it made.
+            const start = () => sendIntent({ type: 'order', shop: id, output });
+            const at = config.zone.structures.find((x) => x.id === id)?.work?.stand;
+            if (at) controller.goTo({ at, then: start });
+            else start();
+            close();
+          }}
+        >
+          {state === 'owned' ? 'Owned' : state === 'locked' ? `Needs tier ${w.tier}` : state === 'short' ? (w.takes ? 'Something is missing' : 'Need more materials') : has(p, output) ? `${verb} another` : verb}
+        </button>
+      </Workbench>
       {shop.tiers && <TierUpgrade shop={id} />}
       <SalvageList shop={id} />
     </Modal>
@@ -326,39 +375,32 @@ function SmelterPanel() {
   const waiting = INGOTS.reduce((n, i) => n + queue[i], 0);
   const done = INGOTS.filter((i) => ready[i]);
   const left = waiting ? Math.max(0, Math.ceil((s.smelter.nextAt - Date.now()) / 1000 + (waiting - 1) * shop.seconds!)) : 0;
+  const mostOf = (w: WareConfig) => Math.min(...(Object.entries(w.input) as Input).map(([m, n]) => Math.floor(stockOf(s, p, m) / n)));
+  const offers = shop.makes.map((w) => ({ ...w, state: mostOf(w) ? ('ready' as const) : ('short' as const) }));
+  const [w, choose] = useChosen(offers);
+  const most = mostOf(w);
+  const smelt = (count: number) => sendIntent({ type: 'smelt', output: w.output as IngotId, count });
   return (
-    <Modal title={shop.name} onClose={close}>
-      <p className="flavor">{waiting ? `${waiting} ${waiting > 1 ? 'ingots' : 'ingot'} to go, ${shortTime(left * 1000)} left.` : 'It is warm, and would like some ore.'}</p>
-      {shop.makes.map((w) => {
-        const [[m, each]] = Object.entries(w.input) as [Material, number][];
-        const most = Math.floor(stockOf(s, p, m) / each);
-        const output = w.output as IngotId;
-        const smelt = (count: number) => sendIntent({ type: 'smelt', output, count });
-        return (
-          <div key={output} className="stash-row">
-            <span className="stash-icon">{MAT_ICON[output]}</span>
-            <span className="stash-name">
-              {MAT_NAME[output]}
-              <span className="hint salvage-parts">
-                {each} {MAT_NAME[m]} each, you have {stockOf(s, p, m)}
-              </span>
-            </span>
-            <span className="stash-actions">
-              <button disabled={!most} aria-label={`Smelt one ${MAT_NAME[output]}`} onClick={() => smelt(1)}>
-                One
-              </button>
-              <button disabled={!most} aria-label={`Smelt every ${MAT_NAME[output]}`} onClick={() => smelt(most)}>
-                All{most > 1 && ` ${most}`}
-              </button>
-            </span>
-          </div>
-        );
-      })}
-      <button className="primary" disabled={!done.length} onClick={() => sendIntent({ type: 'collect' })}>
-        {done.length ? `Collect ${done.map((i) => `${ready[i]} ${MAT_NAME[i]}`).join(', ')}` : 'Nothing to collect yet'}
-      </button>
+    <Modal title={shop.name} onClose={close} wide>
+      <Tag id="smelter" />
+      <Workbench offers={offers} chosen={w} choose={choose}>
+        <button disabled={!most} aria-label={`Smelt one ${MAT_NAME[w.output]}`} onClick={() => smelt(1)}>
+          Smelt one
+        </button>
+        <button className="primary" disabled={!most} aria-label={`Smelt every ${MAT_NAME[w.output]}`} onClick={() => smelt(most)}>
+          {most ? `Smelt all ${most}` : 'Need more ore'}
+        </button>
+      </Workbench>
+      <div className="tier-up">
+        <div className="wo-title">In the fire</div>
+        <div className="row">
+          <span className="hint">{waiting ? `${waiting} ${waiting > 1 ? 'ingots' : 'ingot'} to go, ${shortTime(left * 1000)} left. It works while you are out.` : done.length ? 'All done.' : 'Nothing. It is warm, and would like some ore.'}</span>
+          <button className="primary" disabled={!done.length} onClick={() => sendIntent({ type: 'collect' })}>
+            {done.length ? `Collect ${done.map((i) => `${ready[i]} ${MAT_NAME[i]}`).join(', ')}` : 'Nothing to collect yet'}
+          </button>
+        </div>
+      </div>
       <SalvageList shop="smelter" />
-      <p className="hint">It works while you are out. What you collect goes in your chest.</p>
     </Modal>
   );
 }
@@ -370,6 +412,7 @@ function MapTablePanel() {
   const packs = useLostPacks();
   return (
     <Modal title="Map Table" onClose={close}>
+      <Tag id="map" />
       <div className="survey">
         <div className="bar wo">
           <div className="bar-fill" style={{ width: `${charted(map) * 100}%` }} />
@@ -450,39 +493,27 @@ function LootPanel({ sourceIds }: { sourceIds: string[] }) {
 function CampfirePanel() {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
+  const offers = config.items.campfireRecipes.map((r) => ({
+    output: r.output as Wares,
+    count: r.count,
+    input: r.cost,
+    state: (Object.entries(r.cost) as Input).every(([m, n]) => stockOf(s, p, m) >= n) ? ('ready' as const) : ('short' as const),
+  }));
+  const [w, choose] = useChosen(offers);
+  const { output, verb } = config.items.campfireRecipes.find((r) => r.output === w.output)!;
   return (
-    <Modal title="Hearth" onClose={close}>
-      <p className="flavor">You heal while you are in the shop.</p>
-      {config.items.campfireRecipes.map((r) => {
-        const short = (Object.entries(r.cost) as [Material, number][]).find(([m, n]) => stockOf(s, p, m) < n)?.[0];
-        return (
-          <div key={r.output} className="craft-row">
-            <span className="loot-icon">{MAT_ICON[r.output]}</span>
-            <div className="craft-info">
-              <div className="loot-name">
-                {MAT_NAME[r.output]}
-                {r.count > 1 && ` ×${r.count}`}
-              </div>
-              <div className="hint">
-                {isGear(r.output) && <>{gearStat(r.output)} · </>}
-                {isFood(r.output) && <div>{foodStat(r.output)}</div>}
-                <Cost cost={r.cost} />
-              </div>
-            </div>
-            <span data-tip={short && `Not enough ${MAT_NAME[short].toLowerCase()}`}>
-              <button className="primary" disabled={!!short} onClick={() => sendIntent({ type: 'craft', item: r.output })}>
-                {r.verb}
-              </button>
-            </span>
-          </div>
-        );
-      })}
-      <p className="hint">Uses materials from your bag and your chest.</p>
+    <Modal title="Cookpot" onClose={close} wide>
+      <Tag id="campfire" />
+      <Workbench offers={offers} chosen={w} choose={choose}>
+        <button className="primary" disabled={w.state !== 'ready'} onClick={() => sendIntent({ type: 'craft', item: output })}>
+          {w.state === 'ready' ? verb : 'Need more ingredients'}
+        </button>
+      </Workbench>
     </Modal>
   );
 }
 
-/** Something in the camp to be built. */
+/** A machine that is still cold, and what it takes to wake it. */
 function SitePanel({ id }: { id: string }) {
   const s = useGame((x) => x);
   const p = localPlayer(s)!;
@@ -490,11 +521,13 @@ function SitePanel({ id }: { id: string }) {
   const { cost, does } = build!;
   const short = Object.entries(cost).some(([m, n]) => stockOf(s, p, m as Material) < n);
   return (
-    <Modal title={name} onClose={close}>
-      <p className="flavor">{does}</p>
-      <div className="row">
-        <Cost cost={cost} />
-      </div>
+    <Modal title={name} onClose={close} wide>
+      <Tag id={id} />
+      <div className="ware-shown">
+        <div className="ware-title">It’s cold</div>
+        <div className="ware-stat">{does}</div>
+        <Needs input={cost} />
+        <div className="ware-foot">
       <button
         className="primary"
         disabled={short}
@@ -503,8 +536,10 @@ function SitePanel({ id }: { id: string }) {
           close();
         }}
       >
-        Build
+        {short ? 'Need more materials' : 'Feed it'}
       </button>
+        </div>
+      </div>
     </Modal>
   );
 }
@@ -550,6 +585,7 @@ export function StructurePanels() {
   if (panel.kind === 'campfire') return <CampfirePanel />;
   if (panel.kind === 'site') return <SitePanel id={panel.structureId} />;
   if (panel.kind === 'gate') return <GatePanel />;
+  if (panel.kind === 'note') return <Scrap />;
   if (panel.kind === 'map') return <MapTablePanel />;
   if (panel.kind === 'shop' && panel.structureId === 'smelter') return <SmelterPanel />;
   if (panel.kind === 'shop') return <ShopPanel key={panel.structureId} id={panel.structureId as ShopId} />;
@@ -737,7 +773,7 @@ export function HexMap() {
             </g>
           );
         })}
-        {goal && !away && (
+        {goal && !goal.unsaid && !away && (
           <g className="goal-mark" transform={`translate(${onMap(goal.at).x} ${onMap(goal.at).y})`}>
             <GoalMark />
           </g>
@@ -756,7 +792,7 @@ export function HexMap() {
               {label}
             </span>
           ))}
-          {goal && !away && (
+          {goal && !goal.unsaid && !away && (
             <span>
               <svg viewBox="-10 -10 20 20">
                 <GoalMark />
@@ -793,7 +829,7 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
   [
     'Give',
     [
-      ['Materials, fishing rod and flask', { kind: 'giveMaterials' }],
+      ['Materials and a fishing rod', { kind: 'giveMaterials' }],
       ['+100 to every skill', { kind: 'giveXp' }],
       ['Iron axe and pickaxe', { kind: 'giveTools', metal: 'iron' }],
       ['Dark iron axe and pickaxe', { kind: 'giveTools', metal: 'darkIron' }],
@@ -980,7 +1016,7 @@ export function HelpPanel() {
           ))}
         </tbody>
       </table>
-      <p className="hint">The shop is safe, and you heal there.</p>
+      <p className="hint">Your camp and the shop are safe, and you heal there.</p>
     </div>
   );
 }

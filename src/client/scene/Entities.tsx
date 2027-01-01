@@ -17,7 +17,6 @@ import { Glowcaps } from './Mine';
 import { useGltf } from './assets';
 import { heapOf, loosePieces, oreIn, oreLook, spentOf, type OreKind } from './ore';
 import { nodeTurn } from './Work';
-import { FlaskAtWork } from './Flask';
 import { useLantern } from './CarriedLantern';
 import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, ROD_END, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
 import { poseFace } from './face';
@@ -81,7 +80,8 @@ function laboring(p: PlayerEntity): Labor | null {
   const c = p.cast;
   if (c?.kind !== 'gather') return null;
   if (c.fishing) return 'fish';
-  if (c.blows) return c.blows.kind;
+  // The machines do their own work. You stand by and watch.
+  if (c.blows) return c.blows.kind === 'chop' || c.blows.kind === 'mine' ? c.blows.kind : null;
   const n = c.targetId ? get(c.targetId) : undefined;
   if (n?.type === 'structure' && n.structure === 'job') return 'pick';
   return n?.type === 'node' ? 'pick' : null;
@@ -154,7 +154,6 @@ function PlayerModel({ id }: { id: string }) {
   const rig = useRig('hero.glb');
   const shadow = useMemo(contactShadow, []);
   const arrow = useArrow();
-  const flask = useRef<THREE.Group>(null);
   const { lantern, float: floats } = useLantern();
   const glow = useRef<THREE.Mesh>(null);
   const track = useRef({ x: controller.pos.x, z: controller.pos.z, stride: 0, pace: 0, walk: 0, going: false, settingOff: false, setOffStride: 0, stoppedAt: -1e9, kneltAt: -1e9, leftAhead: false, heading: 0, course: 0, bank: 0, fightAt: -1e9, drawn: false, draw: 0, bow: 0, useBow: false, wielding: 'blade' as Wielded, castAt: 0, fetching: false, byHand: false, facing: false, swingAt: -1e9, seenSwingAt: -1e9, swings: 0, lastSwing: {} as Record<string, Swing>, swing: null as HeroMotion['swing'], beat: 0, lit: false });
@@ -299,7 +298,7 @@ function PlayerModel({ id }: { id: string }) {
       draw: m.draw,
       bow: m.bow,
       pulled: stringHeld(aim),
-      holding: gather === 'fish' ? 'rod' : gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather === 'forge' || gather === 'build' ? 'hammer' : gather || bandaging || push !== null ? 'nothing' : undefined,
+      holding: gather === 'fish' ? 'rod' : gather === 'chop' ? 'axe' : gather === 'mine' ? 'pickaxe' : gather || bandaging || push !== null ? 'nothing' : undefined,
     });
     const float = poseHero(
       rig,
@@ -361,11 +360,6 @@ function PlayerModel({ id }: { id: string }) {
       arrow.lookAt(rig.point('hand_l', BOW_HAND, nockTo));
     }
     floats(dt, p.upgrades.includes('lantern'));
-    if (flask.current) {
-      flask.current.visible = gather === 'brew';
-      if (flask.current.visible) flask.current.position.addVectors(rig.point('hand_r', STRING_HAND, nockTo), rig.point('hand_l', BOW_HAND, flask.current.position)).multiplyScalar(0.5);
-      flask.current.rotation.y = controller.yaw;
-    }
     if (gather === 'fish') rig.point('hand_r', ROD_END, rodTip);
     // The waystone at work: a ring of light opens around the hero, and takes them.
     const leaving = p.cast?.ability === 'waystone' ? castProgress(p.cast) : 0;
@@ -383,9 +377,6 @@ function PlayerModel({ id }: { id: string }) {
     <>
     <primitive object={arrow} />
     <primitive object={lantern} />
-      <group ref={flask} visible={false}>
-        <FlaskAtWork />
-      </group>
     <group ref={group}>
       <primitive object={shadow} />
       <mesh ref={glow} position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false} raycast={() => null}>
@@ -632,18 +623,19 @@ function EnemyModel({ id }: { id: string }) {
     g.position.copy(pos.current);
     g.rotation.y = yaw.current;
     overlay.setPosition(id, pos.current.x, pos.current.y, pos.current.z);
+    const dead = e.state === 'dead';
+    const step = jumped ? 0 : Math.hypot(pos.current.x - fromX, pos.current.z - fromZ);
+    if (dt > 0) m.speed += (step / dt - m.speed) * smoothing(dt, 8);
+    const steps = Math.floor(m.stride * 2);
+    m.stride += step / kind.stride(m.speed);
+    // Heard from further off than he is seen
+    if (kind.heavy && !dead && Math.floor(m.stride * 2) > steps) heavyStep(e);
     // Lost in the mist: nothing to draw or pose. The camera trails up to 30 m behind the player.
     g.visible = Math.hypot(pos.current.x - controller.pos.x, pos.current.z - controller.pos.z) < MIST_END + 5;
     if (!g.visible) return rig.show(false, false);
 
     const a = animOf(id);
     const now = performance.now() - sinceFrame();
-    const dead = e.state === 'dead';
-    const step = jumped ? 0 : Math.hypot(pos.current.x - fromX, pos.current.z - fromZ);
-    if (dt > 0) m.speed += (step / dt - m.speed) * smoothing(dt, 8);
-    const steps = Math.floor(m.stride * 2);
-    m.stride += step / kind.stride(m.speed);
-    if (kind.heavy && !dead && Math.floor(m.stride * 2) > steps) heavyStep(e.pos);
     if (a.swingAt > m.swingAt) {
       m.swingAt = a.swingAt;
       m.swings++;

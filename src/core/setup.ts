@@ -81,7 +81,7 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     wielding: 'blade',
     quiver: 0,
     upgrades: [],
-    xp: { woodcutting: 0, mining: 0, smithing: 0, crafting: 0, alchemy: 0, fishing: 0, blade: 0, archery: 0 },
+    xp: { woodcutting: 0, mining: 0, foraging: 0, fishing: 0, blade: 0, archery: 0 },
     made: [],
     auras: [],
     deaths: 0,
@@ -116,6 +116,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   const place = (id: string, structure: StructureKind, at: { x: number; z: number; name: string }) =>
     add({ id, type: 'structure', structure, name: at.name, pos: { x: at.x, z: at.z } }) as StructureEntity;
   place('strongbox', 'strongbox', zone.strongbox);
+  place('note', 'note', zone.note);
   place('powder', 'powder', zone.powder);
   place('mine-door', 'mineDoor', mine.door);
   place('mine-exit', 'mineExit', mine.interior.exit);
@@ -126,6 +127,8 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
   place('chasm-far', 'chasm', { ...chasm.far, name: chasm.name });
   place('rockfall', 'rockfall', rockfall);
   place('mage', 'mage', zone.shop.mage);
+  place('rack', 'rack', zone.shop.rack).spent = true;
+  place('jar', 'jar', zone.jar).spent = true;
   const { shift, door, nodes: veins, skeletons, golem } = zone.foundry;
   place('foundry-door', 'foundryDoor', mine.interior.foundryDoor);
   place('foundry-exit', 'foundryExit', { ...door, x: door.x + shift.x, z: door.z + shift.z });
@@ -188,7 +191,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
       rows,
       explored: Array.from({ length: cols * rows }, () => 0),
     },
-    flags: { ogreDefeated: false, strongboxOpened: false, foundryOpen: false, foundrySeen: false, powderTaken: false, tunnelOpen: false, scoutNote: false, drawing: false, barred: false, edge: false },
+    flags: { ogreDefeated: false, strongboxOpened: false, foundryOpen: false, foundrySeen: false, powderTaken: false, tunnelOpen: false, scoutNote: false, drawing: false, barred: false, edge: false, tools: true, campUp: true, cooked: true, taught: true },
     lit: [],
     smelter: { queue: { ironIngot: 0, darkIronIngot: 0 }, ready: { ironIngot: 0, darkIronIngot: 0 }, nextAt: 0 },
     forgeTier: 1,

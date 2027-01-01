@@ -310,6 +310,7 @@
     },
     "spider": {
       "name": "Mine Spider",
+      "inTheDark": { "damage": 2.5, "speed": 1.4, "notices": 1.7, "feels": 0.4 },
       "health": 150,
       "xp": 20,
       "damageMin": 19,
@@ -320,7 +321,7 @@
       "attackRange": 1.5,
       "aggroRadius": 7.5,
       "leashDistance": 26,
-      "respawnSeconds": 240,
+      "respawnSeconds": 720,
       "wanderRadius": 0,
       "riseSeconds": 1,
       "loot": [

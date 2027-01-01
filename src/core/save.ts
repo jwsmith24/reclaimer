@@ -7,7 +7,7 @@ import { ABILITY_ORDER, EQUIP_SLOTS, FOODS, INGOTS, isAmmo, isGear, isRelic, isS
 import type { AbilityId, BagEntity, BagSlot, EquipSlot, FoodId, GameState, GearId, ItemId, PlayerEntity, SkillId, Stats, UpgradeId, Vec2, Wares } from './types';
 
 /** Raise this when the shape changes, and teach `UPGRADE` to turn the last shape into the new one. */
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 /**
  * By version: turns a save of that version into the next. Up to 6 the camp was already standing, there was nothing to
  * learn and nobody had ordered anything, and there is no making this game of that. In 7, Crafting was
@@ -28,8 +28,7 @@ const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, u
     const flags = old.flags as Record<string, unknown> | undefined;
     const now = { ...old, flags: { ...flags, campUp: flags?.fireLit === true || arr(old.built).length > 0 } };
     const next = JSON.parse(JSON.stringify(now).replaceAll('"darkIronCauldron"', '"darkIronStopper"'));
-    if (!arr(old.built).includes('cauldron')) return next;
-    return { ...next, sent: { ...next.sent, redcap: 3 }, hero: { ...next.hero, upgrades: [...arr(next.hero.upgrades), 'thirstyFlask'] } };
+    return arr(old.built).includes('cauldron') ? { ...next, sent: { ...next.sent, redcap: 3 } } : next;
   },
   11: (old) => ({ ...old, zone: 'thornwood' }),
   // Whoever has one, worn, in the bag or in a lost pack, gets back the pelts it was made of. The helmets themselves are left out below.
@@ -43,7 +42,7 @@ const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, u
   13: (old) => {
     const [hero, flags] = [obj(old.hero), obj(old.flags)];
     const owed = arr(old.parcels);
-    const upgrades = [...arr(hero.upgrades), ...(owed.includes('redcap') ? ['thirstyFlask'] : []), ...(owed.includes('darkIron') ? ['sturdyPack'] : [])];
+    const upgrades = [...arr(hero.upgrades), ...(owed.includes('darkIron') ? ['sturdyPack'] : [])];
     const { x, z } = vec(hero.pos);
     // Anybody in the clearing was at camp.
     const camped = Math.abs(x) <= 14 && ((z >= -34 && z <= -9) || (z >= -1034 && z <= -1009));
@@ -99,6 +98,15 @@ const UPGRADE: Record<number, (old: Record<string, unknown>) => Record<string, u
       flags: { ...flags, foundryOpen: flags.volcanoOpen, foundrySeen: flags.volcanoSeen },
       stash: { ...stash, blastingPowder: int(stash.blastingPowder) + kegs, wood: int(stash.wood) + kegs * 2 },
     };
+  },
+  // The tools were handed over, the camp was up before you got there, and the Thirsty Flask was in your bag. There was a Heartwood Axe, which was an iron one
+  // with a better handle: whoever has any gets the iron one, and the handle back for a dark iron one.
+  20: (old) => {
+    const [hero, stash] = [obj(old.hero), obj(old.stash)];
+    const held = [...arr(hero.bag), ...arr(old.packs).flatMap((p) => arr(obj(p).items))].filter((x) => obj(x).item === 'heartwoodAxe').length;
+    const axes = held + (obj(hero.equipment).mainHand === 'heartwoodAxe' ? 1 : 0);
+    const flags = { ...obj(old.flags), tools: true, campUp: true, cooked: true, taught: true };
+    return JSON.parse(JSON.stringify({ ...old, flags, stash: { ...stash, heartwoodHandle: int(stash.heartwoodHandle) + axes } }).replaceAll('"heartwoodAxe"', '"ironAxe"'));
   },
   9: (old) => {
     // Burning the goblins' totem used to end them for good.
@@ -275,6 +283,10 @@ export function readSave(raw: unknown, cfg: GameConfig): Save | SaveProblem {
       drawing: flags.drawing === true,
       barred: flags.barred === true,
       edge: flags.edge === true,
+      tools: flags.tools === true,
+      campUp: flags.campUp === true,
+      cooked: flags.cooked === true,
+      taught: flags.taught === true,
     },
     jobs: cfg.jobs.map((j) => j.id).filter((id) => arr(s.jobs).includes(id)),
     built: cfg.zone.structures.filter((x) => x.build && arr(s.built).includes(x.id)).map((x) => x.id),

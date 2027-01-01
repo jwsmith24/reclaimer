@@ -14,7 +14,7 @@ export const INGOTS = ['ironIngot', 'darkIronIngot'] as const;
 export type IngotId = (typeof INGOTS)[number];
 
 /** What the player gets better at by doing it. It goes with them wherever they go. */
-export const SKILLS = ['woodcutting', 'mining', 'smithing', 'crafting', 'alchemy', 'fishing', 'blade', 'archery'] as const;
+export const SKILLS = ['woodcutting', 'mining', 'foraging', 'fishing', 'blade', 'archery'] as const;
 export type SkillId = (typeof SKILLS)[number];
 
 export const GEAR = [
@@ -22,7 +22,6 @@ export const GEAR = [
   'ironBlade',
   'darkIronBlade',
   'ironAxe',
-  'heartwoodAxe',
   'darkIronAxe',
   'ironShield',
   'ironHelmet',
@@ -45,7 +44,7 @@ export type RelicId = (typeof RELICS)[number];
 /** Cooked at the campfire, carried, and eaten for a while of extra strength. */
 export const FOODS = ['roastMeat', 'mudwhiskerStew', 'grilledTrout', 'moonfinSupper', 'searedCinderback'] as const;
 export type FoodId = (typeof FOODS)[number];
-/** Made at the Stitcher or in the flask, and used up by an ability. */
+/** Made at the Stitcher or in the Thirsty Flask, and used up by an ability. */
 export const SUPPLIES = ['bandage', 'healthPotion', 'energyPotion'] as const;
 export type SupplyId = (typeof SUPPLIES)[number];
 export type PotionId = 'healthPotion' | 'energyPotion';
@@ -67,7 +66,7 @@ export const isStored = (item: ItemId | UpgradeId): item is Stored => (STORED as
 export const isMaterial = (item: ItemId | UpgradeId): item is Material => (MATERIALS as readonly string[]).includes(item);
 
 /** One-time improvements to the player. They are never carried as items, so they can't be lost. */
-export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'fishingRod', 'thirstyFlask', 'darkIronStopper', 'sturdyPack', 'lantern', 'grapplingHook'] as const;
+export const UPGRADES = ['wolfhideSatchel', 'ironPickaxe', 'darkIronPickaxe', 'fishingRod', 'darkIronStopper', 'sturdyPack', 'lantern', 'grapplingHook'] as const;
 export type UpgradeId = (typeof UPGRADES)[number];
 export const isUpgrade = (o: Wares): o is UpgradeId => (UPGRADES as readonly string[]).includes(o);
 /** Anything that can be made. */
@@ -90,7 +89,7 @@ export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 
 export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'ember' | 'oldTree' | 'heartPine';
 export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'goblinChief' | 'shaman' | 'spider' | 'woodSpider' | 'flamingSkeleton' | 'magmaGolem';
 export type ShopId = 'smelter' | 'forge' | 'stitcher' | 'lathe' | 'flask';
-export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'tent' | 'lairDoor' | 'lairExit' | 'chasm' | 'rockfall' | 'foundryDoor' | 'foundryExit' | 'strongbox' | 'powder' | 'mineDoor' | 'mineExit' | 'job' | 'mage' | 'gate';
+export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'tent' | 'lairDoor' | 'lairExit' | 'chasm' | 'rockfall' | 'foundryDoor' | 'foundryExit' | 'strongbox' | 'note' | 'powder' | 'rack' | 'jar' | 'mineDoor' | 'mineExit' | 'job' | 'mage' | 'gate';
 
 export interface Aura {
   id: 'slow' | 'fed';
@@ -103,7 +102,7 @@ export interface Aura {
 }
 
 /** The axe, the pickaxe, or a hammer at the forge or on wood. */
-export type BlowKind = 'chop' | 'mine' | 'forge' | 'build' | 'brew';
+export type BlowKind = 'chop' | 'mine' | 'forge' | 'stitch' | 'turn' | 'brew';
 
 export interface Cast {
   kind: 'cast' | 'channel' | 'gather';
@@ -120,7 +119,7 @@ export interface Cast {
   blows?: { kind: BlowKind; total: number; landed: number };
   /** Fishing: where the float is, when something bites, and whether it has. The bite lasts until `endsAt`. */
   fishing?: { at: Vec2; ripples: boolean; /** In the foundry's lake. */ lava: boolean; bitesAt: number; bitten: boolean };
-  /** What is being made, at a machine in the camp or in the flask, whichever `targetId` is. */
+  /** What is being made, at the machine that `targetId` is. */
   making?: Wares;
   /** Going through the mage's gate: where to. */
   to?: Far;
@@ -229,8 +228,10 @@ export interface StructureEntity extends BaseEntity {
   name: string;
   /** Nothing to do here, or not yet: an opened strongbox, or a job that is done. */
   spent?: boolean;
-  /** A part of the camp that has yet to be put up. */
+  /** A machine that has yet to be fed for the first time, and does nothing until then. */
   unbuilt?: boolean;
+  /** Still in the jar, with the rest of the camp. */
+  packed?: boolean;
 }
 
 export type Entity = PlayerEntity | EnemyEntity | NodeEntity | BagEntity | StructureEntity;
@@ -289,7 +290,7 @@ export interface GameState {
   /** Felled decor trees: index into world.trees -> the timestamp it regrows. */
   felledTrees: Record<number, number>;
   map: MapState;
-  flags: { ogreDefeated: boolean; strongboxOpened: boolean; /** The mage's gate goes on to the foundry. */ foundryOpen: boolean; /** Has been there. */ foundrySeen: boolean; /** The raiders' blasting powder has been taken. */ powderTaken: boolean; /** The side tunnel in the mine has been blown open. */ tunnelOpen: boolean; /** What the goblins have given away so far. */ scoutNote: boolean; drawing: boolean; /** Has seen what the goblins keep against their own door, and what they leave at the edge of the chasm. */ barred: boolean; edge: boolean };
+  flags: { ogreDefeated: boolean; strongboxOpened: boolean; /** The mage's gate goes on to the foundry. */ foundryOpen: boolean; /** Has been there. */ foundrySeen: boolean; /** The raiders' blasting powder has been taken. */ powderTaken: boolean; /** The side tunnel in the mine has been blown open. */ tunnelOpen: boolean; /** What the goblins have given away so far. */ scoutNote: boolean; drawing: boolean; /** Has seen what the goblins keep against their own door, and what they leave at the edge of the chasm. */ barred: boolean; edge: boolean; /** Has taken the tools off the rack in the shop. */ tools: boolean; /** The camp is out of its jar. */ campUp: boolean; /** Has cooked something. */ cooked: boolean; /** Knows the way of things, and is left to it. */ taught: boolean };
   /** Charges with their fuses burning, and when each goes off. */
   lit: LitCharge[];
   /** Ingots still to be made, ingots waiting to be collected, and when the next is done. It goes on while you are out. */
@@ -394,7 +395,7 @@ export type DebugKey =
 // ---------------------------------------------------------------------------
 // Events: core -> client
 
-export type PanelId = 'stash' | 'shop' | 'map' | 'loot' | 'campfire' | 'site' | 'talk' | 'gate';
+export type PanelId = 'stash' | 'shop' | 'map' | 'loot' | 'campfire' | 'site' | 'talk' | 'gate' | 'note';
 
 export type GameEvent =
   | {
@@ -419,14 +420,19 @@ export type GameEvent =
   | { type: 'error'; entityId: string; message: string }
   | { type: 'notice'; message: string; tone?: 'good' | 'info' | 'warn' }
   | { type: 'died'; entityId: string }
+  /** The stopper is out of the jar, and the camp with it. */
+  | { type: 'campUp' }
   /** The player has gone through the mage's gate, and is in front of it on the far side. */
   | { type: 'throughGate'; entityId: string; from: Far; to: Far }
-  /** An axe, a pickaxe or a hammer comes down. `left` is how many more it takes. */
+  /** An axe or a pickaxe comes down, or a machine gets on with it. `left` is how many more it takes. */
   | { type: 'blow'; entityId: string; kind: BlowKind; at: Vec2; targetId: string | null; treeIndex?: number; left: number; lucky: boolean }
   /** A tree comes down, away from whoever felled it, or a rock breaks up. */
   | { type: 'felled'; targetId: string | null; treeIndex?: number; at: Vec2; from: Vec2; wood: boolean }
   | { type: 'xp'; entityId: string; skill: SkillId; amount: number }
   | { type: 'skillUp'; entityId: string; skill: SkillId; level: number }
+  /** Something has come out of the Cookpot. */
+  | { type: 'cooked' }
+  /** One of the cold machines has been fed, and is awake. */
   | { type: 'built'; structureId: string }
   | { type: 'upgraded'; structureId: string; tier: number }
   | { type: 'collected'; ingots: Partial<Record<IngotId, number>> }

@@ -1,12 +1,12 @@
 // Which sound goes with what. Most follow the core's events; the rest watch for
 // changes in the state (someone noticing you, a bow being drawn, work going on).
-import type { EnemyType, Entity, GameEvent, Vec2 } from '../../core/types';
+import type { EnemyEntity, EnemyType, Entity, GameEvent, Vec2 } from '../../core/types';
 import { CAST } from '../scene/cast';
 import { isGear } from '../../core/types';
 import { controller } from '../controller';
 import { config, gameStore, localPlayer, onGameEvent, uiStore, world } from '../store';
 import { fallMs } from '../scene/fall';
-import { play, playTune, splash, tear, type EffectId } from './sound';
+import { bite, play, playTune, splash, tear, thud, type EffectId } from './sound';
 
 const { kick, shoot, pinningShot, focusedShot, heavySwing } = config.abilities.abilities;
 /** From the start of a blow until it lands, as the hero's swings are timed (seconds). */
@@ -118,12 +118,26 @@ onGameEvent((e: GameEvent) => {
     case 'blow': {
       const last = e.left === 0 ? 1.15 : 1;
       if (e.kind === 'forge') {
-        // The restless hammer comes down half a beat later.
-        if (e.left) play('smith', { volume: 0.22, pitch: 1.3, delay: config.player.swingSeconds / 2 });
+        // And once more, lightly, as it bounces
+        if (e.left) play('smith', { volume: 0.16, pitch: 1.4, delay: config.player.swingSeconds / 3 });
         return play('smith', { volume: 0.4 });
       }
       if (e.kind === 'brew') return splash(e.left ? 0.35 : 0.8);
-      if (e.kind === 'build') return play('hammer', { volume: 0.45 });
+      if (e.kind === 'stitch') {
+        // A needle going through hide, and through, and through
+        for (let i = 0; i < 4; i++) play('stepDirt', { volume: 0.4, pitch: 1.9, delay: i * 0.095 });
+        return;
+      }
+      if (e.kind === 'turn') {
+        for (let i = 0; i < 3; i++) play('chop', { volume: 0.22, pitch: 1.7 + i * 0.12, delay: i * 0.13 });
+        return;
+      }
+      if (e.lucky && e.kind === 'chop') {
+        // Right through: a deep bite into the trunk, and the wood giving way
+        bite(0.9);
+        play('chop', { volume: 0.75, pitch: 0.7 });
+        return play('chop', { volume: 0.35, pitch: 1.15, delay: 0.07 });
+      }
       if (e.lucky) play('done', { volume: 0.3, pitch: 1.4 });
       return play(e.kind, { volume: 0.6 * last, pitch: 0.94 + Math.random() * 0.12 });
     }
@@ -135,6 +149,11 @@ onGameEvent((e: GameEvent) => {
     }
     case 'skillUp':
       return playTune('questStart', { volume: 0.6, over: true });
+    case 'cooked':
+      return splash(0.6);
+    case 'campUp':
+      play('ward', { volume: 0.6, pitch: 1.3 });
+      return playTune('questDone', { over: true });
     case 'built':
     case 'upgraded':
       return playTune('questDone', { volume: 0.6, over: true });
@@ -221,4 +240,5 @@ export function footstep(how: 'walk' | 'run' | 'sprint') {
 
 export const picking = () => play('pick', { volume: 0.4 });
 
-export const heavyStep = (at: { x: number; z: number }) => play('slam', { at, volume: 0.22, pitch: 1.15 });
+/** The golem has machines to be heard over. The ogre has the whole of the mine to himself, and in a fight there is enough else to hear. */
+export const heavyStep = (e: EnemyEntity) => (e.enemyType === 'ogre' ? thud(e.pos, e.state === 'idle' ? 1.5 : 0.6) : play('slam', { at: e.pos, volume: 0.22, pitch: 1.15 }));

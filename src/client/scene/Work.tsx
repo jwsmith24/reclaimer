@@ -19,7 +19,8 @@ const COLORS = {
   chop: ['#c9a26a', '#a87f4c', '#6b5138'],
   mine: ['#8c8a86', '#6d6c6a', '#b0643a'],
   forge: ['#ffd27a', '#ff9a3a', '#fff0c0'],
-  build: ['#c9a26a', '#8a6a45', '#a87f4c'],
+  stitch: ['#e6d6b0', '#c9b283', '#f2ead2'],
+  turn: ['#c9a26a', '#8a6a45', '#a87f4c'],
   brew: ['#7fe0a0', '#4fae78', '#c8f5d4'],
 };
 interface Chip {
@@ -54,16 +55,16 @@ function Chips() {
         const dx = p.x - e.at.x;
         const dz = p.z - e.at.z;
         const far = Math.hypot(dx, dz) || 1;
-        // From the side the tool comes in on. At the forge and on a building it is right in front of the hero.
-        const hand = kind === 'forge' || kind === 'build' || kind === 'brew';
-        const at = hand ? { x: p.x + Math.sin(controller.yaw) * 0.85, z: p.z + Math.cos(controller.yaw) * 0.85 } : { x: e.at.x + (dx / far) * 0.55, z: e.at.z + (dz / far) * 0.55 };
-        const y = h(at.x, at.z) + (kind === 'mine' ? 0.7 : 0.95);
+        // From the side the tool comes in on, or out of the front of a machine
+        const machine = kind !== 'chop' && kind !== 'mine';
+        const at = { x: e.at.x + (dx / far) * 0.55, z: e.at.z + (dz / far) * 0.55 };
+        const y = h(at.x, at.z) + (kind === 'mine' ? 0.7 : kind === 'brew' ? 1.7 : 0.95);
         const many = e.type === 'felled' ? 26 : kind === 'forge' ? 16 : 9;
         for (let i = 0; i < many; i++) {
           const k = pool.next++ % MOST;
           const out = (Math.random() - 0.5) * 2.4;
           const speed = 1.2 + Math.random() * 2.2;
-          const [ux, uz] = hand ? [Math.cos(out * 2.6), Math.sin(out * 2.6)] : [(dx / far) * Math.cos(out) - (dz / far) * Math.sin(out), (dx / far) * Math.sin(out) + (dz / far) * Math.cos(out)];
+          const [ux, uz] = machine ? [Math.cos(out * 2.6), Math.sin(out * 2.6)] : [(dx / far) * Math.cos(out) - (dz / far) * Math.sin(out), (dx / far) * Math.sin(out) + (dz / far) * Math.cos(out)];
           pool.chips[k] = {
             at: new THREE.Vector3(at.x, y, at.z),
             going: new THREE.Vector3(ux * speed, 1.6 + Math.random() * 2.4, uz * speed),

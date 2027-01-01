@@ -203,6 +203,27 @@ describe('the chasm', () => {
   });
 });
 
+describe('the ogre', () => {
+  it('goes round and round his side of the chasm, and never near enough to notice somebody fresh off the rope', () => {
+    const { game, advance, p, teleport } = setup();
+    const ogre = game.state.entities.ogre as EnemyEntity;
+    const { march } = game.cfg.zone.ogre;
+    const { far } = game.cfg.zone.mine.interior.chasm;
+    teleport(far.x, far.z);
+    const been = new Set<number>();
+    for (let i = 0; i < 900; i++) {
+      advance(100);
+      march.round.forEach((c, k) => Math.hypot(c.x - ogre.pos.x, c.z - ogre.pos.z) < 0.6 && been.add(k));
+    }
+    expect([...been].sort()).toEqual(march.round.map((_, k) => k));
+    expect(ogre.state).toBe('idle');
+    // Going up to him is another matter.
+    teleport(ogre.pos.x, ogre.pos.z - 5);
+    advance(200);
+    expect(ogre.targetId).toBe(p().id);
+  });
+});
+
 describe('what the goblins think of the ogre', () => {
   const told = (events: GameEvent[], what: string) => events.filter((e) => e.type === 'notice' && e.message === what).length;
 

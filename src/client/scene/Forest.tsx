@@ -48,7 +48,7 @@ const WINDOW = `
   float above = cameraPosition.y + dot(seenAt, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) - uGround;
   if (along < 0.93 && above > 0.7 && gap < 0.9 + 0.7 * grain) discard;
   // Whatever the camera is right up against
-  if (length(seenAt) < 0.5 + 0.7 * grain) discard;`;
+  if (length(seenAt) < 1.1 + 0.7 * grain) discard;`;
 
 /**
  * Vertex-colored material for the forest models. Needles are single triangles with normals
@@ -434,16 +434,21 @@ export function Forest() {
     const len2 = dx * dx + dz * dz;
     const felled = gameStore.get()?.felledTrees ?? {};
     const ghosts = new Set<number>();
+    /** At the camera's back, but with branches that reach past it: their needles would be as wide as the screen. */
+    const behind = new Set<number>();
     if (len2 > 0.01) {
       world.trees.forEach((t, i) => {
-        if (ghosts.size >= GHOST_MAX || felled[i]) return;
+        if (felled[i]) return;
         const u = ((t.x - cx) * dx + (t.z - cz) * dz) / len2;
+        // Those round the edge are drawn bigger than they are down for.
+        if (u < 0.1 && Math.hypot(t.x - cx, t.z - cz) < (t.border ? 6.5 : 5.4) * t.scale) return void behind.add(i);
+        if (ghosts.size >= GHOST_MAX) return;
         if (u < -0.15 || u > 0.97) return;
         const d = Math.hypot(cx + dx * u - t.x, cz + dz * u - t.z);
         if (d < 2 * t.scale + 0.3) ghosts.add(i);
       });
     }
-    const key = `${[...ghosts].join()}|${Object.keys(felled).join()}`;
+    const key = `${[...ghosts].join()}|${[...behind].join()}|${Object.keys(felled).join()}`;
     if (!look.moved(camera, px, pz, key !== shown.current)) return;
     shown.current = key;
 
@@ -460,7 +465,7 @@ export function Forest() {
       if (!view.sees(c.x, c.y, c.z, r + slack) && !(d < SHADED && view.seesShadow(c.x, c.y, c.z, r + slack))) return;
       const p = pines[variant[i]];
       const m = felled[i] ? stumps : ghosts.has(i) ? p.ghost : d < NEAR ? p.near : p.far;
-      m.setMatrixAt(m.count++, matrices[i]);
+      if (!behind.has(i)) m.setMatrixAt(m.count++, matrices[i]);
       if (p.shadow && d < SHADED && m !== stumps && m !== p.ghost) p.shadow.setMatrixAt(p.shadow.userData.casts++, matrices[i]);
     });
     for (const m of all) send(m, m.count);

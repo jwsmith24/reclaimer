@@ -1,30 +1,214 @@
 {
   "name": "Thornwood",
   "intro": {
-    "before": [
-      "The artificer once sold a king a lantern that burns moonlight, and a baker a broom that’s afraid of the dark.",
-      "Nobody asks what he makes them from. They’ve seen the mud on his floor, and it isn’t from around here.",
-      "This morning, he needs somebody new to track it in."
-    ],
-    "says": {
-      "hire": "Ah, you’re here about the job. The last three took one look at the gate and remembered they had mothers. What do I call you?",
-      "job": "{name}. I’ll try to hold on to that. I make things that shouldn’t work, and they do. But there was a foundry once that made them better, and nobody has found it since before there were maps.",
-      "world": "Find it, and find out how it was done. My gate goes to the Thornwood, which is as near as I can get you. The trees are older than their names, and the wolves are always hungry.",
-      "why": "Down through the old mine, and a long way on from there. It’s as dark as the inside of a boot. I had a lens that would have seen to that, until some goblins took it off me.",
-      "jar": "You’ll be living out there, so take this. It’s a camp. It’s in a jar. Open it in the clearing, and stand back. It’s full of my machines. Feed them what you find, and they’ll make you what you need.",
-      "axe": "And take these. It’s an old axe and an old pickaxe, and they don’t speak. The old pines only laugh at them, but they’ll do for young ones, and for most rock. Try to bring back all the halves.",
-      "gate": "There it is. Mind the step, it’s further than it looks. I’d come with you, but somebody has to hold it open, and you don’t know how. You needn’t bring me anything. Just come back and tell me what’s down there."
-    },
-    "answers": {
-      "hire": "That’s me",
-      "job": "What do I have to do?",
-      "world": "Where is the foundry?",
-      "why": "Where do I start?",
-      "jar": "A camp. In a jar.",
-      "axe": "Take them both",
-      "gate": "I’ll be back"
-    },
-    "prompt": "Your name"
+    "prompt": "Your name",
+    "first": "jar",
+    "talk": {
+      "jar": {
+        "beat": "enter",
+        "says": "Don’t touch the jar.",
+        "replies": [
+          {
+            "say": "I only just walked in.",
+            "to": "walked"
+          },
+          {
+            "say": "What’s in the jar?",
+            "to": "asked"
+          }
+        ]
+      },
+      "walked": {
+        "beat": "hire",
+        "button": "That’s me",
+        "says": "So had the last fellow, and he had the lid off before I’d found my glasses. It took me two days to get the tent down from the rafters. You’re here about the notice, I hope. Who am I talking to?",
+        "replies": []
+      },
+      "asked": {
+        "beat": "hire",
+        "button": "That’s me",
+        "says": "A camp. A tent, a fire, a few machines. The last fellow asked that too, but he was opening it at the time, and it took me two days to get the tent down from the rafters. You’re here about the notice, I hope. Who am I talking to?",
+        "replies": []
+      },
+      "nail": {
+        "beat": "nail",
+        "says": "{name}. Good. Before we talk about the work, pick up that nail and tell me what’s wrong with it.",
+        "replies": [
+          {
+            "say": "It’s warm.",
+            "to": "warm"
+          },
+          {
+            "say": "It’s a nail.",
+            "to": "hold"
+          }
+        ]
+      },
+      "hold": {
+        "beat": "chat",
+        "says": "Give it a moment. There, you felt it. I’ve owned that nail for eleven years. I’ve packed it in snow, and I’ve left it in a well all winter, and it’s exactly as warm as the day I bought it.",
+        "replies": [
+          {
+            "say": "Who made it?",
+            "to": "foundry"
+          },
+          {
+            "say": "You put a nail in a well?",
+            "to": "well"
+          }
+        ]
+      },
+      "warm": {
+        "beat": "chat",
+        "says": "It is! I’ve owned it for eleven years. I’ve packed it in snow, and I’ve left it in a well all winter, and it’s exactly as warm as the day I bought it.",
+        "replies": [
+          {
+            "say": "Who made it?",
+            "to": "foundry"
+          },
+          {
+            "say": "You put a nail in a well?",
+            "to": "well"
+          }
+        ]
+      },
+      "well": {
+        "beat": "chat",
+        "says": "On a string. How else would I get it back? The point is that it should have gone cold, and it didn’t, and I make this sort of thing for a living and I can’t tell you why.",
+        "replies": [
+          {
+            "say": "So who made it?",
+            "to": "foundry"
+          }
+        ]
+      },
+      "foundry": {
+        "beat": "world",
+        "says": "There was a foundry under the Thornwood. They didn’t only make swords for kings there. They made hinges. Buckets. Nails. And all of it still works. Everything I make wears out in ten years, {name}. I’d like to know what they knew.",
+        "replies": [
+          {
+            "say": "You want me to find out.",
+            "to": "job"
+          },
+          {
+            "say": "Why haven’t you gone?",
+            "to": "went"
+          }
+        ]
+      },
+      "went": {
+        "beat": "chat",
+        "says": "I did. I got as far as the old mine, which is the way down to it, and I met some goblins. I’m very good at making things. It turns out that’s a different skill.",
+        "replies": [
+          {
+            "say": "What would I be walking into?",
+            "to": "way"
+          }
+        ]
+      },
+      "job": {
+        "beat": "chat",
+        "says": "Yes. Go down, see how it was done, and come back and tell me. Anything you find on the way is yours. I don’t want the treasure. I want the answer.",
+        "replies": [
+          {
+            "say": "What would I be walking into?",
+            "to": "way"
+          }
+        ]
+      },
+      "way": {
+        "beat": "why",
+        "says": "The way down is through an old mine, and it’s dark enough in there that you’ll lose sight of your own hands. I had a lens that would have fixed that. It was made in the foundry, so I can’t make you another, and the goblins outside the mine took it from me.",
+        "replies": [
+          {
+            "say": "Goblins first, then.",
+            "to": "camp"
+          },
+          {
+            "say": "How many goblins?",
+            "to": "count"
+          }
+        ]
+      },
+      "count": {
+        "beat": "chat",
+        "says": "I was running, so I only counted the ones in front of me. There were four. I’d plan for more than four.",
+        "replies": [
+          {
+            "say": "I’ll plan for more than four.",
+            "to": "camp"
+          }
+        ]
+      },
+      "camp": {
+        "beat": "jar",
+        "says": "Then you’d better have somewhere to sleep. Now you can touch the jar. Carry it through the gate, set it down in the clearing, and take the lid off. Outdoors, please. My machines are in there with the tent. Bring them wood and hides and ore, and they’ll do the making.",
+        "replies": [
+          {
+            "say": "How do I work the machines?",
+            "to": "tags"
+          },
+          {
+            "say": "What if I drop it in here?",
+            "to": "drop"
+          }
+        ]
+      },
+      "tags": {
+        "beat": "chat",
+        "says": "I’ve tied a tag to each one, saying what it takes and what it makes. Read them before you put your hand in anything. I learned that in the other order.",
+        "replies": [
+          {
+            "say": "I’ll read the tags.",
+            "to": "rack"
+          }
+        ]
+      },
+      "drop": {
+        "beat": "chat",
+        "says": "Then I spend two more days on a ladder, and you hold it. Oh, and I’ve tied a tag to each machine, saying what it takes and what it makes. Do read them.",
+        "replies": [
+          {
+            "say": "I’ll be careful.",
+            "to": "rack"
+          }
+        ]
+      },
+      "rack": {
+        "beat": "rack",
+        "says": "There’s an axe and a pickaxe on the rack by the fire. Take both on your way out. They’re ordinary, and I only mention it because people buy things from me and then spend a week talking to the spoons.",
+        "replies": [
+          {
+            "say": "Ordinary tools. Got it.",
+            "to": "gate"
+          },
+          {
+            "say": "Do the spoons talk back?",
+            "to": "spoons"
+          }
+        ]
+      },
+      "spoons": {
+        "beat": "chat",
+        "says": "One of them. I don’t sell that one.",
+        "replies": [
+          {
+            "say": "Right. Where’s this gate?",
+            "to": "gate"
+          }
+        ]
+      },
+      "gate": {
+        "beat": "gate",
+        "says": "That’s the Thornwood. It works both ways, so come back whenever you like, and come back if you’re hurt. And {name}, if you get all the way down there and it’s only rust and an old cold furnace, tell me that too. I’d still rather know.",
+        "replies": [
+          {
+            "say": "I’ll find out.",
+            "to": ""
+          }
+        ]
+      }
+    }
   },
   "forest": {
     "minX": -75,
@@ -51,14 +235,95 @@
       "yaw": 3.1416,
       "name": "The Artificer",
       "says": {
-        "frame": "It wants a lantern down there, and a lantern wants a frame. Ask the Auto-forge. It likes iron, and there’s iron in the rocks to the west, under the spiders.",
-        "lens": "Goblins like shiny things, and the biggest goblin gets the shiniest. Find out who that is, and you’ll find my lens.",
-        "lantern": "You have the lens? Don’t give it to me, I’d only drop it. Put it in the Auto-forge with the frame, and stand back.",
-        "beyond": "So it’s been under the goblins the whole time, and still warm! Go and see how they did it. Mind the floor. I’m told it pours.",
-        "lair": "Look at it float. I’ll be unbearable about this for weeks. It should get you down the mine. Mind the goblins, they never needed one.",
-        "hook": "Dark iron! It’s older than the goblins, and it holds on to things. I’d put some of it on the end of a rope. Spiders make the best rope, if you ask the Stitcher nicely.",
-        "chasm": "That’s a hook I’d trust with your life. The goblins won’t go near that edge, and they aren’t afraid of spiders. I’d find out why slowly."
-      }
+        "frame": {
+          "says": "You’ll need a lantern before the mine is any use to you, and a lantern starts with a frame. Iron will do. Wake the Smelter and the Auto-forge, and the forge can make the frame for you.",
+          "asks": [
+            {
+              "say": "Where do I find iron?",
+              "back": "In the rocks west of your camp. Spiders have moved in underneath, so look where you’re putting your feet, and try to fight them one at a time. They won’t want to take turns. You’ll have to insist."
+            },
+            {
+              "say": "Why not just carry a torch?",
+              "back": "I tried a torch. The dark in that mine is heavier than it should be, and it leaned on the flame until I was holding a warm stick. The lens doesn’t burn anything, so there’s nothing to put out."
+            }
+          ]
+        },
+        "lens": {
+          "says": "You made the frame! Let me see. That’s good work, and I’m only slightly annoyed that the forge did it without me. Now it needs the lens, and the goblins still have that.",
+          "asks": [
+            {
+              "say": "Which goblins?",
+              "back": "I don’t know, and I’ve thought about it a great deal. There are three camps of them. But goblins don’t share, so something that shiny won’t have stayed with whoever grabbed it. It’ll have gone up the line to the biggest. Find out who that is."
+            },
+            {
+              "say": "What does it look like?",
+              "back": "A round of glass in a brass ring, about the size of your palm. It never gets dirty. It should be the only thing in the camp you can say that about."
+            }
+          ]
+        },
+        "lantern": {
+          "says": "That’s it. That’s my lens. No, keep hold of it, please. If you hand it to me I’ll start taking measurements, and you’ll be here until spring. Put it in the Auto-forge with the frame.",
+          "asks": [
+            {
+              "say": "Don’t you want it back?",
+              "back": "Badly. But I had it on a shelf for six years, and all I learned was that it looks nice on a shelf. You’re going to take it home. That’s the most useful anyone’s been to it in centuries."
+            }
+          ]
+        },
+        "lair": {
+          "says": "It’s following you. I thought it might follow you! I didn’t want to say so beforehand, in case it didn’t. Well, that’s the dark dealt with. The mine’s open to you now.",
+          "asks": [
+            {
+              "say": "Why does it float?",
+              "back": "You need one hand for a sword and one for a shield, and that’s all the hands you have. Something had to hold itself up, and the lantern was the lightest."
+            },
+            {
+              "say": "What’s down there?",
+              "back": "Spiders, near the top. Past them, goblins, and they can see in the dark, so don’t expect the light to trouble them. They dug in around something, and goblins don’t dig unless there’s metal. If it’s darker than iron, bring some home."
+            }
+          ]
+        },
+        "hook": {
+          "says": "Is that dark iron? I’ve read about it. It doesn’t bend, and it doesn’t let go. If you made a hook of it and threw it across something, I think it would hold your weight.",
+          "asks": [
+            {
+              "say": "You think?",
+              "back": "I’m nearly sure. Try it somewhere low first, and then we’ll both be sure."
+            },
+            {
+              "say": "What would I tie it to?",
+              "back": "Spider silk. The Stitcher will twist it into rope if you bring it enough. I know you’ve met the spiders. I’m sorry. It really is the best rope there is."
+            }
+          ]
+        },
+        "chasm": {
+          "says": "You’ve got your hook, then. So you’ve seen the chasm, and what the goblins leave along the edge of it. I keep coming back to that. Those are good things. They’d usually fight each other over them.",
+          "asks": [
+            {
+              "say": "They’re gifts, aren’t they?",
+              "back": "I thought so too. But who do goblins give gifts to? I think it’s rent. I think something lives on the far side, and they’re paying it to stay there."
+            },
+            {
+              "say": "How do I fight something like that?",
+              "back": "Slowly, and from the side it isn’t looking at. If you’ve still got a Powder Charge, set it down and let whatever it is walk over it. I’d feel better if you did that from a long way off."
+            }
+          ]
+        },
+        "beyond": {
+          "says": "It’s still lit? The whole foundry? Then the nail isn’t holding its heat at all. It’s still getting it. Eleven years, {name}, and I never once thought to ask if the fire had gone out.",
+          "asks": [
+            {
+              "say": "So who’s been keeping it lit?",
+              "back": "I don’t know. Nobody’s been down there in centuries, and somebody is still feeding the furnace. I’ve wanted to see that place for most of my life, and that’s the first thing about it that’s made me glad to be up here."
+            },
+            {
+              "say": "What should I look for?",
+              "back": "Watch the machines before you walk under them. They’ll be keeping time, the same as mine do. Learn the count, and then move. And look at how it’s done, would you? That’s the part I can’t stand not knowing."
+            }
+          ]
+        }
+      },
+      "leave": "I should go"
     },
     "gate": {
       "x": 2.6,
@@ -90,8 +355,28 @@
         "maxX": -4.9,
         "minZ": 595.9,
         "maxZ": 599.1
+      },
+      {
+        "minX": -4.05,
+        "maxX": -3.45,
+        "minZ": 599.35,
+        "maxZ": 599.9499999999999
+      },
+      {
+        "minX": -3.1999999999999997,
+        "maxX": -2.6,
+        "minZ": 596.1500000000001,
+        "maxZ": 596.75
       }
-    ]
+    ],
+    "rack": {
+      "x": 5.25,
+      "z": 599.1,
+      "yaw": -1.5708,
+      "name": "Tool Rack",
+      "taken": "You take the axe and the pickaxe. Neither of them says anything.",
+      "first": "Take the tools from the rack by the fire first"
+    }
   },
   "structures": [
     {
@@ -99,7 +384,12 @@
       "structure": "campfire",
       "x": 0,
       "z": -20.5,
-      "name": "Cookpot"
+      "name": "Cookpot",
+      "tag": {
+        "takes": "Meat and fish",
+        "makes": "Meals, which make you stronger for a while",
+        "note": "Eat before you go looking for trouble. One meal at a time, though. It counts."
+      }
     },
     {
       "id": "stash",
@@ -107,7 +397,12 @@
       "x": 1.6,
       "z": -30.8,
       "yaw": -0.1,
-      "name": "Your Chest"
+      "name": "Your Chest",
+      "tag": {
+        "takes": "Anything you don’t want to carry",
+        "makes": "Room in your bag",
+        "note": "The machines can all reach into this, so leave your materials here and stop hauling them about. If something eats you, what’s in here will still be here."
+      }
     },
     {
       "id": "smelter",
@@ -117,11 +412,12 @@
       "yaw": -1.5708,
       "name": "Smelter",
       "build": {
-        "does": "Melts ore into ingots, and keeps at it while you are out.",
+        "does": "It went cold in the jar. Give it its first ore, and wood to light it, and it will keep itself going after that.",
         "cost": {
           "ore": 6,
           "wood": 4
-        }
+        },
+        "woken": "The Smelter is awake. Bring it ore, and it will have ingots waiting for you."
       },
       "work": {
         "stand": {
@@ -132,6 +428,11 @@
           "x": 9.4,
           "z": -16.8
         }
+      },
+      "tag": {
+        "takes": "Ore",
+        "makes": "Ingots",
+        "note": "It keeps working while you’re out. Standing over it doesn’t make it any faster. I’ve timed it."
       }
     },
     {
@@ -142,11 +443,12 @@
       "yaw": -1.5708,
       "name": "Auto-forge",
       "build": {
-        "does": "Makes iron tools, weapons and armor out of ingots. An Iron Axe chops old pines.",
+        "does": "The hammer is asleep. It wakes up for iron, and it won’t for anything less.",
         "cost": {
           "ironIngot": 3,
           "wood": 4
-        }
+        },
+        "woken": "The Auto-forge is awake, and the hammer wants something to do."
       },
       "work": {
         "stand": {
@@ -157,6 +459,11 @@
           "x": 9.3,
           "z": -22.9
         }
+      },
+      "tag": {
+        "takes": "Ingots, and wooden handles from the Auto-lathe",
+        "makes": "Tools, weapons, armor, and your lantern",
+        "note": "The hammer does the work. It gets restless, so give it something to do."
       }
     },
     {
@@ -175,6 +482,11 @@
           "x": -9.8,
           "z": -23.4
         }
+      },
+      "tag": {
+        "takes": "Wood, and sometimes a little iron",
+        "makes": "Handles, arrows, a bow, a fishing rod",
+        "note": "Start with handles. Nearly everything at the forge wants one."
       }
     },
     {
@@ -193,6 +505,34 @@
           "x": -9.35,
           "z": -20.4
         }
+      },
+      "tag": {
+        "takes": "Pelts, herbs and spider silk",
+        "makes": "Leather armor, bandages, bags and rope",
+        "note": "Keep your sleeves clear. It can’t tell where the work stops and you begin."
+      }
+    },
+    {
+      "id": "flask",
+      "structure": "shop",
+      "x": -9.35,
+      "z": -17.1,
+      "yaw": 1.5708,
+      "name": "Thirsty Flask",
+      "work": {
+        "stand": {
+          "x": -8.1,
+          "z": -17.1
+        },
+        "face": {
+          "x": -9.35,
+          "z": -17.1
+        }
+      },
+      "tag": {
+        "takes": "Mushrooms and herbs",
+        "makes": "Potions",
+        "note": "Redcaps for your health, glowcaps for your wind. Put the herb in last, and do not let it see you drinking water."
       }
     },
     {
@@ -201,7 +541,12 @@
       "x": -3.8,
       "z": -31.2,
       "yaw": 0.12,
-      "name": "Map Table"
+      "name": "Map Table",
+      "tag": {
+        "takes": "Your footsteps",
+        "makes": "A map",
+        "note": "It draws wherever you’ve walked. It can’t draw where you haven’t, so don’t scold it."
+      }
     },
     {
       "id": "tent",
@@ -696,7 +1041,8 @@
     "id": "ogre",
     "x": -301,
     "z": 69,
-    "yaw": 3.14
+    "yaw": 3.14,
+    "march": { "speed": 1.15, "restSeconds": 1.6, "round": [{ "x": -308, "z": 70 }, { "x": -307, "z": 74.8 }, { "x": -295, "z": 74.8 }, { "x": -294, "z": 70 }] }
   },
   "camp": {
     "x": -51,
@@ -867,13 +1213,15 @@
         "minX": -9.95,
         "maxX": -8.8,
         "minZ": -21.15,
-        "maxZ": -19.65
+        "maxZ": -19.65,
+        "of": "stitcher"
       },
       {
         "minX": -9.9,
         "maxX": -8.95,
         "minZ": -24.55,
-        "maxZ": -22.25
+        "maxZ": -22.25,
+        "of": "lathe"
       },
       {
         "minX": 8.7,
@@ -881,6 +1229,13 @@
         "minZ": -23.6,
         "maxZ": -22.2,
         "of": "forge"
+      },
+      {
+        "minX": -9.9,
+        "maxX": -8.8,
+        "minZ": -17.65,
+        "maxZ": -16.55,
+        "of": "flask"
       }
     ]
   },
@@ -1201,10 +1556,18 @@
     "throwAfterSeconds": 4,
     "found": "Three sacks of the miners’ blasting powder. The Auto-lathe can turn a case for it, which makes it a great deal safer to carry. A little safer."
   },
+  "note": { "x": -59, "z": 64.7, "name": "Scrap of Paper" },
   "clues": {
-    "scoutNote": "The goblin had a map. Everything shiny goes to the big one at the old mine, by the look of it. What’s under the mine has been scribbled out, hard enough to tear the paper.",
+    "unlit": "You can’t see your hand. Something in here can see all of you.",
     "drawing": "A goblin drew this. An ogre stands on the far side of a pit, far too big, with small bones all round it. The goblins are hiding behind an altar built round something dark.",
     "barred": "Everything heavy in here has been dragged up against the way in. None of it is to keep you out. The marks are too old.",
     "edge": "Gifts, left right at the edge: meat, a boot, somebody’s best knife. The footprints that come here walk. The ones that go back run."
+  },
+  "jar": {
+    "x": -1.8,
+    "z": -22.4,
+    "name": "A Clear Spot",
+    "seconds": 2.2,
+    "up": "Your camp is up. There is a tag on each machine that says what it takes and what it makes."
   }
 }

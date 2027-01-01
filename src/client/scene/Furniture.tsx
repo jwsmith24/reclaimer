@@ -3,6 +3,8 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { controller } from '../controller';
+import { config, useGame } from '../store';
+import { clickable } from './common';
 import { useGltf } from './assets';
 import { Flames } from './Fire';
 import { hidden } from './Cutaway';
@@ -29,10 +31,10 @@ function Hearth() {
 }
 
 // --------------------------------------------------------------------------
-// What the mage lends you
+// What the mage lends you, on its rack by the fire until you take it
 
 /** One of the hero's own tools (art/hero.py), out of his hands. */
-export function Lent({ tool, long }: { tool: 'axe' | 'pickaxe'; long: number }) {
+function Lent({ tool, long }: { tool: 'axe' | 'pickaxe'; long: number }) {
   const hero = useGltf('hero.glb').scene;
   const made = useMemo(() => {
     const from = hero.getObjectByName(tool) as THREE.Mesh;
@@ -45,6 +47,32 @@ export function Lent({ tool, long }: { tool: 'axe' | 'pickaxe'; long: number }) 
     <group scale={made.scale}>
       <mesh geometry={made.g} material={made.material} position={made.middle} raycast={() => {}} />
     </group>
+  );
+}
+
+function Rack() {
+  const taken = useGame((s) => s.flags.tools);
+  const { x, z } = config.zone.shop.rack;
+  const tools = useRef<THREE.Group>(null);
+  useFrame(({ camera }) => {
+    if (tools.current) tools.current.visible = !taken && !hidden(camera.position, x);
+  });
+  return (
+    <>
+      <group ref={tools}>
+        {(['axe', 'pickaxe'] as const).map((tool, i) => (
+          <group key={tool} position={[5.4, 1.34, z + (i ? 0.26 : -0.38)]} rotation={[-Math.PI / 2, 0, 0]}>
+            <Lent tool={tool} long={0.85} />
+          </group>
+        ))}
+      </group>
+      {!taken && (
+        // Unseen, to click on
+        <mesh position={[5.35, 1.2, z]} visible={false} {...clickable('rack', 'interact')}>
+          <boxGeometry args={[0.5, 1.5, 1.7]} />
+        </mesh>
+      )}
+    </>
   );
 }
 
@@ -80,6 +108,7 @@ export function Furniture() {
     <>
       <Under />
       <Hearth />
+      <Rack />
     </>
   );
 }

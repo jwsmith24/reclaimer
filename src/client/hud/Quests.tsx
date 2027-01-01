@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { stockOf } from '../../core/interact';
 import { perksOf, pickTier } from '../../core/skills';
 import type { GameState } from '../../core/types';
@@ -37,16 +37,19 @@ export function QuestBanner() {
           const brings = perksOf(e.skill, config).filter((x) => x.level === e.level);
           return add({ key: `${e.skill} ${e.level}`, heading: 'Level up!', name: `${name} ${e.level}`, icon: SKILL_ICON[e.skill], brings: brings.map((x) => perkShown(x)) });
         }
+        if (e.type === 'campUp') return add({ key: 'camp', heading: 'Out of the jar', name: 'Your camp', step: 'Each machine has a tag saying what it takes and what it makes' });
         if (e.type === 'upgraded') return add({ key: `tier ${e.tier}`, heading: 'Upgraded', name: `${structures.find((x) => x.id === e.structureId)!.name}, tier ${e.tier}` });
-        if (e.type === 'built') return add({ key: `built ${e.structureId}`, heading: 'Built', name: structures.find((x) => x.id === e.structureId)!.name });
+        if (e.type === 'built') return add({ key: `built ${e.structureId}`, heading: 'Awake', name: structures.find((x) => x.id === e.structureId)!.name });
       }),
     [],
   );
-  const first = useUi((u) => u.firstTrip);
+  // The forge is the last thing there is to be shown how to do.
+  const taught = useGame((s) => s.flags.taught);
+  const was = useRef(taught);
   useEffect(() => {
-    if (!first) return;
-    setWaiting((w) => [...w, { key: 'first', heading: 'First things first', name: 'A light for the mine', step: 'Go through the gate, and see what your camp can make' }]);
-  }, [first]);
+    if (taught && !was.current) setWaiting((w) => [...w, { key: 'taught', heading: 'You know your way around', name: 'The rest is up to you', step: 'The mine is dark, and the goblins have the lens. Go where you like, and make what you need' }]);
+    was.current = taught;
+  }, [taught]);
   // Cut short by opening something, it has still been seen, and doesn't come back.
   useEffect(() => {
     if (busy) setWaiting((w) => w.filter((b) => !b.shown));
@@ -85,15 +88,22 @@ function GoalHint() {
   const said = useGame((s) => {
     const g = goalOf(s);
     const from = localPlayer(s)!.pos;
-    return g && JSON.stringify([g.title, g.step, wayTo(g, from)]);
+    return g && JSON.stringify([g.title, g.step, wayTo(g, from), g.tip?.[+uiStore.get().touch] ?? '', g.note ? s.playerId : '']);
   });
   if (!said) return null;
-  const [title, step, way] = JSON.parse(said) as string[];
+  const [title, step, way, tip, holder] = JSON.parse(said) as string[];
   return (
     <div className="tracked goal">
       <div className="tracked-name">◆ {title}</div>
       {way && <div className="goal-way">{way}</div>}
       <div className="tracked-step">{step}</div>
+      {tip && <div className="tracked-tip">{tip}</div>}
+      {/* In your own hands by now, so there is no walking away from it. */}
+      {holder && (
+        <button className="quest-toggle" onClick={() => setUi({ panel: { kind: 'note', structureId: holder }, mapOpen: false, skillsOpen: false })}>
+          Scrap of paper
+        </button>
+      )}
     </div>
   );
 }

@@ -49,22 +49,11 @@
         "wood": 1
       }
     },
-    "heartwoodAxe": {
-      "name": "Heartwood Axe",
-      "slot": "mainHand",
-      "damage": 15,
-      "axeTier": 3,
-      "description": "Chops faster than an Iron Axe. Works from your bag too.",
-      "salvage": {
-        "ironIngot": 1,
-        "heartwood": 1
-      }
-    },
     "darkIronAxe": {
       "name": "Dark Iron Axe",
       "slot": "mainHand",
       "damage": 17,
-      "axeTier": 4,
+      "axeTier": 3,
       "description": "Chops faster than any other axe. Works from your bag too.",
       "salvage": {
         "darkIronIngot": 3,
@@ -296,12 +285,6 @@
       "bagSlots": 0,
       "ready": "Fishing Rod ready. Try it at the stream or the pond.",
       "description": "Lets you fish in the stream and the pond. Permanent. You keep it when you die."
-    },
-    "thirstyFlask": {
-      "name": "Thirsty Flask",
-      "bagSlots": 0,
-      "ready": "Something in your camp smelled the mushrooms. You got a Thirsty Flask, which makes potions. Open it from your bag.",
-      "description": "Feed it herbs and mushrooms, and it makes potions. Permanent. You keep it when you die."
     },
     "darkIronStopper": {
       "name": "Dark Iron Stopper",

@@ -1,4 +1,4 @@
-// The vase of flowers on the mage's counter, and the jar like it that your camp comes in.
+// The vase of flowers on the mage's counter.
 import type { ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -46,13 +46,10 @@ function bunch(droop: number) {
 }
 const STANDING = bunch(1);
 
-/** What the mage keeps a camp in. */
-export const Jar = (props: ThreeElements['mesh']) => <mesh geometry={VASE} material={GLAZE} raycast={() => {}} {...props} />;
-
 /** On the mage's counter. */
 export const CounterVase = (props: ThreeElements['group']) => (
   <group {...props}>
-    <Jar />
+    <mesh geometry={VASE} material={GLAZE} raycast={() => {}} />
     <mesh geometry={STANDING} material={MATT} position={[0, 0.2, 0]} raycast={() => {}} />
   </group>
 );

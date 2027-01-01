@@ -1,33 +1,11 @@
-// The Thirsty Flask (art/shop.py): it is held up, fed, and shakes until it has made a potion of what it drank.
+// The Thirsty Flask (art/shop.py), which stands in the camp with the other machines. It drinks what you brought, and shakes until it has made a potion of it.
 import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeElements } from '@react-three/fiber';
 import * as THREE from 'three';
 import { config, gameStore, localPlayer, useGame } from '../store';
+import { Alive } from './Alive';
 import { OwnModel } from './Forest';
-
-/** Of anything in glass: hardly there, but for its edges. */
-const GLASS = new THREE.ShaderMaterial({
-  transparent: true,
-  depthWrite: false,
-  vertexShader: `
-    varying vec3 vNormal;
-    varying vec3 vEye;
-    void main() {
-      vec4 at = modelViewMatrix * vec4(position, 1.0);
-      vNormal = normalize(normalMatrix * normal);
-      vEye = normalize(-at.xyz);
-      gl_Position = projectionMatrix * at;
-    }`,
-  fragmentShader: `
-    varying vec3 vNormal;
-    varying vec3 vEye;
-    void main() {
-      float rim = pow(1.0 - abs(dot(vNormal, vEye)), 2.5);
-      float glint = pow(max(dot(vNormal, normalize(vec3(-0.5, 0.7, 0.6))), 0.0), 90.0) + 0.4 * pow(max(dot(vNormal, normalize(vec3(0.7, 0.2, 0.6))), 0.0), 60.0);
-      gl_FragColor = vec4(mix(vec3(0.30, 0.62, 0.62), vec3(0.95), glint), min(1.0, 0.07 + rim * 0.6 + glint));
-      #include <colorspace_fragment>
-    }`,
-});
+import { GLASS } from './Jar';
 
 const lathe = (at: [number, number][]) => new THREE.LatheGeometry(at.map(([r, y]) => new THREE.Vector2(r, y)), 28);
 /** Wide at the hips, with a long throat and a lip for drinking. */
@@ -37,8 +15,8 @@ const COLOR: Record<string, string> = { healthPotion: '#c4321f', energyPotion: '
 const FED: Record<string, string> = { herb: '#8fb8a4', redcap: '#c23a28', glowcap: '#46e0b8' };
 const PLAIN = new THREE.Color('#3c5a4a');
 
-/** About as tall as a forearm is long, standing on its origin. */
-export function Flask({ drink, ...props }: ThreeElements['group'] & { drink?: React.Ref<THREE.Mesh> }) {
+/** Drawn small, standing on its origin. */
+function Flask({ drink, ...props }: ThreeElements['group'] & { drink?: React.Ref<THREE.Mesh> }) {
   const dark = useGame((s) => localPlayer(s)!.upgrades.includes('darkIronStopper'));
   const color = useMemo(() => new THREE.MeshLambertMaterial({ color: PLAIN, emissive: PLAIN, emissiveIntensity: 0.15 }), []);
   return (
@@ -55,52 +33,57 @@ export function Flask({ drink, ...props }: ThreeElements['group'] & { drink?: Re
   );
 }
 
-const BITES = 5;
-/** In blows: the last of it has gone in by then, and from then on it shakes. */
-const FED_BY = 1.2;
+/** It was made to be held, and then it was made again, bigger. */
+const BIG = 5.2;
+/** Where its stand holds it, and how high up its lip is (meters). */
+const STAND = 0.34;
+const LIP = STAND + 0.25 * BIG;
+const MOUTHFULS = 6;
+/** Seconds between one mouthful and the next, and how long each is in the air. */
+const EACH = 0.22;
+const FLIES = 0.55;
 
-/** In the hero's hands. */
-export function FlaskAtWork() {
-  const flask = useRef<THREE.Group>(null);
+export function ThirstyFlask() {
   const drink = useRef<THREE.Mesh>(null);
   const bites = useRef<THREE.Group>(null);
   const to = useMemo(() => new THREE.Color(), []);
-  useFrame(({ clock }) => {
-    const cast = localPlayer(gameStore.get()!)?.cast;
-    if (cast?.blows?.kind !== 'brew' || !cast.making || !flask.current || !drink.current) return;
-    const t = (Date.now() - cast.startedAt) / 1000 / config.player.swingSeconds;
-    const done = Math.min(1, (Date.now() - cast.startedAt) / (cast.endsAt - cast.startedAt));
-    const shake = Math.min(1, Math.max(0, t - FED_BY));
+  useFrame(({ clock }, dt) => {
+    if (!drink.current) return;
     const s = clock.elapsedTime;
-    flask.current.rotation.set(Math.sin(s * 31) * 0.16 * shake, 0, Math.sin(s * 23) * 0.2 * shake);
-    // It swells before it gives it up.
-    flask.current.scale.setScalar(1.12 * (1 + shake * done * 0.12 + Math.sin(s * 17) * 0.03 * shake));
-    flask.current.position.y = -0.17 + Math.abs(Math.sin(s * 13)) * 0.03 * shake;
-    drink.current.rotation.set(Math.sin(s * 9) * 0.12 * shake, 0, Math.cos(s * 8) * 0.12 * shake);
+    const cast = localPlayer(gameStore.get()!)?.cast;
+    const making = cast?.targetId === 'flask' ? cast.making : undefined;
+    const since = making ? (Date.now() - cast!.startedAt) / 1000 : 0;
+    const done = making ? Math.min(1, (Date.now() - cast!.startedAt) / (cast!.endsAt - cast!.startedAt)) : 0;
+    drink.current.rotation.set(Math.sin(s * (making ? 9 : 1.3)) * (making ? 0.12 : 0.03), 0, Math.cos(s * (making ? 8 : 1.1)) * (making ? 0.12 : 0.03));
     const liquid = drink.current.material as THREE.MeshLambertMaterial;
-    // It takes on what it was fed, and begins to glow.
-    liquid.color.copy(PLAIN).lerp(to.set(COLOR[cast.making] ?? '#ffffff'), Math.min(1, done * 1.3));
+    // It takes on what it was fed, begins to glow, and goes slowly back to being thirsty.
+    if (making) liquid.color.copy(PLAIN).lerp(to.set(COLOR[making] ?? '#ffffff'), Math.min(1, done * 1.3));
+    else liquid.color.lerp(PLAIN, Math.min(1, dt * 0.5));
     liquid.emissive.copy(liquid.color);
-    liquid.emissiveIntensity = 0.12 + 0.35 * shake * done;
-    const fed = Object.keys(config.shops.flask.makes.find((m) => m.output === cast.making)?.input ?? {});
+    liquid.emissiveIntensity = 0.15 + 0.5 * done;
+    const fed = Object.keys(config.shops.flask.makes.find((m) => m.output === making)?.input ?? {});
     bites.current?.children.forEach((b, i) => {
-      // One after another, up out of the hand and down its throat
-      const k = (t - (i / BITES) * (FED_BY - 0.5)) / 0.5;
+      // One after another, from whoever stands before it, over the lip and in
+      const k = making ? (since - i * EACH) / FLIES : 0;
       b.visible = k > 0 && k < 1;
-      b.position.set((1 - k) * (i % 2 ? 0.2 : -0.2), Math.sin(k * Math.PI * 0.75) * 0.19 - Math.max(0, k - 0.8) * 0.3, 0.02);
+      if (!b.visible) return;
+      b.position.set((1 - k) * (i % 2 ? 0.14 : -0.14), THREE.MathUtils.lerp(1.05, LIP - 0.15, k) + Math.sin(k * Math.PI) * 0.45, (1 - k) * 1.05);
       b.rotation.set(s * 6 + i, s * 4, 0);
       ((b as THREE.Mesh).material as THREE.MeshLambertMaterial).color.set(FED[fed[i % fed.length]] ?? '#ffffff');
     });
   });
   return (
     <>
-      <group ref={flask}>
-        <Flask drink={drink} />
+      <OwnModel path="shop/flask_stand.glb" />
+      <group position={[0, STAND, 0]}>
+        <Alive id="flask">
+          <Flask drink={drink} scale={BIG} />
+        </Alive>
       </group>
       <group ref={bites}>
-        {Array.from({ length: BITES }, (_, i) => (
-          <mesh key={i} visible={false}>
-            <sphereGeometry args={[0.017, 7, 5]} />
+        {Array.from({ length: MOUTHFULS }, (_, i) => (
+          <mesh key={i} visible={false} raycast={() => {}}>
+            <sphereGeometry args={[0.055, 8, 6]} />
             <meshLambertMaterial />
           </mesh>
         ))}

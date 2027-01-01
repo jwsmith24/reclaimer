@@ -2002,6 +2002,49 @@ def satchel():
         buckle(c, G(x, 0.995, -0.287), G(0, 0, -1), 0.030, BRASS, "hips")
 
 
+NIGHT = of("leather", (0.030, 0.046, 0.092))
+
+
+def bottomless():
+    """The artificer's pack, where the satchel would be. Neater than anything from a forge, and the flap has never quite shut: there is more in it than it holds."""
+    c = piece("bottomless")
+    mid = -0.214
+    hide = lambda p, i, k: shade(NIGHT, 0.85 + 0.45 * noise.noise(p * 11) + 0.3 * noise.noise(p * 43))
+    row = lambda y, w, d: squared(G(0, y, mid), G(1, 0, 0), G(0, 0, -1), w, d, 0.45)
+    # Full at the bottom, and drawn in under the mouth
+    loft(c, [row(y, w, d) for y, w, d in ((0.897, 0.002, 0.001), (0.898, 0.085, 0.040), (0.902, 0.118, 0.058), (0.916, 0.140, 0.072), (0.950, 0.150, 0.079), (1.010, 0.152, 0.081), (1.070, 0.147, 0.077), (1.120, 0.138, 0.070), (1.146, 0.134, 0.067), (1.150, 0.129, 0.062), (1.120, 0.126, 0.059))], hide, "hips", False, False)
+    edge = shade(BRASS, 1.25)
+    loft(c, [row(y, w, d) for y, w, d in ((1.138, 0.1350, 0.0680), (1.139, 0.1390, 0.0720), (1.149, 0.1385, 0.0715), (1.151, 0.1330, 0.0660))], edge, "hips", False, False)
+    # The flap, hinged by the spine and standing off the mouth
+    path = [(1.085, -0.139), (1.140, -0.139), (1.172, -0.150), (1.190, -0.185), (1.190, -0.232), (1.172, -0.278), (1.135, -0.303), (1.085, -0.308), (1.040, -0.305)]
+    pts = [G(0, y, z) for y, z in path]
+    way = [(pts[min(i + 1, 8)] - pts[max(i - 1, 0)]).normalized() for i in range(9)]
+    out = [d.cross(G(1, 0, 0)).normalized() for d in way]
+    out = [n if (p - G(0, 1.08, mid)).dot(n) > 0 else -n for p, n in zip(pts, out)]
+    wide = (0.120, 0.134, 0.142, 0.146, 0.147, 0.146, 0.142, 0.132, 0.104)
+    loft(c, [squared(p, G(1, 0, 0), n, w, 0.0065, 0.5) for p, n, w in zip(pts, out, wide)], lambda p, i, k: shade(hide(p, i, k), 1.25), "hips")
+    for s in (-1, 1):
+        # Piping down both sides of the flap, straps, and a brass corner at each foot
+        c.b.tube([p + G(s * w, 0, 0) for p, w in zip(pts, wide)], [0.0048] * 9, 6, edge)
+        c.tie("hips")
+        x = s * 0.078
+        band(c, [G(x, p.z, -p.y) + n * 0.011 for p, n in zip(pts[1:], out[1:])] + [G(x, 0.985, -0.302), G(x, 0.935, -0.297)], out[1:] + [G(0, 0, -1)] * 2, 0.024, OLD_LEATHER, "hips")
+        buckle(c, G(x, 1.000, -0.305), G(0, 0, -1), 0.032, edge, "hips")
+        c.lump((s * 0.128, 0.922, -0.272), (0.022, 0.024, 0.020), edge, "hips", 8, 12)
+    # A star of eight points, the mark on everything he makes
+    at = G(0, 1.088, -0.3175)
+    for k in range(8):
+        a, r = k * math.pi / 4, 0.030 if k % 2 == 0 else 0.017
+        c.b.tube([at, at + G(math.sin(a) * r * 0.45, math.cos(a) * r * 0.45, 0), at + G(math.sin(a) * r, math.cos(a) * r, 0.002)], [0.0050, 0.0034, 0.0006], 5, edge)
+    c.tie("hips")
+    # What gets out. The game lights this one by itself.
+    c = piece("bottomless_light")
+    loft(c, [row(y, w, d) for y, w, d in ((1.128, 0.127, 0.060), (1.140, 0.100, 0.046), (1.146, 0.050, 0.022), (1.147, 0.002, 0.001))], (0.55, 0.80, 1.0), "hips", False, False)
+    for name in ("bottomless", "bottomless_light"):  # up against the back
+        b = PIECES[name].b
+        b.v[:] = [p + G(0, 0, 0.024) for p in b.v]
+
+
 def amulet(over):
     """The Morvane Amulet on its chain, lying on top of whatever is worn on the chest."""
     c = piece(f"amulet_{over}")
@@ -2148,6 +2191,7 @@ def main():
     shield(dict(bone="fa_l", at=(0.365, 1.055, 0.015), along=(0.0, 1, 0), edge=(0, 0, -1)), "shield", True)
     shield(dict(bone="chest", at=(0.0, 1.345, -0.232), along=(0, 1, 0), edge=(-1, 0, 0)), "shield_back", False)
     satchel()
+    bottomless()
     bow()
     quiver("quiver", "chest", (0.105, 1.135, -0.262), (-0.32, 0.95, 0.03), (1, 0, 0))
     quiver("quiver_hip", "hips", (-0.205, 0.79, -0.02), (0.10, 0.90, -0.38), (1, 0, 0))

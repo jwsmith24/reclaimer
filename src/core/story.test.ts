@@ -62,8 +62,6 @@ describe('the lantern', () => {
     forge('lantern');
     expect(carries('lens')).toBe(1);
     p().bag[1] = { item: 'lanternFrame', count: 1 };
-    // However lucky you are, there is only the one lens.
-    game.cfg.skills.skills.smithing.thrift = { levels: [1], each: 1 };
     forge('lantern');
     expect(p().upgrades).toEqual(['lantern']);
     expect(carries('lens') + carries('lanternFrame')).toBe(0);
@@ -90,17 +88,6 @@ describe('what used to come from errands', () => {
     expect(p().cast).not.toBeNull();
   });
 
-  it('is a flask for bringing mushrooms home, and not before', () => {
-    p().bag[0] = { item: 'redcap', count: 1 };
-    p().pos = { x: 0, z: 40 };
-    run(0.2);
-    expect(p().upgrades).toEqual([]);
-    p().pos = { x: 0.6, z: -24.6 };
-    run(0.2);
-    expect(p().upgrades).toEqual(['thirstyFlask']);
-    expect(carries('redcap')).toBe(1);
-  });
-
   it('is a bigger pack in the miners’ strongbox, with the lens', () => {
     const box = game.state.entities.strongbox ?? Object.values(game.state.entities).find((e) => e.type === 'structure' && e.structure === 'strongbox')!;
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') (e as EnemyEntity).state = 'dead';
@@ -125,7 +112,7 @@ describe('a save from when there were errands', () => {
 
   it('keeps what they brought, and turns the chain into the waystone it was for', () => {
     load({ orderFilled: true }, { bag: [{ item: 'spectralChain', count: 1 }], upgrades: ['thirstyFlask', 'sturdyPack', 'lantern'] });
-    expect(p().upgrades).toEqual(['thirstyFlask', 'sturdyPack', 'lantern']);
+    expect(p().upgrades).toEqual(['sturdyPack', 'lantern']);
     expect(p().bag[0]).toEqual({ item: 'waystone', count: 1 });
     expect(game.state.flags.foundryOpen).toBe(true);
   });

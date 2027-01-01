@@ -40,7 +40,6 @@ export async function studio(options: { phone?: boolean; hud?: boolean; bare?: b
     await play.start('', options.bare ? 'cold' : 'built');
     await page.evaluate(() => void (window.__reclaimer.focus.adapts = false));
     await page.waitForFunction(() => window.__reclaimer.contacts.version > 0);
-    if (!options.phone) await page.keyboard.press('h');
     if (!options.hud) await page.addStyleTag({ content: '.hud { display: none }' });
     await mkdir(OUT, { recursive: true });
     await work(new Studio(page));

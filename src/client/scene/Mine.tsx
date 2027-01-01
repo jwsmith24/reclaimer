@@ -150,8 +150,8 @@ function WayDown() {
   const { x, solid } = interior.foundryDoor;
   return (
     <group>
-      <Doors x={x} z={solid.minZ} yaw={Math.PI} id="foundry-door" />
-      <pointLight position={[x, 1.1, solid.minZ - 1.6]} color="#ff7a30" intensity={14} distance={9} decay={1.5} />
+      <Doors x={x} z={solid.minZ} yaw={Math.PI} id="foundry-door" glows />
+      <pointLight position={[x, 0.7, solid.minZ - 1]} color="#ff5a1c" intensity={9} distance={8} decay={1.5} />
     </group>
   );
 }

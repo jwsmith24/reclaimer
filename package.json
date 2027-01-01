@@ -15,6 +15,7 @@
     "moves": "node tools/moves.ts",
     "model": "node tools/model.ts",
     "work": "node tools/work.ts",
+    "opening": "node tools/opening.ts",
     "pack-models": "node art/pack.mjs"
   },
   "dependencies": {

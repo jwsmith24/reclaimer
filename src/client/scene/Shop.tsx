@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { controller } from '../controller';
-import { beatTime, comeOut, ENTRANCE, OPENING, type Beat } from '../opening';
-import { config, localPlayer, setUi, uiStore, useUi } from '../store';
+import { beatTime, comeOut, ENTRANCE, OPENING, wantsOut, type Beat } from '../opening';
+import { config, localPlayer, setUi, uiStore, useGame, useUi } from '../store';
 import { angleDiff, dist, yawTo } from '../../core/world';
 import { clickable, smoothing, view } from './common';
 import { useRig, type Rig } from './creatures';
@@ -20,8 +20,10 @@ import shakeHeadClip from './clips/shakeHead.json';
 import talkClip from './clips/talk.json';
 import talkMoreClip from './clips/talkMore.json';
 import { Cutaway, CutRound, Shining } from './Cutaway';
-import { Furniture, Lent } from './Furniture';
-import { CounterVase, Jar } from './Vase';
+import { Furniture } from './Furniture';
+import { CounterVase } from './Vase';
+import { Jar } from './Jar';
+import { Wonders } from './Wonders';
 import { Gate, NOISE } from './Gate';
 import { BareFloor } from './Rooms';
 
@@ -187,16 +189,18 @@ const ACTS: Record<Beat | Mood, [number, Partial<Bearing> & { does?: Cue }][]> =
     [2.6, { l: null, tilt: 0.04 }],
     [5.4, { does: 'stands', l: LEFT, r: hand(-0.18, 1.14, 0.43, 0.2, -0.05, 0.95), tilt: -0.03 }],
   ],
-  job: [
-    // Down goes the quill
+  nail: [
+    // Down goes the quill, and he pushes the nail across to you
     [0, { does: 'stands', r: hand(-0.27, 1.14, 0.42, 0.1, -0.3, 0.95), down: 0.22, aside: -0.2, writes: 0, bow: 0.05 }],
-    [0.95, { does: 'talks', down: 0, aside: 0, roll: 0, r: null }],
-    // The shelves behind him
-    [2.0, { r: hand(-0.4, 1.36, 0.3, -0.7, 0.4, 0.55), aside: -0.32, tilt: 0.05, bow: 0.02 }],
-    [3.3, { r: null, aside: 0, tilt: 0 }],
-    // And on the other hand
-    [4.1, { l: null, r: RIGHT, tilt: -0.04, down: 0.03 }],
-    [6.2, { does: 'stands', l: LEFT, tilt: 0.02 }],
+    [0.9, { roll: -0.6, r: hand(-0.14, 1.12, 0.52, 0.15, -0.2, 0.95), down: 0.34, aside: -0.08, bow: 0.13 }],
+    // And watches your face
+    [2.4, { does: 'stands', roll: 0, r: RIGHT, l: LEFT, down: 0.02, aside: 0, bow: 0.1, tilt: 0.05 }],
+  ],
+  // Anything he says back to you
+  chat: [
+    [0, { does: 'talks', writes: 0, down: 0, aside: 0, roll: 0, bow: 0.04, tilt: -0.03, l: null, r: null }],
+    [3.2, { does: mirrored('talksOn'), tilt: 0.04 }],
+    [6.5, { does: 'stands', l: LEFT, r: RIGHT, tilt: 0.01 }],
   ],
   world: [
     // As tall as that
@@ -215,20 +219,19 @@ const ACTS: Record<Beat | Mood, [number, Partial<Bearing> & { does?: Cue }][]> =
     [8.0, { does: 'stands', l: LEFT, bow: 0.05 }],
   ],
   jar: [
+    // Both hands to it, and over the counter to you
+    [0, { does: 'stands', l: hand(0.36, 1.2, 0.42, 0.35, 0.05, 0.9), r: RIGHT, bow: 0.1, down: 0.2, aside: 0.24, tilt: 0 }],
+    [1.3, { does: 'talks', l: null, r: null, aside: 0, down: 0, bow: 0.04, tilt: -0.03 }],
     // Over there, through the gate
-    [0, { does: 'stands', l: LEFT, r: RIGHT, bow: 0.04, down: 0.1, aside: 0, tilt: 0 }],
-    [0.5, { l: hand(0.42, 1.3, 0.34, 0.72, 0.15, 0.6), aside: 0.34, down: 0.02, tilt: 0.05 }],
-    [2.6, { does: 'talks', l: null, r: null, aside: 0, down: 0, tilt: -0.03 }],
-    // You, in that shirt
-    [6.4, { does: 'stands', l: LEFT, r: hand(-0.2, 1.22, 0.44, 0.15, 0.05, 1), down: 0.2, bow: 0.06, tilt: 0.05 }],
-    [8.2, { r: RIGHT, down: 0 }],
+    [4.2, { r: hand(-0.42, 1.3, 0.34, -0.72, 0.15, 0.6), aside: -0.34, tilt: 0.05 }],
+    [6.2, { does: 'talks', r: null, aside: 0, tilt: 0 }],
+    [9.5, { does: 'stands', l: LEFT, r: RIGHT }],
   ],
-  axe: [
-    // Up from under the counter, and across it
-    [0, { does: 'stands', l: LEFT, r: hand(-0.2, 1.0, 0.3, 0.1, -0.5, 0.8), bow: 0.22, down: 0.35, aside: -0.1, tilt: 0 }],
-    [0.8, { r: hand(-0.18, 1.14, 0.5, 0.2, 0, 1), bow: 0.08, down: 0.15 }],
-    [1.6, { does: 'talks', r: null, l: null, down: 0, aside: 0, tilt: 0.04 }],
-    [6.0, { does: 'stands', l: LEFT, r: RIGHT, tilt: 0 }],
+  rack: [
+    // Past you, to the fire
+    [0, { does: 'stands', l: LEFT, r: hand(-0.38, 1.34, 0.4, -0.55, 0.15, 0.8), bow: 0.03, down: 0, aside: -0.3, tilt: 0 }],
+    [2.4, { does: 'talks', r: null, l: null, aside: 0, tilt: 0.04 }],
+    [6.5, { does: 'stands', l: LEFT, r: RIGHT, tilt: 0 }],
   ],
   gate: [
     // He looks to it, turns to it, and up goes an arm
@@ -427,7 +430,7 @@ function Mage({ shown }: { shown: boolean }) {
 
     // The recordings have him breathe, sway and lean into his words. This is only where he looks, and how far he bends to it.
     rig.root.position.y = m.moves.play(rig, time, dt);
-    const says = beat === 'enter' || beat === 'through' || beat === 'writes' || beat === 'attends' ? 0 : Math.max(0, Math.min(1, t * 2, (6 - t) / 1.5));
+    const says = (beat === 'enter' && (t < ENTRANCE.speaks || t > ENTRANCE.speaks + 1.3)) || beat === 'through' || beat === 'writes' || beat === 'attends' ? 0 : Math.max(0, Math.min(1, t * 2, (6 - t) / 1.5));
     const { open, stress } = speech(time);
     const nod = m.nod.to(stress * says, 0.16, dt) * 0.085;
     rig.turn('spine', b.bow * 0.5);
@@ -455,7 +458,7 @@ function Mage({ shown }: { shown: boolean }) {
     place(rig, 'r', still, held.r, b.roll);
 
     if (quill.current) {
-      const down = beat !== 'enter' && beat !== 'hire' && (beat !== 'job' || t > 0.75) && (beat !== 'writes' || t < 1.2) && (beat !== 'attends' || t > 0.9 || m.put > 0.5);
+      const down = beat !== 'enter' && beat !== 'hire' && (beat !== 'nail' || t > 0.75) && (beat !== 'writes' || t < 1.2) && (beat !== 'attends' || t > 0.9 || m.put > 0.5);
       m.put = mix(m.put, +down, smoothing(dt, 9));
       // One hand for holding it, and another once he has let go
       const [shown, other] = m.put < 0.12 ? ['pen_r', 'hand_r'] : ['hand_r', 'pen_r'];
@@ -496,11 +499,14 @@ const still: Hand = { at: v(0, 0, 0), dir: v(0, 0, 0) };
 const SHOTS = {
   enter: [v(1.0, 1.62, -3.3), v(-0.9, 1.35, 2.1), v(0.3, 1.62, -3.4), v(-1.2, 1.2, 2.1)],
   hire: [v(-1.55, 1.62, 0.12), v(-1.65, 1.36, 2.1), v(-1.7, 1.62, 0.1), v(-1.75, 1.27, 2.1)],
-  job: [v(-1.35, 1.62, -0.02), v(-1.5, 1.36, 2.1), v(-1.55, 1.62, 0.15), v(-1.72, 1.27, 2.1)],
-  world: [v(-1.7, 1.62, 0.1), v(-1.7, 1.37, 2.1), v(-1.72, 1.62, 0.22), v(-1.75, 1.28, 2.1)],
+  // Down at the nail, with him over it
+  nail: [v(-1.5, 1.52, 0.5), v(-1.5, 0.9, 1.75), v(-1.55, 1.6, 0.42), v(-1.56, 0.8, 1.75)],
+  chat: [v(-1.45, 1.62, 0.02), v(-1.62, 1.37, 2.1), v(-1.6, 1.62, 0.15), v(-1.74, 1.28, 2.1)],
+  world: [v(-1.7, 1.62, 0.02), v(-1.7, 1.27, 2.1), v(-1.72, 1.62, 0.12), v(-1.75, 1.16, 2.1)],
   why: [v(-1.45, 1.62, -0.05), v(-1.6, 1.4, 2.1), v(-1.6, 1.62, 0.12), v(-1.72, 1.3, 2.1)],
-  jar: [v(-1.35, 1.62, 0.0), v(-1.7, 1.35, 2.1), v(-1.6, 1.62, 0.15), v(-1.74, 1.26, 2.1)],
-  axe: [v(-1.35, 1.66, -0.05), v(-1.6, 1.28, 2.1), v(-1.6, 1.66, 0.1), v(-1.72, 1.2, 2.1)],
+  // Close enough to see the fire burning in it
+  jar: [v(-1.95, 1.5, 0.36), v(-2.0, 0.98, 1.75), v(-1.95, 1.56, 0.24), v(-2.0, 0.86, 1.75)],
+  rack: [v(1.1, 1.66, -0.2), v(5.2, 1.3, -1.55), v(1.3, 1.66, -0.4), v(5.2, 1.1, -1.35)],
   gate: [v(-0.2, 1.66, -2.6), v(0.75, 1.2, 2.6), v(0.2, 1.66, -3.4), v(0.95, 0.95, 2.6)],
 };
 const eye = new THREE.Vector3();
@@ -540,33 +546,43 @@ function Eyes({ shown }: { shown: boolean }) {
   return null;
 }
 
-/** The jar with your camp in it, and the axe and the pickaxe he lends you. They hang beside him until you take them. */
-function Lending() {
-  const both = useRef<Record<'jar' | 'axe' | 'pickaxe', THREE.Group | null>>({ jar: null, axe: null, pickaxe: null });
-  const out = useRef(0);
-  useFrame(({ clock }, dt) => {
+const NAIL = { at: v(-1.52, 1.1, 1.17), long: 0.13 };
+/** The jar where it stands out of the way, and where he puts it for you to take. */
+const JAR = { aside: v(-2.45, 1.09, 1.16), yours: v(-2.02, 1.09, 1.12) };
+/** What you talk about, until you have it: the jar with your camp in it, and a nail that has never gone cold. */
+function OnTheCounter() {
+  const all = useRef<THREE.Group>(null);
+  const jar = useRef<THREE.Group>(null);
+  const over = useRef(0);
+  useFrame((_, dt) => {
     const { opening } = uiStore.get();
-    const held = (opening === 'axe' || opening === 'jar') && beatTime() > 0.9 ? opening : null;
-    out.current = held ? Math.min(1, out.current + dt * 2.2) : 0;
-    const up = THREE.MathUtils.smoothstep(out.current, 0, 1);
-    for (const tool of ['jar', 'axe', 'pickaxe'] as const) {
-      const g = both.current[tool]!;
-      g.visible = !!held && (held === 'jar') === (tool === 'jar');
-      g.position.y = 1.2 + up * 0.26 + Math.sin(clock.elapsedTime * 1.9) * 0.015;
-      g.rotation.y = (1 - up) * -2.4 + Math.sin(clock.elapsedTime * 0.7) * 0.18;
-      g.scale.setScalar(0.4 + 0.6 * up);
-    }
+    if (!all.current || !jar.current) return;
+    all.current.visible = opening !== null && opening !== 'through';
+    if (opening === 'enter') over.current = 0;
+    if (opening === 'jar' || over.current > 0) over.current = Math.min(1, over.current + dt * 1.1);
+    const k = THREE.MathUtils.smootherstep(over.current, 0.25, 1);
+    jar.current.position.lerpVectors(JAR.aside, JAR.yours, k);
+    jar.current.position.y += Math.sin(k * Math.PI) * 0.09;
+    jar.current.rotation.y = 2.5 + k * 0.75;
+    // Yours now
+    jar.current.visible = opening !== 'rack' && opening !== 'gate';
   });
   return (
-    <>
-      {(['jar', 'axe', 'pickaxe'] as const).map((tool) => (
-        <group key={tool} ref={(g) => void (both.current[tool] = g)} position={[tool === 'axe' ? -2.45 : tool === 'pickaxe' ? -1.9 : -2.2, 1.2, 1.45]} visible={false}>
-          {tool === 'jar' ? <Jar position={[0, -0.16, 0]} scale={1.3} /> : <Lent tool={tool} long={0.5} />}
-        </group>
-      ))}
-    </>
+    <group ref={all} visible={false}>
+      <Jar ref={jar} scale={1.15} />
+      <group position={NAIL.at} rotation={[0, 0.5, Math.PI / 2 + 0.06]}>
+        <mesh material={HOT}>
+          <cylinderGeometry args={[0.0075, 0.0018, NAIL.long, 4]} />
+        </mesh>
+        <mesh material={HOT} position={[0, NAIL.long / 2, 0]}>
+          <cylinderGeometry args={[0.017, 0.015, 0.008, 6]} />
+        </mesh>
+      </group>
+      <pointLight position={[NAIL.at.x, NAIL.at.y + 0.09, NAIL.at.z]} color="#ff8a3c" intensity={0.16} distance={0.7} decay={1.5} />
+    </group>
   );
 }
+const HOT = new THREE.MeshStandardMaterial({ color: '#4a3a32', emissive: '#ff5a1a', emissiveIntensity: 0.28, roughness: 0.55, metalness: 0.4 });
 
 export function Shop({ shown }: { shown: boolean }) {
   const flame = useRef<THREE.PointLight>(null);
@@ -585,8 +601,9 @@ export function Shop({ shown }: { shown: boolean }) {
         <pointLight ref={flame} position={[-2.3, 2.35, 0.3]} color="#ffb066" intensity={11} distance={12} decay={1.2} />
         <pointLight position={[0.55, 2.5, -0.5]} color="#ffb068" intensity={10} distance={12} decay={1.2} />
         <Mage shown={shown} />
-        <Lending />
-        <CounterVase position={[-2.16, 1.09, 1.4]} />
+        <OnTheCounter />
+        <Wonders />
+        <CounterVase position={[-2.92, 1.09, 1.36]} />
       </group>
       <BareFloor x={AT[0]} z={AT[2]} size={[11.2, 9]} />
       <Furniture />
@@ -641,7 +658,8 @@ const TUNNEL = {
 
 /** Over everything, the first time you go through. */
 export function Tunnel() {
-  const shown = useUi((u) => u.opening !== null || u.firstTrip);
+  const fresh = useGame((s) => !s.flags.campUp);
+  const shown = useUi((u) => u.opening !== null) || fresh;
   return shown && <Well />;
 }
 
@@ -662,7 +680,7 @@ function Well() {
     uEnd.value = THREE.MathUtils.clamp((t - OPENING.dark) / (OPENING.over - OPENING.dark), 0, 1) ** 2;
     uAspect.value = size.width / size.height;
     if (mesh.current) mesh.current.visible = uIn.value > 0;
-    if (opening === 'through' && (t > OPENING.over || controller.keys.size || controller.stick || controller.pressing)) comeOut();
+    if (opening === 'through' && (t > OPENING.over || wantsOut())) comeOut();
   });
   return (
     <mesh ref={mesh} material={material} renderOrder={1000} frustumCulled={false} visible={false} raycast={() => {}}>

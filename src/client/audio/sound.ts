@@ -165,14 +165,14 @@ const NEAR = 5;
 const FAR = 45;
 
 /** How loud something is from here, and how far to one side, from -1 (left) to 1. */
-export function heardFrom(at: Vec2): { volume: number; side: number } {
+export function heardFrom(at: Vec2, near = NEAR, far = FAR): { volume: number; side: number } {
   const dx = at.x - controller.pos.x;
   const dz = at.z - controller.pos.z;
   const d = Math.hypot(dx, dz);
-  if (d > FAR) return { volume: 0, side: 0 };
+  if (d > far) return { volume: 0, side: 0 };
   const f = forward(controller.camYaw);
   const side = d < 0.5 ? 0 : (-f.z * dx + f.x * dz) / d;
-  return { volume: (NEAR / Math.max(NEAR, d)) * (1 - d / FAR), side: side * Math.min(1, d / 8) * 0.75 };
+  return { volume: (near / Math.max(near, d)) * (1 - d / far), side: side * Math.min(1, d / 8) * 0.75 };
 }
 
 export interface PlayOptions {
@@ -217,6 +217,85 @@ export function play(id: EffectId, { at, volume = 1, pitch = 1, delay = 0 }: Pla
   // The gap between effects is wider than this, so a decoder that starts late still plays all of it.
   source.start(when, start - 0.01, length + 0.06);
   source.onended = () => pan.disconnect();
+}
+
+/**
+ * Something very heavy putting its foot down in a cave. It carries through all of it: from far off there is more
+ * echo to it than step, and from nearby it is mostly felt.
+ */
+export function thud(at: Vec2, volume: number) {
+  if (!mixer || !effects || mixer.ctx.state !== 'running') return;
+  const from = heardFrom(at, 16, 95);
+  const loud = volume * from.volume;
+  if (loud < 0.004) return;
+  const { ctx, echo } = mixer;
+  const when = ctx.currentTime;
+  const pan = ctx.createStereoPanner();
+  pan.pan.value = from.side;
+  pan.connect(mixer.effects);
+  const wet = ctx.createGain();
+  wet.gain.value = 1.2 + 1.6 * (1 - from.volume);
+  pan.connect(wet).connect(echo);
+  const o = ctx.createOscillator();
+  o.frequency.setValueAtTime(88, when);
+  o.frequency.exponentialRampToValueAtTime(34, when + 0.22);
+  const deep = ctx.createGain();
+  deep.gain.setValueAtTime(0.0001, when);
+  deep.gain.exponentialRampToValueAtTime(loud, when + 0.012);
+  deep.gain.exponentialRampToValueAtTime(0.0001, when + 0.5);
+  o.connect(deep).connect(pan);
+  o.start(when);
+  o.stop(when + 0.52);
+  // The stone giving way a little under it. Walls and distance take the edge off.
+  const takes = sprite.slam;
+  const [start, length] = takes[Math.floor(Math.random() * takes.length)];
+  const source = ctx.createBufferSource();
+  source.buffer = effects;
+  source.playbackRate.value = 0.62 + Math.random() * 0.06;
+  const dull = ctx.createBiquadFilter();
+  dull.type = 'lowpass';
+  dull.frequency.value = 350 + 1500 * from.volume;
+  const g = ctx.createGain();
+  g.gain.value = loud * 0.8;
+  source.connect(dull).connect(g).connect(pan);
+  source.start(when, start - 0.01, length + 0.06);
+  source.onended = () => {
+    pan.disconnect();
+    wet.disconnect();
+  };
+}
+
+/** An axe going deep into a trunk: felt as much as heard, with nothing in it that rings. */
+export function bite(volume: number) {
+  if (!mixer || mixer.ctx.state !== 'running') return;
+  const { ctx, effects } = mixer;
+  const when = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.frequency.setValueAtTime(150, when);
+  o.frequency.exponentialRampToValueAtTime(48, when + 0.13);
+  const deep = ctx.createGain();
+  deep.gain.setValueAtTime(volume * 0.75, when);
+  deep.gain.exponentialRampToValueAtTime(0.0001, when + 0.24);
+  o.connect(deep).connect(effects);
+  o.start(when);
+  o.stop(when + 0.26);
+  // The fibers tearing: a few dull cracks, close together
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate);
+  const d = buffer.getChannelData(0);
+  for (let i = 0; i < d.length; i++) {
+    const t = i / ctx.sampleRate;
+    const crack = [0, 0.028, 0.05, 0.09].reduce((n, at) => n + (t >= at ? Math.exp(-(t - at) * 130) : 0), 0);
+    d[i] = (Math.random() * 2 - 1) * crack;
+  }
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  const dull = ctx.createBiquadFilter();
+  dull.type = 'lowpass';
+  dull.frequency.value = 1100;
+  const loud = ctx.createGain();
+  loud.gain.value = volume * 0.5;
+  source.connect(dull).connect(loud).connect(effects);
+  source.start(when);
 }
 
 /** Water closing over something, made out of noise: a slap, and then bubbles rising in it. */

@@ -22,7 +22,7 @@ export function isLootableBy(e: Entity, playerId: string): e is EnemyEntity {
 }
 
 function isInteractable(e: Entity, playerId: string) {
-  return (e.type === 'node' && !e.readyAt) || e.type === 'bag' || (e.type === 'structure' && !e.spent && e.structure !== 'tent') || isLootableBy(e, playerId);
+  return (e.type === 'node' && !e.readyAt) || e.type === 'bag' || (e.type === 'structure' && !e.spent && !e.packed && e.structure !== 'tent') || isLootableBy(e, playerId);
 }
 
 /** Edge-to-edge distance from a player at `pos` to a decor tree. */
@@ -61,11 +61,8 @@ export function salvageOf(item: ItemId, cfg: GameConfig): { at: ShopId; into: Pa
   return into && { at: into.ore || into.ironIngot || into.darkIronIngot ? 'smelter' : into.wood ? 'lathe' : 'stitcher', into };
 }
 
-/** How much of a material there is to craft with: the bag and, unless it is out of reach, the chest. */
-export const stockOf = (state: Pick<GameState, 'stash'>, p: PlayerEntity, m: Material, chest = true) => (chest ? state.stash[m] : 0) + bagCount(p.bag, m);
-
-/** Whether what is made there can use what is in the chest. The flask goes everywhere with you, and the chest doesn't. */
-export const chestInReach = (p: PlayerEntity, at: ShopId, world: World) => at !== 'flask' || world.inCamp(p.pos);
+/** How much of a material there is to craft with, in the bag and in the chest. */
+export const stockOf = (state: Pick<GameState, 'stash'>, p: PlayerEntity, m: Material) => state.stash[m] + bagCount(p.bag, m);
 
 export const hasLens = (p: PlayerEntity) => p.bag.some((s) => s?.item === 'lens');
 /** Whether there is no use for another: some things are one of a kind, and the frame goes into the lantern. */

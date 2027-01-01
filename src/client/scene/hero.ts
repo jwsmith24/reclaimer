@@ -31,19 +31,19 @@ import walkClip from './clips/walk.json';
 import walkStartClip from './clips/walkStart.json';
 import walkStopClip from './clips/walkStop.json';
 import { BITES } from '../../core/game';
-import type { BlowKind, EquipSlot, GearId, UpgradeId } from '../../core/types';
+import type { EquipSlot, GearId, UpgradeId } from '../../core/types';
 import { CAST } from './cast';
 import type { Angles, Rig } from './creatures';
 
 export type Tool = 'axe' | 'pickaxe' | 'hammer' | 'rod';
 
-const WEAPONS: Partial<Record<GearId, string>> = { wornBlade: 'worn_blade', ironBlade: 'iron_blade', darkIronBlade: 'iron_blade', ironAxe: 'axe', heartwoodAxe: 'axe', darkIronAxe: 'axe' };
+const WEAPONS: Partial<Record<GearId, string>> = { wornBlade: 'worn_blade', ironBlade: 'iron_blade', darkIronBlade: 'iron_blade', ironAxe: 'axe', darkIronAxe: 'axe' };
 const CHEST: Partial<Record<GearId, string>> = { wolfhideJerkin: 'jerkin', ironArmor: 'plate' };
 const HEAD: Partial<Record<GearId, string>> = { ironHelmet: 'helm' };
 const OFF_HAND: Partial<Record<GearId, string>> = { ironShield: 'shield' };
 
 /** Swinging a tool of some sort, or picking with bare hands. */
-export type Labor = BlowKind | 'pick' | 'fish';
+export type Labor = 'chop' | 'mine' | 'pick' | 'fish';
 
 export interface Outfit {
   equipment: Record<EquipSlot, GearId | null>;
@@ -59,6 +59,9 @@ export interface Outfit {
   /** The string is held back. */
   pulled: boolean;
 }
+
+/** What can be seen under the flap of the Bottomless Pack, which is lit from somewhere else. */
+const INSIDE = new THREE.MeshBasicMaterial({ color: '#a9dcff' });
 
 /** Shows the pieces that match what the hero wears and holds. */
 export function dressHero(rig: Rig, o: Outfit) {
@@ -86,14 +89,18 @@ export function dressHero(rig: Rig, o: Outfit) {
     weapon && weapon !== 'axe' ? `scabbard${hip}` : null,
     // What is carried on the back hangs from a strap that fits what is worn.
     weapon && weapon !== 'axe' && !hip && `strap_${body}`,
-    o.upgrades.includes('wolfhideSatchel') ? 'satchel' : null,
+    // There is room for one pack, and everything goes in the better.
+    ...(o.upgrades.includes('sturdyPack') ? ['bottomless', 'bottomless_light'] : [o.upgrades.includes('wolfhideSatchel') && 'satchel']),
     aiming ? 'bow' : bow && 'bow_back',
     aiming && (o.pulled ? 'bow_drawn' : 'bow_string'),
     // A slung shield would cover the quiver, so then it hangs from the belt.
     o.arrows && (shield ? 'quiver_hip' : 'quiver'),
     o.arrows && !shield && `cord_${body}`,
   ]);
-  for (const m of rig.meshes) m.visible = show.has(m.name);
+  for (const m of rig.meshes) {
+    m.visible = show.has(m.name);
+    if (m.name === 'bottomless_light') m.material = INSIDE;
+  }
 }
 
 
@@ -552,21 +559,9 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
     r.turn('fa_r', -0.5 - back * 0.7 + held * 0.3);
     r.turn('ua_l', -0.62 - back * 0.9 + tug, -0.55, 0);
     r.turn('fa_l', -0.62 - back * 0.4, -0.3);
-  } else if (m.gather === 'brew') {
-    // Held up in both hands to be fed, and then hung on to
-    const shake = smooth(m.swings, 1, 2.2);
-    const [jolt, lurch] = [Math.sin(m.time * 31) * shake, Math.sin(m.time * 11) * shake];
-    stance(r, 0.5);
-    r.turn('spine', 0.02 - shake * 0.07 + lurch * 0.03, lurch * 0.05);
-    r.turn('chest', 0.04);
-    r.turn('head', 0.24 - shake * 0.12, lurch * 0.05);
-    r.turn('ua_r', -0.62 + jolt * 0.05 + lurch * 0.08, 0.42, 0);
-    r.turn('fa_r', -1.05 + jolt * 0.06, 0.3);
-    r.turn('ua_l', -0.62 - jolt * 0.05 + lurch * 0.08, -0.42, 0);
-    r.turn('fa_l', -1.05 - jolt * 0.06, -0.3);
   } else if (m.gather && m.gather !== 'pick') {
     stance(r, 0.8);
-    chop(r, toolSwing(m.swings), m.gather === 'chop' ? 0 : m.gather === 'mine' ? 1 : 0.5);
+    chop(r, toolSwing(m.swings), m.gather === 'chop' ? 0 : 1);
   } else if (m.gather === 'pick' || m.bandaging) {
     // Down on the right knee
     r.turn('th_l', -1.5, 0.1, 0.1);

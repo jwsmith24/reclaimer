@@ -27,6 +27,7 @@ const VIEWS: Record<string, View & { when?: [number, number]; fight?: boolean }>
   map: { x: -3.6, z: -29.2, yaw: Math.PI, pitch: 0.45, dist: 4 },
   gate: { x: 0, z: 9, yaw: Math.PI, camYaw: Math.PI, pitch: 0.3, dist: 10 },
   clearing: { x: -52, z: 53, yaw: -0.75, dist: 9, pitch: 0.3 },
+  note: { x: zone.note.x + 0.7, z: zone.note.z - 1.1, yaw: -1.8, dist: 2.6, pitch: 0.5 },
   raiders: { x: 50, z: 84, yaw: 0.7, dist: 9, pitch: 0.3 },
   pond: { x: -62, z: 50, yaw: -Math.PI / 2, dist: 8, pitch: 0.35 },
   beck: { x: -69, z: 82, yaw: -1.1, dist: 7, pitch: 0.2 },
