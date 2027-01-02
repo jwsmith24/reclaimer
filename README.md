@@ -90,7 +90,7 @@ What you want to make decides where you go.
   - **The line**: a belt that carries you into a press. Walk against it until the press has come down.
   - **The furnaces** blast across the gallery, one after another. The mouth glows first. A skeleton that lies dead in the blast gets up again, once, unless you have looted it.
   - **The casting floor**: metal fills the channels across the gallery by turns, and runs over the edge into the pit.
-  - **The Foreman** has a belt, a press, a furnace and three channels of his own at the bottom, which run while he fights. Get him under the press and he reels, and the press jams for two rounds. Trading blows with him and ignoring all of it is not enough, whatever you wear. Once he is losing, the channels stay full for longer.
+  - **The Foreman** has the whole floor at the bottom running while he fights: belts that go opposite ways into fires, presses that stamp whatever has lit up, and metal over the way in. Later there are hot plates on the belts, and then the belts turn round. A press that comes down on him leaves him reeling. Trading blows with him and ignoring all of it is not enough, whatever you wear.
 - **The waystone** is on the shaman. Wear it, and 3 seconds of standing still takes you to your camp, even from underground. Use it again there and you are back where you were. It rests for 3 minutes after each trip home, and only works in the Thornwood.
 
 ### The shop and the camp
