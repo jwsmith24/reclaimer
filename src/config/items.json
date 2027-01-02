@@ -29,6 +29,16 @@
         "heartwood": 1
       }
     },
+    "emberBlade": {
+      "name": "Ember Blade",
+      "slot": "mainHand",
+      "damage": 23,
+      "description": "The edge ripples, and it has never gone cold.",
+      "salvage": {
+        "emberIngot": 3,
+        "heartwood": 1
+      }
+    },
     "wolfhideJerkin": {
       "name": "Wolfhide Jerkin",
       "slot": "chest",
@@ -49,6 +59,17 @@
         "wood": 2
       }
     },
+    "emberShield": {
+      "name": "Ember Shield",
+      "slot": "offHand",
+      "armor": 0.13,
+      "blockChance": 0.13,
+      "description": "Warm on the arm. Works as long as you wear it.",
+      "salvage": {
+        "emberIngot": 2,
+        "heartwood": 1
+      }
+    },
     "ironArmor": {
       "name": "Iron Armor",
       "slot": "chest",
@@ -56,6 +77,16 @@
       "description": "The best armor in the Thornwood.",
       "salvage": {
         "ironIngot": 4,
+        "pelt": 2
+      }
+    },
+    "emberArmor": {
+      "name": "Ember Armor",
+      "slot": "chest",
+      "armor": 0.32,
+      "description": "It still glows in the cracks. It’s only warm on the inside.",
+      "salvage": {
+        "emberIngot": 4,
         "pelt": 2
       }
     },
@@ -67,6 +98,26 @@
       "salvage": {
         "ironIngot": 2,
         "pelt": 1
+      }
+    },
+    "emberHelmet": {
+      "name": "Ember Helmet",
+      "slot": "head",
+      "armor": 0.14,
+      "description": "Nobody will lose you in the dark.",
+      "salvage": {
+        "emberIngot": 2,
+        "pelt": 1
+      }
+    },
+    "emberwardCloak": {
+      "name": "Emberward Cloak",
+      "slot": "back",
+      "fireResist": 0.15,
+      "description": "The hem has been burning since it was made, and never gets any shorter.",
+      "salvage": {
+        "silk": 3,
+        "pelt": 2
       }
     },
     "waystone": {
@@ -168,6 +219,11 @@
     "lanternFrame": {
       "name": "Lantern Frame",
       "description": "You made this. It wants a lens, and the Auto-forge will do the rest. You keep it when you die."
+    },
+    "foundryHeart": {
+      "name": "The Foundry’s Heart",
+      "description": "The Foreman had it in his chest. It’s still beating, or something like it. You keep it when you die.",
+      "found": "You took the foundry’s heart out of the Foreman. It’s heavy, and hot, and it hasn’t stopped."
     }
   },
   "ammo": {

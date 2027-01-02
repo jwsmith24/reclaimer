@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { stockOf } from '../../core/interact';
 import { perksOf, pickTier } from '../../core/skills';
+import { stageOf } from '../../core/story';
 import type { GameState } from '../../core/types';
 import { config, localPlayer, onGameEvent, setUi, uiStore, useGame, useUi, world } from '../store';
 import { PICTURES, type PictureId } from '../scrap';
@@ -39,7 +40,7 @@ export function QuestBanner() {
           return add({ key: `${e.skill} ${e.level}`, heading: 'Level up!', name: `${name} ${e.level}`, icon: SKILL_ICON[e.skill], brings: brings.map((x) => perkShown(x)) });
         }
         if (e.type === 'campUp') return add({ key: 'camp', heading: 'Out of the jar', name: 'Your camp', step: 'Each machine has a tag saying what it takes and what it makes' });
-        if (e.type === 'upgraded') return add({ key: `tier ${e.tier}`, heading: 'Upgraded', name: `${structures.find((x) => x.id === e.structureId)!.name}, tier ${e.tier}` });
+        if (e.type === 'upgraded') return add({ key: `tier ${e.tier}`, heading: 'Upgraded', name: config.shops.forge.tiers![e.tier - 1].name ?? `${structures.find((x) => x.id === e.structureId)!.name}, tier ${e.tier}` });
         if (e.type === 'built') return add({ key: `built ${e.structureId}`, heading: 'Awake', name: structures.find((x) => x.id === e.structureId)!.name });
       }),
     [],
@@ -109,10 +110,12 @@ function GoalHint() {
   );
 }
 
-/** The gate goes on to somewhere new. What there is to do about that, until there is ember in hand. */
+/** The gate goes on to somewhere new. What there is to do about that, until the Foreman is dead and robbed. */
 function beyond(s: GameState): [name: string, step: string] | null {
   const p = localPlayer(s)!;
-  if (!s.flags.foundryOpen || stockOf(s, p, 'ember')) return null;
+  const stage = stageOf(s, p);
+  if (!s.flags.foundryOpen || stage === 'heart' || stage === 'great') return null;
+  if (s.flags.foundrySeen && (stockOf(s, p, 'ember') || stockOf(s, p, 'emberIngot') || p.equipment.back)) return ['The Foundry', 'Get past the Foreman, down on the floor'];
   const able = pickTier(p, config) >= config.nodes.ember.pickTier!;
   if (world.zoneAt(p.pos) === 'foundry') return ['The Foundry', able ? 'Mine the ember down on the floor' : 'Ember needs a Dark Iron Pickaxe. The old mine in the Thornwood has dark iron'];
   return s.flags.foundrySeen && !able ? null : ['The Foundry', 'Go through the doors behind the ogre, or the gate in the shop'];

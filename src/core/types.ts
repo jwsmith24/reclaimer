@@ -7,10 +7,10 @@ export interface Vec2 {
   z: number;
 }
 
-export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'ember' | 'mudwhisker' | 'trout' | 'moonfin' | 'cinderback' | 'ironIngot' | 'darkIronIngot' | 'woodenHandle' | 'heartwoodHandle' | 'silkRope' | 'blastingPowder';
-export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'ember', 'mudwhisker', 'trout', 'moonfin', 'cinderback', 'ironIngot', 'darkIronIngot', 'woodenHandle', 'heartwoodHandle', 'silkRope', 'blastingPowder'];
+export type Material = 'wood' | 'ore' | 'herb' | 'redcap' | 'glowcap' | 'pelt' | 'meat' | 'silk' | 'heartwood' | 'darkIron' | 'ember' | 'mudwhisker' | 'trout' | 'moonfin' | 'cinderback' | 'ironIngot' | 'darkIronIngot' | 'emberIngot' | 'woodenHandle' | 'heartwoodHandle' | 'silkRope' | 'blastingPowder';
+export const MATERIALS: Material[] = ['wood', 'ore', 'herb', 'redcap', 'glowcap', 'pelt', 'meat', 'silk', 'heartwood', 'darkIron', 'ember', 'mudwhisker', 'trout', 'moonfin', 'cinderback', 'ironIngot', 'darkIronIngot', 'emberIngot', 'woodenHandle', 'heartwoodHandle', 'silkRope', 'blastingPowder'];
 /** What the Smelter makes, in the order it gets to them. */
-export const INGOTS = ['ironIngot', 'darkIronIngot'] as const;
+export const INGOTS = ['ironIngot', 'darkIronIngot', 'emberIngot'] as const;
 export type IngotId = (typeof INGOTS)[number];
 
 /** What the player gets better at by doing it. It goes with them wherever they go. */
@@ -21,21 +21,26 @@ export const GEAR = [
   'wornBlade',
   'ironBlade',
   'darkIronBlade',
+  'emberBlade',
   'ironShield',
+  'emberShield',
   'ironHelmet',
+  'emberHelmet',
   'ironArmor',
+  'emberArmor',
   'wolfhideJerkin',
+  'emberwardCloak',
   'waystone',
   'huntersBow',
   'goblinBow',
 ] as const;
 export type GearId = (typeof GEAR)[number];
-export const EQUIP_SLOTS = ['mainHand', 'offHand', 'ranged', 'head', 'chest', 'neck'] as const;
+export const EQUIP_SLOTS = ['mainHand', 'offHand', 'ranged', 'head', 'chest', 'neck', 'back'] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 /** Things that open other things, or that somebody is waiting for. They can't be stashed, or worn. */
-export type KeyId = 'mineKey' | 'lens' | 'lanternFrame';
+export type KeyId = 'mineKey' | 'lens' | 'lanternFrame' | 'foundryHeart';
 /** What the story hangs on. Dying doesn't part you from it. */
-export const isStory = (item: ItemId | UpgradeId) => item === 'lens' || item === 'lanternFrame';
+export const isStory = (item: ItemId | UpgradeId) => item === 'lens' || item === 'lanternFrame' || item === 'foundryHeart';
 /** Things buried with the dead. No use as they are: they are carried to camp and broken down. */
 export const RELICS = ['burialBuckle', 'burialSword'] as const;
 export type RelicId = (typeof RELICS)[number];
@@ -84,8 +89,8 @@ export type EnemySpecialId = 'crushingBlow' | 'earthshatter' | 'skullsplitter' |
 /** `oldTree` is the decor forest (world.trees), and `heartPine` the best of it. Neither appears as a node entity. */
 /** Picked by hand, and no obstacle. */
 export const isPlant = (t: NodeType) => t === 'herb' || t === 'redcap' || t === 'glowcap';
-export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'darkIron' | 'ember' | 'oldTree' | 'heartPine';
-export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'brute' | 'goblinChief' | 'shaman' | 'spider' | 'woodSpider' | 'flamingSkeleton' | 'magmaGolem';
+export type NodeType = 'tree' | 'rock' | 'herb' | 'redcap' | 'glowcap' | 'richOre' | 'oreCart' | 'darkIron' | 'ember' | 'oldTree' | 'heartPine';
+export type EnemyType = 'wolf' | 'ogre' | 'goblin' | 'goblinArcher' | 'goblinFisher' | 'brute' | 'goblinChief' | 'shaman' | 'spider' | 'woodSpider' | 'flamingSkeleton' | 'magmaGolem';
 export type ShopId = 'smelter' | 'forge' | 'stitcher' | 'lathe' | 'flask';
 export type StructureKind = 'stash' | 'campfire' | 'shop' | 'map' | 'tent' | 'lairDoor' | 'lairExit' | 'chasm' | 'rockfall' | 'foundryDoor' | 'foundryExit' | 'strongbox' | 'note' | 'powder' | 'rack' | 'jar' | 'mineDoor' | 'mineExit' | 'job' | 'mage' | 'gate';
 
@@ -168,6 +173,9 @@ export interface PlayerEntity extends BaseEntity {
 
 export type EnemyState = 'idle' | 'chase' | 'attack' | 'flee' | 'reset' | 'dead';
 
+/** When it began, which phase it is in and since when, and how far the belts had run by then, in meters. */
+export type Fight = { since: number; phase: number; at: number; run: number };
+
 export interface EnemyEntity extends BaseEntity {
   type: 'enemy';
   enemyType: EnemyType;
@@ -185,8 +193,8 @@ export interface EnemyEntity extends BaseEntity {
   nextSpecialAt: Partial<Record<EnemySpecialId, number>>;
   /** Reeling from an interrupt: no moves, swings, or casts until then. */
   staggeredUntil: number;
-  /** The Foreman only: the round in which his press last came down on him. */
-  jammed?: number;
+  /** The Foreman only, while he has his floor running: see core/machines.ts. */
+  fight?: Fight;
   auras: Aura[];
   respawnAt: number | null;
   packId: string | null;
@@ -368,6 +376,8 @@ export type DebugAction =
   | { kind: 'giveLens' }
   | { kind: 'giveLantern' }
   | { kind: 'giveHook' }
+  /** The Foreman's heart, as if he were dead. */
+  | { kind: 'giveHeart' }
   /** The best axe and pickaxe of that metal. */
   | { kind: 'giveTools'; metal: 'iron' | 'darkIron' }
   | { kind: 'givePowder' }
@@ -381,7 +391,7 @@ export type DebugAction =
   | { kind: 'teleport'; to: 'ogre' | 'base' | 'gate' | 'insideLair' | 'shaman' | 'chasm' | 'insideMine' | 'mine' | 'raiders' | 'clearing' | 'heartPine' | 'veins' | 'spiderRocks' | 'foundryFloor' | 'skeletons' | 'golem' };
 
 /** Ready-made outfits for testing fights at a given point of progress. */
-export type DebugGearSet = 'wolfhide' | 'iron';
+export type DebugGearSet = 'wolfhide' | 'iron' | 'ember';
 
 export type DebugKey =
   | 'energyRegen'

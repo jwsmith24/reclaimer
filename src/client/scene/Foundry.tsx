@@ -1,7 +1,7 @@
 // The ancient foundry, under the mine: a hall inside its doors, and galleries stepping down round a pit with a basin of molten metal at
 // the bottom. Each gallery has a machine in it that still runs (Machines.tsx). In the code the metal is called lava.
 // The stonework is art/foundry.py's. Where the rooms are and how they lie is in foundry.json and core/foundry.ts.
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
 import { config, uiStore } from '../store';
@@ -10,11 +10,11 @@ import { clickable, clickGround } from './common';
 import { OwnModel } from './Forest';
 import { Machines } from './Machines';
 import { Rooms } from './Rooms';
-import { beam, gear, ladle, lava, lavaMaterial, link, Many, plume, rockMaterial, runs, sparks, vault } from './rock';
+import { beam, ladle, lava, lavaMaterial, link, Many, plume, rockMaterial, runs, sparks } from './rock';
 import { SeeThrough } from './Town';
 
 const { town } = config.zone;
-const { shift, door, rooms, basin, machines } = config.zone.foundry;
+const { shift, door, rooms, basin, machines, wheels } = config.zone.foundry;
 const floor = rooms[rooms.length - 1];
 /** The color of the smoke that far things are lost in. */
 export const SMOKE = '#150c0a';
@@ -23,9 +23,7 @@ export const FOUNDRY_END = 120;
 
 /** How high the crane's girders are, across the pit, and how high each ladle hangs: x, y, z, across, tip. */
 const CRANE = 9.5;
-const LADLES = [[-31, 0.5, 38, 4.2, 0], [-11, -2.5, 52, 5, 0], [basin.x, -4.5, basin.z - 2.6, 5.4, 0.5]] as const;
-/** Wheels on the walls, as big as houses: x, y, z, which way they face, and how wide. */
-const WHEELS = [[12.4, -2.5, 52, -Math.PI / 2, 11], [12.4, 4, 60.5, -Math.PI / 2, 7]] as const;
+const LADLES = [[-31, 0.5, 38, 4.2, 0], [-10, -2.5, 33.5, 5, 0], [basin.x, -4.5, basin.z - 2.6, 5.4, 0.5]] as const;
 /** Where warm air comes up through the floor beside the walls, which is what there is to see by: x, z, and which way each lies. */
 const VENTS = [
   [-13, -24, 1], [-13, -8, 1], [13, -28, 1], [13, -12, 1], [3, 8, 1], [7, 8, 1], [11.6, 18, 1], [-20, 12.9, 0], [-32, 12.9, 0], [-46, 12.9, 0], [-51.1, 29, 1],
@@ -50,7 +48,7 @@ function build(stone: THREE.Texture) {
   const smoke = plume(basin.r, 26);
   smoke.position.copy(pool.position);
   smoke.raycast = () => {};
-  all.add(pool, smoke, vault(new THREE.Color(SMOKE)), sparks(uiStore.get().touch ? 160 : 300, 0.45));
+  all.add(pool, smoke, sparks(uiStore.get().touch ? 160 : 300, 0.45));
 
   // The crane over the pit, with what it was carrying when everybody left
   const beams = new Many(beam(), iron);
@@ -82,18 +80,7 @@ function build(stone: THREE.Texture) {
   }
   vents.into(all, false);
   bars.into(all, false);
-
-  const teeth = gear(22);
-  const wheels = WHEELS.map(([x, y, z, yaw, wide], i) => {
-    const wheel = bare(teeth, iron);
-    wheel.scale.set(wide, wide, wide * 1.3);
-    wheel.position.set(x, y, z);
-    wheel.rotation.set(0, yaw, 0, 'YXZ');
-    wheel.userData.turns = (i % 2 ? -1 : 1) * (2 / wide);
-    all.add(wheel);
-    return wheel;
-  });
-  return { all, wheels };
+  return all;
 }
 
 const heightOf = (x: number, z: number) => {
@@ -117,6 +104,37 @@ function Floors() {
   return planes.map((g, i) => <mesh key={i} geometry={g} visible={false} onClick={clickGround} />);
 }
 
+/** How fast the biggest wheel turns, in radians a second. */
+const TURNS = 0.16;
+/** How each wheel lies when the first has turned so far: a tooth of each goes into a gap of the one before. */
+function meshed(first: number): number[] {
+  const all = [first];
+  for (let i = 1; i < wheels.length; i++) {
+    const [a, b] = [wheels[i - 1], wheels[i]];
+    const way = Math.atan2(b.y - a.y, b.z - a.z);
+    all.push(way + Math.PI - (Math.PI - (way - all[i - 1]) * a.teeth) / b.teeth);
+  }
+  return all;
+}
+
+/** The train of wheels up the east wall, and the shaft it turns, which goes across under the crane. */
+function Wheels({ shown }: { shown: boolean }) {
+  const turning = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => {
+    if (shown) meshed(clock.elapsedTime * TURNS).forEach((a, i) => (turning.current!.children[i].rotation.z = a));
+  });
+  return (
+    // Seen from the pit, with z across
+    <group ref={turning} position={[11.72, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
+      {wheels.map((w, i) => (
+        <group key={i} position={[w.z, w.y, 0]}>
+          <OwnModel path={`foundry/wheel_${i}.glb`} raycast={() => null} />
+        </group>
+      ))}
+    </group>
+  );
+}
+
 export function Foundry({ shown }: { shown: boolean }) {
   const picture = useLoader(THREE.TextureLoader, modelUrl('forest/stone.webp'));
   const place = useMemo(() => {
@@ -128,7 +146,7 @@ export function Foundry({ shown }: { shown: boolean }) {
   }, [picture]);
   useEffect(
     () => () =>
-      place.all.traverse((o) => {
+      place.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.geometry !== box) m.geometry?.dispose();
         (m.material as THREE.Material | undefined)?.dispose();
@@ -138,14 +156,14 @@ export function Foundry({ shown }: { shown: boolean }) {
   useFrame(({ clock }) => {
     if (!shown) return;
     lava.time.value = clock.elapsedTime;
-    for (const wheel of place.wheels) wheel.rotation.z = clock.elapsedTime * wheel.userData.turns;
   });
   return (
     <>
       <Rooms path="foundry/halls.glb" x={shift.x} z={shift.z} />
       <group position={[shift.x, 0, shift.z]}>
         <Floors />
-        <primitive object={place.all} />
+        <primitive object={place} />
+        <Wheels shown={shown} />
         <Machines shown={shown} />
         {/* The basin, which lights the pit and the underside of everything over it */}
         <pointLight position={[basin.x, basin.level + 4, basin.z]} color="#ff6a22" intensity={260} distance={46} decay={1.5} />

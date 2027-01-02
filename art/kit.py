@@ -347,16 +347,23 @@ def sculpted(name):
     return piece, weights
 
 
-def export_parts(out, name, parts, bones=None, made=()):
+def export_parts(out, name, parts, bones=None, made=(), mend={}):
     """Writes one glb of named meshes: {name: (builder, weights)}.
 
     With `bones`, (name, parent, head, tail) in game axes, the meshes share one skeleton;
-    weights are a {bone: weight} per vertex. `made` are finished pieces in sculpts/, which bring their own pictures and weights.
+    weights are a {bone: weight} per vertex. `made` are finished pieces in sculpts/, which bring their own pictures and weights,
+    and `mend` says of some of them where each of their points should be instead.
     """
     bpy.ops.wm.read_factory_settings(use_empty=True)
     surfaces = any(len(c) > 3 for b, _ in parts.values() for c in b.c)
     objects = [(b.mesh_object(part, surfaces, not bones), weights) for part, (b, weights) in parts.items()]
-    objects += [sculpted(m) for m in made]
+    for m in made:
+        o, weights = sculpted(m)
+        if m in mend:
+            back = o.matrix_world.inverted()
+            for v in o.data.vertices:
+                v.co = back @ mend[m](o.matrix_world @ v.co)
+        objects.append((o, weights))
     for o, _ in objects:
         o.select_set(True)
     if bones:

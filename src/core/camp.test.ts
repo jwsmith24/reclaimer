@@ -83,6 +83,22 @@ describe('the goblins', () => {
     }
   });
 
+  it('have one by the stream who fishes, and may have caught something', () => {
+    const fisher = game.state.entities['clearing-2'] as EnemyEntity;
+    const { x, z } = fisher.spawn;
+    expect(game.world.toWater(fisher.spawn)).toBeGreaterThan(0);
+    // As far as the net goes
+    expect(game.world.toWater({ x: x + Math.sin(fisher.spawnYaw) * 1.55, z: z + Math.cos(fisher.spawnYaw) * 1.55 })).toBeLessThan(0);
+    run(20);
+    expect(dist(fisher.pos, fisher.spawn)).toBe(0);
+    const caught = Array.from({ length: 40 }, () => {
+      Object.assign(fisher, { state: 'idle', hp: fisher.maxHp });
+      kill(fisher.id);
+      return fisher.loot.map((l) => l.item);
+    }).flat();
+    expect(caught).toEqual(expect.arrayContaining(['trout', 'mudwhisker']));
+  });
+
   it('are safe from fire, but a nest of spiders can be burnt: only those from there stop coming back', () => {
     for (const e of Object.values(game.state.entities)) if (e.type === 'enemy') Object.assign(e, { state: 'dead', respawnAt: now + 1e9 });
     const [near, deep] = [game.state.entities['spider-0'], game.state.entities['spider-4']] as EnemyEntity[];

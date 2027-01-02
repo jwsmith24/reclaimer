@@ -4,7 +4,7 @@ import type { PictureId } from './scrap';
 import { useMemo } from 'react';
 import type { BagEntity, GameState, Material, PlayerEntity, Vec2, Wares } from '../core/types';
 import { stockOf } from '../core/interact';
-import { stageOf } from '../core/story';
+import { GREAT, stageOf } from '../core/story';
 import { direction, dist } from '../core/world';
 import { config, gameStore, localPlayer, useGame, world } from './store';
 
@@ -60,16 +60,24 @@ function lesson(s: GameState, p: PlayerEntity): Goal | null {
   const title = LESSON;
   const has = (m: Material) => stockOf(s, p, m);
   if (!s.flags.tools) return { at: rack.pos, title, step: 'Take the axe and the pickaxe from the rack by the fire', near: 3, tip: ['Walk with W A S D. Hold the right mouse button and move the mouse to look around. E uses what is in front of you.', 'Walk with the stick, and drag anywhere else to look around. The round button uses what is in front of you.'] };
-  if (!s.flags.campUp) return world.inShop(p.pos) ? { at: gate.pos, title, step: 'Go through the gate to the Thornwood', near: 2.5 } : { at: jar.pos, title, step: 'Open the jar in the ring of light', near: 3, tip: ['Stand in the ring and press E.', 'Stand in the ring and tap the button.'] };
+  if (!s.flags.campUp && world.inShop(p.pos)) return { at: gate.pos, title, step: 'Go through the gate to the Thornwood', near: 2.5 };
+  if (!s.flags.campUp) {
+    const { trees, wolves } = zone.jar;
+    const alive = wolves.map((_, i) => s.entities[`jar-wolf-${i}`]).filter((e) => e?.type === 'enemy' && e.state !== 'dead');
+    const standing = trees.map((_, i) => s.entities[`jar-tree-${i}`]).filter((e) => e?.type === 'node' && !e.readyAt);
+    if (alive.length) return { at: nearest(p.pos, alive.map((e) => e.pos)), title, step: `Kill the wolves in the clearing. ${wolves.length - alive.length}/${wolves.length}`, near: 6, tip: WOLVES };
+    if (standing.length) return { at: nearest(p.pos, standing.map((e) => e.pos)), title, step: `Chop down the young pines, to make room for your camp. ${trees.length - standing.length}/${trees.length}`, near: 4, tip: PINES };
+    return { at: jar.pos, title, step: 'Open the jar in the ring of light', near: 3, tip: ['Stand in the ring and press E.', 'Stand in the ring and tap the button.'] };
+  }
   const need = (w: Wares, at: 'lathe' | 'stitcher') => Object.entries(config.shops[at].makes.find((x) => x.output === w)!.input)[0] as [Material, number];
   if (!p.made.includes('woodenHandle')) {
     const [, n] = need('woodenHandle', 'lathe');
-    if (has('wood') < n) return { at: nearest(p.pos, zone.nodes.filter((x) => x.type === 'tree')), title, step: `Chop down a young pine. Wood ${has('wood')}/${n}`, near: 6, tip: ['Press E beside a small tree, and stand still while you work. The big old ones need a better axe.', 'Tap the button beside a small tree, and stand still while you work. The big old ones need a better axe.'] };
+    if (has('wood') < n) return { at: nearest(p.pos, zone.nodes.filter((x) => x.type === 'tree')), title, step: `Chop down a young pine. Wood ${has('wood')}/${n}`, near: 6, tip: PINES };
     return { at: lathe.pos, title, step: 'Make a Wooden Handle at the Auto-lathe', near: 4, tip: TAGS };
   }
   if (!p.made.includes('wolfhideJerkin')) {
     const [, n] = need('wolfhideJerkin', 'stitcher');
-    if (has('pelt') < n) return { at: nearest(p.pos, FINDS.find((x) => x.kind === 'wolf')!.at), title, step: `Hunt wolves. Pelts ${has('pelt')}/${n}`, near: 18, tip: ['Tab picks the nearest enemy. 1 strikes, 2 slows it down. Press E on a dead wolf to take its pelt, and come home to heal.', 'Tap a wolf to pick it, and use the buttons to strike. Tap it once it is dead to take its pelt, and come home to heal.'] };
+    if (has('pelt') < n) return { at: nearest(p.pos, FINDS.find((x) => x.kind === 'wolf')!.at), title, step: `Hunt wolves. Pelts ${has('pelt')}/${n}`, near: 18, tip: ['Press E on a dead wolf to take its pelt, and come home to heal.', 'Tap a dead wolf to take its pelt, and come home to heal.'] };
     return { at: stitcher.pos, title, step: 'Make a Wolfhide Jerkin at the Stitcher', near: 4, tip: ['You put it on as soon as it is made.', 'You put it on as soon as it is made.'] };
   }
   if (!s.flags.cooked) {
@@ -79,6 +87,8 @@ function lesson(s: GameState, p: PlayerEntity): Goal | null {
   return null;
 }
 const LESSON = 'Finding Your Feet';
+const WOLVES: [string, string] = ['Tab picks the nearest enemy. 1 strikes, 2 slows it down. Press E on a dead wolf to take its pelt.', 'Tap a wolf to pick it, and use the buttons to strike. Tap it once it is dead to take its pelt.'];
+const PINES: [string, string] = ['Press E beside a small tree, and stand still while you work. The big old ones need a better axe.', 'Tap the button beside a small tree, and stand still while you work. The big old ones need a better axe.'];
 const TAGS: [string, string] = ['The tag on each machine says what it takes and what it makes. It can use what is in your bag and in your chest.', 'The tag on each machine says what it takes and what it makes. It can use what is in your bag and in your chest.'];
 const SPIDERS: [string, string] = ['Spiders live here. Go in slowly, so that they come one at a time. 3 stops an attack with a gold bar.', 'Spiders live here. Go in slowly, so that they come one at a time.'];
 const nearest = (from: Vec2, all: readonly Vec2[]) => all.reduce((a, b) => (dist(b, from) < dist(a, from) ? b : a));
@@ -141,6 +151,15 @@ function nextOf(s: GameState): Goal | null {
     if (!rope) return { at: s.entities.stitcher.pos, title: mine, step: 'Spin a Silk Rope at the Stitcher', near: 4 };
     if (stockOf(s, p, 'darkIronIngot') < ingots) return { at: s.entities.smelter.pos, title: mine, step: 'Smelt your dark iron', near: 4 };
     return { at: forge.pos, title: mine, step: 'Make a Grappling Hook at the Auto-forge', near: 4 };
+  }
+  if (stage === 'heart') {
+    const { forge, smelter } = s.entities;
+    const { input } = config.shops.forge.tiers![s.forgeTier];
+    const great = 'The Great Forge';
+    // It has to be as good as it gets without one first.
+    if (s.forgeTier < GREAT - 1) return { at: forge.pos, title: great, step: `The heart goes in the Auto-forge, once that is tier ${GREAT - 1}`, near: 4 };
+    const short = (Object.entries(input) as [Material, number][]).filter(([m, n]) => stockOf(s, p, m) < n).map(([m, n]) => `${m === 'emberIngot' ? 'Ember' : 'Dark iron'} ingots ${stockOf(s, p, m)}/${n}`);
+    return short.length ? { at: smelter.pos, title: great, step: short.join('. '), near: 4 } : { at: forge.pos, title: great, step: 'Put the foundry’s heart in the Auto-forge', near: 4 };
   }
   if (stage === 'chasm') return { at: zone.mine.door, title: mine, step: 'Cross the chasm in the mine, and see what is on the other side', near: 6 };
   return null;

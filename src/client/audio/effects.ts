@@ -16,7 +16,7 @@ const LANDS = 0.15;
 const thick = (at: Vec2) => (world.toLava(at) < 0 ? 0.5 : 1);
 const entity = (id: string | null): Entity | undefined => (id ? gameStore.get()?.entities[id] : undefined);
 
-const VOICE: Record<EnemyType, number> = { wolf: 0.7, goblin: 0.6, goblinArcher: 0.55, brute: 0.85, goblinChief: 1, shaman: 0.75, spider: 0.6, woodSpider: 0.5, flamingSkeleton: 0.7, ogre: 1, magmaGolem: 1 };
+const VOICE: Record<EnemyType, number> = { wolf: 0.7, goblin: 0.6, goblinArcher: 0.55, goblinFisher: 0.6, brute: 0.85, goblinChief: 1, shaman: 0.75, spider: 0.6, woodSpider: 0.5, flamingSkeleton: 0.7, ogre: 1, magmaGolem: 1 };
 function voice(e: Entity | undefined, says: 'Growl' | 'Bite' | 'Hurt' | 'Die', delay = 0) {
   if (e?.type !== 'enemy') return;
   // A brute has a goblin's voice, from further down.
@@ -27,11 +27,11 @@ function voice(e: Entity | undefined, says: 'Growl' | 'Bite' | 'Hurt' | 'Die', d
   // And the golem like the ogre, if the ogre were made of rock
   const golem = e.enemyType === 'magmaGolem';
   const shaman = e.enemyType === 'shaman';
-  const kind = golem ? 'ogre' : brute || shaman || e.enemyType === 'goblinArcher' ? 'goblin' : e.enemyType === 'woodSpider' ? 'spider' : burning ? 'zombie' : e.enemyType;
+  const kind = golem ? 'ogre' : brute || shaman || e.enemyType === 'goblinArcher' || e.enemyType === 'goblinFisher' ? 'goblin' : e.enemyType === 'woodSpider' ? 'spider' : burning ? 'zombie' : e.enemyType;
   play(`${kind}${says}` as EffectId, { at: e.pos, volume: VOICE[e.enemyType], pitch: shaman ? 0.84 : golem ? 0.66 : chief ? 0.6 : brute ? 0.72 : burning ? 0.78 : e.enemyType === 'goblinArcher' ? 1.12 : 1, delay });
 }
 
-const METAL = /iron|Axe|Blade|Shield/;
+const METAL = /iron|ember(?!ward)|Axe|Blade|Shield/;
 
 onGameEvent((e: GameEvent) => {
   const s = gameStore.get();

@@ -6,13 +6,14 @@ import type { EnemySpecialConfig } from '../../core/config';
 import { footstep, heavyStep, picking } from '../audio/effects';
 import { ARRIVAL, controller } from '../controller';
 import { overlay } from '../overlay';
-import { config, gameStore, onGameEvent, useGame, setUi, uiStore, world } from '../store';
-import { castProgress, clickable, holdStill, MIST_END, sinceFrame, smoothing, useEntityIds, view } from './common';
+import { config, gameStore, onGameEvent, setUi, uiStore, world } from '../store';
+import { castProgress, clickable, holdStill, MIST_END, sinceFrame, smoothing, useEntityIds, useFoundryDue, view } from './common';
 import { BRUTE_SOLES, GOBLIN_SOLES, goblinStride, OGRE_SOLES, OGRE_STRIDE, poseArcher, poseGoblin, poseOgre, poseSkeleton, SKELETON_SOLES, skeletonStride, useRig, type Motion, type Rig } from './creatures';
 import { GOLEM_FALLS_MS, GOLEM_SOLES, GOLEM_STRIDE, golemGlow, poseGolem } from './golem';
 import { Trail } from './trail';
+import { FisherNet, poseFisher } from './Net';
 import { poseWolf, wolfStride } from './wolf';
-import { ForestModel, light, SHADED } from './Forest';
+import { OwnModel, ForestModel, light, SHADED } from './Forest';
 import { Glowcaps } from './Mine';
 import { useGltf } from './assets';
 import { heapOf, loosePieces, oreIn, oreLook, spentOf, type OreKind } from './ore';
@@ -313,8 +314,9 @@ function PlayerModel({ id }: { id: string }) {
         drawn: m.draw > 0.7,
         draw: m.draw,
         atHip: !!p.equipment.ranged,
-        hasShield: p.equipment.offHand === 'ironShield',
-        shield: p.equipment.offHand === 'ironShield' && m.draw > 0.7 && !gather && !bandaging && push === null,
+        pack: p.upgrades.includes('sturdyPack') || p.upgrades.includes('wolfhideSatchel'),
+        hasShield: !!p.equipment.offHand,
+        shield: !!p.equipment.offHand && m.draw > 0.7 && !gather && !bandaging && push === null,
         gather,
         swings: gather && p.cast ? (Date.now() - p.cast.startedAt) / 1000 / config.player.swingSeconds : 0,
         line: p.cast?.fishing ? { seconds: (Date.now() - p.cast.startedAt) / 1000, bite: p.cast.fishing.bitten } : null,
@@ -453,6 +455,7 @@ const CREATURES: Record<EnemyType, Creature> = {
   ogre: { pose: poseOgre, stride: () => OGRE_STRIDE, soles: OGRE_SOLES, falls: true, heavy: true, settle: 22, hit: { y: 2.05, size: [3, 4.1, 2.2] }, sparkle: 2.4 },
   goblin: { pose: poseGoblin, stride: goblinStride, soles: GOBLIN_SOLES, falls: true, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
   goblinArcher: { pose: poseArcher, stride: goblinStride, soles: GOBLIN_SOLES, falls: true, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
+  goblinFisher: { model: 'goblin', pose: poseFisher, stride: goblinStride, soles: GOBLIN_SOLES, falls: true, settle: 40, hit: { y: 0.65, size: [0.9, 1.35, 0.9] }, sparkle: 0.9 },
   brute: { pose: poseGoblin, scale: BRUTE, stride: (speed) => goblinStride(speed / BRUTE) * BRUTE, soles: BRUTE_SOLES, falls: true, settle: 26, hit: { y: 0.95, size: [1.3, 1.95, 1.3] }, sparkle: 1.2 },
   goblinChief: { model: 'brute', pose: poseGoblin, scale: CHIEF, stride: (speed) => goblinStride(speed / CHIEF) * CHIEF, soles: BRUTE_SOLES, falls: true, settle: 24, hit: { y: 1.15, size: [1.5, 2.3, 1.5] }, sparkle: 1.4 },
   spider: SPIDER,
@@ -779,6 +782,8 @@ function EnemyModel({ id }: { id: string }) {
     }
   });
   return (
+    <>
+    {initial.enemyType === 'goblinFisher' && <FisherNet id={id} rig={rig} offset={track.current.offset} />}
     <group ref={group} {...clickable(id, 'target')}>
       <primitive object={shadow} />
       <group ref={inner}>
@@ -811,14 +816,17 @@ function EnemyModel({ id }: { id: string }) {
         </group>
       ))}
     </group>
+    </>
   );
 }
 
 // --------------------------------------------------------------------------
 // Gathering nodes
 
+const { foundry } = config.zone;
+
 /** A heap of ore. `mined` is what `NodeModel` needs in order to take pieces off it. */
-function OreModel({ kind, rot, scale, full, depleted, mined }: { kind: OreKind; rot: number; scale: number; full: RefObject<THREE.Group | null>; depleted: RefObject<THREE.Group | null>; mined: RefObject<Mined | null> }) {
+function OreModel({ kind, rot, wall, scale, full, depleted, mined }: { kind: OreKind; rot: number; wall?: number; scale: number; full: RefObject<THREE.Group | null>; depleted: RefObject<THREE.Group | null>; mined: RefObject<Mined | null> }) {
   const gltf = useGltf(`ore/${kind}.glb`);
   const heap = useRef<THREE.Mesh>(null);
   const pieces = useMemo(() => loosePieces(gltf, kind), [gltf, kind]);
@@ -839,7 +847,7 @@ function OreModel({ kind, rot, scale, full, depleted, mined }: { kind: OreKind; 
       pieces.dispose();
     };
   }, [gltf, kind, pieces, mined, full]);
-  return (
+  const heaped = (
     <group rotation={[0, rot, 0]} scale={scale}>
       <group ref={full}>
         <mesh ref={heap} geometry={heapOf(gltf)} material={oreLook(gltf, kind, 1)} castShadow receiveShadow />
@@ -847,6 +855,15 @@ function OreModel({ kind, rot, scale, full, depleted, mined }: { kind: OreKind; 
       </group>
       <group ref={depleted}>
         <mesh geometry={spentOf(gltf)} material={oreLook(gltf, kind, 0)} castShadow receiveShadow />
+      </group>
+    </group>
+  );
+  if (wall === undefined) return heaped;
+  // The same rock, still where it grew: in the wall, where the stonework has come away (art/foundry.py).
+  return (
+    <group rotation={[0, wall, 0]}>
+      <group position={[0, 1.15, -1.1]} rotation={[1.5, 0, 0]} scale={[1.2, 0.72, 1.1]}>
+        {heaped}
       </group>
     </group>
   );
@@ -864,6 +881,8 @@ function NodeModel({ id }: { id: string }) {
   const ore = oreIn(node.nodeType);
   const y = h(x, z);
   const rot = nodeTurn(x, z);
+  /** Which way it looks, for what the foundry was built round. */
+  const faces = foundry.nodes.find((n) => n.x + foundry.shift.x === x && n.z + foundry.shift.z === z)?.yaw;
   /** The last blow: when, and from where. */
   const struck = useRef({ at: -1e9, dx: 0, dz: 0 });
   useEffect(
@@ -925,11 +944,22 @@ function NodeModel({ id }: { id: string }) {
         <OreModel
           kind={ore}
           rot={rot}
+          wall={faces}
           scale={(node.nodeType === 'rock' ? 1.05 : 1.45) * (0.85 + 0.3 * Math.abs(rot / (Math.PI * 2)))}
           full={full}
           depleted={depleted}
           mined={mined}
         />
+      )}
+      {node.nodeType === 'oreCart' && (
+        <group rotation={[0, faces ?? 0, 0]}>
+          <group ref={full}>
+            <OwnModel path="foundry/cart.glb" />
+          </group>
+          <group ref={depleted}>
+            <OwnModel path="foundry/cart_empty.glb" />
+          </group>
+        </group>
       )}
       {node.nodeType === 'herb' && (
         <>
@@ -1036,7 +1066,7 @@ export function Entities() {
   const nodes = useEntityIds('node');
   const bags = useEntityIds('bag');
   // Nobody can get to those in the foundry before the gate goes there.
-  const gate = useGame((s) => s.flags.foundryOpen);
+  const gate = useFoundryDue();
   const me = gameStore.get()?.playerId;
   return (
     <group>

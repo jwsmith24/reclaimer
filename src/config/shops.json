@@ -15,6 +15,12 @@
         "input": {
           "darkIron": 1
         }
+      },
+      {
+        "output": "emberIngot",
+        "input": {
+          "ember": 1
+        }
       }
     ]
   },
@@ -126,17 +132,63 @@
           "darkIronIngot": 6,
           "heartwoodHandle": 1
         }
+      },
+      {
+        "output": "emberHelmet",
+        "tier": 4,
+        "input": {
+          "emberIngot": 4,
+          "pelt": 2
+        }
+      },
+      {
+        "output": "emberShield",
+        "tier": 4,
+        "input": {
+          "emberIngot": 4,
+          "heartwood": 2
+        }
+      },
+      {
+        "output": "emberArmor",
+        "tier": 4,
+        "input": {
+          "emberIngot": 8,
+          "pelt": 4
+        }
+      },
+      {
+        "output": "emberBlade",
+        "tier": 4,
+        "input": {
+          "emberIngot": 6,
+          "heartwoodHandle": 1
+        }
       }
     ],
     "tiers": [
-      {},
       {
-        "ironIngot": 10,
-        "heartwood": 3
+        "input": {}
       },
       {
-        "ironIngot": 15,
-        "darkIronIngot": 6
+        "input": {
+          "ironIngot": 10,
+          "heartwood": 3
+        }
+      },
+      {
+        "input": {
+          "ironIngot": 15,
+          "darkIronIngot": 6
+        }
+      },
+      {
+        "name": "Great Forge",
+        "takes": "foundryHeart",
+        "input": {
+          "darkIronIngot": 8,
+          "emberIngot": 4
+        }
       }
     ]
   },
@@ -168,6 +220,14 @@
         "output": "silkRope",
         "input": {
           "silk": 5
+        }
+      },
+      {
+        "output": "emberwardCloak",
+        "input": {
+          "ember": 6,
+          "silk": 6,
+          "pelt": 3
         }
       }
     ]

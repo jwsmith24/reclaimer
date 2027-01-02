@@ -207,40 +207,6 @@ export function plume(wide: number, tall: number) {
   return out;
 }
 
-/** The rock overhead, lit from under by what is in the pool. It is too far up to come any nearer as one walks. */
-export function vault(low: THREE.Color) {
-  const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms: { uTime: lava.time, uLow: { value: low } },
-    vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.99999; }',
-    fragmentShader: /* glsl */ `
-      varying vec3 vWay;
-      uniform float uTime;
-      uniform vec3 uLow;
-      ${NOISE}
-      void main() {
-        vec3 d = normalize(vWay);
-        vec2 p = d.xz / (abs(d.y) + 0.3);
-        float up = max(0.0, d.y);
-        // Broken faces, each turned its own way to the light
-        vec2 q = p * 5.0 + 2.0 * vec2(clouds(p * 2.0), clouds(p.yx * 2.0 + 5.0));
-        float face = hash(floor(q)) * 0.5 + clouds(p * 7.0) * 0.5;
-        float crack = smoothstep(0.02, 0.14, abs(noise(p * 3.1 + 11.0) - 0.5));
-        vec3 color = vec3(0.030, 0.021, 0.019) * (0.45 + face) * (0.35 + 0.65 * crack);
-        float flicker = 0.85 + 0.15 * clouds(vec2(uTime * 0.35, 3.0));
-        color += vec3(0.16, 0.042, 0.012) * face * crack * flicker * exp(-up * 1.9);
-        gl_FragColor = vec4(mix(uLow, color, smoothstep(0.02, 0.3, up)), 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), m);
-  dome.frustumCulled = false;
-  dome.renderOrder = -1;
-  return dome;
-}
-
 /** Sparks going up and ash coming down, in a box that stays round the camera. */
 export function sparks(count: number, ash: number) {
   const g = new THREE.BufferGeometry();
@@ -363,18 +329,4 @@ export const link = () => tint(apart(new THREE.TorusGeometry(0.3, 0.085, 5, 9).s
 export function ladle() {
   const side = [[0, -1], [0.36, -0.98], [0.44, -0.9], [0.5, 0], [0.55, 0], [0.55, 0.07], [0.45, 0.07], [0.45, -0.12], [0, -0.12]].map(([x, y]) => new THREE.Vector2(x, y));
   return tint(apart(new THREE.LatheGeometry(side, 18)), IRON);
-}
-/** A wheel 1 across, flat against +z, with teeth. */
-export function gear(teeth: number) {
-  const edge = Array.from({ length: teeth * 4 }, (_, i) => {
-    const a = (i / (teeth * 4)) * Math.PI * 2;
-    const r = i % 4 < 2 ? 0.5 : 0.43;
-    return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r);
-  });
-  const shape = new THREE.Shape(edge);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    shape.holes.push(new THREE.Path().absarc(Math.cos(a) * 0.25, Math.sin(a) * 0.25, 0.088, 0, Math.PI * 2, true));
-  }
-  return tint(apart(new THREE.ExtrudeGeometry(shape, { depth: 0.07, bevelEnabled: false, curveSegments: 5 })), [0.075, 0.056, 0.044]);
 }

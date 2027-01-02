@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { INGOTS, type StructureEntity } from '../../core/types';
+import { GREAT } from '../../core/story';
 import { config, gameStore, localPlayer, onGameEvent } from '../store';
 import { smoothing } from './common';
 import { BITES } from '../../core/game';
@@ -90,9 +91,11 @@ function Flying({ id, much }: { id: Machine; much: { current: number } }) {
   useFrame(({ clock }) => {
     const p = points.current;
     if (!p) return;
-    p.visible = much.current > 0.05;
+    // The great forge never quite stops.
+    const k = Math.max(much.current, id === 'forge' && gameStore.get()!.forgeTier >= GREAT ? 0.4 : 0);
+    p.visible = k > 0.05;
     if (!p.visible) return;
-    material.opacity = opacity * much.current;
+    material.opacity = opacity * k;
     const at = geometry.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < MANY; i++) {
       const life = clock.elapsedTime / lasts + i / MANY;

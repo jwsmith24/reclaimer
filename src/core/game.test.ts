@@ -422,9 +422,9 @@ describe('equipment', () => {
     const bag = structuredClone(p().bag);
     const equip = (set: 'wolfhide' | 'iron') => game.handle({ type: 'debug', entityId: p().id, action: { kind: 'equipSet', set } });
     equip('iron');
-    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor', neck: null, ranged: null });
+    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor', neck: null, back: null, ranged: null });
     equip('wolfhide');
-    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: null, head: null, chest: 'wolfhideJerkin', neck: null, ranged: null });
+    expect(p().equipment).toEqual({ mainHand: 'ironBlade', offHand: null, head: null, chest: 'wolfhideJerkin', neck: null, back: null, ranged: null });
     expect(p().bag).toEqual(bag);
   });
 

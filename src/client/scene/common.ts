@@ -17,6 +17,21 @@ export function useEntityIds(type: Entity['type']): string[] {
   return joined ? joined.split(',') : [];
 }
 
+let foundryDue = false;
+/**
+ * Whether it is time to have the foundry ready. Nobody gets there before the way is open, but by then you are at its doors with
+ * no time to spare, so it is made ready on the way: from when you go down the mine with what it takes to get across the chasm.
+ */
+export function useFoundryDue(): boolean {
+  return useGame((s) => {
+    const p = s.entities[s.playerId];
+    if (s.flags.foundryOpen) return true;
+    if (p?.type !== 'player' || !p.upgrades.includes('grapplingHook')) return (foundryDue = false);
+    // And it stays, whoever turns back.
+    return (foundryDue ||= world.below(p.pos) === 'mine');
+  });
+}
+
 /** Where the mist turns solid (meters ahead of the camera). Nothing past it is drawn. */
 export const MIST_END = 90;
 

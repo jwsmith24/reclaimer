@@ -77,7 +77,7 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     sprinting: false,
     sprintWanted: false,
     bag: Array.from({ length: p.bagSlots }, () => null),
-    equipment: { mainHand: 'wornBlade', offHand: null, ranged: null, head: null, chest: null, neck: null },
+    equipment: { mainHand: 'wornBlade', offHand: null, ranged: null, head: null, chest: null, neck: null, back: null },
     wielding: 'blade',
     quiver: 0,
     upgrades: [],
@@ -87,6 +87,15 @@ export function createPlayer(cfg: GameConfig, id: string, now: number): PlayerEn
     deaths: 0,
   };
 }
+
+/** What is in the way of the camp, until it is up: some young pines, and a couple of wolves who don't know each other. */
+export const inTheWay = (cfg: GameConfig): (NodeEntity | EnemyEntity)[] => [
+  ...cfg.zone.jar.trees.map((t, i): NodeEntity => ({ id: `jar-tree-${i}`, type: 'node', nodeType: 'tree', name: cfg.nodes.tree.name, pos: { x: t.x, z: t.z }, readyAt: 0 })),
+  ...cfg.zone.jar.wolves.map((w, i) => createEnemy(cfg, `jar-wolf-${i}`, 'wolf', { x: w.x, z: w.z }, Math.PI + i * 0.8, null)),
+];
+
+/** Of a tree that doesn't grow back. */
+export const NEVER = 1e15;
 
 /** The mage's gate, by where each end of it is. */
 export const GATES: Record<Far, string> = { shop: 'shop-gate', thornwood: 'gate', foundry: 'foundry-gate' };
@@ -177,7 +186,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     startedAt: now,
     playerId: player.id,
     entities,
-    stash: { wood: 0, ore: 0, herb: 0, redcap: 0, glowcap: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0, ember: 0, mudwhisker: 0, trout: 0, moonfin: 0, cinderback: 0, ironIngot: 0, darkIronIngot: 0, woodenHandle: 0, heartwoodHandle: 0, silkRope: 0, blastingPowder: 0, roastMeat: 0, mudwhiskerStew: 0, grilledTrout: 0, moonfinSupper: 0, searedCinderback: 0, bandage: 0, healthPotion: 0, energyPotion: 0 },
+    stash: { wood: 0, ore: 0, herb: 0, redcap: 0, glowcap: 0, pelt: 0, meat: 0, silk: 0, heartwood: 0, darkIron: 0, ember: 0, mudwhisker: 0, trout: 0, moonfin: 0, cinderback: 0, ironIngot: 0, darkIronIngot: 0, emberIngot: 0, woodenHandle: 0, heartwoodHandle: 0, silkRope: 0, blastingPowder: 0, roastMeat: 0, mudwhiskerStew: 0, grilledTrout: 0, moonfinSupper: 0, searedCinderback: 0, bandage: 0, healthPotion: 0, energyPotion: 0 },
     felledTrees: {},
     map: {
       hexes: [
@@ -192,7 +201,7 @@ export function createInitialState(cfg: GameConfig, now: number): GameState {
     },
     flags: { ogreDefeated: false, strongboxOpened: false, foundryOpen: false, foundrySeen: false, powderTaken: false, tunnelOpen: false, scoutNote: false, drawing: false, barred: false, edge: false, tools: true, campUp: true, cooked: true, taught: true },
     lit: [],
-    smelter: { queue: { ironIngot: 0, darkIronIngot: 0 }, ready: { ironIngot: 0, darkIronIngot: 0 }, nextAt: 0 },
+    smelter: { queue: { ironIngot: 0, darkIronIngot: 0, emberIngot: 0 }, ready: { ironIngot: 0, darkIronIngot: 0, emberIngot: 0 }, nextAt: 0 },
     forgeTier: 1,
     waymark: null,
     struck: {},

@@ -13,11 +13,11 @@ export const rodTip = new THREE.Vector3();
 /** How long a catch takes from the water to your hand, in milliseconds. */
 const LANDED_MS = 650;
 
-const waterAt = (p: Vec2) => world.zoneAt(p) === 'foundry' ? config.zone.foundry.basin.level : world.toStream(p)?.level ?? world.heightAt(p.x, p.z);
+export const waterAt = (p: Vec2) => world.zoneAt(p) === 'foundry' ? config.zone.foundry.basin.level : world.toStream(p)?.level ?? world.heightAt(p.x, p.z);
 
 const RINGS = 3;
 /** Rings that spread and fade, over and over. */
-function Rings({ seconds, color = '#dff4f2' }: { seconds: number; color?: string }) {
+export function Rings({ seconds, color = '#dff4f2' }: { seconds: number; color?: string }) {
   const group = useRef<THREE.Group>(null);
   useFrame(({ clock }) => {
     group.current?.children.forEach((ring, i) => {
@@ -73,7 +73,7 @@ function Ripples() {
 
 const FISH = { mudwhisker: '#6b4a34', trout: '#8d8a5c', moonfin: '#9fe8ff', cinderback: '#e8541a' };
 /** Lies along x, nose first. */
-function Fish({ color = FISH.trout }: { color?: string }) {
+export function Fish({ color = FISH.trout }: { color?: string }) {
   return (
     <group>
       <mesh scale={[0.2, 0.075, 0.045]} raycast={() => {}}>

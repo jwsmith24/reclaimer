@@ -10,6 +10,7 @@ import random
 from dataclasses import dataclass
 
 import bpy  # noqa: F401  (must load before mathutils)
+import numpy as np
 from mathutils import Vector as V, noise
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
@@ -57,6 +58,9 @@ for side, s in (("l", 1), ("r", -1)):
         (f"lid_{side}", "head", (s * 0.0337, 1.7225, 0.064), (s * 0.0337, 1.7275, 0.079)),
         (f"brow_{side}", "head", (s * 0.0330, 1.7375, 0.000), (s * 0.0330, 1.7375, 0.080)),
     ]
+
+# What the cloak hangs from, below where it lies on the back.
+CAPE = [("cape_1", "chest", (0, 1.16, -0.150), (0, 0.82, -0.195)), ("cape_2", "cape_1", (0, 0.82, -0.195), (0, 0.36, -0.245))]
 
 # Linear RGB
 SKIN, FLUSH, STUBBLE = (0.330, 0.195, 0.130), (0.300, 0.120, 0.080), (0.130, 0.090, 0.068)
@@ -1766,11 +1770,11 @@ def forged(h, spots, color, cut=0.3, ends=True):
     loft(h.c, rows, lambda p, i, k: shade(color, (1.0 if k % 2 else 1.45) + 0.45 * noise.noise(p * 30)), h.bone, True, ends)
 
 
-def blade(h, length, wide, thick, color, spots=None, nicks=0, seed=1):
+def blade(h, length, wide, thick, color, spots=None, nicks=0, seed=1, wave=0.0):
     """A ground edge, flat cheeks, and a fuller two thirds of the way to the point."""
     rnd = random.Random(seed)
     rust = lambda p: min(0.85, max(0, noise.noise(p * 17 + V((seed, 0, 0))) - 0.10) * 3) * (spots or 0)
-    n = 26
+    n = 26 if not wave else 52
     bad = {rnd.randrange(3, n - 5): rnd.uniform(0.86, 0.94) for _ in range(nicks)}
     left, right, rows = {}, dict(bad), []
     for i in range(nicks):
@@ -1785,7 +1789,8 @@ def blade(h, length, wide, thick, color, spots=None, nicks=0, seed=1):
         half = [(-0.66, th * 0.82), (-0.26, th), (0, floor), (0.26, th), (0.66, th * 0.82)]
         a, b = left.get(i, 1), right.get(i, 1)
         y = 0.10 + length * t
-        rows.append([h.P(-w * a, y, 0)] + [h.P(x * w, y, z) for x, z in half] + [h.P(w * b, y, 0)] + [h.P(x * w, y, -z) for x, z in reversed(half)])
+        o = wave * math.sin(t * math.tau * 3.5) * (1 - 0.35 * t) * (1 - point)  # both edges go the same way, as a flame does
+        rows.append([h.P(o - w * a, y, 0)] + [h.P(o + x * w, y, z) for x, z in half] + [h.P(o + w * b, y, 0)] + [h.P(o + x * w, y, -z) for x, z in reversed(half)])
     lights = (1.55, 0.95, 0.50, 0.62, 1.05, 1.55) * 2
     loft(h.c, rows, lambda p, i, k: mix(shade(color, lights[k] * (1 + 0.35 * noise.noise(p * 26))), (0.120, 0.058, 0.032), rust(p) * (0.6 if k % 6 in (0, 5) else 1)), h.bone)
 
@@ -1817,6 +1822,158 @@ def iron_blade(place, name):
     lathe(h.c, h.P(0, -0.135), h.Z, [(-0.0135, 0.0), (-0.0135, 0.015), (-0.0115, 0.017), (-0.0085, 0.024), (-0.003, 0.0262), (0.003, 0.0262), (0.0085, 0.024), (0.0115, 0.017), (0.0135, 0.015), (0.0135, 0.0)], DARK_STEEL, h.bone, 16)
     lathe(h.c, h.P(0, -0.135), h.Z, [(-0.0160, 0.0), (-0.0155, 0.006), (-0.0130, 0.0085), (0.0130, 0.0085), (0.0155, 0.006), (0.0160, 0.0)], BRASS, h.bone, 10)
     lathe(h.c, h.P(0, -0.162), h.Y, [(-0.005, 0.0), (-0.004, 0.005), (0.004, 0.007)], STEEL, h.bone, 8)
+
+
+CINDER, SCORCHED = of("metal", (0.070, 0.060, 0.058)), of("metal", (0.040, 0.033, 0.031))
+
+
+def ember_blade(place, name):
+    """Worked from ember: it ripples, and the guard has grown claws. The game puts the fire in it."""
+    h = Held(name, **place)
+    blade(h, 0.84, 0.0275, 0.0068, of("metal", (0.110, 0.092, 0.086)), wave=0.0075)
+    wound(h, -0.112, 0.082, 0.0168, SCORCHED[:3] + ("leather",), 10, at=lambda t: 0.90 + 0.22 * math.sin(math.pi * min(1, t * 1.15)))
+    for s in (-1, 1):  # claws that reach for the blade
+        forged(h, [(0, 0.090, 0.0125, 0.0120), (s * 0.040, 0.088, 0.0105, 0.0100), (s * 0.078, 0.096, 0.0090, 0.0085), (s * 0.098, 0.122, 0.0070, 0.0065), (s * 0.092, 0.152, 0.0045, 0.0045), (s * 0.078, 0.172, 0.0012, 0.0012)], CINDER)
+        forged(h, [(s * 0.030, 0.092, 0.0070, 0.0070), (s * 0.042, 0.112, 0.0055, 0.0055), (s * 0.038, 0.134, 0.0010, 0.0010)], CINDER)
+    lathe(h.c, h.P(0, -0.135), h.Y, [(-0.030, 0.0), (-0.024, 0.006), (-0.012, 0.0195), (0.002, 0.0235), (0.014, 0.0180), (0.022, 0.0125)], CINDER, h.bone, 6, True)
+
+
+def spine(c, pts, r, color, bone, flat=0.55):
+    """A plate drawn out to a point along `pts`."""
+    way = [(pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized() for i in range(len(pts))]
+    rows = []
+    for i, (p, d) in enumerate(zip(pts, way)):
+        side = d.cross(G(0, 0, 1)).normalized()
+        up, w = side.cross(d), r * max(0.03, (1 - i / (len(pts) - 1)) ** 0.8)
+        rows.append([p + side * w * flat, p + up * w, p - side * w * flat, p - up * w])
+    loft(c, rows, lambda p, i, k: shade(color, (1.0 if k % 2 else 1.5) + 0.5 * noise.noise(p * 30)), bone)
+
+
+def curl(a, b, c, n=7):
+    """From a to c, bending toward b."""
+    return [a * (1 - t) ** 2 + b * 2 * t * (1 - t) + c * t * t for t in (k / n for k in range(n + 1))]
+
+
+def ember_spines():
+    """What the ember armor has that the iron doesn't: plates that sweep off the shoulders, and a raised collar."""
+    c = piece("ember_spines")
+    for side, s in (("l", 1), ("r", -1)):
+        for z, y, x, long, r in ((-0.005, 1.500, 0.235, 0.100, 0.052), (-0.010, 1.440, 0.285, 0.062, 0.042)):
+            a = G(s * x, y, z)
+            spine(c, curl(a - G(s * 0.05, 0.035, 0), a + G(s * long * 0.55, 0.005, -0.005), a + G(s * long * 0.95, long * 0.75, -0.035)), r, CINDER, f"ua_{side}", 0.22)
+
+    def collar(u, v):
+        """Higher behind than in front, and open at the throat."""
+        a = math.pi + (0.5 - u) * 4.3
+        back = 0.5 - 0.5 * math.cos(a)
+        o = 0.108 + 0.022 * v
+        return G(math.sin(a) * o, 1.512 - 0.028 * math.cos(a) + (0.030 + 0.045 * back) * v, math.cos(a) * (o - 0.006) - 0.010)
+    cloth_shell(c, collar, 26, 4, lambda u, v, p: shade(CINDER, (1.0 + 0.5 * noise.noise(p * 24)) * (1.7 if v > 0.95 else 1)), SCORCHED, 0.005, "chest")
+
+
+def ember_crest():
+    """Flames off the crown of the helm, raked back."""
+    c = piece("ember_crest")
+    cz = -0.014
+    for k in range(5):
+        t = -0.50 + 0.40 * k  # from over the brow to behind
+        root = G(0, 1.800 + 0.118 * math.cos(t), cz - math.sin(t) * 0.120)
+        out, back = (root - G(0, 1.79, cz)).normalized(), G(0, 0, -1)
+        long = (0.034, 0.052, 0.064, 0.060, 0.044)[k]
+        spine(c, curl(root - out * 0.02, root + out * long * 0.7, root + out * long * 0.75 + (back * 0.9 + UP * 0.15).normalized() * long * 1.0), 0.036, CINDER, "head", 0.22)
+
+
+CHARRED, LINING = of("cloth", (0.044, 0.027, 0.025)), of("cloth", (0.150, 0.030, 0.014))
+
+
+def cloak():
+    """The Emberward Cloak: a mantle over the shoulders, and what hangs from under it down the back. It goes under whatever is carried there."""
+    c, rnd = piece("cloak"), random.Random(21)
+    v, f, weights = worn_over("plate")
+    body = [sum(x for b, x in w.items() if b in ("hips", "spine", "chest", "th_l", "th_r")) > 0.6 for w in weights]
+    tree = BVHTree.FromPolygons(v, [q for q in f if all(body[i] for i in q)])
+    # Flames have been at the hem, and left it uneven.
+    teeth = [rnd.uniform(-1, 1) for _ in range(60)]
+    tooth = lambda u: (lambda i, k: teeth[i] * (1 - k) + teeth[i + 1] * k)(int(u * 50), u * 50 % 1)
+    wide = lambda y: 0.165 + 0.045 * min(1, max(0, (1.46 - y) / 0.3)) + 0.125 * max(0, (1.10 - y) / 0.75) ** 1.2
+    swell = lambda u, t: math.sin(u * 17.0 + 0.6) * 0.65 + math.sin(u * 29 + 2 + t) * 0.35
+
+    def rest(x, y):
+        """Where the back is."""
+        hit = tree.ray_cast(G(x, y, -1), G(0, 0, 1))[0]
+        return -hit.y if hit else -0.09
+
+    def hangs(u, t):
+        x = (u - 0.5) * 2
+        y = 1.480 - 1.135 * t - (0.045 * tooth(u) + 0.030 * abs(x)) * max(0, (t - 0.75) / 0.25) ** 2
+        down = max(0, (1.15 - y) / 0.8)
+        z = -0.150 - 0.100 * down - 0.045 * x * x * (down - 0.55) + 0.012 * x * x
+        z += swell(u, t) * (0.005 + 0.027 * down)
+        across = x * wide(y)
+        if y > 0.66:  # clear of the mail, which swings a little too
+            z = min(z, min(rest(across * q, h) for q in (0.5, 0.8, 1.0) for h in (y, y + 0.05)) - 0.011 - 0.020 * min(1, down * 2.5))
+        return G(across, y, z)
+
+    def carried(p):
+        y = p.z
+        one = min(1, max(0, (1.24 - y) / 0.20))
+        two = min(1, max(0, (0.90 - y) / 0.22))
+        return {b: w for b, w in (("chest", 1 - one), ("cape_1", one * (1 - two)), ("cape_2", one * two)) if w > 0.001}
+
+    def worn(u, t, p):
+        burnt = max(0, (t - 0.72) / 0.28)
+        fold = 0.85 + 0.30 * swell(u, t)
+        return shade(mix(CHARRED, (0.016, 0.010, 0.009, "cloth"), burnt), fold * (1 + 0.45 * noise.noise(p * 13)))
+    cloth_shell(c, hangs, 50, 34, worn, lambda u, t, p: shade(LINING, (1 - 0.6 * t) * (0.9 + 0.3 * swell(u, t))), 0.005, carried, G(0, 0, -1))
+
+    middle = G(0, 1.37, -0.01)
+
+    def far(a, e):
+        d = G(-math.sin(a) * math.cos(e), math.sin(e), -math.cos(a) * math.cos(e))
+        hit = tree.ray_cast(middle + d * 0.6, -d, 0.58)[0]
+        return d, (hit - middle).dot(d) if hit else 0.16
+
+    nu, nv, most = 46, 9, 2.25  # how far round it comes: to the collarbones
+    ways = [[far((0.5 - i / nu) * 2 * most, 1.10 - (0.62 + 0.50 * max(0, math.cos((0.5 - i / nu) * 2 * most)) + 0.16 * abs(i / nu - 0.5)) * j / nv) for i in range(nu + 1)] for j in range(nv + 1)]
+    R = [[r for _, r in row] for row in ways]
+    for _ in range(14):  # cloth lies across the hollows
+        R = [[max(R[j][i], (R[j][max(i - 1, 0)] + R[j][min(i + 1, nu)] + R[max(j - 1, 0)][i] + R[min(j + 1, nv)][i]) / 4) for i in range(nu + 1)] for j in range(nv + 1)]
+
+    def mantle(u, t):
+        i, j = round(u * nu), round(t * nv)
+        d, _ = ways[j][i]
+        return middle + d * (R[j][i] + 0.014 + (0.007 * math.sin(u * 41) + 0.006) * t) - UP * 0.020 * teeth[i] * (t > 0.95)
+
+    def over(p):
+        k = min(0.45, max(0, (abs(p.x) - 0.150) / 0.09))
+        return {"chest": 1 - k, "ua_l" if p.x > 0 else "ua_r": k} if k > 0 else {"chest": 1.0}
+    cloth_shell(c, mantle, nu, nv, lambda u, t, p: shade(CHARRED, (1.25 + 0.3 * math.sin(u * 41)) * (1 + 0.45 * noise.noise(p * 15)) * (1 - 0.45 * (t > 0.95))), LINING, 0.006, over)
+    # A collar that stands up behind the neck, higher than the armor's own
+    top = [mantle(i / nu, 0) for i in range(nu + 1)]
+
+    def collar(u, t):
+        p = top[round(u * nu)]
+        out = G(p.x, 0, -p.y).normalized()
+        behind = max(0, 1 - abs(u - 0.5) * 2) ** 0.6
+        return p - out * 0.006 + UP * (0.012 + 0.062 * behind) * t + out * 0.016 * t * t
+    cloth_shell(c, collar, nu, 4, lambda u, t, p: shade(CHARRED, (1.5 if t > 0.9 else 1.15) * (1 + 0.4 * noise.noise(p * 18))), LINING, 0.006, "chest")
+    # Two clasps with a live coal in each, and a chain between them
+    ends = [mantle(u, 0.45) for u in (0.022, 0.978)]
+    for p in ends:
+        n = (p - middle).normalized()
+        at = p + n * 0.006
+        lathe(c, at, n, [(-0.006, 0.0), (-0.006, 0.025), (0.001, 0.0285), (0.006, 0.026), (0.006, 0.019), (0.003, 0.018)], shade(BRASS, 0.85), "chest", 16)
+        side = n.cross(UP).normalized()
+        q = at + n * 0.004
+        c.lump((q.x, q.z, -q.y), (0.0175, 0.0175, 0.0115), of("gloss", (1.0, 0.30, 0.05)), "chest", 7, 12)
+    a, b = ends
+    for k in range(17):
+        t = (k + 0.5) / 17
+        on = lambda t: a.lerp(b, t) - UP * 0.034 * math.sin(t * math.pi) + G(0, 0, 0.040 * math.sin(t * math.pi) + 0.006)
+        p, way = on(t), (on(t + 0.02) - on(t - 0.02)).normalized()
+        flat = (way.cross(G(0, 0, 1)) + G(0, 0, 1) * (1 if k % 2 else -1)).normalized()
+        c.b.tube([p + way * math.cos(q / 7 * math.tau) * 0.0095 + flat * math.sin(q / 7 * math.tau) * 0.0055 for q in range(8)], [0.0022] * 8, 4, BRASS)
+    c.tie("chest")
 
 
 def axe(place, name):
@@ -2175,11 +2332,23 @@ def quiver(name, bone, at, along, edge):
     h.done()
 
 
+# How far the back of the sculpted neck comes in, by height: it was as thick as the skull is deep, all the way down.
+NAPE = [(1.495, 0.004), (1.540, 0.008), (1.570, 0.012), (1.600, 0.018), (1.620, 0.0175), (1.645, 0.0085), (1.660, 0.0025), (1.672, 0.0)]
+# And the collar after it.
+COLLAR = [(1.490, 0.0), (1.520, 0.010), (1.570, 0.014)]
+
+
+def slender(p, by=NAPE):
+    """Hollows the nape under the hair, and leaves the throat as it is."""
+    t = max(0.0, min(1.0, p.y / 0.075))
+    return p - V((0, float(np.interp(p.z, *zip(*by))) * t * t * (3 - 2 * t), 0))
+
+
 def main():
     noise.seed_set(1)
     for make in (hair, clothes, vest, plate, helm):
         make()
-    for make, name in ((worn_blade, "worn_blade"), (iron_blade, "iron_blade"), (axe, "axe")):
+    for make, name in ((worn_blade, "worn_blade"), (iron_blade, "iron_blade"), (ember_blade, "ember_blade"), (axe, "axe")):
         make(FIST, name)
         make(SLUNG, f"{name}_back")
         make(HUNG if make is axe else HIP, f"{name}_hip")
@@ -2202,6 +2371,9 @@ def main():
         baldric("strap", worn, 0.036, LEATHER)
         baldric("cord", worn, 0.026, OLD_LEATHER)
     tufts()
+    ember_spines()
+    ember_crest()
+    cloak()
     for c in PIECES.values():  # the neck is drawn long, so the head comes down onto the shoulders
         for k, w in enumerate(c.weights):
             c.b.v[k] = c.b.v[k] - UP * 0.030 * (w.get("head", 0) + sum(x for bone, x in w.items() if bone in FACIAL) + 0.6 * w.get("neck", 0))
@@ -2210,7 +2382,7 @@ def main():
         c.b.occlude(ground=False, reach=0.22, floor=0.5)
     # The clothes, vest and plate drawn here are only what the other pieces are fitted to: the ones he wears are sculpted.
     worn = {k: (c.b, c.weights) for k, c in PIECES.items() if k not in ("clothes", "vest", "plate")}
-    export_parts(out_dir(""), "hero", worn, BONES + HERO_FACE, made=["hero_face", "hero_clothes", "hero_vest", "hero_jerkin", "hero_plate"])
+    export_parts(out_dir(""), "hero", worn, BONES + CAPE + HERO_FACE, made=["hero_face", "hero_clothes", "hero_vest", "hero_jerkin", "hero_plate"], mend={"hero_face": slender, "hero_clothes": lambda p: slender(p, COLLAR)})
 
 
 if __name__ == "__main__":

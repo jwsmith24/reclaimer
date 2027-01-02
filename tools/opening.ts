@@ -62,6 +62,13 @@ try {
   await page.keyboard.up('w');
   await shoot('24-arrive', 5000);
   await shoot('25-clearing', 6500);
+  await stand(1.5, -17, 0.9);
+  await shoot('25b-wolf', 1200);
+  await page.evaluate(() => {
+    const game = window.__reclaimer.game as never as { state: { entities: Record<string, { state: string }> }; finishGather(p: unknown, id: string): void; makeRoom(): void };
+    for (const id of ['jar-wolf-0', 'jar-wolf-1']) game.state.entities[id].state = 'dead';
+    for (const id of ['jar-tree-0', 'jar-tree-1', 'jar-tree-2']) game.finishGather(game.state.entities['player-1'], id);
+  });
   const jar = await page.evaluate(() => window.__reclaimer.game.state.entities.jar.pos);
   await stand(jar.x - 1.3, jar.z - 1.5, 0.7);
   await shoot('26-spot', 1500);

@@ -8,6 +8,10 @@ test('the lens and the frame go into a lantern, and a grappling hook goes over t
   await expect(goal).toContainText('from the spider rocks');
   await expect(goal).toContainText('Through the gate');
   await expect(page.locator('.compass-goal')).toBeVisible();
+  // And the way home, whenever that is somewhere else
+  await expect(page.locator('.compass-home')).toBeHidden();
+  await play.stand(0, 20);
+  await expect(page.locator('.compass-home')).toBeVisible();
 
   await debug({ kind: 'giveLens' });
   await expect(goal).toContainText('Make the Everburning Lantern');

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Game } from './game';
 import { readSave } from './save';
-import { stageOf } from './story';
+import { GREAT, stageOf } from './story';
 import type { EnemyEntity, PlayerEntity, StructureEntity, Wares } from './types';
 
 let game: Game;
@@ -46,11 +46,15 @@ describe('how far the story has got', () => {
     expect(stage()).toBe('chasm');
     game.handle({ type: 'debug', entityId: p().id, action: { kind: 'openMine' } });
     expect(stage()).toBe('beyond');
+    game.handle({ type: 'debug', entityId: p().id, action: { kind: 'giveHeart' } });
+    expect(stage()).toBe('heart');
+    game.state.forgeTier = GREAT;
+    expect(stage()).toBe('great');
   });
 
   it('has something for the mage to say about each part of it', () => {
     const { says } = game.cfg.zone.shop.mage;
-    expect(Object.keys(says).sort()).toEqual(['beyond', 'chasm', 'frame', 'hook', 'lair', 'lantern', 'lens']);
+    expect(Object.keys(says).sort()).toEqual(['beyond', 'chasm', 'frame', 'great', 'heart', 'hook', 'lair', 'lantern', 'lens']);
   });
 });
 

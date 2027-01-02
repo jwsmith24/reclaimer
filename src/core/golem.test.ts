@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Game } from './game';
+import { GREAT, stageOf } from './story';
 import type { AbilityId, EnemyEntity, GameEvent, PlayerEntity, Vec2 } from './types';
 import { dist, forward, yawTo } from './world';
 
@@ -78,6 +79,9 @@ describe('the magma golem', () => {
       for (let i = 0; i < 400 && golem().cast?.ability !== ability; i++) run(0.1);
       expect(golem().cast?.ability).toBe(ability);
     };
+    // Without his floor, which would get in the way of him too
+    run(0.1);
+    delete golem().fight;
     until('moltenFist');
     expect(golem().cast!.interruptible).toBe(false);
     const f = forward(golem().yaw);
@@ -97,7 +101,46 @@ describe('the magma golem', () => {
     game.handle({ type: 'debug', entityId: p().id, action: { kind: 'killTarget' } });
     run(0.2);
     expect(told(post.dies)).toBe(1);
-    expect(golem().loot.map((l) => l.item).sort()).toEqual(['darkIron', 'ember']);
+    expect(golem().loot.map((l) => l.item).sort()).toEqual(['darkIron', 'ember', 'foundryHeart']);
     expect(golem().respawnAt! - now).toBeGreaterThan((game.cfg.enemies.types.magmaGolem.respawnSeconds! - 1) * 1000);
+  });
+
+  it('has the foundry’s heart in him until you have it, and no longer', () => {
+    const dies = () => {
+      Object.assign(golem(), { state: 'idle', hp: 10, loot: [] });
+      face();
+      game.handle({ type: 'debug', entityId: p().id, action: { kind: 'killTarget' } });
+      run(0.2);
+      return golem().loot.some((l) => l.item === 'foundryHeart');
+    };
+    expect(dies()).toBe(true);
+    // Left where it was, it is there the next time.
+    expect(dies()).toBe(true);
+    game.handle({ type: 'takeLoot', entityId: p().id, sourceId: golem().id, item: 'foundryHeart' });
+    run(0.1);
+    expect(p().bag.some((s) => s?.item === 'foundryHeart')).toBe(true);
+    expect(told(game.cfg.items.keys.foundryHeart.found!)).toBe(1);
+    expect(stageOf(game.state, p())).toBe('heart');
+    expect(dies()).toBe(false);
+    p().bag = p().bag.map(() => null);
+    game.state.forgeTier = GREAT;
+    expect(dies()).toBe(false);
+  });
+
+  it('does a cloaked man less harm, by as much as it says', () => {
+    const hurt = (back: 'emberwardCloak' | null) => {
+      game = new Game({ clock: () => now, seed: 7 });
+      game.handle({ type: 'debug', entityId: p().id, action: { kind: 'teleport', to: 'golem' } });
+      p().equipment.back = back;
+      game.cfg.enemies.types.magmaGolem.damageMin = game.cfg.enemies.types.magmaGolem.damageMax = 100;
+      game.cfg.enemies.types.magmaGolem.specials = [];
+      p().hp = p().maxHp = 1e6;
+      events = [];
+      face(2.5);
+      run(6, () => stand({ x: golem().pos.x + 2, z: golem().pos.z }));
+      return events.find((e) => e.type === 'damageDealt' && e.sourceId === golem().id && e.targetId === p().id);
+    };
+    expect(hurt(null)).toMatchObject({ amount: Math.round(100 * game.cfg.enemies.damageMultiplier) });
+    expect(hurt('emberwardCloak')).toMatchObject({ amount: Math.round(85 * game.cfg.enemies.damageMultiplier) });
   });
 });

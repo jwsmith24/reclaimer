@@ -142,7 +142,7 @@
       },
       "camp": {
         "beat": "jar",
-        "says": "Then you’d better have somewhere to sleep. Now you can touch the jar. Carry it through the gate, set it down in the clearing, and take the lid off. Outdoors, please. My machines are in there with the tent. Bring them wood and hides and ore, and they’ll do the making.",
+        "says": "Then you’d better have somewhere to sleep. Now you can touch the jar. Carry it through the gate, clear yourself some space, set it down, and take the lid off. Outdoors, please. It has opened on top of a tree before, and neither of them enjoyed it. My machines are in there with the tent. Bring them wood and hides and ore, and they’ll do the making.",
         "replies": [
           {
             "say": "How do I work the machines?",
@@ -319,6 +319,32 @@
             {
               "say": "What should I look for?",
               "back": "Watch the machines before you walk under them. They’ll be keeping time, the same as mine do. Learn the count, and then move. And look at how it’s done, would you? That’s the part I can’t stand not knowing."
+            }
+          ]
+        },
+        "heart": {
+          "says": "Put that down. No, don’t put it down, there’s nothing in here that isn’t made of wood. That’s what has kept it lit? All that time, and it was inside the one doing the work.",
+          "asks": [
+            {
+              "say": "What do I do with it?",
+              "back": "My Auto-forge is a copy. I built it from drawings of that foundry, and it has always been missing something in the middle. I left the space empty and told myself it was for the draft. I think you’re holding what goes there."
+            },
+            {
+              "say": "Don’t you want to study it?",
+              "back": "More than I want lunch for the rest of my life. But you can’t learn what a fire does by keeping it in a drawer. Put it in the forge, and I’ll study that."
+            }
+          ]
+        },
+        "great": {
+          "says": "I felt it catch from here. Every spoon on that wall turned to face the gate. You did that, {name}. That forge hasn’t existed for centuries, and now there’s one at your camp, next to the soup.",
+          "asks": [
+            {
+              "say": "So that’s the secret?",
+              "back": "I spent eleven years looking for how they kept the fire in. They didn’t. They made something that wanted to keep burning, and gave it work to do. I’ve been asking the wrong question the whole time."
+            },
+            {
+              "say": "What can it make?",
+              "back": "Anything you can feed it, I hope. Start with ember. Nobody has worked ember since that place was new, and I’d dearly like to see somebody walk in here wearing it."
             }
           ]
         }
@@ -1303,9 +1329,10 @@
         },
         {
           "id": "clearing-2",
-          "x": -57.2,
-          "z": 66.2,
-          "yaw": 3.6
+          "type": "goblinFisher",
+          "x": -64.4,
+          "z": 69.1,
+          "yaw": -0.74
         },
         {
           "id": "clearing-archer",
@@ -1567,6 +1594,33 @@
     "z": -22.4,
     "name": "A Clear Spot",
     "seconds": 2.2,
+    "before": "The Clearing",
+    "trees": [
+      {
+        "x": -6.6,
+        "z": -16.2
+      },
+      {
+        "x": 1.6,
+        "z": -20
+      },
+      {
+        "x": 2,
+        "z": -25.4
+      }
+    ],
+    "wolves": [
+      {
+        "x": 6.5,
+        "z": -14.5
+      },
+      {
+        "x": -7,
+        "z": -11.5
+      }
+    ],
+    "crowded": "There is no room for a camp yet.",
+    "clear": "That is enough room for a camp.",
     "up": "Your camp is up. There is a tag on each machine that says what it takes and what it makes."
   }
 }

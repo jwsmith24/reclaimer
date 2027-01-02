@@ -47,7 +47,7 @@ function wanted(now: number): Piece {
   const below = under === 'lair' ? 'crypt' : under;
   if (fightSince !== null && fightSeen - fightSince > FIGHT_LASTS) return below ? `${below}Battle` : 'battle';
   // The foundry has no music of its own yet.
-  return below ?? (world.inTown(controller.pos) ? 'town' : world.zoneAt(controller.pos) === 'foundry' ? 'mine' : 'forest');
+  return below ?? (world.isSafe(controller.pos) ? 'town' : world.zoneAt(controller.pos) === 'foundry' ? 'mine' : 'forest');
 }
 
 function stop(p: Playing, seconds: number) {

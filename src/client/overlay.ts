@@ -89,7 +89,7 @@ export const overlay = {
   },
 };
 
-const LABEL: Record<string, string> = { wood: 'Wood', ore: 'Iron Ore', herb: 'Herb', redcap: 'Redcap', glowcap: 'Glowcap', pelt: 'Wolf Pelt', meat: 'Wolf Meat', silk: 'Spider Silk', silkRope: 'Silk Rope', blastingPowder: 'Blasting Powder', heartwood: 'Heartwood', darkIron: 'Dark Iron', ember: 'Ember Ore', mudwhisker: 'Mudwhisker', trout: 'Trout', moonfin: 'Moonfin', cinderback: 'Cinderback', ironIngot: 'Iron Ingot', darkIronIngot: 'Dark Iron Ingot', woodenHandle: 'Wooden Handle', heartwoodHandle: 'Heartwood Handle' };
+const LABEL: Record<string, string> = { wood: 'Wood', ore: 'Iron Ore', herb: 'Herb', redcap: 'Redcap', glowcap: 'Glowcap', pelt: 'Wolf Pelt', meat: 'Wolf Meat', silk: 'Spider Silk', silkRope: 'Silk Rope', blastingPowder: 'Blasting Powder', heartwood: 'Heartwood', darkIron: 'Dark Iron', ember: 'Ember Ore', mudwhisker: 'Mudwhisker', trout: 'Trout', moonfin: 'Moonfin', cinderback: 'Cinderback', ironIngot: 'Iron Ingot', darkIronIngot: 'Dark Iron Ingot', emberIngot: 'Ember Ingot', woodenHandle: 'Wooden Handle', heartwoodHandle: 'Heartwood Handle' };
 
 /**
  * Health regenerates in fractions, so a killing blow or a heal to full can be worth a fraction too.
@@ -137,7 +137,7 @@ onGameEvent((e) => {
       return;
     case 'howl': {
       const who = s.entities[e.entityId];
-      overlay.spawn(e.entityId, who?.type === 'enemy' && ['goblin', 'goblinArcher', 'brute'].includes(who.enemyType) ? 'Shrieks for help!' : 'Howls for help!', 'fct-howl', 1.8);
+      overlay.spawn(e.entityId, who?.type === 'enemy' && ['goblin', 'goblinArcher', 'goblinFisher', 'brute'].includes(who.enemyType) ? 'Shrieks for help!' : 'Howls for help!', 'fct-howl', 1.8);
       return;
     }
   }

@@ -97,9 +97,10 @@ describe('the lens', () => {
     withLens();
     p().bag[1] = { item: 'ore', count: 3 };
     p().bag[2] = { item: 'lanternFrame', count: 1 };
+    p().bag[3] = { item: 'foundryHeart', count: 1 };
     lit();
     inside.killPlayer(p());
-    expect(p().bag.filter(Boolean).map((s) => s!.item)).toEqual(['lens', 'lanternFrame']);
+    expect(p().bag.filter(Boolean).map((s) => s!.item)).toEqual(['lens', 'lanternFrame', 'foundryHeart']);
     expect(p().upgrades).toContain('lantern');
     const bag = Object.values(game.state.entities).find((e) => e.type === 'bag')!;
     expect(bag.type === 'bag' && bag.items.map((s) => s.item)).not.toContain('lens');

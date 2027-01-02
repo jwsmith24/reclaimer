@@ -4,8 +4,8 @@
 import { blowsFor, extraYield, levelOf, luckySwing, pickTier, pickTime, cooldownOf, potionShare, richFind, biteWait, findsChests, fishesLava, doubleCatch, rareCatch, harderHits, lockedBy, secondWind, SECOND_WIND, weaponSkill, wholeArrows } from './skills';
 import { arrowsOf, bagAdd, bagCount, bagIsEmpty, bagRemove, bagSpaceFor, spaceFor, stackCap, stow } from './bag';
 import { loadConfig, type AbilityConfig, type EnemySpecialConfig, type FoundryConfig, type GameConfig, type NodeConfig, type Rect } from './config';
-import { createInitialState, GATES } from './setup';
-import { atHand, autoTarget, canFellOldTrees, hasEnough, hasLens, hasStrongboxKey, isLootableBy, nearestInteraction, radiusOf, salvageOf, stockOf, totalArmor, treeGap } from './interact';
+import { createInitialState, GATES, inTheWay, NEVER } from './setup';
+import { atHand, autoTarget, canFellOldTrees, fireLeft, forgeName, hasEnough, hasLens, hasStrongboxKey, isLootableBy, nearestInteraction, radiusOf, salvageOf, stockOf, totalArmor, treeGap } from './interact';
 import type {
   AbilityId,
   BagEntity,
@@ -15,6 +15,7 @@ import type {
   DebugAction,
   DebugGearSet,
   EnemyEntity,
+  Fight,
   Entity,
   GameEvent,
   GameState,
@@ -29,9 +30,11 @@ import type {
   ZoneId,
   Far,
 } from './types';
+import { GREAT } from './story';
 import { EQUIP_SLOTS, INGOTS, type IngotId, isFood, isGear, isMaterial, isPotion, isStored, isStory, SKILLS, STORED, SUPPLIES, type Stored, type EquipSlot, type FoodId, isUpgrade, type UpgradeId, type GearId, type ItemId, type StackPlace, type Wares } from './types';
 import { makeSave, type Save } from './save';
-import { beltAt, channelAt, channelUnder, furnaceAt, furnaceBy, gapTo, middleOf, pressAt, pressGoes, pressOver, roundOf, shiftOf } from './machines';
+import { roomAt } from './foundry';
+import { beltAt, beltsAt, burningAt, channelAt, channelUnder, fightOf, furnaceAt, furnaceBy, gapTo, middleOf, pressAt, pressOver, stampAt, stampOf } from './machines';
 import { dist, forward, isFacing, mulberry32, World, yawTo } from './world';
 
 export const TICK_MS = 100;
@@ -59,8 +62,9 @@ const ARROW_SPEED = 42;
 
 const DEBUG_GEAR_SETS: Record<DebugGearSet, Omit<PlayerEntity['equipment'], 'neck' | 'ranged'>> = {
   // The best you can wear before the ogre falls.
-  wolfhide: { mainHand: 'ironBlade', offHand: null, head: null, chest: 'wolfhideJerkin' },
-  iron: { mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor' },
+  wolfhide: { mainHand: 'ironBlade', offHand: null, head: null, chest: 'wolfhideJerkin', back: null },
+  iron: { mainHand: 'ironBlade', offHand: 'ironShield', head: 'ironHelmet', chest: 'ironArmor', back: null },
+  ember: { mainHand: 'emberBlade', offHand: 'emberShield', head: 'emberHelmet', chest: 'emberArmor', back: 'emberwardCloak' },
 };
 
 const ENGAGED_STATES = new Set(['chase', 'attack', 'flee']);
@@ -75,6 +79,9 @@ const MAKING_BLOWS = 3;
 const MAKES_BY: Record<ShopId, BlowKind> = { smelter: 'forge', forge: 'forge', stitcher: 'stitch', lathe: 'turn', flask: 'brew' };
 /** How long it takes to feed a cold machine. */
 const FEEDING_SECONDS = 2.2;
+/** Of the trees and wolves where the camp is to go. */
+const isInTheWay = (e: Entity) => e.id.startsWith('jar-');
+
 /** What the blows landed on a decor tree are counted under. */
 export const treeKey = (index: number) => `tree-${index}`;
 /** After a meal, before there is any use in the same again. */
@@ -115,13 +122,33 @@ export class Game {
     const { entities, flags } = this.state;
     for (const { id } of this.cfg.zone.structures) (entities[id] as StructureEntity).packed = !flags.campUp;
     (entities.rack as StructureEntity).spent = flags.tools;
-    (entities.jar as StructureEntity).spent = flags.campUp;
+    for (const e of inTheWay(this.cfg)) {
+      if (flags.campUp) delete entities[e.id];
+      else entities[e.id] ??= e;
+    }
+    this.world.wild = !flags.campUp;
+    (entities.jar as StructureEntity).spent = flags.campUp || !this.hasRoom();
     this.clearSites();
+  }
+
+  /** Whether the trees are down and the wolves dead where the camp goes. */
+  private hasRoom() {
+    return inTheWay(this.cfg).every(({ id }) => {
+      const e = this.entity(id);
+      return e?.type === 'node' ? !!e.readyAt : e?.type !== 'enemy' || e.state === 'dead';
+    });
+  }
+
+  /** One fewer in the way. */
+  private makeRoom() {
+    this.settle();
+    if (this.hasRoom()) this.emit({ type: 'notice', message: this.cfg.zone.jar.clear, tone: 'good' });
   }
 
   /** Nothing gets in the way before it is there. */
   private clearSites() {
-    this.world.missing = new Set(Object.values(this.state.entities).flatMap((e) => (e.type === 'structure' && (e.packed || (e.structure === 'rockfall' && e.spent)) ? [e.id] : [])));
+    const gone = inTheWay(this.cfg).filter(({ id }) => !this.state.entities[id]).map((e) => e.id);
+    this.world.missing = new Set(gone.concat(Object.values(this.state.entities).flatMap((e) => (e.type === 'structure' && (e.packed || (e.structure === 'rockfall' && e.spent)) ? [e.id] : []))));
   }
 
   /** Who there was as this tick began. */
@@ -272,11 +299,13 @@ export class Game {
     const at = (t: number) => t - ahead;
 
     Object.assign(state.flags, save.flags);
+    this.settle();
     state.startedAt = now - save.playedMs;
     state.stash = { ...save.stash };
     state.jobs = [...save.jobs];
     state.smelter = { ...save.smelter, nextAt: at(save.smelter.nextAt) };
     state.forgeTier = save.forgeTier;
+    this.nameForge();
     state.waymark = save.waymark;
     state.stats = { ...save.stats };
 
@@ -960,6 +989,8 @@ export class Game {
       return;
     }
     amount *= this.darkFor(src, p)?.damage ?? 1;
+    const kind = this.cfg.enemies.types[src.enemyType];
+    if (kind.fire || kind.specials?.some((x) => x.fire && x.name === ability)) amount *= fireLeft(p.equipment, this.cfg);
     amount = Math.max(1, Math.round(amount * this.cfg.enemies.damageMultiplier * (1 - totalArmor(p.equipment, this.cfg))));
     p.hp -= amount;
     p.lastCombatAt = this.state.now;
@@ -990,6 +1021,7 @@ export class Game {
     this.state.stats.enemiesKilled++;
     this.emit({ type: 'died', entityId: t.id });
     this.dropLoot(t, killer);
+    if (isInTheWay(t)) this.makeRoom();
     if (killer.targetId === t.id) killer.targetId = null;
     if (t.enemyType === 'ogre') this.onOgreDefeated();
     if (t.enemyType === 'magmaGolem') this.emit({ type: 'notice', message: this.cfg.zone.foundry.golem.dies, tone: 'good' });
@@ -998,8 +1030,12 @@ export class Game {
   /** Rolls each loot entry, and each arrow in the body, independently and leaves the drops on the corpse for the killer. */
   private dropLoot(t: EnemyEntity, killer: PlayerEntity) {
     t.loot = [];
-    for (const l of this.cfg.enemies.types[t.enemyType].loot ?? []) {
-      if (this.rand() < l.chance) t.loot.push({ item: l.item, count: this.randInt(l.min, l.max) });
+    const { carries, loot } = this.cfg.enemies.types[t.enemyType];
+    // Left behind, it is there again the next time.
+    if (carries && !hasEnough(killer, carries) && this.state.forgeTier < GREAT) t.loot.push({ item: carries, count: 1 });
+    for (const l of loot ?? []) {
+      // The first two are for learning what wolves are good for.
+      if (this.rand() < l.chance || (isInTheWay(t) && l.item !== 'herb')) t.loot.push({ item: l.item, count: this.randInt(l.min, l.max) });
     }
     const chance = wholeArrows(killer, this.cfg);
     const whole = Array.from({ length: t.arrowsIn }, () => this.rand()).filter((r) => r < chance).length;
@@ -1059,6 +1095,8 @@ export class Game {
     if (!slot) return true;
     const added = stow(p, item, slot.count, this.cfg.player.stackSize);
     if (added) this.emit({ type: 'itemAdded', entityId: p.id, item, count: added });
+    const found = added && Object.hasOwn(this.cfg.items.keys, item) && this.cfg.items.keys[item as KeyId].found;
+    if (found) this.emit({ type: 'notice', message: found, tone: 'good' });
     slot.count -= added;
     corpse.loot = corpse.loot.filter((s) => s.count > 0);
     if (slot.count > 0) {
@@ -1085,7 +1123,7 @@ export class Game {
   }
 
   /** When each machine last got each of them, by the round it was on. */
-  private caught = new Map<string, number>();
+  private caught = new Map<string, number | string>();
   private told = new Set<string>();
   /** Skeletons a furnace has got up again since they last came back by themselves. */
   private relit = new Set<string>();
@@ -1102,7 +1140,7 @@ export class Game {
     if (!p || this.world.zoneAt(p.pos) !== 'foundry') return;
     const { machines: m, shift: to } = this.cfg.zone.foundry;
     const { now } = this.state;
-    const shift = shiftOf(this.state);
+    const fight = this.runFight();
     const from = (pos: Vec2) => ({ x: pos.x - to.x, z: pos.z - to.z });
     const firstOf = (key: string, every: number) => {
       const round = Math.floor(now / 1000 / every);
@@ -1119,20 +1157,39 @@ export class Game {
       return dist(pos, p.pos) < 32 && pos;
     };
     m.lines.forEach((l, i) => {
-      const at = down && pressGoes(now, l, m.press, shift) && heard(l.press);
+      const at = down && heard(l.press);
       if (at && firstOf(`press ${i}`, m.press.every)) this.emit({ type: 'machine', what: 'press', at });
     });
     m.furnaces.forEach((f, i) => {
-      const at = blasting(i) && (!f.foreman || shift.on) && heard(f.burns);
+      const at = blasting(i) && heard(f.burns);
       if (at && firstOf(`furnace ${i}`, m.furnace.every)) this.emit({ type: 'machine', what: 'furnace', at });
     });
 
+    const stamp = fight && stampAt(now, m, fight);
+    const stamps = (at: Vec2) => !!stamp && stamp.down === 1 && stamp.cells.some((c) => gapTo(at, stampOf(c, m.floor)) === 0);
+    if (stamp?.down === 1 && this.caught.get('stamp') !== stamp.round) {
+      this.caught.set('stamp', stamp.round);
+      // One noise does for all of them, from the nearest.
+      const nearest = stamp.cells.map((c) => middleOf(stampOf(c, m.floor))).sort((a, b) => dist(a, from(p.pos)) - dist(b, from(p.pos)))[0];
+      this.emit({ type: 'machine', what: 'press', at: { x: nearest.x + to.x, z: nearest.z + to.z } });
+      const foreman = this.state.entities['magma-golem'] as EnemyEntity;
+      if (stamps(from(foreman.pos))) {
+        foreman.cast = null;
+        this.damageEnemy(p, foreman, Math.round(foreman.maxHp * m.floor.stamp.foremanShare), PRESS, false, null);
+        foreman.staggeredUntil = now + m.floor.stamp.staggerSeconds * 1000;
+        this.delaySpecials(foreman, foreman.staggeredUntil);
+        this.tellOnce('jam');
+      }
+      if (p.hp > 0 && stamps(from(p.pos)) && this.burn(p, m.floor.stamp.hurts, PRESS)) return;
+    }
+
     for (const e of this.foes) {
-      if (e.enemyType !== 'flamingSkeleton' && e.enemyType !== 'magmaGolem') continue;
+      // The Foreman is too heavy for a belt to move.
+      if (e.enemyType !== 'flamingSkeleton') continue;
       const at = from(e.pos);
       if (e.state === 'dead') {
         // One that has been robbed has nothing left to burn.
-        if (e.enemyType !== 'flamingSkeleton' || !e.loot.length || !blasting(furnaceBy(at, m, shift)) || this.relit.has(e.id)) continue;
+        if (!e.loot.length || !blasting(furnaceBy(at, m)) || this.relit.has(e.id)) continue;
         Object.assign(e, { state: 'idle', hp: Math.round(e.maxHp * m.furnace.relights), loot: [], lootOwnerId: null, respawnAt: null });
         this.aggro(e, p.id);
         // It only works the once.
@@ -1141,42 +1198,58 @@ export class Game {
         continue;
       }
       if (e.state !== 'chase' && e.state !== 'attack') continue;
-      this.carry(e, beltAt(at, m, shift), dt);
-      const press = down ? pressOver(at, now, m, shift) : -1;
+      this.carry(e, beltAt(at, now, m, fight), dt);
+      const press = down ? pressOver(at, m) : -1;
       if (press < 0 || !firstOf(`press ${press} ${e.id}`, m.press.every)) continue;
-      const foreman = e.enemyType === 'magmaGolem';
       e.cast = null;
-      this.damageEnemy(p, e, Math.round(e.maxHp * (foreman ? m.press.foremanShare : m.press.crushes)), PRESS, false, null);
+      this.damageEnemy(p, e, Math.round(e.maxHp * m.press.crushes), PRESS, false, null);
       if ((e.state as EnemyEntity['state']) === 'dead') continue;
       e.staggeredUntil = now + m.press.staggerSeconds * 1000;
       this.delaySpecials(e, e.staggeredUntil);
-      if (!foreman) continue;
-      e.jammed = roundOf(now, m.press);
-      this.tellOnce('jam');
     }
 
     const at = from(p.pos);
-    if (p.hp <= 0 || this.world.inTown(p.pos)) return;
+    if (p.hp <= 0 || this.world.isSafe(p.pos)) return;
     const near = (where: Rect, by: number) => gapTo(at, where) < by && !this.world.storeysApart(p.pos, { x: middleOf(where).x + to.x, z: middleOf(where).z + to.z });
-    if (m.lines.some((l) => !l.foreman && near(l.belt, 5))) this.tellOnce('line');
-    if (m.furnaces.some((f) => !f.foreman && near(f.burns, 5))) this.tellOnce('furnace');
-    if (m.channels.at.some((c) => !c.foreman && near(c, 5))) this.tellOnce('channels');
-    this.carry(p, beltAt(at, m, shift), dt);
-    const press = down ? pressOver(at, now, m, shift) : -1;
+    if (m.lines.some((l) => near(l.belt, 5))) this.tellOnce('line');
+    if (m.furnaces.some((f) => near(f.burns, 5))) this.tellOnce('furnace');
+    if (m.channels.at.some((c) => near(c, 5))) this.tellOnce('channels');
+    this.carry(p, beltAt(at, now, m, fight), dt);
+    const press = down ? pressOver(at, m) : -1;
     if (press >= 0 && firstOf(`press ${press} ${p.id}`, m.press.every) && this.burn(p, m.press.hurts, PRESS)) return;
-    const furnace = furnaceBy(at, m, shift);
+    const furnace = furnaceBy(at, m);
     if (blasting(furnace) && firstOf(`furnace ${furnace} ${p.id}`, m.furnace.every) && this.burn(p, m.furnace.hurts, 'Furnace')) return;
     const channel = channelUnder(at, m);
-    if (channel >= 0 && channelAt(now, channel, m.channels, shift) === 1) {
-      p.hp -= p.maxHp * m.channels.hurts * this.cfg.enemies.damageMultiplier * dt;
-      p.lastCombatAt = now;
-      if (p.hp <= 0) this.killPlayer(p);
-    }
+    const burning = channel >= 0 && channelAt(now, channel, m.channels) === 1 ? m.channels.hurts : burningAt(at, now, m, fight);
+    if (!burning) return;
+    p.hp -= p.maxHp * burning * this.cfg.enemies.damageMultiplier * fireLeft(p.equipment, this.cfg) * dt;
+    p.lastCombatAt = now;
+    if (p.hp <= 0) this.killPlayer(p);
   }
 
-  /** Armor is no help against what a foundry does. Whether it was the end of you. */
+  /** He won't leave it, nor be shot at from anywhere else. */
+  private onHisFloor(at: Vec2) {
+    const { rooms, shift } = this.cfg.zone.foundry;
+    return this.world.zoneAt(at) === 'foundry' && rooms[roomAt({ x: at.x - shift.x, z: at.z - shift.z }, rooms)].name === 'floor';
+  }
+
+  /** Moves the Foreman's fight on to its next phase as he weakens. */
+  private runFight(): Fight | null {
+    const fight = fightOf(this.state);
+    if (!fight) return null;
+    const foreman = this.state.entities['magma-golem'] as EnemyEntity;
+    const { machines: m } = this.cfg.zone.foundry;
+    const next = fight.phase + 1;
+    if (next >= m.floor.phases.length || foreman.hp / foreman.maxHp > m.floor.phases[fight.phase].above) return fight;
+    const { now } = this.state;
+    foreman.fight = { since: fight.since, phase: next, at: now, run: beltsAt(now, m, fight).run };
+    this.emit({ type: 'notice', message: m.floor.phases[next].says!, tone: 'warn' });
+    return foreman.fight;
+  }
+
+  /** Armor is no help against what a foundry does, though what wards off fire is, unless it is a press. Whether it was the end of you. */
   private burn(p: PlayerEntity, share: number, what: string): boolean {
-    const amount = Math.round(p.maxHp * share * this.cfg.enemies.damageMultiplier);
+    const amount = Math.round(p.maxHp * share * this.cfg.enemies.damageMultiplier * (what === PRESS ? 1 : fireLeft(p.equipment, this.cfg)));
     p.hp -= amount;
     p.lastCombatAt = this.state.now;
     this.emit({ type: 'damageDealt', sourceId: p.id, targetId: p.id, amount, ability: what, auto: false });
@@ -1196,14 +1269,16 @@ export class Game {
     this.emit({ type: 'died', entityId: p.id });
 
     // Everything you carry drops, equipped gear included. Only what the story hangs on stays with you.
-    const items = p.bag.filter((s): s is BagSlot => !!s && !isStory(s.item)).map((s) => ({ ...s }));
-    for (const slot of EQUIP_SLOTS) {
+    // Before there is a camp nothing drops at all: bare hands are no good against the wolves that did it.
+    const { campUp } = this.state.flags;
+    const items = campUp ? p.bag.filter((s): s is BagSlot => !!s && !isStory(s.item)).map((s) => ({ ...s })) : [];
+    for (const slot of campUp ? EQUIP_SLOTS : []) {
       const g = p.equipment[slot];
       if (g) items.push({ item: g, count: 1 });
       p.equipment[slot] = null;
     }
-    if (p.quiver) items.push({ item: 'arrow', count: p.quiver });
-    p.quiver = 0;
+    if (campUp && p.quiver) items.push({ item: 'arrow', count: p.quiver });
+    if (campUp) p.quiver = 0;
     if (items.length) {
       const bag: BagEntity = {
         id: `bag-${++this.bagSeq}`,
@@ -1217,7 +1292,7 @@ export class Game {
       this.state.entities[bag.id] = bag;
     }
 
-    p.bag = p.bag.map((s) => (s && isStory(s.item) ? s : null));
+    if (campUp) p.bag = p.bag.map((s) => (s && isStory(s.item) ? s : null));
     this.endMeal(p);
     p.hp = p.maxHp;
     p.energy = p.maxEnergy;
@@ -1227,8 +1302,9 @@ export class Game {
     p.sprinting = false;
     p.deaths++;
     this.state.waymark = null;
-    const { wake } = this.cfg.zone.town;
-    const where = 'You died and woke at your camp';
+    // Without a camp there is nowhere to wake but where you set out from.
+    const { wake } = campUp ? this.cfg.zone.town : this.cfg.zone.shop;
+    const where = campUp ? 'You died and woke at your camp' : 'You died and woke in the artificer’s shop';
     this.placePlayer(p, wake, wake.yaw);
     this.emit({
       type: 'notice',
@@ -1277,7 +1353,10 @@ export class Game {
     e.staggeredUntil = 0;
     for (const s of ec.specials ?? []) e.nextSpecialAt[s.id] = now + s.firstAfterSeconds * 1000;
     if (ec.riseSeconds) e.staggeredUntil = now + ec.riseSeconds * 1000;
-    if (e.enemyType === 'magmaGolem') this.emit({ type: 'notice', message: this.cfg.zone.foundry.golem.wakes, tone: 'warn' });
+    if (e.enemyType === 'magmaGolem') {
+      e.fight = { since: now, phase: 0, at: now, run: 0 };
+      this.emit({ type: 'notice', message: this.cfg.zone.foundry.golem.wakes, tone: 'warn' });
+    }
     if (e.packId === 'raiders' && !this.throwAt) this.throwAt = now + this.cfg.zone.powder.throwAfterSeconds * 1000;
     if (!ec.packAggro) return;
     for (const o of Object.values(this.state.entities)) {
@@ -1287,6 +1366,7 @@ export class Game {
 
   private resetEnemy(e: EnemyEntity) {
     e.state = 'reset';
+    delete e.fight;
     e.targetId = null;
     e.cast = null;
     e.auras = [];
@@ -1323,7 +1403,7 @@ export class Game {
     if (e.state === 'idle') {
       for (const p of this.players) {
         // Not through a wall, under the ground.
-        if (dist(p.pos, e.pos) <= ec.aggroRadius * (this.darkFor(e, p)?.notices ?? 1) && !this.world.inTown(p.pos) && this.world.clearShot(e.pos, p.pos) && !this.world.storeysApart(e.pos, p.pos)) {
+        if (dist(p.pos, e.pos) <= ec.aggroRadius * (this.darkFor(e, p)?.notices ?? 1) && !this.world.isSafe(p.pos) && this.world.clearShot(e.pos, p.pos) && !this.world.storeysApart(e.pos, p.pos)) {
           this.aggro(e, p.id);
           return;
         }
@@ -1365,7 +1445,7 @@ export class Game {
 
     // chase / attack / flee need a live target outside camp, within leash.
     const p = this.entity(e.targetId);
-    if (!p || p.type !== 'player' || this.world.inTown(p.pos) || dist(e.pos, e.spawn) > ec.leashDistance) {
+    if (!p || p.type !== 'player' || this.world.isSafe(p.pos) || dist(e.pos, e.spawn) > ec.leashDistance || (e.fight && !this.onHisFloor(p.pos))) {
       this.resetEnemy(e);
       return;
     }
@@ -1482,7 +1562,8 @@ export class Game {
       .filter((o) => o.id !== e.id && o.state !== 'dead' && dist(o.pos, e.pos) < 4)
       .map((o) => ({ x: o.pos.x, z: o.pos.z, r: this.radiusOf(o) }));
     const next = this.world.resolve({ x: e.pos.x + f.x * step, z: e.pos.z + f.z * step }, r, others);
-    if (this.world.inTown(next)) return false;
+    // Whoever was in there when it became so may still leave.
+    if (this.world.isSafe(next) && !this.world.isSafe(e.pos)) return false;
     e.pos = next;
     e.yaw = yaw;
     e.moving = true;
@@ -1597,6 +1678,8 @@ export class Game {
   }
 
   private openJar(p: PlayerEntity, jar: StructureEntity) {
+    if (this.state.flags.campUp) return;
+    if (!this.hasRoom()) return this.error(p, this.cfg.zone.jar.crowded);
     if (this.isEngaged(p)) return this.error(p, "You can't do that in combat");
     if (p.cast) return this.error(p, 'Another action is in progress');
     const { now } = this.state;
@@ -1604,6 +1687,11 @@ export class Game {
   }
 
   private setCamp(p: PlayerEntity) {
+    // Whatever was left on the wolves is in the chest, since the camp comes down on top of them.
+    for (const { id } of inTheWay(this.cfg)) {
+      const e = this.entity(id);
+      if (e?.type === 'enemy') for (const { item, count } of e.loot) if (item in this.state.stash) this.state.stash[item as Material] += count;
+    }
     this.state.flags.campUp = true;
     this.settle();
     this.emit({ type: 'campUp' });
@@ -1716,8 +1804,9 @@ export class Game {
     for (const e of Object.values(this.state.entities)) if (e.type === 'enemy' && e.state === 'dead' && this.sentAway(e)) e.respawnAt = null;
   }
 
-  /** Nothing takes the place of a spider whose nest is gone. */
+  /** Nothing takes the place of a spider whose nest is gone, or of what was where the camp is now. */
   private sentAway(e: EnemyEntity) {
+    if (isInTheWay(e)) return true;
     if (e.enemyType !== 'spider') return false;
     const { nest } = this.cfg.zone.mine.interior.spiders[Number(e.id.slice('spider-'.length))];
     return !!nest && this.state.jobs.includes(nest);
@@ -1775,7 +1864,7 @@ export class Game {
 
   private setCharge(p: PlayerEntity) {
     if (!bagCount(p.bag, 'powderCharge')) return this.error(p, 'You have no powder charges');
-    if (this.world.inTown(p.pos)) return this.error(p, 'Not in here');
+    if (this.world.isSafe(p.pos)) return this.error(p, 'Not in here');
     if (p.cast) return this.error(p, 'You are busy');
     bagRemove(p.bag, 'powderCharge', 1);
     const f = forward(p.yaw);
@@ -1820,7 +1909,7 @@ export class Game {
       e.staggeredUntil = this.state.now + staggerSeconds * 1000;
       this.delaySpecials(e, e.staggeredUntil);
     }
-    if (p.hp <= 0 || this.world.inTown(p.pos) || !reaches(p)) return;
+    if (p.hp <= 0 || this.world.isSafe(p.pos) || !reaches(p)) return;
     const amount = Math.round(hurts * this.cfg.enemies.damageMultiplier);
     p.hp -= amount;
     p.lastCombatAt = this.state.now;
@@ -1973,6 +2062,9 @@ export class Game {
     if (nc.blows) this.emit({ type: 'felled', targetId: node.id, at: { ...node.pos }, from: { ...p.pos }, wood: nc.skill === 'woodcutting' });
     delete this.state.struck[node.id];
     node.readyAt = this.harvest(p, nc);
+    if (!isInTheWay(node)) return;
+    node.readyAt = NEVER;
+    this.makeRoom();
   }
 
   /** Rolls a yield into the bag. Returns the time the source is ready again. */
@@ -2174,11 +2266,20 @@ export class Game {
     const shop = this.shopAt(p, 'forge');
     const cost = shop?.tiers?.[this.state.forgeTier];
     if (!shop || !cost) return;
-    const all = Object.entries(cost) as [Material, number][];
+    const all = Object.entries(cost.input) as [Material, number][];
+    const { takes } = cost;
+    if (takes && !hasEnough(p, takes)) return this.error(p, `It wants ${this.cfg.items.keys[takes].name}`);
     if (all.some(([m, n]) => stockOf(this.state, p, m) < n)) return this.error(p, 'Not enough materials');
+    if (takes) bagRemove(p.bag, takes, 1);
     for (const [m, n] of all) this.state.stash[m] -= n - bagRemove(p.bag, m, n);
     this.state.forgeTier++;
+    this.nameForge();
     this.emit({ type: 'upgraded', structureId: 'forge', tier: this.state.forgeTier });
+  }
+
+  private nameForge() {
+    const { forge } = this.state.entities;
+    forge.name = forgeName(this.cfg, this.state.forgeTier) ?? forge.name;
   }
 
   private order(p: PlayerEntity, id: ShopId, output: Wares) {
@@ -2335,7 +2436,7 @@ export class Game {
         this.state.stash.heartwood += 20;
         this.state.stash.darkIron += 20;
         this.state.stash.ember += 20;
-        for (const m of ['ironIngot', 'darkIronIngot'] as const) this.state.stash[m] += 30;
+        for (const m of INGOTS) this.state.stash[m] += 30;
         for (const m of ['woodenHandle', 'heartwoodHandle'] as const) this.state.stash[m] += 5;
         this.emit({ type: 'notice', message: 'Debug: materials added to the stash.', tone: 'info' });
         return;
@@ -2368,6 +2469,9 @@ export class Game {
         return;
       case 'giveHook':
         this.fit(p, 'grapplingHook');
+        return;
+      case 'giveHeart':
+        if (!hasEnough(p, 'foundryHeart')) stow(p, 'foundryHeart', 1, cfg.player.stackSize);
         return;
       case 'giveTools':
         this.fit(p, a.metal === 'iron' ? 'ironAxe' : 'darkIronAxe');

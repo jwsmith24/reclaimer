@@ -143,7 +143,8 @@ def doors():
 
 CFG = json.load(open("src/config/foundry.json"))
 SOOT = of("stone", (0.050, 0.044, 0.041))
-TOP = 8.6  # how far the walls go up past the hall's floor
+LID = 8.6  # how high the ceiling of the hall is
+TOP = 12.6  # and that of everything after it, which has a crane to clear
 OUT_BY = 0.7  # from where feet stop to the wall
 
 
@@ -153,6 +154,10 @@ def floor_at(r, x, z):
     return lo + (hi - lo) * min(1, max(0, t))
 
 
+# Where the stonework has come away from the rock, and there is ember in it: x, y, z and how far across.
+SEAMS = []
+
+
 def face(b, a, c, y0, y1, out, rnd, tone, far=0.05, wide=2.1, tall=1.05):
     """A wall of cut blocks from `a` to `c` (x, z), from y0 up to y1, seen only from the side `out` points to. Each block stands out a little by itself."""
     L = math.hypot(c[0] - a[0], c[1] - a[1])
@@ -160,6 +165,11 @@ def face(b, a, c, y0, y1, out, rnd, tone, far=0.05, wide=2.1, tall=1.05):
     P = lambda s, y, o: G(a[0] + d[0] * s + out[0] * o, y, a[1] + d[1] * s + out[1] * o)
     n = G(out[0], 0, out[1])
     b.add([P(0, y0, -0.06), P(L, y0, -0.06), P(L, y1, -0.06), P(0, y1, -0.06)], [shade(SOOT, 0.3)] * 4, [n] * 4, [(0, 1, 2, 3)])
+    gone = []
+    for x, h, z, r in SEAMS:
+        s, off = (x - a[0]) * d[0] + (z - a[1]) * d[1], (x - a[0]) * out[0] + (z - a[1]) * out[1]
+        if abs(off) < 0.3 and -r < s < L + r:
+            gone.append((s, h, r))
     y, k = y0, 0
     while y < y1 - 0.05:
         h = min(tall * rnd.uniform(0.9, 1.1), y1 - y)
@@ -170,6 +180,13 @@ def face(b, a, c, y0, y1, out, rnd, tone, far=0.05, wide=2.1, tall=1.05):
             w = wide * rnd.uniform(0.75, 1.3)
             p, q = max(0, s) + 0.02, min(L, s + w) - 0.02
             s += w
+            # Broken off short at either side of a gap
+            for at, up, r in gone:
+                in_it = r * r - (y + h / 2 - up) ** 2
+                if in_it > 0:
+                    half = math.sqrt(in_it) * (0.95 + 0.25 * noise.noise(G(at, y * 3, k)))
+                    if p < at + half and q > at - half:
+                        p, q = (p, at - half) if (p + q) / 2 < at else (at + half, q)
             if q - p < 0.1:
                 continue
             o, t = far * rnd.uniform(0, 1.6), 0.05
@@ -229,6 +246,32 @@ def slab(b, rnd, x0, x1, z0, z1, y, size, skip):
             b.add(t, [shade(col, rnd.uniform(0.88, 1.12)) for _ in t], [UP + G(rnd.uniform(-0.05, 0.05), 0, rnd.uniform(-0.05, 0.05))] * 4, [(0, 1, 2, 3)])
 
 
+def ceiling(b, rnd, x0, x1, z0, z1, y):
+    """Slabs laid over iron ribs, black from the fires. Seen only from below, so a camera above it looks straight through."""
+    nx, nz = round((x1 - x0) / 2.6), round((z1 - z0) / 1.9)
+    b.add([G(x0, y + 0.08, z0), G(x1, y + 0.08, z0), G(x1, y + 0.08, z1), G(x0, y + 0.08, z1)], [shade(SOOT, 0.25)] * 4, [-UP] * 4, [(0, 1, 2, 3)])
+    for j in range(nz):
+        p, q = z0 + (z1 - z0) * j / nz + 0.03, z0 + (z1 - z0) * (j + 1) / nz - 0.03
+        for i in range(-1, nx):
+            a = x0 + (x1 - x0) * (i + (0.5 if j % 2 else 0)) / nx + 0.03
+            c = min(x1, a + (x1 - x0) / nx - 0.06)
+            a = max(x0, a)
+            if c - a < 0.1:
+                continue
+            h, t = rnd.uniform(0, 0.14), 0.06
+            col = shade(mix(BASALT, SOOT, max(0.2, min(0.95, 0.6 + 1.1 * noise.noise(G(a * 0.11, 3, p * 0.11))))), rnd.uniform(0.75, 1.1))
+            A = [G(a, y + 0.07, p), G(c, y + 0.07, p), G(c, y + 0.07, q), G(a, y + 0.07, q)]
+            B = [G(a + t, y - h, p + t), G(c - t, y - h, p + t), G(c - t, y - h, q - t), G(a + t, y - h, q - t)]
+            b.add(B, [shade(col, rnd.uniform(0.9, 1.1)) for _ in B], [-UP] * 4, [(0, 1, 2, 3)])
+            for k, m in enumerate((G(0, 0, -1), G(1, 0, 0), G(0, 0, 1), G(-1, 0, 0))):
+                n = (k + 1) % 4
+                b.add([A[k], A[n], B[n], B[k]], [shade(col, 0.6)] * 4, [m - UP * 0.6] * 4, [(0, 1, 2, 3)])
+    n = round((z1 - z0) / 6.5)
+    for j in range(n + 1):
+        z = z0 + 0.3 + (z1 - z0 - 0.6) * j / n
+        girder(b, G(x0, y - 0.42, z), G(x1, y - 0.42, z), 0.6, 0.45, RUST if j % 3 == 1 else IRON)
+
+
 def girder(b, p, q, h=0.5, w=0.36, color=None):
     """An I-beam: two flanges and a web, with studs along it."""
     color = color or IRON
@@ -278,10 +321,15 @@ def halls():
     R = CFG["rooms"]
     basin = CFG["basin"]
     hall, floor = R[0], R[-1]
+    low_at = lambda x, z: next(floor_at(r, x, z) for r in R if r["minX"] <= x <= r["maxX"] and r["minZ"] <= z <= r["maxZ"])
+    SEAMS[:] = [(n["x"] - math.sin(n["yaw"]) * 0.75, low_at(n["x"], n["z"]) + 1.2, n["z"] - math.cos(n["yaw"]) * 0.75, 1.5) for n in CFG["nodes"] if n["type"] == "ember"]
     door = CFG["door"]
     M = CFG["machines"]
     # Nothing is paved where something else is sunk into the floor.
     cuts = [c for c in M["channels"]["at"]] + [l[k] for l in M["lines"] for k in ("belt", "press")]
+    FL = M["floor"]
+    lanes = [{"minX": FL["minX"], "maxX": FL["maxX"], "minZ": FL["minZ"] + i * FL["wide"], "maxZ": FL["minZ"] + (i + 1) * FL["wide"]} for i in range(FL["lanes"])]
+    cuts += lanes
     def skip(x, z):
         return any(c["minX"] - 0.2 < x < c["maxX"] + 0.2 and c["minZ"] - 0.2 < z < c["maxZ"] + 0.2 for c in cuts) or math.hypot(x - basin["x"], z - basin["z"]) < basin["r"] - 1.2
     for r in R:
@@ -299,8 +347,8 @@ def halls():
 
     # ---- The walls round the outside, all the way from the floor of each room to the top
     o = OUT_BY
-    def outer(a, c, out, y0, piers=True):
-        face(b, a, c, y0 - 0.3, TOP, out, rnd, BASALT)
+    def outer(a, c, out, y0, piers=True, top=TOP):
+        face(b, a, c, y0 - 0.3, top, out, rnd, BASALT)
         L = math.hypot(c[0] - a[0], c[1] - a[1])
         d = ((c[0] - a[0]) / L, (c[1] - a[1]) / L)
         y = y0 + 6.3
@@ -310,22 +358,27 @@ def halls():
             for i in range(n):
                 s = L * (i + 0.5) / n
                 at = (a[0] + d[0] * s + out[0] * 0.1, a[1] + d[1] * s + out[1] * 0.1)
-                stands.append((at, out, y0))
+                stands.append((at, out, y0, top))
 
     stands = []
     W, E, N, S = -52 - o, 12 + o, 12 - o, 76 + o
     # The hall
     hx0, hx1, hz0, hz1 = hall["minX"] - o, hall["maxX"] + o, hall["minZ"] - o, hall["maxZ"] + o
-    outer((hx0, hz0), (door["x"] - 2.6, hz0), (0, 1), 0)
-    outer((door["x"] + 2.6, hz0), (hx1, hz0), (0, 1), 0)
-    face(b, (door["x"] - 2.6, hz0), (door["x"] + 2.6, hz0), 4.5, TOP, (0, 1), rnd, BASALT)
-    outer((hx0, hz0), (hx0, hz1), (1, 0), 0)
-    outer((hx1, hz0), (hx1, hz1), (-1, 0), 0)
+    outer((hx0, hz0), (door["x"] - 2.6, hz0), (0, 1), 0, top=LID)
+    outer((door["x"] + 2.6, hz0), (hx1, hz0), (0, 1), 0, top=LID)
+    face(b, (door["x"] - 2.6, hz0), (door["x"] + 2.6, hz0), 4.5, LID, (0, 1), rnd, BASALT)
+    outer((hx0, hz0), (hx0, hz1), (1, 0), 0, top=LID)
+    outer((hx1, hz0), (hx1, hz1), (-1, 0), 0, top=LID)
     px0, px1 = R[1]["minX"] - o, R[1]["maxX"] + o
-    face(b, (hx0, hz1), (px0, hz1), -0.3, TOP, (0, -1), rnd, BASALT)
-    face(b, (px1, hz1), (hx1, hz1), -0.3, TOP, (0, -1), rnd, BASALT)
+    face(b, (hx0, hz1), (px0, hz1), -0.3, LID, (0, -1), rnd, BASALT)
+    face(b, (px1, hz1), (hx1, hz1), -0.3, LID, (0, -1), rnd, BASALT)
     for x, out in ((px0, (1, 0)), (px1, (-1, 0))):
-        face(b, (x, hz1), (x, N), -0.3, TOP, out, rnd, BASALT)
+        face(b, (x, hz1), (x, N), -0.3, LID, out, rnd, BASALT)
+    face(b, (px0, N), (px1, N), LID, TOP, (0, 1), rnd, BASALT)
+    over = random.Random(21)
+    ceiling(b, over, hx0, hx1, hz0, hz1, LID)
+    ceiling(b, over, px0, px1, hz1, N, LID)
+    ceiling(b, over, W, E, N, S, TOP)
     # An iron lintel at either end of the passage
     for z, f in ((hz1, -1), (N, 1)):
         girder(b, G(px0 - 0.6, 4.6, z + f * 0.15), G(px1 + 0.6, 4.6, z + f * 0.15), 0.9, 0.6, RUST)
@@ -341,16 +394,31 @@ def halls():
     for r in (R[10], R[11], R[12]):
         outer((E, r["minZ"] - (o if r is R[12] else 0)), (E, r["maxZ"] + (o if r is R[10] else 0)), (-1, 0), min(r["y"]), r["name"] != "steps")
     outer((E, N), (E, R[2]["maxZ"] + o), (-1, 0), 0)
+    outer((E, R[2]["maxZ"] + o), (E, R[12]["minZ"] - o), (-1, 0), 0, piers=False)
     # Piers between the furnaces, and between the spouts over the channels
     F = [f["burns"] for f in M["furnaces"] if not f.get("foreman")]
     for z in [F[0]["minZ"] - 1.7] + [(p["maxZ"] + q["minZ"]) / 2 for p, q in zip(F, F[1:])] + [F[-1]["maxZ"] + 1.7]:
-        stands.append(((W + 0.1, z), (1, 0), -4))
+        stands.append(((W + 0.1, z), (1, 0), -4, TOP))
     C = [c for c in M["channels"]["at"] if not c.get("foreman")]
     xs = sorted((c["minX"] + c["maxX"]) / 2 for c in C)
     for x in [xs[0] - 3] + [(p + q) / 2 for p, q in zip(xs, xs[1:])] + [xs[-1] + 3]:
-        stands.append(((x, S - 0.1), (0, -1), -8))
-    for (x, z), _, y0 in stands:
-        pier(b, rnd, x, z, y0, TOP - 0.4, 1.0)
+        stands.append(((x, S - 0.1), (0, -1), -8, TOP))
+    for (x, z), _, y0, top in stands:
+        if any(math.hypot(x - s[0], z - s[2]) < 2 and abs(s[1] - 1.2 - y0) < 1 for s in SEAMS):
+            continue
+        pier(b, rnd, x, z, y0, top - 0.4, 1.0)
+
+    # What the wheels on the east wall hang on, and what carries the shaft across under the crane
+    for w in CFG["wheels"]:
+        b.box(G(E - 0.25, w["y"] - 1.3, w["z"]), G(E - 0.25, w["y"] + 1.3, w["z"]), 0.9, 0.5, RUST, 3)
+        b.log(G(E, w["y"], w["z"]), G(E - 0.72, w["y"], w["z"]), 0.5, 0.42, IRON, 14, 0, 1, WORN)
+        for s in (-1, 1):
+            for t in (-1, 1):
+                b.log(G(E - 0.5, w["y"] + s * 1.05, w["z"] + t * 0.28), G(E - 0.57, w["y"] + s * 1.05, w["z"] + t * 0.28), 0.09, 0.06, WORN, 6, 0, 1, WORN)
+    last = CFG["wheels"][-1]
+    for x in [W + 0.3] + [-46 + 11 * i for i in range(6)]:
+        b.box(G(x, last["y"] - 0.35, last["z"]), G(x, 10.1, last["z"]), 0.34, 0.5, IRON, 2)
+        b.box(G(x - 0.22, last["y"], last["z"]), G(x + 0.22, last["y"], last["z"]), 0.72, 0.72, RUST, 1)
 
     # ---- The pit: its four walls, from its floor up to the galleries round it
     low = floor["y"][0]
@@ -431,8 +499,8 @@ def halls():
     # ---- The mouths of the furnaces: an iron collar in the wall, and the hopper that feeds it
     for f in M["furnaces"]:
         q, w = f["burns"], f["way"]
-        y = low if f.get("foreman") else -4
-        c = (W, (q["minZ"] + q["maxZ"]) / 2) if w[0] else ((q["minX"] + q["maxX"]) / 2, fz0)
+        y = -4
+        c = (W, (q["minZ"] + q["maxZ"]) / 2)
         side = (-w[1], w[0])
         P = lambda s, h, o: G(c[0] + side[0] * s + w[0] * o, y + h, c[1] + side[1] * s + w[1] * o)
         for s in (-1, 1):
@@ -447,6 +515,15 @@ def halls():
         b.box(P(-1.6, 1.15, 0.32), P(1.6, 1.15, 0.32), 0.1, 0.12, IRON, 2)
         pipe(b, [P(1.1, 3.9, 0.35), P(1.1, 7.2, 0.35)], 0.34, RUST)
         pipe(b, [P(-1.1, 3.9, 0.35), P(-1.1, 5.4, 0.35), P(-3.6, 5.4, 0.35)], 0.2, IRON)
+    # And at both ends of every belt on the lowest floor, smaller, for it to run into
+    for l in lanes:
+        z = (l["minZ"] + l["maxZ"]) / 2
+        for x, d in ((fx0, 1), (fx1, -1)):
+            for s in (-1, 1):
+                b.box(G(x + d * 0.3, low - 0.1, z + s * 1.72), G(x + d * 0.3, low + 2.3, z + s * 1.72), 0.6, 0.42, IRON, 2)
+                for h in (0.4, 1.2, 2.0):
+                    b.log(G(x + d * 0.6, low + h, z + s * 1.72), G(x + d * 0.66, low + h, z + s * 1.72), 0.07, 0.045, WORN, 6, 0, 1, WORN)
+            b.box(G(x + d * 0.34, low + 2.4, z - 2.1), G(x + d * 0.34, low + 2.4, z + 2.1), 0.75, 0.5, RUST, 3)
     # ---- The spouts over the channels, each fed by a pot on the wall
     for c in C:
         x = (c["minX"] + c["maxX"]) / 2
@@ -503,8 +580,27 @@ def halls():
             o = G(x, y + 0.12 + row * 0.2, z) + (s if row % 2 else d) * ((k - 1.5) * 0.3)
             e = (d if row % 2 else s) * 0.55
             b.box(o - e, o + e, 0.24, 0.17, WORN if kind else RUST, 1, 0.01)
-    for x, y, z, yaw, n, kind in ((-10.5, 0, -14, 0.2, 14, 1), (-11.6, 0, -12.2, 0.5, 9, 0), (10.8, 0, -4, 1.2, 16, 1), (10.6, 0, 22.8, 0.1, 12, 0), (-50.2, 0, 23.2, 0.3, 15, 1), (-41.2, -4, 74, 0.8, 12, 0), (10.4, -8, 65, 0.1, 16, 1), (10.6, -14, 40.8, 0.4, 13, 1), (-5, -14, 52, 0.9, 9, 0)):
+    for x, y, z, yaw, n, kind in ((-10.5, 0, -14, 0.2, 14, 1), (-11.6, 0, -12.2, 0.5, 9, 0), (10.8, 0, -4, 1.2, 16, 1), (10.6, 0, 22.8, 0.1, 12, 0), (-50.2, 0, 23.2, 0.3, 15, 1), (-41.2, -4, 74, 0.8, 12, 0), (10.4, -8, 65, 0.1, 16, 1), (10.6, -14, 40.8, 0.4, 13, 1), (-5.4, -14, 29, 0.9, 9, 0)):
         stack(x, y, z, yaw, n, kind)
+    # Round each gap, the rock that was always there, and under it what came away
+    heap = random.Random(9)
+    for (x, y, z, r), n in zip(SEAMS, [n for n in CFG["nodes"] if n["type"] == "ember"]):
+        out, along = G(math.sin(n["yaw"]), 0, math.cos(n["yaw"])), G(math.cos(n["yaw"]), 0, -math.sin(n["yaw"]))
+        for i in range(15):
+            a, s = i / 15 * math.tau, heap.uniform(0.35, 0.7)
+            b.block(G(x, y, z) + along * math.cos(a) * r * 0.92 + UP * math.sin(a) * r * 0.85 - out * 0.05, (s, s, s * 0.8), mix(BASALT, RUST, heap.uniform(0, 0.25)), heap, heap.uniform(0, 3), 0.2)
+        for i in range(9):
+            s = heap.uniform(0.15, 0.5) * (1 if i < 5 else 0.5)
+            b.block(G(x, y - 1.2 + s * 0.3, z) + along * heap.choice((-1, 1)) * heap.uniform(0.6, 1.6) + out * heap.uniform(0.3, 1.1), (s * 1.3, s, s * 0.7), BASALT, heap, heap.uniform(0, 3), 0.14)
+    # A length of track under each cart that isn't on the line from the doors
+    for n in CFG["nodes"]:
+        if n["type"] == "oreCart" and abs(n["x"] - 4.6) > 0.1:
+            y, d, s = low_at(n["x"], n["z"]), G(math.sin(n["yaw"]), 0, math.cos(n["yaw"])), G(math.cos(n["yaw"]), 0, -math.sin(n["yaw"]))
+            o = G(n["x"], y, n["z"])
+            for k in (-0.55, 0.55):
+                b.tube([o + s * k - d * 2 + UP * 0.02, o + s * k + d * 2 + UP * 0.02], [0.045] * 2, 5, WORN)
+            for k in range(4):
+                b.box(o + d * (k * 1.2 - 1.8) - s * 0.8, o + d * (k * 1.2 - 1.8) + s * 0.8, 0.2, 0.05, RUST, 1)
     for l in M["lines"]:
         frame(b, l, next(r for r in R if r["minX"] <= l["press"]["minX"] and r["maxX"] >= l["press"]["maxX"] and r["minZ"] <= l["press"]["minZ"] and r["maxZ"] >= l["press"]["maxZ"])["y"][0])
     b.occlude(floor=0.28, ground=False, reach=2.0)
@@ -576,8 +672,125 @@ def heads():
         b.export(OUT, f"press_{i}")
 
 
+def stamp():
+    """One of the Foreman's presses: a plate as big as the piece of belt it comes down on, and the two rods it hangs from, which go up through the roof."""
+    f = CFG["machines"]["floor"]
+    w, d = (f["maxX"] - f["minX"] - f["ends"] * 2) / f["columns"] - 0.3, f["wide"] - 0.35
+    b = Builder()
+    b.box(G(-w / 2, 0.2, 0), G(w / 2, 0.2, 0), d, 0.4, WORN, 5)
+    b.box(G(-w / 2 + 0.15, 0.6, 0), G(w / 2 - 0.15, 0.6, 0), d - 0.3, 0.45, IRON, 5)
+    for s in (-1, 1):
+        b.box(G(-w / 2 + 0.1, 0.9, s * d * 0.3), G(w / 2 - 0.1, 0.9, s * d * 0.3), 0.34, 0.26, RUST, 4)
+        b.box(G(s * w * 0.27, 1.05, -d / 2 + 0.2), G(s * w * 0.27, 1.05, d / 2 - 0.2), 0.5, 0.3, RUST, 4)
+        for k in range(6):
+            x = (k / 5 - 0.5) * (w - 0.5)
+            b.log(G(x, 0.2, s * (d / 2 - 0.02)), G(x, 0.2, s * (d / 2 + 0.05)), 0.09, 0.06, WORN, 6, 0, 1, WORN)
+        b.log(G(s * 1.5, 1.1, s * 1.3), G(s * 1.5, 1.6, s * 1.3), 0.4, 0.3, IRON, 12, 0, 1, IRON)
+        b.log(G(s * 1.5, 1.5, s * 1.3), G(s * 1.5, 27, s * 1.3), 0.17, 0.17, WORN, 10, 0, 6, WORN)
+    b.occlude(floor=0.5, ground=False, reach=0.9)
+    face_out(b)
+    b.export(OUT, "stamp")
+
+
+def wheels():
+    """The wheels on the east wall. They face +z, turn about it, and have a tooth on +x. The last has the shaft on it, which goes the whole way across."""
+    for w, c in enumerate(CFG["wheels"]):
+        b, n = Builder(), c["teeth"]
+        R, thick = n / 4, 0.42
+        root, tip, inner, hub = R - 0.3, R + 0.24, R - 0.8, 0.34 + R * 0.06
+        pitch = math.tau / n
+        at = lambda a, r, z: G(math.cos(a) * r, math.sin(a) * r, z)
+        front = G(0, 0, 1)
+        for i in range(n):
+            a = i * pitch
+            edge = [(a - 0.5 * pitch, root), (a - 0.27 * pitch, root), (a - 0.14 * pitch, tip), (a + 0.14 * pitch, tip), (a + 0.27 * pitch, root), (a + 0.5 * pitch, root)]
+            q = 0.9 + 0.25 * noise.noise(at(a, 2, w * 5))
+            for (a0, r0), (a1, r1) in zip(edge, edge[1:]):
+                P = [at(a0, r0, thick / 2), at(a0, r0, -thick / 2), at(a1, r1, -thick / 2), at(a1, r1, thick / 2)]
+                m = (P[3] - P[0]).cross(front).normalized()
+                top = r0 == r1 == tip
+                b.add(P, [shade(WORN if top else IRON, q * (1.3 if top else 0.8))] * 4, [m] * 4, [(0, 1, 2, 3)])
+                b.add([at(a0, inner, thick / 2), at(a0, r0, thick / 2), at(a1, r1, thick / 2), at(a1, inner, thick / 2)], [shade(IRON, q * 0.9), shade(IRON, q * 1.15), shade(IRON, q * 1.15), shade(IRON, q * 0.9)], [front] * 4, [(0, 1, 2, 3)])
+            b.add([at(a - pitch / 2, inner, thick / 2), at(a - pitch / 2, inner, -thick / 2), at(a + pitch / 2, inner, -thick / 2), at(a + pitch / 2, inner, thick / 2)], [shade(IRON, 0.6)] * 4, [-at(a, 1, 0)] * 4, [(0, 1, 2, 3)])
+        # A raised band round the rim, with a stud to every other tooth
+        for r in (inner + 0.06, root - 0.06):
+            b.tube([at(k / 48 * math.tau, r, thick / 2) for k in range(49)], [0.045] * 49, 5, RUST)
+        for i in range(0, n, 2):
+            o = at((i + 0.5) * pitch, (inner + root) / 2, thick / 2)
+            b.log(o, o + front * 0.07, 0.085, 0.055, WORN, 6, 0, 1, WORN)
+        spokes = 8 if n > 20 else 6 if n > 10 else 4
+        for k in range(spokes):
+            d = at((k + 0.5) / spokes * math.tau, 1, 0)
+            b.box(d * hub * 0.7, d * (inner + 0.05), 0.2, 0.16 + R * 0.06, RUST, 4)
+            b.box(d * hub * 0.7 + front * 0.11, d * (inner + 0.05) + front * 0.11, 0.1, 0.1, IRON, 3)
+        b.log(front * -0.3, front * 0.34, hub, hub * 0.9, IRON, 18, 0, 1, WORN)
+        for k in range(6):
+            o = at(k / 6 * math.tau, hub * 0.62, 0.34)
+            b.log(o, o + front * 0.06, 0.07, 0.05, WORN, 6, 0, 1, WORN)
+        b.occlude(floor=0.45, ground=False, reach=0.9)
+        if w == len(CFG["wheels"]) - 1:
+            long = 63.4
+            b.log(front * 0.3, front * long, 0.17, 0.17, WORN, 10, 0, 24, WORN)
+            # Collars, bolted on, by which you can see it turn
+            for k in range(21):
+                z = 2 + k * 3
+                b.box(front * z, front * (z + 0.3), 0.52, 0.52, RUST, 1)
+                b.box(G(-0.36, 0, z + 0.15), G(0.36, 0, z + 0.15), 0.12, 0.12, WORN, 1)
+        face_out(b)
+        b.export(OUT, f"wheel_{w}")
+
+
+def carts():
+    """An iron tub on four wheels, heaped with ore or with the dust of it in the bottom. Its length is along z."""
+    for name in ("cart", "cart_empty"):
+        b, rnd = Builder(), random.Random(12)
+        LOW, HIGH = (0.40, 0.66), (0.60, 0.92)  # half across and half along, at the floor of the tub and at its rim
+        y0, y1 = 0.46, 1.16
+        ring = lambda k, y, t=0: [G(sx * (k[0] - t), y, sz * (k[1] - t)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for t, c, inside in ((0, IRON, 1), (0.05, shade(IRON, 0.55), -1)):
+            lo, hi = ring(LOW, y0 + t, t), ring(HIGH, y1, t)
+            for i, m in enumerate((G(0, 0, -1), G(1, 0, 0), G(0, 0, 1), G(-1, 0, 0))):
+                j = (i + 1) % 4
+                b.add([lo[i], lo[j], hi[j], hi[i]], [shade(c, 0.7), shade(c, 0.75), shade(c, 1.1), c], [m * inside - UP * 0.3 * inside] * 4, [(0, 1, 2, 3)])
+            b.add(lo, [shade(c, 0.6)] * 4, [UP * -inside] * 4, [(0, 1, 2, 3)])
+        rim, foot = ring(HIGH, y1), ring(LOW, y0)
+        for i in range(4):
+            j = (i + 1) % 4
+            b.box(rim[i], rim[j], 0.09, 0.08, WORN, 3, 0.006)
+            b.box(foot[i], rim[i], 0.09, 0.09, RUST, 2)
+            b.box(foot[i].lerp(rim[i], 0.5), foot[j].lerp(rim[j], 0.5), 0.05, 0.1, RUST, 3)
+            for k in range(1, 6):
+                o = foot[i].lerp(rim[i], 0.5).lerp(foot[j].lerp(rim[j], 0.5), k / 6)
+                d = G((0, 1, 0, -1)[i], 0, (-1, 0, 1, 0)[i])
+                b.log(o, o + d * 0.045, 0.026, 0.016, WORN, 6, 0, 1, WORN)
+        # The frame it rides on, with a buffer and a ring at either end
+        for s in (-1, 1):
+            b.box(G(s * 0.32, 0.38, -0.95), G(s * 0.32, 0.38, 0.95), 0.1, 0.14, IRON, 3)
+            b.box(G(-0.4, 0.38, s * 0.95), G(0.4, 0.38, s * 0.95), 0.1, 0.16, RUST, 2)
+            b.log(G(0, 0.38, s * 0.98), G(0, 0.38, s * 1.1), 0.05, 0.08, WORN, 8, 0, 1, WORN)
+            b.log(G(-0.62, 0.24, s * 0.48), G(0.62, 0.24, s * 0.48), 0.035, 0.035, WORN, 6, 0, 1, WORN)
+            for f in (-1, 1):
+                b.log(G(f * 0.50, 0.24, s * 0.48), G(f * 0.58, 0.24, s * 0.48), 0.2, 0.2, RUST, 16, 0, 1, IRON)
+                b.log(G(f * 0.47, 0.24, s * 0.48), G(f * 0.50, 0.24, s * 0.48), 0.24, 0.24, RUST, 16, 0, 1, IRON)
+                b.log(G(f * 0.58, 0.24, s * 0.48), G(f * 0.63, 0.24, s * 0.48), 0.06, 0.05, WORN, 8, 0, 1, WORN)
+        ROCK, ORE = of("stone", (0.20, 0.175, 0.16)), of("metal", (0.36, 0.17, 0.085))
+        if name == "cart":
+            b.add(ring((0.56, 0.88), 1.02), [shade(ROCK, 0.3)] * 4, [UP] * 4, [(0, 1, 2, 3)])
+            for i in range(85):
+                x, z, s = rnd.uniform(-0.47, 0.47), rnd.uniform(-0.78, 0.78), rnd.uniform(0.13, 0.3)
+                up = 0.34 * (1 - (x / 0.6) ** 2) * (1 - (z / 0.95) ** 2)
+                b.block(G(x, 1.02 + up * rnd.uniform(0.5, 1), z), (s, s * 0.85, s * 0.8), mix(ROCK, ORE, rnd.choice((0.1, 0.25, 0.7, 1))), rnd, rnd.uniform(0, 3), 0.2)
+        else:
+            for i in range(16):
+                s = rnd.uniform(0.05, 0.12)
+                b.block(G(rnd.uniform(-0.32, 0.32), y0 + 0.07, rnd.uniform(-0.55, 0.55)), (s, s, s * 0.7), mix(ROCK, ORE, rnd.random()), rnd, rnd.uniform(0, 3), 0.2)
+        b.occlude(floor=0.35)
+        face_out(b)
+        b.export(OUT, name)
+
+
 noise.seed_set(1)
 if __name__ == "__main__":
-    for make in (doors, halls, heads):
+    for make in (doors, halls, heads, stamp, wheels, carts):
         if not sys.argv[1:] or make.__name__ in sys.argv[1:]:
             make()

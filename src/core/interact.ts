@@ -12,7 +12,7 @@ import { dist, isFacing, type World } from './world';
 export function radiusOf(e: Entity, cfg: GameConfig): number {
   if (e.type === 'player') return cfg.player.radius;
   if (e.type === 'enemy') return cfg.enemies.types[e.enemyType].radius;
-  if (e.type === 'node') return e.nodeType === 'richOre' || e.nodeType === 'darkIron' || e.nodeType === 'ember' ? 1.2 : isPlant(e.nodeType) ? 0.4 : 0.8;
+  if (e.type === 'node') return e.nodeType === 'oreCart' ? 1 : e.nodeType === 'richOre' || e.nodeType === 'darkIron' || e.nodeType === 'ember' ? 1.2 : isPlant(e.nodeType) ? 0.4 : 0.8;
   if (e.type === 'structure') return e.structure === 'shop' ? 1.2 : 0.8;
   return 0.5;
 }
@@ -24,6 +24,9 @@ export function isLootableBy(e: Entity, playerId: string): e is EnemyEntity {
 function isInteractable(e: Entity, playerId: string) {
   return (e.type === 'node' && !e.readyAt) || e.type === 'bag' || (e.type === 'structure' && !e.spent && !e.packed && e.structure !== 'tent') || isLootableBy(e, playerId);
 }
+
+/** What the Auto-forge has come to be called, if anything else. */
+export const forgeName = (cfg: GameConfig, tier: number) => cfg.shops.forge.tiers!.slice(0, tier).reverse().find((t) => t.name)?.name;
 
 /** Edge-to-edge distance from a player at `pos` to a decor tree. */
 export function treeGap(world: World, cfg: GameConfig, index: number, pos: Vec2) {
@@ -58,7 +61,7 @@ export const crowded = (entities: Record<string, Entity>, p: PlayerEntity, cfg: 
 /** What one of an item breaks down into, and where that is done: metal at the Smelter, wood at the Auto-lathe, and hide at the Stitcher. */
 export function salvageOf(item: ItemId, cfg: GameConfig): { at: ShopId; into: Partial<Record<Material, number>> } | undefined {
   const into = isGear(item) ? cfg.items.gear[item].salvage : isRelic(item) ? cfg.items.relics[item].salvage : undefined;
-  return into && { at: into.ore || into.ironIngot || into.darkIronIngot ? 'smelter' : into.wood ? 'lathe' : 'stitcher', into };
+  return into && { at: into.ore || into.ironIngot || into.darkIronIngot || into.emberIngot ? 'smelter' : into.wood ? 'lathe' : 'stitcher', into };
 }
 
 /** How much of a material there is to craft with, in the bag and in the chest. */
@@ -76,6 +79,10 @@ export function totalArmor(equipment: PlayerEntity['equipment'], cfg: GameConfig
   const sum = Object.values(equipment).reduce((n, g) => n + (g ? (cfg.items.gear[g].armor ?? 0) : 0), 0);
   return Math.min(0.75, sum);
 }
+
+/** How much of the harm done by fire gets through what is worn. */
+export const fireLeft = (equipment: PlayerEntity['equipment'], cfg: GameConfig) =>
+  1 - Math.min(0.75, Object.values(equipment).reduce((n, g) => n + (g ? (cfg.items.gear[g].fireResist ?? 0) : 0), 0));
 
 /**
  * Who an ability hits when nothing hostile is selected: the nearest living enemy

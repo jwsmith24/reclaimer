@@ -6,7 +6,7 @@ import { dist, isFacing } from '../../core/world';
 import { bestAxe, bestPick, pickTier, cooldownOf, fishesLava, lockedBy, potionShare } from '../../core/skills';
 import { autoTarget, canFellOldTrees, atHand, crowded, hasStrongboxKey, nearestInteraction, salvageOf, totalArmor } from '../../core/interact';
 import { HandleIcon, IngotIcon, LensIcon, LanternFrameIcon,
-  HookIcon, ChargeIcon, PowderIcon, PackIcon, RopeIcon, LanternIcon, FocusedShotIcon, PinningShotIcon, WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, DarkPickaxeIcon, DoorIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, WoodIcon } from './icons';
+  CloakIcon, HeartIcon, HookIcon, ChargeIcon, PowderIcon, PackIcon, RopeIcon, LanternIcon, FocusedShotIcon, PinningShotIcon, WaystoneIcon, ArrowIcon, AxeIcon, OldPickaxeIcon, BandageIcon, BootIcon, BowIcon, BuckleIcon, ChestIcon, DarkIronIcon, EmberIcon, CinderbackIcon, SearedFishIcon, DarkPickaxeIcon, DoorIcon, FlaskIcon, StopperIcon, RodIcon, FishIcon, MudStewIcon, MudwhiskerIcon, MoonfinIcon, GrilledFishIcon, SupperIcon, EnergyPotionIcon, FistIcon, GlowcapIcon, RedcapIcon, HealthPotionIcon, FlameIcon, HamstringIcon, HeavySwingIcon, HammerIcon, HelmetIcon, HeartwoodIcon, HerbIcon, JerkinIcon, KeyIcon, MapIcon, LockIcon, MeatIcon, OreIcon, PeltIcon, PickaxeIcon, PlateIcon, PurseIcon, RoastIcon, SatchelIcon, ShieldIcon, SilkIcon, StrikeIcon, SwordIcon, WoodIcon } from './icons';
 import { controller } from '../controller';
 import { overlay } from '../overlay';
 import { config, gameStore, localPlayer, onGameEvent, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -348,6 +348,7 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   ember: <EmberIcon />,
   ironIngot: <IngotIcon top="#c3ccd6" side="#7d8896" end="#99a3b0" />,
   darkIronIngot: <IngotIcon top="#4d6296" side="#232e4d" end="#33426b" />,
+  emberIngot: <IngotIcon top="#ff9a45" side="#8f2c12" end="#c4481a" />,
   woodenHandle: <HandleIcon wood="#8a5f38" light="#b98a58" />,
   heartwoodHandle: <HandleIcon wood="#b0561d" light="#f0a050" />,
   arrow: <ArrowIcon />,
@@ -356,6 +357,7 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   wornBlade: <SwordIcon blade="#99948a" edge="#5c4f44" />,
   ironBlade: <SwordIcon blade="#dfe6ef" edge="#7d8896" />,
   darkIronBlade: <SwordIcon blade="#4d6296" edge="#232e4d" />,
+  emberBlade: <SwordIcon blade="#ff8a3a" edge="#4a1a10" />,
   ironAxe: <AxeIcon />,
   darkIronAxe: <AxeIcon haft="#d9772e" head="#4d6296" />,
   ironPickaxe: <PickaxeIcon />,
@@ -372,6 +374,10 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   ironShield: <ShieldIcon />,
   ironHelmet: <HelmetIcon />,
   ironArmor: <PlateIcon />,
+  emberShield: <ShieldIcon wood="#3a2623" rim="#6a4b43" boss="#ff8a3a" glow="#ff7a22" />,
+  emberHelmet: <HelmetIcon metal="#4a3733" band="#2c1f1d" glow="#ff8a2e" />,
+  emberArmor: <PlateIcon metal="#4a3733" edge="#2c1f1d" glow="#ff8a2e" />,
+  emberwardCloak: <CloakIcon />,
   wolfhideJerkin: <JerkinIcon />,
   wolfhideSatchel: <SatchelIcon />,
   waystone: <WaystoneIcon />,
@@ -380,6 +386,7 @@ const MAT_ICON: Record<ItemId | Wares, ReactNode> = {
   mineKey: <KeyIcon />,
   lens: <LensIcon />,
   lanternFrame: <LanternFrameIcon />,
+  foundryHeart: <HeartIcon />,
   lantern: <LanternIcon />,
   silkRope: <RopeIcon />,
   grapplingHook: <HookIcon />,
@@ -406,6 +413,7 @@ const MAT_NAME = {
   cinderback: 'Cinderback',
   ironIngot: 'Iron Ingot',
   darkIronIngot: 'Dark Iron Ingot',
+  emberIngot: 'Ember Ingot',
   woodenHandle: 'Wooden Handle',
   heartwoodHandle: 'Heartwood Handle',
   ...Object.fromEntries(Object.entries(config.items.ammo).map(([k, v]) => [k, v.name])),
@@ -480,6 +488,7 @@ export const gearStat = (g: GearId) => {
   if (gc.damage !== undefined) stats.push(`${gc.damage} weapon damage`);
   if (gc.armor) stats.push(`${Math.round(gc.armor * 100)}% less damage taken`);
   if (gc.blockChance) stats.push(`${Math.round(gc.blockChance * 100)}% chance to block`);
+  if (gc.fireResist) stats.push(`${Math.round(gc.fireResist * 100)}% less harm from fire`);
   if (gc.grants) {
     const ab = config.abilities.abilities[gc.grants];
     stats.push(gc.grants === 'waystone' ? `takes you to the shop and back (${ab.key}), once every ${duration(ab.cooldown ?? 0)}` : `grants ${ab.name} (${ab.key}): hits from up to ${ab.range} m away, one arrow each`);
@@ -505,6 +514,7 @@ const SLOTS: { slot: EquipSlot; label: string; ghost: GearId; empty: string }[] 
   { slot: 'head', label: 'Head', ghost: 'ironHelmet', empty: 'Head: empty\nMake a helmet at the Auto-forge.' },
   { slot: 'ranged', label: 'Bow', ghost: 'huntersBow', empty: 'Bow: empty\nMake one at the Auto-lathe. Goblin archers sometimes drop one.' },
   { slot: 'neck', label: 'Neck', ghost: 'waystone', empty: 'Neck: empty\nThe goblins’ shaman wears a waystone.' },
+  { slot: 'back', label: 'Back', ghost: 'emberwardCloak', empty: 'Back: empty\nThe Stitcher can make a cloak, if you find something worth making it of.' },
   { slot: 'mainHand', label: 'Main hand', ghost: 'ironBlade', empty: 'Main hand: empty\nClick a weapon in your bag to equip it.' },
   { slot: 'chest', label: 'Chest', ghost: 'ironArmor', empty: 'Chest: empty\nMake armor at the Stitcher or the Auto-forge.' },
   { slot: 'offHand', label: 'Off hand', ghost: 'ironShield', empty: 'Off hand: empty\nMake a shield at the Auto-forge.' },
@@ -576,7 +586,7 @@ const unseen = (p: PlayerEntity, away: number) =>
   (!p.upgrades.includes('lantern') && !!world.below(p.pos) && away > 4.5);
 
 /** Height of the name over each creature. */
-const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, goblinArcher: 1.75, brute: 2.6, goblinChief: 3, shaman: 2.1, spider: 1.75, woodSpider: 1.75, flamingSkeleton: 2.4, magmaGolem: 4.9 };
+const PLATE_HEIGHT = { wolf: 1.9, ogre: 5, goblin: 1.75, goblinArcher: 1.75, goblinFisher: 1.75, brute: 2.6, goblinChief: 3, shaman: 2.1, spider: 1.75, woodSpider: 1.75, flamingSkeleton: 2.4, magmaGolem: 4.9 };
 
 export function Nameplates() {
   const plates = useGame((s) => {
@@ -690,12 +700,12 @@ export function ZoneLabel() {
     if (below) return below === 'lair' ? LAIR_NAME : MINE_NAME;
     if (world.inShop(p.pos)) return z.shop.name;
     if (world.zoneAt(p.pos) === 'foundry') return z.foundry.title;
-    if (world.inTown(p.pos)) return z.town.name;
+    if (world.inTown(p.pos)) return s.flags.campUp ? z.town.name : z.jar.before;
     const c = z.camp;
     if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < c.radius) return `${z.name}: The Old Ore Camp`;
     return z.name;
   });
-  const safe = useGame((s) => world.inTown(localPlayer(s)!.pos));
+  const safe = useGame((s) => world.isSafe(localPlayer(s)!.pos));
   return (
     <div className="zone-label">
       <div className="zone-name">{where}</div>

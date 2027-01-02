@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { WareConfig } from '../../core/config';
 import type { BagSlot, DebugAction, DebugKey, KeyId, Material, IngotId, PlayerEntity, ShopId, StackPlace, Vec2, Wares } from '../../core/types';
 import { isAmmo, INGOTS, isFood, isGear, isMaterial, isStored, isSupply, isStory, isUpgrade, STORED } from '../../core/types';
-import { hasEnough, salvageOf, stockOf } from '../../core/interact';
+import { forgeName, hasEnough, salvageOf, stockOf } from '../../core/interact';
 import { dist } from '../../core/world';
 import { charted, FINDS, goalOf, isExplored, PLACES, useLostPacks, whereabouts } from '../chart';
 import { config, gameStore, localPlayer, sendDebug, sendIntent, setUi, uiStore, useGame, useUi, world } from '../store';
@@ -240,7 +240,7 @@ function Needs({ input, takes = [] }: { input: Partial<Record<Material, number>>
         <li key={k} className={has(p, k) ? 'ok' : 'short'}>
           <span className="ware-icon">{MAT_ICON[k]}</span>
           <span>{MAT_NAME[k]}</span>
-          <span className="dim">{has(p, k) ? 'you have it' : k === 'lens' ? 'in the strongbox by the mine' : 'made here'}</span>
+          <span className="dim">{has(p, k) ? 'you have it' : k === 'lens' ? 'in the strongbox by the mine' : k === 'foundryHeart' ? 'somewhere in the foundry' : 'made here'}</span>
         </li>
       ))}
       {(Object.entries(input) as Input).map(([m, need]) => {
@@ -317,7 +317,7 @@ function ShopPanel({ id }: { id: ShopId }) {
   const { state, output } = w;
   const verb = id === 'flask' ? 'Brew' : 'Make';
   return (
-    <Modal title={shop.name} onClose={close} wide>
+    <Modal title={(id === 'forge' && forgeName(config, s.forgeTier)) || shop.name} onClose={close} wide>
       <Tag id={id} />
       <Workbench offers={offers} chosen={w} choose={choose}>
         <button
@@ -342,6 +342,7 @@ function ShopPanel({ id }: { id: ShopId }) {
   );
 }
 
+
 /** What the next tier takes, and what it brings. */
 function TierUpgrade({ shop: id }: { shop: ShopId }) {
   const s = useGame((x) => x);
@@ -351,13 +352,21 @@ function TierUpgrade({ shop: id }: { shop: ShopId }) {
   if (!cost) return null;
   const tier = s.forgeTier + 1;
   const brings = shop.makes.filter((w) => w.tier === tier).map((w) => MAT_NAME[w.output]);
-  const short = Object.entries(cost).some(([m, n]) => stockOf(s, p, m as Material) < n);
+  const { input, takes, name } = cost;
+  const short = (!!takes && !has(p, takes)) || Object.entries(input).some(([m, n]) => stockOf(s, p, m as Material) < n);
   return (
     <div className="tier-up">
-      <div className="wo-title">Upgrade to tier {tier}</div>
+      <div className="wo-title">{name ? `Make it the ${name}` : `Upgrade to tier ${tier}`}</div>
       <p className="hint">{brings.join(', ')}</p>
       <div className="row">
-        <Cost cost={cost} />
+        {takes && (
+          <span className="cost">
+            <span className={has(p, takes) ? 'ok' : 'short'}>
+              {MAT_ICON[takes]} {MAT_NAME[takes]}
+            </span>
+          </span>
+        )}
+        <Cost cost={input} />
         <button disabled={short} onClick={() => sendIntent({ type: 'upgrade' })}>
           Upgrade
         </button>
@@ -835,6 +844,7 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
       ['Dark iron axe and pickaxe', { kind: 'giveTools', metal: 'darkIron' }],
       ['Wolfhide and Iron Blade', { kind: 'equipSet', set: 'wolfhide' }],
       ['Full iron', { kind: 'equipSet', set: 'iron' }],
+      ['Full ember and the cloak', { kind: 'equipSet', set: 'ember' }],
       ['Bow and arrows', { kind: 'giveBow' }],
       ['Waystone', { kind: 'giveWaystone' }],
     ],
@@ -848,6 +858,7 @@ const DEBUG_BUTTONS: [heading: string, buttons: [label: string, action: DebugAct
       ['Give the lens', { kind: 'giveLens' }],
       ['Give the lantern', { kind: 'giveLantern' }],
       ['Give the grappling hook', { kind: 'giveHook' }],
+      ['Give the foundry’s heart', { kind: 'giveHeart' }],
       ['Give powder charges', { kind: 'givePowder' }],
       ['Kill target', { kind: 'killTarget' }],
       ['Full heal, reset cooldowns', { kind: 'fullHeal' }],

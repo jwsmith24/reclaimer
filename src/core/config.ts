@@ -25,6 +25,8 @@ export interface GearConfig {
   armor?: number;
   /** Chance to turn a blow aside entirely, specials included (shields only). */
   blockChance?: number;
+  /** Fraction of the harm done by fire that this turns away, on top of any armor. */
+  fireResist?: number;
   /** An ability you have only while wearing this. */
   grants?: AbilityId;
   /** What it breaks down into. One-of-a-kind gear can't be. */
@@ -134,12 +136,18 @@ export interface EnemySpecialConfig {
   damageMultiplier: number;
   range: number;
   coneDegrees: number;
+  /** Burns, whoever it comes from. */
+  fire?: boolean;
   /** Looses an arrow at where the target is then, which flies this fast (meters per second) and can be stepped out of the way of. */
   arrowSpeed?: number;
 }
 
 export interface EnemyConfig {
   name: string;
+  /** Everything it does burns. */
+  fire?: boolean;
+  /** The one of its kind it has on it, until you have it. */
+  carries?: KeyId;
   health: number;
   /** What killing it teaches of the weapon that does it. */
   xp: number;
@@ -215,6 +223,14 @@ export interface WareConfig {
   takes?: KeyId[];
 }
 
+export interface TierConfig {
+  input: Partial<Record<Material, number>>;
+  /** Something found, and carried in the bag, that goes into it for good. */
+  takes?: KeyId;
+  /** What the machine is called from then on. */
+  name?: string;
+}
+
 /** Somewhere to make things. */
 export interface ShopConfig {
   name: string;
@@ -222,8 +238,8 @@ export interface ShopConfig {
   verb: string;
   /** The Smelter: how long an ingot takes. */
   seconds?: number;
-  /** The Auto-forge: what each tier takes to reach. */
-  tiers?: Partial<Record<Material, number>>[];
+  /** The Auto-forge: what each tier takes to reach, from the first. */
+  tiers?: TierConfig[];
   /** Made of the player's own materials. */
   makes: WareConfig[];
 }
@@ -323,27 +339,61 @@ export interface FoundryConfig {
   columns: Vec2[];
   /** The pool of metal in the middle of the lowest floor, and how high the metal stands. */
   basin: { x: number; z: number; r: number; level: number };
-  nodes: { type: NodeType; x: number; z: number }[];
+  /** Carts of iron, and ember in the walls. They look along `yaw`, which for ember is out of the wall. */
+  nodes: { type: NodeType; x: number; z: number; yaw: number }[];
+  /** The train of wheels on the east wall, each turning the next: where their axles are, and how many teeth they have at half a meter across to each. */
+  wheels: { z: number; y: number; teeth: number }[];
   /** The burning dead who still work there. */
   skeletons: { x: number; z: number; yaw: number }[];
   /** The master of the place, down on the lowest floor. */
   golem: { x: number; z: number; yaw: number; wakes: string; dies: string };
-  /** What still runs. `way` is which way it goes, and `foreman` ones only run while he fights. */
+  /** What still runs. `way` is which way it goes. */
   machines: {
     /** In meters a second. */
     beltSpeed: number;
     /** A belt, and the press it feeds. */
-    lines: { belt: Rect; way: [number, number]; press: Rect; foreman?: boolean }[];
-    /** In seconds: a round, the fall, and how long it lies there. It takes `hurts` of your health, `crushes` of a skeleton's and `foremanShare` of his. */
-    press: { every: number; falls: number; lies: number; hurts: number; crushes: number; foremanShare: number; /** How many rounds it stands still after catching him. */ jams: number; staggerSeconds: number };
-    furnaces: { burns: Rect; way: [number, number]; foreman?: boolean }[];
+    lines: { belt: Rect; way: [number, number]; press: Rect }[];
+    /** In seconds: a round, the fall, and how long it lies there. It takes `hurts` of your health, and `crushes` of a skeleton's. */
+    press: { every: number; falls: number; lies: number; hurts: number; crushes: number; staggerSeconds: number };
+    furnaces: { burns: Rect; way: [number, number] }[];
     /** Takes `hurts` of your health. A skeleton lying dead in it gets up once, with `relights` of its health. */
     furnace: { every: number; warns: number; lasts: number; hurts: number; relights: number };
     /** `hurts` is how much of your health a full one takes a second. */
-    channels: { at: (Rect & { way: [number, number]; foreman?: boolean })[]; every: number; warns: number; lasts: number; hardLasts: number; hurts: number };
+    channels: { at: (Rect & { way: [number, number] })[]; every: number; warns: number; lasts: number; hurts: number };
+    floor: ForemansFloor;
     /** Each is said once, on first coming near. */
     says: Record<'line' | 'furnace' | 'channels' | 'relit' | 'jam', string>;
   };
+}
+
+export type StampPattern = 'lanes' | 'columns' | 'squares';
+/**
+ * The Foreman's own, which only runs while he fights: belts side by side from wall to wall, every other one the other way, with a
+ * fire at either end, and a press over every part of them. Times are in seconds, and what `hurts` is a share of your health, a
+ * second unless it is a press.
+ */
+export interface ForemansFloor {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  lanes: number;
+  /** How wide each belt is. */
+  wide: number;
+  /** How many presses there are along each. */
+  columns: number;
+  /** How much of each end is in the fire. */
+  ends: number;
+  endsHurt: number;
+  /** The rest of his floor, which the metal comes up over so long `after` he starts. */
+  flood: Rect & { after: number; hurts: number };
+  /** Each lasts while he has more than `above` of his health. The belts change direction every so many seconds, if it `turns`. */
+  phases: { above: number; every: number; patterns: StampPattern[]; plates?: boolean; turns?: number; says?: string }[];
+  /** What is about to be stamped is lit for as long as it `warns`. */
+  stamp: { warns: number; falls: number; lies: number; lifts: number; hurts: number; foremanShare: number; staggerSeconds: number };
+  /** Every phase after the first begins with so many of them, close together. */
+  burst: { after: number; count: number; every: number; warns: number };
+  /** Hot iron that rides the belts, so far `apart` and a little to one side. */
+  plates: { long: number; wide: number; apart: number; aside: number; hurts: number };
 }
 
 /** From fishing.json. Times are in seconds, distances in meters, and `[least, most]` where there are two. */
@@ -470,8 +520,11 @@ export interface ZoneConfig {
   };
   /** Where his gate comes out in the clearing, which way it faces, and how far `out` in front of it you find yourself. */
   gate: { x: number; z: number; yaw: number; out: number; name: string; /** Said when it goes on to the foundry. */ opens: string; seconds: number; };
-  /** Where the jar with your camp in it is opened, how long that takes, and what is said once it is `up`. */
-  jar: Vec2 & { name: string; seconds: number; up: string };
+  /**
+   * Where the jar with your camp in it is opened, how long that takes, and what is said once it is `up`. Until then the
+   * clearing goes by what it was called `before`, and there are trees and wolves where the camp is to go. They are only ever there the once, and out of the way of the camera as you arrive.
+   */
+  jar: Vec2 & { name: string; seconds: number; before: string; trees: Vec2[]; wolves: Vec2[]; crowded: string; clear: string; up: string };
   structures: StructureConfig[];
   nodes: { type: NodeType; x: number; z: number }[];
   /** Ore out in the open, and what has moved in round it. Trees are left out here without disturbing the rest of the forest. */

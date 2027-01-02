@@ -112,6 +112,22 @@ export class Play {
     await expect(this.page.locator('.intro')).toHaveCount(0);
   }
 
+  /** Gets what is in the way of the camp out of it: the wolves, or the trees, all but so many. */
+  async clear(what: 'wolf' | 'tree', but = 0) {
+    await this.page.evaluate(([what, but]) => {
+      const game = window.__reclaimer.game as unknown as { state: GameState; handle: Handle['game']['handle']; finishGather(p: PlayerEntity, id: string): void };
+      const me = game.state.entities['player-1'] as PlayerEntity;
+      const ids = Object.keys(game.state.entities).filter((id) => id.startsWith(`jar-${what}-`));
+      for (const id of ids.slice(0, ids.length - but)) {
+        if (what === 'tree') game.finishGather(me, id);
+        else {
+          me.targetId = id;
+          game.handle({ type: 'debug', entityId: me.id, action: { kind: 'killTarget' } });
+        }
+      }
+    }, [what, but] as const);
+  }
+
   /** Something in the open machine, by exactly what it is called: there is an Iron Blade in every Dark Iron Blade. */
   ware(name: string) {
     return this.modal.locator('.ware').filter({ has: this.page.locator('.ware-name').getByText(name, { exact: true }) });
@@ -149,7 +165,8 @@ export class Play {
     const to = await this.page.evaluate((kind) => {
       const { game } = window.__reclaimer;
       const all = Object.values(game.state.entities);
-      for (const e of all) if (e.type === 'enemy') e.state = 'dead';
+      // The two in the clearing are for the test to deal with: see `clear`.
+      for (const e of all) if (e.type === 'enemy' && !e.id.startsWith('jar-')) e.state = 'dead';
       const at = all.find((e) => e.id === kind || (e.type === 'structure' && e.structure === kind) || (e.type === 'node' && e.nodeType === kind))!;
       const { pos } = at;
       const { shop, structures } = game.cfg.zone;

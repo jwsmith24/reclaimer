@@ -4,10 +4,12 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { StructureConfig } from '../../core/config';
 import { isPlant, type BagEntity, type GameState, type StructureEntity } from '../../core/types';
+import { GREAT } from '../../core/story';
 import { isExplored, useLostPacks } from '../chart';
 import { config, gameStore, localPlayer, useGame, world } from '../store';
 import { clickable, smoothing } from './common';
 import { Alive, atWork, awake } from './Alive';
+import { embered, stoke } from './ember';
 import { Flames } from './Fire';
 import { ThirstyFlask } from './Flask';
 import { CampInAJar, MOUTH, outOfJar } from './Jar';
@@ -112,20 +114,50 @@ function RestlessHammer({ yaw = 0, work }: StructureConfig) {
 const forgeGlow: Glow = { value: 1 };
 const smelterGlow: Glow = { value: 1 };
 
+/** The gap in the middle of the forge, which its fire has made do for. */
+const GAP = new THREE.Vector3(0, 0.49, 0.14);
+const isGreat = () => gameStore.get()!.forgeTier >= GREAT;
+
+/** The foundry's heart, where the artificer left room for one. */
+function Heart() {
+  const heart = useRef<THREE.Mesh>(null);
+  const [shape, hot] = useMemo(() => {
+    const g = new THREE.IcosahedronGeometry(0.145, 5);
+    const at = g.getAttribute('position');
+    const v = new THREE.Vector3();
+    // Knocked about, and a little longer than it is wide
+    for (let i = 0; i < at.count; i++) {
+      v.fromBufferAttribute(at, i);
+      v.multiplyScalar(1 + 0.09 * Math.sin(v.x * 41 + 1) * Math.sin(v.y * 37) + 0.06 * Math.sin(v.z * 53 + 2));
+      at.setXYZ(i, v.x * 0.95, v.y * 1.08, v.z * 0.95);
+    }
+    g.computeVertexNormals();
+    return [g, embered(new THREE.MeshLambertMaterial({ color: '#140b09' }), 'heart')];
+  }, []);
+  useEffect(() => () => void (shape.dispose(), hot.dispose()), [shape, hot]);
+  useFrame(({ clock }) => {
+    stoke(performance.now() / 1000);
+    if (heart.current) heart.current.rotation.y = clock.elapsedTime * 0.25;
+  });
+  return <mesh ref={heart} geometry={shape} material={hot} position={GAP} />;
+}
+
 /** An anvil with a fire in it, on a stump, and the hammer that goes with it. */
 function Forge() {
   const light = useRef<THREE.PointLight>(null);
+  const great = useGame((s) => s.forgeTier >= GREAT);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     // Dark rather than gone until it is awake, since every shader is made for a set number of lights.
     const lit = +awake('forge');
     forgeGlow.value = lit * (1.5 + 0.35 * Math.sin(t * 2.1) * Math.sin(t * 5.3) + +atWork('forge') * (0.8 + 0.5 * Math.sin(t * 17)));
-    if (light.current) light.current.intensity = lit * (4.5 + Math.sin(t * 9) * 1);
+    if (light.current) light.current.intensity = lit * (isGreat() ? 9 + 4 * Math.max(0, Math.sin((performance.now() / 1000) * 2.6)) ** 6 : 4.5 + Math.sin(t * 9) * 1);
   });
   return (
     <>
       <Alive id="forge">
         <MachineModel name="autoforge" glow={forgeGlow} />
+        {great && <Heart />}
       </Alive>
       <RestlessHammer {...config.zone.structures.find((s) => s.id === 'forge')!} />
       <pointLight ref={light} position={[0, 0.75, 1.1]} color="#ff7a30" distance={8} decay={1.6} />

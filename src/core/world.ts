@@ -122,6 +122,8 @@ export class World {
   readonly streams: Stream[];
   /** Things in the camp that are not built yet, by id. */
   missing = new Set<string>();
+  /** Nobody has a camp in the forest's clearing yet, so anything may walk into it. */
+  wild = false;
   /** Ground that lies level, whatever the hills do. */
   private readonly level: Rect[];
 
@@ -157,6 +159,7 @@ export class World {
     this.boxes.push({ minX: interior.altar.x - 1, maxX: interior.altar.x + 1, minZ: interior.altar.z - 1.6, maxZ: interior.altar.z + 1.6 });
     const mine = zone.mine.interior;
     for (const p of mine.props) this.circles.push({ x: p.x, z: p.z, r: 0.35 });
+    zone.jar.trees.forEach((t, i) => this.circles.push({ x: t.x, z: t.z, r: 0.6, of: `jar-tree-${i}` }));
     this.circles.push(...zone.spiderRocks.solid);
     for (const c of zone.spiderRocks.cocoons) this.circles.push({ x: c.x, z: c.z, r: 0.6 });
     for (const c of mine.cocoons) this.circles.push({ x: c.x, z: c.z, r: c.r });
@@ -166,6 +169,7 @@ export class World {
     for (const n of [...zone.nodes, ...mine.nodes, ...veins.map((n) => ({ ...n, x: n.x + shift.x, z: n.z + shift.z }))]) {
       if (n.type === 'tree') this.circles.push({ x: n.x, z: n.z, r: 0.6 });
       if (n.type === 'rock') this.circles.push({ x: n.x, z: n.z, r: 0.9 });
+      if (n.type === 'oreCart') this.circles.push({ x: n.x, z: n.z, r: 1 });
       if (n.type === 'richOre' || n.type === 'darkIron' || n.type === 'ember') this.circles.push({ x: n.x, z: n.z, r: 1.2 });
     }
     this.streams = [];
@@ -401,7 +405,12 @@ export class World {
     return h;
   }
 
-  /** Whether this is where nothing comes that means any harm: the shop, the clearing, and the open ground before the woods. */
+  /** Whether nothing comes here that means any harm. In the forest that takes a camp. */
+  isSafe(p: Vec2): boolean {
+    return this.inTown(p) && !(this.wild && !this.inside(p) && this.zoneAt(p) === 'thornwood');
+  }
+
+  /** The shop, the clearing, and the open ground before the woods. */
   inTown(p: Vec2): boolean {
     const inside = this.inside(p);
     if (inside) return inside === 'shop';

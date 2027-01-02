@@ -1341,7 +1341,7 @@ button.glow {
   grid-template-columns: repeat(3, 1fr);
   gap: 6px 2px;
   position: relative;
-  grid-template-areas: '. head .' 'ranged neck quiver' 'mainHand chest offHand';
+  grid-template-areas: '. head back' 'ranged neck quiver' 'mainHand chest offHand';
 }
 .equip-figure {
   position: absolute;
@@ -1353,6 +1353,7 @@ button.glow {
   pointer-events: none;
 }
 .at-head { grid-area: head; }
+.at-back { grid-area: back; }
 .at-ranged { grid-area: ranged; }
 .at-neck { grid-area: neck; }
 .at-quiver { grid-area: quiver; }
@@ -2268,6 +2269,16 @@ button.tool {
   /* Over whatever letter it has come to lie on. */
   background: radial-gradient(closest-side, rgba(12, 10, 8, 0.95) 70%, transparent);
 }
+.compass-home {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: 20px;
+  padding: 0 3px;
+  color: #9fd8ff;
+  background: radial-gradient(closest-side, rgba(12, 10, 8, 0.95) 70%, transparent);
+}
+.compass-home.aside,
 .compass-goal.aside {
   opacity: 0.65;
 }

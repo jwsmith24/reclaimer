@@ -3,7 +3,7 @@
 // The game itself knows nothing of this. In it you stand in his shop from the start.
 import type { Saying } from '../core/config';
 import { controller } from './controller';
-import { gameStore, onGameEvent, setUi, uiStore } from './store';
+import { gameStore, localPlayer, onGameEvent, setUi, uiStore } from './store';
 import { rush, tear } from './audio/sound';
 
 /** You come in while he is busy writing, you talk, and then there is the way through. */
@@ -43,8 +43,8 @@ export function takeOver() {
   if (!still()) controller.steppedBackAt = performance.now();
 }
 
-/** Nobody has been through the gate yet who still has the camp in its jar. It holds after the page has been closed and opened again, too. */
-const firstTrip = () => !gameStore.get()!.flags.campUp;
+/** Nobody has been through the gate yet who still has the camp in its jar. It holds after the page has been closed and opened again, too. Whoever the wolves sent back knows the way. */
+const firstTrip = () => !gameStore.get()!.flags.campUp && !localPlayer()!.deaths;
 
 // The first time through the gate is a long way down.
 let pressedAt = 0;

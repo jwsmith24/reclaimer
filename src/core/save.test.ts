@@ -242,6 +242,21 @@ describe('reading a save', () => {
   });
 });
 
+it('reads one from before there was ember to smelt or a cloak to wear', () => {
+  const old = JSON.parse(JSON.stringify(underWay().game.save()));
+  delete old.hero.equipment.back;
+  delete old.stash.emberIngot;
+  delete old.smelter.queue.emberIngot;
+  delete old.smelter.ready.emberIngot;
+  const save = readSave(old, cfg) as Save;
+  expect(save.hero.equipment).toMatchObject({ mainHand: 'ironBlade', back: null });
+  expect(save.stash.emberIngot).toBe(0);
+  const { game } = reopen(save, START);
+  game.handle({ type: 'debug', entityId: hero(game).id, action: { kind: 'equipSet', set: 'ember' } });
+  game.tick();
+  expect((reopen(game.save(), START).game.state.entities[game.state.playerId] as PlayerEntity).equipment).toMatchObject({ back: 'emberwardCloak', chest: 'emberArmor' });
+});
+
 describe('save codes', () => {
   it('carry a whole save, in letters that can be pasted anywhere', async () => {
     const save = underWay().game.save();

@@ -15,17 +15,27 @@ test('the first day goes from the rack to the forge, one thing at a time', async
   await next('Take the axe and the pickaxe');
   await play.use('rack', 'Take the tools');
   await next('Go through the gate');
-  await play.stand(0.6, -24.6);
+  await play.stand(-3.2, -23.4);
+  await expect(page.locator('.zone-label')).toContainText('The Clearing');
+  await expect(page.locator('.zone-label')).toContainText('Contested');
+  await next('Kill the wolves in the clearing. 0/2');
+  await play.clear('wolf', 1);
+  await next('1/2');
+  await play.clear('wolf');
+  await next('Chop down the young pines, to make room for your camp. 0/3');
+  await play.clear('tree', 1);
+  await next('2/3');
+  await play.clear('tree');
   await next('Open the jar');
   await play.use('jar', 'Open the jar');
-  await next('Chop down a young pine. Wood 0/3');
-  await play.give([{ item: 'wood', count: 3 }]);
+  await expect(page.locator('.zone-label')).toContainText('Your Camp');
+  // The trees were enough for this, and the wolves for half of what is next.
   await next('Make a Wooden Handle');
   await play.use('lathe', 'Craft');
   await expect(play.modal.locator('.tag')).toContainText('Wood, and sometimes a little iron');
   await play.make('Wooden Handle');
-  await next('Hunt wolves. Pelts 0/4');
-  await play.give([{ item: 'pelt', count: 4 }, { item: 'meat', count: 1 }]);
+  await next('Hunt wolves. Pelts 2/4');
+  await play.give([{ item: 'pelt', count: 2 }]);
   await next('Make a Wolfhide Jerkin');
   await play.use('stitcher', 'Craft');
   await play.make('Wolfhide Jerkin');
@@ -119,7 +129,7 @@ test('the first time through the gate you are seen to arrive, which any key cuts
   const hud = page.locator('.hud');
   await expect(hud).toHaveClass(/arriving/, { timeout: 15_000 });
   await expect(hud).not.toHaveClass(/arriving/, { timeout: 20_000 });
-  await expect(place).toContainText('Your Camp');
+  await expect(place).toContainText('The Clearing');
   const off = () => page.evaluate(() => { const { game, controller } = window.__reclaimer; const p = game.state.entities['player-1']; return Math.hypot(p.pos.x - controller.pos.x, p.pos.z - controller.pos.z); });
   await expect.poll(off).toBeLessThan(0.1);
   await page.evaluate(() => {
@@ -221,6 +231,26 @@ test('the Auto-forge is brought up a tier, and makes better things', async ({ pl
   await expect(play.modal).toContainText('Dark Iron Axe');
   await play.make('Iron Helmet');
   await expect.poll(async () => (await play.state()).stash).toMatchObject({ ironIngot: 0, heartwood: 0, pelt: 0 });
+});
+
+test('the foundry’s heart makes a great forge of it, for ember', async ({ play, page }) => {
+  await play.start();
+  await play.give([], { darkIronIngot: 8, emberIngot: 12, pelt: 7, ember: 6, silk: 6 });
+  await page.evaluate(() => {
+    const { game } = window.__reclaimer;
+    game.state.forgeTier = 3;
+    game.handle({ type: 'debug', entityId: 'player-1', action: { kind: 'giveHeart' } });
+  });
+  await expect(page.locator('.quest-tracker')).toContainText('Put the foundry’s heart in the Auto-forge');
+  await play.use('forge', 'Craft');
+  await play.say('Upgrade');
+  await expect(play.modal).toContainText('Great Forge');
+  await play.make('Ember Armor');
+  await expect.poll(async () => (await play.state()).stash).toMatchObject({ darkIronIngot: 0, emberIngot: 0, pelt: 3 });
+  await play.use('stitcher', 'Craft');
+  await play.make('Emberward Cloak');
+  const worn = () => page.evaluate(() => (window.__reclaimer.game.state.entities['player-1'] as { equipment: { chest: string; back: string } }).equipment);
+  await expect.poll(worn, { timeout: 20_000 }).toMatchObject({ chest: 'emberArmor', back: 'emberwardCloak' });
 });
 
 test('a bow is made at the Auto-lathe', async ({ play }) => {

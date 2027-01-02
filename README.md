@@ -14,10 +14,10 @@ Then open the URL Vite prints (usually http://localhost:5173). It plays with a m
 
 You are an adventurer who heard that the artificer was hiring. That much goes by in a few lines on black (press anything to go on), and then you are in his shop. He takes your name (leave it blank to stay the Adventurer), tells you about the foundry, gives you a camp in a jar, and opens his gate. An axe and a pickaxe hang on the rack by his fire, and the gate waits until you have taken them.
 
-The first day shows you around: open the jar, chop a pine, hunt wolves, use each machine, and bring iron back from the spiders to wake the two that went cold. Each step is in the list at the left, with how it is done. Once the Auto-forge is awake the rest is up to you.
+The first day shows you around: see off the two wolves in the clearing and fell the three pines that are in the way, open the jar, hunt wolves, use each machine, and bring iron back from the spiders to wake the two that went cold. Each step is in the list at the left, with how it is done. Once the Auto-forge is awake the rest is up to you.
 
-1. **A camp in a jar.** Opened in the clearing on the far side of the gate, it is a Cookpot, a Smelter, an Auto-forge, a Stitcher, an Auto-lathe, a Thirsty Flask, a chest, a map table and a tent, and there it stays. The Smelter and the Auto-forge went cold on the way, and wake up once they are fed iron from the spider rocks.
-2. **A light for the mine.** Make a Lantern Frame at the Auto-forge, and get the artificer's lens back from the goblins. The scouts by the stream have a scrap of paper that shows where it went. The Auto-forge puts the two together, and that is the Everburning Lantern.
+1. **A camp in a jar.** Opened in the clearing on the far side of the gate, it is a Cookpot, a Smelter, an Auto-forge, a Stitcher, an Auto-lathe, a Thirsty Flask, a chest, a map table and a tent, and there it stays. The wolves and the pines that were there first never come back (`jar` in `zone-forest.json`), and until the camp is up dying costs nothing but the walk. The Smelter and the Auto-forge went cold on the way, and wake up once they are fed iron from the spider rocks.
+2. **A light for the mine.** Make a Lantern Frame at the Auto-forge, and get the artificer's lens back from the goblins. The scouts by the stream, one of whom would rather be fishing, have a scrap of paper that shows where it went. The Auto-forge puts the two together, and that is the Everburning Lantern.
 3. **The old mine.** Get past the ogre, and go down. What lies at the far end isn't built yet.
 
 Nothing hands the story out. How far you are goes by what you have (`src/core/story.ts`), so it can be done in any order. Talk to the artificer and he has something to say about wherever you have got to (`mage.says` in `zone-forest.json`). In the code he is still called the mage.
@@ -69,7 +69,7 @@ On a phone or tablet the controls switch to touch, upright or sideways:
 | Hold a finger on gear or an ability | Read about it |
 | Tap the counts under your health | Show or hide what there is to do |
 
-A compass along the top of the screen shows which way you are looking. In the Thornwood north is straight away from the gate, and the map (M) is drawn north up. A gold ◆ on both marks where the story goes next, and the list at the left says which way and how far that is.
+A compass along the top of the screen shows which way you are looking. In the Thornwood north is straight away from the gate, and the map (M) is drawn north up. A blue house on the compass is your camp. A gold ◆ on both marks where the story goes next, and the list at the left says which way and how far that is.
 
 ### Out there
 
@@ -105,7 +105,7 @@ The artificer and his gate are in the shop. Everything you live and work with is
 - **The Stitcher** works hide, herbs and silk: a jerkin, a satchel, bandages and rope.
 - **The Auto-lathe** works wood: handles for tools and weapons, arrows, bows and a fishing rod.
 - **The Smelter** turns ore into ingots, one every few seconds, and goes on while you are out or the game is closed. They wait in it until you collect them. Two iron ore make an ingot, and one dark iron does.
-- **The Auto-forge** makes blades, axes, a pickaxe, a shield and armor out of ingots and handles. What it can make goes by its tier (`tiers` in `shops.json`): the second takes iron and heartwood, and the third takes dark iron. A restless hammer floats over it, and does all of the forging.
+- **The Auto-forge** makes blades, axes, a pickaxe, a shield and armor out of ingots and handles. What it can make goes by its tier (`tiers` in `shops.json`): the second takes iron and heartwood, and the third takes dark iron. The Foreman in the foundry has a heart in him that won’t go out, and with that in the middle of it this is the Great Forge, which works ember. A restless hammer floats over it, and does all of the forging.
 - **The Thirsty Flask** drinks mushrooms and herbs, and makes potions.
 - **The stream and the pond** in the north-east of the Thornwood have trout in them, and now and then a moonfin. The pond is right by the goblins' clearing.
 
@@ -130,8 +130,8 @@ Tips:
 - Wolves and goblins can drop herbs, wolf pelts, and wolf meat. Goblin archers can also drop their bow and some arrows, which is the cheap way into archery. A gold sparkle marks a corpse with loot: click it (or press E) to open one loot window over every corpse of yours nearby, then take single items or Take all. Shift-click (or Shift+E) skips the window and takes everything. Unlooted items vanish when the creature respawns.
 - When something is in reach, a badge beside your character names what E does: Chop, Mine, Harvest, Loot, and so on.
 - Young pines (tier 1) can be chopped from the start. The big old pines of the forest are tier 2: they need an Iron Axe, and give more wood. The ones with heartwood glow amber.
-- Armor from every slot adds up: a Wolfhide Jerkin (20% less damage taken), or Iron Armor (25%), Helmet (10%) and Shield (10%). The Wolfhide Satchel gives 3 more bag slots, kept for good even if you die.
-- The Iron Axe chops old pines, and the Dark Iron Axe does it in fewer swings. The Iron Blade hits for 14, and the Dark Iron Blade, which wants dark iron and the third tier of the forge, for 18. Axes and pickaxes are tools, not weapons: they hang from your belt, take up no room in the bag, and are yours for good.
+- Armor from every slot adds up: a Wolfhide Jerkin (20% less damage taken), or Iron Armor (25%), Helmet (10%) and Shield (10%), or the same of ember (32%, 14% and 13%). The Emberward Cloak, from the Stitcher, goes over any of them and takes 15% off whatever fire does to you. The Wolfhide Satchel gives 3 more bag slots, kept for good even if you die.
+- The Iron Axe chops old pines, and the Dark Iron Axe does it in fewer swings. The Iron Blade hits for 14, and the Dark Iron Blade, which wants dark iron and the third tier of the forge, for 18. The Ember Blade hits for 23. Axes and pickaxes are tools, not weapons: they hang from your belt, take up no room in the bag, and are yours for good.
 - You start with a Worn Blade (10 damage). Bare hands hit for 4. New gear lands in your bag: click it to equip, and what it replaces goes back in the bag.
 - If you die, your bag and your equipped gear drop where you fell, and you wake in your camp, empty-handed. What you have learned stays with you. The place is marked with a red cross on your map (M) and on the map table, until you have the pack back. It never expires, and picking it up puts your weapon back in your hand.
 - If you can't get back to your pack, an iron ingot and a wooden handle make a Worn Blade at the Auto-forge.
@@ -224,7 +224,9 @@ The shop is a third place, 600 m north of everything, with a roof over it like t
 
 Seen from behind your back the shop would hide itself. `scene/Cutaway.tsx` leaves out whichever wall the camera is behind, and the ceiling once it is above it, so whatever is built into the room has to be drawn with that.
 
-The foundry is a hall behind iron doors, and galleries stepping down round a square pit, with a basin of molten metal (`lava` in the code) at the bottom. You can see the Foreman down there the whole way. Each gallery has one machine in it, which teaches you something, and he uses all of them. Only a machine or something that fights can hurt you: there is no heat to put up with, and the metal stays in its basin. The rooms are rectangles in `foundry.json`, in the order you walk them, each level or a flight of steps; `core/foundry.ts` says how high the floor is, and `halls()` in `art/foundry.py` builds the stone and iron from the same numbers, so run that again after moving anything. Iron is dug near the top and ember further down, which takes a Dark Iron Pickaxe. Nothing is made of ember yet. Five flaming skeletons stand in the galleries. They catch some blows on their shields (`blockChance` in `enemies.json`) and wind up a Molten Cleave that Kick stops, and they drop ember and dark iron.
+The foundry is a hall behind iron doors, and galleries stepping down round a square pit, with a basin of molten metal (`lava` in the code) at the bottom. You can see the Foreman down there the whole way. Each gallery has one machine in it, which teaches you something, and his own floor has all of it at once. Only a machine or something that fights can hurt you: there is no heat to put up with, and the metal stays in its basin. The rooms are rectangles in `foundry.json`, in the order you walk them, each level or a flight of steps; `core/foundry.ts` says how high the floor is, and `halls()` in `art/foundry.py` builds the stone and iron from the same numbers, so run that again after moving anything. Iron stands about in ore carts, which are only there to be emptied, and ember is in the rock behind the walls, wherever the stonework has come away. That takes a Dark Iron Pickaxe. Five flaming skeletons stand in the galleries. They catch some blows on their shields (`blockChance` in `enemies.json`) and wind up a Molten Cleave that Kick stops, and they drop ember and dark iron.
+
+The Foreman's floor is `machines.floor` in `foundry.json`, and `core/machines.ts` works out from the time alone where everything on it is. It lies still until he fights. Then metal comes up over the way in, so the only place to be is on four belts that run opposite ways into fires, with a press over every part of them. What is about to be stamped lights up first, and there is always somewhere beside it that isn't. Each time he weakens (`phases`) there is a rush of presses, and then something more: hot plates that ride the belts, and belts that change direction. A press hurts him too, and leaves him reeling. He gives up and mends if you leave his floor. `npm run look -- foreman foremanRush` takes pictures of it.
 
 ## Scripts
 
@@ -259,7 +261,7 @@ While working, run only the tests a change could break, and all of them once bef
 
 These tools save pictures in `shots/`, which Git ignores. All but the last play the real game:
 
-- `npm run look` pictures every place in its list, or only those named: `npm run look -- forge hero --gear iron`. Use `--at x,z,facing` for anywhere else, `--phone` for a phone's screen, `--hud` to keep the HUD, `--bare` for the camp before anything is built, and `--lantern` to have the lantern.
+- `npm run look` pictures every place in its list, or only those named: `npm run look -- forge hero --gear iron`. Use `--at x,z,facing` for anywhere else, `--phone` for a phone's screen, `--hud` to keep the HUD, `--bare` for the camp before anything is built, `--lantern` to have the lantern, and `--great` for the forge with the heart in it.
 - `npm run moves -- heavySwing` puts one movement on a sheet, with the time of each frame. It steps the game's clock, so the timing is exact however slow the computer is. Choose the side with `--from side|front|back`, and the detail with `--every` (ms) and `--frames`.
 - `npm run work -- chop fell` does the same for work: `chop`, `mine`, `fell`, `smelter`, `forge`, `stitcher`, `lathe`, `flask` and `campfire`.
 - `npm run opening` goes through the opening and pictures each step. `--brief` skips the talk, `--other` picks the last of the answers, and `--phone` plays it on one.

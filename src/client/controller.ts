@@ -1,6 +1,6 @@
 // Local player controller: WoW-style keyboard and mouse input, client-side
 // movement prediction, and the orbit camera. The core validates every move.
-import { beltAt, shiftOf } from '../core/machines';
+import { beltAt, fightOf } from '../core/machines';
 import { atHand, autoTarget, radiusOf, treeGap } from '../core/interact';
 import { angleDiff, dist, forward, yawTo } from '../core/world';
 import type { AbilityId, EnemyEntity, GameState, PlayerEntity, Vec2 } from '../core/types';
@@ -303,7 +303,7 @@ export const controller = {
     this.carried = false;
     if (world.zoneAt(this.pos) === 'foundry') {
       const { shift, machines } = config.zone.foundry;
-      const belt = beltAt({ x: this.pos.x - shift.x, z: this.pos.z - shift.z }, machines, shiftOf(s));
+      const belt = beltAt({ x: this.pos.x - shift.x, z: this.pos.z - shift.z }, Date.now(), machines, fightOf(s));
       if (belt) {
         this.carried = true;
         this.pos = world.resolve({ x: this.pos.x + belt.x * dt, z: this.pos.z + belt.z * dt }, config.player.radius);

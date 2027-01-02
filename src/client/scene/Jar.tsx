@@ -125,7 +125,8 @@ function Opening() {
     const cast = localPlayer(s)?.cast;
     const now = cast?.targetId === 'jar';
     const t = sinceLid();
-    r.visible = !s.flags.campUp;
+    const spot = s.entities.jar;
+    r.visible = spot.type === 'structure' && !spot.spent;
     r.scale.setScalar(1 + Math.sin(clock.elapsedTime * 2.2) * 0.04);
     (r.material as THREE.MeshBasicMaterial).opacity = now ? 0.9 : 0.5 + Math.sin(clock.elapsedTime * 2.2) * 0.2;
     b.visible = now || t < UNPACK.last;

@@ -34,13 +34,14 @@ import { BITES } from '../../core/game';
 import type { EquipSlot, GearId, UpgradeId } from '../../core/types';
 import { CAST } from './cast';
 import type { Angles, Rig } from './creatures';
+import { embered, lookOf, stoke } from './ember';
 
 export type Tool = 'axe' | 'pickaxe' | 'hammer' | 'rod';
 
-const WEAPONS: Partial<Record<GearId, string>> = { wornBlade: 'worn_blade', ironBlade: 'iron_blade', darkIronBlade: 'iron_blade' };
-const CHEST: Partial<Record<GearId, string>> = { wolfhideJerkin: 'jerkin', ironArmor: 'plate' };
-const HEAD: Partial<Record<GearId, string>> = { ironHelmet: 'helm' };
-const OFF_HAND: Partial<Record<GearId, string>> = { ironShield: 'shield' };
+const WEAPONS: Partial<Record<GearId, string>> = { wornBlade: 'worn_blade', ironBlade: 'iron_blade', darkIronBlade: 'iron_blade', emberBlade: 'ember_blade' };
+const CHEST: Partial<Record<GearId, string>> = { wolfhideJerkin: 'jerkin', ironArmor: 'plate', emberArmor: 'plate' };
+const HEAD: Partial<Record<GearId, string>> = { ironHelmet: 'helm', emberHelmet: 'helm' };
+const OFF_HAND: Partial<Record<GearId, string>> = { ironShield: 'shield', emberShield: 'shield' };
 
 /** Swinging a tool of some sort, or picking with bare hands. */
 export type Labor = 'chop' | 'mine' | 'pick' | 'fish';
@@ -63,9 +64,12 @@ export interface Outfit {
 /** What can be seen under the flap of the Bottomless Pack, which is lit from somewhere else. */
 const INSIDE = new THREE.MeshBasicMaterial({ color: '#a9dcff' });
 
+/** For each piece, as it comes and with a fire in it. */
+const fired = new WeakMap<THREE.Object3D, { own: THREE.Material; ember: THREE.Material }>();
+
 /** Shows the pieces that match what the hero wears and holds. */
 export function dressHero(rig: Rig, o: Outfit) {
-  const { mainHand, offHand, ranged, chest, head, neck } = o.equipment;
+  const { mainHand, offHand, ranged, chest, head, neck, back } = o.equipment;
   const body = (chest && CHEST[chest]) ?? 'vest';
   const weapon = mainHand && WEAPONS[mainHand];
   const helmet = head && HEAD[head];
@@ -83,6 +87,9 @@ export function dressHero(rig: Rig, o: Outfit) {
     body === 'jerkin' && 'fur_jerkin',
     neck && `amulet_${body}`,
     helmet || 'hair',
+    chest === 'emberArmor' && 'ember_spines',
+    head === 'emberHelmet' && 'ember_crest',
+    back && 'cloak',
     shield && (o.draw > GRAB_SHIELD && !o.holding && !aiming ? shield : `${shield}_back`),
     inHand,
     weapon && inHand !== weapon ? `${weapon}${hip || '_back'}` : null,
@@ -99,8 +106,16 @@ export function dressHero(rig: Rig, o: Outfit) {
     o.arrows && (shield ? 'quiver_hip' : 'quiver'),
     o.arrows && !shield && `cord_${body}`,
   ]);
+  stoke(performance.now() / 1000);
+  // The iron has the same shape, and no fire in it.
+  const ember = new Set<string | false>([chest === 'emberArmor' && 'plate', head === 'emberHelmet' && 'helm', ...(offHand === 'emberShield' ? ['shield', 'shield_back'] : [])]);
   for (const m of rig.meshes) {
     m.visible = show.has(m.name);
+    if (m.visible && (ember.has(m.name) || fired.has(m) || m.name === 'cloak' || m.name.startsWith('ember_'))) {
+      let f = fired.get(m);
+      if (!f) fired.set(m, (f = { own: m.material as THREE.Material, ember: embered(m.material as THREE.Material, lookOf(m.name)) }));
+      m.material = ember.has(m.name) || m.name === 'cloak' || m.name.startsWith('ember_') ? f.ember : f.own;
+    }
     if (m.name === 'bottomless_light') m.material = INSIDE;
   }
 }
@@ -125,6 +140,8 @@ export interface HeroMotion {
   draw: number;
   /** The blade hangs at the hip rather than on the back. */
   atHip: boolean;
+  /** There is a pack over the cloak, which holds down what is under it. */
+  pack: boolean;
   /** Carrying a shield, on the arm or the back. */
   hasShield: boolean;
   /** Shield on the arm, not slung on the back. */
@@ -639,7 +656,26 @@ export function poseHero(r: Rig, m: HeroMotion, body: THREE.Object3D): number {
   if (m.draw > 0 && m.draw < 1 && !busy) drawPose(r, m.draw, m.armed, m.hasShield, m.atHip);
 
   body.rotation.z = -m.bank * pace;
-  return m.bow > 0 ? poseBow(r, m, float) : float;
+  const rides = m.bow > 0 ? poseBow(r, m, float) : float;
+  const knee = Math.max(+(m.gather === 'pick' || m.bandaging), rising < 1 ? 1 - smooth(rising, 0.3, 0.9) : 0);
+  hang(r, m, knee);
+  return rides;
+}
+
+/** The cloak: it streams out behind as he runs, swings with each step, and stirs when he stands. */
+function hang(r: Rig, m: HeroMotion, knee: number) {
+  const back = backingUp(m.heading);
+  const pace = clamp(m.pace, 0, 1);
+  const sprint = clamp(m.pace - 1, 0, 1);
+  const wind = pace * (back ? -0.05 : mix(mix(0.42, 0.72, sprint), 0.16, m.walk));
+  const step = Math.sin(m.stride * Math.PI * 4) * pace * mix(0.07, 0.03, m.walk);
+  const sway = Math.sin(m.stride * Math.PI * 2) * pace * 0.05 - Math.sin(m.heading) * pace * 0.16 - m.bank * 0.5;
+  const stir = Math.sin(m.time * 1.3) * 0.018 + Math.sin(m.time * 2.9 + 1) * 0.010;
+  const flap = Math.sin(m.time * 11) * 0.06 * pace * mix(0.5, 1, sprint) * (1 - m.walk);
+  const held = m.pack ? 0.15 : 0.5;
+  // Bent over or on one knee, it hangs straight down, and lies on the ground behind him.
+  r.turn('cape_1', wind * held + stir + knee * 0.15, 0, sway * held);
+  r.turn('cape_2', wind * (1.25 - held) + step + flap + stir * 1.6 + knee * 0.75, 0, sway);
 }
 
 /** Everything done with the bow in hand, over whatever the rest of the body was doing. */

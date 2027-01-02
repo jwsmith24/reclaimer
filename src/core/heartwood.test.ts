@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Game, treeKey } from './game';
 import { nearestInteraction, salvageOf } from './interact';
 import { readSave } from './save';
+import { GREAT } from './story';
 import { bestAxe, bestPick, blowsFor, extraYield, levelFor, MAX_LEVEL, perksOf } from './skills';
 import { SKILLS, type GameEvent, type NodeEntity, type PlayerEntity, type StructureEntity } from './types';
 
@@ -85,7 +86,8 @@ describe('the machines that come cold', () => {
     p().made = ['ironAxe'];
     const again = reopened();
     expect((again.state.entities.forge as StructureEntity).unbuilt).toBe(false);
-    expect([...again.world.missing]).toEqual([]);
+    // Of the camp, that is. What was in its way is gone for good.
+    expect([...again.world.missing].filter((id) => !id.startsWith('jar-'))).toEqual([]);
     expect(again.state.entities[again.state.playerId]).toMatchObject({ xp: { mining: 77 }, made: ['ironAxe'] });
   });
 });
@@ -113,7 +115,7 @@ describe('the Smelter', () => {
     expect(p().bag[0]).toBeNull();
     p().pos = { x: 0, z: 40 };
     run(seconds! + 0.5);
-    expect(game.state.smelter.ready).toEqual({ ironIngot: 1, darkIronIngot: 0 });
+    expect(game.state.smelter.ready).toEqual({ ironIngot: 1, darkIronIngot: 0, emberIngot: 0 });
     run(seconds! * 3);
     expect(game.state.smelter).toMatchObject({ queue: { ironIngot: 0, darkIronIngot: 0 }, ready: { ironIngot: 3, darkIronIngot: 1 } });
     // Not from out here
@@ -260,10 +262,40 @@ describe('making things', () => {
     expect(helmet()).toBe(true);
     game.state.stash.darkIronIngot = 6;
     better();
-    // And there is no fourth.
+    // The fourth wants something nobody can dig up.
+    Object.assign(game.state.stash, { darkIronIngot: 8, emberIngot: 4 });
     better();
+    run(0.1);
+    expect(errors()).toContain('It wants The Foundry’s Heart');
     expect(game.state.forgeTier).toBe(3);
     expect(reopened().state.forgeTier).toBe(3);
+  });
+
+  it('becomes the great forge with the foundry’s heart in it, and works ember', () => {
+    const blade = () => {
+      game.handle({ type: 'order', entityId: p().id, shop: 'forge', output: 'emberBlade' });
+      run(2.6);
+      return p().bag.some((s) => s?.item === 'emberBlade');
+    };
+    game.state.forgeTier = GREAT - 1;
+    Object.assign(game.state.stash, { darkIronIngot: 8, emberIngot: 3, heartwoodHandle: 1 });
+    p().bag[4] = { item: 'foundryHeart', count: 1 };
+    expect(blade()).toBe(false);
+    game.handle({ type: 'upgrade', entityId: p().id });
+    // Short of ember, it keeps nothing.
+    expect(p().bag[4]).toEqual({ item: 'foundryHeart', count: 1 });
+    game.state.stash.emberIngot = 10;
+    game.handle({ type: 'upgrade', entityId: p().id });
+    expect(game.state.forgeTier).toBe(GREAT);
+    expect(p().bag[4]).toBeNull();
+    expect(game.state.stash).toMatchObject({ darkIronIngot: 0, emberIngot: 6 });
+    expect(reopened().state.forgeTier).toBe(GREAT);
+    expect([game, reopened()].map((g) => g.state.entities.forge.name)).toEqual(['Great Forge', 'Great Forge']);
+    expect(blade()).toBe(true);
+    expect(salvageOf('emberBlade', game.cfg)?.at).toBe('smelter');
+    // There is no fifth.
+    game.handle({ type: 'upgrade', entityId: p().id });
+    expect(game.state.forgeTier).toBe(GREAT);
   });
 
   it('can be broken off, and costs nothing then', () => {
@@ -283,9 +315,9 @@ describe('making things', () => {
     expect(salvageOf('darkIronBlade', game.cfg)?.at).toBe('smelter');
   });
 
-  it('wants heartwood for the tools of dark iron, and only for what is made of it', () => {
+  it('wants heartwood for the tools of dark iron and the blade of ember, and for no others', () => {
     const { makes } = game.cfg.shops.forge;
-    for (const { output, input } of makes) expect(!!input.heartwoodHandle, output).toBe(['darkIronAxe', 'darkIronPickaxe', 'darkIronBlade'].includes(output));
+    for (const { output, input } of makes) expect(!!input.heartwoodHandle, output).toBe(['darkIronAxe', 'darkIronPickaxe', 'darkIronBlade', 'emberBlade'].includes(output));
   });
 
   it('brings something at every level of every skill', () => {

@@ -13,7 +13,7 @@ import { card } from './creatures';
 import { Entities } from './Entities';
 import { Environment } from './Environment';
 import { SMOKE, Foundry, FOUNDRY_END } from './Foundry';
-import { FINEST, holdStill, MIST_END, view } from './common';
+import { FINEST, holdStill, useFoundryDue, MIST_END, view } from './common';
 import { contacts, layContacts } from './contacts';
 import { Drizzle, HeroInView, standing } from './Forest';
 import { GateOutside } from './Gate';
@@ -259,7 +259,7 @@ function Contacts() {
     if (!due || contacts.version) return;
     const wait = setTimeout(() => {
       const trees = world.trees.map((t) => ({ x: t.x, z: t.z, r: 0.75 * t.scale }));
-      const nodes = world.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: { tree: 0.3, oldTree: 0.75, heartPine: 0.75, herb: 0.2, redcap: 0.2, glowcap: 0.2, rock: 1.1, richOre: 1.5, darkIron: 1.5, ember: 1.5 }[n.type] }));
+      const nodes = world.zone.nodes.map((n) => ({ x: n.x, z: n.z, r: { tree: 0.3, oldTree: 0.75, heartPine: 0.75, herb: 0.2, redcap: 0.2, glowcap: 0.2, rock: 1.1, richOre: 1.5, oreCart: 1, darkIron: 1.5, ember: 1.5 }[n.type] }));
       const above = scene.getObjectByName('above')!;
       // Out of sight of it, nobody has put anything in its place yet.
       above.updateWorldMatrix(true, true);
@@ -272,7 +272,7 @@ function Contacts() {
 }
 
 /** The scene's groups, by name, for `Prepare`. */
-const PARTS = ['sun', 'above', 'gate', 'rain', 'lair', 'mine', 'foundry', 'shop', 'entities'];
+const PARTS = ['sun', 'above', 'camp', 'fishing', 'gate', 'rain', 'lair', 'mine', 'foundry', 'shop', 'entities'];
 
 /**
  * Compiles what a place indoors needs, lit as it will be there. Shaders depend on how many
@@ -283,14 +283,31 @@ function Prepare({ place }: { place: Inside }) {
   useEffect(() => {
     const named = (n: string) => scene.getObjectByName(n)!;
     const parts = PARTS.map(named);
-    const was = parts.map((o) => o.visible);
-    const shows = place === 'foundry' ? ['sun', 'gate', 'foundry', 'entities'] : [place, 'entities'];
-    for (const o of parts) o.visible = shows.includes(o.name);
-    for (const o of shows.map(named)) {
-      // Its lights are counted with the rest of the scene's; compile() would count them twice.
-      gl.compile(Object.create(o, { traverseVisible: { value: () => {} } }), camera, scene);
-    }
-    parts.forEach((o, i) => (o.visible = was[i]));
+    const shows = place === 'foundry' ? ['sun', 'gate', 'fishing', 'foundry', 'entities'] : [place, 'entities'];
+    const compile = (things: THREE.Object3D[]) => {
+      const was = parts.map((o) => o.visible);
+      for (const o of parts) o.visible = shows.includes(o.name);
+      // The lights are counted with the rest of the scene's; compile() would count them twice.
+      gl.compile(Object.create(scene, { traverseVisible: { value: () => {} }, traverse: { value: (see: (o: THREE.Object3D) => void) => things.forEach(see) } }), camera, scene);
+      parts.forEach((o, i) => (o.visible = was[i]));
+    };
+    const things: THREE.Object3D[] = [];
+    for (const o of shows.map(named)) o.traverse((x) => void ((x as THREE.Mesh).material && things.push(x)));
+    // The rest are made ready behind the title. This one is while you play, so it takes its time: a few at once, and no more until those are done.
+    if (place !== 'foundry') return compile(things);
+    let next = 0;
+    let frame = 0;
+    const some = () => {
+      const made = gl.info.programs!;
+      if (made.every((p) => (p as unknown as { isReady(): boolean }).isReady())) {
+        const before = made.length;
+        const until = performance.now() + 3;
+        while (next < things.length && made.length < before + 2 && performance.now() < until) compile(things.slice(next, (next += 4)));
+      }
+      if (next < things.length) frame = requestAnimationFrame(some);
+    };
+    some();
+    return () => cancelAnimationFrame(frame);
   }, [gl, scene, camera, place]);
   return null;
 }
@@ -312,8 +329,7 @@ function Place({ name, visible, children }: { name: string; visible: boolean; ch
 /** Places away from the forest load once everything else has, since getting to them takes a while. */
 function Elsewhere({ below }: { below: Inside | null }) {
   const { done } = useSyncExternalStore(loadProgress.subscribe, loadProgress.get);
-  // Nobody can get to the foundry before the gate goes there.
-  const gate = useGame((s) => s.flags.foundryOpen);
+  const gate = useFoundryDue();
   return PLACES.map(([place, Rooms]) => (
     <Place key={place} name={place} visible={below === place}>
       {done && (gate || place !== 'foundry') && (

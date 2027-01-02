@@ -137,6 +137,47 @@
         }
       ]
     },
+    "goblinFisher": {
+      "name": "Thornwood Fisher",
+      "health": 90,
+      "xp": 10,
+      "damageMin": 11,
+      "damageMax": 15,
+      "swingIntervalSeconds": 1.8,
+      "speed": 5.8,
+      "radius": 0.45,
+      "attackRange": 1.5,
+      "aggroRadius": 9,
+      "leashDistance": 28,
+      "respawnSeconds": 600,
+      "wanderRadius": 0,
+      "packAggro": true,
+      "fleeAtHealthPercent": 0.3,
+      "fleeChance": 0.4,
+      "fleeSeconds": 3,
+      "fleeSpeedMultiplier": 0.85,
+      "howlRadius": 15,
+      "loot": [
+        {
+          "item": "herb",
+          "chance": 0.4,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "item": "trout",
+          "chance": 0.6,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "item": "mudwhisker",
+          "chance": 0.6,
+          "min": 1,
+          "max": 1
+        }
+      ]
+    },
     "brute": {
       "name": "Goblin Brute",
       "health": 175,
@@ -296,6 +337,7 @@
         {
           "id": "blackFire",
           "name": "Black Fire",
+          "fire": true,
           "interruptible": true,
           "staggerSeconds": 3,
           "intervalSeconds": 15,
@@ -358,6 +400,7 @@
     },
     "flamingSkeleton": {
       "name": "Flaming Skeleton",
+      "fire": true,
       "health": 210,
       "xp": 35,
       "damageMin": 18,
@@ -403,6 +446,8 @@
     },
     "magmaGolem": {
       "name": "The Foreman",
+      "fire": true,
+      "carries": "foundryHeart",
       "health": 1700,
       "xp": 150,
       "damageMin": 14,

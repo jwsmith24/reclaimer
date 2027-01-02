@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Rect } from '../../core/config';
 import { floorOf, roomAt } from '../../core/foundry';
-import { channelAt, furnaceAt, middleOf, pressAt, pressGoes, shiftOf } from '../../core/machines';
+import { beltsAt, channelAt, fightOf, floodAt, furnaceAt, laneOf, middleOf, platesAt, pressAt, stampAt, stampOf, wayOf } from '../../core/machines';
 import { config, gameStore } from '../store';
 import { useGltfs } from './assets';
 import { forestMaterial, geometryOf } from './Forest';
@@ -106,7 +106,7 @@ function build(heads: THREE.BufferGeometry[], material: THREE.Material) {
     const metal = add(g, lavaMaterial({ flow: new THREE.Vector2(0, 1.2), crust: 0.5, falls: true }));
     // Out of the spout, and where the gallery ends, over the edge of it
     const spills: THREE.Mesh[] = [];
-    if (!c.foreman) {
+    {
       const [x, y, wide] = [middleOf(c).x, heightIn(c), c.maxX - c.minX - 0.5];
       for (const [top, from, to] of [[y + 2.6, c.maxZ - 1.2, y], [y - 0.1, c.minZ - 1.6, -14]] as const) {
         const fall = new THREE.PlaneGeometry(wide, top - to, 1, 6).translate(x, (top + to) / 2, from);
@@ -120,38 +120,159 @@ function build(heads: THREE.BufferGeometry[], material: THREE.Material) {
   return { all, lines, furnaces, channels };
 }
 
+const STAMP = ['foundry/stamp.glb'];
+/** How high the Foreman's presses wait: up under the roof, and then over your head, where you can see them coming. */
+const [STOWED, READY] = [20, 7];
+
+/** The Foreman's own floor, which lies still and dark until he starts it. */
+function buildFloor(head: THREE.BufferGeometry, iron: THREE.Material) {
+  const { floor: f } = machines;
+  const all = new THREE.Group();
+  const add = (g: THREE.BufferGeometry, m: THREE.Material) => {
+    const mesh = new THREE.Mesh(g, m);
+    mesh.raycast = () => {};
+    all.add(mesh);
+    return mesh;
+  };
+  const low = heightIn(laneOf(0, f));
+  const belts = Array.from({ length: f.lanes }, (_, i) => {
+    const map = slats();
+    const way: Way = [wayOf(i), 0];
+    add(patch(laneOf(i, f), way, 0.03), new THREE.MeshLambertMaterial({ map }));
+    return map;
+  });
+  // The fires at the ends, in the walls and out over the belts
+  const mouth = new THREE.MeshBasicMaterial({ color: '#000000' });
+  const blaze = warnMaterial();
+  for (let i = 0; i < f.lanes; i++) {
+    const { minZ, maxZ } = laneOf(i, f);
+    for (const end of [-1, 1]) {
+      const x = end < 0 ? f.minX : f.maxX;
+      add(patch({ minX: end < 0 ? x : x - f.ends, maxX: end < 0 ? x + f.ends : x, minZ, maxZ }, [1, 0], 0.07, true), blaze);
+      add(new THREE.PlaneGeometry(3, 2.1).rotateY((-end * Math.PI) / 2).translate(x + end * 0.55, low + 1.05, (minZ + maxZ) / 2), mouth);
+    }
+  }
+  const count = f.lanes * f.columns;
+  const heads = new THREE.InstancedMesh(head, iron, count);
+  heads.raycast = () => {};
+  heads.frustumCulled = false;
+  all.add(heads);
+  const lit = warnMaterial();
+  const marks = Array.from({ length: count }, (_, i) => add(patch(stampOf(i, f), [1, 0], 0.06, true), lit));
+  const heights = new Float32Array(count).fill(STOWED);
+  const place = new THREE.Matrix4();
+  const set = (i: number) => {
+    const at = middleOf(stampOf(i, f));
+    heads.setMatrixAt(i, place.makeTranslation(at.x, low + heights[i], at.z));
+  };
+  for (let i = 0; i < count; i++) set(i);
+
+  const { long, wide } = f.plates;
+  // Scale on it, with the heat showing through
+  const hot = lavaMaterial({ flow: new THREE.Vector2(), crust: 0.75, falls: true });
+  const face = new THREE.PlaneGeometry(long - 0.3, wide - 0.3).rotateX(-Math.PI / 2);
+  for (let i = 0, uv = face.attributes.uv; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 5 + 3, uv.getY(i) * 9);
+  const rim = new THREE.MeshLambertMaterial({ color: '#2c1d16', emissive: '#5a1204' });
+  const plates = Array.from({ length: f.lanes * Math.round((f.maxX - f.minX) / f.plates.apart) }, () => {
+    const plate = new THREE.Group();
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(long, 0.16, wide), rim);
+    const top = new THREE.Mesh(face, hot);
+    slab.position.y = 0.1;
+    top.position.y = 0.19;
+    slab.raycast = top.raycast = () => {};
+    plate.add(slab, top);
+    plate.visible = false;
+    all.add(plate);
+    return plate;
+  });
+
+  const over = patch(f.flood, [1, 0], 0);
+  const metal = add(over, lavaMaterial({ flow: new THREE.Vector2(0.5, 0.25), crust: 0.6 }));
+  const rising = add(patch(f.flood, [1, 0], 0.05, true), warnMaterial());
+  let level = 0;
+  metal.visible = false;
+
+  const show = (now: number, dt: number, fight: ReturnType<typeof fightOf>) => {
+    if (fight) {
+      const { run } = beltsAt(now, machines, fight);
+      // Each was laid out the way it goes.
+      for (const map of belts) map.offset.x = -run % 1;
+    }
+    const fire = fight ? 0.62 + 0.14 * Math.sin(now / 90) * Math.sin(now / 217) : 0.03;
+    mouth.color.setRGB(fire, fire * 0.13, fire * 0.01);
+    blaze.uniforms.uHeat.value = fight ? 0.85 : 0;
+
+    const stamp = fight && stampAt(now, machines, fight);
+    lit.uniforms.uHeat.value = stamp ? (stamp.down ? 0.9 : 0.25 + 0.65 * stamp.warning ** 2) : 0;
+    let moved = false;
+    for (let i = 0; i < count; i++) {
+      const mine = !!stamp?.cells.includes(i);
+      marks[i].visible = mine;
+      // Down to where they can be seen, and then all at once
+      const to = mine && stamp!.down ? READY * (1 - stamp!.down) : fight ? (mine ? READY : READY + 5) : STOWED;
+      const was = heights[i];
+      heights[i] = mine && stamp!.down ? to : was + Math.sign(to - was) * Math.min(Math.abs(to - was), dt * 14);
+      if (heights[i] === was) continue;
+      set(i);
+      moved = true;
+    }
+    if (moved) heads.instanceMatrix.needsUpdate = true;
+
+    const at = fight ? platesAt(now, machines, fight) : [];
+    plates.forEach((plate, i) => {
+      plate.visible = i < at.length;
+      if (!at[i]) return;
+      const { x, z } = middleOf(at[i]);
+      plate.position.set(x, low, z);
+    });
+
+    const up = floodAt(now, machines, fight);
+    // It goes down again slower than it is done with.
+    level = fight ? Math.max(0, up * 2 - 1) : Math.max(0, level - dt * 0.4);
+    metal.visible = level > 0;
+    metal.position.y = -0.25 + 0.33 * level;
+    heat(rising, fight && up < 1 ? 0.3 + 0.5 * up : 0);
+  };
+  return { all, show };
+}
+
 export function Machines({ shown }: { shown: boolean }) {
   const heads = useGltfs(HEADS);
   const it = useMemo(() => build(heads.map(geometryOf), forestMaterial(0, true, 0, 0, true)), heads);
-  useFrame(() => {
+  const [stamp] = useGltfs(STAMP);
+  const floor = useMemo(() => buildFloor(geometryOf(stamp), forestMaterial(0, true, 0, 0, true)), [stamp]);
+  useFrame((_, dt) => {
     const state = gameStore.get();
     if (!shown || !state) return;
     const now = Date.now();
-    const going = shiftOf(state);
+    const fight = fightOf(state);
+    floor.show(now, dt, fight);
     for (const l of it.lines) {
-      const on = !l.foreman || going.on;
-      const goes = pressGoes(now, l, machines.press, going);
-      const down = goes ? pressAt(now, machines.press) : 0;
+      const down = pressAt(now, machines.press);
       l.head.position.y = l.at + LIFT * (1 - down);
       // Along the belt is the way it was laid out.
-      if (on) l.belt.offset.x = -((now / 1000) * machines.beltSpeed) % 1;
+      l.belt.offset.x = -((now / 1000) * machines.beltSpeed) % 1;
       const left = machines.press.every - machines.press.lies - 0.9 - ((now / 1000) % machines.press.every);
-      heat(l.warning, goes && left > -machines.press.lies ? 0.8 * Math.max(0, 1 - Math.max(0, left) / 1.4) : 0);
+      heat(l.warning, left > -machines.press.lies ? 0.8 * Math.max(0, 1 - Math.max(0, left) / 1.4) : 0);
     }
     it.furnaces.forEach((f, i) => {
       const { glow, blasting } = furnaceAt(now, i, machines.furnace);
-      const on = !f.foreman || going.on;
-      const lit = on ? (blasting ? 1.5 : 0.25 + glow * 0.9) : 0.06;
+      const lit = blasting ? 1.5 : 0.25 + glow * 0.9;
       f.fire.color.setRGB(lit, lit * 0.17, lit * 0.02);
-      heat(f.ground, on ? (blasting ? 0.9 : glow * 0.5) : 0);
-      for (const fire of f.flames) fire.visible = on && blasting;
+      heat(f.ground, blasting ? 0.9 : glow * 0.5);
+      for (const fire of f.flames) fire.visible = blasting;
     });
     it.channels.forEach(({ metal, spills, count }, i) => {
-      const full = channelAt(now, i, machines.channels, going);
+      const full = channelAt(now, i, machines.channels);
       metal.visible = full > 0;
       metal.geometry.setDrawRange(0, Math.floor((count * full) / 6) * 6);
       spills.forEach((s, k) => (s.visible = k ? full === 1 : full > 0));
     });
   });
-  return <primitive object={it.all} />;
+  return (
+    <>
+      <primitive object={it.all} />
+      <primitive object={floor.all} />
+    </>
+  );
 }

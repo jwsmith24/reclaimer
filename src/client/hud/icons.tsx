@@ -452,6 +452,30 @@ export function EmberIcon() {
   );
 }
 
+/** A dark cloak with its hem alight. */
+export function CloakIcon() {
+  return (
+    <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d="M9 3 Q12 5 15 3 L18 7 L21 20 L18 21.5 L15 20 L12 22 L9 20 L6 21.5 L3 20 L6 7 Z" fill="#3a2422" stroke="#160c0b" strokeWidth="1" />
+      <path d="M10 7 L8 19 M14 7 L16 19" fill="none" stroke="#5c3a34" strokeWidth="1" />
+      <path d="M3.4 19.6 L6 21 L9 19.5 L12 21.5 L15 19.5 L18 21 L20.6 19.6" fill="none" stroke="#ff8a2e" strokeWidth="1.5" strokeLinejoin="round" />
+      <circle cx="12" cy="4.6" r="1.3" fill="#ffc266" />
+    </svg>
+  );
+}
+
+/** A lump of something like coal, split by a fire that won't go out. */
+export function HeartIcon() {
+  return (
+    <svg className="ore-icon" viewBox="0 0 24 24" aria-hidden>
+      <polygon points="8,21 3.5,16 3,9 7.5,3.5 14,2.5 20,6.5 21.5,13.5 18,20 12.5,22" fill="#2b1c1a" stroke="#120908" strokeWidth="1" />
+      <polygon points="7.5,3.5 14,2.5 20,6.5 13,8.5" fill="#4a322c" />
+      <path d="M7 5 L10.5 10 L7.5 13.5 L10.5 20.5 M10.5 10 L15.5 12 L20.5 9.5 M15.5 12 L15 20.5 M7.5 13.5 L3.5 13" fill="none" stroke="#ff6a1c" strokeWidth="2.4" strokeLinejoin="round" />
+      <path d="M8.6 7.3 L10.5 10 L7.5 13.5 L9.3 17.7 M10.5 10 L15.5 12 L18 10.8 M15.5 12 L15.2 17" fill="none" stroke="#ffe0a0" strokeWidth="0.9" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function DarkIronIcon() {
   return (
     <svg className="ore-icon" viewBox="0 0 24 24" aria-label="Dark iron">
@@ -523,21 +547,23 @@ export function JerkinIcon() {
 }
 
 /** Plate cuirass. */
-export function PlateIcon() {
+export function PlateIcon({ metal = '#c3ccd6', edge = '#7d8896', glow }: { metal?: string; edge?: string; glow?: string }) {
   return (
     <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M7 3 L3 6 L4 11 L6 11 L6 17 L12 21 L18 17 L18 11 L20 11 L21 6 L17 3 L14 5 L10 5 Z" fill="#c3ccd6" stroke="#5d6875" strokeWidth="1" />
-      <path d="M12 5 L12 21 M6 12 Q12 15 18 12" fill="none" stroke="#7d8896" strokeWidth="1" />
+      <path d="M7 3 L3 6 L4 11 L6 11 L6 17 L12 21 L18 17 L18 11 L20 11 L21 6 L17 3 L14 5 L10 5 Z" fill={metal} stroke="#3d4550" strokeWidth="1" />
+      <path d="M12 5 L12 21 M6 12 Q12 15 18 12" fill="none" stroke={edge} strokeWidth="1" />
+      {glow && <path d="M8 7 L10 10 L9 13 L11 17 M16 7 L14 11 L16 14" fill="none" stroke={glow} strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" />}
     </svg>
   );
 }
 
-export function ShieldIcon() {
+export function ShieldIcon({ wood = '#6b4a2b', rim = '#aab4c0', boss = '#dfe6ef', glow }: { wood?: string; rim?: string; boss?: string; glow?: string }) {
   return (
     <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <circle cx="12" cy="12" r="9.5" fill="#6b4a2b" stroke="#aab4c0" strokeWidth="2.4" />
-      <path d="M12 3 L12 21 M3 12 L21 12" stroke="#aab4c0" strokeWidth="1.6" />
-      <circle cx="12" cy="12" r="3" fill="#dfe6ef" stroke="#7d8896" strokeWidth="0.8" />
+      <circle cx="12" cy="12" r="9.5" fill={wood} stroke={rim} strokeWidth="2.4" />
+      <path d="M12 3 L12 21 M3 12 L21 12" stroke={rim} strokeWidth="1.6" />
+      {glow && <path d="M6 8 L9 9 M15 6 L16 9 M17 15 L15 17 M8 16 L9 18" fill="none" stroke={glow} strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" />}
+      <circle cx="12" cy="12" r="3" fill={boss} stroke="#7d8896" strokeWidth="0.8" />
     </svg>
   );
 }
@@ -551,12 +577,13 @@ export function AxeIcon({ haft = '#8a5a32', head = '#dfe6ef' }: { haft?: string;
   );
 }
 
-export function HelmetIcon() {
+export function HelmetIcon({ metal = '#c3ccd6', band = '#8d98a5', glow }: { metal?: string; band?: string; glow?: string }) {
   return (
     <svg className="sword-icon" viewBox="0 0 24 24" aria-hidden>
-      <path d="M4 14 Q4 4 12 4 Q20 4 20 14 L20 19 L15 19 L15 14 L9 14 L9 19 L4 19 Z" fill="#c3ccd6" stroke="#5d6875" strokeWidth="1" />
-      <rect x="11" y="4" width="2" height="13" fill="#8d98a5" />
-      <rect x="3.5" y="12" width="17" height="2.2" fill="#8d98a5" />
+      <path d="M4 14 Q4 4 12 4 Q20 4 20 14 L20 19 L15 19 L15 14 L9 14 L9 19 L4 19 Z" fill={metal} stroke="#3d4550" strokeWidth="1" />
+      <rect x="11" y="4" width="2" height="13" fill={band} />
+      <rect x="3.5" y="12" width="17" height="2.2" fill={band} />
+      {glow && <path d="M7 7 L8.5 9.5 M16 6.5 L15 9.5 L17 11 M6 15 L7 17.5 M17 15 L18 17.5" fill="none" stroke={glow} strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" />}
     </svg>
   );
 }
