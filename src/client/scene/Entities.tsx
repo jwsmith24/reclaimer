@@ -19,7 +19,7 @@ import { useGltf } from './assets';
 import { heapOf, loosePieces, oreIn, oreLook, spentOf, type OreKind } from './ore';
 import { nodeTurn } from './Work';
 import { useLantern } from './CarriedLantern';
-import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, ROD_END, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
+import { arrowShows, backingUp, BOW_HAND, bowStrides, dressHero, groundHero, heroStrides, kindle, ROD_END, pickBeat, poseHero, stillSwinging, STRING_HAND, stringHeld, WALK_LEAD, type HeroMotion, type Labor, type Swing } from './hero';
 import { poseFace } from './face';
 import { rodTip } from './Fishing';
 import { poseSpider, spiderStride } from './spider';
@@ -153,6 +153,7 @@ function PlayerModel({ id }: { id: string }) {
   const group = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
   const rig = useRig('hero.glb');
+  useLayoutEffect(() => kindle(rig), [rig]);
   const shadow = useMemo(contactShadow, []);
   const arrow = useArrow();
   const { lantern, float: floats } = useLantern();

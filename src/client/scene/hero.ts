@@ -67,6 +67,31 @@ const INSIDE = new THREE.MeshBasicMaterial({ color: '#a9dcff' });
 /** For each piece, as it comes and with a fire in it. */
 const fired = new WeakMap<THREE.Object3D, { own: THREE.Material; ember: THREE.Material }>();
 
+const ALWAYS_LIT = (piece: string) => piece === 'cloak' || piece.startsWith('ember_');
+/** What iron and ember have in common but for the fire. */
+const SHARED = new Set(['plate', 'helm', 'shield', 'shield_back']);
+/**
+ * Gives everything of ember its fire, before it is ever worn: building the shaders for it takes long enough that the game would
+ * stop as it was put on. What can be iron too has a twin nobody sees, so that both are built with the rest of the scene.
+ */
+export function kindle(rig: Rig) {
+  for (const m of rig.meshes) {
+    if (fired.has(m) || !(ALWAYS_LIT(m.name) || SHARED.has(m.name))) continue;
+    const own = m.material as THREE.Material;
+    const ember = embered(own, lookOf(m.name));
+    fired.set(m, { own, ember });
+    if (ALWAYS_LIT(m.name)) {
+      m.material = ember;
+      continue;
+    }
+    const twin = m.clone(false);
+    twin.name = '';
+    twin.material = ember;
+    twin.visible = false;
+    m.parent!.add(twin);
+  }
+}
+
 /** Shows the pieces that match what the hero wears and holds. */
 export function dressHero(rig: Rig, o: Outfit) {
   const { mainHand, offHand, ranged, chest, head, neck, back } = o.equipment;
@@ -111,11 +136,8 @@ export function dressHero(rig: Rig, o: Outfit) {
   const ember = new Set<string | false>([chest === 'emberArmor' && 'plate', head === 'emberHelmet' && 'helm', ...(offHand === 'emberShield' ? ['shield', 'shield_back'] : [])]);
   for (const m of rig.meshes) {
     m.visible = show.has(m.name);
-    if (m.visible && (ember.has(m.name) || fired.has(m) || m.name === 'cloak' || m.name.startsWith('ember_'))) {
-      let f = fired.get(m);
-      if (!f) fired.set(m, (f = { own: m.material as THREE.Material, ember: embered(m.material as THREE.Material, lookOf(m.name)) }));
-      m.material = ember.has(m.name) || m.name === 'cloak' || m.name.startsWith('ember_') ? f.ember : f.own;
-    }
+    const f = SHARED.has(m.name) && fired.get(m);
+    if (f) m.material = ember.has(m.name) ? f.ember : f.own;
     if (m.name === 'bottomless_light') m.material = INSIDE;
   }
 }

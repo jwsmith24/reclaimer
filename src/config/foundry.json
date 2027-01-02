@@ -234,9 +234,9 @@
         { "above": 0.4, "every": 8, "patterns": ["lanes", "squares", "columns"], "plates": true, "says": "He hits the floor, and every press in the place wakes up. There are hot plates coming down the belts." },
         { "above": 0, "every": 6.5, "patterns": ["squares", "columns", "lanes"], "plates": true, "turns": 10, "says": "He hits the floor again. Something slips, and the belts don’t know which way to run." }
       ],
-      "stamp": { "warns": 2.4, "falls": 0.3, "lies": 0.6, "lifts": 0.7, "hurts": 0.45, "foremanShare": 0.04, "staggerSeconds": 2 },
-      "burst": { "after": 1.5, "count": 5, "every": 3.2, "warns": 1.9 },
-      "plates": { "long": 2.4, "wide": 3, "apart": 17, "aside": 1, "hurts": 0.3 }
+      "stamp": { "warns": 2.4, "falls": 0.3, "lies": 0.6, "lifts": 0.7, "hurts": 0.35, "foremanShare": 0.06, "staggerSeconds": 2 },
+      "burst": { "after": 1.5, "count": 4, "every": 3.6, "warns": 2.2 },
+      "plates": { "long": 2.4, "wide": 3, "apart": 17, "aside": 1, "hurts": 0.2 }
     },
     "says": { "line": "The belts are still running, and every one of them runs into a press. It won’t mind who’s on it.", "furnace": "The furnaces blast by turns. The mouth glows first, and they don’t care if it’s you or the dead.", "channels": "Metal still pours down the channels in the floor. They take turns.", "jam": "The press came down on him, and he felt it. He isn’t looking where he stands.", "relit": "The furnace has got the skeleton up again." }
   }
